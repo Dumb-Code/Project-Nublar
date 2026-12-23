@@ -25,8 +25,7 @@ class SpeciesCoreConfigTest {
             Map.of(
                     "water.swim_cost", 8.0,
                     "water.wade_cost", 1.0,
-                    "path.danger_fire_cost", 8.0,
-                    "path.damage_fire_cost", 16.0);
+                    "path.danger_fire_cost", 8.0);
 
     @BeforeAll
     static void bootstrap() {
@@ -83,7 +82,6 @@ class SpeciesCoreConfigTest {
         assertEquals(8.0, config.swimCost(), TOLERANCE);
         assertEquals(1.0, config.wadeCost(), TOLERANCE);
         assertEquals(8.0, config.dangerFireCost(), TOLERANCE);
-        assertEquals(16.0, config.damageFireCost(), TOLERANCE);
         assertEquals(3.0, config.reverseMaxBlocks(), TOLERANCE);
         assertEquals(60, config.reverseMaxTicks());
         assertEquals(100, config.reverseCooldownTicks());
@@ -121,7 +119,6 @@ class SpeciesCoreConfigTest {
         file.set("water.swim_cost", 2.5);
         file.set("water.wade_cost", 3.5);
         file.set("path.danger_fire_cost", 4.5);
-        file.set("path.damage_fire_cost", 5.5);
         file.set("movement.reverse.max_blocks", 2.0);
         file.set("movement.reverse.max_ticks", 40);
         file.set("movement.reverse.cooldown_ticks", 50);
@@ -156,7 +153,6 @@ class SpeciesCoreConfigTest {
         assertEquals(2.5, config.swimCost(), TOLERANCE);
         assertEquals(3.5, config.wadeCost(), TOLERANCE);
         assertEquals(4.5, config.dangerFireCost(), TOLERANCE);
-        assertEquals(5.5, config.damageFireCost(), TOLERANCE);
         assertEquals(2.0, config.reverseMaxBlocks(), TOLERANCE);
         assertEquals(40, config.reverseMaxTicks());
         assertEquals(50, config.reverseCooldownTicks());
@@ -264,7 +260,6 @@ class SpeciesCoreConfigTest {
             case "water.swim_cost" -> config.swimCost();
             case "water.wade_cost" -> config.wadeCost();
             case "path.danger_fire_cost" -> config.dangerFireCost();
-            case "path.damage_fire_cost" -> config.damageFireCost();
             default -> throw new IllegalArgumentException("no price key: " + key);
         };
     }

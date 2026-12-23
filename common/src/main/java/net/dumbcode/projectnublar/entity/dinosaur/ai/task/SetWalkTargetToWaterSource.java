@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
@@ -78,6 +79,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
 
     @Override
     protected void start(E entity) {
+        NeedWalkNavigation.name(entity, this.target);
         BrainUtil.setMemory(
                 entity,
                 MemoryModuleType.WALK_TARGET,

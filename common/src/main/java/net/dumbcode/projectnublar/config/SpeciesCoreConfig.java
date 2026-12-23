@@ -14,7 +14,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * loaded, and for a value that is not a number, it returns the default of its key. All defaults are
  * start values, tuned in game.
  *
- * <p>The loader holds a value inside the range of its key. It does not test the four path prices
+ * <p>The loader holds a value inside the range of its key. It does not test the three path prices
  * and the order of the two knockback masses: their getters do, and {@link #logWrongValues()} logs
  * the wrong ones.
  *
@@ -74,7 +74,6 @@ public final class SpeciesCoreConfig {
         water.swimCost.logIfWrong(warningLog);
         water.wadeCost.logIfWrong(warningLog);
         path.dangerFireCost.logIfWrong(warningLog);
-        path.damageFireCost.logIfWrong(warningLog);
 
         if (!body.massesInOrder()) {
             warningLog.accept(
@@ -294,14 +293,6 @@ public final class SpeciesCoreConfig {
      */
     public double dangerFireCost() {
         return path.dangerFireCost.read();
-    }
-
-    /**
-     * Returns the path price of a place in fire ({@code path.damage_fire_cost}): finite and above
-     * 0.
-     */
-    public double damageFireCost() {
-        return path.damageFireCost.read();
     }
 
     /**
@@ -589,7 +580,6 @@ public final class SpeciesCoreConfig {
     /** The {@code path} keys. */
     private static final class PathKeys {
         private final Price dangerFireCost;
-        private final Price damageFireCost;
 
         private PathKeys(ModConfigSpec.Builder builder) {
             builder.push("path");
@@ -599,12 +589,6 @@ public final class SpeciesCoreConfig {
                             "danger_fire_cost",
                             8.0,
                             "The path price of a place beside fire (BD-34).");
-            damageFireCost =
-                    Price.define(
-                            builder,
-                            "damage_fire_cost",
-                            16.0,
-                            "The path price of a place in fire (BD-34).");
             builder.pop();
         }
     }

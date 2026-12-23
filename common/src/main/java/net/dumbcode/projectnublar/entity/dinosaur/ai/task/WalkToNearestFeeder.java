@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -91,6 +92,7 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     @Override
     protected void start(E entity) {
         this.spot = standingSpot(this.target, entity);
+        NeedWalkNavigation.name(entity, this.spot);
         this.lastPlace = entity.position();
         this.stillTicks = 0;
         BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), this.closeEnoughDist.apply(entity, this.target)));

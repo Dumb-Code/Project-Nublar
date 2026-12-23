@@ -2,15 +2,23 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
+import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnBrake;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
@@ -20,10 +28,17 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The dinosaurs' navigation: vanilla's ground navigation with the mod's path search
- * ({@link FenceAwareNodeEvaluator}) and five changes of its own.
+ * ({@link FenceAwareNodeEvaluator}) and nine changes of its own.
  * <ul>
  *   <li><b>Goal tolerance</b> (row B53b, {@link #reachRange}): a wide body reaches its goal when it is near it,
- *       because it cannot stand on a goal in a niche that is narrower than the body.</li>
+ *       because it cannot stand on a goal in a niche that is narrower than the body. In water in which the animal
+ *       swims it comes no nearer than the surface.</li>
+ *   <li><b>Bank toll</b> (D743, {@link TollPathFinder}): a path pays for each step between land and water.</li>
+ *   <li><b>Second search near water</b> (D384, {@link #searchAgain}): a walk to food, to water or to prey that finds no
+ *       way near water searches once more, with a low price for deep water and no toll. When that finds no way too,
+ *       the next second search for the same goal waits {@value #RETRY_WAIT_TICKS} ticks.</li>
+ *   <li><b>Slow swimmers</b> ({@link #doStuckDetection}): a swimmer is stuck by its speed in water, not on land.</li>
+ *   <li><b>Climb out of the water</b> ({@link #isClimbingOut}): the path waits for the end of the climb.</li>
  *   <li><b>Open doors</b> (row B52b, {@link DoorAim}): the search marks each path node whose footprint holds an
  *       open door. From 3 blocks before such a node to 1 block past it the body walks on the middle line of the
  *       free part of the opening, beside the door's panel. The doors are read again in each of these ticks, so a
@@ -37,7 +52,7 @@ import org.jetbrains.annotations.Nullable;
  *       place, also over an edge beside it.</li>
  * </ul>
  */
-public class FenceAwareNavigation extends GroundPathNavigation {
+public class FenceAwareNavigation extends GroundPathNavigation implements NeedWalkNavigation {
 
     /** How near a wide body comes to the end of its path, in blocks on each axis. */
     private static final float END_TOLERANCE = 0.5F;
@@ -45,9 +60,54 @@ public class FenceAwareNavigation extends GroundPathNavigation {
     private static final int STRAIGHT_BLOCKS = 4;
     /** A place of the path this much higher or lower than the body can lie on another floor. In blocks. */
     private static final double LEVEL_BLOCKS = 1.0;
+    /** The part of the swim price that counts in a second search. */
+    private static final float RETRY_SWIM_SHARE = 0.25F;
+    /** A search so near the goal of a need walk belongs to that walk. In blocks on each axis. */
+    private static final int NEED_GOAL_BLOCKS = 1;
+    /** A search so near the prey belongs to the hunt: the prey moves while the hunter plans. In blocks on each axis. */
+    private static final int PREY_BLOCKS = 2;
+    /** Water so near the start or the goal of a search can be what stops it. In blocks on each axis. */
+    private static final int NEAR_WATER_BLOCKS = 4;
+    /** So long after a second search that found no way there is no other one for the same goal. In ticks. */
+    private static final int RETRY_WAIT_TICKS = 40;
+    /** The number of no entity, for a walk to a place. */
+    private static final int NO_PREY = -1;
 
+    /** The ticks between two looks of vanilla at how far the animal came. */
+    private static final int STUCK_CHECK_TICKS = 100;
+    /** An animal that made less than this part of its way is stuck, as in vanilla. */
+    private static final double STUCK_WAY_SHARE = 0.25;
+    /**
+     * The speed of a swimmer in blocks per tick, for a movement speed of 1: vanilla adds 0.02 of the movement speed in
+     * each tick, and the water leaves four fifths of the motion.
+     */
+    private static final double SWIM_SPEED = 0.1;
+
+    /** The path finder. Vanilla's constructor makes it, before the fields of this class: so it has no value here. */
+    private TollPathFinder tollFinder;
+    /** The prices of water and fire for this animal. */
+    private final PathCosts.Cache pathCosts = new PathCosts.Cache();
+    /** The goal of the last walk to food or water, or null before the first. */
+    private @Nullable BlockPos needGoal;
+    /** The last second search that found no way, or null before the first. */
+    private @Nullable FailedRetry failedRetry;
     /** The place that a hunter last chose for a straight run, on the path of that time. */
     private @Nullable Node straightPlace;
+
+    /**
+     * A second search that found no way.
+     *
+     * @param goal   where the walk goes to
+     * @param preyId the number of the prey that the walk hunts, or {@link #NO_PREY}
+     * @param time   the game time of the search
+     */
+    private record FailedRetry(BlockPos goal, int preyId, long time) {
+        /** Whether a walk has the same goal. Prey stays the same goal wherever it goes. */
+        private boolean isFor(BlockPos otherGoal, int otherPreyId) {
+            return this.preyId == otherPreyId
+                    && (otherPreyId != NO_PREY || this.goal.distChessboard(otherGoal) <= NEED_GOAL_BLOCKS);
+        }
+    }
 
     public FenceAwareNavigation(Mob mob, Level level) {
         super(mob, level);
@@ -55,21 +115,79 @@ public class FenceAwareNavigation extends GroundPathNavigation {
 
     @Override
     protected PathFinder createPathFinder(int maxVisitedNodes) {
-        this.nodeEvaluator = new FenceAwareNodeEvaluator();
-        this.nodeEvaluator.setCanPassDoors(true);
-        return new PathFinder(this.nodeEvaluator, maxVisitedNodes);
+        FenceAwareNodeEvaluator evaluator = new FenceAwareNodeEvaluator();
+        evaluator.setCanPassDoors(true);
+        this.nodeEvaluator = evaluator;
+        this.tollFinder = new TollPathFinder(evaluator, maxVisitedNodes, evaluator::isWet);
+        return this.tollFinder;
+    }
+
+    /** Returns the place for the prices of this animal; only {@link PathCosts} reads and writes it. */
+    public PathCosts.Cache pathCosts() {
+        return this.pathCosts;
+    }
+
+    @Override
+    public void needWalkGoal(BlockPos spot) {
+        this.needGoal = spot.immutable();
     }
 
     @Override
     protected @Nullable Path createPath(
             Set<BlockPos> targets, int radiusOffset, boolean above, int reachRange, float maxPathLength) {
-        int range = reachRange(reachRange, this.mob.getBbWidth());
-        Path found = super.createPath(targets, radiusOffset, above, range, maxPathLength);
-        // Vanilla gives the path in use back for the same target: no search ran, and its doors are marked.
-        if (found != null && found != this.path) {
-            this.markDoors(found);
+        if (this.isClimbingOut()) {
+            return this.path;
         }
-        return found;
+        float width = this.mob.getBbWidth();
+        int range = this.wouldSwimAtOneOf(targets)
+                ? swimReachRange(reachRange, width) : reachRange(reachRange, width);
+        double toll = PathCosts.bankToll();
+        this.tollFinder.setToll(toll);
+        Path found = super.createPath(targets, radiusOffset, above, range,
+                TollPathFinder.lengthLimit(maxPathLength, toll));
+        // Vanilla gives the path in use back for the same target: no search ran, and its doors are marked.
+        if (found == null || found == this.path) {
+            return found;
+        }
+        this.markDoors(found);
+        if (found.canReach() || targets.size() != 1) {
+            return found;
+        }
+        BlockPos goal = targets.iterator().next();
+        int preyId = this.preyIdAt(goal);
+        if ((preyId == NO_PREY && !this.isNeedGoal(goal)) || this.waitsToRetry(goal, preyId)) {
+            return found;
+        }
+        BlockPos start = above ? this.mob.blockPosition().above() : this.mob.blockPosition();
+        PathNavigationRegion region = this.regionAround(start, (int) (maxPathLength + radiusOffset));
+        if (!isNearWater(region, start) && !isNearWater(region, found.getTarget())) {
+            return found;
+        }
+        Path second = this.searchAgain(region, targets, range, maxPathLength, 1);
+        if (second == null || !second.canReach()) {
+            this.failedRetry = new FailedRetry(goal, preyId, this.level.getGameTime());
+            return found;
+        }
+        this.markDoors(second);
+        return second;
+    }
+
+    /**
+     * Whether the body climbs out of the water now, for at most some 10 ticks. In the air vanilla plans no path, so a
+     * hunter whose prey moves would lose its walk, and vanilla takes a place for reached when the body is above it.
+     */
+    private boolean isClimbingOut() {
+        return this.mob.getMoveControl() instanceof HerdMoveControl control
+                && control.moveOperation() == MoveOperation.CLIMB_OUT;
+    }
+
+    private boolean wouldSwimAtOneOf(Set<BlockPos> targets) {
+        for (BlockPos target : targets) {
+            if (this.mob instanceof Dinosaur dinosaur && WaterNodes.wouldSwimAt(dinosaur, target)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -80,6 +198,88 @@ public class FenceAwareNavigation extends GroundPathNavigation {
      */
     static int reachRange(int given, float width) {
         return Math.max(given, BodyFit.cells(width) / 2);
+    }
+
+    /**
+     * Returns {@link #reachRange} for a goal in water in which the animal swims: one block more than half the columns.
+     * It does not add the block to what the caller asked for: vanilla gives the range of a path back for its next
+     * plan, so the range would grow with each plan.
+     *
+     * @param given the distance that the caller asked for, in blocks
+     * @param width the hitbox width, in blocks
+     */
+    static int swimReachRange(int given, float width) {
+        return Math.max(given, reachRange(0, width) + 1);
+    }
+
+    /** Whether a search belongs to the last walk to food or water. */
+    private boolean isNeedGoal(BlockPos goal) {
+        return this.needGoal != null && this.needGoal.distChessboard(goal) <= NEED_GOAL_BLOCKS;
+    }
+
+    /** The number of the prey that a search belongs to, or {@link #NO_PREY} for one that is no part of a hunt. */
+    private int preyIdAt(BlockPos goal) {
+        LivingEntity prey = this.mob.getTarget();
+        return prey != null && prey.blockPosition().distChessboard(goal) <= PREY_BLOCKS ? prey.getId() : NO_PREY;
+    }
+
+    /** Whether the last second search for a goal found no way, and that was a short time ago. */
+    private boolean waitsToRetry(BlockPos goal, int preyId) {
+        return this.failedRetry != null && this.failedRetry.isFor(goal, preyId)
+                && this.level.getGameTime() - this.failedRetry.time() < RETRY_WAIT_TICKS;
+    }
+
+    /**
+     * Vanilla plans the path again after a block change near it, and takes the old path away first. While the body
+     * climbs out of the water the path waits, so the new plan waits too.
+     */
+    @Override
+    public void recomputePath() {
+        if (this.isClimbingOut()) {
+            this.hasDelayedRecomputation = true;
+            return;
+        }
+        super.recomputePath();
+    }
+
+    /** The blocks of a search: vanilla's cube round the start. It loads no chunk. */
+    private PathNavigationRegion regionAround(BlockPos start, int radius) {
+        return new PathNavigationRegion(this.level, start.offset(-radius, -radius, -radius),
+                start.offset(radius, radius, radius));
+    }
+
+    private static boolean isNearWater(PathNavigationRegion region, BlockPos pos) {
+        int near = NEAR_WATER_BLOCKS;
+        for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-near, -near, -near), pos.offset(near, near, near))) {
+            if (WaterSpots.isWater(region.getBlockState(cell))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The second search of a walk (D384): a low price for swim water and no bank toll. It asks the path finder itself,
+     * because {@code createPath} gives the path in use back for the same target. The prices and the toll are the
+     * normal ones again when it returns.
+     *
+     * @param maxPathLength the longest path, in blocks
+     * @param visitedShare  the part of the visited nodes that this search may look at
+     */
+    private @Nullable Path searchAgain(PathNavigationRegion region, Set<BlockPos> targets, int reachRange,
+                                       float maxPathLength, float visitedShare) {
+        FenceAwareNodeEvaluator evaluator = (FenceAwareNodeEvaluator) this.nodeEvaluator;
+        evaluator.setSwimShare(RETRY_SWIM_SHARE);
+        this.tollFinder.setToll(0);
+        try {
+            return this.tollFinder.findPath(region, this.mob, targets, maxPathLength, reachRange, visitedShare);
+        } finally {
+            evaluator.setSwimShare(1);
+            this.tollFinder.setToll(PathCosts.bankToll());
+            if (this.mob instanceof Dinosaur dinosaur) {
+                PathCosts.of(dinosaur).applyTo(dinosaur, 1);
+            }
+        }
     }
 
     private void markDoors(Path found) {
@@ -101,7 +301,8 @@ public class FenceAwareNavigation extends GroundPathNavigation {
      * <p>A wide body walks on to {@link #END_TOLERANCE} from the last node; vanilla's half body width would end the
      * path of the widest species more than a block before it.
      *
-     * <p>For a hunter the next place is the farthest one that it can run straight at.
+     * <p>For a hunter the next place is the farthest one that it can run straight at. A swimmer has its feet deep
+     * below the surface, where a swim node lies, so it reaches each place under the surface that it swims over.
      */
     @Override
     protected void followThePath() {
@@ -115,13 +316,50 @@ public class FenceAwareNavigation extends GroundPathNavigation {
         if (width > 1.0F && this.path.getNextNodeIndex() == this.path.getNodeCount() - 1) {
             this.maxDistanceToWaypoint = END_TOLERANCE;
         }
-        boolean isThere = Math.abs(this.mob.getX() - place.x) < this.maxDistanceToWaypoint
-                && Math.abs(this.mob.getZ() - place.z) < this.maxDistanceToWaypoint
-                && Math.abs(this.mob.getY() - place.y) < this.getMaxVerticalDistanceToWaypoint();
+        boolean isAtHeight = Math.abs(this.mob.getY() - place.y) < this.getMaxVerticalDistanceToWaypoint()
+                || place.y <= this.swimRow();
+        boolean isThere = isAtHeight && Math.abs(this.mob.getX() - place.x) < this.maxDistanceToWaypoint
+                && Math.abs(this.mob.getZ() - place.z) < this.maxDistanceToWaypoint;
         if (isThere || this.canCutCorner(this.path.getNextNode().type) && this.isPast(feet, place)) {
             this.path.advance();
         }
         this.doStuckDetection(feet);
+    }
+
+    /**
+     * Vanilla's two checks that end the path of an animal that gets no further. Both count with the speed on land, and
+     * so they also end the path of a swimmer that gets on well. For a swimmer the way of the last
+     * {@value #STUCK_CHECK_TICKS} ticks is measured by its speed in water, and the time limit, which vanilla counts
+     * for the whole path, starts again at each place.
+     */
+    @Override
+    protected void doStuckDetection(Vec3 feet) {
+        if (!Double.isNaN(this.swimRow())) {
+            if (this.tick - this.lastStuckCheck > STUCK_CHECK_TICKS) {
+                double way = STUCK_CHECK_TICKS * SWIM_SPEED * this.mob.getSpeed();
+                if (feet.distanceTo(this.lastStuckCheckPos) >= STUCK_WAY_SHARE * way) {
+                    this.lastStuckCheck = this.tick;
+                }
+                // Without a new start of the ticks, vanilla looks now, sees no way at all and ends the path.
+                this.lastStuckCheckPos = feet;
+            }
+            if (!this.path.isDone() && !this.path.getNextNodePos().equals(this.timeoutCachedNode)) {
+                this.timeoutTimer = 0;
+            }
+        }
+        super.doStuckDetection(feet);
+    }
+
+    /** The row of the swim node in which the animal swims; NaN, which no place is below, while it does not swim. */
+    private double swimRow() {
+        return this.mob instanceof Dinosaur dinosaur ? WaterNodes.swimRow(dinosaur) : Double.NaN;
+    }
+
+    /** Vanilla's place of the animal on its path. A swimmer is at the surface, as the swim nodes are. */
+    @Override
+    protected Vec3 getTempMobPos() {
+        double row = this.swimRow();
+        return Double.isNaN(row) ? super.getTempMobPos() : new Vec3(this.mob.getX(), row, this.mob.getZ());
     }
 
     /** Vanilla's test whether the body went past a place: the place lies behind it, on the way to the one after. */
@@ -138,10 +376,13 @@ public class FenceAwareNavigation extends GroundPathNavigation {
 
     /**
      * Vanilla walks to the next path node. Near an open door the body walks on the door's line instead, and in a turn
-     * it slows down.
+     * it slows down. While the body climbs out of the water the path waits: no place is reached, and no walk is stuck.
      */
     @Override
     public void tick() {
+        if (this.isClimbingOut()) {
+            return;
+        }
         super.tick();
         if (this.isDone()) {
             return;
@@ -221,8 +462,11 @@ public class FenceAwareNavigation extends GroundPathNavigation {
         return TurnBrake.modifier(this.speedModifier, speed, maxTurn, angle, Math.sqrt(dx * dx + dz * dz));
     }
 
-    /** Whether the body would go on over an edge, or into a hazard that it does not touch yet. */
+    /** Whether the body would go on over an edge, or into a hazard that it does not touch yet. A swimmer cannot. */
     private boolean rollsIntoDanger(Dinosaur dinosaur, double speed) {
+        if (!Double.isNaN(this.swimRow())) {
+            return false;
+        }
         AABB body = dinosaur.getBoundingBox();
         double roll = TurnBrake.rollBlocks(this.speedModifier, speed);
         AABB ahead = body.move(Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(roll));

@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.move.FollowParent;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
@@ -70,6 +71,25 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
         return isFreeToFollow(calf)
                 && super.checkExtraStartConditions(level, calf)
                 && !isTooNear(calf, this.followingEntity);
+    }
+
+    /**
+     * The library sets the price of water in a path to 0 for the run. A calf keeps its own price:
+     * else it would swim to its parent where it can walk.
+     */
+    @Override
+    protected void start(Dinosaur calf) {
+        float price = calf.getPathfindingMalus(PathType.WATER);
+        super.start(calf);
+        calf.setPathfindingMalus(PathType.WATER, price);
+    }
+
+    /** The library writes the price from before the run, which can be an old one by now. */
+    @Override
+    protected void stop(Dinosaur calf) {
+        float price = calf.getPathfindingMalus(PathType.WATER);
+        super.stop(calf);
+        calf.setPathfindingMalus(PathType.WATER, price);
     }
 
     @Override

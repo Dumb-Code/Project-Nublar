@@ -4,6 +4,8 @@ import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,7 +15,9 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,13 +29,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 /**
  * The only herd class that reads blocks (spec "Fitting"; the 26.2 port changes this one place). Every test
  * uses a member's {@link ClearanceBox}:
  * <ul>
  *   <li><b>Fit</b>: the vanilla collision query ({@code noCollision}) on the whole box at feet height, or
  *       raised by {@link #STEP_HEIGHT}. Real collision shapes: leaves, slabs, carpets, glass and barrier
- *       blocks count as they are; nothing is special-cased.</li>
+ *       blocks count as they are. One exception: a thing on water that the animal breaks, such as a lily pad
+ *       ({@link ThinCover}), counts as air.</li>
  *   <li><b>Ground</b>: a collision shape within {@link #MAX_DROP} blocks under the column that holds the box
  *       centre (fix P12c, {@link GroundSupport#standTop}: under at least half the columns when the centre lies on
  *       a column boundary; before P12c any footprint column was enough, so a body 0.6 past a rim "stood"), with
@@ -61,7 +68,10 @@ public final class BodyFit {
      * value for the playtest.
      */
     public static final int MAX_HUNT_DROP = 6;
-    /** The dinosaurs' step height: the {@code STEP_HEIGHT} attribute of 1.0 ({@code Dinosaur.createAttributes}). */
+    /**
+     * The rise that each stand and fit test tries, in blocks. For a body with a higher step the
+     * guard of {@code HerdMoveControl} asks once more, at that height.
+     */
     static final double STEP_HEIGHT = 1.0D;
     static final double SIDE_ROOM_STEP = 0.5D;
     /** Side room is measured up to this far: 3 lanes 4.2 apart in open ground (Gallimimus) need 4.2 on each side, a wider species more (plan review decision 9). */
@@ -170,14 +180,17 @@ public final class BodyFit {
         /** The body does not move while its path is computed, so one context serves every node. */
         private final CollisionContext context;
         private final double width;
+        private final Predicate<BlockState> readAsAir;
 
-        private PathProbe(BodyFit fit, ServerLevel level, Dinosaur dinosaur, ClearanceBox box) {
+        private PathProbe(BodyFit fit, ServerLevel level, Dinosaur dinosaur, ClearanceBox box,
+                          Predicate<BlockState> readAsAir) {
             this.fit = fit;
             this.level = level;
             this.dinosaur = dinosaur;
             this.box = box;
             this.context = CollisionContext.of(dinosaur);
             this.width = dinosaur.getBbWidth();
+            this.readAsAir = readAsAir;
         }
 
         /**
@@ -192,8 +205,8 @@ public final class BodyFit {
         public boolean fitsAt(BlockGetter region, int nodeX, int nodeY, int nodeZ) {
             double x = ClearanceBox.nodeCentre(nodeX, this.width);
             double z = ClearanceBox.nodeCentre(nodeZ, this.width);
-            double feetY = ClearanceBox.quantise(this.fit.feetAt(region, this.context, this.width, x, nodeY, z));
-            return this.fit.boxCellsEmpty(region, this.context, this.box, x, feetY, z)
+            double feetY = ClearanceBox.quantise(this.fit.feetAt(region, this, x, nodeY, z));
+            return this.fit.boxCellsEmpty(region, this, x, feetY, z)
                     || this.fit.fits(this.level, this.dinosaur, this.box, x, feetY, z);
         }
     }
@@ -203,8 +216,10 @@ public final class BodyFit {
      * run for it ({@link HerdSpacing#applies}: no group, or fighting), so vanilla pathing stays as it was: a
      * solo animal's box can be far taller than its hitbox (the model top sets it), and nothing stops its
      * body at a gap. Server thread only; paths are computed synchronously in the mob's tick.
+     *
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
      */
-    public static @Nullable PathProbe pathProbe(Dinosaur dinosaur) {
+    public static @Nullable PathProbe pathProbe(Dinosaur dinosaur, Predicate<BlockState> readAsAir) {
         if (!(dinosaur.level() instanceof ServerLevel level) || !HerdSpacing.applies(dinosaur)) {
             return null;
         }
@@ -213,7 +228,7 @@ public final class BodyFit {
             return null;
         }
         ClearanceBox box = dinosaur.getMoveControl() instanceof HerdMoveControl control ? control.box() : boxOf(dinosaur);
-        return new PathProbe(group.fit(), level, dinosaur, box);
+        return new PathProbe(group.fit(), level, dinosaur, box, readAsAir);
     }
 
     /**
@@ -478,12 +493,69 @@ public final class BodyFit {
         return Double.NaN;
     }
 
-    /** The vanilla collision query on the whole box, a hair smaller so touching faces do not count. */
+    /**
+     * The vanilla collision query on the whole box, a hair smaller so touching faces do not count. A thing on water
+     * that the animal breaks does not count either.
+     */
     private boolean boxClear(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
         double half = box.halfWidth();
         AABB aabb = new AABB(x - half + EPSILON, feetY + EPSILON, z - half + EPSILON,
                 x + half - EPSILON, feetY + box.height() - EPSILON, z + half - EPSILON);
-        return level.noCollision(walker, aabb);
+        return level.noCollision(walker, aabb) || (walker instanceof Dinosaur dinosaur
+                && hitsOnlyCovers(level, walker, aabb, ThinCover.readAsAir(dinosaur), state -> false));
+    }
+
+    /**
+     * Returns whether a box is free for a body: vanilla's collision query, but a thing on water that the body
+     * breaks does not count.
+     *
+     * @param level     the blocks and the entities to ask
+     * @param walker    the body that the box belongs to, or null for none
+     * @param box       the box
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
+     */
+    public static boolean isFree(CollisionGetter level, @Nullable Entity walker, AABB box,
+                                 Predicate<BlockState> readAsAir) {
+        return isFree(level, walker, box, readAsAir, state -> false);
+    }
+
+    /**
+     * Returns whether a box is free for a body, as {@link #isFree(CollisionGetter, Entity, AABB, Predicate)}, with
+     * more blocks that do not count.
+     *
+     * @param level     the blocks and the entities to ask
+     * @param walker    the body that the box belongs to, or null for none
+     * @param box       the box
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
+     * @param opened    the blocks that count as air at each place
+     */
+    public static boolean isFree(CollisionGetter level, @Nullable Entity walker, AABB box,
+                                 Predicate<BlockState> readAsAir, Predicate<BlockState> opened) {
+        return level.noCollision(walker, box) || hitsOnlyCovers(level, walker, box, readAsAir, opened);
+    }
+
+    /** The second look at a box that is not free: whether only things that the body breaks or opens are in it. */
+    private static boolean hitsOnlyCovers(CollisionGetter level, @Nullable Entity walker, AABB box,
+                                          Predicate<BlockState> readAsAir, Predicate<BlockState> opened) {
+        BlockCollisions<Boolean> covers = new BlockCollisions<>(level, walker, box, false,
+                (pos, shape) -> opened.test(level.getBlockState(pos)) || isBrokenCover(level, pos, readAsAir));
+        while (covers.hasNext()) {
+            if (!covers.next()) {
+                return false;
+            }
+        }
+        return level.noEntityCollision(walker, box) && level.noBorderCollision(walker, box);
+    }
+
+    /**
+     * Returns whether a block lies on water and counts as air there.
+     *
+     * @param level     the blocks to read
+     * @param pos       the place of the block
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
+     */
+    public static boolean isBrokenCover(BlockGetter level, BlockPos pos, Predicate<BlockState> readAsAir) {
+        return readAsAir.test(level.getBlockState(pos)) && WaterSpots.isWater(level.getBlockState(pos.below()));
     }
 
     /** A hazard in the feet layer (water has no collision shape, so the fit test does not see it). */
@@ -545,12 +617,12 @@ public final class BodyFit {
      * triceratops) is not under the body and must not lift the feet; the fit test looks at it instead.
      * Reads through the path's region (no chunk loads).
      */
-    private double feetAt(BlockGetter region, CollisionContext context, double hitboxWidth, double x, int nodeY, double z) {
-        double half = hitboxWidth / 2D;
+    private double feetAt(BlockGetter region, PathProbe probe, double x, int nodeY, double z) {
+        double half = probe.width / 2D;
         double feet = Double.NaN;
         for (int bx = Mth.floor(x - half + EPSILON); bx <= Mth.floor(x + half - EPSILON); bx++) {
             for (int bz = Mth.floor(z - half + EPSILON); bz <= Mth.floor(z + half - EPSILON); bz++) {
-                double column = ClearanceBox.columnFeet(nodeY, shapeTop(region, context, bx, nodeY, bz), shapeTop(region, context, bx, nodeY - 1, bz));
+                double column = ClearanceBox.columnFeet(nodeY, shapeTop(region, probe, bx, nodeY, bz), shapeTop(region, probe, bx, nodeY - 1, bz));
                 if (!Double.isNaN(column) && !(column <= feet)) {
                     feet = column;
                 }
@@ -559,10 +631,10 @@ public final class BodyFit {
         return Double.isNaN(feet) ? nodeY : feet;
     }
 
-    /** The top of the collision shape in one cell, 0 when it has none. */
-    private double shapeTop(BlockGetter region, CollisionContext context, int bx, int by, int bz) {
-        VoxelShape shape = region.getBlockState(this.pos.set(bx, by, bz)).getCollisionShape(region, this.pos, context);
-        return shape.isEmpty() ? 0D : shape.max(Direction.Axis.Y);
+    /** The top of the collision shape in one cell, 0 when it has none or the body breaks the block. */
+    private double shapeTop(BlockGetter region, PathProbe probe, int bx, int by, int bz) {
+        VoxelShape shape = region.getBlockState(this.pos.set(bx, by, bz)).getCollisionShape(region, this.pos, probe.context);
+        return shape.isEmpty() || isBrokenCover(region, this.pos, probe.readAsAir) ? 0D : shape.max(Direction.Axis.Y);
     }
 
     /**
@@ -573,13 +645,14 @@ public final class BodyFit {
      * and it does not look at entities (boats) or the world border; vanilla's typing ignores them too, and
      * the guard still sees them. Reads through the path's region (no chunk loads).
      */
-    private boolean boxCellsEmpty(BlockGetter region, CollisionContext context, ClearanceBox box, double x, double feetY, double z) {
+    private boolean boxCellsEmpty(BlockGetter region, PathProbe probe, double x, double feetY, double z) {
+        ClearanceBox box = probe.box;
         double half = box.halfWidth();
         int top = Mth.floor(feetY + box.height() - EPSILON);
         for (int by = Mth.floor(feetY + EPSILON) - 1; by <= top; by++) {
             for (int bx = Mth.floor(x - half + EPSILON); bx <= Mth.floor(x + half - EPSILON); bx++) {
                 for (int bz = Mth.floor(z - half + EPSILON); bz <= Mth.floor(z + half - EPSILON); bz++) {
-                    double shapeTop = shapeTop(region, context, bx, by, bz);
+                    double shapeTop = shapeTop(region, probe, bx, by, bz);
                     if (shapeTop > 0D && by + shapeTop > feetY + EPSILON) {
                         return false;
                     }

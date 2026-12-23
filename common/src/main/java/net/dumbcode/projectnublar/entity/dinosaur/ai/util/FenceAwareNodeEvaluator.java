@@ -2,10 +2,15 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import it.unimi.dsi.fastutil.longs.Long2DoubleMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
+import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -29,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The dinosaurs' node evaluator: vanilla walking paths with these changes.
@@ -61,6 +67,12 @@ import java.util.Set;
  *       block, a node that hangs over the edge of such a step ({@link #isOverStep}) is a rim, not a cliff.</li>
  *   <li>The places whose footprint holds an open door are noted for the navigation (row B52b,
  *       {@link #holdsOpenDoor}).</li>
+ *   <li>Water (BD-15, BD-34, {@link WaterNodes}): water in which the animal wades is ground with a price of its own,
+ *       {@link PathType#BREACH}, which vanilla gives to no walking animal. Vanilla's own rules see such water as air
+ *       ({@link WaterNodes#view}), so they find the floor below it, and a shore beside it is plain ground. Deeper water is
+ *       closed for a walk. There the animal swims, from one swim node ({@link PathType#WATER}) to the next. The
+ *       fence rule above holds for the swim nodes too.</li>
+ *   <li>The prices of water and fire are those of the animal ({@link PathCosts}).</li>
  * </ul>
  * <p>
  * How vanilla 26.2 calls the two overrides ({@code WalkNodeEvaluator}): every node type comes from
@@ -76,11 +88,10 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     /** Two heights this close are equal. In blocks. */
     private static final double EPSILON = 1.0E-4;
-    /**
-     * The highest step of a herd member, in blocks. Its guard ({@code HerdMoveControl}) tests the body at its own
-     * height and one block up, so it holds the body at each higher step.
-     */
-    private static final double GUARDED_STEP = 1.0;
+    /** The highest step that the rim rules ({@link BodyFit.NodeSupport}) know, in blocks. */
+    private static final double RIM_STEP = 1.0;
+    /** The rows in which the next swim node can lie, from the one before (row B54b). The first that fits is taken. */
+    private static final int[] SWIM_ROWS = {0, 1, -1, 2, -2};
 
     /**
      * The three electric blocks. The search tests each block that the body covers at each place, and a lookup in
@@ -108,37 +119,83 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private final Long2DoubleMap feetHeights = new Long2DoubleOpenHashMap();
     /** The places of the last search whose footprint holds an open door. */
     private final LongSet openDoorNodes = new LongOpenHashSet();
+    /** The water of the search. */
+    private final WaterNodes water = new WaterNodes(this::isFenceOrWire);
+    /** The part of the swim price that counts in the next search: 1, or less for a second try. */
+    private float swimShare = 1;
+    /** The node whose neighbours are searched. */
+    private @Nullable Node from;
+    /**
+     * The swim nodes of the search by place. Vanilla's map holds the nodes of a walk, and its search for ground writes
+     * "blocked" on the node in the water: that must not be the swim node of the same place.
+     */
+    private final Long2ObjectMap<Node> swimNodes = new Long2ObjectOpenHashMap<>();
+    /** The neighbours of a swim node to the four sides, by the number of the direction. */
+    private final Node[] swimSides = new Node[Direction.Plane.HORIZONTAL.length()];
 
     @Override
     public void prepare(PathNavigationRegion region, Mob mob) {
         super.prepare(region, mob);
         this.openDoorNodes.clear();
         this.feetHeights.clear();
-        this.probe = mob instanceof Dinosaur dinosaur ? BodyFit.pathProbe(dinosaur) : null;
-        this.edges = mob instanceof Dinosaur dinosaur ? BodyFit.nodeSupport(dinosaur) : null;
+        this.swimNodes.clear();
+        if (mob instanceof Dinosaur dinosaur) {
+            this.prepareFor(region, dinosaur);
+        }
         this.fenceOpened = false;
-        this.step = this.probe == null ? mob.maxUpStep() : Math.min(mob.maxUpStep(), GUARDED_STEP);
+        this.step = mob.maxUpStep();
+    }
+
+    private void prepareFor(PathNavigationRegion region, Dinosaur dinosaur) {
+        Predicate<BlockState> readAsAir = ThinCover.readAsAir(dinosaur);
+        this.probe = BodyFit.pathProbe(dinosaur, readAsAir);
+        this.edges = BodyFit.nodeSupport(dinosaur);
+        PathCosts.of(dinosaur).applyTo(dinosaur, this.swimShare);
+        this.water.begin(region, dinosaur, readAsAir, this.opensFences());
+        this.currentContext = this.water.view(region, dinosaur);
     }
 
     @Override
     public void done() {
         this.probe = null;
         this.edges = null;
+        this.from = null;
         this.feetHeights.clear();
+        this.swimNodes.clear();
+        this.water.clear();
         super.done();
+    }
+
+    /**
+     * Sets how much of the swim price counts in the next searches.
+     *
+     * @param share 1 for the whole price, or a part of it for a second try
+     */
+    void setSwimShare(float share) {
+        this.swimShare = share;
     }
 
     /**
      * The node check: vanilla's whole-body typing, then the cliff-edge rules (fix P12c), then the clearance
      * box. A node whose fence was opened keeps its vanilla type, so the walk up to the fence stays as it was;
-     * a node vanilla refused is not read again.
+     * a node vanilla refused is not read again. A place with only swim water under the body is closed for a walk.
+     * One beside such water keeps its ground and costs what a shore costs.
      */
     @Override
     public PathType getPathTypeOfMob(PathfindingContext context, int x, int y, int z, Mob mob) {
         this.fenceOpened = false;
+        if (this.isOverSwimWaterOnly(context, x, y, z)) {
+            return PathType.BLOCKED;
+        }
         PathType type = super.getPathTypeOfMob(context, x, y, z, mob);
+        if (type == PathType.WATER) {
+            type = PathType.WATER_BORDER;
+        }
         if (this.fenceOpened || mob.getPathfindingMalus(type) < 0F) {
             return type;
+        }
+        if (this.water.hasWater() && this.water.isUnderRoof(x, y, z)) {
+            return PathType.BLOCKED;
         }
         if (this.edges != null) {
             type = this.edges.typeAt(context.level(), x, y, z, type);
@@ -163,23 +220,133 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     @Override
     public PathType getPathType(PathfindingContext context, int x, int y, int z) {
         if (this.isFenceOrWire(context.getBlockState(new BlockPos(x, y, z)))) {
-            if (this.mob instanceof Dinosaur dinosaur && DinoNeedsUtils.allNeedsAtZero(dinosaur)) {
+            if (this.opensFences()) {
                 this.fenceOpened = true;
                 return PathType.OPEN;
             }
             return PathType.FENCE;
         }
-        return super.getPathType(context, x, y, z);
+        PathType type = super.getPathType(context, x, y, z);
+        if (type == PathType.WATER_BORDER) {
+            type = besideNeighbours(context, x, y, z);
+        }
+        if (type == PathType.WATER && this.water.isSwimWaterClosed()) {
+            return PathType.BLOCKED;
+        }
+        boolean isGround = type == PathType.WALKABLE && this.water.hasWater();
+        return isGround && this.water.isWater(x, y, z) ? PathType.BREACH : type;
     }
 
-    /** Vanilla's types of the blocks that the body covers. Notes the place when one of them is an open door. */
+    /**
+     * The type of ground by the blocks beside it: vanilla's {@code checkNeighbourBlocks}, once more. NeoForge asks the
+     * real fluid in that method, past {@link WaterNodes#view}, and so each place in or beside shallow water is a shore
+     * of deep water there. Here only the view counts, on both loaders.
+     */
+    private static PathType besideNeighbours(PathfindingContext context, int x, int y, int z) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    PathType type = dx == 0 && dz == 0
+                            ? PathType.OPEN : besideNeighbour(context.getPathTypeFromState(x + dx, y + dy, z + dz));
+                    if (type != PathType.OPEN) {
+                        return type;
+                    }
+                }
+            }
+        }
+        return PathType.WALKABLE;
+    }
+
+    /** What ground beside a block of a type is, or {@code OPEN} when the block does not change it. */
+    private static PathType besideNeighbour(PathType neighbour) {
+        return switch (neighbour) {
+            case DAMAGING -> PathType.DAMAGING_IN_NEIGHBOR;
+            case FIRE, LAVA -> PathType.FIRE_IN_NEIGHBOR;
+            case WATER -> PathType.WATER_BORDER;
+            case DAMAGE_CAUTIOUS -> PathType.DAMAGE_CAUTIOUS;
+            default -> PathType.OPEN;
+        };
+    }
+
+    /**
+     * Vanilla's types of the blocks that the body covers. Notes the place when one of them is an open door. Swim water
+     * carries no body that walks, so without ground beside it the body goes on down as in air.
+     */
     @Override
     public Set<PathType> getPathTypeWithinMobBB(PathfindingContext context, int x, int y, int z) {
         Set<PathType> types = super.getPathTypeWithinMobBB(context, x, y, z);
         if (types.contains(PathType.DOOR_OPEN)) {
             this.openDoorNodes.add(BlockPos.asLong(x, y, z));
         }
+        if (types.contains(PathType.WATER) && !this.hasGround(context, x, y, z)) {
+            types.remove(PathType.WATER);
+        }
         return types;
+    }
+
+    private boolean isOverSwimWaterOnly(PathfindingContext context, int x, int y, int z) {
+        for (int dx = 0; dx < this.entityWidth; dx++) {
+            for (int dz = 0; dz < this.entityDepth; dz++) {
+                if (context.getPathTypeFromState(x + dx, y, z + dz) != PathType.WATER) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Whether one column of the footprint has ground at the height of a node. */
+    private boolean hasGround(PathfindingContext context, int x, int y, int z) {
+        for (int dx = 0; dx < this.entityWidth; dx++) {
+            for (int dz = 0; dz < this.entityDepth; dz++) {
+                PathType type = this.getPathType(context, x + dx, y, z + dz);
+                if (type != PathType.OPEN && type != PathType.WATER) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether the body is in water at a node of this search, wading or swimming: such a step pays the bank toll. */
+    boolean isWet(Node node) {
+        return this.water.isWet(node.x, node.y, node.z);
+    }
+
+    /**
+     * An animal that swims starts at the surface over its feet. It takes the first place where it fits, in vanilla's
+     * order: at the block of its middle, then at the four corners of its box.
+     */
+    @Override
+    public Node getStart() {
+        BlockPos middle = this.mob.blockPosition();
+        return this.water.isSwimWater(middle.getX(), middle.getY(), middle.getZ())
+                ? this.swimStart(middle) : super.getStart();
+    }
+
+    private Node swimStart(BlockPos middle) {
+        int row = this.water.topRow(middle.getX(), middle.getY(), middle.getZ());
+        AABB box = this.mob.getBoundingBox();
+        int[] xs = {middle.getX(), Mth.floor(box.minX), Mth.floor(box.minX), Mth.floor(box.maxX), Mth.floor(box.maxX)};
+        int[] zs = {middle.getZ(), Mth.floor(box.minZ), Mth.floor(box.maxZ), Mth.floor(box.minZ), Mth.floor(box.maxZ)};
+        for (int i = 0; i < xs.length; i++) {
+            if (this.water.canSwimAt(xs[i], row, zs[i])) {
+                return this.swimNodeAt(xs[i], row, zs[i]);
+            }
+        }
+        return this.swimNodeAt(middle.getX(), row, middle.getZ());
+    }
+
+    private Node swimNodeAt(int x, int y, int z) {
+        long place = BlockPos.asLong(x, y, z);
+        Node node = this.swimNodes.get(place);
+        if (node == null) {
+            node = new Node(x, y, z);
+            node.type = PathType.WATER;
+            node.costMalus = this.mob.getPathfindingMalus(PathType.WATER);
+            this.swimNodes.put(place, node);
+        }
+        return node;
     }
 
     /** Whether the footprint at a node of the last search holds an open door. Reads no block. */
@@ -189,8 +356,72 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     @Override
     public int getNeighbors(Node[] neighbors, Node node) {
+        this.from = node;
+        if (node.type == PathType.WATER) {
+            // A swimmer climbs out from the top of the water block, not from its feet.
+            this.fromFeet = node.y + 1.0;
+            return this.swimNeighbors(neighbors, node);
+        }
         this.fromFeet = this.feetAt(node.x, node.y, node.z);
         return super.getNeighbors(neighbors, node);
+    }
+
+    /**
+     * The neighbours of a swim node, by vanilla's rule: the four sides, and a corner between two sides that are free.
+     * Vanilla's own method types the whole body twice for each node, which a swim node does not need.
+     */
+    private int swimNeighbors(Node[] neighbors, Node node) {
+        int count = 0;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            Node next = this.besideSwimNode(node.x + side.getStepX(), node.z + side.getStepZ(), side);
+            this.swimSides[side.get2DDataValue()] = next;
+            if (this.isNeighborValid(next, node)) {
+                neighbors[count++] = next;
+            }
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            Direction other = side.getClockWise();
+            Node first = this.swimSides[side.get2DDataValue()];
+            if (this.isDiagonalValid(node, first, this.swimSides[other.get2DDataValue()])) {
+                Node corner = this.besideSwimNode(node.x + side.getStepX() + other.getStepX(),
+                        node.z + side.getStepZ() + other.getStepZ(), side);
+                if (this.isDiagonalValid(corner)) {
+                    neighbors[count++] = corner;
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
+     * The place that a swimmer reaches in a column: a swim node, else ground. The search for ground starts at the
+     * height of the swimmer's feet, for water in which it wades, and goes up to one step above the water.
+     */
+    private @Nullable Node besideSwimNode(int x, int z, Direction side) {
+        double feet = this.water.swimFeet(this.from.x, this.from.y, this.from.z);
+        Node swim = this.nextSwimNode(this.from.y, feet, x, z);
+        if (swim != null) {
+            return swim;
+        }
+        int lowest = Mth.ceil(feet - EPSILON);
+        int highest = this.from.y + 1 + StepRule.riseCells(this.step);
+        return this.nextGround(x, lowest, z, highest - lowest, this.fromFeet, side, PathType.WATER);
+    }
+
+    /** The first swim node in a column that the body gets to, or null. A body in a tight spot may leave it. */
+    private @Nullable Node nextSwimNode(int row, double fromFeet, int x, int z) {
+        if (this.water.isSwimWaterClosed()) {
+            return null;
+        }
+        boolean isTight = this.from.type == PathType.WATER
+                && !this.water.canSwimAt(this.from.x, this.from.y, this.from.z);
+        for (int up : SWIM_ROWS) {
+            if (this.water.canSwimAt(x, row + up, z)
+                    && (isTight || this.water.isWayFree(this.from.x, fromFeet, this.from.z, x, row + up, z))) {
+                return this.swimNodeAt(x, row + up, z);
+            }
+        }
+        return null;
     }
 
     /**
@@ -210,6 +441,20 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
                     : null;
         }
         int riseCells = jumpSize > 0 ? StepRule.riseCells(this.step) : jumpSize;
+        Node ground = this.nextGround(x, y, z, riseCells, nodeHeight, travelDirection, blockPathTypeCurrent);
+        if (!this.water.hasWater() || (ground != null && ground.costMalus >= 0F)) {
+            return ground;
+        }
+        // From the ground into deep water. A body that wades swims off at the surface over it, not at its feet.
+        int surface = this.water.surfaceRow(this.from.x, this.from.y, this.from.z);
+        int row = surface == WaterNodes.NO_ROW ? this.from.y : surface;
+        Node swim = this.nextSwimNode(row, this.fromFeet, x, z);
+        return swim == null ? ground : swim;
+    }
+
+    /** Vanilla's search for the ground in a column, with the step rule on what it finds. */
+    private @Nullable Node nextGround(int x, int y, int z, int riseCells, double nodeHeight,
+                                      Direction travelDirection, PathType blockPathTypeCurrent) {
         Node node;
         this.searchDepth++;
         try {
@@ -309,7 +554,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     /**
      * The top of what lies under the body in one cell of the node's own row, 0 for nothing. A door panel and an
-     * opened fence are beside or in front of the body, not under it.
+     * opened fence are beside or in front of the body, not under it. A lily pad that the body breaks is nothing.
      */
     private double layerTop(BlockPos cell, int dx, int dz) {
         BlockGetter level = this.currentContext.level();
@@ -318,7 +563,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
             return 0;
         }
         VoxelShape shape = state.getCollisionShape(level, cell);
-        if (shape.isEmpty() || isFenceLike(level, cell)) {
+        if (shape.isEmpty() || isFenceLike(level, cell) || this.water.isBrokenCover(cell)) {
             return 0;
         }
         double half = this.mob.getBbWidth() / 2.0;
@@ -342,7 +587,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
      * the low ground when its front stands on the bank.
      */
     private boolean isOverStep(BlockGetter level, int x, int y, int z) {
-        if (this.step <= GUARDED_STEP) {
+        if (this.step <= RIM_STEP) {
             return false;
         }
         double lowest = this.feetAt(x, y, z) - this.step;
@@ -376,6 +621,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
      */
     public static boolean isFenceLike(BlockGetter level, BlockPos pos) {
         return BodyFit.isFenceLike(level, pos);
+    }
+
+    /** Whether the animal is desperate: it goes at a fence as if nothing stood there. */
+    private boolean opensFences() {
+        return this.mob instanceof Dinosaur dinosaur && DinoNeedsUtils.allNeedsAtZero(dinosaur);
     }
 
     private boolean isFenceOrWire(BlockState state) {

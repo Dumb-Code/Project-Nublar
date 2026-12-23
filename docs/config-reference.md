@@ -202,7 +202,6 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `water.swim_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `water.wade_cost` | `1.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `path.danger_fire_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
-| `path.damage_fire_cost` | `16.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 
 Notes:
 
@@ -265,7 +264,7 @@ Notes:
 - `genes.agility.turn_rate_spread` sets how much the agility gene changes the turn rate (D757). At the default, a gene of 100% turns the animal 30% faster and a gene of -100% turns it 30% slower.
 - `water.wade_speed_share` sets the speed of a wading dinosaur as a part of its land speed (D383). `water.omega_cap` limits how stiffly the water lifts a swimmer to its float height (D742). `water.exit_gap_share` and `water.exit_gap_min_blocks` set how much shallower than the swim depth the water must be before a swimmer wades again (BD-15).
 - `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
-- `water.swim_cost`, `water.wade_cost`, `path.danger_fire_cost` and `path.damage_fire_cost` are the path prices of deep water, of shallow water, of a place beside fire and of a place in fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
+- `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run with no chip (`base`) and with the iron, gold or diamond chip. The limit of 27 minutes (32,400 ticks) keeps the run time in the range of a signed 16-bit menu value.
 - `sequencer.ingredients_per_run.<ingredient>` sets what one synthesis run takes: water in mB, the others in units. One item is 1 unit, and a bone block is 9. A value above what the Sequencer holds with no tank upgrade counts as that limit, so a run is always possible and its use never changes with the tank upgrade.
@@ -340,7 +339,7 @@ This page lists the ids only.
 
 ### Wrong values
 
-- A TOML number outside its range becomes the nearest end of the range. The four path prices (`water.swim_cost`, `water.wade_cost`, `path.danger_fire_cost` and `path.damage_fire_cost`) have no range: a value that is not a finite number above 0 becomes the default.
+- A TOML number outside its range becomes the nearest end of the range. The three path prices (`water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost`) have no range: a value that is not a finite number above 0 becomes the default.
 - A TOML value of the wrong type becomes the default.
 - A broken species file in a data pack takes the values of the mod's built-in file with the same name. A file that is not valid JSON is a broken file too. On NeoForge, a file whose `neoforge:conditions` block cannot be read, such as one with an unknown condition type, is a broken file. On each load, the server log gets one error line from the mod that names the broken file. For a file that is not valid JSON, the game also logs its own error line. A broken file with no built-in file is left out: only the `projectnublar` namespace has built-in files. A broken file is also left out when its built-in file fails too, or when another file for the same entity type loaded. A file that the mod loader skips because its load conditions are not met is not a broken file: the mod logs nothing for it and does not use the built-in file in its place.
 - A species uses the fallback values only when no file for its entity type loaded. The first time the game reads that species after the load, the log gets one warning that names the species. The main fallback values are max health 200, attack damage 5, defense 2, speed 0.5, energy 200, hunger 100 and thirst 100, a group size of 1, active by day (diurnal), and no diet.
