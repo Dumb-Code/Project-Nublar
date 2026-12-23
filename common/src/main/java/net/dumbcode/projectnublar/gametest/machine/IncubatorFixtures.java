@@ -16,6 +16,7 @@ import java.util.function.Function;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorMenu;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
@@ -59,6 +60,7 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** Placement, eggs, saves and paid work ticks shared by the Incubator's tests on both loaders. */
 public final class IncubatorFixtures {
@@ -323,6 +325,11 @@ public final class IncubatorFixtures {
 
     /** Fills the bed with the nine eggs of five models that the fit rule was measured with. */
     static void fillBed(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        fillBed(helper, incubator, EGG_PLACES);
+    }
+
+    /** Puts the first eggs of the full bed on it. */
+    static void fillBed(GameTestHelper helper, IncubatorBlockEntity incubator, int count) {
         List<EntityType<?>> species =
                 List.of(
                         EntityInit.BRACHIOSAURUS.get(),
@@ -330,19 +337,24 @@ public final class IncubatorFixtures {
                         EntityInit.GALLIMIMUS.get(),
                         EntityInit.VELOCIRAPTOR.get(),
                         EntityInit.TYRANNOSAURUS_REX.get());
-        for (int place = 0; place < EGG_PLACES; place++) {
+        for (int place = 0; place < count; place++) {
             incubator.setItem(
                     place, IncubatorMachine.unincubatedEgg(species.get(nineShapes[place])));
         }
+        setSpots(helper, incubator, count);
+        helper.assertValueEqual(eggs(incubator), count, "the eggs of the filled bed");
+    }
+
+    /** Lays what the first places hold at the spots of the full bed. */
+    static void setSpots(GameTestHelper helper, IncubatorBlockEntity incubator, int count) {
         editSave(
                 helper,
                 incubator,
                 save -> {
-                    for (int place = 0; place < EGG_PLACES; place++) {
+                    for (int place = 0; place < count; place++) {
                         egg(helper, save, place).store("spot", EggSpot.CODEC, nineSpot(place));
                     }
                 });
-        helper.assertValueEqual(eggs(incubator), EGG_PLACES, "the eggs of the full bed");
     }
 
     /** Returns the spot of an egg of {@link #fillBed}. */
@@ -515,6 +527,39 @@ public final class IncubatorFixtures {
         return egg(helper, save(helper, incubator), place).getIntOr(key, -1);
     }
 
+    /** Sets the wait for a turn of the eggs in the places 0, 1 and so on, in ticks. */
+    static void setTurnWaits(
+            GameTestHelper helper, IncubatorBlockEntity incubator, int... waitTicks) {
+        editSave(
+                helper,
+                incubator,
+                save -> {
+                    for (int place = 0; place < waitTicks.length; place++) {
+                        egg(helper, save, place).putInt("turn_wait", waitTicks[place]);
+                    }
+                });
+    }
+
+    /**
+     * Sets the ticks between two turns of an egg, which every Incubator reads. So such a test has a
+     * batch of its own, and no other test may get the value. The test sets it after its set-up,
+     * only notes what it sees, calls {@link #resetTurnInterval} and then checks its notes: a check
+     * that fails comes after the reset. A test that runs into its time limit gets the reset here.
+     */
+    static void setTurnInterval(GameTestHelper helper, int ticks) {
+        turnInterval().set(ticks);
+        helper.runBeforeTestEnd(IncubatorFixtures::resetTurnInterval);
+    }
+
+    /** Puts the normal ticks between two turns back. */
+    static void resetTurnInterval() {
+        turnInterval().set(turnInterval().getDefault());
+    }
+
+    private static ModConfigSpec.IntValue turnInterval() {
+        return NublarConfig.SERVER_SPEC.getValues().get("incubation.arm_turn_interval_ticks");
+    }
+
     /** Sets the turn of one egg about its long axis, in degrees. */
     static void setSpin(
             GameTestHelper helper, IncubatorBlockEntity incubator, int place, float degrees) {
@@ -578,6 +623,8 @@ public final class IncubatorFixtures {
         readers.add(machine -> machine.tier(0));
         readers.add(machine -> machine.tier(1));
         readers.add(machine -> ((IncubatorBlockEntity) machine).bedded());
+        readers.add(machine -> ((IncubatorBlockEntity) machine).armEvent());
+        readers.add(machine -> ((IncubatorBlockEntity) machine).lid());
         for (int i = 0; i < EGG_PLACES; i++) {
             int place = i;
             readers.add(machine -> machine.clock(place));

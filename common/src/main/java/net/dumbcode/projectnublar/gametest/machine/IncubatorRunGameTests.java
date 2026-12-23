@@ -10,6 +10,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.MID_PY;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.QUARTER;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.RIGHT_PX;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.SECOND;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertKind;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.assertProgress;
@@ -537,6 +538,48 @@ public final class IncubatorRunGameTests {
         incubator.getEnergyStorage().setEnergy(1000);
         tick(helper, incubator);
         assertProgress(helper, incubator, 1, QUARTER + 1);
+    }
+
+    /**
+     * Vanilla can empty a slot and tell the machine nothing. Three eggs vanish so: two right before
+     * the last tick of their run and one right before its stall would kill it. No egg, ready or
+     * dead, comes from nothing. An egg that stays gets its result in the same way.
+     */
+    public static void anIncubatorSlotEmptiedWithNoUpdateMakesNoEgg(GameTestHelper helper) {
+        var kept = beforeTheLastTick(helper, MASTER);
+        var taken = beforeTheLastTick(helper, SECOND);
+        var cleared = beforeTheLastTick(helper, MASTER.south(8));
+        taken.removeItemNoUpdate(0);
+        cleared.clearContent();
+        for (var incubator : List.of(kept, taken, cleared)) {
+            tick(helper, incubator);
+        }
+        assertKind(helper, kept, 0, EggKind.READY);
+        assertPlaceIsEmpty(helper, taken);
+        assertPlaceIsEmpty(helper, cleared);
+
+        var stalled = ready(helper, SECOND.south(8));
+        stalled.getEnergyStorage().setEnergy(0);
+        setCount(helper, stalled, 0, "stall", 5999);
+        stalled.removeItemNoUpdate(0);
+        tick(helper, stalled);
+        assertPlaceIsEmpty(helper, stalled);
+        helper.succeed();
+    }
+
+    private static IncubatorBlockEntity beforeTheLastTick(GameTestHelper helper, BlockPos master) {
+        var incubator = ready(helper, master);
+        incubator.queueRolls(new float[] {1});
+        tick(helper, incubator);
+        helper.assertValueEqual(incubator.finishRunsNow(), 1, "running incubations");
+        return incubator;
+    }
+
+    private static void assertPlaceIsEmpty(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        assertKind(helper, incubator, 0, EggKind.NONE);
+        helper.assertTrue(
+                incubator.getItem(0).isEmpty(), "an egg from nothing: " + incubator.getItem(0));
+        assertProgress(helper, incubator, 0, 0);
     }
 
     /** A menu number is a short, so the bar gets thousandths: 33,000 ticks are over its limit. */

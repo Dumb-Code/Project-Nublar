@@ -11,13 +11,16 @@ import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance;
+import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
 import net.dumbcode.projectnublar.incubator.rule.ArmGeometry;
+import net.dumbcode.projectnublar.incubator.rule.ArmTimeline;
 import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorFacts;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorState;
+import net.dumbcode.projectnublar.incubator.rule.LidLift;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
 import net.dumbcode.projectnublar.machine.rule.AddedSave;
@@ -46,7 +49,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The master of a four-cell Incubator. Only the server owns the eggs, the plant matter and the
- * rolls. A client knows what each egg place shows from the last sync.
+ * rolls. A client knows what each egg place shows, the move of the arm and the lift of the lid from
+ * the last sync, and works out each pose from the game time.
  *
  * <p>An egg carries its progress in whole percent. {@link #writePercent} is the only code that
  * writes it, while the egg lies on the bed, so every way to take an egg gives it with its percent.
@@ -67,6 +71,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private static final String TURN_WAIT = "turn_wait";
     private static final String STALL = "stall";
     private static final String BEDDED = "bedded";
+    private static final String ARM = "arm";
+    private static final String LID = "lid";
+    private static final String LID_UP = "lid_up";
 
     /** The drain rate is in units per minute, so one unit goes at each minute of ticks. */
     private static final int DRAIN_PER_UNIT = 1200;
@@ -86,7 +93,12 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** Room for the eggs that a new spot must not cut; {@link #collectOthers} fills it. */
     private final EggSpot[] others = new EggSpot[EGG_PLACES];
 
-    private final IncubatorArm arm = new IncubatorArm();
+    private final IncubatorArm arm = new IncubatorArm(this, bed);
+    private LidLift lid = LidLift.DOWN;
+
+    /** False until the first check after a load, which shows the lid with no motion. */
+    private boolean lidReady;
+
     private CompoundTag added = new CompoundTag();
     private int gauge;
     private boolean bedded;
@@ -180,6 +192,16 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return bed[place].species;
     }
 
+    /** Returns the move of the arm: with the game time it gives the pose of the arm. */
+    public ArmEvent armEvent() {
+        return arm.event();
+    }
+
+    /** Returns the lift of the lid: with the game time it gives the height of the lid. */
+    public LidLift lid() {
+        return lid;
+    }
+
     /** Returns what the screen's status chip shows, by the power of this moment. Server only. */
     public IncubatorState state() {
         return IncubatorRules.state(isDark(), facts);
@@ -270,7 +292,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     private void stackChanged(int place, long gameTime) {
-        // First: the arm reads the egg that it holds.
+        // First: the arm lets go of the egg that was there, not of the one that comes.
         arm.placeChanged(place, gameTime);
         readStack(place);
         if (bed[place].kind == EggKind.INCUBATING) {
@@ -473,7 +495,20 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     // The run.
 
     boolean canIncubate(int place) {
-        return gauge > 0 && bed[place].kind == EggKind.INCUBATING;
+        return gauge > 0 && kindOf(eggStack(place)) == EggKind.INCUBATING;
+    }
+
+    /**
+     * Returns whether an egg that can incubate lies in a place, by the stack of this moment.
+     * Vanilla's {@code clearContent} and {@code removeItemNoUpdate} empty a slot and tell nobody:
+     * such a change is handled here, so nothing becomes of an egg that is gone.
+     */
+    private boolean holdsEgg(int place) {
+        if (bed[place].kind == EggKind.INCUBATING
+                && kindOf(eggStack(place)) != EggKind.INCUBATING) {
+            setChanged();
+        }
+        return bed[place].kind == EggKind.INCUBATING;
     }
 
     /**
@@ -519,7 +554,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
      * @return true when the egg is ready
      */
     boolean finishEgg(int place) {
-        if (!(level instanceof ServerLevel server) || bed[place].kind != EggKind.INCUBATING) {
+        if (!(level instanceof ServerLevel server) || !holdsEgg(place)) {
             return false;
         }
         ItemStack egg = eggStack(place);
@@ -572,7 +607,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
             // Not isActive(): it is a tick late and stays on through the unpaid ticks of grace.
             if ((advanced & 1 << place) != 0) {
                 eggAdvanced(place);
-            } else if (bed[place].kind == EggKind.INCUBATING) {
+            } else if (holdsEgg(place)) {
                 died |= eggStalled(place, gameTime);
             }
         }
@@ -580,15 +615,45 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
             // No slot changed, so nothing else marks the counts for saving.
             level.blockEntityChanged(worldPosition);
         }
+        moveArmAndLid(gameTime, advanced);
     }
 
     private void eggAdvanced(int place) {
         BedEgg egg = bed[place];
         egg.stall = 0;
         // The last tick of a run has made the egg ready or dead already.
-        if (egg.kind == EggKind.INCUBATING) {
+        if (holdsEgg(place)) {
             egg.turnWait++;
             writePercent(place);
+        }
+    }
+
+    private void moveArmAndLid(long gameTime, int advanced) {
+        if (!lidReady) {
+            // Before the arm moves on: a turn that starts now still waits for the lid.
+            lidReady = true;
+            setLid(LidLift.settled(wantsLid(gameTime)));
+        }
+        arm.tick(gameTime, advanced);
+        setLid(lid.flipped(wantsLid(gameTime), gameTime));
+    }
+
+    private boolean wantsLid(long gameTime) {
+        return screenOpen() || ArmTimeline.wantsLid(arm.event(), gameTime);
+    }
+
+    private void setLid(LidLift next) {
+        if (!next.equals(lid)) {
+            lid = next;
+            poseChanged();
+        }
+    }
+
+    /** Sends a new move of the arm or of the lid with this tick's update, and has it saved. */
+    void poseChanged() {
+        markSyncDue();
+        if (level != null) {
+            level.blockEntityChanged(worldPosition);
         }
     }
 
@@ -622,10 +687,10 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         setChanged();
     }
 
-    /** An egg that stalls must be counted on each tick, also when no task runs. */
+    /** An egg that stalls is counted and an arm that moves is ended also when no task runs. */
     @Override
     protected boolean needsTick(long gameTime) {
-        return eggStalls;
+        return eggStalls || !arm.atRest();
     }
 
     @Override
@@ -695,6 +760,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
             }
         }
         added.put(EGGS, eggs);
+        added.store(ARM, ArmEvent.CODEC, arm.event());
+        added.putBoolean(LID_UP, lid.up());
         dye().save(added);
         AddedSave.save(output, added);
     }
@@ -726,6 +793,9 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         for (int i = 0; i < eggs.size(); i++) {
             loadEgg(eggs.getCompoundOrEmpty(i));
         }
+        arm.load(added.read(ARM, ArmEvent.CODEC).orElse(ArmEvent.AT_REST));
+        lid = LidLift.settled(added.getBooleanOr(LID_UP, false));
+        lidReady = false;
         advancedPlaces = 0;
         lastRulesGameTime = NEVER;
         eggStalls = false;
@@ -752,6 +822,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     protected void writeSync(ValueOutput output) {
         super.writeSync(output);
         output.putBoolean(BEDDED, bedded);
+        output.store(ARM, ArmEvent.CODEC, arm.event());
+        output.store(LID, LidLift.CODEC, lid);
         ValueOutput.ValueOutputList eggs = output.childrenList(EGGS);
         for (int place = 0; place < EGG_PLACES; place++) {
             BedEgg egg = bed[place];
@@ -771,6 +843,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     protected void readSync(ValueInput input) {
         super.readSync(input);
         bedded = input.getBooleanOr(BEDDED, false);
+        arm.load(input.read(ARM, ArmEvent.CODEC).orElse(ArmEvent.AT_REST));
+        lid = input.read(LID, LidLift.CODEC).orElse(LidLift.DOWN);
         for (BedEgg egg : bed) {
             egg.clear();
         }

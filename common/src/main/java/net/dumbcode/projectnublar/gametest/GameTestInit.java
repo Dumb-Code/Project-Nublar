@@ -4,7 +4,9 @@ import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterGameTests;
 import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorArmGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorGameTests;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorLidAndSaveGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorScreenGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorSupplyGameTests;
@@ -827,6 +829,61 @@ public final class GameTestInit {
                 () -> IncubatorScreenGameTests::theIncubatorMenuSendsTheGaugeTheLimitTheStateAndTheIntake);
         TEST_FUNCTIONS.register("adeadeggbesideawaitingeggshowsnoplantmatterfirstandeggdiedaftertherefill",
                 () -> IncubatorScreenGameTests::aDeadEggBesideAWaitingEggShowsNoPlantMatterFirstAndEggDiedAfterTheRefill);
+        TEST_FUNCTIONS.register("anincubatorslotemptiedwithnoupdatemakesnoegg",
+                () -> IncubatorRunGameTests::anIncubatorSlotEmptiedWithNoUpdateMakesNoEgg);
+        // The Incubator's arm and lid (F1.8 Task 12).
+        TEST_FUNCTIONS.register("theincubatorarmturnstheeggthatwaitedlongestfirst",
+                () -> IncubatorArmGameTests::theIncubatorArmTurnsTheEggThatWaitedLongestFirst);
+        TEST_FUNCTIONS.register("anincubatoreggisdueafteritsintervalofincubatedticks",
+                () -> IncubatorArmGameTests::anIncubatorEggIsDueAfterItsIntervalOfIncubatedTicks);
+        TEST_FUNCTIONS.register("astalledeggcomesnonearertoitsturn",
+                () -> IncubatorArmGameTests::aStalledEggComesNoNearerToItsTurn);
+        TEST_FUNCTIONS.register("equalwaitsarepickedbythelevelsrandom",
+                () -> IncubatorArmGameTests::equalWaitsArePickedByTheLevelsRandom);
+        TEST_FUNCTIONS.register("aneggthatdoesnotincubateisnotdue",
+                () -> IncubatorArmGameTests::anEggThatDoesNotIncubateIsNotDue);
+        TEST_FUNCTIONS.register("thearmsearchesagain75ticksafterareturnbegan",
+                () -> IncubatorArmGameTests::theArmSearchesAgain75TicksAfterAReturnBegan);
+        TEST_FUNCTIONS.register("ninedueincubatoreggstakeonechainof1035ticks",
+                () -> IncubatorArmGameTests::nineDueIncubatorEggsTakeOneChainOf1035Ticks);
+        TEST_FUNCTIONS.register("achainturnseacheggoncealsowithashortinterval",
+                () -> IncubatorArmGameTests::aChainTurnsEachEggOnceAlsoWithAShortInterval);
+        TEST_FUNCTIONS.register("therollsignflipsinachain",
+                () -> IncubatorArmGameTests::theRollSignFlipsInAChain);
+        TEST_FUNCTIONS.register("aturnadds180degreestotheeggsspinandsetsitswaittozero",
+                () -> IncubatorArmGameTests::aTurnAdds180DegreesToTheEggsSpinAndSetsItsWaitToZero);
+        TEST_FUNCTIONS.register("anincubatoreggtakenoutduringitsturnmakesthearmreturnatonce",
+                () -> IncubatorArmGameTests::anIncubatorEggTakenOutDuringItsTurnMakesTheArmReturnAtOnce);
+        TEST_FUNCTIONS.register("aneggputintotheplaceofatakenegginthesametickgetsnoturn",
+                () -> IncubatorArmGameTests::anEggPutIntoThePlaceOfATakenEggInTheSameTickGetsNoTurn);
+        TEST_FUNCTIONS.register("amovedeggendsitsturn",
+                () -> IncubatorArmGameTests::aMovedEggEndsItsTurn);
+        TEST_FUNCTIONS.register("aneggthatdiesduringitsturnmakesthearmreturn",
+                () -> IncubatorArmGameTests::anEggThatDiesDuringItsTurnMakesTheArmReturn);
+        TEST_FUNCTIONS.register("aturnthatbeganrunsonwithnopower",
+                () -> IncubatorArmGameTests::aTurnThatBeganRunsOnWithNoPower);
+        TEST_FUNCTIONS.register("theincubatorlidisupforanopenscreenforaturnandfor50ticksofthereturn",
+                () -> IncubatorLidAndSaveGameTests::theIncubatorLidIsUpForAnOpenScreenForATurnAndFor50TicksOfTheReturn);
+        TEST_FUNCTIONS.register("thelidisfullyupbeforethearmturns",
+                () -> IncubatorLidAndSaveGameTests::theLidIsFullyUpBeforeTheArmTurns);
+        TEST_FUNCTIONS.register("aturnwiththelidalreadyupstartswithitsturnatonce",
+                () -> IncubatorLidAndSaveGameTests::aTurnWithTheLidAlreadyUpStartsWithItsTurnAtOnce);
+        TEST_FUNCTIONS.register("thelidgoesdownonlywhenthearmisatrest",
+                () -> IncubatorLidAndSaveGameTests::theLidGoesDownOnlyWhenTheArmIsAtRest);
+        TEST_FUNCTIONS.register("onesyncgoesoutateachpickandnonebetween",
+                () -> IncubatorLidAndSaveGameTests::oneSyncGoesOutAtEachPickAndNoneBetween);
+        TEST_FUNCTIONS.register("anincubatoratrestwithnodueeggasksfornotickofthearm",
+                () -> IncubatorLidAndSaveGameTests::anIncubatorAtRestWithNoDueEggAsksForNoTickOfTheArm);
+        TEST_FUNCTIONS.register("aworldreloadkeepseachincubatoreggsturnwaitandspin",
+                () -> IncubatorLidAndSaveGameTests::aWorldReloadKeepsEachIncubatorEggsTurnWaitAndSpin);
+        TEST_FUNCTIONS.register("anincubatorreloadedinthemiddleofaturngoesonfromthegametime",
+                () -> IncubatorLidAndSaveGameTests::anIncubatorReloadedInTheMiddleOfATurnGoesOnFromTheGameTime);
+        TEST_FUNCTIONS.register("areturnwithnopowersurvivesasaveandareload",
+                () -> IncubatorLidAndSaveGameTests::aReturnWithNoPowerSurvivesASaveAndAReload);
+        TEST_FUNCTIONS.register("areloadedincubatorwithanopenlidplaysnomotion",
+                () -> IncubatorLidAndSaveGameTests::aReloadedIncubatorWithAnOpenLidPlaysNoMotion);
+        TEST_FUNCTIONS.register("twoclientcopiesofoneincubatorgivethesamearmandlidatthirtyand144framespersecond",
+                () -> IncubatorLidAndSaveGameTests::twoClientCopiesOfOneIncubatorGiveTheSameArmAndLidAtThirtyAnd144FramesPerSecond);
         TEST_FUNCTIONS.register("tabslinkmachinesofonenetwork",
                 () -> MachineUpgradeTabsAndToolsGameTests::tabsLinkMachinesOfOneNetwork);
         TEST_FUNCTIONS.register("alockedmachinetabkeepstheopenmenu",
@@ -1293,6 +1350,8 @@ public final class GameTestInit {
                 () -> TooltipGameTests::theEggTabHoldsOneMaleAndOneFemaleEggOfEachOfTheSixSpecies);
         TEST_FUNCTIONS.register("thednatabhasnoplacedeggtube",
                 () -> TooltipGameTests::theDnaTabHasNoPlacedEggTube);
+        TEST_FUNCTIONS.register("eachincubatorupgradeitemshowsitseffectline",
+                () -> TooltipGameTests::eachIncubatorUpgradeItemShowsItsEffectLine);
         TEST_FUNCTIONS.register("aveinmovestoacaveatthefarsideofitschunk",
                 () -> FossilGameTests::aVeinMovesToACaveAtTheFarSideOfItsChunk);
         TEST_FUNCTIONS.register("aveinwithnocaveinitschunkstaysburied",
