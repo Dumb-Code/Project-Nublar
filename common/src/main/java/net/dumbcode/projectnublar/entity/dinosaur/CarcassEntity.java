@@ -195,7 +195,7 @@ public final class CarcassEntity extends Entity {
         this.entityData.set(SIZE_RATIO, (float) BodyMass.sizeRatio(dead));
         this.entityData.set(BOX_WIDTH, dead.getBbWidth());
         this.entityData.set(BOX_HEIGHT, dead.getBbHeight());
-        this.entityData.set(DEATH_TIME, dead.level().getGameTime());
+        this.entityData.set(DEATH_TIME, dead.deathGameTime());
         this.entityData.set(COOKED, dead.diedCooked());
         this.entityData.set(START_POOL, pool);
         this.entityData.set(POOL, pool);

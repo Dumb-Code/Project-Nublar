@@ -1,7 +1,7 @@
 # stalk: slow hunting approach
 
 **Open rows:** Tyrannosaurus: Needs export (REPO `dinosaurs/tyrannosaurus/animations/tyrannosaurus.animation.json`, clip `stalk`) (`research_notes/Animation clip references/00_inventory.md`). No other species has a stalk row.
-**Plays when:** the T. rex creeps up on prey before an attack (Art list: "Slow hunting approach"; F2.3 "Why each clip is needed": attacks include stalk; pounce and stalk belong to F2.5 hunting).
+**Plays when:** the T. rex creeps up on prey before an attack (Art list: "Slow hunting approach"; "Animations, sounds and visual effects per species" "Why each clip is needed": attacks include stalk; pounce and stalk belong to "Groups: herds, packs, leaders, breeding, nests" hunting).
 **Length and loop:** a locomotion loop (inference). References: one raptor foot goes from mid-carry to flat on the ground in 4.85 s and then stays planted at least 1.65 s (`documentaries-pp-raptor-stalk-01`); blocky sneak loops of 1.16 s (`minecraft-berk-speed-stinger-sneak-01`) and 2 s (`minecraft-up-smilodon-sneak-01`); a crouch entry of 1.5 s to 92 % weight (`minecraft-pr-indominus-stalk-01`). House T. rex walk: 2.25 s (`research_notes/Animation clip references/01_house_numbers.md`); a stalk stride is slower than that (`documentaries-pp-nanuq-stalk-01`: slower steps). The REPO clip is not in the mod, so it has no house numbers.
 
 ## Beats

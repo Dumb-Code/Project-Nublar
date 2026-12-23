@@ -92,10 +92,10 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     @Override
     protected void start(E entity) {
         this.spot = standingSpot(this.target, entity);
-        NeedWalkNavigation.name(entity, this.spot);
         this.lastPlace = entity.position();
         this.stillTicks = 0;
         BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), this.closeEnoughDist.apply(entity, this.target)));
+        NeedWalkNavigation.name(entity, this.spot);
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
     }
 

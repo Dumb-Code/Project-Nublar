@@ -379,6 +379,20 @@ public final class ClimbOutGameTests {
 
     // Banks that are not flat.
 
+    /**
+     * The water is 3 blocks deep and level with the bank. Round the whole pond it is 1 block deep:
+     * the edge of that rim is 2 blocks over the feet, and the step of the animal is 1 block.
+     */
+    public static void aTyrannosaurusClimbsOutOverARimUnderWater(GameTestHelper helper) {
+        int waterY = FLOOR_Y - 1;
+        POND.dig(helper, waterY);
+        for (int y = waterY - DEPTH + 1; y < waterY; y++) {
+            POND.fill(helper, y, 0, Blocks.STONE);
+            new Pit(9, 13, 9, 13).fill(helper, y, 0, Blocks.WATER);
+        }
+        climbsOut(helper, Climber.spawn(helper, MIDDLE.above()));
+    }
+
     /** The nearest ledge lies beside the high bank, where its body has no room. */
     public static void aSwimmerBesideAHighBankClimbsOutAtTheLowPlace(GameTestHelper helper) {
         POND.dig(helper, WATER_Y);

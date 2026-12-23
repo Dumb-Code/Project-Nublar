@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -10,6 +11,13 @@ import net.minecraft.world.phys.Vec3;
  * animal in a place. The hitbox itself does not change.
  */
 public final class BodyRoom {
+    /**
+     * How far a body may touch a block, in blocks, as in vanilla's {@code Player}: a place that
+     * vanilla's search finds has a side of the body exactly on a side of a block, and the rounding
+     * can put it a hair inside.
+     */
+    private static final double TOUCH = 1.0E-7;
+
     private BodyRoom() {
         throw new AssertionError("No BodyRoom instances");
     }
@@ -41,8 +49,10 @@ public final class BodyRoom {
      * @return whether the body fits
      */
     public static boolean hasRoom(Dinosaur animal, double sizeRatio, Vec3 feet) {
-        return !Double.isNaN(sizeRatio)
-                && animal.level()
-                        .noCollision(animal, standingBox(animal, sizeRatio).makeBoundingBox(feet));
+        if (Double.isNaN(sizeRatio)) {
+            return false;
+        }
+        AABB body = standingBox(animal, sizeRatio).makeBoundingBox(feet).deflate(TOUCH);
+        return animal.level().noCollision(animal, body);
     }
 }

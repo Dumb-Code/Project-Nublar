@@ -26,6 +26,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>The feet end at most one step above the top of the highest water block. The limit counts from
  * the water and not from the feet, because an adult Tyrannosaurus floats with its feet 3.1 blocks
  * under the surface. A long rise is faster, so that it takes no more ticks than a short one.
+ *
+ * <p>On a path the ledge can also be a shelf under water that the animal does not reach with one
+ * step ({@link LedgeSearch#findLedgeAt}).
  */
 public final class ClimbOut implements BodyMove {
     /** The slowest rise in one tick, in blocks (start value). */
@@ -57,7 +60,7 @@ public final class ClimbOut implements BodyMove {
     private static final double STAND_REACH = 0.05;
 
     /** Two boxes that only touch do not overlap, and two heights this close are equal. */
-    private static final double TOUCH = 1.0E-7;
+    static final double TOUCH = 1.0E-7;
 
     private final Kick kick;
     private int ticks;
@@ -120,22 +123,30 @@ public final class ClimbOut implements BodyMove {
      * Starts the kick toward a place when the way is free and short enough.
      *
      * @param animal a swimmer
+     * @param ledge the free block on top of the ledge at that place
      * @param aim where the middle of the body goes; its height does not count
      * @return whether the kick runs now
      */
-    static boolean tryKick(Dinosaur animal, Vec3 aim) {
+    static boolean tryKick(Dinosaur animal, BlockPos ledge, Vec3 aim) {
         if (!(animal.getMoveControl() instanceof HerdMoveControl control)) {
             return false;
         }
-        Kick kick =
-                plan(
-                        animal.level(),
-                        animal,
-                        animal.getBoundingBox(),
-                        highestFeet(animal),
-                        directionTo(animal, aim),
-                        ThinCover.readAsAir(animal));
+        Kick kick = plan(animal, highestFeet(animal), aim);
+        if (kick == null && ledge.getY() < animal.waterColumn().waterTopY()) {
+            // Under a low bridge the body has no room that high, but it can have room on the shelf.
+            kick = plan(animal, ledge.getY(), aim);
+        }
         return kick != null && control.request(MoveOperation.CLIMB_OUT, new ClimbOut(kick));
+    }
+
+    private static @Nullable Kick plan(Dinosaur animal, double highestFeet, Vec3 aim) {
+        return plan(
+                animal.level(),
+                animal,
+                animal.getBoundingBox(),
+                highestFeet,
+                directionTo(animal, aim),
+                ThinCover.readAsAir(animal));
     }
 
     /**

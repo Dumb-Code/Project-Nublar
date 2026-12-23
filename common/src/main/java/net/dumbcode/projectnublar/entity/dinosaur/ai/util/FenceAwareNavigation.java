@@ -20,6 +20,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -28,6 +30,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -110,6 +113,8 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
     private final PathCosts.Cache pathCosts = new PathCosts.Cache();
     /** The goal of the last walk to food or water, or null before the first. */
     private @Nullable BlockPos needGoal;
+    /** The walk target of that walk. The walk is over when the animal has another one, or none. */
+    private @Nullable WalkTarget needWalk;
     /** The last second search that found no way, or null before the first. */
     private @Nullable FailedRetry failedRetry;
     /** The place that a hunter last chose for a straight run, on the path of that time. */
@@ -155,6 +160,11 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
     @Override
     public void needWalkGoal(BlockPos spot) {
         this.needGoal = spot.immutable();
+        this.needWalk = this.walkTarget();
+    }
+
+    private @Nullable WalkTarget walkTarget() {
+        return BrainUtil.getMemory(this.mob, MemoryModuleType.WALK_TARGET);
     }
 
     @Override
@@ -239,9 +249,10 @@ public class FenceAwareNavigation extends GroundPathNavigation implements NeedWa
         return Math.max(given, reachRange(0, width) + 1);
     }
 
-    /** Whether a search belongs to the last walk to food or water. */
+    /** Whether a search belongs to a walk to food or water that still lasts. */
     private boolean isNeedGoal(BlockPos goal) {
-        return this.needGoal != null && this.needGoal.distChessboard(goal) <= NEED_GOAL_BLOCKS;
+        return this.needGoal != null && this.needGoal.distChessboard(goal) <= NEED_GOAL_BLOCKS
+                && this.walkTarget() == this.needWalk;
     }
 
     /** The number of the prey that a search belongs to, or {@link #NO_PREY} for one that is no part of a hunt. */

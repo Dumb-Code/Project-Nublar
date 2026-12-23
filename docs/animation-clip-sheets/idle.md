@@ -1,7 +1,7 @@
 # idle: standing idle, two variants
 
 **Open rows:** Velociraptor Nublar model: idle 1 Placeholder (`misc.idle` is a copy of `startled`), idle 2 Missing. Velociraptor JP3 model: idle 1 and idle 2 Missing (the JP3 clip `animation` has a length of 0). Dilophosaurus: idle 1 Placeholder (`misc.idle` is empty), idle 2 Missing. Triceratops: idle 1 Needs conversion (REPO bbmodel `weirdidlething`, 8 of 17 bones match), idle 2 Missing. Gallimimus: idle 1 Placeholder (`misc.idle` is one static pose, 8 bones), idle 2 Missing (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** idle acts (F2.3 "Why each clip is needed"). Idling fills all time when nothing else applies (F2.0, rung 9), and an animal waiting at a feeder plays idle acts (F2.0, Feeding together). While a female builds her nest, the Dilophosaurus, Triceratops, Brachiosaurus and Gallimimus play an idle clip (F2.3, Nesting).
+**Plays when:** idle acts ("Animations, sounds and visual effects per species" "Why each clip is needed"). Idling fills all time when nothing else applies ("Dinosaur behaviour", rung 9), and an animal waiting at a feeder plays idle acts ("Dinosaur behaviour", Feeding together). While a female builds her nest, the Dilophosaurus, Triceratops, Brachiosaurus and Gallimimus play an idle clip ("Animations, sounds and visual effects per species", Nesting).
 **Length and loop:** loop that ends on its first pose. A base idle of 4 to 8 s changes one thing at a time (rule 22). Mod idles: Brachiosaurus `misc.idle` 8 s and `idle2` 5.04 s; Velociraptor `misc.idle` 3.71 s (the startled copy) (`research_notes/Animation clip references/01_house_numbers.md`). Blocky idles loop over 8 s (`minecraft-up-balaur-idle1-01`, `minecraft-up-psittacosaurus-idle1-01`); a heavy animal can use one long idle (`craft-naturalist-elephant-idle-01` 17.6 s) or a 4 to 8 s base idle (`craft-cobblemon-rhyhorn-idle-01` 4 s). Small biped 5 to 6 s, heavy quadruped 8 to 12 s (inference from those values and the class holds). Mid biped 7 to 8 s (`films-ct-galli-idle-01`: one 0.4 s head turn, then a 4.2 s hold).
 
 ## Beats
@@ -58,7 +58,7 @@ Heavy quadruped (Triceratops): 5. `films-cc-babytrike-idle-01` (A, frames, timin
 ## Species notes
 
 - **Velociraptor:** two models, two idles each (00_inventory.md). Bones: neck1 to neck5, head, headA, head2, tail1 to tail4, legUpperRight and thighLeft chains (01_house_numbers.md). Snap and hold (rule 8).
-- **Dilophosaurus:** stands still for long spells (F2.0); idle 1 also plays during nest building (F2.3). Bones: neck1 to neck5, head, head2, tail1 to tail4. Frill shut: in the series it opens only in a lunge (`films-ct-dilo-idle-01` notes).
+- **Dilophosaurus:** stands still for long spells ("Dinosaur behaviour"); idle 1 also plays during nest building ("Animations, sounds and visual effects per species"). Bones: neck1 to neck5, head, head2, tail1 to tail4. Frill shut: in the series it opens only in a lunge (`films-ct-dilo-idle-01` notes).
 - **Gallimimus:** neck1 to neck8 in a tall S (`research_notes/Animation clip references/02_films.md`). The idle must not read as `sentry`, the leader's upright watch (rule 19).
 - **Triceratops:** idle 1 is a conversion: check the 8 matching bones against these beats. Bones: hips, body, shoulder, neck1, neck2, head, tail1 to tail4; the legs hang from Root.
 

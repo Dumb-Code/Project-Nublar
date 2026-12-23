@@ -355,7 +355,8 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             }
             BlockPos on = this.from.relative(this.side, this.columns);
             if (isFenceTop(this.level, this.fences, this.body.boxAt(on, fenceTop))) {
-                targets.add(new JumpEdge(Kind.ONTO, onFloor(on, fenceTop), fenceTop, fenceTop));
+                targets.add(
+                        new JumpEdge(Kind.ONTO, this.onFence(on, fenceTop), fenceTop, fenceTop));
             }
             return targets;
         }
@@ -410,6 +411,16 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         /** The node of a body whose feet are at a height: the lowest row with no floor in it. */
         private static BlockPos onFloor(BlockPos node, double floor) {
             return new BlockPos(node.getX(), Mth.ceil(floor - SAME_HEIGHT), node.getZ());
+        }
+
+        /**
+         * The node of a body on top of a fence, as vanilla has it: the row right above the block of
+         * the fence. An oak fence is 1.5 blocks high, so the feet are in the middle of that row.
+         */
+        private BlockPos onFence(BlockPos node, double top) {
+            BlockPos above = onFloor(node, top);
+            BlockPos below = above.below();
+            return this.fences.isFence(this.level, below) ? above : below;
         }
     }
 

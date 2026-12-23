@@ -23,10 +23,13 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.ironChip;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.machineAt;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.placeBase;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.placeCreativeGenerator;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.placeHopper;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.savedAndLoaded;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.standAt;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.standWithEyesAt;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.topItem;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.use;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -193,6 +196,78 @@ public final class MachineUpgradeTabsAndToolsGameTests {
                             "powerDraw() of the machine with a clicked chip");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * D470: the top part and each upgrade that goes in, by a use, a click or a shift-click, play
+     * the block's place sound once. A part that is on already, the same chip again, a chip that
+     * comes out, a cobblestone in the input slot, a chip that other code puts in and a load play
+     * none.
+     */
+    public static void anAddedPartAndAnUpgradePlayThePlaceSound(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        placeBase(helper, master);
+        TestMachineBlockEntity machine = machineAt(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        assertPlaceSounds(helper, machine, 0, "the base part, which plays its own");
+        useItem(helper, player, master, topItem());
+        assertParts(helper, master, 3);
+        assertPlaceSounds(helper, machine, 1, "the top part");
+        useItem(helper, player, master, topItem());
+        assertPlaceSounds(helper, machine, 1, "a second top part");
+
+        useItem(helper, player, master, ironChip());
+        assertPlaceSounds(helper, machine, 2, "a use with an iron chip");
+        useItem(helper, player, master, ironChip());
+        assertPlaceSounds(helper, machine, 2, "a use with a second iron chip");
+        useItem(helper, player, master, goldChip());
+        assertPlaceSounds(helper, machine, 3, "a use with a gold chip");
+
+        player.getInventory().clearContent();
+        use(helper, player, master, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.PICKUP, player);
+        assertStack(helper, menu.getCarried(), goldChip(), 1, "the cursor");
+        assertPlaceSounds(helper, machine, 3, "taking the chip out");
+        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.PICKUP, player);
+        assertPlaceSounds(helper, machine, 4, "a click with the chip");
+        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.QUICK_MOVE, player);
+        assertPlaceSounds(helper, machine, 4, "a shift-click on the chip");
+        Inventory inventory = player.getInventory();
+        inventory.clearContent();
+        inventory.setItem(0, new ItemStack(goldChip()));
+        int firstHotbarSlot = TestMachine.LAYOUT.slots().size() + MAIN_INVENTORY_SLOTS;
+        menu.clicked(firstHotbarSlot, 0, ContainerInput.QUICK_MOVE, player);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), goldChip(), 1, "slot 2");
+        assertPlaceSounds(helper, machine, 5, "a shift-click into the machine");
+        inventory.setItem(0, new ItemStack(goldChip()));
+        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.SWAP, player);
+        assertPlaceSounds(helper, machine, 5, "a swap with an equal chip");
+        inventory.setItem(0, new ItemStack(ironChip()));
+        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.SWAP, player);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), ironChip(), 1, "slot 2");
+        assertPlaceSounds(helper, machine, 6, "a swap with another chip");
+        menu.setCarried(new ItemStack(Items.COBBLESTONE));
+        menu.clicked(TestMachine.SLOT_INPUT, 0, ContainerInput.PICKUP, player);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE, 1,
+                "slot 0");
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(goldChip()));
+        assertPlaceSounds(helper, machine, 6, "a cobblestone and a chip from other code");
+        assertPlaceSounds(helper, savedAndLoaded(helper, machine), 0, "a load");
+        helper.succeed();
+    }
+
+    /** Uses one new item on the machine's master cell, from the main hand. */
+    private static void useItem(GameTestHelper helper, ServerPlayer player, BlockPos master,
+            Item item) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+        use(helper, player, master, Direction.NORTH);
+        player.closeContainer();
+    }
+
+    private static void assertPlaceSounds(GameTestHelper helper, TestMachineBlockEntity machine,
+            int count, String after) {
+        helper.assertValueEqual(machine.placeSounds(), count, "place sounds after " + after);
     }
 
     /**

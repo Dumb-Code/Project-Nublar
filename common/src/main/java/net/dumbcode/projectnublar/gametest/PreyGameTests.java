@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
 import com.mojang.serialization.Lifecycle;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -45,19 +46,23 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the prey lists and the clade tags (F2.1): which animals a Tyrannosaurus hunts, and
- * of the end of a chase: a hunter with an empty stamina bar gives up and rests. Run a test with
- * {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
+ * of the end of a chase: a hunter with an empty stamina bar gives up and rests, and one with no way
+ * to its prey gives up. Run a test with {@code /test run projectnublar:<name>}, where the name is
+ * the method name in lower case.
  *
  * <p>The hunter has its AI and picks its target itself; the prey has none, so it stays in its
  * place. Each test needs an environment of its own: a hunter sees 35 blocks far, so it could find
@@ -448,6 +453,49 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The cow stands on a pillar 6 blocks high. The hunter plans a path again and again, and none
+     * gets there. Ten seconds after the first one it gives the cow up.
+     */
+    public static void aHunterWithNoWayToItsPreyGivesUpTenSecondsAfterItsFirstPath(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        NoWayHunt hunt = new NoWayHunt(helper, PREY_POS);
+        helper.startSequence()
+                .thenWaitUntil(() -> TargetGameTests.assertDayGoesOn(helper))
+                .thenExecute(hunt::start)
+                .thenWaitUntil(() -> helper.assertTrue(hunt.endTime != 0, "the hunter still hunts"))
+                .thenExecute(() -> {
+                    long ticks = hunt.endTime - hunt.firstFailure;
+                    helper.assertTrue(
+                            ticks > 200 && ticks <= 205,
+                            "the hunt ended " + ticks + " ticks after the first path");
+                    int paths = hunt.failedPaths.size();
+                    helper.assertTrue(paths >= 2, "only " + paths + " paths");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The control: stairs to the cow come 100 ticks after the first path, so the hunt goes on. Each
+     * tick counts until the end of the ten seconds: a hunter that gave up could take the cow again.
+     */
+    public static void aHunterThatGetsAWayToItsPreyInTimeHuntsOn(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        NoWayHunt hunt = new NoWayHunt(helper, HUNTER_POS);
+        helper.startSequence()
+                .thenWaitUntil(() -> TargetGameTests.assertDayGoesOn(helper))
+                .thenExecute(hunt::start)
+                .thenWaitUntil(() -> helper.assertTrue(hunt.firstFailure != 0, "no path yet"))
+                .thenExecuteAfter(100, hunt::placeStairs)
+                .thenExecuteFor(120, () -> assertHunts(helper, hunt.hunter, hunt.cow))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                hunt.cow.getLastHurtByMob() == hunt.hunter,
+                                "the hunter has not bitten the cow"))
+                .thenSucceed();
+    }
+
     /** It rests with food in its stomach, and then its hunger bar is empty. */
     public static void aStarvingAnimalThatIsNotTiredStillGetsUpAtOnce(GameTestHelper helper) {
         HerdGameTests.requireClockChangeAllowed(helper);
@@ -721,6 +769,89 @@ public final class PreyGameTests {
                     "the hunter still moves at " + this.lastStep + " blocks per tick");
             this.helper.assertTrue(
                     this.runBlocks < MAX_RUN_BLOCKS, "the hunter ran " + this.runBlocks);
+        }
+    }
+
+    /**
+     * A Velociraptor that starves and hunts a cow on a pillar, to which it has no way. It picks the
+     * cow itself. A starving hunter does not sleep, so the test does not set the clock.
+     */
+    private static final class NoWayHunt {
+        private static final int PILLAR_BLOCKS = 6;
+
+        /** The cow lives through the bites of the whole test. */
+        private static final float TOUGH_HEALTH = 100F;
+
+        final Mob cow;
+
+        /** The game time of the first path that did not reach the cow; 0 before it. */
+        long firstFailure;
+
+        /** The game time in which the hunter had no target any more; 0 before it. */
+        long endTime;
+
+        /** The paths that did not reach the cow, each once. */
+        final Set<Path> failedPaths = new ReferenceOpenHashSet<>();
+
+        private final GameTestHelper helper;
+        private final BlockPos pillar;
+        private boolean hasStairs;
+
+        /** Null before {@link #start}. */
+        private @Nullable Dinosaur hunter;
+
+        /** Puts the cow on its pillar. */
+        NoWayHunt(GameTestHelper helper, BlockPos pillar) {
+            this.helper = helper;
+            this.pillar = pillar;
+            for (int up = 0; up < PILLAR_BLOCKS; up++) {
+                helper.setBlock(pillar.above(up), Blocks.STONE);
+            }
+            this.cow = spawnPrey(helper, EntityTypes.COW, pillar.above(PILLAR_BLOCKS));
+            this.cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH_HEALTH);
+            this.cow.setHealth(TOUGH_HEALTH);
+        }
+
+        /** Loads the hunter 6 blocks from the pillar. */
+        void start() {
+            this.hunter = TargetGameTests.loadStarvingToday(this.helper, this.pillar.east(6));
+            this.helper.onEachTick(this::tick);
+        }
+
+        private void tick() {
+            if (this.endTime != 0 || this.hasStairs) {
+                return;
+            }
+            long now = this.helper.getLevel().getGameTime();
+            if (BrainUtil.getTargetOfEntity(this.hunter) == null) {
+                this.endTime = this.firstFailure != 0 ? now : 0;
+                return;
+            }
+            Long since =
+                    BrainUtil.getMemory(this.hunter, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+            if (since != null) {
+                this.firstFailure = this.firstFailure == 0 ? since : this.firstFailure;
+                this.helper.assertTrue(
+                        since == this.firstFailure,
+                        "a later path moved the time by " + (since - this.firstFailure) + " ticks");
+            }
+            Path path = BrainUtil.getMemory(this.hunter, MemoryModuleType.PATH);
+            if (path != null && !path.canReach()) {
+                this.failedPaths.add(path);
+            }
+        }
+
+        /** Three blocks wide, on the side of the pillar that the hunter does not come from. */
+        void placeStairs() {
+            this.hasStairs = true;
+            for (int down = 1; down < PILLAR_BLOCKS; down++) {
+                BlockPos foot = this.pillar.west(down);
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(
+                                foot.north(), foot.south().above(PILLAR_BLOCKS - 1 - down))) {
+                    this.helper.setBlock(pos, Blocks.STONE);
+                }
+            }
         }
     }
 

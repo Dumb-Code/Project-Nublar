@@ -62,6 +62,10 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.machine_draw.printer.iron` | `26` | int, 0..10000 | 11.7 | F1.7 |
 | `power.machine_draw.printer.gold` | `37` | int, 0..10000 | 11.7 | F1.7 |
 | `power.machine_draw.printer.diamond` | `58` | int, 0..10000 | 11.7 | F1.7 |
+| `power.machine_draw.incubator.base` | `20` | int, 0..10000 | 11.7 | F1.8 |
+| `power.machine_draw.incubator.warm` | `25` | int, 0..10000 | 11.7 | F1.8 |
+| `power.machine_draw.incubator.warmer` | `33` | int, 0..10000 | 11.7 | F1.8 |
+| `power.machine_draw.incubator.hot` | `46` | int, 0..10000 | 11.7 | F1.8 |
 | `printer.minutes.base` | `10` | int, 1..120 | 11.7 | F1.7 |
 | `printer.minutes.iron` | `8` | int, 1..120 | 11.7 | F1.7 |
 | `printer.minutes.gold` | `6` | int, 1..120 | 11.7 | F1.7 |
@@ -107,6 +111,21 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `incubation.egg_wobble_interval_min` | `30` | int, 1..3600 (minimum seconds between Incubator wobbles) | 11.7 | F1.9 |
 | `incubation.egg_wobble_interval_max` | `90` | int, 1..3600 (maximum seconds between Incubator wobbles) | 11.7 | F1.9 |
 | `incubation.egg_wobble_degrees` | `4.0` | double, 0..15 (peak Incubator wobble angle in degrees) | 11.7 | F1.9 |
+| `incubation.minutes` | `30` | int, 1..240 (minutes per egg with the base lamp) | 11.7 | F1.8 |
+| `incubation.bulb_scale.base` | `1.0` | double, 0.05..4 (times `incubation.minutes`) | 11.7 | F1.8 |
+| `incubation.bulb_scale.warm` | `0.8333333333333334` | double, 0.05..4 (25 ÷ 30) | 11.7 | F1.8 |
+| `incubation.bulb_scale.warmer` | `0.6666666666666666` | double, 0.05..4 (20 ÷ 30) | 11.7 | F1.8 |
+| `incubation.bulb_scale.hot` | `0.5` | double, 0.05..4 (15 ÷ 30) | 11.7 | F1.8 |
+| `incubation.plant_matter.none` | `100` | int, 1..10000 (units with no container) | 11.7 | F1.8 |
+| `incubation.plant_matter.small` | `150` | int, 1..10000 (units with the small container) | 11.7 | F1.8 |
+| `incubation.plant_matter.large` | `200` | int, 1..10000 (units with the large container) | 11.7 | F1.8 |
+| `incubation.plant_matter_per_minute` | `2` | int, 0..1200 (units per Incubator, not per egg) | 11.7 | F1.8 |
+| `incubation.stall_death_minutes` | `5` | int, 1..120 | 11.7 | F1.8 |
+| `incubation.arm_turn_interval_ticks` | `6000` | int, 20..72000 | 11.7 | F1.8 |
+| `incubation.light_level.base` | `9` | int, 0..15 | 11.7 | F1.8 |
+| `incubation.light_level.warm` | `11` | int, 0..15 | 11.7 | F1.8 |
+| `incubation.light_level.warmer` | `13` | int, 0..15 | 11.7 | F1.8 |
+| `incubation.light_level.hot` | `15` | int, 0..15 | 11.7 | F1.8 |
 | `debug.hatch_trace` | `false` | boolean (log the rolls for each hatch) | 11.7 | F1.9 |
 | `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
 | `processor.rounding` | `WHOLE` | enum, NONE / HALF / WHOLE (DNA yield rounding) | 11.4 | F1.3 |
@@ -242,6 +261,18 @@ Notes:
   Use 0 for no breaks or 1 for a break on every print without the sensor. An installed Leveling Sensor prevents all breaks.
 - A successful print takes 16 bone meal from the 30-unit gauge by default. Set the cost with `printer.bone_meal_per_egg`.
   A failed print leaves the bone meal in the gauge.
+- An egg incubates for 30 minutes with the base lamp by default. Warm, Warmer and Hot Bulbs reduce this to 25, 20 and 15 minutes.
+  Set the base time with `incubation.minutes`. Each `incubation.bulb_scale.<lamp>` multiplies it. Use `base` for the built-in lamp.
+  The four lamp tiers use 20, 25, 33 and 46 FE per working tick by default. Set these values in the common file with `power.machine_draw.incubator.<lamp>`.
+  The dev bulb uses the hot tier's draw. The Incubator uses its own draw keys regardless of `power.run_cost_factor`.
+- The Incubator holds 100 units of plant matter by default. A Small Container raises this to 150 and a Large Container raises it to 200.
+  Set the limits with `incubation.plant_matter.<container>`. One item in `projectnublar:plant_matter` gives one unit.
+  Each working Incubator uses `incubation.plant_matter_per_minute` units per minute. Nine eggs use as much as one.
+  At 0, the Incubator uses no plant matter. Eggs still need plant matter in the gauge to advance.
+- An egg on the bed that does not advance for `incubation.stall_death_minutes` minutes dies.
+- The arm turns an egg after it has incubated for `incubation.arm_turn_interval_ticks` ticks since its last turn. The default of 6,000 ticks is 5 minutes.
+- `incubation.light_level.<lamp>` sets the light of a finished Incubator that has power. At 0 it gives no light.
+  Set the Incubator's `incubation.*` keys in the server file.
 - The server sends the `editing.*` settings to clients so the Edit page and the server check use the same values. Each slot threshold list must contain three whole percentages in ascending order, with ties allowed. An invalid list takes its default.
 - `editing.base_min_share` sets the least share of the DNA mix that the base dinosaur keeps (D919). A donor slider stops where the base reaches this share, "+ Add donor" is closed there, and the server refuses an edit with less base. At 100 no donor can join the mix. At 0 the donors can take the whole mix. A mix that was stored with less base does not change when the world loads. The Edit tab shows it with each donor cut in proportion, and the next accepted edit stores that mix.
 - The slider range changes in a straight line between the edit threshold and 100% DNA, rounded to a whole percentage point. The random-gene range and the added rabbit albino chance scale by the donor's share divided by `editing.donor_max_share`, up to the listed value.

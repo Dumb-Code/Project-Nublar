@@ -17,7 +17,7 @@
 - No new motion; keep the artist's poses and timing (D331; guide section 1, item 4).
 - Plant the feet with Blockbench IK and "Bake Inverse Kinematics", an IK pole per leg and a null path that closes the loop (Art list, planted feet). Legs `legUpperLeft` to `footLeft` and the right side, from `root` (01_house_numbers.md).
 - Sink: the lowest point of a planted foot sits on the ground line. A foot off the ground in an air phase is not a sink (inference).
-- Pass: the clip check in the unit tests finds no sink and no slide (D344); the loop ends on its first pose (F2.3 quality bar). The changed clip fingerprint brings its footstep sound rows back for review by design (`docs/superpowers/plans/2026-11-05-sound-pipeline.md`).
+- Pass: the clip check in the unit tests finds no sink and no slide (D344); the loop ends on its first pose ("Animations, sounds and visual effects per species" quality bar). The changed clip fingerprint brings its footstep sound rows back for review by design (`docs/superpowers/plans/2026-11-05-sound-pipeline.md`).
 
 ## Velociraptor Sorna export
 
@@ -25,7 +25,7 @@ Export the JP3 file `run` as it is; its bones match the JP3 model (Art list, Sor
 
 ## Code layers
 
-Footfall bounce (D347), breathing and panting (D338), head look (D333), tail lag (D403), body lean and feet on slopes (F2.1): all code, none in the keys.
+Footfall bounce (D347), breathing and panting (D338), head look (D333), tail lag (D403), body lean and feet on slopes ("Species core"): all code, none in the keys.
 
 ## Faults to avoid
 

@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import io.netty.buffer.Unpooled;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
+import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
-import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
-import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
@@ -29,15 +29,20 @@ class PacketCodecTest {
     }
 
     @Test
-    void updateIncubatorRoundTrips() {
-        assertRoundTrip(UpdateIncubatorPacket.STREAM_CODEC, new UpdateIncubatorPacket(new BlockPos(12, -40, 300)));
+    void placeIncubatorEggRoundTrips() {
+        assertRoundTrip(PlaceIncubatorEggPacket.STREAM_CODEC,
+                new PlaceIncubatorEggPacket(100, 149, 30));
+        // The handler refuses a place outside the pane, so one must reach it.
+        assertRoundTrip(PlaceIncubatorEggPacket.STREAM_CODEC,
+                new PlaceIncubatorEggPacket(1, -100, 0));
     }
 
     @Test
-    void updateIncubatorSlotRoundTrips() {
-        // y = -100 is the "egg taken out" position IncubatorScreen sends; it must survive the var-int.
-        assertRoundTrip(UpdateIncubatorSlotPacket.STREAM_CODEC,
-                new UpdateIncubatorSlotPacket(new BlockPos(-5, 64, 7), 3, 0, -100));
+    void moveIncubatorEggRoundTrips() {
+        assertRoundTrip(MoveIncubatorEggPacket.STREAM_CODEC,
+                new MoveIncubatorEggPacket(100, 8, 3, 149, 90));
+        assertRoundTrip(MoveIncubatorEggPacket.STREAM_CODEC,
+                new MoveIncubatorEggPacket(1, -1, 0, 8, -100));
     }
 
     /**

@@ -1,7 +1,7 @@
 # ground_peck: Gallimimus grazes low
 
 **Open rows:** Gallimimus: ground peck (graze low) Missing; nothing plays for it today (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** omnivore feeding (00_inventory.md: GroundPeck), and idle grazing: a content Gallimimus pecks a grass or plant block in reach, gains a little hunger, and the block stays (`docs/plan/feature-specs.md` F2.0, Gallimimus routine and Idle grazing). It is also on the Gallimimus idle list (F2.0). A fed herd grazes through the afternoon, each animal on its own block (F2.0, What the player sees).
+**Plays when:** omnivore feeding (00_inventory.md: GroundPeck), and idle grazing: a content Gallimimus pecks a grass or plant block in reach, gains a little hunger, and the block stays (`docs/plan/feature-specs.md` "Dinosaur behaviour", Gallimimus routine and Idle grazing). It is also on the Gallimimus idle list ("Dinosaur behaviour"). A fed herd grazes through the afternoon, each animal on its own block ("Dinosaur behaviour", What the player sees).
 **Length and loop:** one-shot of 2 to 4 s holding 2 or 3 pecks, played again for a longer graze (inference from pecks about 1 to 1.3 s apart in `parksims-pz2-ostrich-peck-01`, first-pass time, and `science-degen-ostrich-peck-01`). Cuboid ratite pecks are one-shots of 1.25 to 1.5 s in three variants (`craft-cobblemon-dodrio-groundpeck-01`). The mod has no Gallimimus feeding clip yet; its agent-made `drink` is a 5 s loop (`research_notes/Animation clip references/01_house_numbers.md`).
 
 ## Beats
@@ -16,7 +16,7 @@ Mid biped (Gallimimus). Both feet planted, legs straight; the weight stays over 
 | 2.4 to 3.4 | head | Third, shallower peck farther forward of the feet (`science-abc-emu-peck-01` 2.38 to 3.38 s, first-pass time in screen time). Vary the depth and spacing of each peck (`research_notes/Animation clip references/06_minecraft.md`, inference there). | |
 | 3.4 to 4 | neck base | Head comes up to rest only at the end of the bout (`parksims-pz2-ostrich-peck-01` 6.0 s, first-pass time); a small theropod is upright 0.7 s after the beak lifts (`documentaries-pp-mononykus-sentry-01` 1.85 to 2.2 s). | Tail lowers last. |
 
-Sound (eat and peck, F2.3 Gallimimus) starts on each beak contact.
+Sound (eat and peck, "Animations, sounds and visual effects per species" Gallimimus) starts on each beak contact.
 
 ## Open first
 
@@ -33,7 +33,7 @@ Sound (eat and peck, F2.3 Gallimimus) starts on each beak contact.
 
 ## Species notes
 
-- **Gallimimus:** neck1 to neck8 make the arc; the head and HeadLower take the jab; tail1 to tail4 counter (01_house_numbers.md). Its normal neck is tall and near vertical in a tight S (`research_notes/Animation clip references/02_films.md`), so the drop to the ground is a large neck change; spread it over the lower neck bones first (inference). Arms are short (armLeft1, armRight1 on chest); keep their spread small. Plant bits come from the mouth (F2.3 effects).
+- **Gallimimus:** neck1 to neck8 make the arc; the head and HeadLower take the jab; tail1 to tail4 counter (01_house_numbers.md). Its normal neck is tall and near vertical in a tight S (`research_notes/Animation clip references/02_films.md`), so the drop to the ground is a large neck change; spread it over the lower neck bones first (inference). Arms are short (armLeft1, armRight1 on chest); keep their spread small. Plant bits come from the mouth ("Animations, sounds and visual effects per species" effects).
 
 ## Code layers
 

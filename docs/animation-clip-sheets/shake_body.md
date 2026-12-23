@@ -1,7 +1,7 @@
 # shake_body: whole-body shake
 
 **Open rows:** Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus: Missing (`research_notes/Animation clip references/00_inventory.md`). Nothing stands in. The Velociraptor `shakebody` clip in the mod is a head shake, not a body shake (00_inventory.md). The Tyrannosaurus has its `shakebody` clip and no open row.
-**Plays when:** an idle act on every species, one of the T. rex card extras (F2.3 "Why each clip is needed"). Shake body is in the idle list of all six (F2.0). A T. rex wakes with a yawn and a shake (F2.0, Tyrannosaurus routine).
+**Plays when:** an idle act on every species, one of the T. rex card extras ("Animations, sounds and visual effects per species" "Why each clip is needed"). Shake body is in the idle list of all six ("Dinosaur behaviour"). A T. rex wakes with a yawn and a shake ("Dinosaur behaviour", Tyrannosaurus routine).
 **Length and loop:** one-shot. The mod's T. rex `shakebody` is 2.5 s, not looped, 10 bones (`research_notes/Animation clip references/01_house_numbers.md`). Small biped 1.2 to 1.8 s and mid biped 1.5 to 2 s (`science-discovery-dog-shake-01` 1.81 s, first-pass; `minecraft-java-wolf-wet-shake-01` 2 s). Heavy quadruped 2 to 2.5 s (`minecraft-up-triceratops-shake-blend-01` 2 s). Sauropod about 3 s (`minecraft-up-brachiosaurus-shake-01` 3 s). Rate (class table): small biped 4 to 6 Hz, mid biped about 4 Hz, heavy quadruped 1 to 2 Hz shudder, sauropod a slow neck wave with no fast shake (`science-dickerson-mammals-shake-01`: 4.5 Hz in dogs; frequency falls with mass).
 
 ## Beats

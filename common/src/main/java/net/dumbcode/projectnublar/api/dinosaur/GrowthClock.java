@@ -1,8 +1,11 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Objects;
 import java.util.function.ObjLongConsumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ExtraCodecs;
@@ -17,9 +20,13 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * day time that goes back or stands still adds nothing, so no animal gets younger.
  *
  * <p>There is one clock per world, in the saved data of the overworld, and every dimension reads
- * it, so an animal that goes through a portal keeps its age. The save holds {@link #skippedTicks}
- * and nothing else. The clock looks at the times once per overworld tick ({@link #tick}); nothing
- * is counted per animal.
+ * it, so an animal that goes through a portal keeps its age. The clock looks at the times once per
+ * overworld tick ({@link #tick}); nothing is counted per animal.
+ *
+ * <p>The clock also knows how much of its time passed with {@code growth.enabled} off, so an animal
+ * that is not loaded gets older only by the time in which growth was on ({@link #growingTime}). The
+ * save holds the skipped ticks, the ticks with growth off, and since when growth is off. The server
+ * keeps the last two for itself.
  *
  * <p>Each change goes to every player at once as one 8-byte packet, and a joining player gets the
  * value from the loader's join hook. A client keeps the last value ({@link #acceptSynced}) until it
@@ -31,16 +38,28 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * the level that it gets.
  */
 public final class GrowthClock extends SavedData {
+    /** {@link #offSince} while growth is on. */
+    private static final long GROWTH_IS_ON = -1;
+
+    /** A world in which growth was always on saves the skipped ticks alone. */
+    private static final Codec<GrowthClock> CODEC =
+            RecordCodecBuilder.create(instance ->
+                    instance.group(
+                                    ExtraCodecs.NON_NEGATIVE_LONG
+                                            .fieldOf("skipped_ticks")
+                                            .forGetter(GrowthClock::skippedTicks),
+                                    ExtraCodecs.NON_NEGATIVE_LONG
+                                            .optionalFieldOf("off_ticks", 0L)
+                                            .forGetter(clock -> clock.offTicks),
+                                    Codec.LONG
+                                            .optionalFieldOf("off_since", GROWTH_IS_ON)
+                                            .forGetter(clock -> clock.offSince))
+                            .apply(instance, GrowthClock::new));
+
     /** The saved data type; package-private for the save test. */
     static final SavedDataType<GrowthClock> TYPE =
             new SavedDataType<>(
-                    Constants.modLoc("growth_clock"),
-                    () -> new GrowthClock(0),
-                    ExtraCodecs.NON_NEGATIVE_LONG
-                            .fieldOf("skipped_ticks")
-                            .codec()
-                            .xmap(GrowthClock::new, GrowthClock::skippedTicks),
-                    null);
+                    Constants.modLoc("growth_clock"), () -> new GrowthClock(0), CODEC, null);
 
     /**
      * Sends the skipped ticks to every player of a server. The payload's set-up sets it before a
@@ -57,6 +76,12 @@ public final class GrowthClock extends SavedData {
 
     private long skippedTicks;
 
+    /** The ticks of this clock with growth off, without those since {@link #offSince}. */
+    private long offTicks;
+
+    /** The value of this clock when growth went off, or {@link #GROWTH_IS_ON}. */
+    private long offSince;
+
     /** The server of this clock; {@link #get} sets it on every call, so it is never null there. */
     private MinecraftServer server;
 
@@ -67,9 +92,15 @@ public final class GrowthClock extends SavedData {
     private long gameBefore;
     private int packetsSent;
 
-    /** Makes a clock with {@code skippedTicks}: the save's read; package-private for the tests. */
+    /** Makes the clock of a world in which growth was always on; package-private for the tests. */
     GrowthClock(long skippedTicks) {
+        this(skippedTicks, 0, GROWTH_IS_ON);
+    }
+
+    private GrowthClock(long skippedTicks, long offTicks, long offSince) {
         this.skippedTicks = skippedTicks;
+        this.offTicks = offTicks;
+        this.offSince = offSince;
     }
 
     /**
@@ -101,6 +132,43 @@ public final class GrowthClock extends SavedData {
     }
 
     /**
+     * Returns the part of {@link #now} in which {@code growth.enabled} was on: it stands still
+     * while growth is off, also over a restart. The age of an animal counts in it. It allocates
+     * nothing.
+     *
+     * @param level a level of the server; a client does not know when growth was off, so it gets
+     *     the whole clock
+     * @return the growing time in ticks
+     */
+    public static long growingTime(Level level) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return now(level);
+        }
+        GrowthClock clock = get(serverLevel.getServer());
+        long now = level.getGameTime() + clock.skippedTicks;
+        return clock.growingTime(now, NublarConfig.species().growthEnabled());
+    }
+
+    /**
+     * Returns the growing time at a value of this clock, and follows the switch on the way: the
+     * first look after a change sees it. Package-private for the test.
+     *
+     * @param now the value of this clock now
+     * @param isGrowthOn the value of {@code growth.enabled} now
+     */
+    long growingTime(long now, boolean isGrowthOn) {
+        boolean wasGrowthOn = this.offSince == GROWTH_IS_ON;
+        if (isGrowthOn != wasGrowthOn) {
+            if (isGrowthOn) {
+                this.offTicks += now - this.offSince;
+            }
+            this.offSince = isGrowthOn ? GROWTH_IS_ON : now;
+            setDirty();
+        }
+        return (isGrowthOn ? now : this.offSince) - this.offTicks;
+    }
+
+    /**
      * Returns how many ticks the day time jumped forward between two looks, beyond the ticks that
      * the game time counted.
      *
@@ -116,8 +184,9 @@ public final class GrowthClock extends SavedData {
 
     /**
      * Adds the jump of the day time since the last tick, and sends one payload to every player when
-     * there is one. The first tick after a load only keeps the two times. Each loader calls it at
-     * the end of each server level's tick; a level that is not the overworld does nothing here.
+     * there is one. The first tick after a load only keeps the two times. It also follows {@code
+     * growth.enabled}. Each loader calls it at the end of each server level's tick; a level that is
+     * not the overworld does nothing here.
      *
      * @param overworld the level that ticked
      */
@@ -125,6 +194,8 @@ public final class GrowthClock extends SavedData {
         if (overworld.dimension() != Level.OVERWORLD) {
             return;
         }
+        // Before the jump: a night that is skipped after a change of the switch is on its new side.
+        growingTime(overworld);
         if (addJump(overworld.getOverworldClockTime(), overworld.getGameTime())) {
             sendToEveryPlayer();
         }
@@ -164,16 +235,21 @@ public final class GrowthClock extends SavedData {
     }
 
     /**
-     * Sets the skipped ticks, keeps the day time and the game time of now as the last look, and
-     * sends one payload to every player. Only the teardown of the {@code growth_clock} test
-     * environment calls it, after it put the day time back, so its own move adds nothing.
+     * Sets the skipped ticks and the ticks with growth off, keeps the day time and the game time of
+     * now as the last look, and sends one payload to every player. Only the teardown of the {@code
+     * growth_clock} test environment calls it, after it put the day time back, so its own move adds
+     * nothing.
      *
      * @param skippedTicks the skipped ticks at the start of the test
+     * @param offTicks the ticks with growth off at the start of the test
      */
-    public void restoreForTest(long skippedTicks) {
+    public void restoreForTest(long skippedTicks, long offTicks) {
         ServerLevel overworld = this.server.overworld();
         keepTimes(overworld.getOverworldClockTime(), overworld.getGameTime());
         this.skippedTicks = skippedTicks;
+        this.offTicks = offTicks;
+        // The next look sees a switch that is off.
+        this.offSince = GROWTH_IS_ON;
         setDirty();
         sendToEveryPlayer();
     }

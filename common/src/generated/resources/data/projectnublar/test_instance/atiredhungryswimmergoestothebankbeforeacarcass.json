@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atiredhungryswimmergoestothebankbeforeacarcass",
+  "function": "projectnublar:atiredhungryswimmergoestothebankbeforeacarcass",
+  "max_ticks": 800,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

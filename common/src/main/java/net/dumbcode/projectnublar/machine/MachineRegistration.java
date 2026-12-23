@@ -55,11 +55,9 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
     }
 
     /**
-     * Registers one machine's blocks, block entity types, part items and creative machine items
-     * in this mod's namespace, and adds the registration to {@link MachineDefinitions}. Both
-     * blocks have no loot table, do not occlude and refuse a piston; the part block's shape is
-     * dynamic (it reads the master). None of the items goes in a creative tab: each machine
-     * package adds its creative pair to the machines tab.
+     * Registers one machine with a plain {@link MachineBlock} as its master block; everything
+     * else is as in {@link #register(DeferredRegister, DeferredRegister, DeferredRegister,
+     * MachineDefinition, BlockEntityType.BlockEntitySupplier, MachineBlockFactory)}.
      *
      * @param blocks     the block register, of this mod's namespace
      * @param items      the item register, of this mod's namespace
@@ -74,6 +72,32 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
             DeferredRegister<Block> blocks, DeferredRegister<Item> items,
             DeferredRegister<BlockEntityType<?>> types, MachineDefinition definition,
             BlockEntityType.BlockEntitySupplier<E> factory) {
+        return register(blocks, items, types, definition, factory, MachineBlock::new);
+    }
+
+    /**
+     * Registers one machine's blocks, block entity types, part items and creative machine items
+     * in this mod's namespace, and adds the registration to {@link MachineDefinitions}. Both
+     * blocks have no loot table, do not occlude and refuse a piston; the part block's shape is
+     * dynamic (it reads the master). None of the items goes in a creative tab: each machine
+     * package adds its creative pair to the machines tab.
+     *
+     * @param blocks       the block register, of this mod's namespace
+     * @param items        the item register, of this mod's namespace
+     * @param types        the block entity type register, of this mod's namespace
+     * @param definition   the machine's definition; its name is the base of every id
+     * @param factory      makes the machine's master block entity
+     * @param blockFactory makes the machine's master block
+     * @param <E>          the machine's block entity class
+     * @return the registration; its suppliers give their objects once the registers have run
+     * @throws NullPointerException if {@code blockFactory} is null; nothing is registered then
+     * @throws IllegalStateException when a machine of the same name is already registered
+     */
+    public static <E extends MachineBlockEntity> MachineRegistration<E> register(
+            DeferredRegister<Block> blocks, DeferredRegister<Item> items,
+            DeferredRegister<BlockEntityType<?>> types, MachineDefinition definition,
+            BlockEntityType.BlockEntitySupplier<E> factory, MachineBlockFactory blockFactory) {
+        Objects.requireNonNull(blockFactory, "blockFactory");
         String name = definition.name();
         String partName = name + "_part";
         // One shape cache for both blocks: it holds every facing and cell of the machine.
@@ -82,7 +106,7 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
         // registers run; they reach the finished registration through this link.
         AtomicReference<MachineRegistration<E>> link = new AtomicReference<>();
         Supplier<MachineBlock> block = blocks.register(name,
-                () -> new MachineBlock(blockProperties(name), definition, shapes, link::get));
+                () -> blockFactory.create(blockProperties(name), definition, shapes, link::get));
         Supplier<MachinePartBlock> partBlock = blocks.register(partName,
                 () -> new MachinePartBlock(blockProperties(partName).dynamicShape(), definition,
                         shapes, link::get));

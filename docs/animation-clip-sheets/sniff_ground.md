@@ -1,7 +1,7 @@
 # sniff_ground: nose to the ground
 
 **Open rows:** Gallimimus: sniff ground Missing. Velociraptor: sniff ground Needs export on both models (Nublar row: REPO JP3 file `sniffground`; JP3 row: JP3 file `sniffground`; bones match) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** detection and idle acts; Beta has no scent trails (`docs/plan/feature-specs.md` F2.3 "Why each clip is needed"). A hungry animal sniffs air and ground more; an uneasy one sniffs more (F2.0, Hunger and Stress). Waiting Gallimimus at a full feeder stand nearby, sniff and look around (F2.0, What the player sees).
+**Plays when:** detection and idle acts; Beta has no scent trails (`docs/plan/feature-specs.md` "Animations, sounds and visual effects per species" "Why each clip is needed"). A hungry animal sniffs air and ground more; an uneasy one sniffs more ("Dinosaur behaviour", Hunger and Stress). Waiting Gallimimus at a full feeder stand nearby, sniff and look around ("Dinosaur behaviour", What the player sees).
 **Length and loop:** loop. Mod sniff-ground clips: Dilophosaurus 6.29 s, Triceratops 6 s, T. rex 7.58 s, Brachiosaurus 14.7 s (`research_notes/Animation clip references/01_house_numbers.md`). Small biped 6 to 8 s (inference from the 4.95 s low hold in `documentaries-pp-juvrex-sniffground-01` plus a lower and a lift). Mid biped 7 to 9 s (inference from the 1.9 s bow and the two low sweeps in `craft-billnguyen-rex-display-01`, and the 8.7 s low-then-tall loop in `parksims-pk-dilo-loop-01`).
 
 ## Beats

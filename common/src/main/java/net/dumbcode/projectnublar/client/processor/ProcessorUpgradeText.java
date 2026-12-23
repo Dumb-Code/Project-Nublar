@@ -35,7 +35,7 @@ record ProcessorUpgradeText(String key, @Nullable String amount) {
                                             .max(MIN_DISPLAY_MINUTES)
                                             .stripTrailingZeros()
                                             .toPlainString());
-            case LEVELING_SENSOR ->
+            case LEVELING_SENSOR, BULB, CONTAINER ->
                     throw new IllegalArgumentException("The Processor has no slot for " + kind);
         };
     }

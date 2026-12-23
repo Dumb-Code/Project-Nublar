@@ -26,7 +26,9 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKLOG = ROOT / "docs/plan/engineering-backlog.md"
 STATUS = Path(__file__).with_name("status.json")
 
-PKG_RE = re.compile(r"^### ((?:M0\.\w+|F\d\.\d+[a-z]?|BH\.\d|R0\d)): (.+)$")
+PKG_RE = re.compile(r"^### ((?:M0\.\w+|F\d\.\d+[a-z]?|BH\.\d+|R\d\d)): (.+)$")
+# Packages that wait for a decision of the lead and hold up nothing else.
+PARKED = {"F4.7"}
 MS_RE = re.compile(r"^## (M\d|Beta hardening|Release 1)\b\.? ?(.*)$")
 CHECK_RE = re.compile(r"^- \[( |x|X)\] (.+)$")
 TASK_RE = re.compile(r"^### Task (\d+)([a-z]?)[^:]*: (.+)$")
@@ -47,11 +49,10 @@ def cap(text, limit=320):
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def expand_deps(raw, pkg_ids, ms_of, me):
+def expand_deps(raw, pkg_ids, me):
     """Turn a 'Depends on' line into package ids and open decision ids.
 
-    Only the first sentence counts: later sentences describe parts of a package.
-    A milestone name means all of its packages and its exit gate.
+    A milestone name means its exit gate, which waits for every package of the milestone.
     """
     deps, blocked = [], []
     blocked += re.findall(r"(D\d+) \(open\)", raw)
@@ -59,16 +60,35 @@ def expand_deps(raw, pkg_ids, ms_of, me):
     for a, b in re.findall(r"(F\d\.\d+) to (F\d\.\d+)", raw):
         m, lo, hi = a[1], int(a.split(".")[1]), int(b.split(".")[1])
         deps += [f"F{m}.{n}" for n in range(lo, hi + 1)]
-    deps += re.findall(r"M0\.\w+|F\d\.\d+[a-z]?|BH\.\d|R0\d", raw)
+    deps += re.findall(r"M0\.\w+|F\d\.\d+[a-z]?|BH\.\d+|R\d\d", raw)
     for ms in re.findall(r"\bM\d\b(?!\.\w)", raw):
-        deps += [p for p in pkg_ids if ms_of[p] == ms] + [f"{ms}.GATE"]
+        deps.append(f"{ms}.GATE")
     if "Beta released" in raw:
-        deps += ["BH.2", "BH.GATE"]
+        deps.append("BH.GATE")
+    unknown = [d for d in deps if d not in pkg_ids and not d.endswith(".GATE")]
+    if unknown and me not in PARKED:
+        raise SystemExit(f"{me} waits for a package that does not exist: {', '.join(unknown)}")
     seen = []
     for d in deps:
-        if (d in pkg_ids or d.endswith(".GATE")) and d != me and d not in seen:
+        if d != me and d not in seen:
             seen.append(d)
     return seen, blocked
+
+
+def build_position(pid, ms_of):
+    """Place of a package in the build order, from its milestone and its number."""
+    order = list(MS_NAME)
+    if pid.endswith(".GATE"):
+        return order.index(pid.split(".")[0]), float("inf")
+    return order.index(ms_of[pid]), int(re.search(r"(\d+)[a-z]?$", pid).group(1))
+
+
+def check_order(packages, ms_of):
+    """Stop the build when a package from M2 on waits for a later number. M0 and M1 are older than this rule."""
+    wrong = [f"{p['id']} waits for {d}" for p in packages if p["ms"] not in ("M0", "M1") and p["id"] not in PARKED
+             for d in p["depends_on"].split(", ") if d and build_position(d, ms_of) >= build_position(p["id"], ms_of)]
+    if wrong:
+        raise SystemExit("A package waits for a later package: " + "; ".join(wrong))
 
 
 def parse_backlog():
@@ -251,9 +271,11 @@ def main(out_dir):
         r.pop("num", None)
 
     for p in packages:
-        deps, blocked = expand_deps(p.pop("depends_first"), ids, ms_of, p["id"])
+        deps, blocked = expand_deps(p.pop("depends_first"), ids, p["id"])
         p["depends_on"] = ", ".join(deps)
         p["blocked_by"] = ", ".join(blocked)
+    check_order(packages, ms_of)
+    for p in packages:
         p["note"] = pk.get(p["id"], {}).get("note", "")
         p["source"] = f'docs/plan/engineering-backlog.md:{p.pop("line")}'
         p.pop("ms")
@@ -261,7 +283,7 @@ def main(out_dir):
     order = {name: k for k, name in enumerate(MS_NAME.values())}
     for g in gates:
         ms = g.split(".")[0]
-        members = [p["id"] for p in packages if p["milestone"] == MS_NAME[ms]]
+        members = [p["id"] for p in packages if p["milestone"] == MS_NAME[ms] and p["id"] not in PARKED]
         packages.append({"id": g, "title": "Exit gate (playtest)", "milestone": MS_NAME[ms], "size": "",
                          "depends_raw": "Every package of the milestone", "depends_on": ", ".join(members),
                          "blocked_by": "", "note": "", "source": ""})
@@ -274,6 +296,9 @@ def main(out_dir):
         a["milestone"] = ms_name.get(a["package"], "")
     add_package_status(packages, rows, art)
 
+    place = {p["id"]: k for k, p in enumerate(packages)}
+    rows.sort(key=lambda r: place[r["package"]])
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "art.json").write_text(json.dumps(art, ensure_ascii=False), encoding="utf-8")
@@ -285,7 +310,7 @@ def main(out_dir):
     print(len(packages), "packages,", len(rows), "tasks", by)
     for p in packages:
         mine = [r for r in rows if r["package"] == p["id"]]
-        print(f'{p["id"]:9} {len(mine):4}  deps: {p["depends_on"]}  {("blocked: " + p["blocked_by"]) if p["blocked_by"] else ""}')
+        print(f'{p["id"]:9} {len(mine):4}  waits for: {p["depends_on"]}  {("blocked: " + p["blocked_by"]) if p["blocked_by"] else ""}')
 
 
 if __name__ == "__main__":

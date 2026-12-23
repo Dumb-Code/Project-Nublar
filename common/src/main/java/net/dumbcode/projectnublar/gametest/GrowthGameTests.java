@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
@@ -38,6 +39,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -107,10 +109,14 @@ public final class GrowthGameTests {
     /** The room tests of the brief: the wound tests hurt the animal to 30 of 35. */
     private static final float WOUNDED_HEALTH = 30F;
 
+    /** The space between an animal and a boat, in blocks: too small for one growth step. */
+    private static final double BOAT_GAP = 0.01;
+
     /** A fixed roof of a room test reaches this far from its middle, in blocks. */
     private static final int ROOF_RADIUS = 2;
 
     private static final String BIRTH_STAMP_KEY = "birth_stamp";
+    private static final String FROZEN_AGE_KEY = "frozen_age";
     private static final String HEIGHT_IN_USE_KEY = "height_in_use";
 
     /** The ticks in which a Tyrannosaurus grows from 0.25 to 0.75. */
@@ -513,6 +519,18 @@ public final class GrowthGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Moves the day time on, as a night's sleep does, and shows it to the growth clock in this
+     * tick. A test that calls it needs the {@code growth_clock} environment.
+     */
+    static void skipTicks(GameTestHelper helper, int ticks) {
+        ServerLevel level = helper.getLevel();
+        level.getServer()
+                .clockManager()
+                .addTicks(GrowthClockGameTests.overworldClock(level), ticks);
+        GrowthClock.get(level.getServer()).tick(level);
+    }
+
     /** Four dawns by the day clock, with a drink and a meal on each day. */
     public static void aDinosaurThatDrinksEachDayLivesPastDayThree(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -601,12 +619,44 @@ public final class GrowthGameTests {
         return (ModConfigSpec.ConfigValue<Boolean>) value;
     }
 
-    /** With growth off a load takes the frozen age, though the world's time went on. */
+    /**
+     * The age of an animal counts exactly the time in which growth was on, also while it is not
+     * loaded. Of two Velociraptors of one age, one stays in the world and one is away in each step:
+     * with growth on, with growth off, then on again, and with both states in one step.
+     */
+    public static void anAnimalThatIsAwayAgesOnlyWhileGrowthIsOn(GameTestHelper helper) {
+        boolean before = growthSwitch().get();
+        try {
+            TwoRaptors raptors = new TwoRaptors(helper);
+            raptors.skip(true, 24_000);
+            raptors.comeBack(198_000, "with growth on");
+            raptors.skip(false, 50_000);
+            raptors.comeBack(198_000, "with growth off");
+            raptors.skip(true, 10_000);
+            raptors.comeBack(208_000, "with growth on again");
+            raptors.skip(false, 30_000);
+            raptors.skip(true, 12_000);
+            raptors.comeBack(220_000, "with growth off and then on");
+            raptors.skip(true, 5_000);
+            raptors.skip(false, 40_000);
+            raptors.comeBack(225_000, "with growth on and then off");
+            raptors.stays.discard();
+        } finally {
+            growthSwitch().set(before);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * An older save holds the frozen age of a living animal: with growth off a load takes it,
+     * though the world's time went on.
+     */
     public static void aFrozenAgeIsSavedAndLoaded(GameTestHelper helper) {
         Dinosaur animal = spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), 0.25);
         CompoundTag saved = save(helper, animal);
         animal.discard();
         addSavedAge(helper, saved, HALF_OF_A_TYRANNOSAURUS_TICKS);
+        saved.getCompoundOrEmpty(NublarSaveContainer.KEY).putLong(FROZEN_AGE_KEY, 270_000);
 
         Dinosaur loaded = load(helper, EntityInit.TYRANNOSAURUS_REX.get(), saved);
 
@@ -1306,6 +1356,32 @@ public final class GrowthGameTests {
     }
 
     /**
+     * A dead animal keeps the age of its death. When a command heals it in its save, it grows on
+     * from that age.
+     */
+    public static void aDeadAnimalKeepsItsAgeUntilItLivesAgain(GameTestHelper helper) {
+        Dinosaur animal = spawn(helper, EntityInit.VELOCIRAPTOR.get(), 0.25);
+        ServerLevel level = helper.getLevel();
+        animal.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
+        helper.assertTrue(animal.isDeadOrDying(), "the animal lives");
+
+        skipTicks(helper, 24_000);
+        assertNear(helper, animal.getGrowthFraction(), 0.25, 0, "the fraction of the dead animal");
+        CompoundTag saved = save(helper, animal);
+        animal.discard();
+        saved.putFloat("Health", 10);
+        Dinosaur healed = load(helper, EntityInit.VELOCIRAPTOR.get(), saved);
+
+        assertNear(helper, healed.getGrowthFraction(), 0.25, 0, "the fraction after the load");
+        helper.assertValueEqual(
+                healed.getEntityData().get(Dinosaur.FROZEN_AGE), -1L, "no frozen age");
+        skipTicks(helper, 24_000);
+        assertNear(helper, healed.getGrowthFraction(), 0.284483, 1.0E-6, "a day later");
+        healed.discard();
+        helper.succeed();
+    }
+
+    /**
      * The roof of a held Triceratops goes while it is not loaded. It loads at its saved size, and
      * grows back over some seconds as if it had seen the roof go, not in one jump: a save keeps
      * that the animal is held. A second save and load half way changes nothing. In all 34 passes
@@ -1392,6 +1468,39 @@ public final class GrowthGameTests {
                                         "the animal does not grow when it may: "
                                                 + animal.getBbHeight()))
                 .thenSucceed();
+    }
+
+    /**
+     * A boat on land is as solid as a wall for a body. A young Triceratops beside one is held: the
+     * place that vanilla finds for its larger body, by the blocks alone, is in the boat, so it
+     * counts as no place. When the boat goes, 34 passes take it to its full size. All in one tick:
+     * a boat takes a small animal on board in its own tick.
+     */
+    public static void aYoungTriceratopsNeverGrowsIntoABoat(GameTestHelper helper) {
+        Dinosaur animal = spawn(helper, EntityInit.TRICERATOPS.get(), 0.25);
+        float height = animal.getBbHeight();
+        Vec3 start = animal.position();
+        Entity boat = helper.spawn(EntityTypes.OAK_BOAT, MIDDLE);
+        double toBoat = (animal.getBbWidth() + boat.getBbWidth()) / 2.0 + BOAT_GAP;
+        boat.setPos(start.add(toBoat, 0, 0));
+
+        animal.setGrowthFraction(1);
+        for (int pass = 1; pass <= 20; pass++) {
+            helper.assertTrue(
+                    helper.getLevel().noCollision(animal), "the body is in the boat, pass " + pass);
+            assertNear(helper, animal.getBbHeight(), height, TOLERANCE, "the height, pass " + pass);
+            animal.shiftBirthStamp(0);
+        }
+        helper.assertValueEqual(GrowthPass.placeSearches(animal), 1, "searches in one tick");
+        assertNear(helper, animal.position().distanceTo(start), 0, 0, "the way that it moved");
+
+        boat.discard();
+        for (int pass = 0; pass < 34; pass++) {
+            animal.shiftBirthStamp(0);
+        }
+        checkAdultTriceratops(helper, animal);
+        animal.discard();
+        helper.succeed();
     }
 
     /** A held animal that fills its room tests its place each pass, and searches seldom. */
@@ -1692,6 +1801,48 @@ public final class GrowthGameTests {
                             + " of "
                             + END_BLOCKS
                             + " blocks");
+        }
+    }
+
+    /**
+     * Two Velociraptors that begin with one age, a quarter of 696,000 growth ticks. One stays in
+     * the world. The other is saved, and comes back only for a look at its age.
+     */
+    private static final class TwoRaptors {
+        private static final int GROWTH_TICKS = 696_000;
+
+        private final GameTestHelper helper;
+        private final Dinosaur stays;
+        private CompoundTag away;
+
+        TwoRaptors(GameTestHelper helper) {
+            this.helper = helper;
+            this.stays = spawn(helper, EntityInit.VELOCIRAPTOR.get(), 0.25);
+            this.away = save(helper, this.stays);
+        }
+
+        /** Sets the switch and moves the clock, each with the growth pass that comes after it. */
+        void skip(boolean isGrowthOn, int ticks) {
+            growthSwitch().set(isGrowthOn);
+            this.stays.shiftBirthStamp(0);
+            skipTicks(this.helper, ticks);
+            this.stays.shiftBirthStamp(0);
+        }
+
+        /** Loads the animal that is away, compares the two ages, and saves it again. */
+        void comeBack(int ageTicks, String when) {
+            Dinosaur loaded = load(this.helper, EntityInit.VELOCIRAPTOR.get(), this.away);
+            this.checkAge(this.stays, ageTicks, "the loaded animal " + when);
+            this.checkAge(loaded, ageTicks, "the animal that was away " + when);
+            loaded.shiftBirthStamp(0);
+            this.checkAge(loaded, ageTicks, "its age after a growth pass " + when);
+            this.away = save(this.helper, loaded);
+            loaded.discard();
+        }
+
+        private void checkAge(Dinosaur animal, int ageTicks, String what) {
+            this.helper.assertValueEqual(
+                    Math.round(animal.getGrowthFraction() * GROWTH_TICKS), (long) ageTicks, what);
         }
     }
 

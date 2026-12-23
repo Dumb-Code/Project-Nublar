@@ -1,7 +1,7 @@
 # sniff_air: scenting the air
 
 **Open rows:** Velociraptor: sniff air Needs export (JP3 file `sniffair`, bones match). Triceratops: `sniffair` To check in game (3 bones) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** detection and idle acts; Beta has no scent trails (`docs/plan/feature-specs.md` F2.3 "Why each clip is needed"). A hungry animal sniffs air and ground more; an uneasy one looks around and sniffs more (F2.0, Hunger and Stress). The exhale on each sniff can carry the foggy-breath effect in cold biomes (F2.3 effects) and the snort sound (F2.3 sounds); nostril effects start at the bone nearest the nostrils (D514).
+**Plays when:** detection and idle acts; Beta has no scent trails (`docs/plan/feature-specs.md` "Animations, sounds and visual effects per species" "Why each clip is needed"). A hungry animal sniffs air and ground more; an uneasy one looks around and sniffs more ("Dinosaur behaviour", Hunger and Stress). The exhale on each sniff can carry the foggy-breath effect in cold biomes ("Animations, sounds and visual effects per species" effects) and the snort sound ("Animations, sounds and visual effects per species" sounds); nostril effects start at the bone nearest the nostrils (D514).
 **Length and loop:** loop. Mod sniff-air clips: Velociraptor 5.79 s, Triceratops 5 s, Dilophosaurus 4.54 s, T. rex 6 s, Gallimimus 7.88 s, Brachiosaurus 10.04 s (`research_notes/Animation clip references/01_house_numbers.md`). Small biped 5.5 to 6 s: aim, bobs, looks, one slow snout turn with an exhale, lower (the beat table below). A heavy quadruped holds the aim 3 s or more (`science-ethogram-elephant-sniff-01` 2.33 to 5.67 s, first-pass time).
 
 ## Beats
@@ -46,7 +46,7 @@ Feet stay planted in both classes (`science-ethogram-elephant-sniff-01`: feet st
 
 ## Code layers
 
-The clip keys the pitch and the sniff bobs; head look can keep the yaw toward the target (D333; inference). Breathing stays in code and must not double the sniff bobs (F2.3, D338). Tail lag and footfall bounce stay in code; neck reach stays off.
+The clip keys the pitch and the sniff bobs; head look can keep the yaw toward the target (D333; inference). Breathing stays in code and must not double the sniff bobs ("Animations, sounds and visual effects per species", D338). Tail lag and footfall bounce stay in code; neck reach stays off.
 
 ## Faults to avoid
 

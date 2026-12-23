@@ -100,6 +100,7 @@ class DinosaurFieldsTest {
                     // Saved by the key itself: the key is there once the mode is fixed.
                     saved("Dinosaur.scaleModeFixed", "scale_mode"),
                     // The growth.
+                    saved("GrowthPass.State.birth", "projectnublar.birth_stamp"),
                     saved("GrowthPass.State.heightInUse", "projectnublar.height_in_use"),
                     saved("GrowthPass.State.baseHeight", "projectnublar.base_height"),
                     saved("GrowthPass.State.growthTicks", "projectnublar.growth_ticks"),
@@ -127,9 +128,10 @@ class DinosaurFieldsTest {
                     saved("NeedState.tamingScore", "trust_threshold"),
                     // The water.
                     saved("SwimTravel.State.tired", "WaterTired"),
-                    // The compound itself, here by the two keys that no field holds.
+                    // The compound itself, here by the three keys that no field holds.
                     saved(
                             "NublarSaveContainer.data",
+                            "projectnublar.death_game_time",
                             "projectnublar.hatch_pos",
                             "projectnublar.raised_by"));
 

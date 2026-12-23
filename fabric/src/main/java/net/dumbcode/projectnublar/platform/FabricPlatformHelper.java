@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.platform;
 
 import com.google.gson.JsonElement;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
-import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.platform.services.IPlatformHelper;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
@@ -51,11 +50,6 @@ public class FabricPlatformHelper implements IPlatformHelper {
     @Override
     public boolean isDevelopmentEnvironment() {
         return FabricLoader.getInstance().isDevelopmentEnvironment();
-    }
-
-    @Override
-    public MenuType<IncubatorMenu> registerIncubatorMenu() {
-        return new ExtendedMenuType<>((id, inventory, pos) -> new IncubatorMenu(id, inventory, pos), BlockPos.STREAM_CODEC);
     }
 
     /**

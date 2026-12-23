@@ -281,8 +281,8 @@ The legacy branch `1.20.1` used these tools:
 - **Registration.** On 26.2, the `J/registry/*Init.java` classes use the Architectury `DeferredRegister`, for registration only (lead, 2026-10-25). Each block and item sets its id on its properties (`setId`).
 - **Platform layer.** On 26.2, `J/platform/Services.java` loads `IPlatformHelper` and `PlatformNetwork` through `ServiceLoader`. `IPlatformHelper` covers the platform checks, the two menu types, `openMenu`, `insertEnergy`, the reload-listener registration and the entity data serializers.
 - **SmartBrainLib sensors.** On 26.2, `J/registry/SensorTypesInit.java:29` registers the three sensor types through SmartBrainLib's platform service (`SBLConstants.PLATFORM`). SmartBrainLib 2 has no `SBLLoader`. The sensor ids stay in the `smartbrainlib` namespace, as on 1.20.1.
-- **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists eight payloads, four in each direction. Common code sends through the `PlatformNetwork` service. Each loader registers the payload types.
-- **Packet names.** The client sends `UpdateEditInfoPacket`, `UpdateIncubatorSlotPacket`, `UpdateIncubatorPacket` and `SwitchMachineTabPayload`. The server sends `SpeciesSyncPayload`, `MachineTabsPayload`, `AnimalCardSyncPayload` and `GeneDataSyncPayload`.
+- **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists 13 payloads: six from the client and seven from the server. Common code sends through the `PlatformNetwork` service. Each loader registers the payload types.
+- **Packet names.** The client sends `UpdateEditInfoPacket`, `PlaceIncubatorEggPacket`, `MoveIncubatorEggPacket`, `SwitchMachineTabPayload`, `SaveColourPresetPacket` and `BasePickPayload`. The server sends `SpeciesSyncPayload`, `MachineTabsPayload`, `AnimalCardSyncPayload`, `GeneDataSyncPayload`, `ColourTrialPayload`, `EditAnswerPayload` and `EditViewPayload`.
 - **Config.** On 26.2, `J/config/NublarConfig.java` defines three loader configs. `config/projectnublar-common.toml` has the type COMMON. `config/projectnublar-server.toml` has the type SERVER, and the server sends it to clients. `config/projectnublar-client.toml` has the type CLIENT. Each client reads its own copy. [config-reference.md](config-reference.md) lists their keys. `J/config/NublarFeatures.java` holds the breeding switch. Datapack JSON is in `R/data/projectnublar/species/` and `R/data/projectnublar/diet/`. Datagen writes the gene data JSON to `G/data/minecraft/gene_data/`.
 - **Reload listeners.** On 26.2, five listeners in `J/data` read gene data, diets, fossil sets, species records and animal cards. `J/data/NublarReloadListeners.java` registers them on both loaders through the platform service. It also registers a listener that clears the machine lookup caches.
 - **Mixins.** On 26.2, the mod has no mixins. M0.P2 removed every mixin and every mixin config.
@@ -350,7 +350,7 @@ Sections 4.2 and 4.3 describe the two machines. The other rows record the Forge 
 | Synthesis | Partial | It uses 500 water and 8 each of bone meal, sugar and plant matter. It takes 10 minutes (`:210-225`) |
 | Egg printer | Partial | `J/block/entity/EggPrinterBlockEntity.java:93-117` |
 | Unincubated egg | Working | The Egg Printer uses a dinosaur-embryo syringe and bone meal. The egg carries the syringe's genome (`J/block/entity/EggPrinterBlockEntity.java`) |
-| Incubator | Partial | `J/block/entity/IncubatorBlockEntity.java:300-333` |
+| Incubator | Working | The Incubator runs up to nine eggs on the machine framework. See [section 4.4](#44-egg-printer-and-incubator). |
 | Hatch | Working | `J/item/IncubatedEggItem.java:28-50` |
 
 ### 4.1 Fossils on this branch
@@ -525,15 +525,100 @@ When power fails, the housing darkens and the printer puffs smoke. The print loo
 The printer plays separate sounds at the start, at a successful finish and when the lid opens or closes.
 A failed print plays the turtle egg break sound through the printer's break event.
 
-**Incubator in the original analysis**
+**Incubator in F1.8 (Minecraft 26.2)**
 
-- The incubator needs the nest, lid, arm base and arm. The player installs each part with a right-click (`J/block/IncubatorBlock.java:99`).
-- Incubation takes 18 s for each percent. The bulbs give 15, 12 and 9 s.
-- `J/init/ItemInit.java:46-47` registers the container upgrades as plain `Item` objects.
-- `IncubatorBlock.java:51` tests for `instanceof ContainerUpgradeItem` `[v]`. The capacity stays at 3.
-- `J/menutypes/IncubatorMenu.java:46` calls `Minecraft.getInstance()` `[v]`. This is a risk on a dedicated server `[inf]`.
-- `UpdateIncubatorSlotPacket.java:27-34` can throw an exception on a bad index or position.
-- The mod registers `UpdateIncubatorPacket`. No code sends it.
+**Obtaining and assembly.** Craft and install the Base, Nest, Lid, Arm Base and Arm in that order.
+Each installed part shows as it goes in. A creative-only item places the full machine.
+The six-cube `power_port` bone shows with the Base. Two outline boxes follow the sloped arm brace.
+`IncubatorMachine` defines the parts, a footprint two blocks wide and one block deep, and nine tasks.
+`IncubatorBlock` and `IncubatorBlockEntity` live in `J/block/entity/` and use the shared machine framework.
+
+**Incubation.** Put an Unincubated Egg on the bed. The bed holds up to nine eggs with any container.
+The built-in lamp takes 30 minutes. Warm, Warmer and Hot Bulbs take 25, 20 and 15 minutes by default.
+The dev bulb takes 200 ticks (10 s). The four lamp tiers draw 20, 25, 33 and 46 FE per working tick.
+The dev bulb uses the hot draw. The buffer holds 1,000 FE. A container adds no draw.
+
+The gauge holds 100 units, 150 with a Small Container and 200 with a Large Container.
+An item in `projectnublar:plant_matter` gives one unit. The default drain is two units per minute while any egg advances.
+The current fill stays when a smaller container lowers the limit. The gauge can take more when it falls below that limit.
+Hoppers and pipes can supply plant matter. The bed and upgrade slots are closed to automation.
+The three survival bulbs and two containers show a white effect line on the item. The dev bulb has no effect line.
+The former iron and gold plant tanks have no items or recipes in this build.
+
+An egg stalls without power or plant matter. A stall of five minutes or a failed `GenomeRisk` roll at completion leaves a Cracked Artificial Egg.
+The cracked egg keeps its place until a player removes it. Its nest model keeps the species and shows crack stage 2.
+A successful egg becomes an Incubated Egg. An egg leaves the bed with its progress in whole percent.
+A bulb swap rescales each run to keep its progress, with rounding to the nearest tick.
+The machine raises `NO_POWER` and `NO_PLANT_MATTER`. An empty bed adds no egg fault.
+
+**Bed and screen.** The bulb and container slots sit at the bottom right. The Incubator takes one plant matter item per tick, so the slot, the number, the bar and the bed change together. `LeafPattern` draws the plants by the formula of the original bed shader, with a pattern from the position of the Incubator; `PlantBed` holds the texture while the screen is open.
+A green check or red cross marks the spot under the held or dragged egg. The bed keeps its colour.
+The slots, bar and chip lie outside the placement area. Leaf strips can intersect the egg or claw.
+The cue checks the full fit rule when the cursor position on the pane, the egg or the bed changes.
+A green cue takes priority over the edge of an existing marker. The server checks the fixed scan before it tries 24 random directions.
+`PlaceIncubatorEggPacket` places the held egg. `MoveIncubatorEggPacket` moves an incubating egg to a valid spot.
+A click can take a ready or dead egg through the normal inventory rules. An invalid drag leaves an incubating egg at its old spot.
+
+The tooltip shows the species, progress and time left when it incubates. The time rounds up to a whole second.
+Shift replaces the DNA prompt with the genome lines. The status chip gives a fault priority over “Egg died”.
+It shows “Egg ready” in green for a ready egg when no higher-priority state applies.
+Each result gives one message, including under a fault. The messages do not interrupt idle narration.
+Plant intake uses an eight-tick (0.4 s) icon tween with `Easing.STANDARD`. Messages and the 14 fps run icon use Egg Printer timing.
+
+**Egg pose and clearance.** The eggs draw at half size and lie along the claw's approach direction.
+The approach pitch is 25° to 80°. The yaw offset is at most 60° from the line to the arm and turns from +z toward +x when positive.
+The two arm links are 10 model pixels each. The wrist lies along the egg direction at egg length minus 1.5 px plus 4.975 px.
+The shape-specific grip angles are 23.41°, 11.9°, 15.99°, 15.99° and 7.91° for round, tall_3, normal, velociraptor and tyrannosaurus.
+The fully open claw angle is a start value of 40°. The fit rule checks the egg under the lid and the claw's reach and turn.
+`ArmClearance` tests the model boxes with a placement clearance of 0.1 px. Four heights are used for the reach checks.
+Sweeps of hand-filled beds allow a claw overlap of up to 0.4 px. A rotating egg can dip up to 0.47 px into the tray.
+The strict layouts fit nine eggs of each shape and a mixed set. Random fills can stop below nine.
+
+**Arm and lid.** The arm picks the eligible egg that waited longest. The server chooses at random among ties.
+An egg becomes due after 6,000 paid incubation ticks since its last turn. A chain visits a place at most once.
+The lid rises 16 px (one block) over 20 ticks (1 s). It opens for the menu or the arm and reverses from its current height.
+The arm waits for the lid before it turns. An open lid can shorten the first turn's wait.
+The claw moves up to a carry height, across and down. Its yaw and slope interpolate separately, with yaw taking the short path.
+`ArmSolver` solves the joints each frame. `ArmTimeline` samples the motion from game time and the partial tick.
+
+| Motion | Ticks | Seconds |
+| --- | ---: | ---: |
+| First turn from a shut lid | 155 | 7.75 |
+| Each next turn | 110 | 5.5 |
+| Nine turns from a shut lid | 1,035 | 51.75 |
+| Return | 65 | 3.25 |
+| Lid hold from the start of the return | 50 | 2.5 |
+
+The claw closes, spins the egg 180° in 50 ticks, and opens. By default, a free egg rocks up to 4° every 30 to 90 seconds while its clock runs.
+The wobble eases to zero over the ten ticks before the grip. The egg stays steady through release and regains its wobble over ten ticks.
+The stamp starts on the upper side and turns under the egg after a half turn.
+An unknown species draws the shape of its spot in white.
+The raised `bedding` strips show while the gauge holds plant matter. The tray keeps its painted surface.
+
+**Light, glass and sound.** A finished Incubator with power emits light even with no eggs.
+The base, warm, warmer and hot tiers emit levels 9, 11, 13 and 15 by default.
+`IncubatorBlock.LIGHT` stores the level from 0 to 15. `adjustLook` sets it to zero when the machine loses power.
+The renderer draws all installed parts, including at rest. The moving cover carries the glass and lamp cap.
+The lamp colours are start values. In tier order they are `#FFF4D6`, `#FFD84A`, `#FF9A2E` and `#FF5A1F`.
+The blue world screen fills six rows from the bottom for the most advanced egg. At idle it shows the steady texture.
+Beyond 48 blocks the screen uses the steady texture. A light blue body uses the royal blue screen shade.
+The dye mask includes the pedestal ribs. The cable port keeps its colour. Click the closed-dome area to choose the glass zone, even while the lid is open.
+The undyed dome uses the separate see-through texture. Dyed glass uses a white mask with dye alpha 115, fitted to the approved picture.
+The glint colour mixes 94% white into the glass dye and uses alpha 105. White and yellow can give darker glints over a pale egg in the sheet checks.
+The glass pass draws after the eggs and writes no depth. The glints draw over the dyed mask.
+
+The machine darkens and puffs smoke on power loss. Its housing lights fade for 10 ticks.
+The screen keeps the last powered progress rows during the fade. A client that first sees an unpowered Incubator uses unlit rows.
+The nine sound events cover heater start, hum, egg placement, egg ready, egg death, arm movement, lid opening, lid closing and power down.
+The hum loops on the client and has two recordings. The lead picked six of the sound files by ear (D1069).
+
+**Save and sync.** A loaded mid-turn bed keeps its egg places, wait counts and spin angles.
+`ArmEvent` carries the kind, egg place, start game time, chain step, two hand poses, grip angle, starting spin and turned mask.
+Clients sample the same event instead of receiving a pose every frame. The server sends changes at turn and return edges.
+The save keeps the lid target and restores it settled. An event from a later game time resets to rest and leaves the egg eligible to turn again.
+Removing the target egg makes the arm return. A command can insert an egg without a spot. That egg can incubate and be taken, but has no marker, model or turn.
+The version 1 fixture checks a mid-turn save with three occupied slots, including a dead egg and a lifted lid.
+It uses slots 1, 4 and 7, an orange body and light blue glass. The turn starts at tick 5,000,000 in the fixture.
 
 ### 4.5 Power
 
@@ -796,10 +881,10 @@ Source: `_Cloning Process.docx` in the feature document folder. The code values 
 | Dyeable sequencer | A right-click with dye colours the black sections | Use dye on any cell of the assembled machine to colour the black panels | Yes |
 | Egg printer time | 10, 8, 6 and 4 minutes | Same | Yes |
 | Cracked eggs | 10%. 0% with the leveling sensor | Same. The code does not save the sensor | Yes |
-| Incubator capacity | 3, 6 and 9 eggs. The spec says the 6-egg tier "NEEDS FIXING" | The capacity stays at 3 (section 4.4) | No |
-| Incubation time | 18, 15, 12 and 9 s for each percent | `BulbItem` 300, 240 and 180 ticks | Yes |
-| Incubator plant matter | 100, 150, 200 | 64 by default (`IncubatorBlockEntity.java:222`). `PlantTankItem` 128 and 192 | No |
-| Incubator arm | The arm reaches each egg in range, with no preset positions | Not examined | |
+| Incubator capacity | 3, 6 and 9 eggs. The spec says the 6-egg tier "NEEDS FIXING" | Up to nine eggs with any container (section 4.4) | No |
+| Incubation time | 18, 15, 12 and 9 s for each percent | 30, 25, 20 and 15 minutes per egg by default | Yes |
+| Incubator plant matter | 100, 150, 200 | 100 with no container, 150 with Small Container and 200 with Large Container by default | Yes |
+| Incubator arm | The arm reaches each egg in range, with no preset positions | The placement and motion rules check the model boxes for each chosen spot | Yes |
 | Cross-machine tabs | The player changes between linked machines and stays in the screen | The framework menu links assembled machines on the same power network | Yes |
 
 The Sequencer takes one water bucket from the ingredient slot when the tank has room for 1000 mB. It leaves an empty bucket in the slot.
@@ -1324,7 +1409,7 @@ The project lead answered these differences on 2026-10-05:
 - The frogs of the mod are not in Beta. In Beta, the vanilla frog is the donor for the gender swapping gene.
 - The goat of the mod is not in Beta. In Beta, the vanilla goat is live prey, as each vanilla animal is.
 - The skeletal builder and the skeletons stay after Beta.
-- The enclosure marker stays after Beta. Paddock signs are in Beta since 2026-12-16 (F3.1, D879).
+- The enclosure marker stays after Beta. Paddock signs are in Beta since 2026-12-16 (F3.4, D879).
 - The three voltage signs for fences are in Beta.
 - The petrified tree is in Release 1, with the plants. The board gives it a Beta milestone and it has no art.
 
@@ -1645,7 +1730,7 @@ In play on the branch, each chunk has fossils and processing time is the only li
 
 **Final open items and draft reviews, decided by the project lead on 2026-10-13:**
 
-- A digsite map finds a digsite within 1,000 blocks (D33).
+- A digsite map finds a digsite within 1,000 blocks (D33). (Since 2026-12-22 up to 2,000 blocks.)
 - The project lead accepts the draft of the trades with changes:
   - Maps cost the vanilla price. A Digsite Map costs 14 emeralds and a compass. A species map costs more.
   - All other goods cost 25 % more than in the draft.
@@ -1658,7 +1743,7 @@ In play on the branch, each chunk has fossils and processing time is the only li
 
 **Superseded on 2026-10-13 by the final pass:**
 
-- The project lead did not decide the search distance of a map (D33). The plan keeps 1,600 blocks. (Now the distance is 1,000 blocks.)
+- The project lead did not decide the search distance of a map (D33). The plan keeps 1,600 blocks. (Now the distance is up to 2,000 blocks.)
 
 **Last open items, decided by the project lead on 2026-10-13 (Z-8):**
 
@@ -1814,16 +1899,16 @@ At hatch the server rolls stat variation within ±8% by default. The size roll a
 
 ### 11.7 Synthesis, egg printer, incubator and hatch
 
-See [the F1.7 Egg Printer](#44-egg-printer-and-incubator) for the printer's current behavior.
+See [the F1.7 Egg Printer and F1.8 Incubator](#44-egg-printer-and-incubator) for current behavior.
 
 - The bird embryo joins the DNA in synthesis.
 - Synthesis takes a syringe with a bird embryo. It gives a syringe with a dinosaur embryo.
 - The egg printer takes that syringe and bone meal. It gives the unincubated egg.
 - The design removes the crafting recipe for the unincubated egg.
-- The incubator holds 3, 6 or 9 eggs.
+- The Incubator holds up to nine eggs with any container.
 - The incubator needs power and plant matter. Incubation stops if one of them is absent. The built-in lamp is the base bulb (2026-10-12).
 - The player puts each egg on the bed. The arm turns the eggs.
-- An egg with no heat or no plant matter for too long dies.
+- An egg that stalls for five minutes dies by default.
 - The player puts the incubated egg on the ground. It hatches there.
 - Eggs shake before they hatch.
 - A hatch success rate applies at the end. It is separate from incubation failure.
@@ -1844,10 +1929,10 @@ See [the F1.7 Egg Printer](#44-egg-printer-and-incubator) for the printer's curr
 - The artificial egg stays in the game only as this failed-print result.
 - An idle printer shows a ghost egg outline. During a print, the platform shows the egg model of the species with the printed texture.
 - Incubator: the built-in lamp is the base bulb. The incubator runs with no bulb item.
-- While it incubates, the incubator gives light. The light level is 9 with the base lamp, 11 warm, 13 warmer and 15 hot.
-- Each egg turns every 5 minutes. The arm visits every egg. The arm moves at an even speed, as in the original.
+- A finished Incubator gives light while powered. The default levels are 9 with the base lamp, 11 warm, 13 warmer and 15 hot.
+- An egg is due after five minutes of paid incubation by default. The arm visits the longest-waiting eligible egg first.
 - An egg that stalls for 5 minutes dies. This is a config value.
-- Plant matter drains per incubator, not per egg. The rate is a config value. Playtests set it.
+- Each working Incubator drains two units per minute by default, regardless of the number of eggs. Playtests tune the rate.
 - In Beta, incubation takes 30 minutes for every species. Playtests tune this time.
 - Egg models: Brachiosaurus `round`, Tyrannosaurus `tyrannosaurus`, Triceratops `tall_3`, Gallimimus `normal`, Velociraptor and Dilophosaurus `velociraptor`. These are folders of the asset repository.
 - A natural (bred) egg has the colours of its species on that model.
@@ -1977,8 +2062,18 @@ See [the F1.7 Egg Printer](#44-egg-printer-and-incubator) for the printer's curr
 - A machine pays for each working tick from its buffer. Without a new fill, it can work on its own charge for 100 ticks (5 s) by default. It then shows "No power" and keeps its progress. Section 11.11 gives the exceptions and the split order.
 - The machine screen shows tabs for assembled, loaded framework machines on the same conduit or generator network. A machine that touches two networks shows the joined set.
 - Tabs follow the order of `MachineDefinitions.all()`, then the master position by x, y and z. The menu checks every 20 ticks (1 s) and sends changes. Select a tab within 8 blocks to switch machines with the screen still open. A distant tab says "Too far".
-- The Test Machine, Fossil Processor, Sequencer and Egg Printer use the framework's power and tab rules.
-  The Incubator receives energy as an endpoint. Its framework move is planned for F1.8.
+- The Test Machine, Fossil Processor, Sequencer, Egg Printer and F1.8 Incubator use the framework's power and tab rules.
+
+**Incubator hooks in F1.8.** An egg resumes at its saved progress. `MachineTask.startAt` clamps progress to zero through one tick before completion and marks a restart.
+`MachineBlockEntity.taskAdvanced` counts each paid advance, including the last tick. It runs immediately before the task advances.
+The stalled egg and the arm can keep their timers while work stops. `needsTick` asks for another edge check without forcing a render or sync.
+
+The lamp's world light changes with power and bulb tier. The `MachineRegistration.register` overload takes a `MachineBlockFactory` for the master block.
+`adjustLook` sets the machine's own block-state properties after the shared look flags. The framework updates the block only when the state changes.
+`UpgradeKind.BULB` and `UpgradeKind.CONTAINER` leave the shared run cost unchanged. The Incubator reads its own bulb draw keys.
+
+Eggs stay visible through the dome. `MachineRenderer.seeThroughTexture` supplies undyed glass in the glass pass.
+For dyed glass, `glintTexture` and `glintColour` supply the highlights in the pass after the dyed mask.
 
 **Dye and wet sponge in F1.7.** Use a dye on a finished Sequencer, Fossil Processor, Egg Printer or Basic Generator.
 On the Egg Printer, click a window to colour the glass. Click the housing to colour the body.
@@ -2036,7 +2131,7 @@ The glass pass follows all five screen orders. It culls back faces and writes no
 - A Gallimimus has 12 parts. The proposed layouts for all six species are in the design and in [dinosaur-hitbox-layouts.html](dinosaur-hitbox-layouts.html). The project lead reviewed the Gallimimus layout only.
 - The parent box takes no hits. No species has arm parts, and the Dilophosaurus frill has no part.
 - Damage multipliers: head ×1.5, neck ×1.25, torso ×1.0, legs ×1.0, tail ×0.5.
-- Parts never block movement.
+- Parts never block movement. The one exception: a player can stand on the back of a large animal that stands still (D762).
 - An explosion near a part hurts the animal. A sweep or a splash potion reaches the animal when any part is in range.
 - Parts follow the real animations. A build step bakes the animation files into tables inside the mod jar. A synced pose state tells both sides which animation plays.
 - The neck and the tail bend away from blocks (server-side IK). The feet sit on the ground (client-side IK).
@@ -2070,7 +2165,7 @@ The glass pass follows all five screen orders. It culls back faces and writes no
   - These animations each need their own clip: Brachiosaurus rest, sit and sleep, Triceratops sit, and the Dilophosaurus roar for older and young animals. Until then, the current clips are placeholders.
   - Every species gets the extra clips of the Tyrannosaurus card: startled, shake body, scratch and speak.
   - Below 30% health, a limp replaces the walk (D92). This is a config value. Each species needs a new limp clip on the art list. Until then, the Tyrannosaurus and the Triceratops use their "injured" clip.
-- Visual effects: the F2.3 effect list stays, with two changes.
+- Visual effects: the F2.14 effect list stays, with two changes.
   - The Gallimimus gets blood drips and a bloody mouth.
   - Screen shake is for the Tyrannosaurus, the Triceratops and the Brachiosaurus.
   - A footstep gives the view one short downward dip. A roar shakes the view with smooth noise (D490).
@@ -2425,7 +2520,7 @@ Each step shares a short supply evenly among receivers that can still take energ
 - The starter-lab GameTest uses four Test Machines at 20 FE per tick each and ten test consumers at 10 FE per tick each. That is 180 FE per tick. Ten more test consumers raise the load to 280 FE per tick and trip one Basic Generator at its default output.
 - The flicker guard holds the network unpowered for 100 ticks (5 s) after four changes of its power flag in a 100-tick window. The guard can block the change back to powered that starts the hold.
 - A network is open if a conductor reaches into an unloaded chunk. A generator is away if its chunk is unloaded or its block entity has stopped ticking. While a network is open or has a generator away, it cannot start a new trip (decision 29). The loaded side shares the available power. A trip can still clear under the usual restart rule.
-- If such a network has no generator ticking, it keeps its last `powered` flag. It transfers no energy and sends no power change to its consumers during that time. A consumer that saves its power flag keeps it. A consumer left on no network after a rebuild hears that it is unpowered, unless an adjacent block is in an unloaded chunk. The GameTest consumer uses these rules. Fence posts receive energy as unrated endpoints today. F3.2 adds rated demand and grid memory for posts.
+- If such a network has no generator ticking, it keeps its last `powered` flag. It transfers no energy and sends no power change to its consumers during that time. A consumer that saves its power flag keeps it. A consumer left on no network after a rebuild hears that it is unpowered, unless an adjacent block is in an unloaded chunk. The GameTest consumer uses these rules. Fence posts receive energy as unrated endpoints today. F3.1 adds rated demand and grid memory for posts.
 - When a Basic Generator that was burning starts to tick again, it counts the game ticks that went by. It spends the elapsed burn time on the lit item and then fuel in its slot. This catch-up produces no energy. The current tick makes energy as usual. The manager never forces a chunk to load.
 - When fuel runs out, the generator supplies energy from its buffer. At full default output this lasts 5 s if the buffer was full. After the last real fill, a framework machine can pay up to 100 working ticks on its own charge by default. The two intervals give about 10 s of work with full buffers at full output.
 - A real fill resets the saved count. Simulated fills do not count. The machine counts only paid working ticks with a positive draw. A full buffer at the start of a tick lets that tick run even at the limit. If the buffer cannot pay, progress stops at once and "No power" appears after 20 unpaid ticks (1 s). At the unfed limit, "No power" appears at once and the machine keeps its progress and charge.
@@ -2533,11 +2628,11 @@ The fence keeps one addition to the original: posts, the wire spool and the fenc
 - Overload: when the demand is more than the supply, the generator trips. It stays off until the player removes load or adds a generator. The project lead: "the player has to build another generator, this is a gameplay decision."
 - One feed point carries about 31 posts. A large fence needs more feed points: pylons or generators.
 - A conduit network has no capacity limit.
-- A generator with no fuel runs about 5 seconds on its buffer. Then the lamps go dark post by post over about 2 seconds. A developer decides whether the catch-up burn after a chunk load makes energy.
+- A generator with no fuel runs about 5 seconds on its buffer. Then the lamps go dark post by post over about 2 seconds. The fuel that burns while a chunk is not loaded pays for the work of the lab in that time. It leaves no energy over.
 - Pylon design:
   - The pylon head sits on top of the fence pole block. One pole block serves as a fence pole or a pylon pole.
   - The player sets the height of each pole. Whether a pole with fence wires keeps the parity height stays open (D253).
-  - A pylon cable behaves like a fence wire, in any direction and on any slope. One cable costs ceil(length ÷ 20) spools. The height does not count.
+  - A pylon cable goes in any direction and up any slope. (Now it hangs in a curve, needs free air and gives its spools back; lead, 2026-12-22.) One cable costs ceil(length ÷ 20) spools. The height does not count.
 - The fence gets a power-up hum and a power-down click.
 
 **Last open items, decided by the project lead on 2026-10-13 (Z-8):**
@@ -2581,7 +2676,7 @@ The fence keeps one addition to the original: posts, the wire spool and the fenc
   - The fish feeder is not in Beta.
 - Each feeder model is a hatch in the ground. When the hatch is shut, only its lid is above the ground, and the food waits below it.
 - The shaft below the hatch is virtual. Only the hatch is a block. The player does not dig, and the feeder does not clear blocks.
-- The hatch opens on a timer. The doors slide apart, and the food rises. The hatch closes after the feeding. An empty feeder always closes.
+- The hatch opens on a timer. (Now it also needs power to move; lead, 2026-12-22.) The doors slide apart, and the food rises. The hatch closes after the feeding. An empty feeder always closes.
 - Each herbivore feeder lifts its food to a different height, for the reach of its species.
 - The gauge of a feeder stores the food up to 100 %. The slots hold the food above 100 %.
 - A herbivore feeder takes leaves, saplings, crops, produce, grass, ferns, seagrass, kelp and hay bales. A hay bale counts as 9 wheat.
@@ -2683,7 +2778,7 @@ Vehicles:
 - the "Dino Feed" item
 - animals that are not dinosaurs
 - aircraft and boats
-- the enclosure marker, and park signs other than the paddock sign of F3.1
+- the enclosure marker, and park signs other than the paddock sign of F3.4
 - diseases and their treatment
 - riding, planned later for the Triceratops, the Gallimimus and the Brachiosaurus (D487)
 - a coloured light flash for a fence short circuit or a lab accident (D491)
@@ -3140,7 +3235,7 @@ Server:
 
 - Posts, pylons and conduits have no ticker. Machines return early when idle. Recipe lookups run only on a slot change.
 - Timers use game time. `FallbackBudget` and the tick-count timers in `Dinosaur` must change (section 12.2, "Defects").
-- Dinosaurs and vehicles do not override `canCollideWith`. Only the tour vehicle overrides `canBeCollidedWith`. Path types come from the block state only.
+- Dinosaurs do not override `canCollideWith`. Vehicles are solid only to other vehicles (D999). Only the tour vehicle overrides `canBeCollidedWith`. A roof is solid only for the player above it. Path types come from the block state only.
 - Each "is a player near" radius stays at 128 blocks or less.
 - Periodic work has an offset per object, so many posts never check in the same tick.
 
@@ -3159,7 +3254,7 @@ Memory and network:
 - Per-level stores use `SavedData` or attachments. No static field holds a world, an entity or a block entity.
 - Payloads stay under the vanilla limits: 32,767 bytes from a client and 1 MiB from the server.
 - Wire changes travel as small events. Wire health travels in 3 or 4 bands.
-- Tracking range follows body size: 8 chunks for small species, 10 for T. rex and Triceratops, 12 for Brachiosaurus (proposal).
+- Tracking range: 10 chunks for every species (D964).
 
 Worldgen:
 
@@ -3264,7 +3359,7 @@ The main results:
 
 Full report: [Animation resources and tools for Beta](../reports/Animation%20resources%20and%20tools%20for%20Beta.md). Notes: `research_notes/Animation resources and tools for Beta/` (11 files).
 
-The survey checked ten resources for the F2.3 animation work:
+The survey checked ten resources for the F2.10 animation work:
 
 - the GeckoLib 5 hooks, Blockbench IK and the headless Blockbench tools
 - springs and procedural animation talks
@@ -3279,7 +3374,7 @@ The main results:
 - `BonePositionListener#accept` gets the world, model and local positions, in that order. The point is the bone pivot. No model has a locator.
 - The Brachiosaurus front legs are children of `hips`, and the breathing sway turns `hips`. With the sway after the leg IK, the planted front feet move. The move is about 0.5 px at render scale 1 today, and the D338 panting makes it larger.
 - The shipped Gallimimus `move.walk` slides each foot about 5 to 7.5 px forward at touch-down, and a foot sinks about 1 px. No game speed stops this slide. The leg IK may hide part of it. The clip needs a fix.
-- The headless Blockbench gates miss loop ends, foot slide and parts through the body. A script on the same pose code finds loop ends and foot slide, and runs 6 clips in about 16 s. Its overlap test also gives false flags. The `detachment` gate and the script both missed a 60° neck bend, so the F2.3 seam check needs the bend-budget table. The checker must pose the mod's model, because the artist files differ from the shipped clips.
+- The headless Blockbench gates miss loop ends, foot slide and parts through the body. A script on the same pose code finds loop ends and foot slide, and runs 6 clips in about 16 s. Its overlap test also gives false flags. The `detachment` gate and the script both missed a 60° neck bend, so the F2.10 seam check needs the bend-budget table. The checker must pose the mod's model, because the artist files differ from the shipped clips.
 - Exact damped springs (Holden) suit tail lag, head look and the D327 screen springs. They stay stable at any frame length.
 - The lead's Blockbench 5.2.2 got the GeckoLib plugin 4.2.5 on 2026-11-03, in place of 4.1.3. The new plugin opens the mod's clip files and exports them again with no change. "Bake Inverse Kinematics" works. A baked loop needs an IK pole and a null path that closes the loop.
 - The lead answered the eight open questions on 2026-11-03 (D341 to D348, and D327). The plan has the results.
@@ -3288,12 +3383,12 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.3 layer 1, F2.2 | A head clip over walking turns the head from its normal pose. The head does not snap |
-| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.3 layer order | A resting Brachiosaurus keeps its front feet still |
-| 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.3 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
-| 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.3 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
+| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.11 layer 1, F2.4 | A head clip over walking turns the head from its normal pose. The head does not snap |
+| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.11 layer order | A resting Brachiosaurus keeps its front feet still |
+| 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.11 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
+| 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.10 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
 | 5 | Gallimimus clip fixes: the `move.walk` skid, the foot sink, the `sentry` keys after its end | Art list | A walking Gallimimus plants each foot with no forward slide |
-| 6 | Leg IK guards: a bend clamp, a stretch check and a stop rule | F2.1 part B | Legs never bend backward. A stopping animal does not shuffle |
+| 6 | Leg IK guards: a bend clamp, a stretch check and a stop rule | F2.9 | Legs never bend backward. A stopping animal does not shuffle |
 
 ### 12.5 Recrafted visual and sound overhaul (2026-11-04)
 
@@ -3308,19 +3403,19 @@ The main results:
 - The pack makes text 15 to 26 % wider and restyles the vanilla slider, button and tooltip sprites that Nublar screens still use.
 - Patterns worth copying: options with a cost label and presets, grey particle sprites tinted at spawn, dust spawned by a chance that follows speed, slow updates for resting particles, and a loudness target for sounds.
 - Verdicts: Polytone and Continuity are compat duties and pattern sources, never dependencies. EMF does not touch dinosaurs.
-- The pack's armour weathering (sand, snow and wet on the local player's armour) gave the idea for F2.3 overlays that build up and fade: snow, sand, dirt, mud and blood, in steps from grey masks, with no shader.
+- The pack's armour weathering (sand, snow and wet on the local player's armour) gave the idea for F2.16 overlays that build up and fade: snow, sand, dirt, mud and blood, in steps from grey masks, with no shader.
 - The lead answered the proposals on 2026-11-04 (D349 to D373). The plan has the results.
 
 #### Top changes
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Stream only long loops; every clip under about 10 s plays from memory | F2.3 sounds | Ten dinosaurs can call at once and every call plays |
-| 2 | One loudness target per sound class, true peak at or below -1 dBFS, mono for positional sounds | F2.3 sounds, Art list | Roars do not crackle |
-| 3 | Random pitch and volume spread per play | F2.3 sounds | Two growls in a row differ |
-| 4 | Subtitle translation keys on every Nublar sound event | F2.3, D313 | A player with sound off sees what called and from where |
+| 1 | Stream only long loops; every clip under about 10 s plays from memory | F2.15 sounds | Ten dinosaurs can call at once and every call plays |
+| 2 | One loudness target per sound class, true peak at or below -1 dBFS, mono for positional sounds | F2.15 sounds, Art list | Roars do not crackle |
+| 3 | Random pitch and volume spread per play | F2.15 sounds | Two growls in a row differ |
+| 4 | Subtitle translation keys on every Nublar sound event | F2.15, D313 | A player with sound off sees what called and from where |
 | 5 | Screen labels measured with `font.width`, with "…" and a tooltip when too long; test with a 25 % wider font | F1.4 to F1.8 | Machine screens stay readable with any font pack |
-| 6 | Glow reads without bloom; any halo is painted into the texture | F2.2, F1.10, F3.1 | Eyes, screens and live fences look lit with or without a shader pack |
+| 6 | Glow reads without bloom; any halo is painted into the texture | F2.4, F1.10, F3.2 | Eyes, screens and live fences look lit with or without a shader pack |
 
 ### 12.6 AzureLib reference review (2026-11-27)
 
@@ -3332,8 +3427,8 @@ The main results:
 
 - Nublar stays on GeckoLib 5. AzureLib is a reference for Nublar's own code (lead, 2026-11-27).
 - From 23 October to 26 November 2026 AzureLib added bone hitboxes, a pose-layer API, IK, look-at, joint limits, spring chains with colliders, sockets and blend spaces. None of it is on AzureLib's 26.2 branch, which stopped at v4.0.6 on 2026-10-16.
-- Six of the nine code layers of F2.3 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
-- AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.1 stay.
+- Six of the nine code layers of F2.11 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
+- AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.6 stay.
 - AzureLib's code does not port as it is. It writes bones directly, and GeckoLib 5 bones are read-only. So the report gives specifications AZ1 to AZ12.
 - The lead took the changes on 2026-11-27 (D403) and added a walk-to-run mix and a no-repeat idle rule on 2026-11-29 (D411). The plan has the results.
 
@@ -3341,11 +3436,11 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.3 | A turning T. rex bends its tail, and the tail never passes through a leg |
-| 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.3 | No code layer drifts, pops or leaves a bone turned |
-| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.3 | A head clip over a walk keeps the head's normal tilt |
-| 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.1 part B | A lifted foot clears a step, and no knee flips at full stretch |
-| 5 | A layer weight returns through its fade when a clip ends early | F2.3 | Head look eases back in after a roar that was cut short |
+| 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.11 | A turning T. rex bends its tail, and the tail never passes through a leg |
+| 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.11 | No code layer drifts, pops or leaves a bone turned |
+| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.11 | A head clip over a walk keeps the head's normal tilt |
+| 4 | The leg IK foot target keeps the clip's lift, and the solver gets guard tests | F2.9 | A lifted foot clears a step, and no knee flips at full stretch |
+| 5 | A layer weight returns through its fade when a clip ends early | F2.11 | Head look eases back in after a roar that was cut short |
 | 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.1 | Nothing to see; the glow pass costs less |
 
 ### 12.7 Ice and Fire CE and Jupiter review (2026-11-30)
@@ -3360,7 +3455,7 @@ The main results:
 - Nublar does not have the other fault classes of that port: GUI blit calls, text with alpha 0, old post-effect files, missing client recipes.
 - Nublar has one client GameTest. Ice and Fire CE has 6 client tests and 35 server tests, compiled only on request and kept out of the release jar.
 - Jupiter is no replacement for Nublar's TOML configs. Its generated screen for Nublar's files drops number ranges and cannot edit the two fossil piece lists. Nublar's own config screen takes four ideas from it.
-- Ice and Fire CE's new gameplay is mostly a flight rework. It has no place in Beta. Its values are kept for the Release 1 Pteranodon (R02e, D484).
+- Ice and Fire CE's new gameplay is mostly a flight rework. It has no place in Beta. Its values are kept for the Release 1 Pteranodon (R08, D484).
 - The report gives specifications IF1 to IF7. The lead took every change on 2026-11-30 (D434). The faults are fixed with their packages. Nublar adds no config library: "no new dependencies, only pull the code that would benefit Project Nublar".
 
 #### Top changes
@@ -3385,17 +3480,17 @@ The main results:
 - The "territories" of the library are world generation. They are not animal behaviour. The rule of no home territory stays (D165, D166).
 - Three library systems stay out: the Bedrock-format particle runtime, the post-processing effects and the player animation system. Vanilla particles and GeckoLib give the planned effects.
 - The game loop of the mod does not fit Nublar. That loop is find, fight, tame, ride and craft armour. Taming details, one command and feedback effects fit.
-- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.3, F2.5, F2.6 and BH.1. Nublar adds no dependency.
+- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.2, F2.10, F2.15, F2.12, F2.20, F2.21, F2.24, R04 and BH.1. Nublar adds no dependency.
 
 #### Top changes
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | A footstep shake is one dip, and only for a player on the ground | F2.3 | Each footfall moves the view down one time. A player in the air feels no footstep |
-| 2 | An interrupted blend starts from the pose on screen | F2.3 | The body does not snap when an attack starts in the first ticks of a walk |
-| 3 | Status effects with server switches, and water that washes the spit off | F2.6, F2.7 | A stomp or a close roar slows the player. A blinded player clears the spit in water |
-| 4 | A go-there command, feeder trust and a refused feed | F2.6 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
-| 5 | A hungry animal warns before it starves | F2.4 | A short-tempered animal tells the player that the paddock needs food |
+| 1 | A footstep shake is one dip, and only for a player on the ground | F2.15 | Each footfall moves the view down one time. A player in the air feels no footstep |
+| 2 | An interrupted blend starts from the pose on screen | F2.10 | The body does not snap when an attack starts in the first ticks of a walk |
+| 3 | Status effects with server switches, and water that washes the spit off | F2.24, F2.20 | A stomp or a close roar slows the player. A blinded player clears the spit in water |
+| 4 | A go-there command, feeder trust and a refused feed | R04, F2.21 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
+| 5 | A hungry animal warns before it starves | F2.12 | A short-tempered animal tells the player that the paddock needs food |
 
 ### 12.9 Book of Dragons and FAUNA Engine (2026-12-09)
 
@@ -3416,13 +3511,13 @@ The main results:
 
 | Rank | Change | Module | In-game effect |
 | --- | --- | --- | --- |
-| 1 | Each animal remembers each player (D700) | F2.6 | An animal trusts, fears and knows each player apart. A known keeper comes closer before it warns |
-| 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.6, F2.4 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
-| 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.5 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
-| 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.1 | An unpowered fence that is low enough does not hold the two jumpers |
-| 5 | More orders and tools for the owner of a tame (D735, D782, D784) | F2.6 | A roam-free order, an order wheel and a whistle that calls one animal |
+| 1 | Each animal remembers each player (D700) | F2.23 | An animal trusts, fears and knows each player apart. A known keeper comes closer before it warns |
+| 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.21, F2.13 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
+| 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.2 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
+| 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.2 | An unpowered fence that is low enough does not hold the two jumpers |
+| 5 | More orders and tools for the owner of a tame (D735, D782, D784) | R04 | A roam-free order, an order wheel and a whistle that calls one animal |
 
-One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures. The colour work in F2.2 must decide this.
+One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures. The colour work in F2.4 must decide this.
 
 ---
 

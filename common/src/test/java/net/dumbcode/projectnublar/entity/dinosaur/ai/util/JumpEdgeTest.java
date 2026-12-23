@@ -198,6 +198,22 @@ class JumpEdgeTest {
         assertEquals(List.of(), this.kinds(gallimimus(1)));
     }
 
+    /** A body on a fence is in the row right above the block of the fence, however high it is. */
+    @Test
+    void theLandingOnAFenceIsTheRowRightAboveItsBlock() {
+        this.setFence(FRONT, FEET, Blocks.COBBLESTONE_WALL);
+        this.assertLandsOnFence(1.5);
+        this.setFence(FRONT, FEET, Blocks.IRON_BARS);
+        this.assertLandsOnFence(1);
+    }
+
+    private void assertLandsOnFence(double height) {
+        JumpEdge onto = this.edges(velociraptor(1), FEET).getLast();
+        assertEquals(Kind.ONTO, onto.kind());
+        assertEquals(new BlockPos(FRONT, FEET + 1, 0), onto.landing());
+        assertEquals(FEET + height, onto.floor(), TOLERANCE);
+    }
+
     @Test
     void aLowSecurityFenceGivesNoEdgeFromLevelGroundAndOneFromAOneBlockMound() {
         this.setElectricFence(FRONT + 1);

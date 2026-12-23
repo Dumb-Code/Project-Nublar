@@ -1,6 +1,9 @@
 package net.dumbcode.projectnublar.util;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
@@ -77,23 +80,77 @@ class DinoNeedsUtilsTest {
     }
 
     @Test
+    void aFenceLineReadsEachBlockThatItGoesThrough() {
+        // 5.9 blocks. In 5 steps of the same length the block at 3 has no place on the line.
+        assertEquals(
+                List.of(
+                        new BlockPos(0, 64, 0),
+                        new BlockPos(1, 64, 0),
+                        new BlockPos(2, 64, 0),
+                        new BlockPos(3, 64, 0),
+                        new BlockPos(4, 64, 0),
+                        new BlockPos(5, 64, 0),
+                        new BlockPos(6, 64, 0)),
+                blocksOnLine(new Vec3(0.5, 64, 0.5), new Vec3(6.4, 64, 0.5)));
+    }
+
+    @Test
     void aFenceLineBelowZeroReadsTheBlocksThatItCrosses() {
-        Vec3 from = new Vec3(-3.5, -60, -0.5);
-        Vec3 to = new Vec3(-0.5, -60, -0.5);
-        assertEquals(3, DinoNeedsUtils.lineSteps(from, to));
-        assertEquals(new BlockPos(-4, -60, -1), DinoNeedsUtils.blockOnLine(from, to, 0));
-        assertEquals(new BlockPos(-3, -60, -1), DinoNeedsUtils.blockOnLine(from, to, 1 / 3.0));
-        assertEquals(new BlockPos(-1, -60, -1), DinoNeedsUtils.blockOnLine(from, to, 1));
+        assertEquals(
+                List.of(
+                        new BlockPos(-4, -60, -1),
+                        new BlockPos(-3, -60, -1),
+                        new BlockPos(-2, -60, -1),
+                        new BlockPos(-1, -60, -1)),
+                blocksOnLine(new Vec3(-3.5, -60, -0.5), new Vec3(-0.5, -60, -0.5)));
+    }
+
+    @Test
+    void aSlantedFenceLineBelowZeroReadsEachBlockThatItGoesThrough() {
+        assertEquals(
+                List.of(
+                        new BlockPos(-1, -60, -1),
+                        new BlockPos(-2, -60, -1),
+                        new BlockPos(-2, -60, -2),
+                        new BlockPos(-3, -60, -2),
+                        new BlockPos(-4, -60, -2),
+                        new BlockPos(-4, -60, -3),
+                        new BlockPos(-5, -60, -3),
+                        new BlockPos(-6, -60, -3),
+                        new BlockPos(-6, -60, -4),
+                        new BlockPos(-7, -60, -4)),
+                blocksOnLine(new Vec3(-0.5, -60, -0.5), new Vec3(-6.5, -60, -3.3)));
     }
 
     @Test
     void aFenceLineShorterThanABlockReadsTheBlocksAtItsTwoEnds() {
-        Vec3 from = new Vec3(10.8, 64, 10.5);
-        Vec3 to = new Vec3(11.3, 64, 10.5);
-        assertEquals(1, DinoNeedsUtils.lineSteps(from, to));
-        assertEquals(new BlockPos(10, 64, 10), DinoNeedsUtils.blockOnLine(from, to, 0));
-        assertEquals(new BlockPos(11, 64, 10), DinoNeedsUtils.blockOnLine(from, to, 1));
-        // Two bodies in one place.
-        assertEquals(1, DinoNeedsUtils.lineSteps(from, from));
+        assertEquals(
+                List.of(new BlockPos(10, 64, 10), new BlockPos(11, 64, 10)),
+                blocksOnLine(new Vec3(10.8, 64, 10.5), new Vec3(11.3, 64, 10.5)));
+        // Nothing is between two bodies in one place.
+        Vec3 place = new Vec3(10.8, 64, 10.5);
+        assertTrue(DinoNeedsUtils.isLineFree(place, place, pos -> true));
+    }
+
+    @Test
+    void oneFenceOnTheLineIsEnough() {
+        Vec3 hunter = new Vec3(0.5, 64, 0.5);
+        Vec3 prey = new Vec3(6.4, 64, 0.5);
+        assertFalse(DinoNeedsUtils.isLineFree(hunter, prey, new BlockPos(3, 64, 0)::equals));
+        assertTrue(DinoNeedsUtils.isLineFree(hunter, prey, new BlockPos(3, 64, 1)::equals));
+    }
+
+    /**
+     * The blocks that the fence test asks about, in this order, when none of them is a fence. Each
+     * is in the list once: vanilla can ask about the first one twice.
+     */
+    private static List<BlockPos> blocksOnLine(Vec3 from, Vec3 to) {
+        Set<BlockPos> blocks = new LinkedHashSet<>();
+        boolean isFree = DinoNeedsUtils.isLineFree(from, to, pos -> {
+            blocks.add(pos.immutable());
+            return false;
+        });
+        assertTrue(isFree, "no block is a fence");
+        return List.copyOf(blocks);
     }
 }

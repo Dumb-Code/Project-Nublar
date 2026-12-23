@@ -1,8 +1,8 @@
 # rest_down: lie down to rest
 
 **Open rows:** Brachiosaurus: Placeholder. Stand-in: `rest2` (REPO `rest`). One lying pose cannot serve rest, sit and sleep (`research_notes/Animation clip references/00_inventory.md`). The Dilophosaurus and Gallimimus rest lie-downs are filed as "Sit (rest)" rows of type `sit`; their beats are in sit.md.
-**Plays when:** resting (lying down awake) starts when the animal is tired or the herd pauses, and ends when stamina recovers or the leader gets up (F2.0, Rest). In the stamina "wants" band the animal lies down with its rest clip (F2.0, Stamina and sleep). The Brachiosaurus rests in open ground at night and sleeps (F2.0). Order: rest, then rest idle or sleep, then get up (F2.3 "Why each clip is needed"; F2.0 ladder).
-**Length and loop:** hold on the last frame; the last pose is the first pose of rest idle (F2.3 states this for the Triceratops; the same for the Brachiosaurus is inference). Mod clips: Brachiosaurus `rest2` 6.58 s and `rest` 8.25 s, both hold last frame; Tyrannosaurus `rest` 3.46 s, Triceratops `rest` 2.29 s, Velociraptor `rest` 1.375 s (`research_notes/Animation clip references/01_house_numbers.md`). Use 7 to 9 s for the Brachiosaurus (`science-rbb-giraffe-down-01`: support change about 8 s, first-pass time; class table: everything slow, and the one quick sauropod move is the drop from a rear). An elephant calf goes from the forefoot brace to the flank on the ground in about 2 s, and its legs settle 0.8 s later (`parksims-pz-elephant-liedown-01` t=1.75 to 4.6, timing checked). An adult is slower (inference).
+**Plays when:** resting (lying down awake) starts when the animal is tired or the herd pauses, and ends when stamina recovers or the leader gets up ("Dinosaur behaviour", Rest). In the stamina "wants" band the animal lies down with its rest clip ("Dinosaur behaviour", Stamina and sleep). The Brachiosaurus rests in open ground at night and sleeps ("Dinosaur behaviour"). Order: rest, then rest idle or sleep, then get up ("Animations, sounds and visual effects per species" "Why each clip is needed"; "Dinosaur behaviour" ladder).
+**Length and loop:** hold on the last frame; the last pose is the first pose of rest idle ("Animations, sounds and visual effects per species" states this for the Triceratops; the same for the Brachiosaurus is inference). Mod clips: Brachiosaurus `rest2` 6.58 s and `rest` 8.25 s, both hold last frame; Tyrannosaurus `rest` 3.46 s, Triceratops `rest` 2.29 s, Velociraptor `rest` 1.375 s (`research_notes/Animation clip references/01_house_numbers.md`). Use 7 to 9 s for the Brachiosaurus (`science-rbb-giraffe-down-01`: support change about 8 s, first-pass time; class table: everything slow, and the one quick sauropod move is the drop from a rear). An elephant calf goes from the forefoot brace to the flank on the ground in about 2 s, and its legs settle 0.8 s later (`parksims-pz-elephant-liedown-01` t=1.75 to 4.6, timing checked). An adult is slower (inference).
 
 ## Beats
 
@@ -45,7 +45,7 @@ Sauropod (Brachiosaurus), the only class with an open row:
 - Turn head look down with the control bone during the drop (D348; inference), and let it back in for rest idle.
 - Breathing is code (D338); do not key the breathing bones.
 - Tail lag and footfall bounce do not apply: the animal does not turn or walk.
-- F2.3 does not say how the feet-on-ground layer (F2.1) behaves while the legs fold; see Gaps.
+- "Animations, sounds and visual effects per species" does not say how the feet-on-ground layer ("Species core") behaves while the legs fold; see Gaps.
 
 ## Faults to avoid
 
@@ -61,4 +61,4 @@ Sauropod (Brachiosaurus), the only class with an open row:
 - No sauropod lie-down in any source; the beats are giraffe and elephant stand-ins.
 - The giraffe times are first-pass; no timing-checked forequarters-first record exists.
 - Forequarters-first against hindquarters-first is a stand-in choice (inference). Read the mod Brachiosaurus `getup` (7 s, 01_house_numbers.md) first, so that the new lie-down's timing and head path differ from it (rule 23).
-- Whether the feet-on-ground layer turns off while the legs fold is not in F2.3.
+- Whether the feet-on-ground layer turns off while the legs fold is not in F2.7.

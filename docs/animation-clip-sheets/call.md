@@ -1,7 +1,7 @@
 # call: contact, gather and alarm call
 
 **Open rows:** Tyrannosaurus: call 2 Missing; call Needs export (rex file `dramaticcall`). Velociraptor: call 2 and call 3 Missing on both the Nublar and the JP3 (Sorna) model; JP3 call Needs export. Triceratops: call Needs conversion (21 of 27 bones not in the model); call 2 Needs export (5 bones). Brachiosaurus: call 2 Missing. Gallimimus: call 2 Missing. No stand-in plays for the Missing rows (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** warn, gather and threaten (`docs/plan/feature-specs.md` F2.3 "Why each clip is needed"); a threat, a journey start, a contest or a lost mate, plus contact calls at the species call rate (F2.0, Social life). The Gallimimus call is also its alarm call as it starts to run (F2.6).
+**Plays when:** warn, gather and threaten (`docs/plan/feature-specs.md` "Animations, sounds and visual effects per species" "Why each clip is needed"); a threat, a journey start, a contest or a lost mate, plus contact calls at the species call rate ("Dinosaur behaviour", Social life). The Gallimimus call is also its alarm call as it starts to run ("The player: threat displays, detection, keeper memory").
 **Length and loop:** one-shot. Mod calls run 1.75 s (Dilophosaurus `call2`) to 4.04 s (Brachiosaurus `call`); Gallimimus `calling` 2.625 s, Triceratops `call` 2.25 s (`research_notes/Animation clip references/01_house_numbers.md`). By class: small biped about 2.5 s for two barks; mid biped 1.25 to 3 s, longer for a closed-bill boom; big biped 3.75 s for two pulses to 8.5 s for a broadcast; heavy quadruped 2.45 s per bellow, 5 s for two; sauropod about 4.3 s or more (the tables below).
 
 ## Beats

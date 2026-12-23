@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:acarcasshastheageandthetimeofthedeath",
+  "function": "projectnublar:acarcasshastheageandthetimeofthedeath",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "minecraft:furnace",
+    "I": "#c:ingots/iron",
+    "U": "minecraft:quartz_slab"
+  },
+  "pattern": [
+    "IFI",
+    "UUU"
+  ],
+  "result": {
+    "id": "projectnublar:incubator_base"
+  }
+}

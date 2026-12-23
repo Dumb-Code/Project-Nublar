@@ -66,7 +66,6 @@ public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedBehaviour<E>
 
     @Override
     protected void doDelayedAction(E entity) {
-        DinoAnimationUtils.setAnimationState(entity, "attack",false);
         if (entity.level() instanceof ServerLevel level && this.targetFencePos != null) {
             BlockEntity blockEntity = level.getBlockEntity(this.targetFencePos);
             if (blockEntity instanceof BlockEntityElectricFence fence
@@ -80,8 +79,13 @@ public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedBehaviour<E>
         }
     }
 
+    /**
+     * Each end takes the attack pose away, also that of a fight that is over before the blow: then
+     * no delayed action runs.
+     */
     @Override
     protected void stop(E entity) {
+        DinoAnimationUtils.setAnimationState(entity, "attack", false);
         this.targetFencePos = null;
     }
 

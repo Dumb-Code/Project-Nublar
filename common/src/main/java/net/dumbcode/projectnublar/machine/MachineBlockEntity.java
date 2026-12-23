@@ -18,6 +18,7 @@ import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
@@ -91,8 +92,9 @@ import org.jetbrains.annotations.Nullable;
  * server ticks the master ({@link #serverTick}): it checks the rules (each task's
  * {@code canRun}, then {@link #findIssues}) only after a slot change, a tier change, a change of
  * the placed parts, a power event ({@link #markRulesDirty}) or a data reload, and it returns at
- * once when nothing is dirty, no task runs and no sync or look change is pending, so an idle
- * machine costs a few field reads per tick. Only a finished machine runs a task: an unfinished
+ * once when nothing is dirty, no task runs, no sync or look change is pending and the machine asks
+ * for no tick of its own ({@link #needsTick}), so an idle machine costs a few field reads per
+ * tick. Only a finished machine runs a task: an unfinished
  * one does no work. While a task runs, each tick takes
  * {@link #powerDraw} from the buffer and advances every running task by one tick; a tick that the
  * buffer cannot pay advances nothing. The machine starts to work at its first paid tick and stops
@@ -149,7 +151,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code NO_POWER}. The work edge plays the {@code start} sound, and each run that ends with a
  * result plays {@link #finishedSound}. A run that calls {@code MachineTask.endWithoutResult}
  * plays nothing. The save keeps the work state and {@code NO_POWER}, so a load replays none of
- * these edges. Every sound goes through {@link #playStateSound}. On the client, the loop sound
+ * these edges. Each of these sounds goes through {@link #playStateSound}; an added part or
+ * upgrade is heard through {@link #playPlaceSound}. On the client, the loop sound
  * starts from the synced {@code ACTIVE} through the client sync listener
  * ({@link #setClientSyncListener}), so this common class names no client class.
  * <p>
@@ -323,10 +326,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** True when the rules must be checked at the next tick; a new or loaded machine checks. */
     private boolean rulesDirty = true;
     /**
-     * The data load count ({@code MachineLookupCache.dataLoadCount}) at the last rules check; a
-     * new count after a {@code /reload} makes the rules dirty once.
+     * The count of data loads and rule reloads ({@link #countRuleLoads}) at the last rules check;
+     * a new count, after a {@code /reload} or a change of the server config file, makes the rules
+     * dirty once.
      */
-    private int rulesDataLoad = MachineLookupCache.dataLoadCount();
+    private int ruleLoads = countRuleLoads();
     /**
      * True once the work loop has found every part cell in place since the block entity was
      * made or loaded ({@code MachineBlock.checkPartCells}).
@@ -855,6 +859,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         this.level.playSound(null, this.worldPosition, event.get(), SoundSource.BLOCKS,
                 STATE_SOUND_VOLUME, STATE_SOUND_PITCH);
+    }
+
+    /**
+     * Plays the sound of a part that went on or of an upgrade that a player put in: the normal
+     * place sound of the machine's block, as for its base part, until the machine gets sounds of
+     * its own (D470). Every player near the master hears it, also the one who acts. It is called
+     * on the server once for each such part ({@link MachinePartItem}) and upgrade, by a use
+     * ({@link UpgradeInstaller}) or in the screen ({@link MachineSlot}). A refusal, a load, a
+     * removal and a slot that other code fills are silent. A subclass may play its own sound, or
+     * count this one and call {@code super}. It does nothing on the client or outside a level.
+     */
+    protected void playPlaceSound() {
+        if (this.level != null && !this.level.isClientSide()) {
+            MachinePartItem.playPlaceSound(this.level, this.worldPosition, getBlockState());
+        }
     }
 
     /**
@@ -1403,10 +1422,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Ticks the machine's work; the master block's server ticker calls it every tick. In order:
      * at its first tick after the block entity is made or loaded, it checks that every part cell
      * stands, and a machine with a cell gone (removed while this chunk was not loaded) is removed
-     * by the break rule. A data load ({@code /reload}) since the last rules check makes the rules
-     * dirty. When the rules are not dirty, no task runs and no edge is pending, it returns at
-     * once. When the rules are dirty, it asks each task's {@code canRun} (none runs while the
-     * machine is unfinished) and then {@link #findIssues}, once.
+     * by the break rule. A data load ({@code /reload}) or a load of the server config file since
+     * the last rules check makes the rules dirty. When the rules are not dirty, no task runs and
+     * no edge is pending, it returns at once. When the rules are dirty, it asks each task's
+     * {@code canRun} (none runs while the machine is unfinished) and then {@link #findIssues},
+     * once.
      * When a task runs, it takes {@link #powerDraw} from the buffer and advances each running task
      * by one tick, ending a run at its run time; when the buffer holds less, it advances nothing,
      * and after {@link #POWER_STALL_GRACE_TICKS} such ticks in a row it stops the work and sets
@@ -1438,9 +1458,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 return;
             }
         }
-        int dataLoad = MachineLookupCache.dataLoadCount();
-        if (dataLoad != this.rulesDataLoad) {
-            this.rulesDataLoad = dataLoad;
+        int loads = countRuleLoads();
+        if (loads != this.ruleLoads) {
+            this.ruleLoads = loads;
             this.rulesDirty = true;
         }
         if (!this.rulesDirty && this.runningTasks == 0 && !this.edgesPending) {
@@ -1457,7 +1477,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         boolean heldProgress = false;
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
-            boolean runEnded = paid && task.running() && task.advance();
+            boolean advances = paid && task.running();
+            if (advances) {
+                taskAdvanced(i);
+            }
+            boolean runEnded = advances && task.advance();
             if (runEnded) {
                 markRulesDirty();
                 // A run end with no result (a held run, an input gone) is not a finished run.
@@ -1477,6 +1501,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Returns the data loads and the rule reloads so far, those of the server config file among
+     * them. Both counts only grow, so the sum changes with each of them.
+     */
+    private static int countRuleLoads() {
+        return MachineLookupCache.dataLoadCount() + RuleReloads.count();
+    }
+
+    /**
      * Processes pending inventory inputs on the server tick before dirty task rules are checked.
      *
      * <p>{@link #work} calls this once per server tick, only while the task rules are dirty and
@@ -1484,6 +1516,19 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     protected void prepareInputs() {
         // Most machines use their inputs directly.
+    }
+
+    /**
+     * Hears that a task advances by one tick. The work loop calls it on the server, only in a tick
+     * that is paid for, once for each task that runs and right before the task's progress rises,
+     * so also in the tick in which the run ends. It never comes in an unpaid tick, while
+     * {@link #isActive} can still be true ({@link #POWER_STALL_GRACE_TICKS}). All calls of a tick
+     * come before {@link #beforeEdges} of that tick, which can read what a subclass noted here.
+     * It is a tick path: allocate nothing. The base does nothing.
+     *
+     * @param taskIndex the task's index in {@link #tasks()}
+     */
+    protected void taskAdvanced(int taskIndex) {
     }
 
     /**
@@ -1723,6 +1768,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 : clock.ticksAtEdge() != progress;
     }
 
+    /**
+     * Returns true when the next tick must check the edges again; else a machine with no dirty
+     * rule and no task to run sleeps from then on.
+     *
+     * @param syncPending  whether a sync waits for its time
+     * @param lookMoves    whether a timed look (the active look, a door swing, the power motion, a
+     *                     moving pose) still has to end
+     * @param puffsPending whether a fault smoke puff is still to come
+     * @param needsTick    whether the machine asks for the tick itself ({@link #needsTick})
+     */
+    static boolean staysAwake(boolean syncPending, boolean lookMoves, boolean puffsPending,
+            boolean needsTick) {
+        return syncPending || lookMoves || puffsPending || needsTick;
+    }
+
     /** Updates the machine's pose before the renderer and sync decisions for this tick. */
     protected void beforeEdges(long gameTime) {
     }
@@ -1745,6 +1805,36 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return false;
     }
 
+    /**
+     * Returns true while the machine needs another edge check on the next tick for a reason that
+     * no look shows, such as a count of the ticks in which it only waits. Unlike
+     * {@link #poseMoves} it changes no look, and it sends no sync. The base asks at the end of
+     * each edge check, with or without a static model, so a machine that sleeps is not asked:
+     * when the reason begins outside a tick, wake the work loop with {@link #markRulesDirty}, as
+     * every slot change and every load do. It must not change the machine. The default is false.
+     *
+     * @param gameTime the game time of this tick
+     */
+    protected boolean needsTick(long gameTime) {
+        return false;
+    }
+
+    /**
+     * Returns the master's block state with the machine's own values, such as a light level. The
+     * base calls it at each edge check with the look that it worked out, and sets the result
+     * only when it differs from the block's state, as one block change that also sends the update
+     * tag. The flags of this tick are set by then, so {@link #isPowered} and {@link #isActive} are
+     * right in it. Set only properties that the machine's own block class adds
+     * ({@link MachineBlockFactory}): the base owns those of {@link MachineBlock}. Give the same
+     * values while nothing changed, and allocate nothing. The default is the look as given.
+     *
+     * @param look the master's block state with the look of this tick
+     * @return the state to set
+     */
+    protected BlockState adjustLook(BlockState look) {
+        return look;
+    }
+
     /** Returns the number of edge checks on this instance for the GameTests. */
     public int edgeChecks() {
         return this.edgeChecks;
@@ -1754,12 +1844,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Sets the flags from this tick (the work edge plays the {@code start} sound), then the
      * master's {@code ANIMATED} (also while the screen is open or the door swings,
      * {@link #screenAnimated}) and, while the block model draws the machine, its
-     * {@code POWERED} ({@link #lookState}), then sends a sync that is due and the smoke puffs that
-     * are due. A change of either is a block change, which sends the update tag with it, so it
-     * also sends a pending sync early. A machine with screens ({@link #hasScreens}) plays
-     * {@code powerDown} when its powered flag falls, even at idle. It stays {@code ANIMATED}
-     * through the power motion after a powered flag change and, with power, while a job that
-     * does not run holds progress ({@code heldProgress}).
+     * {@code POWERED} ({@link #lookState}) with the machine's own values ({@link #adjustLook}),
+     * then sends a sync that is due and the smoke puffs that are due. A change of any of them is
+     * one block change, which sends the update tag with it, so it also sends a pending sync early.
+     * It asks for the next tick while one is needed ({@link #staysAwake}). A machine with screens
+     * ({@link #hasScreens}) plays {@code powerDown} when its powered flag falls, even at idle. It
+     * stays {@code ANIMATED} through the power motion after a powered flag change and, with power,
+     * while a job that does not run holds progress ({@code heldProgress}).
      */
     private void updateEdges(Level level, long now, boolean heldProgress) {
         beforeEdges(now);
@@ -1792,7 +1883,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         boolean animated = !staticModel || showHeldProgress || timedLook || holdsPose()
                 || screenAnimated(this.screenOpen, this.screenFlipGameTime, this.doorAngleAtFlip,
                         now);
-        BlockState look = lookState(state, animated, isPowered());
+        BlockState look = adjustLook(lookState(state, animated, isPowered()));
         if (look != state) {
             countSync();
             level.setBlock(this.worldPosition, look, ANIMATED_FLAGS);
@@ -1802,13 +1893,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         sendDuePuffs(level, now);
         // The next tick must run for a sync that is not due yet, for the end of the look (the
-        // active look, door swing or power motion) or for a puff still to come. Held progress
-        // keeps the renderer until a change to the job or power wakes the work loop.
-        this.edgesPending = this.syncDueAt != NO_SYNC_DUE
-                || (staticModel && assembled && !working
-                        && (timedLook || DoorSwing.moving(this.screenOpen, this.screenFlipGameTime,
-                                this.doorAngleAtFlip, now, 0.0F)))
-                || this.faultSmoke.pending();
+        // active look, door swing or power motion), for a puff still to come or because the
+        // machine asks. Held progress keeps the renderer until a change to the job or power wakes
+        // the work loop.
+        boolean lookMoves = staticModel && assembled && !working
+                && (timedLook || DoorSwing.moving(this.screenOpen, this.screenFlipGameTime,
+                        this.doorAngleAtFlip, now, 0.0F));
+        this.edgesPending = staysAwake(this.syncDueAt != NO_SYNC_DUE, lookMoves,
+                this.faultSmoke.pending(), needsTick(now));
     }
 
     /** Returns false for a machine whose model does not fit one block model. */

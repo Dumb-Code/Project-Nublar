@@ -3,8 +3,12 @@ package net.dumbcode.projectnublar.gametest.machine;
 import com.mojang.serialization.MapCodec;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.MachineShapes;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
@@ -12,6 +16,9 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 /**
  * Registers the test machine with registers of its own. It is registered on every server, as the
@@ -48,7 +55,7 @@ public final class TestMachineInit {
     /** The test machine's registry objects. */
     public static final MachineRegistration<TestMachineBlockEntity> MACHINE =
             MachineRegistration.register(BLOCKS, ITEMS, BLOCK_ENTITIES, TestMachine.DEFINITION,
-                    TestMachineBlockEntity::new);
+                    TestMachineBlockEntity::new, LampBlock::new);
     /** The test machine's menu type, id {@code gametest_machine}. */
     public static final DeferredSupplier<MenuType<TestMachineMenu>> MENU =
             MENUS.register(TestMachine.NAME,
@@ -77,5 +84,30 @@ public final class TestMachineInit {
         BLOCK_ENTITIES.register();
         MENUS.register();
         ENVIRONMENT_TYPES.register();
+    }
+
+    /**
+     * The test machine's master block: a {@link MachineBlock} with a value of its own on its
+     * block state, a lamp that gives light. {@code TestMachineBlockEntity.adjustLook} sets it.
+     */
+    static final class LampBlock extends MachineBlock {
+        /** True while the lamp is on; off by default. */
+        static final BooleanProperty LAMP = BooleanProperty.create("lamp");
+        /** The light of the lamp while it is on, a fixture value. */
+        static final int LAMP_LIGHT = 12;
+
+        LampBlock(Properties properties, MachineDefinition definition, MachineShapes shapes,
+                Supplier<MachineRegistration<?>> registration) {
+            super(properties.lightLevel(state -> state.getValue(LAMP) ? LAMP_LIGHT : 0),
+                    definition, shapes, registration);
+            registerDefaultState(defaultBlockState().setValue(LAMP, false));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(
+                StateDefinition.Builder<Block, BlockState> builder) {
+            super.createBlockStateDefinition(builder);
+            builder.add(LAMP);
+        }
     }
 }

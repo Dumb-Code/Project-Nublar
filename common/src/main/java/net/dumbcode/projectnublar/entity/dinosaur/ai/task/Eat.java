@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -98,10 +97,9 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
             waitForNextBite(dinosaur);
             return;
         }
-        // The walk to the item is over. Else the animal goes back to it after the reverse.
+        // The walk to the item is over. Else the animal stands where its food was. It does not back
+        // away first, as it does from a feeder and from water.
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
-        ReverseMove.tryStart(
-                dinosaur, ReverseMove.Trigger.DEPARTURE, this.foodItem.blockPosition());
     }
 
     /**

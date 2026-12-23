@@ -253,12 +253,80 @@ public final class LandPathGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The step is 2.5 blocks, and the head of the animal is at 13.43 before it. The beam lies over
+     * its back only, 1.57 blocks above it and then 2.57, so it is not over the way on the bank. The
+     * game lifts the whole body before it moves over the bank.
+     */
+    public static void aBrachiosaurusDoesNotGoUpABankWithABeamCloseOverItsBack(
+            GameTestHelper helper) {
+        fillSlabBank(helper);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        // Both rows are above the arena, which vanilla does not clear.
+        helper.runBeforeTestEnd(() -> {
+            fillLine(helper, BANK_X - 3, 15, air);
+            fillLine(helper, BANK_X - 3, 16, air);
+        });
+        fillLine(helper, BANK_X - 3, 15, stone);
+        Dinosaur brachiosaurus = walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
+        BlockPos goal = new BlockPos(BANK_X + 5, FLOOR_Y + 3, MIDDLE_ROW);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> assertNoWay(helper, brachiosaurus, goal))
+                .thenExecuteAfter(
+                        NO_WAY_TICKS,
+                        () -> {
+                            assertBelowBank(helper, brachiosaurus);
+                            fillLine(helper, BANK_X - 3, 15, air);
+                            fillLine(helper, BANK_X - 3, 16, stone);
+                            walkTo(helper, brachiosaurus, goal);
+                        })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(
+                            brachiosaurus.getNavigation().isDone(), "the animal still walks");
+                    assertHeight(helper, brachiosaurus, 3.5);
+                })
+                .thenSucceed();
+    }
+
     /** The fence stands on the rise, so its top is 2.5 above the ground. */
     public static void aTyrannosaurusFindsNoPathOverAOneBlockRiseToppedByAnOakFence(
             GameTestHelper helper) {
         fillLine(helper, BANK_X, FLOOR_Y, Blocks.STONE.defaultBlockState());
         fillLine(helper, BANK_X, FLOOR_Y + 1, Blocks.OAK_FENCE.defaultBlockState());
         staysBeforeTheBank(helper, walker(helper, EntityInit.TYRANNOSAURUS_REX.get(), START, 1));
+    }
+
+    /**
+     * The strip of fence stands one block lower than the floor, so its top is half a block above
+     * the floor (D387). A slab on the floor is as high, and a stone on the fence hides it: the
+     * hatchling goes over both.
+     */
+    public static void aTriceratopsHatchlingDoesNotStepOntoASunkFence(GameTestHelper helper) {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        helper.runBeforeTestEnd(() -> fillLine(helper, BANK_X, FLOOR_Y - 1, stone));
+        fillLine(helper, BANK_X, FLOOR_Y - 1, Blocks.OAK_FENCE.defaultBlockState());
+        Dinosaur hatchling = walker(helper, EntityInit.TRICERATOPS.get(), START, 0);
+        BlockPos goal = new BlockPos(BANK_X + 3, FLOOR_Y, MIDDLE_ROW);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> assertNoWay(helper, hatchling, goal))
+                .thenExecuteAfter(
+                        NO_WAY_TICKS,
+                        () -> {
+                            assertBelowBank(helper, hatchling);
+                            fillLine(helper, BANK_X, FLOOR_Y, stone);
+                            walkTo(helper, hatchling, goal);
+
+                            fillLine(helper, BANK_X, FLOOR_Y - 1, stone);
+                            fillLine(
+                                    helper,
+                                    BANK_X,
+                                    FLOOR_Y,
+                                    Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
+                            walkTo(helper, hatchling, goal);
+                        })
+                .thenWaitUntil(() -> assertStandsAt(helper, hatchling, BANK_X + 3, FLOOR_Y))
+                .thenSucceed();
     }
 
     /** A row of cauldrons, which are hollow: vanilla takes them for a rise of 1.0 (D387). */

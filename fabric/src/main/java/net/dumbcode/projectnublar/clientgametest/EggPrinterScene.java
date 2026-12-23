@@ -5,8 +5,10 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -35,10 +37,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundEventListener;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.DyeColor;
@@ -148,7 +155,7 @@ final class EggPrinterScene {
      * The guessed limits that did not hold in the scenes so far, kept until {@link
      * #reportGuessedLimits}. GameTest thread only.
      */
-    private static final List<String> overGuessedLimits = new ArrayList<>();
+    private static final Map<String, List<String>> overGuessedLimits = new LinkedHashMap<>();
 
     final ClientGameTestContext context;
     final TestSingleplayerContext world;
@@ -376,12 +383,59 @@ final class EggPrinterScene {
      */
     Restore openBehindWorld() {
         openScreen();
+        return hideOpenScreen();
+    }
+
+    /** Hides the current screen for world pictures. Closing the restore closes its menu. */
+    Restore hideOpenScreen() {
         Screen open = this.context.computeOnClient(client -> client.gui.screen());
         this.context.runOnClient(client -> client.gui.setScreen(null));
         return () -> {
             this.context.runOnClient(client -> open.onClose());
             this.input.sync();
         };
+    }
+
+    /** Keeps every start of one machine sound that the client's sound engine gets. */
+    static final class SoundProbe implements SoundEventListener, AutoCloseable {
+        private final EggPrinterScene scene;
+        private final Identifier soundId;
+        private final List<SoundInstance> plays = new ArrayList<>();
+        private boolean hears;
+
+        /** Starts to listen; fails when the game has no sound device and so plays no sound. */
+        SoundProbe(EggPrinterScene scene, Identifier soundId) {
+            this.soundId = soundId;
+            this.scene = scene;
+            scene.context.runOnClient(client -> {
+                client.getSoundManager().addListener(this);
+                client.getSoundManager()
+                        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1F));
+                require(this.hears, "The game started no sound engine");
+            });
+        }
+
+        @Override
+        public void onPlaySound(SoundInstance sound, WeighedSoundEvents event, float range) {
+            this.hears = true;
+            if (sound.getIdentifier().equals(this.soundId)) {
+                this.plays.add(sound);
+            }
+        }
+
+        /** Returns true while the last matching sound plays. Client thread only. */
+        boolean playing(Minecraft client) {
+            return !this.plays.isEmpty() && client.getSoundManager().isActive(this.plays.getLast());
+        }
+
+        int starts() {
+            return this.plays.size();
+        }
+
+        @Override
+        public void close() {
+            this.scene.context.runOnClient(client -> client.getSoundManager().removeListener(this));
+        }
     }
 
     /** Returns the pixels that a box of the world covers in a picture of the present view. */
@@ -598,9 +652,14 @@ final class EggPrinterScene {
      * @param measured the measured value and its limit
      */
     static void checkGuessedLimit(boolean holds, String measured) {
+        checkGuessedLimit("Egg Printer", holds, measured);
+    }
+
+    /** Keeps the scene name in both the immediate log and the end-of-run failure. */
+    static void checkGuessedLimit(String scene, boolean holds, String measured) {
         if (!holds) {
-            Constants.LOG.error("Egg Printer, over a limit that is a guess: {}", measured);
-            overGuessedLimits.add(measured);
+            Constants.LOG.error("{}, over a limit that is a guess: {}", scene, measured);
+            overGuessedLimits.computeIfAbsent(scene, unused -> new ArrayList<>()).add(measured);
         }
     }
 
@@ -612,11 +671,16 @@ final class EggPrinterScene {
         if (overGuessedLimits.isEmpty()) {
             return;
         }
-        String failed = String.join("; ", overGuessedLimits);
+        List<String> failures = new ArrayList<>();
+        for (var entry : overGuessedLimits.entrySet()) {
+            String label =
+                    entry.getKey().equals("Egg Printer")
+                            ? "Over a limit that is a guess; look at the pictures before you blame the printer: "
+                            : entry.getKey() + ", over a limit that is a guess: ";
+            failures.add(label + String.join("; ", entry.getValue()));
+        }
         overGuessedLimits.clear();
-        throw new IllegalStateException(
-                "Over a limit that is a guess; look at the pictures before you blame the printer: "
-                        + failed);
+        throw new IllegalStateException(String.join("\n", failures));
     }
 
     /**

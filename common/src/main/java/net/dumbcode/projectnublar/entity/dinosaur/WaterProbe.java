@@ -28,12 +28,14 @@ public final class WaterProbe {
 
     /**
      * Returns the water at the feet of an animal, or in the cell above them. Reads only water that
-     * touches: at most ceil(entry) + 1 cells down, the feet cell included, and at most ceil(height)
+     * touches: at most ceil(depth) + 1 cells down, the feet cell included, and at most ceil(height)
      * + 2 cells up. Loads no chunk: a column in a chunk that is not loaded has no water.
      *
      * @param level the blocks
      * @param feet the block of the feet, in the centre column of the animal
-     * @param entry the entry depth of the animal, in blocks
+     * @param depthBlocks how deep the scan for the ground goes, in blocks: at least the entry depth
+     *     of the animal. A deeper scan changes no mode, because ground below the entry depth is
+     *     below water in which the animal swims
      * @param heightBlocks the height of the animal, in blocks
      * @param readAsAir the blocks that count as air when they lie on the water
      * @return the column
@@ -41,7 +43,7 @@ public final class WaterProbe {
     public static WaterMotion.Column probe(
             BlockGetter level,
             BlockPos feet,
-            double entry,
+            double depthBlocks,
             double heightBlocks,
             Predicate<BlockState> readAsAir) {
         if (level instanceof Level world && !world.isLoaded(feet)) {
@@ -69,7 +71,7 @@ public final class WaterProbe {
             return NO_WATER;
         }
 
-        double floorY = floorY(level, cell.setY(feet.getY()), feetState, entry);
+        double floorY = floorY(level, cell.setY(feet.getY()), feetState, depthBlocks);
         boolean deep = Double.isNaN(floorY);
         double bottomY = deep ? cell.getY() : floorY;
         double waterTopY = topY + 1.0;
@@ -102,10 +104,13 @@ public final class WaterProbe {
      * water is known to reach.
      */
     private static double floorY(
-            BlockGetter level, BlockPos.MutableBlockPos cell, BlockState feetState, double entry) {
+            BlockGetter level,
+            BlockPos.MutableBlockPos cell,
+            BlockState feetState,
+            double depthBlocks) {
         int feetY = cell.getY();
-        // These are ceil(entry) + 1 cells. When all of them hold water, it is too deep to wade.
-        int lowestY = feetY - Mth.ceil(entry);
+        // These are ceil(depth) + 1 cells. When all of them hold water, it is too deep to wade.
+        int lowestY = feetY - Mth.ceil(depthBlocks);
         for (int y = feetY; y >= lowestY; y--) {
             BlockState state = y == feetY ? feetState : level.getBlockState(cell.setY(y));
             double top =

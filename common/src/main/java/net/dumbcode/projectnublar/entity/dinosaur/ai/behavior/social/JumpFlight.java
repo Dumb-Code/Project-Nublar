@@ -12,19 +12,22 @@ import org.jetbrains.annotations.Nullable;
  * tested before the launch, one box per tick, so vanilla's gravity and the speed of the run do not
  * count. One object is one jump.
  *
- * <p>The flight ends on the ground of the landing. It also ends when the body comes into water, or
- * is not where the plan has it: something hit it or was in its way. Then vanilla's physics finish
- * the fall.
+ * <p>The flight ends on the ground of the landing. It also ends when the body comes into water, on
+ * its way up too, or is not where the plan has it: something hit it or was in its way. Then
+ * vanilla's physics finish the fall.
  */
 public final class JumpFlight implements BodyMove {
     /** So far from its box of the plan the body is off its way, in blocks. */
     private static final double OFF_PLAN_BLOCKS = 0.01;
 
-    /** The height of the slice of the body that touches water first, in blocks. */
-    private static final double FEET_SLICE = 0.1;
+    /** Water that is only beside the body does not touch it. In blocks. */
+    private static final double TOUCH = 1.0E-5;
 
     private final List<Vec3> places;
     private int tick;
+
+    /** Whether the body was in water at the launch, or after the last step. */
+    private boolean isInWater;
 
     /**
      * Makes the flight along a plan.
@@ -41,6 +44,9 @@ public final class JumpFlight implements BodyMove {
     /** The step to the next box; none after the last one. The body turns the way that it flies. */
     @Override
     public @Nullable Vec3 motion(Dinosaur animal) {
+        if (this.tick == 0) {
+            this.isInWater = touchesWater(animal);
+        }
         Vec3 step = this.nextStep();
         if (step != null) {
             Vec3 way = this.places.getLast().subtract(this.places.getFirst());
@@ -69,9 +75,14 @@ public final class JumpFlight implements BodyMove {
             animal.setDeltaMovement(0, ReverseMove.nextFallSpeed(animal, 0), 0);
             return false;
         }
-        AABB box = animal.getBoundingBox();
-        return !(this.isFalling()
-                && animal.level().containsAnyLiquid(box.setMaxY(box.minY + FEET_SLICE)));
+        // A body that starts with a foot in shallow water rises out of it.
+        boolean risesOutOfWater = this.isInWater && !this.isFalling();
+        this.isInWater = touchesWater(animal);
+        return !this.isInWater || risesOutOfWater;
+    }
+
+    private static boolean touchesWater(Dinosaur animal) {
+        return animal.level().containsAnyLiquid(animal.getBoundingBox().deflate(TOUCH));
     }
 
     /** Whether the body is where the plan has it after the last step. */

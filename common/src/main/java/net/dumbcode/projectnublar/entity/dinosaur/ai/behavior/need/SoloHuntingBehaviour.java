@@ -81,12 +81,6 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
         if (this.toTarget == null) {
             return false;
         }
-        // The predicate allows prey behind a fence only to a starving hunter, so no other one walks
-        // the line again.
-        if (DinoNeedsUtils.starving(carnivore)
-                && !DinoNeedsUtils.isTargetInsideEnclosure(this.toTarget, carnivore)) {
-            BrainUtil.setMemory(carnivore, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
-        }
         // Last, so the level is searched only when a hunt would start.
         return !foodOnTheGround(level, carnivore);
     }
@@ -119,8 +113,20 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
         return !level.getEntitiesOfClass(ItemEntity.class, range, hunter::canTargetFoodItem).isEmpty();
     }
 
+    /**
+     * Starts the hunt. Only here the hunter gets the wish to break a fence, or loses an old one: a
+     * hunt that does not start must leave none.
+     */
     @Override
     protected void start(E entity) {
+        // The predicate allows prey behind a fence only to a starving hunter, so no other one walks
+        // the line again.
+        if (DinoNeedsUtils.starving(entity)
+                && !DinoNeedsUtils.isTargetInsideEnclosure(this.toTarget, entity)) {
+            BrainUtil.setMemory(entity, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
+        } else {
+            BrainUtil.clearMemory(entity, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
+        }
         BrainUtil.setTargetOfEntity(entity, this.toTarget);
         entity.setHuntTarget(this.toTarget);
         this.toTarget = null;

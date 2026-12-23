@@ -31,14 +31,14 @@ import org.jetbrains.annotations.Nullable;
  * when the next step is not possible. It also ends after {@code movement.reverse.max_blocks} and
  * {@code movement.reverse.max_ticks}, with its braking in them.
  *
- * <p>Cost: in each tick of a reverse one test of the box, one search for entities in it and the
- * blocks in it and one block under it. Nothing for an animal that does not reverse. The server
- * thread only.
+ * <p>Cost: in each tick of a reverse one test of the box, one search for entities in it and one
+ * block under it, and the blocks in the same space. Nothing for an animal that does not reverse.
+ * The server thread only.
  */
 public final class ReverseMove implements BodyMove {
     /** What makes an animal walk backward. */
     public enum Trigger {
-        /** It leaves the food or the water in front of it. */
+        /** It leaves the feeder or the water in front of it. */
         DEPARTURE,
         /** It has no room for a tight turn. */
         TIGHT_TURN,
@@ -291,15 +291,17 @@ public final class ReverseMove implements BodyMove {
     /**
      * Whether the body would go into another animal or a player, or deeper into one that it
      * touches: during a reverse nothing pushes it back. A herd mate at its side, whose box often
-     * touches it at a feeder, does not hold it.
+     * touches it at a feeder, does not hold it. A small animal at the foot of a step does: the body
+     * goes down there, by one block at most ({@link BodyFit#fullSupport}).
      *
-     * @param box the box of the animal after the step
+     * @param box the box of the animal after the step, at its old height
      */
     private static boolean entersAnimal(Dinosaur animal, AABB box) {
         AABB before = animal.getBoundingBox();
-        for (Entity other : animal.level().getEntities(animal, box, ReverseMove::isBody)) {
+        AABB way = box.setMinY(box.minY - BodyFit.STEP_HEIGHT);
+        for (Entity other : animal.level().getEntities(animal, way, ReverseMove::isBody)) {
             AABB body = other.getBoundingBox();
-            if (overlap(box, body) > overlap(before, body) + TOUCH) {
+            if (overlap(way, body) > overlap(before, body) + TOUCH) {
                 return true;
             }
         }
@@ -307,10 +309,13 @@ public final class ReverseMove implements BodyMove {
     }
 
     /**
-     * Returns how deep two bodies at the same height are in each other: the shortest level way that
-     * parts them, in blocks, 0 when they do not touch.
+     * Returns how deep two bodies are in each other: the shortest level way that parts them, in
+     * blocks, 0 when they do not touch, also when one is below the other.
      */
     static double overlap(AABB body, AABB other) {
+        if (body.minY >= other.maxY || other.minY >= body.maxY) {
+            return 0;
+        }
         double alongX = Math.min(body.maxX, other.maxX) - Math.max(body.minX, other.minX);
         double alongZ = Math.min(body.maxZ, other.maxZ) - Math.max(body.minZ, other.minZ);
         return Math.max(0, Math.min(alongX, alongZ));

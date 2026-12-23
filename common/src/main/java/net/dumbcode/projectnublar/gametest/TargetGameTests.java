@@ -4,18 +4,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -26,15 +31,18 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
@@ -46,7 +54,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The animals have their AI. Each test needs an environment of its own: an animal sees 35 blocks
  * far, so it could find the animals of a test that runs beside it. That environment is of the type
- * {@code growth_clock}, because each test sets the day time ({@link #prepareMorning}).
+ * {@code growth_clock} for a test that sets the day time ({@link #prepareMorning}). A test of a
+ * hunter that starves does not need that ({@link #loadStarvingToday}).
  */
 public final class TargetGameTests {
     /** First walkable layer of the arena. */
@@ -61,6 +70,17 @@ public final class TargetGameTests {
     private static final BlockPos PREY_POS = new BlockPos(14, FLOOR_Y, 12);
 
     private static final BlockPos LATE_PREY_POS = new BlockPos(12, FLOOR_Y, 17);
+
+    /** The middle of an electric fence that runs from north to south. */
+    private static final BlockPos WIRE_POS = new BlockPos(13, FLOOR_Y, 12);
+
+    private static final long DAY_TICKS = 24_000L;
+
+    /** Longer than each test of a hunter that starves on the day of the world. */
+    private static final int LONGEST_HUNT_TICKS = 600;
+
+    /** The ticks from one look of the sensors to the next. */
+    private static final int SCAN_TICKS = 20;
 
     /** Hungry (below 75 %), and far from starving, which changes the hunt rule. */
     private static final float HUNGRY_SHARE = 0.5F;
@@ -801,6 +821,198 @@ public final class TargetGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The prey is 5.9 and 6.6 blocks away, to the east, to the west and at a slant. Steps on that
+     * line, as many as it has whole blocks, would go over the block of the post.
+     */
+    public static void aPostBetweenHunterAndPreyIsSeenAtEachDistance(GameTestHelper helper) {
+        Dinosaur hunter =
+                GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        Mob cow = spawnStillCow(helper, PREY_POS);
+        checkPost(helper, hunter, cow, new Vec3(5.9, 0, 0), HUNTER_POS.east(3));
+        checkPost(helper, hunter, cow, new Vec3(-5.9, 0, 0), HUNTER_POS.west(3));
+        checkPost(helper, hunter, cow, new Vec3(6, 0, 2.8), HUNTER_POS.offset(3, 0, 2));
+        hunter.discard();
+        cow.discard();
+        helper.succeed();
+    }
+
+    /** The prey is outside only while the post stands. */
+    private static void checkPost(
+            GameTestHelper helper, Dinosaur hunter, Mob prey, Vec3 way, BlockPos post) {
+        prey.setPos(hunter.position().add(way));
+        assertInside(helper, hunter, prey, true);
+        helper.setBlock(post, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
+        assertInside(helper, hunter, prey, false);
+        helper.setBlock(post, Blocks.AIR);
+        assertInside(helper, hunter, prey, true);
+    }
+
+    private static void assertInside(
+            GameTestHelper helper, Dinosaur hunter, Mob prey, boolean expected) {
+        helper.assertValueEqual(
+                DinoNeedsUtils.isTargetInsideEnclosure(prey, hunter),
+                expected,
+                "no fence on the way of " + prey.position().subtract(hunter.position()));
+    }
+
+    /**
+     * The hunter starves and stands at the wires, with a cow behind them. The cow goes away in the
+     * middle of the attack on the fence: the attack pose ends with it, and the fence stays whole.
+     */
+    public static void aHunterThatLosesItsPreyAtAFenceEndsItsAttackPose(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        placeElectricFence(helper);
+        Mob cow = spawnStillCow(helper, WIRE_POS.east(5));
+        Dinosaur[] hunter = new Dinosaur[1];
+        CompoundTag[] whole = new CompoundTag[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> assertDayGoesOn(helper))
+                .thenExecute(() -> {
+                    hunter[0] = loadStarvingToday(helper, HUNTER_POS);
+                    Vec3 wire = helper.absoluteVec(Vec3.atBottomCenterOf(WIRE_POS));
+                    hunter[0].setPos(wire.add(-1.1, 0, 0));
+                })
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stopWalking(hunter[0]))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(hunter[0].isAttacking(), "it does not attack the fence"))
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            whole[0] = saveWire(helper);
+                            cow.discard();
+                        })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            assertNoTargets(helper, List.of(hunter[0]));
+                            helper.assertFalse(hunter[0].isAttacking(), "it keeps its attack pose");
+                        })
+                .thenExecuteAfter(
+                        25,
+                        () ->
+                                helper.assertTrue(
+                                        saveWire(helper).equals(whole[0]), "the fence is broken"))
+                .thenSucceed();
+    }
+
+    /**
+     * Meat falls after the last look of the sensors, so the hunter picks its prey behind the wires
+     * and then sees the meat: no hunt starts, and no wish to break the fence is left. With the meat
+     * gone the hunt starts with the wish. Then the cow stands on the hunter's side, and the next
+     * hunt takes an old wish away. The hunter sees between the wires; a post would hide the cow.
+     */
+    public static void aHuntThatDoesNotStartLeavesNoWishToBreakAFence(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        placeElectricFence(helper);
+        Mob cow = spawnStillCow(helper, WIRE_POS.east(3));
+        Dinosaur[] hunter = new Dinosaur[1];
+        ItemEntity[] beef = new ItemEntity[1];
+        NearestVisibleLivingEntities[] lastSeen = new NearestVisibleLivingEntities[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> assertDayGoesOn(helper))
+                .thenExecute(() -> {
+                    hunter[0] = loadStarvingToday(helper, HUNTER_POS);
+                    // Holds the hunt back until the meat lies there.
+                    BrainUtil.setMemory(hunter[0], MemoryModuleType.NEAREST_ATTACKABLE, cow);
+                })
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> stopWalking(hunter[0]))
+                .thenWaitUntil(() -> assertSeesAnew(helper, hunter[0], cow, lastSeen))
+                .thenExecute(() -> {
+                    Vec3 place = Vec3.atBottomCenterOf(HUNTER_POS.south(4));
+                    beef[0] = helper.spawnItem(Items.BEEF, place);
+                    BrainUtil.clearMemory(hunter[0], MemoryModuleType.NEAREST_ATTACKABLE);
+                })
+                .thenExecuteFor(
+                        SCAN_TICKS / 2,
+                        () -> {
+                            assertNoTargets(helper, List.of(hunter[0]));
+                            assertWantsToBreakAFence(helper, hunter[0], false);
+                        })
+                .thenExecute(() -> beef[0].discard())
+                .thenWaitUntil(() -> assertTargets(helper, hunter[0], cow))
+                .thenExecute(() -> {
+                    assertWantsToBreakAFence(helper, hunter[0], true);
+                    cow.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(HUNTER_POS.east(3))));
+                    BrainUtil.setMemory(hunter[0], MemoryModuleType.NEAREST_ATTACKABLE, cow);
+                    BrainUtil.clearMemory(hunter[0], MemoryModuleType.ATTACK_TARGET);
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(hunter[0].huntTarget() == null, "the hunt is not over"))
+                .thenExecute(() -> {
+                    // Only now: the end of a hunt takes its own wish away.
+                    BrainUtil.setMemory(
+                            hunter[0], MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
+                    BrainUtil.clearMemory(hunter[0], MemoryModuleType.NEAREST_ATTACKABLE);
+                })
+                .thenWaitUntil(() -> assertTargets(helper, hunter[0], cow))
+                .thenExecute(() -> assertWantsToBreakAFence(helper, hunter[0], false))
+                .thenSucceed();
+    }
+
+    /** Whether the entity sensor made a new list since the last call, with the prey in it. */
+    private static void assertSeesAnew(
+            GameTestHelper helper,
+            Dinosaur hunter,
+            Mob prey,
+            NearestVisibleLivingEntities[] lastSeen) {
+        NearestVisibleLivingEntities seen =
+                BrainUtil.getMemory(hunter, MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
+        boolean isNew = lastSeen[0] != null && seen != lastSeen[0];
+        lastSeen[0] = seen;
+        helper.assertTrue(isNew && seen != null && seen.contains(prey), "no new list with " + prey);
+    }
+
+    private static void assertWantsToBreakAFence(
+            GameTestHelper helper, Dinosaur hunter, boolean expected) {
+        helper.assertValueEqual(
+                BrainUtil.hasMemory(hunter, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get()),
+                expected,
+                "the wish to break a fence");
+    }
+
+    /** Two posts and the wires between them, as a player makes them. */
+    private static void placeElectricFence(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        player.setItemInHand(
+                InteractionHand.MAIN_HAND, new ItemStack(ItemInit.WIRE_SPOOL.get(), 64));
+        List<BlockPos> posts = List.of(WIRE_POS.north(3), WIRE_POS.south(3));
+        for (BlockPos post : posts) {
+            helper.setBlock(post, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
+        }
+        for (BlockPos post : posts) {
+            BlockPos place = helper.absolutePos(post);
+            BlockHitResult hit =
+                    new BlockHitResult(Vec3.atCenterOf(place), Direction.NORTH, place, false);
+            helper.getLevel()
+                    .getBlockState(place)
+                    .useItemOn(
+                            player.getMainHandItem(),
+                            helper.getLevel(),
+                            player,
+                            InteractionHand.MAIN_HAND,
+                            hit);
+        }
+        helper.assertBlockPresent(BlockInit.ELECTRIC_FENCE.get(), WIRE_POS);
+    }
+
+    /** The save of the wires in one block, which says of each whether it is broken. */
+    private static CompoundTag saveWire(GameTestHelper helper) {
+        return helper.getBlockEntity(WIRE_POS, BlockEntityElectricFence.class)
+                .saveCustomOnly(helper.getLevel().registryAccess());
+    }
+
+    private static void stopWalking(Dinosaur animal) {
+        animal.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+    }
+
+    /** A cow with no AI, so it stays in its place. */
+    private static Mob spawnStillCow(GameTestHelper helper, BlockPos pos) {
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, pos);
+        cow.setNoAi(true);
+        return cow;
+    }
+
     /** Counts how often it judges a target, and how often its place is asked for. */
     private static final class CountingRaptor extends CarnivoreDinosaur {
         private int targetCalls;
@@ -854,6 +1066,7 @@ public final class TargetGameTests {
     }
 
     // Set-up and checks.
+
     /**
      * Removes the dinosaurs that earlier tests left near the arena, then sets the clock to the
      * morning. In its sleep window an animal lies down and does not hunt. A Velociraptor sleeps
@@ -882,12 +1095,41 @@ public final class TargetGameTests {
      */
     private static Dinosaur loadHunter(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, float hunger) {
+        return load(helper, type, hunger, 0, HUNTER_POS);
+    }
+
+    /**
+     * An adult Velociraptor with its AI and an empty hunger bar, loaded with no hunger tick left on
+     * the day that the world has. The test needs no change of the clock: an animal that starves
+     * does not sleep. Wait for {@link #assertDayGoesOn} first.
+     */
+    static Dinosaur loadStarvingToday(GameTestHelper helper, BlockPos pos) {
+        int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_TICKS);
+        return load(helper, EntityInit.VELOCIRAPTOR.get(), STARVING, today, pos);
+    }
+
+    /**
+     * Fails near the end of a day: a new day brings a hunger tick, which kills an animal that
+     * starves. A test waits with it, so its time limit has room for {@link #LONGEST_HUNT_TICKS}
+     * more.
+     */
+    static void assertDayGoesOn(GameTestHelper helper) {
+        long left = DAY_TICKS - helper.getLevel().getOverworldClockTime() % DAY_TICKS;
+        helper.assertTrue(left > LONGEST_HUNT_TICKS, "the day ends in " + left + " ticks");
+    }
+
+    private static Dinosaur load(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            float hunger,
+            int day,
+            BlockPos pos) {
         CompoundTag tag = new CompoundTag();
         tag.putFloat("hunger_bar", hunger);
-        tag.putInt("day_count", 0);
+        tag.putInt("day_count", day);
         DinosaurSaveGameTests.putTimes(tag, "hunger_times", List.of());
         DinosaurSaveGameTests.putTimes(tag, "thirst_times", List.of());
-        return HerdGameTests.loadDinosaur(helper, type, tag, HUNTER_POS);
+        return HerdGameTests.loadDinosaur(helper, type, tag, pos);
     }
 
     private static void makeHungry(Dinosaur animal) {

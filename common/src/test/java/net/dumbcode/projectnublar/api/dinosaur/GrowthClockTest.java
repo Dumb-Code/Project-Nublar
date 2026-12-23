@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.mojang.serialization.Codec;
 import io.netty.buffer.Unpooled;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -18,8 +17,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link GrowthClock}: which part of a day-time change is a jump, what the save holds, and the
- * 8-byte packet that carries the skipped ticks to a client.
+ * {@link GrowthClock}: which part of a day-time change is a jump, the growing time, what the save
+ * holds, and the 8-byte packet that carries the skipped ticks to a client.
  */
 class GrowthClockTest {
     @BeforeAll
@@ -83,17 +82,66 @@ class GrowthClockTest {
         assertEquals(payload, GrowthClockPayload.STREAM_CODEC.decode(buf));
     }
 
+    /** The ages of the animals count in the growing time, so none gets older while it stands. */
+    @Test
+    void theGrowingTimeStandsStillWhileGrowthIsOff() {
+        GrowthClock clock = new GrowthClock(0);
+
+        assertEquals(1_000, clock.growingTime(1_000, true));
+        assertEquals(1_200, clock.growingTime(1_200, false));
+        assertEquals(1_200, clock.growingTime(6_200, false));
+        assertEquals(1_200, clock.growingTime(6_200, true));
+        assertEquals(1_700, clock.growingTime(6_700, true));
+
+        assertEquals(1_800, clock.growingTime(6_800, false));
+        assertEquals(1_800, clock.growingTime(9_900, true));
+        assertEquals(1_900, clock.growingTime(10_000, true));
+    }
+
+    /** Saved with growth off, and loaded much later: with growth still off, and with it on. */
+    @Test
+    void theGrowingTimeStandsStillOverARestartWithGrowthOff() {
+        GrowthClock clock = new GrowthClock(0);
+        clock.growingTime(1_000, false);
+        assertTrue(clock.isDirty(), "a change of the switch did not mark the clock for saving");
+        CompoundTag saved = save(clock);
+
+        assertEquals(Set.of("skipped_ticks", "off_since"), saved.keySet());
+        assertEquals(1_000, load(saved).growingTime(50_000, false));
+        assertEquals(1_000, load(saved).growingTime(50_000, true));
+    }
+
+    /** A restart with growth on again: the ticks with growth off stay out of the growing time. */
+    @Test
+    void theTicksWithGrowthOffComeBackAfterARestart() {
+        GrowthClock clock = new GrowthClock(0);
+        clock.growingTime(1_000, false);
+        clock.growingTime(5_000, true);
+        CompoundTag saved = save(clock);
+
+        assertEquals(Set.of("skipped_ticks", "off_ticks"), saved.keySet());
+        assertEquals(2_000, load(saved).growingTime(6_000, true));
+        assertEquals(2_000, load(saved).growingTime(6_000, false));
+    }
+
+    private static CompoundTag save(GrowthClock clock) {
+        return (CompoundTag)
+                GrowthClock.TYPE.codec().encodeStart(NbtOps.INSTANCE, clock).getOrThrow();
+    }
+
+    private static GrowthClock load(CompoundTag saved) {
+        return GrowthClock.TYPE.codec().parse(NbtOps.INSTANCE, saved).getOrThrow();
+    }
+
+    /** The save of a world in which growth was always on, and each older save. */
     @Test
     void theSaveHoldsTheSkippedTicksAndNothingElse() {
-        Codec<GrowthClock> codec = GrowthClock.TYPE.codec();
-
-        CompoundTag saved =
-                (CompoundTag)
-                        codec.encodeStart(NbtOps.INSTANCE, new GrowthClock(12_000)).getOrThrow();
-        GrowthClock loaded = codec.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        CompoundTag saved = save(new GrowthClock(12_000));
+        GrowthClock loaded = load(saved);
 
         assertEquals(Set.of("skipped_ticks"), saved.keySet());
         assertEquals(12_000, loaded.skippedTicks());
+        assertEquals(500, loaded.growingTime(500, true));
         assertFalse(loaded.isDirty(), "a loaded clock is marked for saving");
     }
 

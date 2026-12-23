@@ -24,7 +24,13 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The growth of an animal on the server (F2.1): one pass each {@link GrowthCurve#PASS_TICKS} ticks
  * that takes everything from the growth fraction of that tick. The fraction itself comes from the
- * animal's birth stamp and the growth clock; nothing counts per tick.
+ * animal's birth and the growth clock; nothing counts per tick.
+ *
+ * <p>The age of an animal is the {@linkplain GrowthClock#growingTime growing time} since its birth,
+ * so it counts exactly the time in which {@code growth.enabled} was on, also while the animal is
+ * not loaded. A client does not know that time: a pass gives it the birth stamp on the whole clock,
+ * or a frozen age while growth is off ({@link #syncAge}). A dead animal keeps the age of its death
+ * ({@link #stopAge}).
  *
  * <p>A pass gives the animal its age for vanilla, its stage, its stats and its size, and writes
  * only what changed. The size follows the wanted height in steps ({@link GrowthCurve#sizeMoved}),
@@ -34,14 +40,14 @@ import org.jetbrains.annotations.Nullable;
  * in steps when the room gets larger. {@link #commit} is the one place that changes the size.
  *
  * <p>An animal keeps its growth fraction when the growth days of its species change: it knows the
- * growth time that its age belongs to, and the next pass moves its birth stamp ({@link
+ * growth time that its age belongs to, and the next pass moves its birth ({@link
  * #followGrowthTime}). Only its pace from then on is new. In the same way it keeps its size ratio,
  * and so its body, when the base height of its species changes ({@link #followBaseHeight}).
  *
  * <p>The size, the stage and vanilla's age follow the real fraction. The stats rise in 1,000 steps
  * ({@link GrowthCurve#statFraction}), because each new value is a packet to every player in range.
  *
- * <p>Cost: most passes, of a growing animal too, cost one clock look-up, one division, one square
+ * <p>Cost: most passes, of a growing animal too, cost two clock look-ups, one division, one square
  * root and a few compares. A stat step costs one stat computation and two packets: the attributes
  * and the health. A held animal costs one collision test per pass and one search for a free place
  * per {@link #ROOM_SEARCH_TICKS} ticks. The passes of the animals are spread over the ticks by
@@ -60,8 +66,16 @@ public final class GrowthPass {
     private static final double SEARCH_MARGIN = 1.0E-6;
 
     // The saved keys of the growth, in the compound NublarSaveContainer.KEY.
+
+    /** {@link State#birth}. */
     private static final String BIRTH_STAMP_KEY = "birth_stamp";
+
+    /**
+     * Written only for a dead animal: its age at the death. Older saves also have it for a living
+     * animal that was saved with growth off.
+     */
     private static final String FROZEN_AGE_KEY = "frozen_age";
+
     private static final String GROWTH_TICKS_KEY = "growth_ticks";
     private static final String HEIGHT_IN_USE_KEY = "height_in_use";
     private static final String BASE_HEIGHT_KEY = "base_height";
@@ -103,12 +117,11 @@ public final class GrowthPass {
     /** The changes of one pass, in the order in which they depend on each other. */
     private static void applyChanges(Dinosaur animal) {
         State state = animal.growth();
-        long clock = GrowthClock.now(animal.level());
-        followGrowthSwitch(animal, clock);
+        resolveBirthStamp(animal);
         followGrowthTime(animal);
         // The first pass is the birth of an animal with no stamp: from here on a save keeps it.
         state.stampFromRule = false;
-        long ageTicks = ageTicks(animal, clock);
+        long ageTicks = syncAge(animal);
         double fraction = GrowthCurve.fractionOfAge(ageTicks, state.growthTicks);
 
         writeAge(animal, fraction, ticksToAdult(state.growthTicks, ageTicks));
@@ -186,57 +199,71 @@ public final class GrowthPass {
         return GrowthCurve.growthTicks(animal.getSpeciesData().growth().growthDays());
     }
 
-    /**
-     * Server: gives the animal the birth stamp, or the frozen age, of a growth fraction now, by the
-     * growth time of its species.
-     */
+    /** Server: gives the animal the age of a growth fraction, by the growth time of its species. */
     static void setAge(Dinosaur animal, double fraction) {
-        long clock = GrowthClock.now(animal.level());
-        long stamp =
+        State state = animal.growth();
+        state.birth =
                 GrowthCurve.birthStampFor(
-                        clock, fraction, animal.getSpeciesData().growth().growthDays());
-        SynchedEntityData values = animal.getEntityData();
-        values.set(Dinosaur.BIRTH_STAMP, stamp);
-        values.set(
-                Dinosaur.FROZEN_AGE,
-                NublarConfig.species().growthEnabled() ? Dinosaur.NO_FROZEN_AGE : clock - stamp);
-        animal.growth().growthTicks = speciesGrowthTicks(animal);
-        animal.growth().stampFromRule = false;
+                        GrowthClock.growingTime(animal.level()),
+                        fraction,
+                        animal.getSpeciesData().growth().growthDays());
+        state.growthTicks = speciesGrowthTicks(animal);
+        state.stampFromRule = false;
+        syncAge(animal);
     }
 
     /**
-     * Server: when the growth days of the species changed since the last pass, moves the birth
-     * stamp, or the frozen age, so that the animal keeps its growth fraction. An animal that was
-     * not loaded has grown at the old pace until now.
+     * Server: when the growth days of the species changed since the last pass, moves the birth so
+     * that the animal keeps its growth fraction. An animal that was not loaded has grown at the old
+     * pace until now.
      */
     static void followGrowthTime(Dinosaur animal) {
-        if (animal.growth().growthTicks != speciesGrowthTicks(animal)) {
-            // The fraction still comes from the old growth time here.
-            setAge(animal, animal.getGrowthFraction());
+        State state = animal.growth();
+        if (state.growthTicks != speciesGrowthTicks(animal)) {
+            // The age still belongs to the old growth time here.
+            setAge(animal, GrowthCurve.fractionOfAge(ageTicks(animal), state.growthTicks));
         }
     }
 
     /**
-     * With {@code growth.enabled} off the animal keeps its age in ticks. When the switch goes on
-     * again, the animal grows on from that age.
+     * Server: makes the animal older, as if that time had passed. With {@code growth.enabled} off
+     * time does not make an animal older, so nothing happens. The next pass syncs the new age.
      */
-    private static void followGrowthSwitch(Dinosaur animal, long clock) {
-        SynchedEntityData values = animal.getEntityData();
-        resolveBirthStamp(animal);
-        boolean isFrozen = values.get(Dinosaur.FROZEN_AGE) >= 0;
-        boolean isEnabled = NublarConfig.species().growthEnabled();
-        if (isEnabled && isFrozen) {
-            values.set(Dinosaur.BIRTH_STAMP, clock - values.get(Dinosaur.FROZEN_AGE));
-            values.set(Dinosaur.FROZEN_AGE, Dinosaur.NO_FROZEN_AGE);
-        } else if (!isEnabled && !isFrozen) {
-            values.set(Dinosaur.FROZEN_AGE, Math.max(0, clock - values.get(Dinosaur.BIRTH_STAMP)));
+    static void addAge(Dinosaur animal, long ticks) {
+        if (NublarConfig.species().growthEnabled()) {
+            animal.growth().birth -= ticks;
         }
     }
 
-    private static long ageTicks(Dinosaur animal, long clock) {
+    /**
+     * Server: gives the two synced values the age of now, and returns it in ticks. While growth is
+     * on, that is the birth stamp on the whole clock, which a client knows too; it stays the same
+     * until growth goes off. While growth is off, it is the frozen age. So a value changes, and is
+     * sent, only at a change of the switch or of the birth.
+     */
+    private static long syncAge(Dinosaur animal) {
         SynchedEntityData values = animal.getEntityData();
-        long frozen = values.get(Dinosaur.FROZEN_AGE);
-        return frozen >= 0 ? frozen : clock - values.get(Dinosaur.BIRTH_STAMP);
+        long ageTicks = ageTicks(animal);
+        boolean isGrowing = NublarConfig.species().growthEnabled();
+        if (isGrowing || !hasBirthStamp(animal)) {
+            values.set(Dinosaur.BIRTH_STAMP, GrowthClock.now(animal.level()) - ageTicks);
+        }
+        values.set(Dinosaur.FROZEN_AGE, isGrowing ? Dinosaur.NO_FROZEN_AGE : Math.max(0, ageTicks));
+        return ageTicks;
+    }
+
+    /**
+     * Server: freezes the age of an animal that died, for its carcass: a body does not grow. An
+     * animal that lives again grows on: its next growth pass takes the frozen age away.
+     */
+    static void stopAge(Dinosaur animal) {
+        if (hasBirthStamp(animal)) {
+            animal.getEntityData().set(Dinosaur.FROZEN_AGE, Math.max(0, ageTicks(animal)));
+        }
+    }
+
+    private static long ageTicks(Dinosaur animal) {
+        return GrowthClock.growingTime(animal.level()) - animal.growth().birth;
     }
 
     private static long ticksToAdult(long growthTicks, long ageTicks) {
@@ -324,6 +351,9 @@ public final class GrowthPass {
      * Whether the body can stand with the new height: at its place, or at the nearest free place
      * inside the margin by which it grows. In the second case the animal goes there. A passenger
      * has only its seat: the vehicle puts it back there in each tick, also into a wall.
+     *
+     * <p>Vanilla's search looks at blocks only, so the place that it finds has the same test as the
+     * animal's own: a boat or the world border there makes it no place.
      */
     private static boolean makeRoom(Dinosaur animal, State state, double newHeight) {
         if (!animal.sizeMayChange()) {
@@ -339,7 +369,9 @@ public final class GrowthPass {
             return false;
         }
         state.placeSearches++;
-        Optional<Vec3> place = findPlace(animal, ratioOf(animal, state.heightInUse), newRatio);
+        Optional<Vec3> place =
+                findPlace(animal, ratioOf(animal, state.heightInUse), newRatio)
+                        .filter(found -> BodyRoom.hasRoom(animal, newRatio, found));
         if (place.isEmpty()) {
             state.nextSearchTime = now + ROOM_SEARCH_TICKS;
             return false;
@@ -417,13 +449,12 @@ public final class GrowthPass {
      */
     static void save(Dinosaur animal) {
         State state = animal.growth();
-        SynchedEntityData values = animal.getEntityData();
         boolean isKnown = !state.stampFromRule && hasBirthStamp(animal);
-        long frozenAge = values.get(Dinosaur.FROZEN_AGE);
+        long frozenAge = animal.getEntityData().get(Dinosaur.FROZEN_AGE);
+        boolean hasDeathAge = isKnown && animal.isDeadOrDying() && frozenAge >= 0;
         NublarSaveContainer container = animal.saveContainer();
-        container.put(
-                BIRTH_STAMP_KEY, Codec.LONG, isKnown ? values.get(Dinosaur.BIRTH_STAMP) : null);
-        container.put(FROZEN_AGE_KEY, Codec.LONG, isKnown && frozenAge >= 0 ? frozenAge : null);
+        container.put(BIRTH_STAMP_KEY, Codec.LONG, isKnown ? state.birth : null);
+        container.put(FROZEN_AGE_KEY, Codec.LONG, hasDeathAge ? frozenAge : null);
         container.put(GROWTH_TICKS_KEY, Codec.LONG, isKnown ? state.growthTicks : null);
         boolean hasSize = isKnown && !Double.isNaN(state.heightInUse);
         container.put(HEIGHT_IN_USE_KEY, Codec.DOUBLE, hasSize ? state.heightInUse : null);
@@ -431,21 +462,39 @@ public final class GrowthPass {
         container.put(HELD_KEY, Codec.BOOL, hasSize && state.held ? true : null);
     }
 
-    /** Takes the growth out of the loaded container; the size waits for {@link #firstSize}. */
+    /**
+     * Takes the growth out of the loaded container; the size waits for {@link #firstSize}. Call it
+     * after the health is loaded: a dead animal keeps its age.
+     */
     static void load(Dinosaur animal) {
-        SynchedEntityData values = animal.getEntityData();
         NublarSaveContainer container = animal.saveContainer();
-        values.set(
-                Dinosaur.BIRTH_STAMP,
-                container.get(BIRTH_STAMP_KEY, Codec.LONG).orElse(Dinosaur.NO_BIRTH_STAMP));
-        values.set(
-                Dinosaur.FROZEN_AGE,
-                container.get(FROZEN_AGE_KEY, Codec.LONG).orElse(Dinosaur.NO_FROZEN_AGE));
-        animal.growth().growthTicks =
-                container.get(GROWTH_TICKS_KEY, Codec.LONG).orElse(NO_GROWTH_TICKS);
+        State state = animal.growth();
+        state.growthTicks = container.get(GROWTH_TICKS_KEY, Codec.LONG).orElse(NO_GROWTH_TICKS);
+        Optional<Long> birth = container.get(BIRTH_STAMP_KEY, Codec.LONG);
+        if (birth.isPresent()) {
+            loadAge(animal, birth.orElseThrow());
+        } else {
+            SynchedEntityData values = animal.getEntityData();
+            values.set(Dinosaur.BIRTH_STAMP, Dinosaur.NO_BIRTH_STAMP);
+            values.set(Dinosaur.FROZEN_AGE, Dinosaur.NO_FROZEN_AGE);
+        }
         dropSize(animal);
         // After dropSize, which clears it: a held animal goes on in small steps.
         animal.growth().held = container.get(HELD_KEY, Codec.BOOL).orElse(false);
+    }
+
+    /** A saved frozen age wins over the birth: it is the age now, however long ago the save was. */
+    private static void loadAge(Dinosaur animal, long birth) {
+        State state = animal.growth();
+        long frozenAge =
+                animal.saveContainer()
+                        .get(FROZEN_AGE_KEY, Codec.LONG)
+                        .orElse(Dinosaur.NO_FROZEN_AGE);
+        state.birth = frozenAge >= 0 ? GrowthClock.growingTime(animal.level()) - frozenAge : birth;
+        syncAge(animal);
+        if (animal.isDeadOrDying()) {
+            stopAge(animal);
+        }
     }
 
     /** Leaves the animal with no size, so that its next size does not wait for room. */
@@ -479,11 +528,18 @@ public final class GrowthPass {
     }
 
     /**
-     * What the growth of one animal keeps between two passes. The height in use, its base height,
-     * the growth time and whether the animal is held are saved.
+     * What the growth of one animal keeps between two passes. The birth, the height in use, its
+     * base height, the growth time and whether the animal is held are saved.
      */
     static final class State {
         private final Runnable changes;
+
+        /**
+         * The {@linkplain GrowthClock#growingTime growing time} at the birth: the one source of the
+         * age. It has a meaning only for an animal with a birth stamp ({@link #hasBirthStamp}).
+         */
+        private long birth;
+
         private double heightInUse = Double.NaN;
 
         /** The base height of the species that the height in use belongs to, in blocks. */

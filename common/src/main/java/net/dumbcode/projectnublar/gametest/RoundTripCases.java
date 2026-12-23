@@ -176,7 +176,8 @@ public final class RoundTripCases {
                 id("mate_uuid", Dinosaur.DINO_MATE),
                 id("family_uuid", Dinosaur.DINO_FAMILY_UUID),
                 birthStamp(),
-                synced(IN_CONTAINER + "frozen_age", Dinosaur.FROZEN_AGE, List.of(5000L), -1L),
+                ageAtDeath(),
+                note("death_game_time", Codec.LONG, List.of(5000L)),
                 growthTicks(),
                 heightInUse(),
                 baseHeight(),
@@ -229,15 +230,38 @@ public final class RoundTripCases {
         return genome;
     }
 
-    /** With no stamp an animal that vanilla calls a baby, as this one, is born at the load. */
+    /**
+     * The growing time at the birth. With no stamp an animal that vanilla calls a baby, as this
+     * one, is born at the load. The synced stamp is later by the ticks with growth off.
+     */
     private static Case<Long> birthStamp() {
         return new Case<>(
                 List.of(IN_CONTAINER + "birth_stamp"),
                 List.of(-123_456_789L, 0L, 4321L),
-                animal -> GrowthClock.now(animal.level()),
-                (animal, value) -> animal.getEntityData().set(Dinosaur.BIRTH_STAMP, value),
-                animal -> animal.getEntityData().get(Dinosaur.BIRTH_STAMP),
+                animal -> GrowthClock.growingTime(animal.level()),
+                (animal, value) ->
+                        reload(animal, saved -> container(saved).putLong("birth_stamp", value)),
+                animal ->
+                        animal.getEntityData().get(Dinosaur.BIRTH_STAMP)
+                                - GrowthClock.now(animal.level())
+                                + GrowthClock.growingTime(animal.level()),
                 EntityInit.VELOCIRAPTOR);
+    }
+
+    /**
+     * The age of a dead animal, in ticks. With no such key a load takes the age by the birth stamp:
+     * {@link #FRACTION} of 29 days. A living animal saves no such key.
+     */
+    private static Case<Long> ageAtDeath() {
+        return inContainer(
+                "frozen_age",
+                List.of(5000L),
+                Math.round(FRACTION * RAPTOR_GROWTH_TICKS),
+                (animal, value) -> {
+                    animal.setHealth(0);
+                    animal.getEntityData().set(Dinosaur.FROZEN_AGE, value);
+                },
+                animal -> animal.getEntityData().get(Dinosaur.FROZEN_AGE));
     }
 
     /**

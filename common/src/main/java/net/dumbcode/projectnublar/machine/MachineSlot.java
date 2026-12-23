@@ -92,4 +92,21 @@ public final class MachineSlot extends Slot {
     public boolean mayPlace(ItemStack stack) {
         return this.entry.canInsert(stack);
     }
+
+    /**
+     * Sets the stack as vanilla does after a player's click. An upgrade that goes in plays the
+     * machine's place sound, as one that goes in by a use on the machine
+     * ({@link MachineBlockEntity#playPlaceSound}). Vanilla also calls this with an empty stack
+     * when the player takes the last item out, and with an equal stack when a swap or a drag
+     * changes nothing. Both are silent.
+     */
+    @Override
+    public void setByPlayer(ItemStack stack, ItemStack previous) {
+        super.setByPlayer(stack, previous);
+        if (!stack.isEmpty() && !ItemStack.matches(stack, previous)
+                && this.container instanceof MachineBlockEntity machine
+                && MachineMenu.isUpgradeSlot(machine.definition(), getContainerSlot())) {
+            machine.playPlaceSound();
+        }
+    }
 }

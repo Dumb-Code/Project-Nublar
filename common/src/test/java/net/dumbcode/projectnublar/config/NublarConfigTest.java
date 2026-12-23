@@ -44,6 +44,8 @@ class NublarConfigTest {
 
     private static final double TOLERANCE = 1.0E-9;
     private static final Path REFERENCE_IN_REPOSITORY = Path.of("docs", "config-reference.md");
+    private static final Path EN_US_IN_REPOSITORY = Path.of("common", "src", "generated",
+            "resources", "assets", "projectnublar", "lang", "en_us.json");
     private static final String TABLE_HEADER = "| Key | Default | Type | Section 11 ref | Added by |";
     /** The start of a section heading; the table of a section is above the next one. */
     private static final String SECTION_HEADING = "## ";
@@ -689,6 +691,92 @@ class NublarConfigTest {
         });
     }
 
+    @Test
+    void theIncubatorKeysHaveTheirDefaultsAndRanges() {
+        assertServerInt("incubation.minutes", 30, 1, 240);
+        assertBulbScale("base", 1.0);
+        assertBulbScale("warm", 0.833_333_333_333);
+        assertBulbScale("warmer", 0.666_666_666_667);
+        assertBulbScale("hot", 0.5);
+        Map.of("none", 100, "small", 150, "large", 200).forEach((container, units) ->
+                assertServerInt("incubation.plant_matter." + container, units, 1, 10_000));
+        assertServerInt("incubation.plant_matter_per_minute", 2, 0, 1200);
+        assertServerInt("incubation.stall_death_minutes", 5, 1, 120);
+        assertServerInt("incubation.arm_turn_interval_ticks", 6000, 20, 72_000);
+        Map.of("base", 9, "warm", 11, "warmer", 13, "hot", 15).forEach((lamp, level) ->
+                assertServerInt("incubation.light_level." + lamp, level, 0, 15));
+        Map.of("base", 20, "warm", 25, "warmer", 33, "hot", 46).forEach((lamp, draw) ->
+                assertCommonInt("power.machine_draw.incubator." + lamp, draw, 0, 10_000));
+    }
+
+    private static void assertServerInt(String path, int expected, int min, int max) {
+        assertEquals(expected, valueSpec(NublarConfig.SERVER_SPEC, path).getDefault(), path);
+        assertRange(NublarConfig.SERVER_SPEC, path, min, max);
+    }
+
+    private static void assertBulbScale(String lamp, double expected) {
+        String path = "incubation.bulb_scale." + lamp;
+        var value = valueSpec(NublarConfig.SERVER_SPEC, path);
+        assertEquals(expected, (double) value.getDefault(), TOLERANCE, path);
+        ModConfigSpec.Range<Double> range = value.getRange();
+        assertEquals(0.05, range.getMin(), TOLERANCE, path);
+        assertEquals(4.0, range.getMax(), TOLERANCE, path);
+    }
+
+    /** A client asks for these values too, also before it has the server file. */
+    @Test
+    void theIncubatorGettersUseDefaultsBeforeTheServerFileLoads() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+        assertEquals(30, NublarConfig.incubationMinutes());
+        assertEquals(0.5, NublarConfig.incubationBulbScale(3), TOLERANCE);
+        assertEquals(100, NublarConfig.incubationPlantMatter(0));
+        assertEquals(2, NublarConfig.incubationPlantMatterPerMinute());
+        assertEquals(5, NublarConfig.incubationStallDeathMinutes());
+        assertEquals(6000, NublarConfig.incubationArmTurnIntervalTicks());
+        assertEquals(9, NublarConfig.incubationLightLevel(0));
+    }
+
+    @Test
+    void theIncubatorReadsEachTierAndUsesTheLastAboveIt() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        CommentedConfig server = defaults(NublarConfig.SERVER_SPEC);
+        List<String> lamps = List.of("base", "warm", "warmer", "hot");
+        for (int tier = 0; tier < lamps.size(); tier++) {
+            common.set("power.machine_draw.incubator." + lamps.get(tier), 60 + tier);
+            server.set("incubation.bulb_scale." + lamps.get(tier), 2.0 + tier / 4.0);
+            server.set("incubation.light_level." + lamps.get(tier), 3 + tier);
+        }
+        List<String> containers = List.of("none", "small", "large");
+        for (int tier = 0; tier < containers.size(); tier++) {
+            server.set("incubation.plant_matter." + containers.get(tier), 10 + tier);
+        }
+        server.set("incubation.minutes", 7);
+        server.set("incubation.plant_matter_per_minute", 8);
+        server.set("incubation.stall_death_minutes", 9);
+        server.set("incubation.arm_turn_interval_ticks", 200);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(server));
+        try {
+            withCommonFile(common, () -> {
+                for (int tier = 0; tier <= lamps.size(); tier++) {
+                    int read = Math.min(tier, 3);
+                    assertEquals(60 + read, NublarConfig.incubatorDrawFePerTick(tier));
+                    assertEquals(2.0 + read / 4.0, NublarConfig.incubationBulbScale(tier),
+                            TOLERANCE);
+                    assertEquals(3 + read, NublarConfig.incubationLightLevel(tier));
+                }
+            });
+            for (int tier = 0; tier <= containers.size(); tier++) {
+                assertEquals(10 + Math.min(tier, 2), NublarConfig.incubationPlantMatter(tier));
+            }
+            assertEquals(7, NublarConfig.incubationMinutes());
+            assertEquals(8, NublarConfig.incubationPlantMatterPerMinute());
+            assertEquals(9, NublarConfig.incubationStallDeathMinutes());
+            assertEquals(200, NublarConfig.incubationArmTurnIntervalTicks());
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+    }
+
     private static void assertCommonInt(String path, int expected, int min, int max) {
         assertEquals(expected, commonDefault(path), path);
         assertRange(NublarConfig.COMMON_SPEC, path, min, max);
@@ -823,6 +911,25 @@ class NublarConfigTest {
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
+    }
+
+    /** The config screen shows a raw key where the language file has no name for it. */
+    @Test
+    void everyKeyAndSectionHasANameForTheConfigScreen() throws IOException {
+        String names = Files.readString(RepositoryFiles.resolve(EN_US_IN_REPOSITORY),
+                StandardCharsets.UTF_8);
+        Set<String> unnamed = new TreeSet<>();
+        for (ModConfigSpec spec : List.of(NublarConfig.COMMON_SPEC, NublarConfig.SERVER_SPEC,
+                NublarConfig.CLIENT_SPEC)) {
+            for (String key : keysOf(spec)) {
+                for (String part : key.split("\\.")) {
+                    if (!names.contains("\"projectnublar.configuration." + part + "\":")) {
+                        unnamed.add(part);
+                    }
+                }
+            }
+        }
+        assertEquals(Set.of(), unnamed, "run :neoforge:runData");
     }
 
     @Test

@@ -73,16 +73,7 @@ final class TooltipFamilyTest {
         checkItems(TooltipFamily.SYRINGES, "syringe");
         checkItems(
                 TooltipFamily.EGGS, "cracked_artificial_egg", "unincubated_egg", "incubated_egg");
-        checkItems(
-                TooltipFamily.MACHINES,
-                "incubator",
-                "incubator_nest",
-                "incubator_lid",
-                "incubator_arm_base",
-                "incubator_arm",
-                "carnivore_feeder_one",
-                "leveling_sensor",
-                "dev_stick");
+        checkItems(TooltipFamily.MACHINES, "carnivore_feeder_one", "leveling_sensor", "dev_stick");
         checkUpgrades();
         checkItems(
                 TooltipFamily.POWER,
@@ -107,8 +98,6 @@ final class TooltipFamilyTest {
                 "gold_tank_upgrade",
                 "diamond_tank_upgrade",
                 "netherite_tank_upgrade",
-                "iron_plant_tank_ugprade",
-                "gold_plant_tank_upgrade",
                 "iron_computer_chip",
                 "gold_computer_chip",
                 "diamond_computer_chip",
@@ -134,6 +123,45 @@ final class TooltipFamilyTest {
     void anUnknownIdHasNoFamily() {
         assertTrue(TooltipFamily.ofItemId("unknown").isEmpty());
         assertTrue(TooltipFamily.ofItemId("unknown_filter").isEmpty());
+    }
+
+    @Test
+    void eachIncubatorUpgradeShowsItsOneWhiteLine() {
+        checkEffectLine("warm_bulb", "tooltip.projectnublar.warm_bulb");
+        checkEffectLine("warmer_bulb", "tooltip.projectnublar.warmer_bulb");
+        checkEffectLine("hot_bulb", "tooltip.projectnublar.hot_bulb");
+        checkEffectLine("small_container_upgrade", "tooltip.projectnublar.small_container_upgrade");
+        checkEffectLine("large_container_upgrade", "tooltip.projectnublar.large_container_upgrade");
+    }
+
+    private static void checkEffectLine(String path, String key) {
+        ItemStack stack = stick(TooltipFamily.UPGRADES);
+        stack.set(DataComponents.LORE, TooltipFamily.effectLineOfItemId(path).orElseThrow());
+        List<Component> lines =
+                stack.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL);
+        assertEquals(2, lines.size(), path);
+        Component line = lines.getLast();
+        assertEquals(Component.translatable(key).getContents(), line.getContents());
+        assertEquals(TextColor.fromLegacyFormat(ChatFormatting.WHITE), visibleColour(line));
+        assertFalse(line.getStyle().isItalic(), path);
+    }
+
+    @Test
+    void theOtherUpgradesHaveNoEffectLine() {
+        for (String path :
+                List.of(
+                        "iron_computer_chip",
+                        "gold_computer_chip",
+                        "diamond_computer_chip",
+                        "dev_computer_chip",
+                        "iron_tank_upgrade",
+                        "gold_tank_upgrade",
+                        "diamond_tank_upgrade",
+                        "netherite_tank_upgrade",
+                        "leveling_sensor",
+                        "dev_bulb")) {
+            assertTrue(TooltipFamily.effectLineOfItemId(path).isEmpty(), path);
+        }
     }
 
     @Test

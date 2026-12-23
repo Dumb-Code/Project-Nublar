@@ -25,6 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -121,7 +122,11 @@ import org.jetbrains.annotations.Nullable;
  * {@code halfpowerrunsathalfspeedandsyncsonedges} (5 + 220 ticks). The fault tests: 20 for
  * {@code faultbitshowsinthemenu}, which waits for the first rules check; 140 for
  * {@code powerlosspuffssmokeandgoesdark} (about 10 + 20 + 30 + 2 + 20 ticks) and 320 for
- * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks).
+ * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks). The hook tests, whose names
+ * begin with {@code atestmachine}: 60 for the run of 5 ticks (about 5 + 20 ticks); 80 for the task
+ * started at a progress (about 40 ticks), the unpaid ticks (about 5 + 42 ticks), the intermittent
+ * supply (about 41 ticks) and the look state (5 + 22 ticks); 120 for the edge check on each tick
+ * (5 + 82 ticks).
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
@@ -1666,6 +1671,215 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
+     * A task that starts at a progress does only the rest of its run. A run of 100 ticks that
+     * starts at 60 shows 60 at once and 61 after its first paid tick; 39 ticks later the stone is
+     * there, and the machine has taken 40 base draws.
+     */
+    public static void aTestMachineTaskStartedAtAProgressFinishesAfterTheRestOfItsRun(
+            GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int left = TestMachine.ENERGY_CAPACITY_FE - 40 * baseDraw(helper);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        machine.setRunTicks(100);
+        fillInput(machine, 1);
+        machine.startRunAt(60);
+        assertProgress(helper, machine, 60);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, 61))
+                .thenExecute(() -> helper.assertValueEqual(machine.clock(0).ticksAtEdge(), 61,
+                        "the synced clock of the run at its first paid tick"))
+                .thenWaitUntil(39, () -> assertStack(helper,
+                        machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
+                        "the output slot"))
+                .thenExecute(() -> assertEnergy(helper, machine, left, "when the run ended"))
+                .thenSucceed();
+    }
+
+    /**
+     * The machine hears its task advance once in each paid tick, also in the last one, right
+     * before the progress rises. A run of 5 ticks with a full buffer: each tick gives one call for
+     * task 0, and the calls see the progress 0, 1, 2, 3 and 4, the last one in the tick in which
+     * the stone appears. The edge check of each tick sees the call of that tick. With no input
+     * left, no call comes in the 20 ticks after.
+     */
+    public static void aTestMachineHearsEachTaskAdvanceOnceOnAPaidTickAlsoOnTheLastOne(
+            GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        machine.setRunTicks(5);
+        fillInput(machine, 1);
+
+        GameTestSequence sequence = helper.startSequence();
+        for (int progress = 1; progress <= 4; progress++) {
+            int done = progress;
+            sequence.thenWaitUntil(() -> assertProgress(helper, machine, done))
+                    .thenExecute(() -> assertAdvances(helper, machine, done,
+                            "at progress " + done));
+        }
+        sequence.thenWaitUntil(1, () -> assertStack(helper,
+                        machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
+                        "the output slot"))
+                .thenExecute(() -> assertAdvances(helper, machine, 5, "when the run ended"))
+                .thenExecuteAfter(20, () -> assertAdvances(helper, machine, 5, "after the run"))
+                .thenSucceed();
+    }
+
+    /**
+     * No call comes in an unpaid tick. A machine with 5 calls at progress 5 loses its whole
+     * buffer: 18 ticks later it is still active, within the power-stall grace, with 5 calls; 22
+     * ticks after the loss it has stopped with {@code NO_POWER}, and 20 ticks later there are
+     * still 5.
+     */
+    public static void aTestMachineHearsNoAdvanceInAnUnpaidTick(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        baseDraw(helper);
+        fillInput(machine, 1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, 5))
+                .thenExecute(() -> {
+                    assertAdvances(helper, machine, 5, "while the buffer pays");
+                    machine.getEnergyStorage().setEnergy(0);
+                })
+                .thenExecuteAfter(18, () -> {
+                    assertStillWorking(helper, machine, "within the grace");
+                    assertAdvances(helper, machine, 5, "within the grace");
+                })
+                .thenExecuteAfter(4, () -> {
+                    helper.assertTrue(!machine.isActive(), "the machine works after the grace");
+                    assertIssue(helper, machine, MachineIssue.NO_POWER, true);
+                    assertAdvances(helper, machine, 5, "after the grace");
+                })
+                .thenExecuteAfter(20, () -> assertAdvances(helper, machine, 5,
+                        "while the machine has no power"))
+                .thenSucceed();
+    }
+
+    /**
+     * A supply that comes and goes gives a call only in the ticks that it pays. Every third tick
+     * one base draw goes into the empty buffer, 10 times in all. 40 ticks after the start the
+     * machine has made 10 ticks of progress and heard 10 calls, although it was active all the
+     * time from its first paid tick.
+     */
+    public static void aTestMachineWithAnIntermittentSupplyHearsOnlyThePaidTicks(
+            GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int draw = baseDraw(helper);
+        fillInput(machine, 1);
+        int[] ticks = new int[1];
+        helper.onEachTick(() -> {
+            ticks[0]++;
+            if (ticks[0] <= 30 && ticks[0] % 3 == 0) {
+                machine.getEnergyStorage().fill(draw, false);
+            }
+        });
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertAdvances(helper, machine, 1, "at the first supply"))
+                .thenExecuteFor(20, () -> assertStillWorking(helper, machine,
+                        "between two supplies"))
+                .thenWaitUntil(() -> helper.assertTrue(ticks[0] > 40, "the supply still runs"))
+                .thenExecute(() -> {
+                    assertAdvances(helper, machine, 10, "after 10 supplies");
+                    assertProgress(helper, machine, 10);
+                    assertStillWorking(helper, machine, "10 ticks after the last supply");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A machine that asks for ticks gets one edge check on each tick, and one that does not gets
+     * none, with and without a static model. Two idle test machines, the second with no static
+     * model, ask: 40 ticks give each 40 edge checks. They ask no more: 40 ticks give none. In all
+     * that time they send no sync, and their look stays: the block model draws the first one, the
+     * renderer the second.
+     */
+    public static void aTestMachineThatNeedsATickGetsAnEdgeCheckOnEachTickAndElseNone(
+            GameTestHelper helper) {
+        BlockPos withModel = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos withoutModel = new BlockPos(9, FLOOR_Y, 3);
+        TestMachineBlockEntity still = assemble(helper, withModel);
+        TestMachineBlockEntity rendered = assemble(helper, withoutModel);
+        rendered.dropStaticModel();
+        EdgeCheckWatch stillWatch =
+                new EdgeCheckWatch(helper, still, "the machine with a static model");
+        EdgeCheckWatch renderedWatch =
+                new EdgeCheckWatch(helper, rendered, "the machine with no static model");
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    stillWatch.askForTicks(true);
+                    renderedWatch.askForTicks(true);
+                })
+                .thenExecuteAfter(1, () -> {
+                    stillWatch.start();
+                    renderedWatch.start();
+                })
+                .thenExecuteAfter(40, () -> {
+                    stillWatch.assertChecks(40, "while it asks for ticks");
+                    renderedWatch.assertChecks(40, "while it asks for ticks");
+                    assertAnimated(helper, withModel, false, "with a static model");
+                    assertAnimated(helper, withoutModel, true, "with no static model");
+                    stillWatch.askForTicks(false);
+                    renderedWatch.askForTicks(false);
+                })
+                .thenExecuteAfter(1, () -> {
+                    stillWatch.start();
+                    renderedWatch.start();
+                })
+                .thenExecuteAfter(40, () -> {
+                    stillWatch.assertChecks(0, "after it asked");
+                    renderedWatch.assertChecks(0, "after it asked");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A machine sets a value of its own on its block state, and only a change of it is a block
+     * change. The lamp of the test machine's own block is off and gives no light by default.
+     * Switched on in a machine with power, it is lit one tick later, with one sync. In 20 ticks
+     * with an edge check each, no sync goes out. The buffer empties: the lamp goes out in the tick
+     * in which the power flag falls, with the one sync of that flag.
+     */
+    public static void aTestMachineAdjustsItsLookStateOnlyOnAChange(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        int[] checks = new int[1];
+        int[] syncs = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    assertLamp(helper, master, false, "by default");
+                    syncs[0] = machine.syncsSent();
+                    machine.setLamp(true);
+                    machine.askForTicks(true);
+                })
+                .thenExecuteAfter(1, () -> {
+                    assertLamp(helper, master, true, "one tick after it was switched on");
+                    helper.assertValueEqual(machine.syncsSent() - syncs[0], 1,
+                            "syncs of the lamp that goes on");
+                    checks[0] = machine.edgeChecks();
+                })
+                .thenExecuteAfter(20, () -> {
+                    helper.assertValueEqual(machine.edgeChecks() - checks[0], 20,
+                            "edge checks in 20 steady ticks");
+                    helper.assertValueEqual(machine.syncsSent() - syncs[0], 1,
+                            "syncs after 20 steady ticks");
+                    machine.getEnergyStorage().setEnergy(0);
+                })
+                .thenExecuteAfter(1, () -> {
+                    helper.assertTrue(!machine.isPowered(), "the empty machine is powered");
+                    assertLamp(helper, master, false, "in the tick of the power loss");
+                    helper.assertValueEqual(machine.syncsSent() - syncs[0], 2,
+                            "syncs after the power loss");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Puts the player on the floor south of the cell {@code southOf}, so that its eyes are
      * {@code blocks} from the centre of the cell {@code target}, and checks that distance.
      */
@@ -1828,6 +2042,32 @@ public final class MachineFrameworkGameTests {
             int expected) {
         helper.assertValueEqual(machine.tasks().getFirst().progressTicks(), expected,
                 "progress ticks of the test machine's task");
+    }
+
+    /**
+     * Checks how many times the test machine heard its task advance in a run that began at 0,
+     * and that its last edge check saw all of them. The last call was for task 0 and saw the
+     * progress of the ticks before it: one less than the calls.
+     */
+    private static void assertAdvances(GameTestHelper helper, TestMachineBlockEntity machine,
+            int expected, String when) {
+        helper.assertValueEqual(machine.advances(), expected, "advances heard " + when);
+        helper.assertValueEqual(machine.advancesAtEdgeCheck(), expected,
+                "advances that the last edge check saw " + when);
+        helper.assertValueEqual(machine.lastAdvancedTask(), 0,
+                "the task index of the last advance " + when);
+        helper.assertValueEqual(machine.progressAtLastAdvance(), expected - 1,
+                "the progress that the last advance saw " + when);
+    }
+
+    /** Checks the lamp value of the test machine's block state and the light of that state. */
+    private static void assertLamp(GameTestHelper helper, BlockPos master, boolean lit,
+            String when) {
+        helper.assertValueEqual(
+                helper.getBlockState(master).getValue(TestMachineInit.LampBlock.LAMP), lit,
+                "the lamp of the test machine " + when);
+        helper.assertValueEqual(helper.getLevel().getLightEmission(helper.absolutePos(master)),
+                lit ? 12 : 0, "the light of the test machine " + when);
     }
 
     /** Checks the dark flag and the puffs that the test machine has sent. */
@@ -2182,6 +2422,47 @@ public final class MachineFrameworkGameTests {
         /** Returns the first problem seen, or null when there was none. */
         @Nullable String firstProblem() {
             return this.firstProblem;
+        }
+    }
+
+    /**
+     * Counts the edge checks of one test machine from {@link #start} on, and checks that the
+     * machine sent no sync since it was first told to ask for ticks.
+     */
+    private static final class EdgeCheckWatch {
+        private static final int NOT_ASKED = -1;
+
+        private final GameTestHelper helper;
+        private final TestMachineBlockEntity machine;
+        private final String name;
+        private int checksAtStart;
+        private int syncsBefore = NOT_ASKED;
+
+        EdgeCheckWatch(GameTestHelper helper, TestMachineBlockEntity machine, String name) {
+            this.helper = helper;
+            this.machine = machine;
+            this.name = name;
+        }
+
+        /** Tells the machine whether to ask for ticks. */
+        void askForTicks(boolean asks) {
+            if (this.syncsBefore == NOT_ASKED) {
+                this.syncsBefore = this.machine.syncsSent();
+            }
+            this.machine.askForTicks(asks);
+        }
+
+        /** Counts from now on. */
+        void start() {
+            this.checksAtStart = this.machine.edgeChecks();
+        }
+
+        /** Checks the edge checks since the start, and that no sync went out. */
+        void assertChecks(int expected, String when) {
+            this.helper.assertValueEqual(this.machine.edgeChecks() - this.checksAtStart, expected,
+                    "edge checks of " + this.name + " " + when);
+            this.helper.assertValueEqual(this.machine.syncsSent(), this.syncsBefore,
+                    "syncs sent by " + this.name + " " + when);
         }
     }
 

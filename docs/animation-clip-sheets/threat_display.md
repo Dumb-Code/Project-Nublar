@@ -1,8 +1,8 @@
 # threat_display: warning before an attack
 
 **Open rows:** Velociraptor: threat screech Placeholder (stand-in today: `roar`, the pack call clip). Dilophosaurus: intimidate with the frill open Needs conversion (REPO `intimidate.dca`). Tyrannosaurus: snarl (extra) Needs export (rex file `snarl`, 3 bones) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** a player or rival that the animal will attack; the answer follows when the clip ends (`docs/plan/feature-specs.md` F2.0, Conflict; F2.6). The Velociraptor leader screeches, then the pack attacks; the screech is its own clip and sound, apart from the pack call (F2.3, F2.0). The Dilophosaurus plays the intimidate with a hoot; if the player stays, it spits (F2.3, F2.6). The T. rex snarl is a short warning (00_inventory.md).
-**Length and loop:** one-shot; the warning lasts as long as the clip (F2.6). The stand-in Velociraptor `roar` is 2.75 s; Dilophosaurus `spit` is 1.92 s (`research_notes/Animation clip references/01_house_numbers.md`). Small biped 2.5 to 3 s (`parksims-pk-raptor-guardnest-02` 5.9 to 7.7 s, `films-jp3-raptor-threat-01`; inference: two clocks joined); blocky display 2 s (`minecraft-fa-velociraptor-display-01`). Mid biped 5 to 7 s: rise, pause, frill snap and hold (`films-anim-dilo-frill-01` 0 to 6.8 s). Big biped snarl 4 to 6 s (`craft-deadsound-rex-guardnest-01` 6.3 to 11.3 s, first-pass times).
+**Plays when:** a player or rival that the animal will attack; the answer follows when the clip ends (`docs/plan/feature-specs.md` "Dinosaur behaviour", Conflict; "The player: threat displays, detection, keeper memory"). The Velociraptor leader screeches, then the pack attacks; the screech is its own clip and sound, apart from the pack call ("Animations, sounds and visual effects per species", "Dinosaur behaviour"). The Dilophosaurus plays the intimidate with a hoot; if the player stays, it spits ("Animations, sounds and visual effects per species", "The player: threat displays, detection, keeper memory"). The T. rex snarl is a short warning (00_inventory.md).
+**Length and loop:** one-shot; the warning lasts as long as the clip ("The player: threat displays, detection, keeper memory"). The stand-in Velociraptor `roar` is 2.75 s; Dilophosaurus `spit` is 1.92 s (`research_notes/Animation clip references/01_house_numbers.md`). Small biped 2.5 to 3 s (`parksims-pk-raptor-guardnest-02` 5.9 to 7.7 s, `films-jp3-raptor-threat-01`; inference: two clocks joined); blocky display 2 s (`minecraft-fa-velociraptor-display-01`). Mid biped 5 to 7 s: rise, pause, frill snap and hold (`films-anim-dilo-frill-01` 0 to 6.8 s). Big biped snarl 4 to 6 s (`craft-deadsound-rex-guardnest-01` 6.3 to 11.3 s, first-pass times).
 
 ## Beats
 
@@ -23,7 +23,7 @@
 | 2 to 2.55 | head, chest | Head draws back and the chest straightens: the anticipation (`films-anim-dilo-frill-01` 2.0 s). | Tail lifts a little (inference). |
 | 2.55 to 3.0 | frill | Frill halves fan out to full span in 0.45 to 0.65 s (`films-anim-dilo-frill-01` 2.55 to 3.0 s; `films-jp1-dilo-frill-01` 0 to 0.65 s); the mouth gapes as the frill reaches full span (`films-anim-dilo-frill-01` 3.0 s; `science-perez-martinez-lizard-frill-01`). Hoot starts here. | frillLeft1 to 6 and frillRight1 to 6 peak 2 ticks apart from root to tip (rule 2): six bones span 0.5 s, inside the 0.45 to 0.65 s open (inference). |
 | 3.0 to 7 | head | Hold: wide gape inside the spread frill, held 0.5 s or more (`films-jp1-dilo-frill-01` 2.3 s); the head sways side to side and the frill follows (`films-anim-dilo-frill-01` 5.45 s); the muzzle turns and rises in front of the frill (same record, 6.8 s). A frilled lizard holds about 1.5 s before it surges (`science-field-lizard-threat-01`). | Body still; only frill and head perform (rule 17). |
-| end | | Hands over to `spit` or to the frill fold clip; the intimidate does not fold the frill itself (F2.6; inventory `frill` row). | |
+| end | | Hands over to `spit` or to the frill fold clip; the intimidate does not fold the frill itself ("The player: threat displays, detection, keeper memory"; inventory `frill` row). | |
 
 **Big biped (Tyrannosaurus snarl).** Both feet planted.
 
@@ -50,7 +50,7 @@
 
 ## Species notes
 
-- **Velociraptor:** quills1 to quills3 on head, quills4 to quills12 on neck5, neck4 and neck3, quills14 to quills17 on the arms (model file). The screech must read apart from the pack call (F2.3): head forward and low, gape near 45° against the call's 30° (`films-jp3-raptor-call-01`). Raised quills are inference. Short arms: spread them sideways, not forward (inference).
+- **Velociraptor:** quills1 to quills3 on head, quills4 to quills12 on neck5, neck4 and neck3, quills14 to quills17 on the arms (model file). The screech must read apart from the pack call ("Animations, sounds and visual effects per species"): head forward and low, gape near 45° against the call's 30° (`films-jp3-raptor-call-01`). Raised quills are inference. Short arms: spread them sideways, not forward (inference).
 - **Dilophosaurus:** frillLeft1 to 6 and frillRight1 to 6 hang from neck5; neck1 to neck5, head, jawLower1 to jawLower7 (model file; 01_house_numbers.md). The clip is a conversion of the REPO `intimidate.dca`: keep its keys and check them against these beats.
 - **Tyrannosaurus:** the snarl is an export of the artist's 3-bone clip; keep its keys.
 

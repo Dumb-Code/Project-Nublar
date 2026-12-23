@@ -56,6 +56,10 @@ public final class SpeciesValidation {
     /** Backlog M0.B00: sizes 0.01 to 15 blocks. */
     private static final double MIN_SIZE_BLOCKS = 0.01;
     private static final double MAX_SIZE_BLOCKS = 15;
+    /** A young animal is not larger than the adult: 8 for 0.08 is a typing error. */
+    private static final double MAX_YOUNG_SIZE_RATIO = 1;
+    private static final String YOUNG_SIZE_RATIO_RULE =
+            "above 0 and at most " + MAX_YOUNG_SIZE_RATIO + ", a share of the adult height";
     /** The species-wide range of the {@code speed} stat. */
     private static final double MIN_SPEED = 0.05;
     private static final double MAX_SPEED = 2.0;
@@ -193,7 +197,10 @@ public final class SpeciesValidation {
      * {@code field=<key> value=<value> rule=<rule>}, the key as {@code <block>.<key>}. The rules:
      * every number is finite (no NaN or infinity, at any level; such a number breaks only this
      * rule); each {@code _min} at most its {@code _max} (group size, clutch, height range, depth,
-     * intelligence rating); base height and height range 0.01 to 15 blocks; no negative stat;
+     * intelligence rating); base height and height range 0.01 to 15 blocks;
+     * {@code growth.growth_days} not negative (0 makes each animal an adult at once); both
+     * {@code growth.young_size_ratios} above 0 and at most 1, and the hatchling's at most the
+     * infant's; no negative stat;
      * {@code speed} 0.05 to 2.0; both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
@@ -399,6 +406,15 @@ public final class SpeciesValidation {
             breaks.minNotAboveMax("growth.height_range_min", min.orElseThrow(),
                     "growth.height_range_max", max.orElseThrow());
         }
+
+        breaks.notNegative("growth.growth_days", growth.growthDays());
+        SpeciesData.YoungSizeRatios young = growth.youngSizeRatios();
+        breaks.aboveZeroAtMost("growth.young_size_ratios.hatchling", young.hatchling(),
+                MAX_YOUNG_SIZE_RATIO, YOUNG_SIZE_RATIO_RULE);
+        breaks.aboveZeroAtMost("growth.young_size_ratios.infant", young.infant(),
+                MAX_YOUNG_SIZE_RATIO, YOUNG_SIZE_RATIO_RULE);
+        breaks.minNotAboveMax("growth.young_size_ratios.hatchling", young.hatchling(),
+                "growth.young_size_ratios.infant", young.infant());
     }
 
     private static void checkBehaviour(SpeciesData.Behaviour behaviour, Breaks breaks) {

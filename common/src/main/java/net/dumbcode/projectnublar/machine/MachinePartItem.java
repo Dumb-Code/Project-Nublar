@@ -25,8 +25,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * on any cell of its machine, once the parts that it needs are placed; else the use fails and
  * names the first missing part above the hotbar.
  * <p>
- * Part 0 plays the block's place sound; a later part plays none (G10). In creative mode the stack
- * keeps its count.
+ * Each part that goes on plays the block's place sound (D470). In creative mode the stack keeps its
+ * count.
  */
 public class MachinePartItem extends Item {
     /** The {@code PARTS} value of a machine that only its base part (part 0) placed. */
@@ -138,7 +138,7 @@ public class MachinePartItem extends Item {
     }
 
     /** Plays the block's place sound to every player, with vanilla {@code BlockItem}'s volume. */
-    private static void playPlaceSound(Level level, BlockPos pos, BlockState state) {
+    static void playPlaceSound(Level level, BlockPos pos, BlockState state) {
         SoundType sound = state.getSoundType();
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS,
                 (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
@@ -179,6 +179,9 @@ public class MachinePartItem extends Item {
         if (!level.isClientSide()) {
             level.setBlock(masterPos, masterState.setValue(MachineBlock.PARTS, withPart),
                     Block.UPDATE_ALL);
+            if (level.getBlockEntity(masterPos) instanceof MachineBlockEntity machineEntity) {
+                machineEntity.playPlaceSound();
+            }
             context.getItemInHand().consume(1, context.getPlayer());
             if (MachineAssembly.isComplete(withPart, master.definition().parts().size())) {
                 MachineBlock.clearPartFirst(context.getPlayer());

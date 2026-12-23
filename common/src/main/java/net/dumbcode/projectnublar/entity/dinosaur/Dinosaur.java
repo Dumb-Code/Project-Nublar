@@ -110,6 +110,7 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.SmartBrainOwner;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
@@ -203,6 +204,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final float NEWBORN_STEP_VOLUME = 0.1F;
     /** Vanilla's random part of a voice's pitch, up and down ({@code LivingEntity.getVoicePitch}). */
     private static final float VOICE_PITCH_SPREAD = 0.2F;
+    /**
+     * The box round the eyes in vanilla's test for a wall ({@code Entity.isInWall}): its width as a
+     * share of the body's, and its height in blocks.
+     */
+    private static final double IN_WALL_WIDTH_SHARE = 0.8;
+    private static final double IN_WALL_HEIGHT = 1.0E-6;
     /** The name of the base pass's colour layer. */
     private static final String BASE_LAYER = "base";
 
@@ -299,6 +306,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final String DAYS_WITHOUT_WATER_KEY = "days_without_water";
     /** Key of {@link #diedCooked} in the {@link #saveContainer}, written only for an animal that died in fire. */
     private static final String DIED_COOKED_KEY = "died_cooked";
+    /** Key of the {@link #deathGameTime} in the {@link #saveContainer}, written at the death. */
+    private static final String DEATH_GAME_TIME_KEY = "death_game_time";
     /**
      * Key of {@link #IS_SWIMMING_STATE} in the {@link #saveContainer}, written only for a swimmer.
      * A client gets the first data of a loaded animal before its first tick, so without it a
@@ -342,9 +351,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     // Growth (F2.1). Each is written when it changes and never counts per tick: both sides compute the growth
     // fraction from the growth clock (getGrowthFraction).
-    /** The {@link GrowthClock} value of the animal's birth, or {@link #NO_BIRTH_STAMP}. */
+    /**
+     * The {@link GrowthClock} value from which the animal's age counts while it grows, or {@link
+     * #NO_BIRTH_STAMP}. It is the birth, later by the time in which growth was off.
+     */
     public static final EntityDataAccessor<Long> BIRTH_STAMP = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.LONG);
-    /** The age in ticks that the animal keeps while {@code growth.enabled} is off; {@link #NO_FROZEN_AGE} for none. */
+    /**
+     * The age in ticks that the animal keeps while {@code growth.enabled} is off, and from its death
+     * on; {@link #NO_FROZEN_AGE} for an animal that grows.
+     */
     public static final EntityDataAccessor<Long> FROZEN_AGE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.LONG);
     /**
      * The size ratio in use: the height in use against the species' base height ({@link BodyMass#sizeRatio}). NaN
@@ -606,6 +621,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.diedCooked;
     }
 
+    /**
+     * Returns the game time at which this animal died, from which its carcass decays: also after a
+     * save in its fall. The time of now for an animal that has not died. The server's only.
+     */
+    long deathGameTime() {
+        return this.saveContainer
+                .get(DEATH_GAME_TIME_KEY, Codec.LONG)
+                .orElse(this.level().getGameTime());
+    }
+
     /** Vanilla's rule for loot that comes out cooked ({@code EntityLootSubProvider.shouldSmeltLoot}). */
     private boolean diesCooked(DamageSource source) {
         return this.isOnFire() || source.getDirectEntity() instanceof LivingEntity attacker
@@ -831,11 +856,74 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * modes. With {@link #SCALE_MODE} true this is {@link #correctedBaseBox()} times the part of the ratio that the
      * attribute cannot hold (1 above a sixteenth of the adult size). With it false the attribute is 1 and this is
      * vanilla's own box, the {@code sized()} value times {@link #getAgeScale()}, which is the ratio.
+     *
+     * <p>The eyes are at one height in both modes, that of {@link #correctedBaseBox()}: the
+     * waterline counts from the height of the species too. So with the mode off they can be above
+     * the box.
      */
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        return this.entityData.get(SCALE_MODE) ? this.correctedBaseBox().scale(this.restScale())
-                : super.getDefaultDimensions(pose);
+        if (this.entityData.get(SCALE_MODE)) {
+            return this.correctedBaseBox().scale(this.restScale());
+        }
+        return super.getDefaultDimensions(pose)
+                .withEyeHeight(this.correctedBaseBox().eyeHeight() * this.getAgeScale());
+    }
+
+    /**
+     * Vanilla looks for water at the eyes only inside this box. So it goes up to eyes that are above
+     * the hitbox ({@link #getDefaultDimensions}): else an animal with the size mode off would not
+     * drown. But it does so only when one fluid reaches from the hitbox up to the eyes: vanilla also
+     * takes from this box whether the animal is in water or lava, and a lake over the ceiling of a
+     * tunnel does not touch an animal in the tunnel.
+     */
+    @Override
+    public @Nullable AABB getFluidInteractionBox() {
+        AABB box = super.getFluidInteractionBox();
+        double eyeY = this.getEyeY();
+        // With the size mode on the eyes are in the hitbox, so this ends at the compare.
+        if (box == null || eyeY <= box.maxY || !this.isOneFluidBetween(box.maxY, eyeY)) {
+            return box;
+        }
+        return box.setMaxY(eyeY);
+    }
+
+    /**
+     * Whether one fluid fills each cell of the middle column from one height to a higher one. That
+     * is the column in which vanilla looks for the eyes. Out of a fluid it reads one cell.
+     */
+    private boolean isOneFluidBetween(double lowY, double highY) {
+        BlockPos.MutableBlockPos cell =
+                new BlockPos.MutableBlockPos(this.getBlockX(), Mth.floor(lowY), this.getBlockZ());
+        FluidState lowest = this.level().getFluidState(cell);
+        if (lowest.isEmpty()) {
+            return false;
+        }
+        int lastY = Mth.floor(highY);
+        for (int y = cell.getY() + 1; y <= lastY; y++) {
+            FluidState fluid = this.level().getFluidState(cell.setY(y));
+            if (!fluid.getType().isSame(lowest.getType())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * For eyes above the hitbox ({@link #getDefaultDimensions}) vanilla's test runs at the eye
+     * height of the box: the animal walks by its box, so it goes under a roof that its eyes are in,
+     * and that must not hurt it.
+     */
+    @Override
+    public boolean isInWall() {
+        if (this.noPhysics || this.isSleeping() || this.getEyeHeight() <= this.getBbHeight()) {
+            return super.isInWall();
+        }
+        double width = this.getBbWidth() * IN_WALL_WIDTH_SHARE;
+        float eyeHeight = super.getDefaultDimensions(this.getPose()).eyeHeight();
+        Vec3 eyes = this.position().add(0, eyeHeight, 0);
+        AABB eyeBox = AABB.ofSize(eyes, width, IN_WALL_HEIGHT, width);
+        return this.level().collidesWithSuffocatingBlock(this, eyeBox);
     }
 
     /**
@@ -1341,6 +1429,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * the send time. For a dead animal, which runs no pass, it stays off. Use it on a client only where that does no
      * harm. The size, the stage and the sign of vanilla's age are synced values of their own.
      *
+     * <p>A dead animal keeps the fraction of its death ({@link GrowthPass#stopAge}).
+     *
      * @return the fraction, held in 0 to 1
      */
     public double getGrowthFraction() {
@@ -1393,8 +1483,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Server: gives this animal the age of a growth fraction, then runs a growth pass. It moves the birth stamp, and
-     * with {@code growth.enabled} off the frozen age too.
+     * Server: gives this animal the age of a growth fraction, then runs a growth pass. It also does
+     * so with {@code growth.enabled} off.
      *
      * @param fraction the growth fraction, held in 0 to 1
      */
@@ -1413,7 +1503,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         GrowthPass.resolveBirthStamp(this);
         // The ticks count at the pace of now, also right after a reload.
         GrowthPass.followGrowthTime(this);
-        this.entityData.set(BIRTH_STAMP, this.entityData.get(BIRTH_STAMP) - ticks);
+        GrowthPass.addAge(this, ticks);
         GrowthPass.run(this);
     }
 
@@ -1474,6 +1564,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static Identifier serverEggModel(@Nullable EntityType<?> type) {
         SpeciesData species = type == null ? null : SpeciesRegistry.records().get(type);
         return species == null ? EggModels.NORMAL : EggModels.orDefault(species.look().eggModel());
+    }
+
+    /** Server: returns whether a data pack has a record of the species; null has none. */
+    public static boolean hasSpeciesRecord(@Nullable EntityType<?> type) {
+        return type != null && SpeciesRegistry.records().containsKey(type);
     }
 
     /**
@@ -2508,7 +2603,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 && !SwimEffort.swims(this)) {
             if(DinoNeedsUtils.getMaxStamina(this) > DinoNeedsUtils.getCurrentStamina(this)) {
                 float stamina = DinoNeedsUtils.getCurrentStamina(this);
-                float newStamina = stamina + REST_STAMINA_RECOVERY;
+                // Never above the maximum: a full bar is what ends the rest.
+                float newStamina = Math.min(
+                        DinoNeedsUtils.getMaxStamina(this), stamina + REST_STAMINA_RECOVERY);
                 DinoNeedsUtils.setCurrentStamina(this, newStamina);
             }
             restTicks = 0;
@@ -3014,6 +3111,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         GroupManager.leave(this);
         if (!this.dead) {
             this.diedCooked = this.diesCooked(source);
+            if (!this.level().isClientSide()) {
+                GrowthPass.stopAge(this);
+                this.saveContainer.put(DEATH_GAME_TIME_KEY, Codec.LONG, this.level().getGameTime());
+            }
         }
         super.die(source);
     }

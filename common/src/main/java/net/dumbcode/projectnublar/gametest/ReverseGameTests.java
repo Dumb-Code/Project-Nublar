@@ -157,8 +157,8 @@ public final class ReverseGameTests {
     }
 
     /**
-     * The reverse brings it out of the distance at which its walk to the food ended. That walk does
-     * not start again: it goes to a new place, or stands.
+     * It makes no room backward, as it does at a feeder and at water, and the time until its next
+     * reverse does not begin. Its walk to the food is over: it goes to a new place, or stands.
      */
     public static void anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt(GameTestHelper helper) {
         ReverseScene scene = new ReverseScene(helper);
@@ -166,8 +166,15 @@ public final class ReverseGameTests {
         showFood(scene, animal, 64);
         ReverseWatch watch = scene.watch(animal);
         helper.startSequence()
-                .thenWaitUntil(() -> assertBackedOnce(helper, watch))
-                .thenExecuteFor(AFTER_MEAL_TICKS, () -> watch.assertMealWalkIsOver(helper))
+                .thenWaitUntil(
+                        () -> helper.assertFalse(DinoNeedsUtils.isHungry(animal), "it did not eat"))
+                .thenIdle(1)
+                .thenExecuteFor(
+                        AFTER_MEAL_TICKS,
+                        () -> {
+                            assertNeverBacked(helper, watch);
+                            watch.assertMealWalkIsOver(helper);
+                        })
                 .thenExecute(scene::end)
                 .thenSucceed();
     }
@@ -223,7 +230,7 @@ public final class ReverseGameTests {
 
     /**
      * Each run of {@code Eat} takes one item. The animal leaves only when it has had enough, and it
-     * takes no stroll before that.
+     * takes no stroll before that. It never backs, also not after the last bite.
      */
     public static void anAnimalDoesNotBackBetweenTwoBitesOfAStack(GameTestHelper helper) {
         ReverseScene scene = new ReverseScene(helper);
@@ -238,7 +245,9 @@ public final class ReverseGameTests {
                                 && DinoNeedsUtils.isHungry(animal),
                         "it leaves before it has had enough"));
         helper.startSequence()
-                .thenWaitUntil(() -> assertBackedOnce(helper, watch))
+                .thenWaitUntil(
+                        () -> helper.assertFalse(DinoNeedsUtils.isHungry(animal), "it did not eat"))
+                .thenExecuteFor(AFTER_MEAL_TICKS, () -> assertNeverBacked(helper, watch))
                 .thenExecute(() -> {
                     helper.assertTrue(food.getItem().getCount() < 63, "it had one bite only");
                     scene.end();
@@ -676,6 +685,46 @@ public final class ReverseGameTests {
                             backed > 0.35 && backed <= 0.4 + TOLERANCE,
                             "it backed " + backed + " blocks");
                 });
+    }
+
+    /**
+     * The ground behind the raptor is one block lower, and a hatchling stands there. It is below
+     * the box of the raptor, but the raptor would go down onto it. Neither has a behaviour, so the
+     * test needs no {@link ReverseScene}, which sets the clock.
+     */
+    public static void aHatchlingAtTheFootOfAStepStopsTheReverse(GameTestHelper helper) {
+        int edgeX = 11;
+        BlockPos.betweenClosed(
+                        new BlockPos(edgeX - 4, FLOOR_Y, ROW - 1),
+                        new BlockPos(edgeX - 1, FLOOR_Y, ROW + 1))
+                .forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+        Dinosaur raptor =
+                LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), FACED.above(), 1);
+        double startX = edgeX - raptor.getBbWidth() / 2.0;
+        Vec3 start = helper.absoluteVec(new Vec3(startX, FLOOR_Y + 1, MIDDLE_Z));
+        raptor.snapTo(start.x, start.y, start.z, WEST, 0F);
+        raptor.setYBodyRot(WEST);
+        raptor.setYHeadRot(WEST);
+        BlockPos foot = new BlockPos(edgeX, FLOOR_Y, ROW);
+        Dinosaur hatchling = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), foot, 0);
+        helper.assertTrue(hatchling.getBbHeight() < 1, "the hatchling is higher than the step");
+        ReverseWatch watch = new ReverseWatch(raptor);
+        helper.onEachTick(watch::tick);
+        helper.onEachTick(() ->
+                helper.assertFalse(
+                        raptor.getBoundingBox().intersects(hatchling.getBoundingBox()),
+                        "the raptor stands on the hatchling"));
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> helper.assertTrue(starts(raptor), "the reverse does not start"))
+                .thenWaitUntil(() -> assertBackedOnce(helper, watch))
+                .thenExecute(() -> {
+                    double feet = LandPathGameTests.relative(helper, raptor).y;
+                    helper.assertTrue(
+                            Math.abs(feet - (FLOOR_Y + 1)) < TOLERANCE, "its feet are at " + feet);
+                })
+                .thenSucceed();
     }
 
     /**

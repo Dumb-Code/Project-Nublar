@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.datagen;
 
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
@@ -14,6 +15,7 @@ import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
@@ -57,6 +59,8 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -66,8 +70,7 @@ public class ModLangProvider extends LanguageProvider {
     protected static final Map<String, String> REPLACE_LIST = ImmutableMap.of(
             "tnt", "TNT",
             "ssd", "SSD",
-            "sus", "",
-            "incubator", "Incubator Base"
+            "sus", ""
     );
 
     /**
@@ -82,6 +85,19 @@ public class ModLangProvider extends LanguageProvider {
             "gallimimus", "Gallimimus Bullatus",
             "triceratops", "Triceratops Horridus",
             "velociraptor", "Velociraptor Mongoliensis");
+
+    /** The words of a config key that a player sees in another form. */
+    private static final Map<String, String> CONFIG_WORDS = Map.of(
+            "behaviour", "behavior",
+            "conduit", "cable",
+            "dna", "DNA",
+            "fe", "FE",
+            "mb", "mB",
+            "my", "(million years)",
+            "ssd", "SSD",
+            "x", "X",
+            "xp", "XP",
+            "y", "Y");
 
     public ModLangProvider(PackOutput gen) {
         super(gen, Constants.MODID, "en_us");
@@ -117,6 +133,7 @@ public class ModLangProvider extends LanguageProvider {
         add("tooltip.projectnublar.egg.time_left", "Time left: %s");
         add(ModAdvancements.RAISED_TITLE_KEY, "%s, raised to adult");
         add(ModAdvancements.RAISED_DESCRIPTION_KEY, "Raise a %s from an egg that you placed");
+        add("tooltip.projectnublar.egg.dna_prompt", "Press shift for DNA breakdown");
         add("quality." + Constants.MODID + ".fragmented", "Fragmented");
         add("quality." + Constants.MODID + ".poor", "Poor");
         add("quality." + Constants.MODID + ".common", "Common");
@@ -129,7 +146,7 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
-        add(NublarConfig.FULL_SPECIES_NAMES_TRANSLATION, "Full species names");
+        addConfigNames();
         add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");
         add("tooltip.projectnublar.unknown_species", "Unknown species");
@@ -173,6 +190,44 @@ public class ModLangProvider extends LanguageProvider {
         addItem(printer.assembledItem(), "Egg Printer (Assembled)");
         addItem(printer.maxUpgradedItem(), "Egg Printer (Max Upgraded)");
         add("task.projectnublar.egg_printer.print", "Print egg");
+        var incubator = BlockInit.INCUBATOR;
+        addItem(incubator.partItems().get(IncubatorMachine.BASE), "Incubator Base");
+        addItem(incubator.partItems().get(IncubatorMachine.NEST), "Incubator Nest");
+        addItem(incubator.partItems().get(IncubatorMachine.LID), "Incubator Lid");
+        addItem(incubator.partItems().get(IncubatorMachine.ARM_BASE), "Incubator Arm Base");
+        addItem(incubator.partItems().get(IncubatorMachine.ARM), "Incubator Arm");
+        addItem(incubator.assembledItem(), "Incubator (Assembled)");
+        addItem(incubator.maxUpgradedItem(), "Incubator (Max Upgraded)");
+        addItem(ItemInit.SMALL_CONTAINER_UPGRADE, "Small Container");
+        addItem(ItemInit.LARGE_CONTAINER_UPGRADE, "Large Container");
+        add("tooltip.projectnublar.warm_bulb",
+                "Incubator bulb: eggs are ready in 25 minutes. Light 11");
+        add("tooltip.projectnublar.warmer_bulb",
+                "Incubator bulb: eggs are ready in 20 minutes. Light 13");
+        add("tooltip.projectnublar.hot_bulb",
+                "Incubator bulb: eggs are ready in 15 minutes. Light 15");
+        add("tooltip.projectnublar.small_container_upgrade",
+                "Incubator container: holds 150 plant matter");
+        add("tooltip.projectnublar.large_container_upgrade",
+                "Incubator container: holds 200 plant matter");
+        for (int egg = 1; egg <= 9; egg++) {
+            add("task.projectnublar.incubator.egg_" + egg, "Egg " + egg);
+        }
+        add("gui.projectnublar.incubator.chip.empty", "Empty bed");
+        add("gui.projectnublar.incubator.chip.add_egg", "Add an egg");
+        add("gui.projectnublar.incubator.chip.incubating", "Incubating");
+        add("gui.projectnublar.incubator.chip.done", "Egg ready");
+        add("gui.projectnublar.incubator.chip.egg_died", "Egg died");
+        add("gui.projectnublar.incubator.chip.place_egg", "Place egg");
+        add("gui.projectnublar.incubator.chip.bed_full", "Bed full");
+        add("gui.projectnublar.incubator.message.plant_matter", "+%s plant matter");
+        add("gui.projectnublar.incubator.message.egg_ready", "Egg ready");
+        add("gui.projectnublar.incubator.tooltip.bulb.empty",
+                "Bulb: a bulb makes the eggs ready sooner");
+        add("gui.projectnublar.incubator.tooltip.bulb.installed", "Incubation time: %s min");
+        add("gui.projectnublar.incubator.tooltip.container.empty",
+                "Container: a container holds more plant matter");
+        add("gui.projectnublar.incubator.tooltip.container.installed", "Plant matter: up to %s");
         add("gui.projectnublar.egg_printer.chip.idle", "Idle");
         add("gui.projectnublar.egg_printer.chip.add_syringe", "Add syringe");
         add("gui.projectnublar.egg_printer.chip.add_bone_meal", "Add bone meal");
@@ -304,20 +359,11 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.LEVELING_SENSOR,
                 ItemInit.CRACKED_ARTIFICIAL_EGG,
                 ItemInit.UNINCUBATED_EGG,
-                ItemInit.SMALL_CONTAINER_UPGRADE,
-                ItemInit.LARGE_CONTAINER_UPGRADE,
                 ItemInit.WARM_BULB,
                 ItemInit.WARMER_BULB,
                 ItemInit.HOT_BULB,
-                ItemInit.GOLD_PLANT_TANK,
-                ItemInit.INCUBATOR_ARM_BASE,
-                ItemInit.INCUBATOR_ARM,
-                ItemInit.INCUBATOR_LID,
-                ItemInit.INCUBATOR_NEST,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
-        // Its registry id has a typo that saves keep, so its name does not come from the id.
-        addItem(ItemInit.IRON_PLANT_TANK, "Iron Plant Tank Upgrade");
         addMachineFramework();
         addDebugTools();
         addSequencer();
@@ -464,6 +510,11 @@ public class ModLangProvider extends LanguageProvider {
             addBlock(entry, "Egg Printer");
             return;
         }
+        if (entry.get() == BlockInit.INCUBATOR.block().get()
+                || entry.get() == BlockInit.INCUBATOR.partBlock().get()) {
+            addBlock(entry, "Incubator");
+            return;
+        }
         if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()
                 || entry.get() == BlockInit.PROCESSOR_MACHINE.partBlock().get()) {
             addBlock(entry, "Fossil Processor");
@@ -481,6 +532,34 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     /** Names dinosaur species, placed eggs and loose shells. */
+    /**
+     * Names every section and setting of the three config files for the config screen, from the
+     * last part of its key: {@code hatch_seconds} is "Hatch seconds". The screen looks a name up
+     * by that part alone, so equal parts share one name. The key's comment is its tooltip.
+     */
+    private void addConfigNames() {
+        Set<String> names = new TreeSet<>();
+        collectConfigNames(NublarConfig.COMMON_SPEC.getSpec(), names);
+        collectConfigNames(NublarConfig.SERVER_SPEC.getSpec(), names);
+        collectConfigNames(NublarConfig.CLIENT_SPEC.getSpec(), names);
+        names.forEach(name -> add(Constants.MODID + ".configuration." + name, configName(name)));
+    }
+
+    private static void collectConfigNames(UnmodifiableConfig section, Set<String> names) {
+        section.valueMap().forEach((name, entry) -> {
+            names.add(name);
+            if (entry instanceof UnmodifiableConfig subsection) {
+                collectConfigNames(subsection, names);
+            }
+        });
+    }
+
+    private static String configName(String name) {
+        return StringUtils.capitalize(Arrays.stream(name.split("_"))
+                .map(word -> CONFIG_WORDS.getOrDefault(word, word))
+                .collect(Collectors.joining(" ")));
+    }
+
     protected void entityLang(DeferredSupplier<EntityType<?>> entry) {
         if (entry.getId().equals(EntityInit.PLACED_EGG.getId())) {
             addEntityType(entry, "Egg");
@@ -687,6 +766,8 @@ public class ModLangProvider extends LanguageProvider {
         add(UpgradeKind.CHIP.translationKey(), "Chip");
         add(UpgradeKind.TANK.translationKey(), "Tank");
         add(UpgradeKind.LEVELING_SENSOR.translationKey(), "Leveling Sensor");
+        add(UpgradeKind.BULB.translationKey(), "Bulb");
+        add(UpgradeKind.CONTAINER.translationKey(), "Container");
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
         add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
         add(StatusDisplay.TASK_KEY, "%s %s %%");
@@ -745,6 +826,15 @@ public class ModLangProvider extends LanguageProvider {
         add("subtitles.projectnublar.block.egg_printer.lid_open", "Egg Printer lid opens");
         add("subtitles.projectnublar.block.egg_printer.lid_close", "Egg Printer lid closes");
         add("subtitles.projectnublar.block.egg_printer.power_down", "Egg Printer powers down");
+        add("subtitles.projectnublar.block.incubator.start", "Incubator starts");
+        add("subtitles.projectnublar.block.incubator.hum", "Incubator hums");
+        add("subtitles.projectnublar.block.incubator.egg_placed", "Egg placed");
+        add("subtitles.projectnublar.block.incubator.egg_done", "Egg is ready");
+        add("subtitles.projectnublar.block.incubator.egg_dies", "Egg dies");
+        add("subtitles.projectnublar.block.incubator.arm_move", "Incubator arm moves");
+        add("subtitles.projectnublar.block.incubator.lid_open", "Incubator lid opens");
+        add("subtitles.projectnublar.block.incubator.lid_close", "Incubator lid closes");
+        add("subtitles.projectnublar.block.incubator.power_down", "Incubator powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
         add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
         add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");

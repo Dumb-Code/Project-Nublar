@@ -79,7 +79,6 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
 
     @Override
     protected void start(E entity) {
-        NeedWalkNavigation.name(entity, this.target);
         BrainUtil.setMemory(
                 entity,
                 MemoryModuleType.WALK_TARGET,
@@ -87,6 +86,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
                         this.target,
                         this.speedMod.apply(entity, this.target),
                         this.closeEnough(entity)));
+        NeedWalkNavigation.name(entity, this.target);
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
     }
 

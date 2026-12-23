@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:astalledeggcomesnonearertoitsturn",
+  "max_ticks": 2400,
+  "structure": "projectnublar:herd_arena"
+}

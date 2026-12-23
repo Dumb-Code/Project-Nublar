@@ -17,6 +17,8 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.incubator.rule.ArmEvent;
+import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.ByteTag;
@@ -50,13 +52,22 @@ class SaveFixturesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"dna_item", "adult_animal", "incubated_egg_item", "placed_egg"})
+    @ValueSource(
+            strings = {
+                "dna_item",
+                "adult_animal",
+                "incubated_egg_item",
+                "placed_egg",
+                "incubator_mid_turn"
+            })
     void everyVersionOneSaveMatchesItsSidecar(String name)
             throws IOException, CommandSyntaxException {
         String path = "/saves/v1/" + name;
         CompoundTag saved = TagParser.parseCompoundFully(read(path + ".snbt"));
         JsonObject expected = JsonParser.parseString(read(path + ".json")).getAsJsonObject();
-        JsonObject actual = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, saved).getAsJsonObject();
+        // Through the text: a float has its short form there, as in the sidecar.
+        String text = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, saved).toString();
+        JsonObject actual = JsonParser.parseString(text).getAsJsonObject();
 
         switch (name) {
             case "dna_item" -> {
@@ -85,9 +96,47 @@ class SaveFixturesTest {
                 actual.addProperty("broken", saved.getBoolean("broken").orElseThrow());
                 checkEggItem(saved.getCompound("egg").orElseThrow(), actual.getAsJsonObject("egg"));
             }
+            case "incubator_mid_turn" -> {
+                checkVersion(saved);
+                assertNotNull(expected.remove("note"), "The sidecar says what the GameTest moves");
+                checkIncubatorFields(saved, actual);
+            }
             default -> throw new AssertionError("No fixture check for " + name);
         }
         assertEquals(expected, actual, path);
+    }
+
+    private static void checkIncubatorFields(CompoundTag saved, JsonObject actual) {
+        for (String key : List.of("working", "no_power", "powered")) {
+            actual.addProperty(key, saved.getBoolean(key).orElseThrow());
+        }
+        var items = saved.getListOrEmpty("Items");
+        for (int i = 0; i < items.size(); i++) {
+            CompoundTag stack = items.getCompoundOrEmpty(i);
+            if (stack.contains("components")) {
+                checkEggItem(stack, actual.getAsJsonArray("Items").get(i).getAsJsonObject());
+            }
+        }
+
+        CompoundTag added = saved.getCompound("projectnublar").orElseThrow();
+        for (String key :
+                List.of(
+                        "plant_matter",
+                        "run_ticks",
+                        "eggs",
+                        "arm",
+                        "dye_color",
+                        "glass_dye_color")) {
+            assertTrue(added.contains(key), key);
+        }
+        actual.getAsJsonObject("projectnublar")
+                .addProperty("lid_up", added.getBoolean("lid_up").orElseThrow());
+        roundTrip(added, "arm", ArmEvent.CODEC);
+        var eggs = added.getListOrEmpty("eggs");
+        assertEquals(3, eggs.size(), "eggs on the bed");
+        for (int i = 0; i < eggs.size(); i++) {
+            roundTrip(eggs.getCompoundOrEmpty(i), "spot", EggSpot.CODEC);
+        }
     }
 
     private static void checkAdultFields(

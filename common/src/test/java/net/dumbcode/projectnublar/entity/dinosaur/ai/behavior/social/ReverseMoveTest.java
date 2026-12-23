@@ -4,10 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
-/** The rules of the walk backward that need no world: what is behind, and the speed. */
+/** The rules of the walk backward that need no world: what is behind, the speed and the bodies. */
 class ReverseMoveTest {
     /** An animal that looks to higher z. */
     private static final Vec3 FACING = new Vec3(0, 0, 1);
@@ -71,5 +72,22 @@ class ReverseMoveTest {
         assertEquals(0.25, ReverseMove.speedToStopWithin(0.25, 100, 1), TOLERANCE);
         assertEquals(0, ReverseMove.speedToStopWithin(0, 100, 1), TOLERANCE);
         assertEquals(0, ReverseMove.speedToStopWithin(-0.5, 100, 1), TOLERANCE);
+    }
+
+    @Test
+    void twoBodiesAreAsDeepInEachOtherAsTheShortestLevelWayThatPartsThem() {
+        AABB body = new AABB(0, 1, 0, 1, 3, 1);
+        assertEquals(0.25, ReverseMove.overlap(body, new AABB(0.75, 1, 0, 2, 3, 1)), TOLERANCE);
+        assertEquals(0.5, ReverseMove.overlap(body, new AABB(0.25, 1, 0.5, 2, 3, 2)), TOLERANCE);
+        assertEquals(0, ReverseMove.overlap(body, new AABB(1.5, 1, 0, 2, 3, 1)), TOLERANCE);
+    }
+
+    /** The other one is half a block high, and stands one block lower. */
+    @Test
+    void aBodyBelowAnotherIsNotInItButIsInItsWayDown() {
+        AABB body = new AABB(0, 1, 0, 1, 3, 1);
+        AABB below = new AABB(0.75, 0, 0, 1.25, 0.5, 0.5);
+        assertEquals(0, ReverseMove.overlap(body, below), TOLERANCE);
+        assertEquals(0.25, ReverseMove.overlap(body.setMinY(0), below), TOLERANCE);
     }
 }

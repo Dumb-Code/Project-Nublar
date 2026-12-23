@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -37,6 +38,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
 import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.GenomeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.item.SyringeItem;
@@ -45,12 +47,10 @@ import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.platform.Services;
-import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -62,24 +62,18 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -487,19 +481,13 @@ public final class ApplyColourGameTests {
         sequencer.setDinoData(rexWith(Map.of(BASE, GREEN)));
         sequencer.setItem(
                 SequencerMachine.SLOT_SYNTHESIS_OUTPUT, stackHiding(ItemInit.SYRINGE.get(), BROWN));
-        IncubatorBlockEntity incubator =
-                placeMachine(
-                        helper, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
+        IncubatorBlockEntity incubator = IncubatorFixtures.place(helper, INCUBATOR);
         incubator.setItem(EGG_SLOT, stackHiding(ItemInit.UNINCUBATED_EGG.get(), BROWN));
-        // An installed part is the player's whole stack, so it can have the component too.
-        // No container: the two container upgrades are plain items, which the Incubator takes from
-        // nobody and cannot read.
-        incubator.setBulbStack(stackHiding(ItemInit.HOT_BULB.get(), BROWN));
-        incubator.setTankStack(stackHiding(ItemInit.IRON_PLANT_TANK.get(), BROWN));
-        incubator.setNestStack(stackHiding(ItemInit.INCUBATOR_NEST.get(), BROWN));
-        incubator.setLidStack(stackHiding(ItemInit.INCUBATOR_LID.get(), BROWN));
-        incubator.setBaseStack(stackHiding(ItemInit.INCUBATOR_ARM_BASE.get(), BROWN));
-        incubator.setArmStack(stackHiding(ItemInit.INCUBATOR_ARM.get(), BROWN));
+        // An upgrade is the player's whole stack, so it can have the component too.
+        incubator.setItem(IncubatorMachine.SLOT_BULB, stackHiding(ItemInit.HOT_BULB.get(), BROWN));
+        incubator.setItem(
+                IncubatorMachine.SLOT_CONTAINER,
+                stackHiding(ItemInit.LARGE_CONTAINER_UPGRADE.get(), BROWN));
         EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, PRINTER);
         printer.setItem(EggPrinterMachine.SLOT_SYRINGE, stackHiding(ItemInit.SYRINGE.get(), BROWN));
         printer.setItem(
@@ -606,12 +594,7 @@ public final class ApplyColourGameTests {
     private static ItemStack incubated(
             GameTestHelper helper, ItemStack egg, Map<VariantLayer, Integer> hidden) {
         assertHidden(helper, HiddenColours.of(egg), hidden, "on the printed egg");
-        IncubatorBlockEntity incubator =
-                placeMachine(
-                        helper, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
-        incubator.setItem(EGG_SLOT, egg);
-        helper.assertValueEqual(incubator.finishRunsNow(), 1, "the eggs that were incubated");
-        ItemStack done = incubator.removeItem(EGG_SLOT, 1);
+        ItemStack done = IncubatorFixtures.incubate(helper, INCUBATOR, egg);
         helper.assertTrue(done.is(ItemInit.INCUBATED_EGG.get()), "the Incubator made " + done);
         assertHidden(helper, HiddenColours.of(done), hidden, "on the incubated egg");
         return done;
@@ -770,22 +753,6 @@ public final class ApplyColourGameTests {
         insertDrive(sequencer, drive);
         sequencer.setDinoData(genome);
         return sequencer;
-    }
-
-    /** Places an Incubator with its item as a creative player does. */
-    private static <T extends BlockEntity> T placeMachine(
-            GameTestHelper helper, Block block, BlockPos core, Class<T> type) {
-        Player player = helper.makeMockPlayer(GameType.CREATIVE);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(block));
-        BlockPos floor = helper.absolutePos(core.below());
-        BlockHitResult top =
-                new BlockHitResult(
-                        Vec3.atCenterOf(floor).relative(Direction.UP, 0.5),
-                        Direction.UP,
-                        floor,
-                        false);
-        player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, top));
-        return helper.getBlockEntity(core, type);
     }
 
     private static void insertDrive(SequencerBlockEntity sequencer, DriveData drive) {

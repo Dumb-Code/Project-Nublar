@@ -41,8 +41,8 @@
  *   <li>Add a GameTest for the machine's update-tag round trip. Use
  *       {@code MachineFrameworkGameTests.assertUpdateTagRoundTrip}
  *       to read every rendered field from the original and a fresh block entity on both loaders.</li>
- *   <li>Remove the converted block from the old energy registrations in
- *       {@code NeoForgeMachineEnergy} and {@code TeamRebornEnergySwitch}. The framework
+ *   <li>Remove the converted block from the old energy registration in
+ *       {@code TeamRebornEnergySwitch}. The framework
  *       registers storage on the master and forwards access from its part cells.</li>
  * </ol>
  * <p>Any cell that touches a conduit or generator connects the master as an endpoint. The master
@@ -61,6 +61,24 @@
  * Override {@code beforeEdges()} to update pose data before render and sync checks.
  * Override {@code holdsPose()} to keep the renderer active and {@code poseMoves()} to request
  * another edge check during motion.
+ *
+ * <p>An egg can resume at its saved progress. {@code MachineTask.startAt(progressTicks)} clamps
+ * the progress to zero through one tick before completion and marks a restart. Override
+ * {@code taskAdvanced(taskIndex)} to count each paid advance, including the last tick. The hook
+ * runs immediately before the task advances. Override {@code needsTick(gameTime)} to request an
+ * edge check while the machine waits. That request alone neither changes the look nor sends a
+ * sync.
+ *
+ * <p>A machine can have values of its own on its block state, such as a light level. Extend
+ * {@link MachineBlock}, add the property and its default value, and give the constructor to
+ * {@code MachineRegistration.register} as a {@link MachineBlockFactory}. Override
+ * {@code adjustLook()} to set the value; the block changes only when the value does. The game
+ * reads a state's light once, when it makes the state, so a light level from a config must be the
+ * value of the property itself.
+ *
+ * <p>Incubator containers raise the plant matter limit. The bulb tier selects the Incubator's own
+ * draw key. {@link UpgradeKind#BULB} and {@link UpgradeKind#CONTAINER} leave the shared run cost
+ * unchanged.
  *
  * <p>The loaders install the lookup for linked-machine tabs through {@link MachineNetworks}.
  * The machine package uses the lookup and the contracts in {@code power.api}.

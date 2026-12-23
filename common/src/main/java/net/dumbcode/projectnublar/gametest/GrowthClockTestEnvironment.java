@@ -6,10 +6,10 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * The GameTest environment of a test that changes the day time or the skipped ticks of the {@link
- * GrowthClock} ({@code projectnublar:growth_clock}). Its setup keeps both values; its teardown puts
- * both back when the batch ends, whether the batch's test passed, failed, timed out or was stopped.
- * So a moved clock never reaches another batch.
+ * The GameTest environment of a test that changes the day time or the {@link GrowthClock} ({@code
+ * projectnublar:growth_clock}). Its setup keeps the day time, the skipped ticks and the ticks with
+ * growth off; its teardown puts them back when the batch ends, whether the batch's test passed,
+ * failed, timed out or was stopped. So a moved clock never reaches another batch.
  *
  * <p>{@code ModGameTestProvider} gives each such test an environment of this type under its own
  * key, so no other test runs beside it. Each environment needs its own instance, because a registry
@@ -25,15 +25,17 @@ public final class GrowthClockTestEnvironment
     /** Makes a growth clock environment definition; it has no settings. */
     public GrowthClockTestEnvironment() {}
 
-    /** Returns the day time and the skipped ticks at the start of the batch; it changes nothing. */
+    /** Returns the values at the start of the batch; it moves no clock. */
     @Override
     public Start setup(ServerLevel level) {
         return new Start(
-                level.getOverworldClockTime(), GrowthClock.get(level.getServer()).skippedTicks());
+                level.getOverworldClockTime(),
+                GrowthClock.get(level.getServer()).skippedTicks(),
+                GrowthClock.now(level) - GrowthClock.growingTime(level));
     }
 
     /**
-     * Puts the day time back, then the skipped ticks. In this order the clock keeps the day time of
+     * Puts the day time back, then the growth clock. In this order the clock keeps the day time of
      * the start as its last look, so the way back is no jump.
      */
     @Override
@@ -41,7 +43,7 @@ public final class GrowthClockTestEnvironment
         level.getServer()
                 .clockManager()
                 .setTotalTicks(GrowthClockGameTests.overworldClock(level), start.dayTime());
-        GrowthClock.get(level.getServer()).restoreForTest(start.skippedTicks());
+        GrowthClock.get(level.getServer()).restoreForTest(start.skippedTicks(), start.offTicks());
     }
 
     @Override
@@ -54,6 +56,7 @@ public final class GrowthClockTestEnvironment
      *
      * @param dayTime the total ticks of the overworld's clock
      * @param skippedTicks the skipped ticks of the growth clock
+     * @param offTicks the ticks of the growth clock with growth off
      */
-    public record Start(long dayTime, long skippedTicks) {}
+    public record Start(long dayTime, long skippedTicks, long offTicks) {}
 }
