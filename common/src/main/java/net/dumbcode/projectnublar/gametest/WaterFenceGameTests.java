@@ -32,8 +32,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>The water is 3 blocks deep, as in {@link WaterPathGameTests}. The posts stand on pillars that
  * end at the surface, so the lowest wire is in the first row over the water. An animal whose way
- * the test looks at has no behaviours. At the bank the animals have their own brain, which takes
- * them out of the water.
+ * the test looks at has no behaviours. Behind a closed fence at the bank the animals have their own
+ * brain, which looks for a way out of the water.
  */
 public final class WaterFenceGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -364,7 +364,10 @@ public final class WaterFenceGameTests {
                 .thenSucceed();
     }
 
-    /** The fence has a gap 2 blocks wide, and both animals find it with their own brain. */
+    /**
+     * The fence has a gap 2 blocks wide. Each animal walks to a place on the bank and has no
+     * behaviours, because a stroll of its own would take it away from the gap by chance.
+     */
     public static void bothSwimmersLeaveThroughAGapInTheFenceAtTheBank(GameTestHelper helper) {
         fillPondWithOneBank(helper);
         Block postBlock = BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get();
@@ -381,6 +384,7 @@ public final class WaterFenceGameTests {
                 new BlockPos(POND_LAST, FLOOR_Y, POND_LAST + 1));
         keepLowestWire(helper);
         List<Dinosaur> animals = spawnSwimmers(helper);
+        animals.forEach(Dinosaur::removeFreeWill);
         double[] crossings = {Double.NaN, Double.NaN};
         helper.onEachTick(() -> {
             for (int i = 0; i < crossings.length; i++) {
@@ -391,6 +395,14 @@ public final class WaterFenceGameTests {
             }
         });
         helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            for (int i = 0; i < crossings.length; i++) {
+                                BlockPos bank = new BlockPos(POND_LAST + 3, FLOOR_Y, gap + i);
+                                WaterPathGameTests.assertReaches(helper, animals.get(i), bank);
+                            }
+                        })
                 .thenWaitUntil(() -> {
                     for (double z : crossings) {
                         helper.assertFalse(Double.isNaN(z), "an animal is still in the pond");

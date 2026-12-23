@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -17,7 +18,8 @@ import java.util.Set;
  * ({@link HerdNeeds#sleepsNow}, Task 42). In its sleep window it sleeps on until the window ends; outside it, it
  * gets up at full stamina. A starving or dehydrated animal gets up at once, in its window too, to
  * eat or drink; a tired one ({@link DinoNeedsUtils#isTired}) first rests until it is no longer
- * tired.
+ * tired. An animal that is tired from a swim ({@link Dinosaur#isWaterTired}) counts as tired until it may swim again,
+ * also a starving one: its food can lie behind the water. An animal that swims does not rest (F2.1).
  *
  * @param <E> the dinosaur that rests
  */
@@ -30,9 +32,14 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
-        boolean tired = BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_TIRED.get());
+        // Nobody lies down in deep water. A rest that the water reaches ends in SwimEffort.
+        if (SwimEffort.swims(dinosaur)) {
+            return false;
+        }
+        boolean waterTired = dinosaur.isWaterTired();
+        boolean tired = waterTired || BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_TIRED.get());
         if (BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_DEHYDRATED.get()) || BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_STARVING.get())){
-            return tired && BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_EXHAUSTED.get());
+            return waterTired || tired && BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_EXHAUSTED.get());
         }
         return (tired || HerdNeeds.sleepsNow(dinosaur)) && !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
     }
@@ -43,8 +50,9 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
 
         // Hunger or thirst at zero gets the animal up, in its sleep window too (Task 42), so it goes to eat or drink.
         // Not while it is tired (F2.1): a starving hunter that ran its stamina empty would never get
-        // stamina back.
-        if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur) && !DinoNeedsUtils.isTired(dinosaur)) {
+        // stamina back. Nor while it may not swim: it would stand at the water and rest no more.
+        if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur) && !DinoNeedsUtils.isTired(dinosaur)
+                && !dinosaur.isWaterTired()) {
             BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
             BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get(), true);
             DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);

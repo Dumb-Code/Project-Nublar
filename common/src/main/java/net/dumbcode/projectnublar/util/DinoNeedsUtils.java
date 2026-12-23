@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
+import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
 import net.dumbcode.projectnublar.registry.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -402,16 +403,16 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * Applies one stamina tick: the bar drops by the species' {@code stamina_drain_per_second},
-     * scaled for a walk or a run ({@link RunGait#staminaDrain}), and stops at 0.
+     * Applies one stamina tick, which counts for one second: the bar drops by the species' {@code
+     * stamina_drain_per_second}, scaled for a walk or a run ({@link RunGait#staminaDrain}), and stops at 0. For a
+     * swimmer it drops by the drain of its swim ({@link SwimEffort#drainPerSecond}).
      *
      * @param dinosaur the animal
      */
     public static void tickStamina(Dinosaur dinosaur){
         float currentStamina = dinosaur.needs().getStamina();
-        // P13b (ruling Q3): a walk drains 0.75 of the species' drain, a run twice it (as before).
-        double drainPerSecond = dinosaur.getSpeciesData().carriedOver().staminaDrainPerSecond();
-        float staminaDecrease = (float) RunGait.staminaDrain(drainPerSecond, dinosaur.isRunning());
+        float staminaDecrease = (float) (SwimEffort.swims(dinosaur)
+                ? SwimEffort.drainPerSecond(dinosaur) : landDrainPerSecond(dinosaur));
         float newCurrentValue;
 
         newCurrentValue = currentStamina - staminaDecrease;
@@ -421,6 +422,12 @@ public class DinoNeedsUtils {
             dinosaur.needs().setStamina(newCurrentValue);
         }
 
+    }
+
+    /** P13b (ruling Q3): a walk drains 0.75 of the species' drain, a run twice it (as before). */
+    private static double landDrainPerSecond(Dinosaur dinosaur) {
+        double drainPerSecond = dinosaur.getSpeciesData().carriedOver().staminaDrainPerSecond();
+        return RunGait.staminaDrain(drainPerSecond, dinosaur.isRunning());
     }
 
     // TODO(BUG): empty stub - the social bar never drains (and its caller's tick increment was

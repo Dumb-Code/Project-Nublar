@@ -149,8 +149,8 @@ public final class SwimTravel {
 
     /**
      * Moves a swimming animal for one tick, with one move. To the sides it is vanilla's movement in
-     * water times the swim factor. Up and down it is one step of {@link WaterMotion#nextFloat} to
-     * the waterline.
+     * water at the pace of a walk ({@link #calmStroke}) times the swim factor. Up and down it is
+     * one step of {@link WaterMotion#nextFloat} to the waterline.
      *
      * <p>Vanilla steps up only from the ground. A swimmer that is at a ledge steps up as well, but
      * not onto one above the surface: out of the water it goes by the climb-out.
@@ -160,7 +160,8 @@ public final class SwimTravel {
     static void swim(Dinosaur animal, Vec3 input) {
         State state = animal.water();
         double factor = state.swimFactor;
-        Vec3 before = motionBefore(animal, state, input);
+        Vec3 stroke = calmStroke(animal, input);
+        Vec3 before = motionBefore(animal, state, stroke);
         double rise = nextRise(animal, state, before.y);
 
         // Vanilla adds the input to the motion, so both take the factor, and the rest gives it
@@ -172,7 +173,7 @@ public final class SwimTravel {
             animal.setOnGround(true);
         }
         state.stepLimit = stepLimit(state.column, animal.getY());
-        animal.travelInWaterWithNoGravity(new Vec3(input.x * factor, 0, input.z * factor));
+        animal.travelInWaterWithNoGravity(new Vec3(stroke.x * factor, 0, stroke.z * factor));
         state.stepLimit = Double.POSITIVE_INFINITY;
 
         Vec3 left = animal.getDeltaMovement();
@@ -185,6 +186,16 @@ public final class SwimTravel {
         state.lastMotion = new Vec3(left.x / factor, rise, left.z / factor);
         animal.setDeltaMovement(state.lastMotion);
         state.floating.lastVy = Math.abs(rise) < VANILLA_STILL ? 0 : rise;
+    }
+
+    /**
+     * The wanted motion, but not faster than a walk. On land a chase has a higher speed modifier;
+     * in the water only the swim factor makes an animal faster.
+     */
+    private static Vec3 calmStroke(Dinosaur animal, Vec3 input) {
+        double walk = speedOf(animal).getValue();
+        double wanted = input.horizontalDistance();
+        return wanted > walk ? input.scale(walk / wanted) : input;
     }
 
     /**
@@ -359,6 +370,10 @@ public final class SwimTravel {
         private double stepLimit = Double.POSITIVE_INFINITY;
 
         private double swimFactor = 1;
+
+        /** The highest factor since the last calm swim. */
+        private double topSwimFactor = 1;
+
         private boolean tired;
 
         Mode mode() {
@@ -379,6 +394,11 @@ public final class SwimTravel {
 
         void setSwimFactor(double factor) {
             swimFactor = factor;
+            topSwimFactor = factor > 1 ? Math.max(topSwimFactor, factor) : 1;
+        }
+
+        double topSwimFactor() {
+            return topSwimFactor;
         }
 
         boolean isTired() {

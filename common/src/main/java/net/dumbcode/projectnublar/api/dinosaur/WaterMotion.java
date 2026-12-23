@@ -1,10 +1,18 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.OptionalInt;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * The rules of an animal in water (F2.1): when it wades and when it swims, the height that it
- * floats at, how it settles there, how a swim sprint builds up and what a swim costs.
+ * floats at, how it settles there, how a swim sprint builds up, what a swim costs and where a tired
+ * swimmer looks for a bank.
  *
- * <p>Pure functions of their arguments. No method allocates, so tick and path code may call them.
+ * <p>Pure functions of their arguments. No method but {@link #bankRays} allocates, so tick and path
+ * code may call them.
  */
 public final class WaterMotion {
     /** The pull that sets how fast a floating body settles, in blocks per tick squared. */
@@ -26,6 +34,12 @@ public final class WaterMotion {
 
     /** What the rounding of several ramp steps may leave before the goal. */
     private static final double RAMP_ROUNDING = 1.0E-9;
+
+    /** The bearings of a bank search, a half quarter turn from one to the next. */
+    private static final int BANK_RAYS = 8;
+
+    /** From one look of a ray to the next, in blocks. */
+    private static final int BANK_STEP_BLOCKS = 2;
 
     private WaterMotion() {
         throw new AssertionError("No WaterMotion instances");
@@ -84,6 +98,34 @@ public final class WaterMotion {
 
         /** The vertical motion that the last swim step left, in blocks per tick. */
         public double lastVy;
+    }
+
+    /**
+     * The block columns round a swimmer, as a bank search reads them. Each column is given by how
+     * far it is from the animal on the two level axes, in blocks.
+     */
+    public interface BankColumns {
+        /** Returns whether the game runs the animals in this column now. Loads no chunk. */
+        boolean isTicking(int blocksX, int blocksZ);
+
+        /**
+         * Returns the block row in which the feet of the animal are when it stands or wades in this
+         * column; empty where it swims, where it does not fit and where there is no ground for it.
+         */
+        OptionalInt standRow(int blocksX, int blocksZ);
+    }
+
+    /**
+     * A place where a swimmer can stand.
+     *
+     * @param blocksX how far it is from the animal on the x axis, in blocks
+     * @param blocksZ how far it is from the animal on the z axis, in blocks
+     * @param row the block row of the feet there
+     */
+    public record Bank(int blocksX, int blocksZ, int row) {
+        private int distanceSqr() {
+            return this.blocksX * this.blocksX + this.blocksZ * this.blocksZ;
+        }
     }
 
     /**
@@ -254,5 +296,43 @@ public final class WaterMotion {
             double maxStamina, int runSeconds, double calmShare, boolean sprint) {
         double running = maxStamina / runSeconds;
         return sprint ? running : calmShare * running;
+    }
+
+    /**
+     * Looks for the banks round a swimmer: along 8 bearings, one column each 2 blocks. A ray ends
+     * at its first bank, or at a column that the game does not run. So it asks for at most 8 x
+     * ceil(radius / 2) columns.
+     *
+     * @param radiusBlocks how far a ray goes, in blocks
+     * @param columns the columns round the animal
+     * @return the first bank of each ray that has one, the nearest first
+     */
+    public static List<Bank> bankRays(int radiusBlocks, BankColumns columns) {
+        List<Bank> banks = new ArrayList<>(BANK_RAYS);
+        for (int ray = 0; ray < BANK_RAYS; ray++) {
+            Bank bank = firstBank(2 * Math.PI * ray / BANK_RAYS, radiusBlocks, columns);
+            if (bank != null) {
+                banks.add(bank);
+            }
+        }
+        banks.sort(Comparator.comparingInt(Bank::distanceSqr));
+        return banks;
+    }
+
+    private static @Nullable Bank firstBank(double bearing, int radiusBlocks, BankColumns columns) {
+        int looks = Math.ceilDiv(radiusBlocks, BANK_STEP_BLOCKS);
+        for (int look = 1; look <= looks; look++) {
+            int blocks = Math.min(look * BANK_STEP_BLOCKS, radiusBlocks);
+            int x = (int) Math.round(blocks * Math.cos(bearing));
+            int z = (int) Math.round(blocks * Math.sin(bearing));
+            if (!columns.isTicking(x, z)) {
+                return null;
+            }
+            OptionalInt row = columns.standRow(x, z);
+            if (row.isPresent()) {
+                return new Bank(x, z, row.getAsInt());
+            }
+        }
+        return null;
     }
 }

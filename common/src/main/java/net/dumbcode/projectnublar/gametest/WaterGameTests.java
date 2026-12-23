@@ -105,6 +105,21 @@ public final class WaterGameTests {
     private static final int SETTLE_TICKS = 40;
 
     private static final int WATCH_TICKS = 100;
+
+    /**
+     * A Gallimimus swims 0.0252 blocks per tick, a tenth of its movement attribute. The 6 blocks of
+     * the ragged bank that are too deep for it take 238 ticks, and it wades for some 12.
+     */
+    private static final int RAGGED_BANK_TICKS = 250;
+
+    /**
+     * The way of a Tyrannosaurus under lily pads. From 2.92 to 3.92 blocks it touches seven rows of
+     * pads. At 0.02235 blocks per tick it takes 153 ticks, and the start 5 more.
+     */
+    private static final double PAD_BLOCKS = 3.42;
+
+    private static final int PAD_TICKS = 158;
+
     private static final int MORE_TICKS = 5;
 
     private static final double BOAT_GAP = 0.3;
@@ -315,7 +330,7 @@ public final class WaterGameTests {
 
     /**
      * The depth is 1.70 and 1.89 by turns, then 1.51 for 3 blocks, then 0.51. It starts to swim
-     * above 1.815 and wades again below 1.452. It runs: at its walk the way takes 240 ticks.
+     * above 1.815 and wades again below 1.452. It wants to run, but swims at the pace of its walk.
      */
     public static void aGallimimusOnARaggedBankChangesModeExactlyTwice(GameTestHelper helper) {
         Pond bank = Pond.pit(helper, 2, 16, 10, 14, 2);
@@ -335,7 +350,7 @@ public final class WaterGameTests {
         helper.startSequence()
                 .thenExecuteAfter(1, () -> modes.add(gallimimus.waterMode()))
                 .thenExecuteFor(
-                        200,
+                        RAGGED_BANK_TICKS,
                         () -> {
                             if (LandPathGameTests.relative(helper, gallimimus).x < 13) {
                                 goAhead(gallimimus, GALLIMIMUS_RUN);
@@ -980,7 +995,8 @@ public final class WaterGameTests {
 
     /**
      * It breaks the pads that its box touches, 1.56 wide, with 0.3 blocks to each side: three rows
-     * of seven pads on its way. Each pad gives one item.
+     * of seven pads on its way. Each pad gives one item. The pads do not slow it, and it wants to
+     * run, but only a hunter swims faster than at the pace of its walk.
      */
     public static void aTyrannosaurusSwimsAtItsLineUnderLilyPads(GameTestHelper helper) {
         Pond tank = Pond.tank(helper, 3, 20, 8, 16, 5);
@@ -991,7 +1007,7 @@ public final class WaterGameTests {
         helper.startSequence()
                 .thenIdle(1)
                 .thenExecuteFor(
-                        WATCH_TICKS,
+                        PAD_TICKS,
                         () -> {
                             goAhead(swimmer, TYRANNOSAURUS_RUN);
                             assertMode(helper, swimmer, Mode.SWIM);
@@ -999,7 +1015,7 @@ public final class WaterGameTests {
                         })
                 .thenExecute(() -> {
                     double way = swimmer.getX() - startX;
-                    helper.assertTrue(way > 3, "it swam only " + way + " blocks");
+                    assertNear(helper, way, PAD_BLOCKS, 0.1, "its way");
                     for (int x = 5; x <= 10; x++) {
                         for (int z = 11; z <= 13; z++) {
                             helper.assertFalse(
@@ -1084,7 +1100,8 @@ public final class WaterGameTests {
 
     /**
      * 12 blocks of deep water from wall to wall: with a way round on land it would walk. It needs
-     * 5.6 blocks to its bite reach, at 0.038 per tick.
+     * 5.6 blocks to its bite reach: 167 ticks at the 0.0335 per tick of a sprint, and the time to
+     * get to that pace. At its calm pace it would take 250.
      */
     public static void anAdultTyrannosaurusSwimsToAPlayerInAStillBoat(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
@@ -1104,7 +1121,7 @@ public final class WaterGameTests {
                         MORE_TICKS,
                         () -> {
                             assertMode(helper, hunter, Mode.SWIM);
-                            BrainUtil.setTargetOfEntity(hunter, player);
+                            TestSwimmer.hunt(hunter, player);
                             start[0] = helper.getTick();
                         })
                 .thenWaitUntil(() -> {
