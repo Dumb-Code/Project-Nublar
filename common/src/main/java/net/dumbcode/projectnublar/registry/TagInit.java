@@ -18,4 +18,6 @@ public class TagInit {
     public static TagKey<EntityType<?>> AQUATIC_FOOD_SOURCE = TagKey.create(BuiltInRegistries.ENTITY_TYPE.key(), Constants.modLoc("aquatic_food_source"));
     /** The blocks that sandstone fossil veins replace. */
     public static TagKey<Block> SANDSTONE_ORE_REPLACEABLES = TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("sandstone_ore_replaceables"));
+    /** Thin things that lie on water, for pack authors: a dinosaur in water breaks them. */
+    public static TagKey<Block> THIN_WATER_COVER = TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("thin_water_cover"));
 }

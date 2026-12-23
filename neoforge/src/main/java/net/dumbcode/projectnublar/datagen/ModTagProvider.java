@@ -74,7 +74,10 @@ public class ModTagProvider {
         }
     }
 
-    /** The block tags: sandstone ore replaceables, and every fossil block mineable with a pickaxe. */
+    /**
+     * The block tags: sandstone ore replaceables, thin water covers, and every fossil block
+     * mineable with a pickaxe.
+     */
     public static class BlockTag extends TagsProvider<Block>{
 
         public BlockTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
@@ -84,6 +87,7 @@ public class ModTagProvider {
         @Override
         protected void addTags(HolderLookup.Provider pProvider) {
             populateTag(TagInit.SANDSTONE_ORE_REPLACEABLES, () -> Blocks.SANDSTONE);
+            populateTag(TagInit.THIN_WATER_COVER, () -> Blocks.LILY_PAD);
             for (Block ore : FossilBlocks.amberOres()) {
                 tag(BlockTags.MINEABLE_WITH_PICKAXE)
                         .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
