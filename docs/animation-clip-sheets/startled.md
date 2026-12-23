@@ -1,7 +1,7 @@
 # startled: stand-or-flee reaction
 
 **Open rows:** Tyrannosaurus, Dilophosaurus, Triceratops, Brachiosaurus: Missing. Gallimimus: Placeholder (stand-in: its `startled` is a copy of the Velociraptor `startled` clip) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** a sudden threat or sound: herd alarm before the stand-or-flee choice (F2.3 "Why each clip is needed": startled, sentry); also an idle act on every species (the T. rex card extras). For Gallimimus it is the reaction before running (Art list).
+**Plays when:** a sudden threat or sound: herd alarm before the stand-or-flee choice ("Animations, sounds and visual effects per species" "Why each clip is needed": startled, sentry); also an idle act on every species (the T. rex card extras). For Gallimimus it is the reaction before running (Art list).
 **Length and loop:** one-shot (inference). References: light-biped recoil 0.9 s (`minecraft-pr-gallimimus-startle-01`); juvenile theropod from tail flick to push-off 2.25 s (`documentaries-pp-juvrex-sniffground-01` 4.95 to 7.2 s); ornithomimid head turns to the body pivot 5.4 s (`documentaries-pp-ornitho-sentry-01`); rhino wheel to first step 1.85 s (`gapfill-krugerclicks-rhino-startled-01` 0.2 to 2.05 s); elephant stop and freeze 6.3 s (`gapfill-elephantvoices-listening-freeze-01`). House, numbers only: Velociraptor `startled` 3.71 s, looping, 17 bones, body 11.3°, neck 23.0°, head 16.1°, tail 7.3° (`research_notes/Animation clip references/01_house_numbers.md`).
 
 ## Beats

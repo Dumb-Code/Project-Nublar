@@ -1,7 +1,7 @@
 # drink: head at the water
 
 **Open rows:** Velociraptor: drink Needs export (JP3 file `drink`, `drink2`, bones match). Triceratops: drink 2 Needs export (REPO `drink2`). Gallimimus: `drink` To check in game (agent-made 5 s loop: the body tips forward, the neck arches to the water, two sips with a swallow lift) (`research_notes/Animation clip references/00_inventory.md`).
-**Plays when:** thirst falls below the 75 % seek line, until full (`docs/plan/feature-specs.md` F2.0, Feeding); head at the water (F2.3). A very thirsty animal that stands in water drinks there (F2.0, D384). Water runs from the mouth along the jaw seam for about 2.5 s after a drink, and a small splash marks the snout meeting the water (F2.3 effects, D503).
+**Plays when:** thirst falls below the 75 % seek line, until full (`docs/plan/feature-specs.md` "Dinosaur behaviour", Feeding); head at the water ("Animations, sounds and visual effects per species"). A very thirsty animal that stands in water drinks there ("Dinosaur behaviour", D384). Water runs from the mouth along the jaw seam for about 2.5 s after a drink, and a small splash marks the snout meeting the water ("Animations, sounds and visual effects per species" effects, D503).
 **Length and loop:** loop of sips. Mod drinks: Velociraptor `drink` 3.625 s and `drink2` 9.54 s, Triceratops `drink` 7.08 s, Gallimimus `drink` 5 s, T. rex 9.125 s, Brachiosaurus 20.72 s (`research_notes/Animation clip references/01_house_numbers.md`). Per sip: small biped 1.5 to 2 s (`parksims-jwe3-raptor-drink-01`, first-pass time); mid biped about 1.5 to 2.1 s (`science-degen-ostrich-peck-01` 1.56 s per sip; `minecraft-fa-gallimimus-drink-01` 2.1 s); heavy quadruped about 3 s (`minecraft-fa-triceratops-drink-01`).
 
 ## Beats

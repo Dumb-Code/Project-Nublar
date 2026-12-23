@@ -180,6 +180,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     protected static final int INSIDE_ORDER = SCREEN_ORDER + 5;
     /** Glass draws over the inside of the machine. */
     protected static final int GLASS_ORDER = INSIDE_ORDER + 1;
+    /** The glints draw over the dyed glass. */
+    protected static final int GLINT_ORDER = GLASS_ORDER + 1;
     /** No bone to hide. */
     private static final String[] NO_BONES = new String[0];
     /**
@@ -435,6 +437,34 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
+     * Returns the file of the machine's own glass, or null, the default, for a machine whose
+     * undyed glass draws nothing here. The file holds only the see-through pixels of the model's
+     * texture; clear them in the texture itself, whose cutout pass draws them solid. It draws in
+     * its own colours and opacity, in the glass pass, while the glass has no dye
+     * ({@link #glassColour} is {@link #NO_TINT} or there is no {@link #glassMask}).
+     */
+    protected @Nullable Identifier seeThroughTexture() {
+        return null;
+    }
+
+    /**
+     * Returns the file of the glints on dyed glass, or null, the default, for none. It draws over
+     * the glass mask in {@link #glintColour}, and never on undyed glass, whose own file
+     * ({@link #seeThroughTexture}) has them.
+     */
+    protected @Nullable Identifier glintTexture() {
+        return null;
+    }
+
+    /**
+     * Returns the colour of the glints in ARGB. Its alpha sets the opacity. {@link #NO_TINT}, the
+     * default, skips them. The renderer asks only for dyed glass with a {@link #glintTexture}.
+     */
+    protected int glintColour(T machine) {
+        return NO_TINT;
+    }
+
+    /**
      * Returns a constant, immutable list of light overlays for this body dye. The list is empty
      * by default. Use the dark files only when {@code darkTexture} is true.
      */
@@ -452,6 +482,23 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     static boolean drawsGlass(@Nullable Identifier mask, int colour) {
         return mask != null && colour != NO_TINT;
+    }
+
+    /** Selects the file of the glass pass: the mask of dyed glass, else the machine's own glass. */
+    static @Nullable Identifier glassPass(@Nullable Identifier mask, int glassColour,
+            @Nullable Identifier seeThrough) {
+        return drawsGlass(mask, glassColour) ? mask : seeThrough;
+    }
+
+    /** Selects the glints of dyed glass; undyed glass has them in its own file. */
+    static @Nullable Identifier glintPass(@Nullable Identifier mask, int glassColour,
+            @Nullable Identifier glints) {
+        return drawsGlass(mask, glassColour) ? glints : null;
+    }
+
+    /** Returns the dye of dyed glass; the machine's own glass keeps the colours of its file. */
+    static int glassPassColour(@Nullable Identifier mask, int glassColour) {
+        return drawsGlass(mask, glassColour) ? glassColour : WHITE;
     }
 
     /** Below full light the dark overlay lies under the fading glow, so a shaded light fades too. */
@@ -556,9 +603,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * {@link #HANDOVER_TICKS} ticks from now.
      *
      * @implSpec Calls {@link #createScreenState} once per view. Each frame requests
-     * {@link #glowMask}, {@link #lightsOffTexture}, {@link #shadeOverlays} and {@link #glassMask}.
-     * It requests {@link #glowBrightness} for a glow, {@link #tintColour} for a tint mask and
-     * {@link #glassColour} for a glass mask.
+     * {@link #glowMask}, {@link #lightsOffTexture}, {@link #shadeOverlays}, {@link #glassMask},
+     * {@link #seeThroughTexture} and {@link #glintTexture}. It requests {@link #glowBrightness}
+     * for a glow, {@link #tintColour} for a tint mask, {@link #glassColour} for a glass mask and
+     * {@link #glintColour} for the glints of dyed glass.
      */
     @Override
     public final void addRenderData(T machine, @Nullable Void relatedObject,
@@ -615,8 +663,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
                     : glowBrightness(machine, partialTick, screens);
             view.glow = glowColour(light * brightness);
         }
-        view.glassMask = glassMask();
-        view.glass = view.glassMask == null ? NO_TINT : glassColour(machine);
+        Identifier mask = glassMask();
+        int glassColour = mask == null ? NO_TINT : glassColour(machine);
+        view.glassTexture = glassPass(mask, glassColour, seeThroughTexture());
+        view.glass = glassPassColour(mask, glassColour);
+        view.glintTexture = glintPass(mask, glassColour, glintTexture());
+        view.glint = view.glintTexture == null ? NO_TINT : glintColour(machine);
     }
 
     /**
@@ -645,7 +697,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /**
      * Draws the housing fade, tint, light shades and one glow with the model's face lighting.
-     * Glass draws after the screen pictures. It writes no depth so translucent items that
+     * Glass draws after the screen pictures: dyed glass as its mask with the glints over it, other
+     * glass as the machine's own see-through texture. It writes no depth so translucent items that
      * draw later stay visible through the pane.
      *
      * @implSpec In a posed frame, calls {@link #submitScreenLayer} if the screens show, then
@@ -685,10 +738,15 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             }
             submitInside(pass, tasks);
         }
-        if (drawsGlass(view.glassMask, view.glass)) {
-            RenderType glass = this.glassTypes.computeIfAbsent(view.glassMask,
+        if (drawsGlass(view.glassTexture, view.glass)) {
+            RenderType glass = this.glassTypes.computeIfAbsent(view.glassTexture,
                     RenderTypes::bannerPattern);
             view.submitLit(pass, tasks.order(GLASS_ORDER), glass, view.glass);
+        }
+        if (drawsGlass(view.glintTexture, view.glint)) {
+            RenderType glints = this.glassTypes.computeIfAbsent(view.glintTexture,
+                    RenderTypes::bannerPattern);
+            view.submitLit(pass, tasks.order(GLINT_ORDER), glints, view.glint);
         }
     }
 
@@ -927,8 +985,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         /** The subclass supplies constant lists so a frame needs no copy. */
         private List<Identifier> shades = List.of();
         private @Nullable Identifier glowMask;
-        private @Nullable Identifier glassMask;
+        /** This frame's glass file, or null to skip the glass pass, with its colour. */
+        private @Nullable Identifier glassTexture;
         private int glass;
+        /** This frame's glints over dyed glass, or null to skip them, with their colour. */
+        private @Nullable Identifier glintTexture;
+        private int glint;
         /** This frame's mask colour, or {@link #NO_GLOW} to skip the glow pass. */
         private int glow;
         /** White with the dark housing's share as alpha, or zero to skip the overlay. */

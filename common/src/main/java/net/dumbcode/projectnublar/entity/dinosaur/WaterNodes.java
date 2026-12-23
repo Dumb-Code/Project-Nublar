@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li>A swim node needs water over the whole footprint, room for the body at its waterline, no
  *       fluid at the part above the water, and a free way from the node before.
  *   <li>Where the water is not that deep, the body swims with its feet on the highest ground under
- *       it (D1010), and it goes up onto such ground by a step.
+ *       it (D1099), and it goes up onto such ground by a step.
  *   <li>An electric fence closes a swim node as it closes a place on land, also in the first row
  *       over the water: a low body would swim right under the wire.
  *   <li>A cover that the animal breaks, such as a lily pad, reads as air ({@link ThinCover}).

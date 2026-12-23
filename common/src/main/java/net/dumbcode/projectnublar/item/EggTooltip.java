@@ -75,6 +75,47 @@ public final class EggTooltip {
         appendGenome(genome, tooltips, kind, hatchChance);
     }
 
+    /**
+     * Appends the whole tooltip of an egg that incubates, in the order of the Incubator screen: the
+     * species, the percent, the time left, then how to see the genome or the genome itself. An egg
+     * with no valid genome shows its own name in place of the species.
+     *
+     * @param percent the whole percent of the incubation that is done
+     * @param ticksLeft the ticks that are left; a value below 0 shows as 0
+     * @param withGenome true while the player asks for the DNA breakdown
+     * @throws NullPointerException if {@code stack} or {@code tooltips} is null
+     */
+    public static void appendIncubating(
+            ItemStack stack,
+            int percent,
+            int ticksLeft,
+            boolean withGenome,
+            Consumer<Component> tooltips) {
+        Objects.requireNonNull(stack, "stack");
+        Objects.requireNonNull(tooltips, "tooltips");
+        DinoData genome = EggHatch.validGenome(stack).orElse(null);
+        appendIncubatingGenome(
+                genome, stack.getStyledHoverName(), percent, ticksLeft, withGenome, tooltips);
+    }
+
+    /** As the public method, with the genome and the name of the stack. */
+    static void appendIncubatingGenome(
+            @Nullable DinoData genome,
+            Component eggName,
+            int percent,
+            int ticksLeft,
+            boolean withGenome,
+            Consumer<Component> tooltips) {
+        tooltips.accept(genome == null ? eggName : genome.getBaseDino().getDescription());
+        appendProgress((double) percent / PERCENT, Math.max(0, ticksLeft), tooltips);
+        if (withGenome && genome != null) {
+            appendGenomeLines(
+                    genome, genome.eggValues(), tooltips, EggKind.UNINCUBATED, Double.NaN);
+        } else {
+            tooltips.accept(Component.translatable(EGG + "dna_prompt"));
+        }
+    }
+
     static void appendGenome(
             @Nullable DinoData genome,
             Consumer<Component> tooltips,
@@ -86,9 +127,20 @@ public final class EggTooltip {
         if (kind == EggKind.UNINCUBATED) {
             tooltips.accept(genome.getBaseDino().getDescription());
         }
+        var values = genome.eggValues();
+        appendGenomeLines(genome, values, tooltips, kind, hatchChance);
+        appendProgress(genome.getIncubationProgress(), values.timeLeftTicks(), tooltips);
+    }
+
+    /** Appends the genome from the donors to the chance, without the species. */
+    private static void appendGenomeLines(
+            DinoData genome,
+            DinoData.EggValues values,
+            Consumer<Component> tooltips,
+            EggKind kind,
+            double hatchChance) {
         appendDonors(genome, tooltips);
 
-        var values = genome.eggValues();
         for (var edit : values.effects().entrySet()) {
             var gene = Component.translatable("gene.projectnublar." + edit.getKey());
             tooltips.accept(
@@ -122,7 +174,6 @@ public final class EggTooltip {
                                     ? Math.round(hatchChance * PERCENT)
                                     : "?"));
         }
-        appendProgress(genome.getIncubationProgress(), values.timeLeftTicks(), tooltips);
     }
 
     private static void appendDonors(DinoData genome, Consumer<Component> tooltips) {

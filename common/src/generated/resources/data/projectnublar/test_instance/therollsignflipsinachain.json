@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:therollsignflipsinachain",
+  "max_ticks": 500,
+  "structure": "projectnublar:herd_arena"
+}

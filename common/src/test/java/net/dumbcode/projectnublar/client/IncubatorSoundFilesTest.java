@@ -1,0 +1,134 @@
+package net.dumbcode.projectnublar.client;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import net.dumbcode.projectnublar.RepositoryFiles;
+import net.dumbcode.projectnublar.block.entity.IncubatorSounds;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.Test;
+
+final class IncubatorSoundFilesTest {
+    private static final Path ASSETS =
+            RepositoryFiles.resolve(Path.of("common/src/main/resources/assets/projectnublar"));
+    private static final Path LANG =
+            RepositoryFiles.resolve(
+                    Path.of("common/src/generated/resources/assets/projectnublar/lang/en_us.json"));
+    private static final String PREFIX = "block.incubator.";
+
+    private static final List<Event> EVENTS =
+            List.of(
+                    new Event(IncubatorSounds.START_ID, "start", "Incubator starts"),
+                    new Event(IncubatorSounds.HUM_ID, "hum", "Incubator hums"),
+                    new Event(IncubatorSounds.EGG_PLACED_ID, "egg_placed", "Egg placed"),
+                    new Event(IncubatorSounds.EGG_DONE_ID, "egg_done", "Egg is ready"),
+                    new Event(IncubatorSounds.EGG_DIES_ID, "egg_dies", "Egg dies"),
+                    new Event(IncubatorSounds.ARM_MOVE_ID, "arm_move", "Incubator arm moves"),
+                    new Event(IncubatorSounds.LID_OPEN_ID, "lid_open", "Incubator lid opens"),
+                    new Event(IncubatorSounds.LID_CLOSE_ID, "lid_close", "Incubator lid closes"),
+                    new Event(
+                            IncubatorSounds.POWER_DOWN_ID, "power_down", "Incubator powers down"));
+
+    /** An event with the name that its entry, its subtitle key and its files have. */
+    private record Event(Identifier id, String name, String subtitle) {
+        /** Returns the names of the event's sound files: only the hum has two. */
+        List<String> files() {
+            return name.equals("hum") ? List.of("hum_1", "hum_2") : List.of(name);
+        }
+    }
+
+    @Test
+    void eachOfTheNineEventsHasItsOwnEntry() throws IOException {
+        var sounds = read(ASSETS.resolve("sounds.json"));
+        var lang = read(LANG);
+        Set<String> expected = new TreeSet<>();
+        for (Event event : EVENTS) {
+            String path = PREFIX + event.name();
+            expected.add(path);
+            assertEquals("projectnublar:" + path, event.id().toString());
+            var entry = sounds.getAsJsonObject(path);
+            assertNotNull(entry, path);
+            assertEquals("block", entry.get("category").getAsString(), path);
+            String key = "subtitles.projectnublar." + path;
+            assertEquals(key, entry.get("subtitle").getAsString(), path);
+            assertTrue(lang.has(key), key);
+            assertEquals(event.subtitle(), lang.get(key).getAsString(), key);
+        }
+        Set<String> entries = new TreeSet<>(sounds.keySet());
+        entries.removeIf(key -> !key.startsWith(PREFIX));
+        assertEquals(9, entries.size());
+        assertEquals(expected, entries);
+    }
+
+    /** Each entry lists the files of its own name, so none is empty and none shares a file. */
+    @Test
+    void eachEntryNamesFilesThatExist() throws IOException {
+        var sounds = read(ASSETS.resolve("sounds.json"));
+        for (Event event : EVENTS) {
+            List<String> listed = new ArrayList<>();
+            for (var file :
+                    sounds.getAsJsonObject(PREFIX + event.name()).getAsJsonArray("sounds")) {
+                // The hum is softer than its files (D1070), so its entries are objects.
+                boolean hum = event.id().equals(IncubatorSounds.HUM_ID);
+                assertEquals(hum, file.isJsonObject(), event.name());
+                if (hum) {
+                    assertEquals(0.4F, file.getAsJsonObject().get("volume").getAsFloat());
+                }
+                listed.add(
+                        hum
+                                ? file.getAsJsonObject().get("name").getAsString()
+                                : file.getAsString());
+            }
+            List<String> expected = new ArrayList<>();
+            for (String name : event.files()) {
+                expected.add("projectnublar:block/incubator/" + name);
+                assertTrue(Files.isRegularFile(soundFile(name)), name);
+            }
+            assertEquals(expected, listed, event.name());
+        }
+    }
+
+    @Test
+    void eachFileIsMono() throws IOException {
+        String identification = "\u0001vorbis";
+        for (Event event : EVENTS) {
+            for (String name : event.files()) {
+                byte[] bytes = Files.readAllBytes(soundFile(name));
+                int header = new String(bytes, StandardCharsets.ISO_8859_1).indexOf(identification);
+                assertTrue(header >= 0, "missing Vorbis identification header in " + name);
+                int channels = header + identification.length() + Integer.BYTES;
+                assertTrue(channels < bytes.length, "truncated Vorbis header in " + name);
+                assertEquals(1, Byte.toUnsignedInt(bytes[channels]), name);
+            }
+        }
+    }
+
+    @Test
+    void noEntryStreams() throws IOException {
+        var sounds = read(ASSETS.resolve("sounds.json"));
+        for (Event event : EVENTS) {
+            String entry = sounds.getAsJsonObject(PREFIX + event.name()).toString();
+            assertFalse(entry.contains("\"stream\""), entry);
+        }
+    }
+
+    private static Path soundFile(String name) {
+        return ASSETS.resolve("sounds/block/incubator/" + name + ".ogg");
+    }
+
+    private static JsonObject read(Path file) throws IOException {
+        return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+    }
+}

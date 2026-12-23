@@ -92,11 +92,11 @@ public class CreativeTabInit {
                                 for (var part : BlockInit.EGG_PRINTER.partItems()) {
                                     output.accept(part.get());
                                 }
-                                output.accept(BlockInit.INCUBATOR.get());
-                                output.accept(ItemInit.INCUBATOR_ARM.get());
-                                output.accept(ItemInit.INCUBATOR_ARM_BASE.get());
-                                output.accept(ItemInit.INCUBATOR_LID.get());
-                                output.accept(ItemInit.INCUBATOR_NEST.get());
+                                output.accept(BlockInit.INCUBATOR.assembledItem().get());
+                                output.accept(BlockInit.INCUBATOR.maxUpgradedItem().get());
+                                for (var part : BlockInit.INCUBATOR.partItems()) {
+                                    output.accept(part.get());
+                                }
                                 output.accept(BlockInit.BASIC_GENERATOR.get());
                                 output.accept(BlockInit.LARGE_GENERATOR.get());
                                 output.accept(BlockInit.CARNIVORE_FEEDER_ONE.get());
@@ -131,8 +131,6 @@ public class CreativeTabInit {
                                 output.accept(ItemInit.WARM_BULB.get());
                                 output.accept(ItemInit.WARMER_BULB.get());
                                 output.accept(ItemInit.HOT_BULB.get());
-                                output.accept(ItemInit.IRON_PLANT_TANK.get());
-                                output.accept(ItemInit.GOLD_PLANT_TANK.get());
                                 output.accept(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
                                 output.accept(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
                                 output.accept(ItemInit.WIRE_SPOOL.get());

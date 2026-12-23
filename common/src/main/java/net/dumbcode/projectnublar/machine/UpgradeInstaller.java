@@ -17,8 +17,9 @@ final class UpgradeInstaller {
     }
 
     /**
-     * Puts one item of the held stack into the first upgrade slot that takes it and gives the
-     * slot's old item back to the player. See {@link MachineBlockEntity#installUpgrade}. On the
+     * Puts one item of the held stack into the first upgrade slot that takes it, plays the
+     * machine's place sound ({@link MachineBlockEntity#playPlaceSound}) and gives the slot's old
+     * item back to the player. See {@link MachineBlockEntity#installUpgrade}. On the
      * server a locked machine that the player cannot open ({@code canOpen}, which shows the
      * lock's message) changes nothing, and the use still ends.
      *
@@ -47,6 +48,7 @@ final class UpgradeInstaller {
         }
         // setItem ends in setChanged, which updates the tier and calls the upgrade hook.
         machine.setItem(upgrade.slot(), held.copyWithCount(MachineSlot.UPGRADE_STACK_LIMIT));
+        machine.playPlaceSound();
         // Take the item first, so the old upgrade can go into the hand's freed slot.
         held.consume(MachineSlot.UPGRADE_STACK_LIMIT, player);
         if (!old.isEmpty()) {

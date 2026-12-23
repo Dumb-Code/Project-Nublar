@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "docs/plan/art-list.md"
-FEATURE_RE = re.compile(r"M0\.\w+|F\d\.\d+[a-z]?|BH\.\d|R0\d")
+FEATURE_RE = re.compile(r"M0\.\w+|F\d\.\d+[a-z]?|BH\.\d+|R\d\d")
 SPLIT_RE = re.compile(r"(?<!\\)\|")
 
 # Status groups use the column names of the Art list Summary table.
@@ -22,7 +22,7 @@ SHARED, LEAD, NO_ART, NOT_BETA, BLOCKED = (
     "Shared, to confirm", "Only if the lead approves", "No art needed", "Not in Beta", "Blocked")
 COUNTED = {DONE, CHECK, IMPORT, EXPORT, MISSING, SHARED}
 
-# Diet per Beta species, from the feature specs (F2.0 and F2.4). The Gallimimus is an omnivore.
+# Diet per Beta species, from the feature specs (species behaviour and needs). The Gallimimus is an omnivore.
 DIET = {"Tyrannosaurus": "Carnivore", "Velociraptor": "Carnivore", "Dilophosaurus": "Carnivore",
         "Triceratops": "Herbivore", "Brachiosaurus": "Herbivore", "Gallimimus": "Omnivore"}
 

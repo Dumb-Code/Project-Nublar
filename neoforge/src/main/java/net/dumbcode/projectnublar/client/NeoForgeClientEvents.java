@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
@@ -45,6 +47,8 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
@@ -110,6 +114,8 @@ public final class NeoForgeClientEvents {
                 ProcessorRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.EGG_PRINTER.masterType().get(),
                 EggPrinterRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.INCUBATOR.masterType().get(),
+                IncubatorRenderer::new);
         event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
@@ -174,7 +180,8 @@ public final class NeoForgeClientEvents {
      * them on {@code CLIENT_STARTED}, the same moment), then registers the colour layers and gene
      * widgets. Each dinosaur's model picks its own gender's base texture, so no texture loads here.
      * Last, it queues the machine framework's client hooks and the Sequencer screen's colour try,
-     * edit answer and edit view listeners for the client thread.
+     * edit answer and edit view listeners for the client thread. It also gives the mod list
+     * NeoForge's config screen, so its Config button opens the three config files.
      *
      * @param event the client setup event
      */
@@ -182,6 +189,8 @@ public final class NeoForgeClientEvents {
     public static void clientSetup(FMLClientSetupEvent event) {
         Minecraft.getInstance().execute(ClientRegistrationHolder::menuScreens);
         CommonClientClass.initClient();
+        event.getContainer().registerExtensionPoint(
+                IConfigScreenFactory.class, ConfigurationScreen::new);
         event.enqueueWork(MachineClientHooks::register);
         event.enqueueWork(
                 () -> NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial));
@@ -190,9 +199,9 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the screens of the Processor, of the GameTest-only test machine's menu and of the
-     * Sequencer. The Sequencer screen's package is one that no common class names (no package
-     * cycle), so the common menu screen list leaves it out.
+     * Registers the screens of the framework machines and of the GameTest-only test machine. The
+     * Sequencer screen's package is one that no common class names (no package cycle), so the
+     * common menu screen list leaves it out.
      *
      * @param event the menu screen registration event
      */
@@ -200,6 +209,7 @@ public final class NeoForgeClientEvents {
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
         event.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
+        event.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
         event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }

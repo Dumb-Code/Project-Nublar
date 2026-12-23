@@ -11,6 +11,7 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.clientgametest.EggPrinterScene.Contents;
+import net.dumbcode.projectnublar.clientgametest.EggPrinterScene.SoundProbe;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.Pictures.PixelBox;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -26,12 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -382,61 +378,25 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
         scene.loadIdle(true, MachineDye.NONE);
         scene.placeSource();
         scene.look(EggPrinterScene.CLOSED_BOX, EggPrinterScene.FRONT);
-        try (PrintSound sound = new PrintSound(scene)) {
+        try (SoundProbe sound =
+                new SoundProbe(scene, SoundInit.EGG_PRINTER_PRINT.get().location())) {
             scene.load(Contents.print(EntityInit.GALLIMIMUS.get(), 0));
             scene.context.waitFor(client -> sound.playing(client), SOUND_TIMEOUT_TICKS);
             scene.context.waitTicks(SOUND_HOLD_TICKS);
             scene.context.runOnClient(client ->
                     require(
-                            sound.playing(client) && sound.plays.size() == 1,
+                            sound.playing(client) && sound.starts() == 1,
                             "After 60 ticks the print sound plays: "
                                     + sound.playing(client)
                                     + ", with "
-                                    + sound.plays.size()
+                                    + sound.starts()
                                     + " starts"));
             scene.change(
                     printer -> printer.setItem(EggPrinterMachine.SLOT_SYRINGE, ItemStack.EMPTY));
             scene.context.waitFor(client -> !sound.playing(client), SOUND_TIMEOUT_TICKS);
             scene.context.runOnClient(client ->
-                    require(sound.plays.size() == 1, "The print sound started again at the end"));
+                    require(sound.starts() == 1, "The print sound started again at the end"));
         }
         scene.removeSource();
-    }
-
-    /** Keeps every start of the print sound that the client's sound engine gets. */
-    private static final class PrintSound implements SoundEventListener, AutoCloseable {
-        private final EggPrinterScene scene;
-        private final Identifier print = SoundInit.EGG_PRINTER_PRINT.get().location();
-        private final List<SoundInstance> plays = new ArrayList<>();
-        private boolean hears;
-
-        /** Starts to listen; fails when the game has no sound device and so plays no sound. */
-        PrintSound(EggPrinterScene scene) {
-            this.scene = scene;
-            scene.context.runOnClient(client -> {
-                client.getSoundManager().addListener(this);
-                client.getSoundManager()
-                        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1F));
-                require(this.hears, "The game started no sound engine");
-            });
-        }
-
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents event, float range) {
-            this.hears = true;
-            if (sound.getIdentifier().equals(this.print)) {
-                this.plays.add(sound);
-            }
-        }
-
-        /** Returns true while the last started print sound plays. Client thread only. */
-        boolean playing(Minecraft client) {
-            return !this.plays.isEmpty() && client.getSoundManager().isActive(this.plays.getLast());
-        }
-
-        @Override
-        public void close() {
-            this.scene.context.runOnClient(client -> client.getSoundManager().removeListener(this));
-        }
     }
 }

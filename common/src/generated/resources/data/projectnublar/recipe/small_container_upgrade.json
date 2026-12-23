@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "W": "#minecraft:wool",
+    "X": "#c:chests/wooden"
+  },
+  "pattern": [
+    "IWI",
+    "WXW",
+    "IWI"
+  ],
+  "result": {
+    "id": "projectnublar:small_container_upgrade"
+  }
+}

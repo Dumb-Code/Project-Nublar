@@ -1,10 +1,5 @@
 package net.dumbcode.projectnublar.network.c2s;
 
-import static net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket.EGG_AREA_END_X;
-import static net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket.EGG_AREA_END_Y;
-import static net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket.EGG_AREA_START;
-import static net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket.FIRST_EGG_MENU_INDEX;
-import static net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket.LAST_EGG_MENU_INDEX;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -17,8 +12,6 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
-import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
-import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
@@ -35,9 +28,8 @@ import org.junit.jupiter.api.Test;
  * Each test puts a value one step outside a bound and one step inside it.
  *
  * <p>The bounds come from the screens: the layer percents of {@link LayerColour} (0 to 100,
- * checked at decode) and the egg bed {@code IncubatorScreen} draws
- * ({@link IncubatorMenu#BED_OFFSET}, {@link IncubatorMenu#BED_WIDTH},
- * {@link IncubatorMenu#BED_HEIGHT}). The edit packet's other values are the edit check's
+ * checked at decode) and the places of an egg on the Incubator's bed, whose marker lies under no
+ * control of the screen. The edit packet's other values are the edit check's
  * ({@code EditRulesCheckTest}, F1.5 Task 10).
  */
 class PacketValidationTest {
@@ -85,28 +77,31 @@ class PacketValidationTest {
     }
 
     @Test
-    void slotIndexOutOfRangeIsRejected() {
-        // Menu slot 0 is the plant-matter input, so the egg slots start at 1.
-        assertFalse(UpdateIncubatorSlotPacket.isValid(FIRST_EGG_MENU_INDEX - 1, EGG_AREA_START, EGG_AREA_START));
-        assertFalse(UpdateIncubatorSlotPacket.isValid(LAST_EGG_MENU_INDEX + 1, EGG_AREA_START, EGG_AREA_START));
+    void aPlacedEggIsInsideTheBedPane() {
+        assertTrue(PlaceIncubatorEggPacket.isValid(8, 30));
+        assertTrue(PlaceIncubatorEggPacket.isValid(149, 90));
+        assertFalse(PlaceIncubatorEggPacket.isValid(7, 30));
+        assertFalse(PlaceIncubatorEggPacket.isValid(150, 90));
+        assertFalse(PlaceIncubatorEggPacket.isValid(8, 29));
+        assertFalse(PlaceIncubatorEggPacket.isValid(149, 91));
     }
 
     @Test
-    void slotPositionOutsideScreenIsRejected() {
-        assertFalse(UpdateIncubatorSlotPacket.isValid(FIRST_EGG_MENU_INDEX, EGG_AREA_START - 1, EGG_AREA_START));
-        assertFalse(UpdateIncubatorSlotPacket.isValid(FIRST_EGG_MENU_INDEX, EGG_AREA_END_X, EGG_AREA_START));
-        assertFalse(UpdateIncubatorSlotPacket.isValid(FIRST_EGG_MENU_INDEX, EGG_AREA_START, EGG_AREA_START - 1));
-        assertFalse(UpdateIncubatorSlotPacket.isValid(FIRST_EGG_MENU_INDEX, EGG_AREA_START, EGG_AREA_END_Y));
+    void aMovedEggIsInsideTheBedPane() {
+        assertTrue(MoveIncubatorEggPacket.isValid(0, 8, 30));
+        assertTrue(MoveIncubatorEggPacket.isValid(0, 149, 90));
+        assertFalse(MoveIncubatorEggPacket.isValid(0, 7, 30));
+        assertFalse(MoveIncubatorEggPacket.isValid(0, 150, 90));
+        assertFalse(MoveIncubatorEggPacket.isValid(0, 8, 29));
+        assertFalse(MoveIncubatorEggPacket.isValid(0, 149, 91));
     }
 
     @Test
-    void slotInRangeIsAccepted() {
-        assertEquals(1, FIRST_EGG_MENU_INDEX);
-        assertEquals(IncubatorBlockEntity.EGG_SLOT_COUNT, LAST_EGG_MENU_INDEX);
-        assertTrue(UpdateIncubatorSlotPacket.isValid(FIRST_EGG_MENU_INDEX, EGG_AREA_START, EGG_AREA_START));
-        assertTrue(UpdateIncubatorSlotPacket.isValid(LAST_EGG_MENU_INDEX, EGG_AREA_END_X - 1, EGG_AREA_END_Y - 1));
-        // The screen parks a taken-out egg slot at the empty slot's position.
-        assertTrue(UpdateIncubatorSlotPacket.isValid(FIRST_EGG_MENU_INDEX,
-                IncubatorBlockEntity.Slot.EMPTY.x(), IncubatorBlockEntity.Slot.EMPTY.y()));
+    void aMovedEggIsInOneOfTheNinePlaces() {
+        assertTrue(MoveIncubatorEggPacket.isValid(0, 58, 60));
+        assertTrue(MoveIncubatorEggPacket.isValid(8, 58, 60));
+        assertFalse(MoveIncubatorEggPacket.isValid(-1, 58, 60));
+        // Slot 9 is the plant matter.
+        assertFalse(MoveIncubatorEggPacket.isValid(9, 58, 60));
     }
 }

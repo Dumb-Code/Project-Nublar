@@ -9,19 +9,20 @@ import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.gametest.EggTestSupport;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
-import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -31,18 +32,14 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -145,46 +142,24 @@ public final class MachineFinishGameTests {
         finishAndCheck(helper, part, () -> eggMade(printer));
     }
 
-    /**
-     * An egg is incubated in the tick of the command, also right after a step of the game clock,
-     * when the next step is the furthest away. The egg keeps its genome.
-     */
+    /** The rig's egg is incubated in the tick after the command, and it keeps its genome. */
     public static void finishMakesAnIncubatedEggAtOnce(GameTestHelper helper) {
-        IncubatorBlockEntity incubator = incubatorWithEgg(helper, MACHINE);
-        // The fastest of the survival bulbs, for a short wait.
-        incubator.setBulbStack(new ItemStack(ItemInit.HOT_BULB.get()));
-        helper.startSequence()
-                .thenWaitUntil(() -> assertJustAfterAStep(helper, incubator))
-                .thenExecute(() -> assertFinishIncubatesTheEgg(helper, incubator))
+        IncubatorBlockEntity incubator = riggedIncubator(helper);
+        finishRun(helper, helper.startSequence(), MACHINE, () -> eggIncubated(incubator))
+                .thenExecute(() ->
+                        helper.assertValueEqual(
+                                DinoData.fromStack(incubator.getItem(EGG_SLOT)).getBaseDino(),
+                                EntityInit.TYRANNOSAURUS_REX.get(),
+                                "the dinosaur of the incubated egg"))
                 .thenSucceed();
-    }
-
-    private static void assertJustAfterAStep(
-            GameTestHelper helper, IncubatorBlockEntity incubator) {
-        helper.assertValueEqual(
-                helper.getLevel().getGameTime() % incubator.getTicksPerPercent(),
-                1L,
-                "ticks since the last incubation step");
-    }
-
-    private static void assertFinishIncubatesTheEgg(
-            GameTestHelper helper, IncubatorBlockEntity incubator) {
-        assertFinishes(helper, MACHINE);
-        assertIncubated(helper, incubator);
-        helper.assertValueEqual(
-                DinoData.fromStack(incubator.getItem(EGG_SLOT)).getBaseDino(),
-                EntityInit.TYRANNOSAURUS_REX.get(),
-                "the dinosaur of the incubated egg");
     }
 
     /** The Incubator's upper block finds its core. */
     public static void finishOnAnIncubatorPartFindsItsCore(GameTestHelper helper) {
-        IncubatorBlockEntity incubator = incubatorWithEgg(helper, MACHINE);
+        IncubatorBlockEntity incubator = riggedIncubator(helper);
         BlockPos part = MACHINE.above();
         assertPartOf(helper, part, incubator);
-        assertFinishes(helper, part);
-        assertIncubated(helper, incubator);
-        helper.succeed();
+        finishAndCheck(helper, part, () -> eggIncubated(incubator));
     }
 
     /**
@@ -197,13 +172,13 @@ public final class MachineFinishGameTests {
         processor.setItem(ProcessorBlockEntity.SLOT_INPUT, FossilItem.pristineRexSkull());
         EggPrinterBlockEntity printer = EggPrinterFixtures.place(helper, SECOND);
         printer.setItem(EggPrinterMachine.SLOT_SYRINGE, rexEmbryo());
-        IncubatorBlockEntity incubator =
-                place(helper, BlockInit.INCUBATOR.get(), THIRD, IncubatorBlockEntity.class);
+        IncubatorBlockEntity incubator = IncubatorFixtures.place(helper, THIRD);
         incubator.setItem(EGG_SLOT, new ItemStack(ItemInit.INCUBATED_EGG.get()));
+        incubator.setItem(IncubatorMachine.SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES));
         helper.startSequence()
                 .thenExecuteAfter(RULES_TICKS, () -> assertNothingRuns(helper))
                 .thenExecuteAfter(END_TICKS, () -> assertIdle(helper, processor, printer))
-                .thenExecute(() -> assertIncubated(helper, incubator))
+                .thenExecute(() -> assertEnded(helper, () -> eggIncubated(incubator), true))
                 .thenSucceed();
     }
 
@@ -368,37 +343,15 @@ public final class MachineFinishGameTests {
                 && DinoData.fromStack(egg).getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get();
     }
 
-    /** Places an Incubator with one unincubated Tyrannosaurus egg. */
-    private static IncubatorBlockEntity incubatorWithEgg(GameTestHelper helper, BlockPos core) {
-        IncubatorBlockEntity incubator =
-                place(helper, BlockInit.INCUBATOR.get(), core, IncubatorBlockEntity.class);
-        ItemStack egg = new ItemStack(ItemInit.UNINCUBATED_EGG.get());
-        DinoData genome = new DinoData();
-        genome.setBaseDino(EntityInit.TYRANNOSAURUS_REX.get());
-        genome.saveTo(egg);
-        incubator.setItem(EGG_SLOT, egg);
+    /** Places an Incubator with power, plant matter and one unincubated Tyrannosaurus egg. */
+    private static IncubatorBlockEntity riggedIncubator(GameTestHelper helper) {
+        IncubatorBlockEntity incubator = IncubatorFixtures.place(helper, MACHINE);
+        incubator.definition().rig().accept(incubator);
         return incubator;
     }
 
-    private static void assertIncubated(GameTestHelper helper, IncubatorBlockEntity incubator) {
-        ItemStack egg = incubator.getItem(EGG_SLOT);
-        helper.assertTrue(egg.is(ItemInit.INCUBATED_EGG.get()), "the Incubator holds " + egg);
-    }
-
-    /** Places an Egg Printer or an Incubator with its item, as a creative player does. */
-    private static <T extends BlockEntity> T place(
-            GameTestHelper helper, Block block, BlockPos core, Class<T> type) {
-        Player player = helper.makeMockPlayer(GameType.CREATIVE);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(block));
-        BlockPos floor = helper.absolutePos(core.below());
-        BlockHitResult top =
-                new BlockHitResult(
-                        Vec3.atCenterOf(floor).relative(Direction.UP, 0.5),
-                        Direction.UP,
-                        floor,
-                        false);
-        player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, top));
-        return helper.getBlockEntity(core, type);
+    private static boolean eggIncubated(IncubatorBlockEntity incubator) {
+        return incubator.getItem(EGG_SLOT).is(ItemInit.INCUBATED_EGG.get());
     }
 
     /** Returns the Egg Printer's block beside its core. */

@@ -1,7 +1,7 @@
 # crouch_leap: crouch, then leap
 
 **Open rows:** Velociraptor (Nublar): Missing, only if the lead schedules it. In Beta, raptors leap with the `pounce` clip (`research_notes/Animation clip references/00_inventory.md`). No other species has this row.
-**Plays when:** a raptor crouches before it leaps at a target (Art list row text). Hunting and attack leaps belong to the pounce and attack clips (F2.3 "Why each clip is needed": Attacks ... pounce). Make it only after the lead schedules the row (D331).
+**Plays when:** a raptor crouches before it leaps at a target (Art list row text). Hunting and attack leaps belong to the pounce and attack clips ("Animations, sounds and visual effects per species" "Why each clip is needed": Attacks ... pounce). Make it only after the lead schedules the row (D331).
 **Length and loop:** one-shot. A perched Velociraptor aims the head 1.05 s before the body moves, sinks for 0.75 s and pushes off 0.25 s later (`documentaries-pp-raptor-crouchleap-01` 6.3, 7.35, 8.1 and 8.35 s). A film raptor lands 0.85 s after its body starts to rise (`films-jp1-raptor-crouch-leap-01`). Blocky splits: start 0.75 s (`minecraft-up-balaur-pounce-start-01`), leap 1 s plus land 0.714 s (`minecraft-fa-velociraptor-leap-01`, `minecraft-fa-velociraptor-land-01`), all hold the last frame. House `pounce`: 2.625 s, one-shot, 33 bones (`research_notes/Animation clip references/01_house_numbers.md`).
 
 ## Beats

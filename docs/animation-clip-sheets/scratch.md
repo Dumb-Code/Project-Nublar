@@ -1,7 +1,7 @@
 # scratch: scratch or rub
 
 **Open rows:** Velociraptor: To check in game, the mod `scratch` (11 of 41 bones not in the model). Triceratops, Brachiosaurus, Gallimimus: Missing, nothing stands in (`research_notes/Animation clip references/00_inventory.md`). The Tyrannosaurus and the Dilophosaurus have a `scratch` clip (`research_notes/Animation clip references/01_house_numbers.md`).
-**Plays when:** an idle act on every species, one of the T. rex card extras (F2.3 "Why each clip is needed"). Idling means standing, looking, sniffing, scratching and short sits (F2.0, Rest). Scratch is in the idle list of all six (F2.0).
+**Plays when:** an idle act on every species, one of the T. rex card extras ("Animations, sounds and visual effects per species" "Why each clip is needed"). Idling means standing, looking, sniffing, scratching and short sits ("Dinosaur behaviour", Rest). Scratch is in the idle list of all six ("Dinosaur behaviour").
 **Length and loop:** one-shot that returns to the idle pose (rule 22: one small act, then back). Mod scratch clips loop: Velociraptor 1.75 s, Dilophosaurus 4.625 s, Tyrannosaurus 6.125 s (01_house_numbers.md). Small biped 2 to 2.5 s (`minecraft-up-velociraptor-scratch-blend1-01` 2 s, with the recovery stretched; inference). Mid biped 4.5 to 5.5 s (`documentaries-pp-deino-scratch-01`: 5.5 s from the first beak lift to the low hold). Heavy quadruped 6 to 7.5 s (`parksims-pzreel-elephant-scratch-01`: the trunk drops at 4.45 s, after the rub; `parksims-pz-elephant-scratch-02`: a step forward at 7.35 s, clear of the object at 8.5 s). Sauropod 8 to 10 s (inference, class table "everything slow"). Video times here are timing checked unless marked first-pass.
 
 ## Beats
@@ -75,7 +75,7 @@ Heavy quadruped (Triceratops) and sauropod (Brachiosaurus): 4. `parksims-pzreel-
 
 ## Gaps
 
-- No ceratopsian or sauropod scratch: both rest on elephants. The rub needs a block or log behind the animal; F2.3 does not say how the game finds one.
+- No ceratopsian or sauropod scratch: both rest on elephants. The rub needs a block or log behind the animal; "Animations, sounds and visual effects per species" does not say how the game finds one.
 - No reference for a free-standing heavy-quadruped scratch.
 - No ornithomimid record shows the beak touching the body; the Gallimimus nibbles are inference.
 - Whether the Velociraptor foot scratch fits the rig is not known.

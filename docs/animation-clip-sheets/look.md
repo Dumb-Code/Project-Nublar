@@ -1,7 +1,7 @@
 # look: look left, look right, look around
 
 **Open rows:** Velociraptor: Needs export, JP3 file `lookleft`, `lookright`, `lookaround` (bones match). Triceratops: To check in game, mod `lookleft` and `lookright` (2 bones each) (`research_notes/Animation clip references/00_inventory.md`). Nothing stands in; the sheet is the check for the export and the in-game test.
-**Plays when:** idle and detection (F2.3 "Why each clip is needed"). Look left and right are in every idle list; the Velociraptor also has look around (F2.0). Look clips move only the head, neck, jaw or tail, so they play over walking and keep the head's normal tilt (D341). The turn toward a real target is the code head look (D333), not this clip.
+**Plays when:** idle and detection ("Animations, sounds and visual effects per species" "Why each clip is needed"). Look left and right are in every idle list; the Velociraptor also has look around ("Dinosaur behaviour"). Look clips move only the head, neck, jaw or tail, so they play over walking and keep the head's normal tilt (D341). The turn toward a real target is the code head look (D333), not this clip.
 **Length and loop:** one-shot or hold on the last frame. Mod look clips: Velociraptor `lookleft` 0.54 s and `lookright` 4.33 s (hold last frame, 6 bones), `lookaround` 4.33 s (18 bones); Triceratops `lookleft` and `lookright` 3.2 s (loop, 2 bones); Tyrannosaurus 2.5 s; Gallimimus 2.375 s; Dilophosaurus 0.46 s; Brachiosaurus 9.6 s (`research_notes/Animation clip references/01_house_numbers.md`). Small biped: 2 to 3 s per side, 5 to 6 s for look around (`films-jp1-raptor-look-01`: about 5.5 s from the first sideways turn at t=2.85 to facing front at t=8.35). Heavy quadruped: 3 to 5 s per side (class table: hold 2 s or more). Video times are timing checked unless marked first-pass.
 
 ## Beats
@@ -46,7 +46,7 @@ Blocky: `minecraft-up-psilopterus-lookout1-01` (A, file, re-measured): head yaw 
 
 ## Species notes
 
-- **Velociraptor:** the JP3 (Sorna) model carries its own clip set (F2.3). Bones in the mod tree: neck1 to neck5, head, headA, head2 (01_house_numbers.md). About 15 to 20 kg: snaps of 0.3 to 0.4 s and holds of 0.35 to 1.35 s (mononykus), a 0.8 s profile hold (jp1-look).
+- **Velociraptor:** the JP3 (Sorna) model carries its own clip set ("Animations, sounds and visual effects per species"). Bones in the mod tree: neck1 to neck5, head, headA, head2 (01_house_numbers.md). About 15 to 20 kg: snaps of 0.3 to 0.4 s and holds of 0.35 to 1.35 s (mononykus), a 0.8 s profile hold (jp1-look).
 - **Triceratops:** neck1, neck2, head (01_house_numbers.md); the mod look clips key 2 bones with a neck peak of 22°. 6 to 12 t: turns in steps and holds of 2 s or more (class table).
 
 ## Code layers

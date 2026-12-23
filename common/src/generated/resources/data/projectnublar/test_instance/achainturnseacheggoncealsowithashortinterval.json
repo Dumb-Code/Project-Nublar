@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:achainturnseacheggoncealsowithashortinterval",
+  "function": "projectnublar:achainturnseacheggoncealsowithashortinterval",
+  "max_ticks": 600,
+  "structure": "projectnublar:herd_arena"
+}

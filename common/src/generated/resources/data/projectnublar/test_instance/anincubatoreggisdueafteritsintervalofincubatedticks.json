@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anincubatoreggisdueafteritsintervalofincubatedticks",
+  "function": "projectnublar:anincubatoreggisdueafteritsintervalofincubatedticks",
+  "max_ticks": 500,
+  "structure": "projectnublar:herd_arena"
+}

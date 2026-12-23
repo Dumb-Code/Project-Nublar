@@ -1,7 +1,7 @@
 # curious: head tilt toward something new
 
 **Open rows:** Dilophosaurus: Missing, "head tilt toward something new"; nothing stands in (`research_notes/Animation clip references/00_inventory.md`). No other species has a curious row.
-**Plays when:** an idle act: curious is on the Dilophosaurus 2020 board list (F2.3) and in its idle list (F2.0, Dilophosaurus routine). The Dilophosaurus stands still for long spells and waits near water or a feeder (F2.0), so the tilt plays on a still body.
+**Plays when:** an idle act: curious is on the Dilophosaurus 2020 board list ("Animations, sounds and visual effects per species") and in its idle list ("Dinosaur behaviour", Dilophosaurus routine). The Dilophosaurus stands still for long spells and waits near water or a feeder ("Dinosaur behaviour"), so the tilt plays on a still body.
 **Length and loop:** one-shot. No mod curious clip exists (`research_notes/Animation clip references/01_house_numbers.md`). Blocky head-cock clips run 2.15 s (`minecraft-jr-microraptor-head-cocking-01`), 3.3 s (`minecraft-jr-gallimimus-head-cocking-01`) and 3.5 s (`minecraft-jr-velociraptor-head-cocking-01`); the time spent looking carries the gesture (`research_notes/Animation clip references/06_minecraft.md`). Use 2.5 to 3.5 s: turn 0.3 to 0.4 s (`documentaries-pp-mononykus-curious-01`), tilt about 0.55 s (`films-jp1-raptor-curious-01` t=6.1 to 6.65, timing checked), hold 1 to 2 s, unwind about 0.7 s (`minecraft-jr-microraptor-head-cocking-01`).
 
 ## Beats
@@ -62,4 +62,4 @@ Mid biped (Dilophosaurus), the only class with an open row:
 
 - No Dilophosaurus curious in daylight: the film record is night and rain, tier B, with first-pass times.
 - The tilt angle for a Dilophosaurus skull is unknown (`research_notes/Animation clip references/07_science.md` gaps); 15 to 30° comes from the film raptor and Dilophosaurus.
-- F2.3 does not say whether the code head look snaps or eases; rule 8 needs a snap.
+- "Animations, sounds and visual effects per species" does not say whether the code head look snaps or eases; rule 8 needs a snap.

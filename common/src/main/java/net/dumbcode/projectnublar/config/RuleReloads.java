@@ -10,7 +10,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * D927): the server config file, the species data and the gene data. Each loader calls {@link
  * #changed} at each load and reload of the server file; {@code SpeciesRegistry.replace} and the
  * gene data load call it too. No value is compared: a reload is rare, and each one counts. The
- * count only grows, so a Sequencer adds it to its view version and keeps no "last seen" value.
+ * count only grows, so a Sequencer adds it to its view version and keeps no "last seen" value. Each
+ * machine compares it with the count at its last rules check, so that a changed server file also
+ * reaches a machine that sleeps.
  *
  * <p>Thread-safe: a config reload can come from the file watcher's thread, and the server thread
  * reads the count. The listeners run on the thread that calls {@link #changed}, after the count has

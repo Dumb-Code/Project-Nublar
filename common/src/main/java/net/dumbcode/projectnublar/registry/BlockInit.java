@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import dev.architectury.registry.registries.RegistrySupplier;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -11,7 +12,6 @@ import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.HighSecurityElectricFencePostBlock;
-import net.dumbcode.projectnublar.block.IncubatorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LowSecurityElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
@@ -24,13 +24,14 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
-import net.dumbcode.projectnublar.item.GeoMultiBlockItem;
 import net.dumbcode.projectnublar.item.LargeGeneratorItem;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.minecraft.core.registries.Registries;
@@ -77,10 +78,19 @@ public class BlockInit {
             MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
                     EggPrinterMachine.DEFINITION, EggPrinterBlockEntity::new);
 
-    public static DeferredSupplier<Block> INCUBATOR = registerBlock("incubator",
-            properties -> new IncubatorBlock(properties.noOcclusion(), 2, 2, 1),
-            block -> () -> new GeoMultiBlockItem(block.get(),
-                    ItemInit.getItemProperties("incubator").useBlockDescriptionPrefix(), 2, 2, 1));
+    /** The Incubator master, whose block gives light, part cells, five parts and creative pair. */
+    public static final MachineRegistration<IncubatorBlockEntity> INCUBATOR =
+            MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
+                    IncubatorMachine.DEFINITION, IncubatorBlockEntity::new, IncubatorBlock::new);
+
+    /**
+     * The machines that give a pipe with no face the rules of a pipe at a face. The item wrappers
+     * of both loaders ask a machine less for a lookup with no face, so each loader answers it for
+     * these machines itself ({@code MachineItemLookup}). The Sequencer is not one of them: its pipe
+     * GameTest takes the drive and the sample out with no face.
+     */
+    public static final List<MachineRegistration<?>> FACE_RULES_FOR_EVERY_PIPE =
+            List.of(PROCESSOR_MACHINE, EGG_PRINTER, INCUBATOR);
 
     public static DeferredSupplier<Block> ELECTRIC_FENCE = registerBlock("electric_fence",
             properties -> new ElectricFenceBlock(properties.noLootTable().noOcclusion()));
@@ -104,9 +114,6 @@ public class BlockInit {
             block -> () -> new LargeGeneratorItem(block.get(),
                     ItemInit.getItemProperties("large_generator").useBlockDescriptionPrefix()));
 
-    public static DeferredSupplier<BlockEntityType<IncubatorBlockEntity>> INCUBATOR_BLOCK_ENTITY =
-            BLOCK_ENTITIES.register("incubator",
-                    () -> new BlockEntityType<>(IncubatorBlockEntity::new, Set.of(INCUBATOR.get())));
     public static DeferredSupplier<BlockEntityType<BlockEntityElectricFence>> ELECTRIC_FENCE_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("electric_fence",
                     () -> new BlockEntityType<>(BlockEntityElectricFence::new, Set.of(BlockInit.ELECTRIC_FENCE.get())));

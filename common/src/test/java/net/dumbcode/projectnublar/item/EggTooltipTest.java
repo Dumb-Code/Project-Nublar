@@ -25,6 +25,7 @@ import net.dumbcode.projectnublar.item.EggTooltip.EggKind;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 class EggTooltipTest {
     private static final String EGG = "tooltip.projectnublar.egg.";
     private static final String GENDER = "gui.projectnublar.sequencer.edit.gender.";
+    private static final Component EGG_NAME = Component.literal("An egg");
 
     @BeforeAll
     static void bootstrap() {
@@ -231,6 +233,68 @@ class EggTooltipTest {
                     Component.translatable(EGG + "hatch_chance", 76L),
                     lines(genome, EggKind.INCUBATED).getLast());
         }
+    }
+
+    @Test
+    void theIncubatingLinesAreThePercentTheTimeLeftAndTheDnaPrompt() {
+        assertEquals(
+                List.of(
+                        EntityTypes.COW.getDescription(),
+                        Component.translatable(EGG + "progress", 40L),
+                        Component.translatable(EGG + "time_left", "18:00"),
+                        Component.translatable(EGG + "dna_prompt")),
+                incubatingLines(genome(), 40, 21_600, false));
+    }
+
+    @Test
+    void anIncubatingEggWithNoGenomeShowsItsOwnNameAndThePrompt() {
+        for (boolean withGenome : new boolean[] {false, true}) {
+            var lines = incubatingLines(null, 40, 21_600, withGenome);
+            assertEquals(4, lines.size());
+            assertEquals(EGG_NAME, lines.getFirst());
+            assertEquals(Component.translatable(EGG + "dna_prompt"), lines.getLast());
+        }
+    }
+
+    @Test
+    void withShiftTheGenomeLinesFollowInTheirOwnOrder() {
+        DinoData genome = genome();
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.FROG, null), 25);
+        genome.setLayerColours(
+                Map.of(new VariantLayer("", "base"), new LayerColour(0xABCDEF, 100, 100, 100)));
+        // The egg's own progress is a whole percent and older than the clock's.
+        genome.setIncubationProgress(0.39);
+        genome.setIncubationTimeLeft(21_960);
+        var base =
+                Component.translatableWithFallback(
+                        "gui.projectnublar.sequencer.edit.advanced.id.base", "Base");
+        // The donor gives 25% / 4 = 6.25% failure, and the colour is one edit of 2%.
+        assertEquals(
+                List.of(
+                        EntityTypes.COW.getDescription(),
+                        Component.translatable(EGG + "progress", 40L),
+                        Component.translatable(EGG + "time_left", "18:00"),
+                        Component.translatable(
+                                EGG + "donor", EntityTypes.FROG.getDescription(), 25L),
+                        Component.translatable(EGG + "colour", base, "ABCDEF"),
+                        Component.translatable(GENDER + "random"),
+                        Component.translatable(EGG + "incubation_failure", 8L)),
+                incubatingLines(genome, 40, 21_600, true));
+    }
+
+    @Test
+    void theTimeLeftIsNeverUnderZero() {
+        assertEquals(
+                Component.translatable(EGG + "time_left", "00:00"),
+                incubatingLines(genome(), 100, -500, false).get(2));
+    }
+
+    private static List<Component> incubatingLines(
+            @Nullable DinoData genome, int percent, int ticksLeft, boolean withGenome) {
+        var lines = new ArrayList<Component>();
+        EggTooltip.appendIncubatingGenome(
+                genome, EGG_NAME, percent, ticksLeft, withGenome, lines::add);
+        return List.copyOf(lines);
     }
 
     private static void assertTranslated(Component line) {

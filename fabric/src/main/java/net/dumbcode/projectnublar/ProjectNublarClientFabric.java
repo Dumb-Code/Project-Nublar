@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar;
 
 import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
@@ -9,6 +10,8 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.FossilTintSource;
+import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
+import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
@@ -63,6 +66,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 
 /**
  * The {@code client} entry point in {@code fabric.mod.json}. Fabric runs it on the physical
@@ -107,10 +111,14 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         MachineClientHooks.register();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
+        // Forge Config API Port hands this screen to Mod Menu when a player has that mod.
+        ConfigScreenFactoryRegistry.INSTANCE.register(Constants.MODID, ConfigurationScreen::new);
         BlockEntityRenderers.register(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
         BlockEntityRenderers.register(BlockInit.EGG_PRINTER.masterType().get(),
                 EggPrinterRenderer::new);
+        BlockEntityRenderers.register(BlockInit.INCUBATOR.masterType().get(),
+                IncubatorRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
@@ -122,6 +130,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
                     MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
                     MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
+                    MenuScreens.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);
                 });
         // The Sequencer screen's package is one that no common class names (no package cycle).
         ClientLifecycleEvents.CLIENT_STARTED.register(

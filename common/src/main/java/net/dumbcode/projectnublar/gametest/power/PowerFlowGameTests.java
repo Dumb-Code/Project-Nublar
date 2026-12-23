@@ -9,14 +9,13 @@ import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.work;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
@@ -39,7 +38,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -877,60 +875,45 @@ public final class PowerFlowGameTests {
     }
 
     /**
-     * An old machine is fed through a cell that its network touched before the machine's core stood
-     * (carried review item d): a burning generator touches the far corner of an Incubator whose
-     * other blocks stand, and the network forms with no endpoint there. Then the core is placed.
-     * The generator does not touch the core, so only the core's own note of its cells (when its
-     * block entity enters the level, as at a chunk load) makes the network look at the corner
-     * again. The core becomes an endpoint and its buffer fills. The framework printer beside a
-     * second generator must also join through its part when the master loads later.
+     * A machine is fed through a cell that its network touched before the machine's master stood
+     * (carried review item d): a burning generator touches the far cell of an Incubator that stands
+     * alone, and the network forms with no endpoint there. Then the machine is placed. The
+     * generator does not touch the master, so only the master's own note of its cells (when its
+     * block entity enters the level, as at a chunk load) makes the network look at the far cell
+     * again. The master becomes an endpoint and its buffer fills. An Egg Printer beside a second
+     * generator joins through its part in the same way.
      */
     public static void anOldMachineCoreThatComesLaterIsFed(GameTestHelper helper) {
         BlockPos core = new BlockPos(6, FLOOR_Y, 6);
         BlockPos printer = core.south(5);
         BlockPos supply = printer.west(2);
         placeGenerator(helper, supply).setItem(0, new ItemStack(Items.COAL));
-        MultiEntityBlock incubator = (MultiEntityBlock) BlockInit.INCUBATOR.get();
-        BlockState coreState =
-                incubator.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
-        AABB footprint = incubator.getFootprint(core, coreState);
-        int rows = (int) footprint.getYsize();
-        int columns = (int) footprint.getXsize();
-        int depth = (int) footprint.getZsize();
-        BlockPos corner = core.above(rows - 1).west(columns - 1).south(depth - 1);
+        BlockPos corner = IncubatorFixtures.farCell(core);
         BlockPos generatorPos = corner.west();
         placeGenerator(helper, generatorPos).setItem(0, new ItemStack(Items.COAL));
-        for (int row = 0; row < rows; row++) {
-            for (int column = 0; column < columns; column++) {
-                for (int deep = 0; deep < depth; deep++) {
-                    if (row + column + deep > 0) {
-                        helper.setBlock(
-                                core.above(row).west(column).south(deep),
-                                coreState
-                                        .setValue(MultiBlock.ROWS, row)
-                                        .setValue(MultiBlock.COLUMNS, column)
-                                        .setValue(MultiBlock.DEPTH, deep));
-                    }
-                }
-            }
-        }
 
         helper.startSequence()
                 .thenExecuteAfter(
                         JOIN_TICKS,
                         () -> {
-                            helper.assertValueEqual(
-                                    networkAt(helper, generatorPos).endpointCount(),
-                                    0,
-                                    "endpoints of the generator's network before the core");
-                            helper.setBlock(core, coreState);
                             // The generator's initial lighting update would remove an orphan.
+                            IncubatorFixtures.placeFarCell(
+                                    helper.getLevel(), helper.absolutePos(core));
                             EggPrinterFixtures.placePartCell(
                                     helper.getLevel(), helper.absolutePos(printer));
                         })
                 .thenExecuteAfter(
                         JOIN_TICKS,
                         () -> {
+                            helper.assertValueEqual(
+                                    networkAt(helper, generatorPos).endpointCount(),
+                                    0,
+                                    "endpoints of the generator's network before the master");
+                            helper.assertTrue(
+                                    helper.getBlockState(corner)
+                                            .is(BlockInit.INCUBATOR.partBlock().get()),
+                                    "the Incubator's far cell is missing");
+                            IncubatorFixtures.place(helper.getLevel(), helper.absolutePos(core));
                             helper.assertValueEqual(
                                     networkAt(helper, supply).endpointCount(),
                                     0,
@@ -948,7 +931,7 @@ public final class PowerFlowGameTests {
                                                 .getEnergyStorage()
                                                 .getEnergy()
                                         > 0,
-                                "the Incubator's core holds no energy"))
+                                "the Incubator's master holds no energy"))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 helper.getBlockEntity(printer, EggPrinterBlockEntity.class)

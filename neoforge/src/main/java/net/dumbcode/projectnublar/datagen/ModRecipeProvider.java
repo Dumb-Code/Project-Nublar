@@ -7,7 +7,9 @@ import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -15,6 +17,7 @@ import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.recipes.SimpleCookingRecipeBuilder;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CookingBookCategory;
@@ -63,6 +66,8 @@ public class ModRecipeProvider extends RecipeProvider {
         this.addSequencerRows();
         this.addMeats();
         this.addEggPrinterRows();
+        this.addIncubatorParts();
+        this.addIncubatorUpgrades();
     }
 
     /** Cooks each raw meat as vanilla cooks beef: in a furnace, in a smoker and on a campfire. */
@@ -393,6 +398,112 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_cracked_artificial_egg", this.has(crackedEgg))
                 .save(this.output, ResourceKey.create(Registries.RECIPE,
                         Constants.modLoc("bone_meal_from_cracked_artificial_egg")));
+    }
+
+    private void addIncubatorParts() {
+        this.shaped(RecipeCategory.MISC, incubatorPart("incubator_base"))
+                .pattern("IFI")
+                .pattern("UUU")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('F', Items.FURNACE)
+                .define('U', Items.QUARTZ_SLAB)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, incubatorPart("incubator_nest"))
+                .pattern("I I")
+                .pattern("INI")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('N', Tags.Items.NUGGETS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, incubatorPart("incubator_lid"))
+                .pattern("LAL")
+                .pattern("I I")
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('A', TagInit.LIGHT_BLOCKS)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, incubatorPart("incubator_arm_base"))
+                .pattern(" C ")
+                .pattern("IRI")
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, incubatorPart("incubator_arm"))
+                .pattern("I I")
+                .pattern(" I ")
+                .pattern("ROR")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+    }
+
+    private static Item incubatorPart(String id) {
+        return BuiltInRegistries.ITEM.getValueOrThrow(
+                ResourceKey.create(Registries.ITEM, Constants.modLoc(id)));
+    }
+
+    private void addIncubatorUpgrades() {
+        this.shaped(RecipeCategory.MISC, ItemInit.WARM_BULB.get())
+                .pattern(" L ")
+                .pattern("IRI")
+                .pattern(" I ")
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.WARMER_BULB.get())
+                .pattern(" L ")
+                .pattern("ORO")
+                .pattern(" I ")
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.HOT_BULB.get())
+                .pattern(" L ")
+                .pattern("BRB")
+                .pattern(" O ")
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('B', Items.BLAZE_POWDER)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.SMALL_CONTAINER_UPGRADE.get())
+                .pattern("IWI")
+                .pattern("WXW")
+                .pattern("IWI")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('W', ItemTags.WOOL)
+                .define('X', Tags.Items.CHESTS_WOODEN)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.LARGE_CONTAINER_UPGRADE.get())
+                .pattern("OWO")
+                .pattern("WXW")
+                .pattern("OWO")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('W', ItemTags.WOOL)
+                .define('X', Tags.Items.CHESTS_WOODEN)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
     }
 
     /** The data provider that runs {@link ModRecipeProvider} once the registries are ready. */

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -44,7 +45,8 @@ import org.lwjgl.glfw.GLFW;
  * F1.4c P7 (Task 15). A player breaks a machine with the left mouse button, the crosshair on one of
  * its blocks. First a creative player breaks a cell of a finished Fossil Processor, then a block of
  * an Egg Printer built from its parts; a creative break is instant, so no mining chips mix in. Then
- * a survival player does the same to a second Processor and a second Egg Printer.
+ * a survival player does the same to a second Processor and a second Egg Printer. In both modes the
+ * player also breaks a four-cell Incubator at the pedestal.
  *
  * <p>Code checks: every block of each broken machine is air on the server and on the client. The
  * test watches the client's block chips ({@link TerrainParticle}): it notes the chips that exist
@@ -55,7 +57,7 @@ import org.lwjgl.glfw.GLFW;
  * middle of the new chips lies within half a block of the broken block's centre, and every new chip
  * shows the plain sprite {@code minecraft:block/iron_block} (guess G6), not a piece of a machine's
  * texture sheet. In survival the machine's drops lie at the machine once: each part item of the
- * Processor exactly once, and all four Egg Printer parts once, and nothing else.
+ * Processor exactly once, all four Egg Printer parts once and all five Incubator parts once.
  *
  * <p>Pictures, taken in the tick that the burst is first seen, the camera three blocks from the
  * machine (G7 is the spread and speed of the burst: judge the look, not the numbers):
@@ -66,6 +68,7 @@ import org.lwjgl.glfw.GLFW;
  *       rest of the machine's place. No chip shows the machine's colours or markings.
  *   <li>{@code f14c_p07_egg_printer_burst.png}: the same for the Egg Printer: one block-sized burst
  *       of grey chips at the broken block.
+ *   <li>{@code f18_incubator_burst.png}: one burst at the pedestal, none at the arm or lid.
  * </ul>
  */
 public final class MachineBreakClientGameTest implements FabricClientGameTest {
@@ -80,6 +83,8 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
     private static final BlockPos SURVIVAL_PROCESSOR = ProcessorScene.MASTER.east(10);
     private static final BlockPos CREATIVE_PRINTER = new BlockPos(4, -60, -10);
     private static final BlockPos SURVIVAL_PRINTER = new BlockPos(14, -60, -10);
+    private static final BlockPos CREATIVE_INCUBATOR = new BlockPos(-4, -60, 0);
+    private static final BlockPos SURVIVAL_INCUBATOR = new BlockPos(22, -60, 0);
     private static final double STAND_OFF_BLOCKS = 3.0;
     private static final int DROP_SETTLE_TICKS = 10;
     private static final Field ENGINE_GROUPS = field(ParticleEngine.class, "particles");
@@ -105,6 +110,8 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
             breakPrinter(input, CREATIVE_PRINTER, "f14c_p07_egg_printer_burst");
             requireNoDrops(input, CREATIVE_PROCESSOR);
             requireNoDrops(input, CREATIVE_PRINTER);
+            breakIncubator(input, CREATIVE_INCUBATOR, "f18_incubator_burst");
+            requireNoDrops(input, CREATIVE_INCUBATOR);
 
             input.gameMode(GameType.SURVIVAL);
             placePrinter(input, SURVIVAL_PRINTER);
@@ -113,7 +120,30 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
             requireDrops(input, SURVIVAL_PROCESSOR, machineParts(BlockInit.PROCESSOR_MACHINE));
             breakPrinter(input, SURVIVAL_PRINTER, null);
             requireDrops(input, SURVIVAL_PRINTER, machineParts(BlockInit.EGG_PRINTER));
+            breakIncubator(input, SURVIVAL_INCUBATOR, null);
+            requireDrops(input, SURVIVAL_INCUBATOR, machineParts(BlockInit.INCUBATOR));
         }
+    }
+
+    private static void breakIncubator(PlayerInput input, BlockPos core, @Nullable String picture) {
+        input.world
+                .getServer()
+                .runOnServer(server -> IncubatorFixtures.place(server.overworld(), core));
+        MachineAssemblyClientGameTest.Fixture.waitForMachine(
+                input.context, core, IncubatorFixtures.block());
+        List<BlockPos> cells = new ArrayList<>();
+        for (int cell = 0; cell < 4; cell++) {
+            cells.add(IncubatorFixtures.cell(core, cell));
+        }
+        Block part = BlockInit.INCUBATOR.partBlock().get();
+        Vec3 feet = Vec3.atBottomCenterOf(core.west()).add(0, 0, -STAND_OFF_BLOCKS);
+        breakAndWatch(
+                input,
+                feet,
+                core.west(),
+                state -> state.is(IncubatorFixtures.block()) || state.is(part),
+                cells,
+                picture);
     }
 
     private static void placePrinter(PlayerInput input, BlockPos core) {

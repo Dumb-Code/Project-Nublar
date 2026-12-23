@@ -1,7 +1,7 @@
 # guard_nest: adult guards the nest and young
 
-**Open rows:** all six species Missing; no stand-in plays (`research_notes/Animation clip references/00_inventory.md`). The T. rex and Velociraptor `nesting` clips are the nest-building clips (F2.5), not this one.
-**Plays when:** both adults guard the eggs and the young; eggs count as young (`docs/plan/feature-specs.md` F2.5, Guarding). A parent that sees a player near its eggs warns with its own threat clip and attacks (F2.0, Conflict), so the threat beat is not in this clip. The Gallimimus answers a threat by fleeing (F2.0), so its guard is a watch only.
+**Open rows:** all six species Missing; no stand-in plays (`research_notes/Animation clip references/00_inventory.md`). The T. rex and Velociraptor `nesting` clips are the nest-building clips ("Groups: herds, packs, leaders, breeding, nests"), not this one.
+**Plays when:** both adults guard the eggs and the young; eggs count as young (`docs/plan/feature-specs.md` "Groups: herds, packs, leaders, breeding, nests", Guarding). A parent that sees a player near its eggs warns with its own threat clip and attacks ("Dinosaur behaviour", Conflict), so the threat beat is not in this clip. The Gallimimus answers a threat by fleeing ("Dinosaur behaviour"), so its guard is a watch only.
 **Length and loop:** loop, standing over or beside the nest (inference: one row, so the clip starts and ends in the standing pose; a brood-sit would need a lie-down and a get-up around it). Small biped 9 to 12 s, mid biped 12 to 14 s, big biped 14 to 16 s, heavy quadruped 13 to 16 s, sauropod 16 s or more (inference from the beat tables below). The mod `nesting` clips are 2.5 s loops with body 2°, head 1.6° (`research_notes/Animation clip references/01_house_numbers.md`).
 
 ## Beats
@@ -66,8 +66,8 @@ Feet stay planted in every class, behind or astride the clutch, never on it (`sc
 
 ## Species notes
 
-- **Velociraptor:** keep the quills down; the warning is its own clip (inference). **Dilophosaurus:** keep the frill folded; the frill belongs to the warning (F2.6).
-- **Gallimimus:** neck1 to neck8 make the long sweep; a watch only, it flees (F2.0). **Brachiosaurus:** neck1 to neck7, head1; it never flees (F2.0). Sauropods probably left the eggs to ground heat and the young grew up alone (`gapfill-hechenleitner-sanagasta-guard-01`, `gapfill-curryrogers-rapetosaurus-guard-01`): its guard is a game choice (F2.5).
+- **Velociraptor:** keep the quills down; the warning is its own clip (inference). **Dilophosaurus:** keep the frill folded; the frill belongs to the warning ("The player: threat displays, detection, keeper memory").
+- **Gallimimus:** neck1 to neck8 make the long sweep; a watch only, it flees ("Dinosaur behaviour"). **Brachiosaurus:** neck1 to neck7, head1; it never flees ("Dinosaur behaviour"). Sauropods probably left the eggs to ground heat and the young grew up alone (`gapfill-hechenleitner-sanagasta-guard-01`, `gapfill-curryrogers-rapetosaurus-guard-01`): its guard is a game choice ("Groups: herds, packs, leaders, breeding, nests").
 - **Tyrannosaurus:** neck1 to neck4; the legs hang from root, so hips can pitch with the feet planted (01_house_numbers.md). **Triceratops:** neck1 and neck2 are short, so the shoulders carry the reach (inference); frill bones hang from head.
 
 ## Code layers

@@ -11,6 +11,9 @@ import net.minecraft.world.level.block.Block;
 public class TagInit {
     public static TagKey<Item> BONE_MATTER = TagKey.create(BuiltInRegistries.ITEM.key(), Constants.modLoc("bone_matter"));
     public static TagKey<Item> FEEDER_MEAT = TagKey.create(BuiltInRegistries.ITEM.key(), Constants.modLoc("feeder_meat"));
+    /** The light blocks that can go in an Incubator Lid recipe. */
+    public static final TagKey<Item> LIGHT_BLOCKS =
+            TagKey.create(BuiltInRegistries.ITEM.key(), Constants.modLoc("light_blocks"));
     public static TagKey<Item> PLANT_MATTER = TagKey.create(BuiltInRegistries.ITEM.key(), Constants.modLoc("plant_matter"));
     public static TagKey<Item> SUGAR = TagKey.create(BuiltInRegistries.ITEM.key(), Constants.modLoc("sugar"));
     public static TagKey<EntityType<?>> EMBRYO_ENTITY = TagKey.create(BuiltInRegistries.ENTITY_TYPE.key(), Constants.modLoc("embryo_entity"));

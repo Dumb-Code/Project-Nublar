@@ -1,7 +1,7 @@
 # hatch: the young comes out of the egg
 
-**Open rows:** all six species Missing; nothing plays today (`research_notes/Animation clip references/00_inventory.md`). Baby model clips are not in Beta (`docs/plan/feature-specs.md` F2.3, Not in Beta), so this sheet records what the references show and splits it into the egg part and the young part.
-**Plays when:** a placed lab egg or a nest egg hatches. The egg shakes for 60 s in 3 stages of 20 s, rocking every 4 s, then every 2 s, then every second, with a first crack, then a second crack and chips; then a baby steps out (F1.9, Animations and timing). Egg sounds: rock tap, crack per stage, hatch, broken egg (F1.9). Hatchlings have their own sounds (F2.3).
+**Open rows:** all six species Missing; nothing plays today (`research_notes/Animation clip references/00_inventory.md`). Baby model clips are not in Beta (`docs/plan/feature-specs.md` "Animations, sounds and visual effects per species", Not in Beta), so this sheet records what the references show and splits it into the egg part and the young part.
+**Plays when:** a placed lab egg or a nest egg hatches. The egg shakes for 60 s in 3 stages of 20 s, rocking every 4 s, then every 2 s, then every second, with a first crack, then a second crack and chips; then a baby steps out (F1.9, Animations and timing). Egg sounds: rock tap, crack per stage, hatch, broken egg (F1.9). Hatchlings have their own sounds ("Animations, sounds and visual effects per species").
 **Length and loop:** egg part: one-shot rocks inside the 60 s shake (F1.9). Young part: one-shot of 10 to 19 s from the cap lift to standing (inference from the joined clock below; 12.65 s in `films-cc-bumpy-hatch-01`; 9 s in `actiongames-isle-nest-hatch-01` and 6.5 s in `science-emulogic-emu-exit-01`, first-pass times). The mod has no hatch clip (`research_notes/Animation clip references/01_house_numbers.md`).
 
 ## Beats

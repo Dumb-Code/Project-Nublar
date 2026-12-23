@@ -1,7 +1,7 @@
 # sneeze: sneeze
 
 **Open rows:** Tyrannosaurus, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus: Missing, no stand-in (`research_notes/Animation clip references/00_inventory.md`). The Velociraptor has its own `sneeze` clip (`research_notes/Animation clip references/01_house_numbers.md`), so it has no open row.
-**Plays when:** the sneeze effect needs the motion (F2.3 "Why each clip is needed"). Sneeze is in the idle list of all six (F2.0). The effect leaves the nostrils and starts at the bone nearest to them (D514, D339).
+**Plays when:** the sneeze effect needs the motion ("Animations, sounds and visual effects per species" "Why each clip is needed"). Sneeze is in the idle list of all six ("Dinosaur behaviour"). The effect leaves the nostrils and starts at the bone nearest to them (D514, D339).
 **Length and loop:** one-shot. The only mod sneeze is the Velociraptor `sneeze`, 4.62 s, loop, 112 bones (01_house_numbers.md). Mid biped 1.4 to 1.8 s (inference from `minecraft-bed-panda-sneeze-01`, 0.7 s up and 0.25 s down). Big biped and heavy quadruped 2.5 to 3 s (`minecraft-up-edaphosaurus-sneeze-01` 2 s; `minecraft-dtn-dog-sniff-sneeze-01` 2.5 s with a sniff lead-in). Sauropod 2.5 to 3 s (`films-jp1-brachio-sneeze-01`: low point at 0.8 s, timing checked; the settle is inference). Wind-up to release is about 2:1: the film draws back for 0.5 s and snaps down in 0.25 s (rule 7). Clip times from video are timing checked unless marked first-pass.
 
 ## Beats

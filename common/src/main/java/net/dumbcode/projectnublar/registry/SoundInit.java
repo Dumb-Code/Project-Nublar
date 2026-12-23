@@ -6,6 +6,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.EggPrinterSounds;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.block.entity.IncubatorSounds;
 import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -95,6 +96,33 @@ public class SoundInit {
     /** The Egg Printer loses power. */
     public static final DeferredSupplier<SoundEvent> EGG_PRINTER_POWER_DOWN =
             registerSoundEvents(EggPrinterSounds.POWER_DOWN_ID.getPath());
+    /** The Incubator's heater starts. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_START =
+            registerSoundEvents(IncubatorSounds.START_ID.getPath());
+    /** The client loops this event while the Incubator works. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_HUM =
+            registerSoundEvents(IncubatorSounds.HUM_ID.getPath());
+    /** A player puts an egg on the Incubator's bed. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_EGG_PLACED =
+            registerSoundEvents(IncubatorSounds.EGG_PLACED_ID.getPath());
+    /** An egg in the Incubator is ready. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_EGG_DONE =
+            registerSoundEvents(IncubatorSounds.EGG_DONE_ID.getPath());
+    /** An egg in the Incubator dies. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_EGG_DIES =
+            registerSoundEvents(IncubatorSounds.EGG_DIES_ID.getPath());
+    /** The Incubator's arm starts a turn or its way back. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_ARM_MOVE =
+            registerSoundEvents(IncubatorSounds.ARM_MOVE_ID.getPath());
+    /** The Incubator lid starts to go up. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_LID_OPEN =
+            registerSoundEvents(IncubatorSounds.LID_OPEN_ID.getPath());
+    /** The Incubator lid starts to go down. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_LID_CLOSE =
+            registerSoundEvents(IncubatorSounds.LID_CLOSE_ID.getPath());
+    /** The Incubator loses power. */
+    public static final DeferredSupplier<SoundEvent> INCUBATOR_POWER_DOWN =
+            registerSoundEvents(IncubatorSounds.POWER_DOWN_ID.getPath());
 
 
     public static void loadClass() {

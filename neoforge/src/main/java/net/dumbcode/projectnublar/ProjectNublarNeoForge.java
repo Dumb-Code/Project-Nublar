@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -37,17 +38,19 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * The NeoForge entry point. FML constructs it once; the event listeners live in
  * {@code NeoForgeModEvents}, {@code NeoForgeGameEvents}, {@code NeoForgeClientEvents},
- * {@code NeoForgeClientGameEvents} and {@code NeoForgeMachineEnergy} (the energy lookup at every
- * block of a machine), which FML finds by their {@code @EventBusSubscriber} annotation. Only three
+ * and {@code NeoForgeClientGameEvents}, which FML finds by their {@code @EventBusSubscriber}
+ * annotation. Only four
  * things are added to the mod bus here: the data generation listener, the deferred register of
- * the load condition type ({@code FeatureEnabledCondition}) and the listener that adds the old ids
- * of renamed blocks and items ({@link IdAliases}).
+ * the load condition type ({@code FeatureEnabledCondition}), the listener that adds the old ids
+ * of renamed blocks and items ({@link IdAliases}) and the item lookup of the machines
+ * ({@link MachineItemLookup}).
  */
 @Mod(Constants.MODID)
 public class ProjectNublarNeoForge {
@@ -79,6 +82,15 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
                 SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
                         helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_TEST_ID, () -> helper ->
+                IncubatorRunGameTests.aPipeThatOnlyTestsPlantMatterChangesNothingInTheIncubator(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_REFUSAL_ID, () -> helper ->
+                IncubatorRunGameTests.aPipePutsNoEggAndNoUpgradeIntoTheIncubator(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_EXTRACT_ID, () -> helper ->
+                IncubatorRunGameTests.aPipeTakesNothingOutOfTheIncubator(
+                        helper, NeoForgeItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",
@@ -109,6 +121,7 @@ public class ProjectNublarNeoForge {
         modBus.addListener(ModConfigEvent.Loading.class, event -> countRules(event.getConfig()));
         modBus.addListener(ModConfigEvent.Reloading.class, event -> countRules(event.getConfig()));
         modBus.addListener(RegisterEvent.class, ProjectNublarNeoForge::addIdAliases);
+        modBus.addListener(RegisterCapabilitiesEvent.class, MachineItemLookup::register);
         modBus.addListener(GatherDataEvent.Client.class, ProjectNublarNeoForge::gatherData);
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
     }

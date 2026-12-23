@@ -5,7 +5,6 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,7 +16,6 @@ import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
-import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -26,8 +24,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -91,7 +87,6 @@ public final class MachineDyesAndPrinterCraftsClientGameTest implements FabricCl
     /** The hand comes up again after a change of its item. */
     private static final int HAND_TICKS = 15;
 
-    private static final int GRID_WIDTH = 3;
     private static final int FIRST_STORAGE_SLOT = 9;
     private static final char NOTHING = '.';
 
@@ -279,8 +274,19 @@ public final class MachineDyesAndPrinterCraftsClientGameTest implements FabricCl
             scene.scene.machines.view(4.5, -60, -2.5, 0.5);
             scene.command("gamemode survival @p");
             context.waitFor(client -> client.gameMode.getPlayerMode() == GameType.SURVIVAL);
-            recipes().forEach(recipe -> craft(scene, recipe));
-            refuseWrongItem(scene);
+            CraftingTableScene table = new CraftingTableScene(scene, SYNC_TIMEOUT_TICKS);
+            for (Recipe recipe : recipes()) {
+                table.craft(
+                        recipe.name(),
+                        cell -> ingredient(recipe.grid().charAt(cell)),
+                        client ->
+                                requireResult(
+                                        CraftingTableScene.menu(client).getResultSlot().getItem(),
+                                        recipe),
+                        () -> scene.capture("f17_p04_craft_" + recipe.name()),
+                        menu -> requireResult(menu.getCarried(), recipe));
+            }
+            refuseWrongItem(scene, table);
         }
     }
 
@@ -300,6 +306,9 @@ public final class MachineDyesAndPrinterCraftsClientGameTest implements FabricCl
     }
 
     private static ItemStack ingredient(char letter) {
+        if (letter == NOTHING) {
+            return ItemStack.EMPTY;
+        }
         Item item =
                 switch (letter) {
                     case 'I' -> Items.IRON_INGOT;
@@ -317,66 +326,17 @@ public final class MachineDyesAndPrinterCraftsClientGameTest implements FabricCl
         return new ItemStack(item);
     }
 
-    /** Lays the grid from the inventory with the mouse at the opened crafting table. */
-    private static void layGrid(ProcessorScene scene, String grid) {
-        Map<Integer, ItemStack> ingredients = new HashMap<>();
-        for (int cell = 0; cell < GRID_WIDTH * GRID_WIDTH; cell++) {
-            if (grid.charAt(cell) != NOTHING) {
-                ingredients.put(FIRST_STORAGE_SLOT + cell, ingredient(grid.charAt(cell)));
-            }
-        }
-        scene.give(ingredients);
-        scene.scene.machines.use(MASTER, Direction.NORTH);
-        scene.context.waitForScreen(CraftingScreen.class);
-        for (int storage : ingredients.keySet()) {
-            int cell = storage - FIRST_STORAGE_SLOT;
-            int gridSlot =
-                    scene.context.computeOnClient(
-                            client -> menu(client).getInputGridSlots().get(cell).index);
-            scene.clickSlot(Panel.CRAFTING, scene.inventorySlot(storage));
-            scene.clickSlot(Panel.CRAFTING, gridSlot);
-        }
-        scene.parkMouse();
-    }
-
-    private static void craft(ProcessorScene scene, Recipe recipe) {
-        layGrid(scene, recipe.grid());
-        scene.context.waitFor(client -> menu(client).getResultSlot().hasItem(), SYNC_TIMEOUT_TICKS);
-        scene.context.runOnClient(
-                client -> requireResult(menu(client).getResultSlot().getItem(), recipe));
-        scene.capture("f17_p04_craft_" + recipe.name());
-
-        int resultSlot =
-                scene.context.computeOnClient(client -> menu(client).getResultSlot().index);
-        scene.clickSlot(Panel.CRAFTING, resultSlot);
-        scene.world
-                .getServer()
-                .runOnServer(server -> {
-                    var player = scene.world.getConnection().getServerPlayer();
-                    requireResult(player.containerMenu.getCarried(), recipe);
-                    require(
-                            player.gameMode() == GameType.SURVIVAL
-                                    && player.containerMenu instanceof CraftingMenu menu
-                                    && menu.getInputGridSlots().stream()
-                                            .noneMatch(slot -> slot.hasItem())
-                                    && player.getInventory().isEmpty(),
-                            "Crafting " + recipe.name() + " did not take every ingredient");
-                });
-        scene.clickSlot(Panel.CRAFTING, scene.inventorySlot(FIRST_STORAGE_SLOT));
-        scene.close();
-    }
-
     private static void requireResult(ItemStack stack, Recipe recipe) {
         require(
                 stack.is(recipe.result()) && stack.getCount() == recipe.count(),
                 recipe.name() + " gives " + stack + ", not " + recipe.count());
     }
 
-    private static void refuseWrongItem(ProcessorScene scene) {
-        layGrid(scene, WRONG_BASE);
+    private static void refuseWrongItem(ProcessorScene scene, CraftingTableScene table) {
+        table.layGrid(cell -> ingredient(WRONG_BASE.charAt(cell)));
         scene.scene.machines.sync();
         scene.context.runOnClient(client -> {
-            CraftingMenu menu = menu(client);
+            CraftingMenu menu = CraftingTableScene.menu(client);
             require(
                     menu.getInputGridSlots().stream().filter(slot -> slot.hasItem()).count()
                             == WRONG_BASE.chars().filter(letter -> letter != NOTHING).count(),
@@ -387,13 +347,6 @@ public final class MachineDyesAndPrinterCraftsClientGameTest implements FabricCl
         });
         scene.capture("f17_p04_craft_wrong_item");
         scene.close();
-    }
-
-    private static CraftingMenu menu(Minecraft client) {
-        require(
-                client.gui.screen() instanceof CraftingScreen,
-                "The crafting table screen is closed");
-        return ((CraftingScreen) client.gui.screen()).getMenu();
     }
 
     /**

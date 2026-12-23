@@ -9,11 +9,11 @@ import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
+import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
+import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
-import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
-import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
@@ -68,8 +68,10 @@ public final class NublarPayloads {
     public static final List<Entry<?>> SERVERBOUND = List.of(
             new Entry<>(UpdateEditInfoPacket.TYPE, UpdateEditInfoPacket.STREAM_CODEC,
                     (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
-            new Entry<>(UpdateIncubatorSlotPacket.TYPE, UpdateIncubatorSlotPacket.STREAM_CODEC, UpdateIncubatorSlotPacket::handle),
-            new Entry<>(UpdateIncubatorPacket.TYPE, UpdateIncubatorPacket.STREAM_CODEC, UpdateIncubatorPacket::handle),
+            new Entry<>(PlaceIncubatorEggPacket.TYPE, PlaceIncubatorEggPacket.STREAM_CODEC,
+                    PlaceIncubatorEggPacket::handle),
+            new Entry<>(MoveIncubatorEggPacket.TYPE, MoveIncubatorEggPacket.STREAM_CODEC,
+                    MoveIncubatorEggPacket::handle),
             new Entry<>(SwitchMachineTabPayload.TYPE, SwitchMachineTabPayload.STREAM_CODEC,
                     SwitchMachineTabPayload::handle),
             new Entry<>(SaveColourPresetPacket.TYPE, SaveColourPresetPacket.STREAM_CODEC,

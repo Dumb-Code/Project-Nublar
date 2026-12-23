@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
@@ -13,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ItemLore;
 import org.jetbrains.annotations.Nullable;
 
 /** The set B tooltip sprites and name colour for each item family (D592). */
@@ -68,15 +70,7 @@ public enum TooltipFamily {
             case "test_tube" -> Optional.of(DNA);
             case "syringe" -> Optional.of(SYRINGES);
             case "cracked_artificial_egg", "unincubated_egg", "incubated_egg" -> Optional.of(EGGS);
-            case "incubator",
-                    "incubator_nest",
-                    "incubator_lid",
-                    "incubator_arm_base",
-                    "incubator_arm",
-                    "carnivore_feeder_one",
-                    "leveling_sensor",
-                    "dev_stick" ->
-                    Optional.of(MACHINES);
+            case "carnivore_feeder_one", "leveling_sensor", "dev_stick" -> Optional.of(MACHINES);
             case "iron_filter",
                     "gold_filter",
                     "diamond_filter",
@@ -85,8 +79,6 @@ public enum TooltipFamily {
                     "gold_tank_upgrade",
                     "diamond_tank_upgrade",
                     "netherite_tank_upgrade",
-                    "iron_plant_tank_ugprade",
-                    "gold_plant_tank_upgrade",
                     "iron_computer_chip",
                     "gold_computer_chip",
                     "diamond_computer_chip",
@@ -113,6 +105,29 @@ public enum TooltipFamily {
                     Optional.of(POWER);
             default -> Optional.empty();
         };
+    }
+
+    /**
+     * Looks up the line that says what an Incubator bulb or container does, for the item's default
+     * {@code minecraft:lore} component. The numbers in the text are the config defaults.
+     */
+    public static Optional<ItemLore> effectLineOfItemId(String path) {
+        return switch (path) {
+            case "warm_bulb",
+                    "warmer_bulb",
+                    "hot_bulb",
+                    "small_container_upgrade",
+                    "large_container_upgrade" ->
+                    Optional.of(new ItemLore(List.of(effectLine(path))));
+            default -> Optional.empty();
+        };
+    }
+
+    private static Component effectLine(String path) {
+        // Vanilla draws lore in purple italics unless the line has its own style. The mod's other
+        // item lines are plain white.
+        return Component.translatable("tooltip." + Constants.MODID + "." + path)
+                .withStyle(style -> style.withColor(ChatFormatting.WHITE).withItalic(false));
     }
 
     /** Returns the family of the stack's current tooltip style, or null for any other style. */
