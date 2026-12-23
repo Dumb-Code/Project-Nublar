@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:abrachiosauruscalfstopsbesideitsparent",
   "function": "projectnublar:abrachiosauruscalfstopsbesideitsparent",
-  "max_ticks": 650,
+  "max_ticks": 1150,
   "sky_access": true,
-  "structure": "projectnublar:herd_arena"
+  "structure": "projectnublar:herd_track"
 }

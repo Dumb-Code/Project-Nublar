@@ -2,6 +2,6 @@
   "type": "minecraft:function",
   "environment": "projectnublar:aspeedgeneofthirtypercentmovesthirtypercentfaster",
   "function": "projectnublar:aspeedgeneofthirtypercentmovesthirtypercentfaster",
-  "max_ticks": 240,
-  "structure": "projectnublar:herd_arena"
+  "max_ticks": 480,
+  "structure": "projectnublar:herd_track"
 }

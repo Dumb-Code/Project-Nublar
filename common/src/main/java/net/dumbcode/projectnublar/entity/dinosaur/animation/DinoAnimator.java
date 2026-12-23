@@ -260,7 +260,8 @@ public final class DinoAnimator {
         if (dino.isEating()) {
             return play(state, AnimationChoice.EAT, this.eatPick != null ? this.eatPick : first(AnimationChoice.EAT));
         }
-        if (dino.isInWater() && this.gait.moving()) {
+        // The server's flag, not isInWater: an animal that wades walks.
+        if (dino.getEntityData().get(Dinosaur.IS_SWIMMING_STATE) && this.gait.moving()) {
             return play(state, AnimationChoice.SWIM, first(AnimationChoice.SWIM));
         }
         if (!this.gait.moving() && dino.isIdle()) {

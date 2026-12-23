@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:onehundredidleanimalsrebuildnopricesin1200ticksandatmostonehundredafterareload",
+  "function": "projectnublar:onehundredidleanimalsrebuildnopricesin1200ticksandatmostonehundredafterareload",
+  "max_ticks": 1400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

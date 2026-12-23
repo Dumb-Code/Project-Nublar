@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:agallimimuswithwaterline0point35settlesat0point35ofitsheight",
+  "function": "projectnublar:agallimimuswithwaterline0point35settlesat0point35ofitsheight",
+  "max_ticks": 150,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

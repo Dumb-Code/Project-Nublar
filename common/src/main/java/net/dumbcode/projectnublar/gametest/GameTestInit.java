@@ -1515,6 +1515,10 @@ public final class GameTestInit {
                 "atriceratopsunderalowrooffillstheroomandgrowsinstepswhentheroofgoes",
                 () -> GrowthGameTests
                         ::aTriceratopsUnderALowRoofFillsTheRoomAndGrowsInStepsWhenTheRoofGoes);
+        TEST_FUNCTIONS.register("atriceratopsheldatinfantsizeisfullsizeafter34passes",
+                () -> GrowthGameTests::aTriceratopsHeldAtInfantSizeIsFullSizeAfter34Passes);
+        TEST_FUNCTIONS.register("underaceilingoneblockhigheritstopsthere",
+                () -> GrowthGameTests::underACeilingOneBlockHigherItStopsThere);
         TEST_FUNCTIONS.register("agallimimusunderathreeblockroofkeepsitsheadfree",
                 () -> GrowthGameTests::aGallimimusUnderAThreeBlockRoofKeepsItsHeadFree);
         TEST_FUNCTIONS.register("thestandingheightofeachadult",
@@ -1692,6 +1696,8 @@ public final class GameTestInit {
                 () -> BodyRuleGameTests::aKillByFallDamageWithNoPlayerHitGivesNone);
         TEST_FUNCTIONS.register("anewborngivesnone",
                 () -> BodyRuleGameTests::aNewbornGivesNone);
+        TEST_FUNCTIONS.register("arestingdinosaurisneverinvanillassleepingpose",
+                () -> BodyRuleGameTests::aRestingDinosaurIsNeverInVanillasSleepingPose);
         TEST_FUNCTIONS.register("adeadanimalbecomesacarcassattheendofitsdeathclip",
                 () -> BodyRuleGameTests::aDeadAnimalBecomesACarcassAtTheEndOfItsDeathClip);
         TEST_FUNCTIONS.register("adinosaurthatdiedonfireismarkedcooked",
@@ -2074,6 +2080,211 @@ public final class GameTestInit {
                 () -> CarcassGameTests::aBurningCarcassLosesNoMeat);
         TEST_FUNCTIONS.register("akilledcarcassgoeswithnodrops",
                 () -> CarcassGameTests::aKilledCarcassGoesWithNoDrops);
+        TEST_FUNCTIONS.register(
+                "anadulttriceratopswalksthroughaonedeepriveratninetenthsofitslandspeed",
+                () -> WaterGameTests
+                        ::anAdultTriceratopsWalksThroughAOneDeepRiverAtNineTenthsOfItsLandSpeed);
+        TEST_FUNCTIONS.register("atriceratopshatchlingswimsinitwithnobobbing",
+                () -> WaterGameTests::aTriceratopsHatchlingSwimsInItWithNoBobbing);
+        TEST_FUNCTIONS.register("fromrestthefeetneverriseabovetheline",
+                () -> WaterGameTests::fromRestTheFeetNeverRiseAboveTheLine);
+        TEST_FUNCTIONS.register("aswimmermovesonceatick",
+                () -> WaterGameTests::aSwimmerMovesOnceATick);
+        TEST_FUNCTIONS.register("agallimimuswithwaterline0point35settlesat0point35ofitsheight",
+                () -> WaterGameTests::aGallimimusWithWaterline0Point35SettlesAt0Point35OfItsHeight);
+        TEST_FUNCTIONS.register("agallimimusonaraggedbankchangesmodeexactlytwice",
+                () -> WaterGameTests::aGallimimusOnARaggedBankChangesModeExactlyTwice);
+        TEST_FUNCTIONS.register("aswimmingvelociraptorstepsupaledgeunderthesurface",
+                () -> WaterGameTests::aSwimmingVelociraptorStepsUpALedgeUnderTheSurface);
+        TEST_FUNCTIONS.register("asmallswimmerdoesnotstepoutontothebank",
+                () -> WaterGameTests::aSmallSwimmerDoesNotStepOutOntoTheBank);
+        TEST_FUNCTIONS.register("aswimmerwithitsfeetonthegrounddoesnothopatthebank",
+                () -> WaterGameTests::aSwimmerWithItsFeetOnTheGroundDoesNotHopAtTheBank);
+        TEST_FUNCTIONS.register("aswimmerfarunderthesurfacestepsupaledge",
+                () -> WaterGameTests::aSwimmerFarUnderTheSurfaceStepsUpALedge);
+        TEST_FUNCTIONS.register("thecurrentdoesnotpushawader",
+                () -> WaterGameTests::theCurrentDoesNotPushAWader);
+        TEST_FUNCTIONS.register("thewadingspeedgoesattheendofthewade",
+                () -> WaterGameTests::theWadingSpeedGoesAtTheEndOfTheWade);
+        TEST_FUNCTIONS.register("aswimmerwithajumpinputineachtickstaysatitsline",
+                () -> WaterGameTests::aSwimmerWithAJumpInputInEachTickStaysAtItsLine);
+        TEST_FUNCTIONS.register("aswimmerloadedatdepth1point7stillswimsandagroundedonewades",
+                () -> WaterGameTests::aSwimmerLoadedAtDepth1Point7StillSwimsAndAGroundedOneWades);
+        TEST_FUNCTIONS.register("aloadedswimmerhasitsswimflagbeforeitsfirsttick",
+                () -> WaterGameTests::aLoadedSwimmerHasItsSwimFlagBeforeItsFirstTick);
+        TEST_FUNCTIONS.register("aloadedswimmerwhosewaterisgonehasnoswimflagafteritsfirsttick",
+                () -> WaterGameTests::aLoadedSwimmerWhoseWaterIsGoneHasNoSwimFlagAfterItsFirstTick);
+        TEST_FUNCTIONS.register("ahatchlingwithnoheightrunsvanillawatermovementforonetickthenswims",
+                () -> WaterGameTests
+                        ::aHatchlingWithNoHeightRunsVanillaWaterMovementForOneTickThenSwims);
+        TEST_FUNCTIONS.register("apushof0point4returnstothelinewithin60ticksandneverbelowit",
+                () -> WaterGameTests::aPushOf0Point4ReturnsToTheLineWithin60TicksAndNeverBelowIt);
+        TEST_FUNCTIONS.register(
+                "astoneblockabovetheswimmerstopsitwithnoupwardmotionafterthefirsttick",
+                () -> WaterGameTests
+                        ::aStoneBlockAboveTheSwimmerStopsItWithNoUpwardMotionAfterTheFirstTick);
+        TEST_FUNCTIONS.register("ahatchlingtwentyblocksunderthesurfacerisestoitsline",
+                () -> WaterGameTests::aHatchlingTwentyBlocksUnderTheSurfaceRisesToItsLine);
+        TEST_FUNCTIONS.register("anadultbrachiosauruswadesinsixdeepwaterwithitseyesdry",
+                () -> WaterGameTests::anAdultBrachiosaurusWadesInSixDeepWaterWithItsEyesDry);
+        TEST_FUNCTIONS.register("aswimmerwhosepondisdrainedfallsandwalks",
+                () -> WaterGameTests::aSwimmerWhosePondIsDrainedFallsAndWalks);
+        TEST_FUNCTIONS.register("athirstyanimalinwaterdrinkswhereitstands",
+                () -> WaterGameTests::aThirstyAnimalInWaterDrinksWhereItStands);
+        TEST_FUNCTIONS.register("theswimflagiswrittenoncepermodechange",
+                () -> WaterGameTests::theSwimFlagIsWrittenOncePerModeChange);
+        TEST_FUNCTIONS.register("onehundredswimmersprobeatmostnineblockseachpertick",
+                () -> WaterGameTests::oneHundredSwimmersProbeAtMostNineBlocksEachPerTick);
+        TEST_FUNCTIONS.register("aprobeofanunloadedcolumnloadsnochunk",
+                () -> WaterGameTests::aProbeOfAnUnloadedColumnLoadsNoChunk);
+        TEST_FUNCTIONS.register("atriceratopswadesthroughapondfulloflilypads",
+                () -> WaterGameTests::aTriceratopsWadesThroughAPondFullOfLilyPads);
+        TEST_FUNCTIONS.register("abrachiosaurusdoesnotclimbonlilypads",
+                () -> WaterGameTests::aBrachiosaurusDoesNotClimbOnLilyPads);
+        TEST_FUNCTIONS.register("atyrannosaurusswimsatitslineunderlilypads",
+                () -> WaterGameTests::aTyrannosaurusSwimsAtItsLineUnderLilyPads);
+        TEST_FUNCTIONS.register("astoneslaboverthewaterisstillaroof",
+                () -> WaterGameTests::aStoneSlabOverTheWaterIsStillARoof);
+        TEST_FUNCTIONS.register("withmobgriefingoffeverylilypadstays",
+                () -> WaterGameTests::withMobGriefingOffEveryLilyPadStays);
+        TEST_FUNCTIONS.register("avelociraptorinaboatkeepsthemodeland",
+                () -> WaterGameTests::aVelociraptorInABoatKeepsTheModeLand);
+        TEST_FUNCTIONS.register("anadulttyrannosaurusswimstoaplayerinastillboat",
+                () -> WaterGameTests::anAdultTyrannosaurusSwimsToAPlayerInAStillBoat);
+        TEST_FUNCTIONS.register("aswimmingtyrannosauruspassesanemptyboat",
+                () -> WaterGameTests::aSwimmingTyrannosaurusPassesAnEmptyBoat);
+        TEST_FUNCTIONS.register("awadingtyrannosauruspassesanemptyboat",
+                () -> WaterGameTests::aWadingTyrannosaurusPassesAnEmptyBoat);
+        TEST_FUNCTIONS.register("achestboatandaraftdriftasidetoo",
+                () -> WaterGameTests::aChestBoatAndARaftDriftAsideToo);
+        TEST_FUNCTIONS.register("aboatwithapigisswumthroughandstays",
+                () -> WaterGameTests::aBoatWithAPigIsSwumThroughAndStays);
+        TEST_FUNCTIONS.register("aboatwithaplayerisswumthroughandstays",
+                () -> WaterGameTests::aBoatWithAPlayerIsSwumThroughAndStays);
+        TEST_FUNCTIONS.register("aswimmingdilophosaurusisstoppedbyafullboat",
+                () -> WaterGameTests::aSwimmingDilophosaurusIsStoppedByAFullBoat);
+        TEST_FUNCTIONS.register("atyrannosaurusonlanddoesnotgothroughaboat",
+                () -> WaterGameTests::aTyrannosaurusOnLandDoesNotGoThroughABoat);
+        TEST_FUNCTIONS.register("aboatstillstopsavelociraptorandatyrannosaurusonland",
+                () -> WaterGameTests::aBoatStillStopsAVelociraptorAndATyrannosaurusOnLand);
+        TEST_FUNCTIONS.register("aboatatthebankdoesnotstoptheclimbout",
+                () -> WaterGameTests::aBoatAtTheBankDoesNotStopTheClimbOut);
+        TEST_FUNCTIONS.register("ababytyrannosauruswalksroundathreedeeppond",
+                () -> WaterPathGameTests::aBabyTyrannosaurusWalksRoundAThreeDeepPond);
+        TEST_FUNCTIONS.register("anadulttriceratopscrossesaonedeepriveranddoesnottakethethirtyblockdetour",
+                () -> WaterPathGameTests::anAdultTriceratopsCrossesAOneDeepRiverAndDoesNotTakeTheThirtyBlockDetour);
+        TEST_FUNCTIONS.register("onecrossingbeatsthesandbarroutethatisfourcheaperwithnotoll",
+                () -> WaterPathGameTests::oneCrossingBeatsTheSandBarRouteThatIsFourCheaperWithNoToll);
+        TEST_FUNCTIONS.register("withatollofzerotheislandroutewins",
+                () -> WaterPathGameTests::withATollOfZeroTheIslandRouteWins);
+        TEST_FUNCTIONS.register("areloadthatmakesdeepwatercostlymovestheroutetoland",
+                () -> WaterPathGameTests::aReloadThatMakesDeepWaterCostlyMovesTheRouteToLand);
+        TEST_FUNCTIONS.register("onehundredidleanimalsrebuildnopricesin1200ticksandatmostonehundredafterareload",
+                () -> WaterPathGameTests::oneHundredIdleAnimalsRebuildNoPricesIn1200TicksAndAtMostOneHundredAfterAReload);
+        TEST_FUNCTIONS.register("ahungryanimalretriesonceandreachesthespotbesideitsfeeder",
+                () -> WaterPathGameTests::aHungryAnimalRetriesOnceAndReachesTheSpotBesideItsFeeder);
+        TEST_FUNCTIONS.register("athirstyanimalretriesonthewaytoitswater",
+                () -> WaterPathGameTests::aThirstyAnimalRetriesOnTheWayToItsWater);
+        TEST_FUNCTIONS.register("ahunterretriesonthewaytoitsprey",
+                () -> WaterPathGameTests::aHunterRetriesOnTheWayToItsPrey);
+        TEST_FUNCTIONS.register("aretrythatdoesnotreachthegoalkeepsthefirstresult",
+                () -> WaterPathGameTests::aRetryThatDoesNotReachTheGoalKeepsTheFirstResult);
+        TEST_FUNCTIONS.register("awanderwalkandaherdwalkdonotretry",
+                () -> WaterPathGameTests::aWanderWalkAndAHerdWalkDoNotRetry);
+        TEST_FUNCTIONS.register("aswimmingtriceratopsgoesroundabridgeoneabovethewaterandunderonefiveabove",
+                () -> WaterPathGameTests::aSwimmingTriceratopsGoesRoundABridgeOneAboveTheWaterAndUnderOneFiveAbove);
+        TEST_FUNCTIONS.register("astreamhalfwaydoesnotshortenthewalk",
+                () -> WaterPathGameTests::aStreamHalfWayDoesNotShortenTheWalk);
+        TEST_FUNCTIONS.register("aswimmerfindsapaththroughapondfulloflilypads",
+                () -> WaterPathGameTests::aSwimmerFindsAPathThroughAPondFullOfLilyPads);
+        TEST_FUNCTIONS.register("aherdmemberwadesthroughlilypadsandisnotstopped",
+                () -> WaterPathGameTests::aHerdMemberWadesThroughLilyPadsAndIsNotStopped);
+        TEST_FUNCTIONS.register("withmobgriefingoffthepathgoesoverthelilypads",
+                () -> WaterPathGameTests::withMobGriefingOffThePathGoesOverTheLilyPads);
+        TEST_FUNCTIONS.register("ahuntertargetspreyintheshallowsandnotpreyunderwater",
+                () -> WaterPathGameTests::aHunterTargetsPreyInTheShallowsAndNotPreyUnderWater);
+        TEST_FUNCTIONS.register("apathwaitswhileitsanimalclimbsoutofthewater",
+                () -> WaterPathGameTests::aPathWaitsWhileItsAnimalClimbsOutOfTheWater);
+        TEST_FUNCTIONS.register("agallimimusandatyrannosauruskeeptheirpathonalongswimatrunspeed",
+                () -> WaterPathGameTests::aGallimimusAndATyrannosaurusKeepTheirPathOnALongSwimAtRunSpeed);
+        TEST_FUNCTIONS.register("avelociraptorkeepsitspathonalongswimatwalkspeed",
+                () -> WaterPathGameTests::aVelociraptorKeepsItsPathOnALongSwimAtWalkSpeed);
+        TEST_FUNCTIONS.register("aswimmerbeforeawallthatitspathdoesnotknowisstuck",
+                () -> WaterPathGameTests::aSwimmerBeforeAWallThatItsPathDoesNotKnowIsStuck);
+        TEST_FUNCTIONS.register("aherdmemberfindsitswayoutofdeepwater",
+                () -> WaterPathGameTests::aHerdMemberFindsItsWayOutOfDeepWater);
+        TEST_FUNCTIONS.register("acalfthatfollowsitsparentpaysthewaterpriceandthetoll",
+                () -> WaterPathGameTests::aCalfThatFollowsItsParentPaysTheWaterPriceAndTheToll);
+        TEST_FUNCTIONS.register("afollowrunleavesthewaterpriceofacalfasitis",
+                () -> WaterPathGameTests::aFollowRunLeavesTheWaterPriceOfACalfAsItIs);
+        TEST_FUNCTIONS.register("awadeplaceandashorehavethetypeoftherule",
+                () -> WaterPathGameTests::aWadePlaceAndAShoreHaveTheTypeOfTheRule);
+        TEST_FUNCTIONS.register("afterasecondsearchthatfailsthenextoneforthegoalwaits40ticks",
+                () -> WaterPathGameTests::afterASecondSearchThatFailsTheNextOneForTheGoalWaits40Ticks);
+        TEST_FUNCTIONS.register("ablockchangeduringtheclimbdoesnottakethepathaway",
+                () -> WaterPathGameTests::aBlockChangeDuringTheClimbDoesNotTakeThePathAway);
+        TEST_FUNCTIONS.register("noswimmerleavesapenwithafencewithnopower",
+                () -> WaterFenceGameTests::noSwimmerLeavesAPenWithAFenceWithNoPower);
+        TEST_FUNCTIONS.register("noswimmerleavesapenwithafencewithpower",
+                () -> WaterFenceGameTests::noSwimmerLeavesAPenWithAFenceWithPower);
+        TEST_FUNCTIONS.register("aswimmergoesthroughanopengateinafenceandnotthroughaclosedone",
+                () -> WaterFenceGameTests::aSwimmerGoesThroughAnOpenGateInAFenceAndNotThroughAClosedOne);
+        TEST_FUNCTIONS.register("aswimmergoesthroughanopendoorinafenceandnotthroughaclosedone",
+                () -> WaterFenceGameTests::aSwimmerGoesThroughAnOpenDoorInAFenceAndNotThroughAClosedOne);
+        TEST_FUNCTIONS.register("noswimmerpassesalowsecurityfenceatthebank",
+                () -> WaterFenceGameTests::noSwimmerPassesALowSecurityFenceAtTheBank);
+        TEST_FUNCTIONS.register("noswimmerpassesahighsecurityfenceatthebank",
+                () -> WaterFenceGameTests::noSwimmerPassesAHighSecurityFenceAtTheBank);
+        TEST_FUNCTIONS.register("bothswimmersleavethroughagapinthefenceatthebank",
+                () -> WaterFenceGameTests::bothSwimmersLeaveThroughAGapInTheFenceAtTheBank);
+        TEST_FUNCTIONS.register("anadulttyrannosaurusinathreedeeppondclimbsoutwithin600ticks",
+                () -> ClimbOutGameTests
+                        ::anAdultTyrannosaurusInAThreeDeepPondClimbsOutWithin600Ticks);
+        TEST_FUNCTIONS.register("itstandsonthebankwithintenticksofthekickandneveroverlapsit",
+                () -> ClimbOutGameTests
+                        ::itStandsOnTheBankWithinTenTicksOfTheKickAndNeverOverlapsIt);
+        TEST_FUNCTIONS.register("abanktwoblocksabovethewaterblockisnotclimbed",
+                () -> ClimbOutGameTests::aBankTwoBlocksAboveTheWaterBlockIsNotClimbed);
+        TEST_FUNCTIONS.register("astoneblockovertheledgegivesnokickandnooperation",
+                () -> ClimbOutGameTests::aStoneBlockOverTheLedgeGivesNoKickAndNoOperation);
+        TEST_FUNCTIONS.register("apondwithnoledgestopsthesearchafter600ticks",
+                () -> ClimbOutGameTests::aPondWithNoLedgeStopsTheSearchAfter600Ticks);
+        TEST_FUNCTIONS.register("onesearchrunsatmostsixpathtests",
+                () -> ClimbOutGameTests::oneSearchRunsAtMostSixPathTests);
+        TEST_FUNCTIONS.register("alilypadisnoledge",
+                () -> ClimbOutGameTests::aLilyPadIsNoLedge);
+        TEST_FUNCTIONS.register("asaveduringaclimbloadswithnooperation",
+                () -> ClimbOutGameTests::aSaveDuringAClimbLoadsWithNoOperation);
+        TEST_FUNCTIONS.register("aherdmemberbrachiosaurusgoesupatwoblockbank",
+                () -> ClimbOutGameTests::aHerdMemberBrachiosaurusGoesUpATwoBlockBank);
+        TEST_FUNCTIONS.register("ahunterclimbsoutafterpreyonthebank",
+                () -> ClimbOutGameTests::aHunterClimbsOutAfterPreyOnTheBank);
+        TEST_FUNCTIONS.register("ananimalwithapathoverthebankclimbsoutwithoutthesearch",
+                () -> ClimbOutGameTests::anAnimalWithAPathOverTheBankClimbsOutWithoutTheSearch);
+        TEST_FUNCTIONS.register("atyrannosauruscrossesariverbetweenbanksononepath",
+                () -> ClimbOutGameTests::aTyrannosaurusCrossesARiverBetweenBanksOnOnePath);
+        TEST_FUNCTIONS.register("aherdmemberwithapathoverthebankclimbsout",
+                () -> ClimbOutGameTests::aHerdMemberWithAPathOverTheBankClimbsOut);
+        TEST_FUNCTIONS.register("aswimmerbesideahighbankclimbsoutatthelowplace",
+                () -> ClimbOutGameTests::aSwimmerBesideAHighBankClimbsOutAtTheLowPlace);
+        TEST_FUNCTIONS.register("aswimmergoesroundawalltothenearestledge",
+                () -> ClimbOutGameTests::aSwimmerGoesRoundAWallToTheNearestLedge);
+        TEST_FUNCTIONS.register("sixbadledgesdonothideagoodone",
+                () -> ClimbOutGameTests::sixBadLedgesDoNotHideAGoodOne);
+        TEST_FUNCTIONS.register("aledgethatrefusesthekickisnottakenagain",
+                () -> ClimbOutGameTests::aLedgeThatRefusesTheKickIsNotTakenAgain);
+        TEST_FUNCTIONS.register("aherdmateontheledgedoesnotkeepaswimmerinthewater",
+                () -> ClimbOutGameTests::aHerdMateOnTheLedgeDoesNotKeepASwimmerInTheWater);
+        TEST_FUNCTIONS.register("aherdtriceratopsonapathalongahighbankclimbsout",
+                () -> ClimbOutGameTests::aHerdTriceratopsOnAPathAlongAHighBankClimbsOut);
+        TEST_FUNCTIONS.register("awalkthatgetsnowhereleadstoanotherledge",
+                () -> ClimbOutGameTests::aWalkThatGetsNowhereLeadsToAnotherLedge);
+        TEST_FUNCTIONS.register("ledgesthatallfailedaretriedagain",
+                () -> ClimbOutGameTests::ledgesThatAllFailedAreTriedAgain);
+        TEST_FUNCTIONS.register("aswimmerthatwaitsbesidetheonlyexitgetsthatwayagain",
+                () -> ClimbOutGameTests::aSwimmerThatWaitsBesideTheOnlyExitGetsThatWayAgain);
+        TEST_FUNCTIONS.register("fourtriceratopsclimboutatonelowplace",
+                () -> ClimbOutGameTests::fourTriceratopsClimbOutAtOneLowPlace);
     }
 
     private GameTestInit() {

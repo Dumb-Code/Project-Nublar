@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -43,6 +44,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceB
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.DinosaurLookAtTarget;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.GettingUpFromRestBehaviour;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.ClimbOutOfWater;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.EatCarcass;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SoloHuntRoamBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SoloHuntingBehaviour;
@@ -68,6 +70,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
@@ -91,6 +94,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -102,6 +106,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -118,6 +123,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveCon
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnEasing;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDisplay;
@@ -186,8 +192,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** The volume of a newborn's voice and of its step, as a share of an adult's (start values). */
     private static final float NEWBORN_VOLUME = 0.2F;
     private static final float NEWBORN_STEP_VOLUME = 0.1F;
-    /** The pitch of a newborn's step, times the block's (start value); an adult has the block's own pitch. */
-    private static final float NEWBORN_STEP_PITCH = 2.0F;
     /** Vanilla's random part of a voice's pitch, up and down ({@code LivingEntity.getVoicePitch}). */
     private static final float VOICE_PITCH_SPREAD = 0.2F;
     /** The name of the base pass's colour layer. */
@@ -287,6 +291,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Key of {@link #diedCooked} in the {@link #saveContainer}, written only for an animal that died in fire. */
     private static final String DIED_COOKED_KEY = "died_cooked";
     /**
+     * Key of {@link #IS_SWIMMING_STATE} in the {@link #saveContainer}, written only for a swimmer.
+     * A client gets the first data of a loaded animal before its first tick, so without it a
+     * swimmer seems to start its swim.
+     */
+    private static final String SWIMMING_KEY = "swimming";
+    /** Save key of {@link #isWaterTired}, written only for a tired animal. */
+    private static final String WATER_TIRED_KEY = "WaterTired";
+    /**
      * The most hunger or thirst times a save may hold: a species eats and drinks at most 100
      * times a day, and its day has one time less than that.
      */
@@ -365,6 +377,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final GrowthPass.State growth = new GrowthPass.State(this);
     /** Server: the need bars and scores ({@link #needs}). */
     private final NeedState needs = new NeedState();
+    /** Server: what the water rules keep between two ticks ({@link SwimTravel}). */
+    private final SwimTravel.State water = new SwimTravel.State();
+    /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
+    private final SyncedEdge<Boolean> swimEdge = new SyncedEdge<>(false);
     /** Server: the animal died in fire ({@link #diedCooked}). Saved under {@link #DIED_COOKED_KEY}. */
     private boolean diedCooked;
     /** Server: the prey of the running hunt ({@link #huntTarget}). Not saved. */
@@ -830,6 +846,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * that time: its position is still 0, 0, 0. So a line here must not read blocks or neighbours.
      */
     protected void onGrowthStep() {
+        PathCosts.invalidate(this);
     }
 
     /**
@@ -1035,7 +1052,182 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.refreshDimensions();
         } else if (DINO_DATA.equals(accessor) && this.level().isClientSide()) {
             GenomeEffects.refreshFactors(this);
+        } else if (IS_SWIMMING_STATE.equals(accessor)) {
+            this.swimEdge.onUpdate(this.entityData.get(IS_SWIMMING_STATE));
         }
+    }
+
+    // WATER
+
+    /**
+     * Returns how this animal moves through the place where it is: on land, wading or swimming.
+     * {@code UNSET} until its first tick after a spawn or a load. The server's only: a client reads
+     * {@link #IS_SWIMMING_STATE}.
+     */
+    public WaterMotion.Mode waterMode() {
+        return this.water.mode();
+    }
+
+    /**
+     * Returns the water at the feet of this animal, as the last probe saw it: at most 4 ticks old
+     * while the animal is in water. A column with no water before the first probe. The server's
+     * only.
+     */
+    public WaterMotion.Column waterColumn() {
+        return this.water.column();
+    }
+
+    /**
+     * Returns whether this animal swam until it was tired, so that it stays out of deep water. The
+     * server's only.
+     */
+    public boolean isWaterTired() {
+        return this.water.isTired();
+    }
+
+    /** Server: sets whether this animal is tired of swimming. It is saved. */
+    public void setWaterTired(boolean tired) {
+        this.water.setTired(tired);
+    }
+
+    /**
+     * Returns by how much this animal swims faster than its calm pace, 1 for a calm swim. The
+     * server's only.
+     */
+    public double swimFactor() {
+        return this.water.swimFactor();
+    }
+
+    /**
+     * Server: sets the swim speed against the calm pace.
+     *
+     * @param factor the factor, 1 or more
+     */
+    public void setSwimFactor(double factor) {
+        this.water.setSwimFactor(factor);
+    }
+
+    /**
+     * Returns the edge that tells a client's effects when this animal starts and stops to swim: the
+     * same object on every call.
+     */
+    public SyncedEdge<Boolean> swimEdge() {
+        return this.swimEdge;
+    }
+
+    /** {@link SwimTravel}: what the water rules of this animal keep between two ticks. */
+    SwimTravel.State water() {
+        return this.water;
+    }
+
+    /** Vanilla looks for water at the body here; then the server sets the mode of this tick. */
+    @Override
+    public void baseTick() {
+        super.baseTick();
+        if (!this.level().isClientSide()) {
+            SwimTravel.updateMode(this);
+        }
+    }
+
+    /**
+     * The one place that moves this animal, once a tick: by the motion that a running move
+     * operation chose for this tick, else by the swim step, else as vanilla does.
+     */
+    @Override
+    public void travel(Vec3 input) {
+        HerdMoveControl control = this.ownMoveControl();
+        Vec3 operationMotion = control.takeOperationMotion();
+        if (operationMotion != null) {
+            SwimTravel.breakCovers(this, operationMotion);
+            this.setDeltaMovement(operationMotion);
+            this.move(MoverType.SELF, operationMotion);
+            control.afterOperationMove();
+        } else if (this.waterMode() == WaterMotion.Mode.SWIM) {
+            SwimTravel.swim(this, input);
+        } else {
+            SwimTravel.breakCovers(this, this.getDeltaMovement());
+            super.travel(input);
+        }
+    }
+
+    /** This animal's own control. {@link #getMoveControl} gives that of a mob that it rides. */
+    private HerdMoveControl ownMoveControl() {
+        return (HerdMoveControl) this.moveControl;
+    }
+
+    /** {@link SwimTravel#swim}: vanilla's one step in water, without its gravity. */
+    void travelInWaterWithNoGravity(Vec3 input) {
+        this.travelInWater(input, 0, false, this.getY());
+    }
+
+    /**
+     * The step height of this animal. Only while a swim step moves it, at most up to the surface of
+     * the water.
+     */
+    @Override
+    public float maxUpStep() {
+        return (float) Math.min(super.maxUpStep(), this.water.stepLimit());
+    }
+
+    /** {@link SwimTravel#updateMode}: whether the climb-out moves this animal now. */
+    boolean isClimbingOut() {
+        return this.ownMoveControl().moveOperation() == MoveOperation.CLIMB_OUT;
+    }
+
+    /** A wading animal walks on the ground under the water, as on land. */
+    @Override
+    protected boolean shouldTravelInFluid(FluidState fluidState) {
+        return this.waterMode() != WaterMotion.Mode.WADE && super.shouldTravelInFluid(fluidState);
+    }
+
+    /** The current does not move a wading animal. */
+    @Override
+    public boolean isPushedByFluid() {
+        return this.waterMode() != WaterMotion.Mode.WADE && super.isPushedByFluid();
+    }
+
+    /** Whether a move operation or the swim step sets the height of the body, and not a jump. */
+    private boolean isHeightTaken() {
+        return this.waterMode() == WaterMotion.Mode.SWIM
+                || this.ownMoveControl().moveOperation() != MoveOperation.NONE;
+    }
+
+    @Override
+    public void jumpFromGround() {
+        if (!this.isHeightTaken()) {
+            super.jumpFromGround();
+        }
+    }
+
+    /**
+     * Stops the jump of the move control at its input. The two loaders have different methods for a
+     * jump in water, so an override of vanilla's {@code jumpInLiquid} does nothing on NeoForge. The
+     * jump control calls this in each tick, before vanilla reads the flag.
+     */
+    @Override
+    public void setJumping(boolean jump) {
+        super.setJumping(jump && !this.isHeightTaken());
+    }
+
+    /**
+     * Vanilla makes a boat solid for each entity. Not for a big dinosaur in water ({@link
+     * SwimTravel#pushesPast}).
+     */
+    @Override
+    public boolean canCollideWith(Entity other) {
+        return !SwimTravel.pushesPast(this, other) && super.canCollideWith(other);
+    }
+
+    /**
+     * Vanilla's test, and also true for a boat that this animal goes through ({@link
+     * SwimTravel#pushesPast}), which does not ride it. In its own tick a boat pushes each entity
+     * that touches it, by 0.05 blocks, but not one that has the boat as a passenger ({@code
+     * AbstractBoat.tick}). A swim stroke is only 0.02, so with that push a boat would stop the
+     * swimmer. No other vanilla code asks a mob this about a boat that does not ride it.
+     */
+    @Override
+    public boolean hasPassenger(Entity other) {
+        return super.hasPassenger(other) || SwimTravel.pushesPast(this, other);
     }
 
     // GROWTH
@@ -1309,8 +1501,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (this.scaleModeFixed) {
             output.putBoolean(SCALE_MODE_KEY, this.entityData.get(SCALE_MODE));
         }
+        if (this.isWaterTired()) {
+            output.putBoolean(WATER_TIRED_KEY, true);
+        }
         GrowthPass.save(this);
         this.saveContainer.put(DIED_COOKED_KEY, Codec.BOOL, this.diedCooked ? true : null);
+        this.saveContainer.put(
+                SWIMMING_KEY, Codec.BOOL, this.entityData.get(IS_SWIMMING_STATE) ? true : null);
         this.saveContainer.write(output);
 
         if(headBonePos != null){
@@ -1379,6 +1576,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
         this.saveContainer.read(input);
         this.diedCooked = this.saveContainer.get(DIED_COOKED_KEY, Codec.BOOL).orElse(false);
+        this.entityData.set(
+                IS_SWIMMING_STATE,
+                this.saveContainer.get(SWIMMING_KEY, Codec.BOOL).orElse(false));
+        this.setWaterTired(input.getBooleanOr(WATER_TIRED_KEY, false));
         GrowthPass.load(this);
         if (!this.level().isClientSide()) {
             GrowthPass.firstSize(this);
@@ -1713,7 +1914,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * re-picks its kill on every tick of the death animation. Not a player in creative or spectator mode, whom the
      * fight would drop at once ({@code InvalidateAttackTarget}). Not a target that no bite can hurt: an armour stand
      * (vanilla's {@code attackable}, which the wither asks too) or an invulnerable entity. A hungry hunter locked on to
-     * one and picked nothing else.
+     * one and picked nothing else. Not a target whose eyes are under water; one that stands in the
+     * shallows is prey.
      */
     private boolean isHuntTarget(LivingEntity target) {
         if (!target.isAlive() || target.isDeadOrDying()) {
@@ -1723,6 +1925,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             return false;
         }
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
+            return false;
+        }
+        if (target.isEyeInFluid(FluidTags.WATER)) {
             return false;
         }
         return canTarget(target);
@@ -1988,6 +2193,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
         return List.of(
                 new FirstApplicableBehaviour<Dinosaur>(
+                        // Before all others: a swimmer with no path leaves the water first.
+                        new ClimbOutOfWater<>(),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
                         // Lead decision 8: a travelling follower stops to drink or eat only for a critical need (HerdNeeds).
                         new Drink<>(100).startCondition(HerdNeeds::mayLeaveForNeeds)
@@ -2598,7 +2805,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         SoundType sound = blockState.getSoundType();
         float fraction = (float) this.getGrowthFraction();
         float volume = Mth.lerp(fraction, NEWBORN_STEP_VOLUME, 1.0F) * this.soundJitter();
-        float pitch = Mth.lerp(fraction, NEWBORN_STEP_PITCH, 1.0F) * this.soundJitter();
+        float pitch = (float) GrowthCurve.stepPitch(fraction) * this.soundJitter();
         this.playSound(sound.getStepSound(), sound.getVolume() * VANILLA_STEP_VOLUME * volume,
                 sound.getPitch() * pitch);
     }
@@ -2916,10 +3123,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * A contact in this animal's own tick, as {@link #push(Entity)}. Vanilla's {@code push} of a sleeping body and of
      * a shulker does nothing, so only the other's own tick pushes such a pair: {@code super} keeps that one push.
+     * A boat that this animal goes through in water drifts aside ({@link SwimTravel#shoveBoat}).
      */
     @Override
     protected void doPush(Entity other) {
-        if (other instanceof LivingEntity body && !body.isSleeping() && !(other instanceof Shulker)) {
+        if (other instanceof AbstractBoat boat && SwimTravel.pushesPast(this, boat)) {
+            SwimTravel.shoveBoat(this, boat);
+        } else if (other instanceof LivingEntity body
+                && !body.isSleeping()
+                && !(other instanceof Shulker)) {
             BodyPush.pushApart(this, body);
         } else {
             super.doPush(other);
