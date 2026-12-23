@@ -134,7 +134,7 @@ Status words:
 - **Counted rows:** 1088 (guns not included).
 - **Work left:** 795 rows (423 to make, 70 to export or convert, 158 to import, 144 to check in game), plus 31 shared files for the artist to confirm.
 - **Done:** 262.
-- **Not counted:** 3 rows that wait on the lead, 56 rows with no art needed, 50 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 56 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -2935,6 +2935,7 @@ The things that Release 1 adds (backlog R01 to R08). Each row of the first table
 | Paleobotanist villager skin | Trades plants | Not in Beta | R01 | Missing |
 | Compsognathus, Microceratus, Parasaurolophus, Mosasaurus, Pteranodon (D484): model, full clip list, complete skin sets per gender, own sounds, hatchling sounds, egg model and textures (no egg for the Mosasaurus, D538) | Five new species | Not in Beta | R02, R07, R08 | REPO (check per species) |
 | Gestation tank (D538): empty tank and tank with a Mosasaurus embryo: models, clips, textures, glow, sounds, GUI | Grows the Mosasaurus, which has no egg | Not in Beta | R07 | REPO machines/gestation_tank/: both models, their textures and glow, and the clips exist. Missing: sounds, GUI. Look on all 16 dyes: docs/mockups/2026-12-08-dyes-gestation-tank.png and docs/mockups/2026-12-08-dyes-gestation-tank-glass.png (D539) |
+| Raw and cooked meat of the five species: 10 item sprites | Drops from a dead animal | Not in Beta | R02, R07, R08 | REPO sprites/meat/: all 10 exist, 16 × 16, ready to import (folders `compsagnathus`, `microceratus`, `mosasaurus`, `parasaurolophus`, `pteranadon`). Not the older files in `_old/` |
 | Fossil item sprites and ore overlays for the five species (the Pteranodon's with R08) | Fossils to find | Not in Beta | R02, R07, R08 | Missing |
 | Fish Feeder: model, hatch clip, textures, sounds, GUI | Feeds the Mosasaurus | Not in Beta | R06 | REPO machines/feeders/Fish Feeder/: model, 2 textures and the clips `Idle` and `Idle(Without fishes)` exist. Missing: hatch clip, sounds, GUI |
 
