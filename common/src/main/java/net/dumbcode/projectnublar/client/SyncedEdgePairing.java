@@ -55,5 +55,6 @@ public final class SyncedEdgePairing {
      */
     private static void endPairing(Dinosaur dinosaur) {
         dinosaur.swimEdge().endPairing();
+        dinosaur.reverseEdge().endPairing();
     }
 }

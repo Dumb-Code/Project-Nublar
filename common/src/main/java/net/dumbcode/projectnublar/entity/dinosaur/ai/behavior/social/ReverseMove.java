@@ -1,0 +1,376 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ReverseLimits;
+import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.WaterProbe;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The walk backward of an animal that makes room before it turns (F2.1, D753): slow, straight back,
+ * with the body turned as it was. One object is one reverse.
+ *
+ * <p>Before each step it tests the place that the step leads to. It never goes into a block, off an
+ * edge, into deep water, into a fence, onto another animal or toward a threat, and it stops at once
+ * when the next step is not possible. It also ends after {@code movement.reverse.max_blocks} and
+ * {@code movement.reverse.max_ticks}, with its braking in them.
+ *
+ * <p>Cost: in each tick of a reverse one test of the box, one search for entities in it and the
+ * blocks in it and one block under it. Nothing for an animal that does not reverse. The server
+ * thread only.
+ */
+public final class ReverseMove implements BodyMove {
+    /** What makes an animal walk backward. */
+    public enum Trigger {
+        /** It leaves the food or the water in front of it. */
+        DEPARTURE,
+        /** It has no room for a tight turn. */
+        TIGHT_TURN,
+        /** It flees into a dead end. */
+        BLOCKED_FLIGHT
+    }
+
+    /** The speed of a reverse as a share of the animal's own walk. */
+    private static final double SPEED_SHARE = 1.0 / 3;
+
+    /** The part of the animal's acceleration ticks in which the reverse gets its full speed. */
+    private static final double SPEED_UP_SHARE = 2.0 / 3;
+
+    /** How near a threat behind the animal stops it, in blocks (start value). */
+    private static final double THREAT_BLOCKS = 16;
+
+    /** The cosine of 60 degrees (start value): a block this near to straight ahead is faced. */
+    private static final double FACED_COSINE = 0.5;
+
+    /** What vanilla leaves of a fall speed in each tick. */
+    private static final double FALL_KEPT = 0.98;
+
+    /** Two boxes that only touch do not overlap. In blocks. */
+    private static final double TOUCH = 1.0E-7;
+
+    /** A slower step is none, in blocks per tick. */
+    private static final double STILL = 1.0E-5;
+
+    private final Vec3 facing;
+    private final Vec3 start;
+
+    /** The block that the animal leaves, at each height, {@code null} for none. */
+    private final @Nullable AABB faced;
+
+    private final ReverseLimits limits;
+    private final double topSpeed;
+    private final int accelerationTicks;
+
+    /** What the speed loses in each tick of the braking. */
+    private final double brake;
+
+    private int ticks;
+    private double speed;
+    private double fallSpeed;
+
+    /** Whether the animal has the space that it wanted, and only slows down. */
+    private boolean isBraking;
+
+    private ReverseMove(
+            Dinosaur animal, Vec3 facing, @Nullable BlockPos faced, ReverseLimits limits) {
+        this.facing = facing;
+        this.start = animal.position();
+        this.faced =
+                faced == null
+                        ? null
+                        : new AABB(faced)
+                                .setMinY(Double.NEGATIVE_INFINITY)
+                                .setMaxY(Double.POSITIVE_INFINITY);
+        this.limits = limits;
+        double attribute = animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        this.topSpeed = topSpeed(GroundSpeed.groundSpeed(1, attribute));
+        this.accelerationTicks = BodyMass.accelerationTicks(animal);
+        this.brake = this.topSpeed / BodyMass.brakingTicks(animal);
+    }
+
+    // The start and the end.
+
+    /**
+     * Starts a reverse when one is possible now. An animal that cannot reverse goes on as before.
+     *
+     * @param animal the animal, on the server
+     * @param trigger why it makes room
+     * @param faced the block that it leaves; with {@link Trigger#DEPARTURE} no reverse starts for
+     *     {@code null} or for a block that is not in front of the animal
+     * @return whether the reverse runs now
+     */
+    public static boolean tryStart(Dinosaur animal, Trigger trigger, @Nullable BlockPos faced) {
+        ReverseLimits limits = ReverseLimits.current();
+        if (!limits.areOn()
+                || !animal.isReverseReady()
+                || !animal.isAlive()
+                || !(animal.getMoveControl() instanceof HerdMoveControl control)
+                || control.moveOperation() != MoveOperation.NONE) {
+            return false;
+        }
+        Vec3 facing = Vec3.directionFromRotation(0, animal.yBodyRot);
+        if (trigger == Trigger.DEPARTURE && (faced == null || !isFaced(animal, facing, faced))) {
+            return false;
+        }
+
+        ReverseMove move = new ReverseMove(animal, facing, faced, limits);
+        double firstSpeed = move.isClear(animal) ? 0 : move.nextSpeed(animal);
+        if (firstSpeed <= STILL
+                || !mayStep(animal, facing, facing.scale(-firstSpeed))
+                || !control.request(MoveOperation.REVERSE, move)) {
+            return false;
+        }
+        animal.startReverse();
+        return true;
+    }
+
+    /**
+     * Ends the reverse of an animal: it stands, and the time until its next reverse begins. A walk
+     * that began during the reverse goes on from here.
+     *
+     * @param animal an animal that walks backward now
+     */
+    public static void stop(Dinosaur animal) {
+        if (animal.getMoveControl() instanceof HerdMoveControl control) {
+            control.end(MoveOperation.REVERSE);
+        }
+        // With no pull down a body loses the ground for a tick, and in it no path can be planned.
+        animal.setDeltaMovement(0, nextFallSpeed(animal, animal.getDeltaMovement().y), 0);
+        animal.endReverse();
+    }
+
+    // The reverse, tick by tick.
+
+    /** One step back, and down when the ground there is lower. */
+    @Override
+    public @Nullable Vec3 motion(Dinosaur animal) {
+        this.isBraking |= this.isClear(animal);
+        this.speed = this.nextSpeed(animal);
+        Vec3 step = this.facing.scale(-this.speed);
+        if (this.speed <= STILL || !mayStep(animal, this.facing, step)) {
+            stop(animal);
+            return null;
+        }
+        this.ticks++;
+        this.fallSpeed = nextFallSpeed(animal, this.fallSpeed);
+        return new Vec3(step.x, this.fallSpeed, step.z);
+    }
+
+    @Override
+    public boolean afterMove(Dinosaur animal) {
+        if (animal.verticalCollisionBelow) {
+            this.fallSpeed = 0;
+        }
+        return true;
+    }
+
+    /** Returns the fall speed one tick later, as vanilla's gravity has it. */
+    static double nextFallSpeed(Dinosaur animal, double fallSpeed) {
+        return (fallSpeed - animal.getGravity()) * FALL_KEPT;
+    }
+
+    /** Whether the front of the animal is far enough from the block that it leaves. */
+    private boolean isClear(Dinosaur animal) {
+        return this.faced != null
+                && animal.getBoundingBox().distanceToSqr(this.faced)
+                        >= this.limits.clearBlocks() * this.limits.clearBlocks();
+    }
+
+    private double nextSpeed(Dinosaur animal) {
+        double wanted =
+                this.isBraking
+                        ? this.speed - this.brake
+                        : speedUp(this.speed, this.topSpeed, this.accelerationTicks);
+        double blocksLeft =
+                this.limits.maxBlocks() - this.start.subtract(animal.position()).dot(this.facing);
+        double limit =
+                speedToStopWithin(blocksLeft, this.limits.maxTicks() - this.ticks, this.brake);
+        return Math.min(wanted, limit);
+    }
+
+    static double topSpeed(double walkSpeed) {
+        return walkSpeed * SPEED_SHARE;
+    }
+
+    /** The speed one tick later, on a straight line to the full speed. */
+    static double speedUp(double speed, double topSpeed, int accelerationTicks) {
+        return Math.min(topSpeed, speed + topSpeed / (accelerationTicks * SPEED_UP_SHARE));
+    }
+
+    /**
+     * Returns the highest speed of the next tick from which a body stands again inside both limits
+     * when each tick after it is slower by {@code brake}.
+     */
+    static double speedToStopWithin(double blocksLeft, int ticksLeft, double brake) {
+        if (blocksLeft <= 0 || ticksLeft <= 0 || brake <= 0) {
+            return 0;
+        }
+        // From speed v the way is v + (v - brake) + ... = v * (v + brake) / (2 * brake).
+        double byBlocks = brake * (Math.sqrt(1 + 8 * blocksLeft / brake) - 1) / 2;
+        return Math.min(Math.min(byBlocks, blocksLeft), brake * ticksLeft);
+    }
+
+    // The test of a step.
+
+    /**
+     * Whether a block is in front of the animal; not one beside it or in the column of its feet. An
+     * animal that wades drinks from the water at its feet, and can never get clear of it.
+     */
+    private static boolean isFaced(Dinosaur animal, Vec3 facing, BlockPos block) {
+        if (block.getX() == animal.getBlockX() && block.getZ() == animal.getBlockZ()) {
+            return false;
+        }
+        Vec3 way = Vec3.atCenterOf(block).subtract(animal.position()).horizontal();
+        return way.dot(facing) > way.length() * FACED_COSINE;
+    }
+
+    /** Whether the animal may take a level step now. */
+    private static boolean mayStep(Dinosaur animal, Vec3 facing, Vec3 step) {
+        boolean isFree =
+                !animal.isVehicle()
+                        && !animal.isPassenger()
+                        && !animal.isEating()
+                        && !animal.isDrinking()
+                        && !animal.isSitting()
+                        && !animal.isResting()
+                        && animal.waterMode() != Mode.SWIM;
+        if (!isFree || hasThreatBehind(animal, facing)) {
+            return false;
+        }
+        Level level = animal.level();
+        AABB box = animal.getBoundingBox().move(step);
+        Vec3 middle = box.getCenter();
+        return !LabHatchling.blocksMove(animal, middle.x, middle.z)
+                && BodyFit.isFree(level, animal, box.deflate(TOUCH), ThinCover.readAsAir(animal))
+                && BodyFit.fullSupport(level, box)
+                && !meetsDanger(animal, box)
+                && !entersAnimal(animal, box);
+    }
+
+    /** Whether the attack target of the animal or the mob that hurt it is near and behind it. */
+    private static boolean hasThreatBehind(Dinosaur animal, Vec3 facing) {
+        return isThreatBehind(animal, facing, animal.getTarget())
+                || isThreatBehind(animal, facing, animal.getLastHurtByMob());
+    }
+
+    private static boolean isThreatBehind(
+            Dinosaur animal, Vec3 facing, @Nullable LivingEntity threat) {
+        return threat != null
+                && threat.isAlive()
+                && threat.level() == animal.level()
+                && threat.closerThan(animal, THREAT_BLOCKS)
+                && isBehind(facing, threat.position().subtract(animal.position()));
+    }
+
+    /**
+     * Returns whether a step back leads nearer to a place.
+     *
+     * @param facing the level direction in which the animal looks
+     * @param way the way from the animal to the place
+     */
+    static boolean isBehind(Vec3 facing, Vec3 way) {
+        return way.dot(facing) < 0;
+    }
+
+    /**
+     * Whether the body would go into another animal or a player, or deeper into one that it
+     * touches: during a reverse nothing pushes it back. A herd mate at its side, whose box often
+     * touches it at a feeder, does not hold it.
+     *
+     * @param box the box of the animal after the step
+     */
+    private static boolean entersAnimal(Dinosaur animal, AABB box) {
+        AABB before = animal.getBoundingBox();
+        for (Entity other : animal.level().getEntities(animal, box, ReverseMove::isBody)) {
+            AABB body = other.getBoundingBox();
+            if (overlap(box, body) > overlap(before, body) + TOUCH) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns how deep two bodies at the same height are in each other: the shortest level way that
+     * parts them, in blocks, 0 when they do not touch.
+     */
+    static double overlap(AABB body, AABB other) {
+        double alongX = Math.min(body.maxX, other.maxX) - Math.max(body.minX, other.minX);
+        double alongZ = Math.min(body.maxZ, other.maxZ) - Math.max(body.minZ, other.minZ);
+        return Math.max(0, Math.min(alongX, alongZ));
+    }
+
+    private static boolean isBody(Entity entity) {
+        return entity instanceof LivingEntity && entity.isAlive() && !entity.isSpectator();
+    }
+
+    /** Whether a body in a box touches a fence, fire or powder snow, or would swim there. */
+    private static boolean meetsDanger(Dinosaur animal, AABB box) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        int topY = Mth.floor(box.maxY - TOUCH);
+        int feetY = Mth.floor(box.minY + TOUCH);
+        for (int x = Mth.floor(box.minX + TOUCH); x <= Mth.floor(box.maxX - TOUCH); x++) {
+            for (int z = Mth.floor(box.minZ + TOUCH); z <= Mth.floor(box.maxZ - TOUCH); z++) {
+                if (isColumnDangerous(animal, cell.set(x, topY, z), feetY)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Reads one column from {@code cell} down to the ground, at most one block under the feet. */
+    private static boolean isColumnDangerous(
+            Dinosaur animal, BlockPos.MutableBlockPos cell, int feetY) {
+        Level level = animal.level();
+        for (int y = cell.getY(); y >= feetY - 1; y--) {
+            BlockState state = level.getBlockState(cell.setY(y));
+            if (state.isAir()) {
+                continue;
+            }
+            if (isDanger(level, cell, state)) {
+                return true;
+            }
+            if (y <= feetY) {
+                if (WaterSpots.isWater(state) && isDeep(animal, cell)) {
+                    return true;
+                }
+                if (!state.getCollisionShape(level, cell).isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isDanger(Level level, BlockPos cell, BlockState state) {
+        return BodyFit.isFenceLike(level, cell)
+                || NodeEvaluator.isBurningBlock(state)
+                || state.is(Blocks.POWDER_SNOW);
+    }
+
+    /** Whether the animal would swim in the water at a cell, by the test of its water mode. */
+    private static boolean isDeep(Dinosaur animal, BlockPos cell) {
+        double height = BodyMass.heightBlocks(animal);
+        double entry = WaterMotion.swimEntryDepth(BodyMass.profile(animal).wadeShare(), height);
+        WaterMotion.Column column =
+                WaterProbe.probe(animal.level(), cell, entry, height, ThinCover.readAsAir(animal));
+        return WaterMotion.classify(column, entry) == Mode.SWIM;
+    }
+}

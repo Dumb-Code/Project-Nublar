@@ -55,6 +55,6 @@ class DinosaurSyncedDataOrderTest {
                 Dinosaur.LOOKING_LEFT_STATE, Dinosaur.LOOKING_RIGHT_STATE, Dinosaur.TURNING_LEFT_STATE,
                 Dinosaur.TURNING_RIGHT_STATE,
                 Dinosaur.BIRTH_STAMP, Dinosaur.FROZEN_AGE, Dinosaur.SIZE_RATIO,
-                Dinosaur.URGENT_NEED, Dinosaur.ACTIVITY);
+                Dinosaur.URGENT_NEED, Dinosaur.ACTIVITY, Dinosaur.REVERSING);
     }
 }

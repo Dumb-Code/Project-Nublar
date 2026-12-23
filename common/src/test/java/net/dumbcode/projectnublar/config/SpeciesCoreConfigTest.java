@@ -85,7 +85,7 @@ class SpeciesCoreConfigTest {
         assertEquals(3.0, config.reverseMaxBlocks(), TOLERANCE);
         assertEquals(60, config.reverseMaxTicks());
         assertEquals(100, config.reverseCooldownTicks());
-        assertEquals(1.0, config.reverseDepartureClearBlocks(), TOLERANCE);
+        assertEquals(2.0, config.reverseDepartureClearBlocks(), TOLERANCE);
         assertEquals(10, config.jumpGapTicks());
     }
 

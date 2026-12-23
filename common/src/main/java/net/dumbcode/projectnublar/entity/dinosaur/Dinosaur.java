@@ -46,6 +46,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.DinosaurLoo
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.GettingUpFromRestBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.ClimbOutOfWater;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.EatCarcass;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SeekBank;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SoloHuntRoamBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SoloHuntingBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestFeederSensor;
@@ -124,6 +125,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnEasing;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDisplay;
@@ -223,7 +225,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
-    // order they are defined here, from DINO_DATA down to ACTIVITY, and the server and every client
+    // order they are defined here, from DINO_DATA down to REVERSING, and the server and every client
     // must give each value the same number. Do not move or reorder them; add a new value only after the last one.
     // DinosaurSyncedDataOrderTest pins this order.
     public static EntityDataAccessor<DinoData> DINO_DATA = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.DINO_DATA);
@@ -350,6 +352,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** What the animal does now, a {@link DinoActivity#id()}. The server writes it; it is sent when it changes. */
     public static final EntityDataAccessor<Byte> ACTIVITY = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
+     * The animal walks backward now ({@link ReverseMove}). The server writes it at the start and at
+     * the end.
+     */
+    public static final EntityDataAccessor<Boolean> REVERSING =
+            SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
+    /**
      * The {@code MOVEMENT_SPEED} attribute of a dinosaur before its first stats, and the adult's value for a species
      * with no walk speed in its file. The ground speed is 0.138 x modifier^2 blocks per tick at this value.
      */
@@ -380,8 +388,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final NeedState needs = new NeedState();
     /** Server: what the water rules keep between two ticks ({@link SwimTravel}). */
     private final SwimTravel.State water = new SwimTravel.State();
+    /**
+     * Server: a bank search runs now ({@link #seeksBank}), apart from the saved tired flag. Not
+     * saved.
+     */
+    private boolean seeksBank;
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
     private final SyncedEdge<Boolean> swimEdge = new SyncedEdge<>(false);
+    /** Client: the starts and ends of a walk backward, for effects ({@link #reverseEdge}). */
+    private final SyncedEdge<Boolean> reverseEdge = new SyncedEdge<>(false);
+    /**
+     * Server: the game time from which the animal may walk backward again ({@link
+     * #isReverseReady}). Not saved.
+     */
+    private long nextReverseTime;
     /** Server: the animal died in fire ({@link #diedCooked}). Saved under {@link #DIED_COOKED_KEY}. */
     private boolean diedCooked;
     /** Server: the prey of the running hunt ({@link #huntTarget}). Not saved. */
@@ -544,6 +564,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (this.deathTime == 1) {
             this.getNavigation().stop();
             this.getBrain().stopAll(level, this);
+            if (this.entityData.get(REVERSING)) {
+                // The move control, which ends a reverse, no longer ticks.
+                ReverseMove.stop(this);
+            }
         }
         if (this.deathTime >= this.deathTicks() && !this.isRemoved()) {
             CarcassEntity.spawnFrom(this);
@@ -858,6 +882,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     protected void afterGrowthPass() {
         LabHatchling.tick(this);
+        RaisedToAdult.tick(this);
     }
 
     /**
@@ -1055,6 +1080,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             GenomeEffects.refreshFactors(this);
         } else if (IS_SWIMMING_STATE.equals(accessor)) {
             this.swimEdge.onUpdate(this.entityData.get(IS_SWIMMING_STATE));
+        } else if (REVERSING.equals(accessor)) {
+            this.reverseEdge.onUpdate(this.entityData.get(REVERSING));
         }
     }
 
@@ -1089,6 +1116,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Server: sets whether this animal is tired of swimming. It is saved. */
     public void setWaterTired(boolean tired) {
         this.water.setTired(tired);
+    }
+
+    /**
+     * Returns whether this animal looks for a bank or swims to one now, because it is tired. Its
+     * walks to food and water wait for that time. It is not saved. The server's only.
+     */
+    public boolean seeksBank() {
+        return this.seeksBank;
+    }
+
+    /** Server: sets whether this animal is on its way to a bank. Only {@link SeekBank} sets it. */
+    public void setSeeksBank(boolean seeksBank) {
+        this.seeksBank = seeksBank;
     }
 
     /**
@@ -1229,6 +1269,45 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public boolean hasPassenger(Entity other) {
         return super.hasPassenger(other) || SwimTravel.pushesPast(this, other);
+    }
+
+    // REVERSE
+
+    /**
+     * Returns the edge that tells a client's effects when this animal starts and stops to walk
+     * backward: the same object on every call.
+     */
+    public SyncedEdge<Boolean> reverseEdge() {
+        return this.reverseEdge;
+    }
+
+    /**
+     * Returns whether this animal may walk backward again: the time after its last reverse is over
+     * ({@code movement.reverse.cooldown_ticks}). The server's only.
+     */
+    public boolean isReverseReady() {
+        return this.level().getGameTime() >= this.nextReverseTime;
+    }
+
+    /**
+     * Server: tells the clients that this animal walks backward, and turns its yaw to its body at
+     * once. The two can differ after a meal, and a body that moves turns to the yaw. Only {@link
+     * ReverseMove} calls it.
+     */
+    public void startReverse() {
+        super.setYRot(this.yBodyRot);
+        this.turnTick = Integer.MIN_VALUE;
+        this.entityData.set(REVERSING, true);
+    }
+
+    /**
+     * Server: tells the clients that this animal no longer walks backward, and starts the time until
+     * its next reverse. Only {@link ReverseMove} calls it.
+     */
+    public void endReverse() {
+        this.entityData.set(REVERSING, false);
+        this.nextReverseTime =
+                this.level().getGameTime() + NublarConfig.species().reverseCooldownTicks();
     }
 
     // GROWTH
@@ -1467,12 +1546,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(SIZE_RATIO, Float.NaN);
         builder.define(URGENT_NEED, UrgentNeed.NONE.id());
         builder.define(ACTIVITY, DinoActivity.IDLE.id());
+        builder.define(REVERSING, false);
     }
 
     @Override
     public void addAdditionalSaveData(ValueOutput output) {
         SaveVersion.write(output);
         super.addAdditionalSaveData(output);
+        this.saveOwnData(output);
+    }
+
+    /**
+     * Writes the saved values that a dinosaur has and vanilla's animals do not: the part of
+     * {@link #addAdditionalSaveData} after vanilla's own. The GameTest that saves and loads an
+     * animal reads it, to find a key that a load does not bring back.
+     *
+     * @param output the save data of this animal
+     */
+    public void saveOwnData(ValueOutput output) {
         output.store("dino_data", DinoData.CODEC, this.getDinoData());
         output.storeNullable(HIDDEN_COLOURS_KEY, HiddenColours.CODEC,
                 this.hiddenColours.isEmpty() ? null : this.hiddenColours);
@@ -2129,6 +2220,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
         this.forgetEndedHunt();
+        // Before the brain and the stamina: they read the swim speed and the end of a rest in deep water.
+        SwimEffort.tick(this);
         // Before the brain: no behaviour starts from the walk of a leader that lost or took the lead (L1, L2).
         HerdLeading.settleLeaderChange(this);
         // SmartBrainLib 2 ticks the brain after this method returns, so the steps below read last tick's brain result.
@@ -2139,7 +2232,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // predicate runs on the client only.
         boolean selfPropelled = this.getMoveControl() instanceof HerdMoveControl herd ? herd.isSelfPropelled()
                 : this.getNavigation().isInProgress() || this.getMoveControl().hasWanted();
-        this.entityData.set(SHOULD_TICK_STAMINA, selfPropelled || this.isSwimming());
+        this.entityData.set(SHOULD_TICK_STAMINA, selfPropelled || SwimEffort.swims(this));
         // Once a second is enough for the client's leader crown.
         if (this.tickCount % 20 == 0) {
             this.entityData.set(GROUP_LEADER, GroupManager.isLeader(this));
@@ -2192,21 +2285,27 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public List<? extends BehaviorControl<?>> getAlwaysRunningBehaviours(Dinosaur owner) {
         return List.of(
+                // Before all others: the bank comes before the needs of a tired swimmer.
+                new SeekBank<>(),
                 new DinosaurLookAtTarget<>().stopIf((entity) -> (entity instanceof Dinosaur dinosaur) && (dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying())),
                 new ChaseWalk().stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
                 // Lead decision 8: a travelling follower leaves the line only for a critical need (HerdNeeds).
-                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(HerdNeeds::mayLeaveForNeeds),
+                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkForNeeds),
                 // Its own close-enough of 0: the walk ends in eating reach, not 3 blocks out (Task 41).
-                new WalkToNearestFeeder<>().startCondition(HerdNeeds::mayLeaveForNeeds),
-                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(HerdNeeds::mayLeaveForNeeds),
-                new CalfFollow(),
+                new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkForNeeds),
+                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkForNeeds),
+                new CalfFollow().startCondition(calf -> !calf.seeksBank()),
                 new JoinGroup<>(),
                 new ThreatDisplay<>(34),
                 new FollowFormation<>()
         );
     }
 
+    /** Whether a walk to food or water may start: the way of a tired swimmer to a bank comes first. */
+    private static boolean mayWalkForNeeds(Dinosaur dinosaur) {
+        return !dinosaur.seeksBank() && HerdNeeds.mayLeaveForNeeds(dinosaur);
+    }
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
@@ -2385,7 +2484,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     private void tickRestRecovery() {
-        if(this.isResting() && restTicks >= REST_RECOVERY_INTERVAL_TICKS){
+        if (this.isResting()
+                && restTicks >= REST_RECOVERY_INTERVAL_TICKS
+                && !SwimEffort.swims(this)) {
             if(DinoNeedsUtils.getMaxStamina(this) > DinoNeedsUtils.getCurrentStamina(this)) {
                 float stamina = DinoNeedsUtils.getCurrentStamina(this);
                 float newStamina = stamina + REST_STAMINA_RECOVERY;
@@ -2858,7 +2959,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     public boolean shouldTickStamina(){
-        return this.entityData.get(SHOULD_TICK_STAMINA) && !this.isResting();
+        // A swim drains an animal that still has its resting flag too: it cannot rest in deep water.
+        return this.entityData.get(SHOULD_TICK_STAMINA)
+                && (!this.isResting() || SwimEffort.swims(this));
     }
 
 

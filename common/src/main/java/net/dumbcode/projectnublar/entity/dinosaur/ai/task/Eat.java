@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -88,6 +89,11 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
     protected void stop(E dinosaur) {
         BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_EATING.get());
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
+        // One run eats one item. A hungry animal goes on with the next one, or looks for more.
+        if (!DinoNeedsUtils.isHungry(dinosaur)) {
+            ReverseMove.tryStart(
+                    dinosaur, ReverseMove.Trigger.DEPARTURE, this.foodItem.blockPosition());
+        }
     }
 
 }

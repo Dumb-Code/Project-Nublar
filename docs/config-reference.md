@@ -181,7 +181,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `movement.reverse.max_blocks` | `3.0` | double, 0..6 (blocks; 0 turns the reverse off) | 11.9 | F2.1 |
 | `movement.reverse.max_ticks` | `60` | int, 0..200 | 11.9 | F2.1 |
 | `movement.reverse.cooldown_ticks` | `100` | int, 0..1200 | 11.9 | F2.1 |
-| `movement.reverse.departure_clear_blocks` | `1.0` | double, 0.5..3 (blocks) | 11.9 | F2.1 |
+| `movement.reverse.departure_clear_blocks` | `2.0` | double, 0.5..3 (blocks) | 11.9 | F2.1 |
 | `movement.jump_gap_ticks` | `10` | int, 0..100 | 11.9 | F2.1 |
 | `body.knockback_mass_zero_kg` | `10.0` | double, 0.1..10000 (kg) | 11.9 | F2.1 |
 | `body.knockback_mass_full_kg` | `3162.0` | double, 1..1000000 (kg; must be above the zero mass) | 11.9 | F2.1 |

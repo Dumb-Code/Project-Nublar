@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -191,6 +192,11 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
         BrainUtil.clearMemory(dinosaur,MemoryModuleTypeInit.IS_EATING.get());
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.LOOK_TARGET);
+        // An animal that still wants the rest of the food does not leave it.
+        if (!DinoNeedsUtils.isHungry(dinosaur) || !this.feeder.holdsFoodFor(dinosaur)) {
+            ReverseMove.tryStart(
+                    dinosaur, ReverseMove.Trigger.DEPARTURE, this.feeder.getBlockPos());
+        }
     }
 
 }

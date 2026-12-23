@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -112,8 +113,9 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
 
     @Override
     protected void stop(E entity) {
-        this.drinkSpot = null;
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        ReverseMove.tryStart(entity, ReverseMove.Trigger.DEPARTURE, this.drinkSpot);
+        this.drinkSpot = null;
     }
 }

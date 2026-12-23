@@ -440,7 +440,7 @@ public final class SpeciesCoreConfig {
                     builder.comment(
                                     "The free space in blocks that an animal makes with a reverse",
                                     "before it turns to leave a place (D753). " + TUNED)
-                            .defineInRange("reverse.departure_clear_blocks", 1.0, 0.5, 3.0);
+                            .defineInRange("reverse.departure_clear_blocks", 2.0, 0.5, 3.0);
             jumpGapTicks =
                     builder.comment(
                                     "The least ticks between two jumps of one animal (D754).",
