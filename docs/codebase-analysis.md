@@ -551,7 +551,7 @@ A successful egg becomes an Incubated Egg. An egg leaves the bed with its progre
 A bulb swap rescales each run to keep its progress, with rounding to the nearest tick.
 The machine raises `NO_POWER` and `NO_PLANT_MATTER`. An empty bed adds no egg fault.
 
-**Bed and screen.** The bulb and container slots sit at the bottom right. The bed uses 21 baked pictures for the plant fill.
+**Bed and screen.** The bulb and container slots sit at the bottom right. The bed uses 101 baked pictures for the plant fill and grows by one plant matter per tick (`BedFill`).
 A green check or red cross marks the spot under the held or dragged egg. The bed keeps its colour.
 The slots, bar and chip lie outside the placement area. Leaf strips can intersect the egg or claw.
 The cue checks the full fit rule when the cursor position on the pane, the egg or the bed changes.

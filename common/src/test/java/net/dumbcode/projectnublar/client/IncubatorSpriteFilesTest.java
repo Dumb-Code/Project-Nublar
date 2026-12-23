@@ -39,8 +39,8 @@ final class IncubatorSpriteFilesTest {
     private static final int BED_WIDTH = 158;
     private static final int BED_HEIGHT = 115;
     private static final int BED_BORDER = 4;
-    private static final int BED_COLUMNS = 7;
-    private static final int BED_PICTURES = 21;
+    private static final int BED_COLUMNS = 11;
+    private static final int BED_PICTURES = 101;
     private static final List<String> NINE_SLICES =
             List.of("chip_ok", "chip_warn", "chip_run", "chip_fault", "message");
     private static final List<String> NAMES =
@@ -259,8 +259,8 @@ final class IncubatorSpriteFilesTest {
     @Test
     void theBedSheetHasTwentyOnePictures() throws IOException {
         BufferedImage sheet = image(BED_SHEET);
-        assertEquals(1_106, sheet.getWidth());
-        assertEquals(345, sheet.getHeight());
+        assertEquals(1_738, sheet.getWidth());
+        assertEquals(1_150, sheet.getHeight());
     }
 
     @Test

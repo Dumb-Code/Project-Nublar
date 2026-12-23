@@ -2115,7 +2115,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | --- | --- | --- | --- | --- |
 | Spot cue: green and red square with check and cross | Under the held egg: green where it can go, red where it cannot (D1060) | To check in game | F1.8 | MOD/textures/gui/sprites/incubator/cue_*.png. Agent made it (D310) |
 | Upgrade slots: bulb and container | Slot frames with empty-slot icons for the bulb and the container | To check in game | F1.8 | MOD/textures/gui/sprites/incubator/slot_bulb.png, slot_container.png. Agent made it (D310) |
-| Bed fills with plants | The bed in the pane fills with plants as plant matter goes in, as in 1.12: bare wood, then dark green, then leaves | To check in game | F1.8 | MOD/textures/gui/incubator_bed.png: 21 baked pictures. Check that it matches the 1.12 effect |
+| Bed fills with plants | The bed in the pane fills with plants as plant matter goes in, as in 1.12: bare wood, then dark green, then leaves | To check in game | F1.8 | MOD/textures/gui/incubator_bed.png: 101 baked pictures, one plant matter per tick (D1071). Check that it matches the 1.12 effect |
 | Empty plant slot sprout icon | Plant slot when empty | To check in game | F1.8 | In MOD/textures/gui/incubator.png, bottom left of the bed pane beside the plant bar |
 | Incubator screen | Leaf bed pane, egg markers, plant matter icon and bar | To check in game | F1.8 | MOD/textures/gui/incubator.png. Check in game that each item from the video is there |
 

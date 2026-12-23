@@ -803,6 +803,8 @@ public final class IncubatorGameTests {
                 .thenExecuteAfter(
                         5,
                         () -> {
+                            // Its random direction can leave no room for the next egg.
+                            incubator.removeItem(0, 1);
                             putEgg(helper, incubator);
                             assertNew(helper, incubator, heard, "of an egg", "egg_placed");
                         })
@@ -811,7 +813,7 @@ public final class IncubatorGameTests {
                         () -> {
                             assertNew(helper, incubator, heard, "in the second run", "start");
                             finish(helper, incubator, 1);
-                            assertKind(helper, incubator, 1, EggKind.DEAD);
+                            assertKind(helper, incubator, 0, EggKind.DEAD);
                             assertNew(helper, incubator, heard, "of a failed end", "egg_dies");
                         })
                 .thenExecuteAfter(5, () -> incubator.getEnergyStorage().setEnergy(0))

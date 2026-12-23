@@ -47,38 +47,40 @@ class IncubatorScreenRulesTest {
     // The plant matter.
 
     @Test
-    void theBedShowsPictureZeroWhenEmptyAndTwentyWhenFull() {
+    void theBedShowsPictureZeroWhenEmptyAndHundredWhenFull() {
         assertEquals(0, IncubatorScreenRules.bedPicture(0, 100));
-        assertEquals(20, IncubatorScreenRules.bedPicture(100, 100));
-        assertEquals(20, IncubatorScreenRules.bedPicture(200, 200));
-        assertEquals(10, IncubatorScreenRules.bedPicture(100, 200));
+        assertEquals(100, IncubatorScreenRules.bedPicture(100, 100));
+        assertEquals(100, IncubatorScreenRules.bedPicture(200, 200));
+        assertEquals(50, IncubatorScreenRules.bedPicture(100, 200));
         // Before the first menu data.
         assertEquals(0, IncubatorScreenRules.bedPicture(0, 0));
     }
 
     @Test
-    void sixtyFiveOfAHundredShowsPictureThirteen() {
-        assertEquals(13, IncubatorScreenRules.bedPicture(65, 100));
+    void eachUnitOfAHundredHasItsOwnPicture() {
+        for (int units = 0; units <= 100; units++) {
+            assertEquals(units, IncubatorScreenRules.bedPicture(units, 100));
+        }
     }
 
     @Test
     void aShareBetweenTwoPicturesShowsTheNearerOne() {
-        assertEquals(0, IncubatorScreenRules.bedPicture(2, 100));
-        assertEquals(1, IncubatorScreenRules.bedPicture(3, 100));
+        assertEquals(1, IncubatorScreenRules.bedPicture(1, 150));
+        assertEquals(1, IncubatorScreenRules.bedPicture(2, 150));
     }
 
     @Test
     void aGaugeOverTheLimitShowsTheFullBed() {
-        assertEquals(20, IncubatorScreenRules.bedPicture(170, 150));
+        assertEquals(100, IncubatorScreenRules.bedPicture(170, 150));
     }
 
     @Test
     void thePicturePlaceIsItsColumnAndRowOfTheSheet() {
         assertPicturePlace(0, 0, 0);
-        assertPicturePlace(6, 948, 0);
-        assertPicturePlace(7, 0, 115);
-        assertPicturePlace(13, 948, 115);
-        assertPicturePlace(20, 948, 230);
+        assertPicturePlace(10, 1_580, 0);
+        assertPicturePlace(11, 0, 115);
+        assertPicturePlace(65, 1_580, 575);
+        assertPicturePlace(100, 158, 1_035);
     }
 
     private static void assertPicturePlace(int picture, int x, int y) {

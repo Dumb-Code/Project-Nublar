@@ -67,8 +67,8 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
     private static final int FRAME_FILE_WIDTH = 334;
     private static final int FRAME_FILE_HEIGHT = 222;
     private static final Identifier BED = Constants.modLoc("textures/gui/incubator_bed.png");
-    private static final int BED_FILE_WIDTH = 1106;
-    private static final int BED_FILE_HEIGHT = 345;
+    private static final int BED_FILE_WIDTH = 1738;
+    private static final int BED_FILE_HEIGHT = 1150;
 
     private static final int CHIP_RIGHT = 160;
     private static final int CHIP_LEFT_LIMIT = 15;
@@ -132,6 +132,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     private int intakeCount = NO_READING;
     private @Nullable Arrival arrival;
+    private final BedFill bedFill = new BedFill();
     private int shownUnits = NO_READING;
     private String unitsText = "";
 
@@ -244,10 +245,10 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
                 imageHeight,
                 FRAME_FILE_WIDTH,
                 FRAME_FILE_HEIGHT);
-        extractBed(graphics);
+        double now = frameSeconds();
+        extractBed(graphics, now);
         extractUpgrade(graphics, bulbSlot);
         extractUpgrade(graphics, containerSlot);
-        double now = frameSeconds();
         if (arrival != null && arrival.way().isDone(now)) {
             // Before the bar and the icon: with reduced motion neither shows.
             arrival = null;
@@ -270,8 +271,11 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
         }
     }
 
-    private void extractBed(GuiGraphicsExtractor graphics) {
-        int picture = IncubatorScreenRules.bedPicture(menu.plantMatter(), menu.plantCapacity());
+    private void extractBed(GuiGraphicsExtractor graphics, double now) {
+        int capacity = menu.plantCapacity();
+        // The capacity is 0 until the first data; that empty bed must not start a fill.
+        int units = capacity == 0 ? 0 : bedFill.shown(menu.plantMatter(), now);
+        int picture = IncubatorScreenRules.bedPicture(units, capacity);
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
                 BED,

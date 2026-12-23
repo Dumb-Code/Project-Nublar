@@ -28,8 +28,8 @@ final class IncubatorScreenRules {
     /** The height of a digit. */
     private static final int UNITS_HEIGHT = 8;
 
-    private static final int FULL_BED_PICTURE = 20;
-    private static final int BED_COLUMNS = 7;
+    private static final int FULL_BED_PICTURE = 100;
+    private static final int BED_COLUMNS = 11;
     private static final double DRAG_PIXELS = 3;
     private static final int TICKS_PER_SECOND = 20;
     private static final int SECONDS_PER_MINUTE = 60;
@@ -45,7 +45,7 @@ final class IncubatorScreenRules {
 
     // The plant matter.
 
-    /** Returns the picture of the bed for a gauge, from 0 for bare wood to 20 for a full bed. */
+    /** Returns the picture of the bed for a gauge, from 0 for bare wood to 100 for a full bed. */
     static int bedPicture(int gauge, int capacity) {
         return Math.round(FULL_BED_PICTURE * filled(gauge, capacity));
     }

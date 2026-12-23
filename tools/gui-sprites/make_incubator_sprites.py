@@ -1,4 +1,4 @@
-"""Build the Incubator screen sprites and the 21 bed pictures with Python, Pillow and NumPy.
+"""Build the Incubator screen sprites and the 101 bed pictures with Python, Pillow and NumPy.
 
 Run python tools/gui-sprites/make_incubator_sprites.py from the repo.
 Only --sheet reads the two approved pictures in docs/mockups.
@@ -30,8 +30,8 @@ PAPER, DARK, EDGE, LINE = "#ffffff", "#181016", "#5a5455", "#c6c6c6"
 SPROUT_INK = (90, 84, 85, 255)
 # The two colours of placement(), at its 40 %.
 CUE_OK, CUE_FULL, CUE_ALPHA = (85, 128, 48), (150, 56, 58), 102
-BED_WIDTH, BED_HEIGHT, BED_COLUMNS, BED_ROWS = 158, 115, 7, 3
-BED_STEPS = BED_COLUMNS * BED_ROWS - 1
+BED_WIDTH, BED_HEIGHT, BED_COLUMNS, BED_ROWS = 158, 115, 11, 10
+BED_STEPS = 100
 
 SCREEN = read(GUI / "incubator.png")
 SPROUT = SCREEN.crop((7, 110, 23, 126))
@@ -276,7 +276,7 @@ def sheet(sprites, pictures):
     pair("cue_cross", 1720, 440, full, (107, 69, 7, 7), source=options)
     pair("icon_run_ring", 1840, 20)
     for i, (index, panel, name) in enumerate(
-            [(0, empty, "Empty"), (13, fill, "65 of 100"), (20, eggs, "Incubating")]):
+            [(0, empty, "Empty"), (65, fill, "65 of 100"), (100, eggs, "Incubating")]):
         row, column = divmod(index, BED_COLUMNS)
         u, v = column * BED_WIDTH, row * BED_HEIGHT
         picture = pictures.crop((u, v, u + BED_WIDTH, v + BED_HEIGHT))
