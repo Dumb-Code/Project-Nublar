@@ -27,6 +27,9 @@ public final class IncubatorMenu extends MachineMenu {
     /** The top edge of the bed pane on the screen. */
     public static final int PANE_Y = 9;
 
+    /** The value at which {@link #intakeCount} starts again at 0. */
+    public static final int INTAKE_COUNT_WRAP = IncubatorBlockEntity.INTAKE_COUNT_WRAP;
+
     private static final int GAUGE = 0;
     private static final int CAPACITY = 1;
     private static final int STATE = 2;
