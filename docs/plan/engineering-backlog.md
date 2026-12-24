@@ -10270,6 +10270,7 @@ F4.3 adds the Jeep Wrangler and the FMTV truck, built part by part, and the base
 - [ ] A vehicle stays in the park when its last rider leaves the game. He gets his seat back when he returns, if it is free.
 - [ ] A player can stand, walk and jump on a roof or on the truck's deck and rides along. A low gate stops him. A tilt above about 30° throws him off.
 - [ ] The FMTV truck carries goods in 27 slots, as a vanilla chest boat does.
+- [ ] A vehicle goes through a Nether portal with its riders and goods, as a vanilla boat does, and comes out in a free place. With no free place near the other portal it stays (D1178).
 
 #### Scope: Extras of the lead's pick (D1157)
 
@@ -13228,7 +13229,7 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1098 | F2.1, F2.4 | Do dinosaurs cast a shadow? | Answered 2026-12-23 (lead): yes, as in vanilla, and it grows with the animal | Answered |
 | D1099 | F2.1 | The other four species float "far too out of the water". How deep do they float? | Answered 2026-12-23 (lead): deeper: about the upper third of the trunk shows, with neck and head out. Waterlines 0.77 (Tyrannosaurus), 0.61 (Velociraptor), 0.68 (Dilophosaurus) and 0.64 (Gallimimus) | Answered |
 
-### D1150 to D1177: the lead's answers for F4.3, of 2026-12-23
+### D1150 to D1178: the lead's answers for F4.3, of 2026-12-23
 
 They replace D288 where it names air tricks, D325, the seat counts and D843 for the package that builds the vehicle side.
 
@@ -13262,6 +13263,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1175 | F4.3 | How do the truck's wipers move? | Answered 2026-12-23 (lead): fixed after he saw the blade swing without its arm: both move as one | Answered |
 | D1176 | F4.3 | From how many pieces is the truck built? | Answered 2026-12-23 (lead): more than before. The body becomes a chassis, a cab and a cargo deck, so the truck has 10 parts | Answered |
 | D1177 | F4.3 | Are the agent-made vehicle icons and effect sprites final? | Answered 2026-12-23 (lead): no. They are placeholders, and a human artist replaces them: 7 item sprites, the backfire, the wind line and the 2 tyre marks | Answered |
+| D1178 | F4.3 | What happens when a vehicle drives into a Nether portal? | Answered 2026-12-23 (lead): it travels like a boat, with its riders and goods, and comes out in a free place | Answered |
 
 ## Change log
 
@@ -13453,4 +13455,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-22 (lead: review of the older mod audit):** D1019 to D1056. The lead went through the findings package by package. The rules that fit stand in each package under "Scope: from the audit of 2026-12-22". New packages: F1.14 fixes to the finished lab, F1.15 the lab works while you are away, F3.8 hidden power cables. The body-part package is split into F2.5 to F2.8, so the later M2 packages move up by 3: F2.6 to F2.21 of earlier the same day are now F2.9 to F2.24.
 - **2026-12-23 (lead: natural swimming):** D1072. New package F2.25, the last of M2: swim speed and turning circle per species, a long drift, a light surge per kick, a small roll into turns and a nose that tips at the bank. No diving in Beta. Research: `research_notes/Terrestrial animal swimming/`.
 - **2026-12-23 (lead: answers during the build of F2.1):** D1073 to D1099. Each species floats at a waterline of its own model, dinosaurs cast shadows, an animal backs away until 2 blocks are clear, a changed growth time keeps each animal's progress, and a hunter that is now the weaker one gives up. Young that cannot jump a fence are a step of F2.2.
-- **2026-12-23 (lead: Jeep and truck):** D1150 to D1177. F4.3 no longer waits for M3, and the gate and fence-shock lines move to F4.4. The vehicles drive like real cars, with springs, working headlights and wipers. Air tricks are out. Handling and keys can be configured.
+- **2026-12-23 (lead: Jeep and truck):** D1150 to D1178. F4.3 no longer waits for M3, and the gate and fence-shock lines move to F4.4. The vehicles drive like real cars, with springs, working headlights and wipers. Air tricks are out. Handling and keys can be configured.
