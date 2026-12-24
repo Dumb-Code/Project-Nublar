@@ -118,8 +118,7 @@ public final class PigmentTint {
         List<PaintStep> steps = new ArrayList<>();
         for (Paint paint : entry.paints()) {
             OkLab drawnMiddle = drawnMiddle(paint.middle(), packedColour);
-            steps.add(PaintStep.of(
-                    skin, layer, paint, drawnMiddle, looks, strength, ownColour));
+            steps.add(PaintStep.of(skin, layer, paint, drawnMiddle, looks, strength, ownColour));
         }
         return (painted, patch) ->
                 recoloured(
@@ -218,8 +217,7 @@ public final class PigmentTint {
      * @return 0 for a natural coat to 1 for another colour, such as a picked blue
      */
     public static double ownColour(double largestCoatShift) {
-        return Mth.clamp(
-                (largestCoatShift - NATURAL_SHIFT) / (OWN_SHIFT - NATURAL_SHIFT), 0, 1);
+        return Mth.clamp((largestCoatShift - NATURAL_SHIFT) / (OWN_SHIFT - NATURAL_SHIFT), 0, 1);
     }
 
     /**
@@ -444,8 +442,7 @@ public final class PigmentTint {
          * and b are those of the look for a natural coat. Another coat keeps its hue and gets less
          * chroma, never more.
          */
-        private static OkLab paleGoal(
-                OkLab target, OkLab painted, OkLab drawn, double ownColour) {
+        private static OkLab paleGoal(OkLab target, OkLab painted, OkLab drawn, double ownColour) {
             double lightness = drawn.lightness() + target.lightness() - painted.lightness();
             double chromaShare =
                     Math.min(1, target.chroma() / Math.max(painted.chroma(), MIN_CHROMA));

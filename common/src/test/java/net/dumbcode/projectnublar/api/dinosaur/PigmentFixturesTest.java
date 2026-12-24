@@ -48,16 +48,20 @@ class PigmentFixturesTest {
         }
         assertTrue(
                 faults.isEmpty(),
-                () -> faults.size() + " faults, the first: "
-                        + String.join("\n", faults.subList(0, Math.min(20, faults.size()))));
+                () ->
+                        faults.size()
+                                + " faults, the first: "
+                                + String.join(
+                                        "\n", faults.subList(0, Math.min(20, faults.size()))));
     }
 
     private static void checkFile(Path file, List<String> faults) throws IOException {
         JsonObject fixture = read(file).getAsJsonObject();
         Path tableFile = TABLES.resolve(fixture.get("species").getAsString() + ".json");
-        PigmentTable table = PigmentTable.CODEC
-                .parse(JsonOps.INSTANCE, read(RepositoryFiles.resolve(tableFile)))
-                .getOrThrow();
+        PigmentTable table =
+                PigmentTable.CODEC
+                        .parse(JsonOps.INSTANCE, read(RepositoryFiles.resolve(tableFile)))
+                        .getOrThrow();
         Gender sex = Gender.CODEC.byName(fixture.get("sex").getAsString());
         PigmentTable.Skin skin =
                 withPatchOnEveryLayer(
@@ -107,15 +111,16 @@ class PigmentFixturesTest {
                     () -> file + " " + values);
         }
         int patch = values.has("patch") ? values.get("patch").getAsInt() : 0;
-        IntBinaryOperator tint = PigmentTint.forLayer(
-                skin,
-                layer,
-                packed,
-                shown,
-                vitiligo,
-                values.get("strength").getAsDouble(),
-                1,
-                values.get("own").getAsDouble());
+        IntBinaryOperator tint =
+                PigmentTint.forLayer(
+                        skin,
+                        layer,
+                        packed,
+                        shown,
+                        vitiligo,
+                        values.get("strength").getAsDouble(),
+                        1,
+                        values.get("own").getAsDouble());
 
         String[] before = values.get("before").getAsString().split(" ");
         String[] after = values.get("after").getAsString().split(" ");
@@ -123,9 +128,18 @@ class PigmentFixturesTest {
         for (int texel = 0; texel < before.length; texel++) {
             int drawn = tint.applyAsInt(opaque(before[texel]), patch);
             if (difference(opaque(after[texel]), drawn) > LEVEL_TOLERANCE) {
-                faults.add(file + " " + layer + " " + values.get("shown") + " " + before[texel]
-                        + ": expected " + after[texel] + " but was "
-                        + Integer.toHexString(drawn));
+                faults.add(
+                        file
+                                + " "
+                                + layer
+                                + " "
+                                + values.get("shown")
+                                + " "
+                                + before[texel]
+                                + ": expected "
+                                + after[texel]
+                                + " but was "
+                                + Integer.toHexString(drawn));
             }
         }
     }
@@ -140,11 +154,12 @@ class PigmentFixturesTest {
 
     /** The largest difference of a channel; the alpha is one too. */
     private static int difference(int expected, int actual) {
-        int colour = Math.max(
-                Math.abs(ARGB.red(expected) - ARGB.red(actual)),
+        int colour =
                 Math.max(
-                        Math.abs(ARGB.green(expected) - ARGB.green(actual)),
-                        Math.abs(ARGB.blue(expected) - ARGB.blue(actual))));
+                        Math.abs(ARGB.red(expected) - ARGB.red(actual)),
+                        Math.max(
+                                Math.abs(ARGB.green(expected) - ARGB.green(actual)),
+                                Math.abs(ARGB.blue(expected) - ARGB.blue(actual))));
         return Math.max(colour, Math.abs(ARGB.alpha(expected) - ARGB.alpha(actual)));
     }
 }

@@ -150,21 +150,23 @@ class PigmentTableTest {
     /** The skins of the art manifest, {@code docs/art/f2.4-art-manifest.md}: 22 with both sexes. */
     @Test
     void theShippedTablesHaveEverySkin() throws IOException {
-        Map<String, List<String>> setsOfSpecies = Map.of(
-                "tyrannosaurus_rex", List.of(""),
-                "gallimimus", List.of("", "jw"),
-                "brachiosaurus", List.of("", "sorna"),
-                "triceratops", List.of("", "sorna"),
-                "velociraptor", List.of("", "sorna"),
-                "dilophosaurus", List.of("", "jptg"));
+        Map<String, List<String>> setsOfSpecies =
+                Map.of(
+                        "tyrannosaurus_rex", List.of(""),
+                        "gallimimus", List.of("", "jw"),
+                        "brachiosaurus", List.of("", "sorna"),
+                        "triceratops", List.of("", "sorna"),
+                        "velociraptor", List.of("", "sorna"),
+                        "dilophosaurus", List.of("", "jptg"));
 
         for (var entry : setsOfSpecies.entrySet()) {
-            Path file = RepositoryFiles.resolve(Path.of(
-                    "common/src/main/resources/assets/projectnublar/pigment",
-                    entry.getKey() + ".json"));
+            Path file =
+                    RepositoryFiles.resolve(
+                            Path.of(
+                                    "common/src/main/resources/assets/projectnublar/pigment",
+                                    entry.getKey() + ".json"));
             JsonElement json = JsonParser.parseString(Files.readString(file));
-            PigmentTable table =
-                    PigmentTable.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+            PigmentTable table = PigmentTable.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
 
             assertEquals(entry.getValue().size() * 2, table.skins().size(), entry.getKey());
             for (String set : entry.getValue()) {

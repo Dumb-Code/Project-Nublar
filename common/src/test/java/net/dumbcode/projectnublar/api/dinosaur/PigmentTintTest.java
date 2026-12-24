@@ -219,7 +219,8 @@ class PigmentTintTest {
                         List.of(PigmentCondition.ALBINO),
                         false,
                         1,
-                        1, 0);
+                        1,
+                        0);
         assertTexel(0xFFF9E9E3, coloured.applyAsInt(MIDDLE, NO_PATCH));
     }
 
@@ -246,10 +247,8 @@ class PigmentTintTest {
 
     @Test
     void aBlueAnimalWithAPaleConditionIsAPalerBlueInEveryLayer() {
-        IntBinaryOperator base =
-                coat(BASE, BLUE, 1, 1, PigmentCondition.HYPOMELANISTIC);
-        IntBinaryOperator frill =
-                coat(FRILL, BLUE, 1, 1, PigmentCondition.HYPOMELANISTIC);
+        IntBinaryOperator base = coat(BASE, BLUE, 1, 1, PigmentCondition.HYPOMELANISTIC);
+        IntBinaryOperator frill = coat(FRILL, BLUE, 1, 1, PigmentCondition.HYPOMELANISTIC);
 
         // With no condition: 50507A, 70709A, 28284A, and the frill 2120A0.
         assertTexel(0xFF8B8CB3, base.applyAsInt(MIDDLE, NO_PATCH));
@@ -258,8 +257,7 @@ class PigmentTintTest {
         assertTexel(0xFF7688C3, frill.applyAsInt(ORANGE, NO_PATCH));
         assertTexel(
                 0xFF7878A5,
-                coat(BASE, BLUE, 0.6, 1, PigmentCondition.ISABELLINE)
-                        .applyAsInt(MIDDLE, NO_PATCH));
+                coat(BASE, BLUE, 0.6, 1, PigmentCondition.ISABELLINE).applyAsInt(MIDDLE, NO_PATCH));
         assertTexel(
                 0xFF938E96,
                 coat(BASE, BLUE, 1, 0.5, PigmentCondition.HYPOMELANISTIC)
@@ -270,8 +268,7 @@ class PigmentTintTest {
     void aPaleConditionNeverMakesAPickedColourMoreColourful() {
         for (PigmentCondition pale : PALE) {
             for (int packed : new int[] {BLUE, 0xFF557F7F, 0xFFD5A07F}) {
-                OkLab picked =
-                        OkLab.of(PigmentTint.plain(packed).applyAsInt(MIDDLE, NO_PATCH));
+                OkLab picked = OkLab.of(PigmentTint.plain(packed).applyAsInt(MIDDLE, NO_PATCH));
                 OkLab softened =
                         OkLab.of(coat(BASE, packed, 1, 1, pale).applyAsInt(MIDDLE, NO_PATCH));
 
@@ -283,8 +280,7 @@ class PigmentTintTest {
 
     @Test
     void aNaturalRollWithAPaleConditionLooksAsOnTheSheet() {
-        IntBinaryOperator tint =
-                coat(BASE, NATURAL, 1, 0, PigmentCondition.HYPOMELANISTIC);
+        IntBinaryOperator tint = coat(BASE, NATURAL, 1, 0, PigmentCondition.HYPOMELANISTIC);
 
         // The roll is a trace lighter than the paint; the sheet has B5A890, D7CAB3, 817363.
         assertTexel(0xFFBFB299, tint.applyAsInt(MIDDLE, NO_PATCH));
@@ -336,8 +332,7 @@ class PigmentTintTest {
     /** A layer with a rolled or picked colour. */
     private static IntBinaryOperator coat(
             String layer, int packed, double strength, double own, PigmentCondition shown) {
-        return PigmentTint.forLayer(
-                SKIN, layer, packed, List.of(shown), false, strength, 1, own);
+        return PigmentTint.forLayer(SKIN, layer, packed, List.of(shown), false, strength, 1, own);
     }
 
     @Test
