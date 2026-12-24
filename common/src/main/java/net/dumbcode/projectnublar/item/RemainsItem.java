@@ -49,7 +49,7 @@ public final class RemainsItem extends DNADataItem {
         }
         return Component.translatable(
                 "item.projectnublar.fresh_bone",
-                data.getFormattedType(),
+                data.getDonorLabel(),
                 Component.translatable(
                         "piece.projectnublar." + data.getFossilPiece().getSerializedName()));
     }

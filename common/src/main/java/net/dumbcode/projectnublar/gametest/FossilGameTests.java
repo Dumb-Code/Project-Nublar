@@ -77,6 +77,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.SlotAccess;
@@ -195,6 +196,42 @@ public final class FossilGameTests {
         helper.assertTrue(FossilPouchItem.contents(pouch).getFirst().getCount() == 10,
                 "Contents exposed mutable component stacks");
         helper.succeed();
+    }
+
+    /** Counts the drops before fire or lava can damage them on the next tick. */
+    public static void aDestroyedPouchWith3StacksDropsExactlyThese3StacksOnceAndNoPouch(
+            GameTestHelper helper) {
+        var sources = helper.getLevel().damageSources();
+        checkDestroyedPouch(helper, sources.inFire());
+        checkDestroyedPouch(helper, sources.lava());
+        checkDestroyedPouch(helper, sources.explosion(null));
+        helper.succeed();
+    }
+
+    private static void checkDestroyedPouch(GameTestHelper helper, DamageSource source) {
+        var amber = new ItemStack(ItemInit.AMBER_ITEM.get(), 3);
+        amber.set(DataComponentInit.AMBER_ORIGIN.get(),
+                new AmberOrigin(DepthBand.JURASSIC, BiomeGroup.RIVER));
+        var expected = List.of(pouchSkulls(2, BiomeGroup.DESERT), amber,
+                pouchSkulls(5, BiomeGroup.BADLANDS));
+        ItemEntity pouch = helper.spawnItem(ItemInit.FOSSIL_POUCH.get(), 1.5F, 1, 1.5F);
+        for (ItemStack stack : expected) {
+            FossilPouchItem.insert(pouch.getItem(), stack.copy());
+        }
+        helper.assertTrue(hasContents(pouch.getItem(), expected), "Failed to fill the pouch");
+
+        pouch.hurtServer(helper.getLevel(), source, 5);
+        helper.assertTrue(pouch.isRemoved() && hasContents(pouch.getItem(), List.of()),
+                source + " did not destroy and empty the pouch");
+        var drops = helper.getEntities(EntityTypes.ITEM);
+        helper.assertTrue(drops.size() == 3, source + " dropped " + drops);
+        for (ItemStack stack : expected) {
+            helper.assertTrue(drops.stream().anyMatch(drop ->
+                            drop.position().equals(pouch.position())
+                                    && ItemStack.matches(drop.getItem(), stack)),
+                    source + " did not drop " + stack + " at the pouch");
+        }
+        drops.forEach(Entity::discard);
     }
 
     /** Checks clicks on either endpoint of a swap cannot move the open pouch. */

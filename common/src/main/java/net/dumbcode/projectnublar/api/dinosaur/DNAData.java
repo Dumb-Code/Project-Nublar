@@ -436,21 +436,6 @@ public class DNAData {
         return null;
     }
 
-    /** Returns the species label with its variant prefix when applicable. */
-    public MutableComponent getFormattedType() {
-        String localVariant = "";
-        if (getVariant() != null) {
-            if (entityType.getDescription().getString().toLowerCase().contains("parrot")) {
-                localVariant = ProjectNublar.checkReplace(variant);
-            } else if (entityType.getDescription().getString().toLowerCase().contains("cat")) {
-                localVariant = ProjectNublar.checkReplace(Identifier.parse(variant).getPath());
-            }
-        }
-        var species = getEntityType().getDescription();
-        return localVariant.isEmpty() ? species.copy()
-                : Component.literal(localVariant).append(species);
-    }
-
     /** Formats a DNA fraction as a percentage with up to two decimal places. */
     public static String percentText(double fraction) {
         if (!Double.isFinite(fraction)) {

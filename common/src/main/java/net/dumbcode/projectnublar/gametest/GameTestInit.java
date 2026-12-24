@@ -3043,6 +3043,8 @@ public final class GameTestInit {
                 () -> LabSpeedGameTests::atTheTopPlantMatterRateAndFactor10EachTickTakes10Units);
         TEST_FUNCTIONS.register("asavewithonlytheolddrainkeyloadsitsshare",
                 () -> IncubatorSupplyGameTests::aSaveWithOnlyTheOldDrainKeyLoadsItsShare);
+        TEST_FUNCTIONS.register("adestroyedpouchwith3stacksdropsexactlythese3stacksonceandnopouch",
+                () -> FossilGameTests::aDestroyedPouchWith3StacksDropsExactlyThese3StacksOnceAndNoPouch);
     }
 
     private GameTestInit() {

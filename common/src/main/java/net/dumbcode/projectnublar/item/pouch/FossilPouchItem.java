@@ -14,12 +14,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 
@@ -31,6 +33,15 @@ public final class FossilPouchItem extends Item {
     public FossilPouchItem(Properties properties) {
         super(properties.stacksTo(1)
                 .component(DataComponents.CONTAINER, ItemContainerContents.EMPTY));
+    }
+
+    @Override
+    public void onDestroyed(ItemEntity entity) {
+        ItemContainerContents contents =
+                entity.getItem().set(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+        if (contents != null) {
+            ItemUtils.onContainerDestroyed(entity, contents.nonEmptyItemCopyStream());
+        }
     }
 
     /** Returns whether the pouch accepts this stack. */

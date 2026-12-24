@@ -281,7 +281,7 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
         Component name =
                 sample.getState() == DnaState.UNIDENTIFIED
                         ? Component.translatable("dna_state.projectnublar.unidentified")
-                        : sample.getFormattedType();
+                        : sample.getDonorLabel();
         Component text =
                 ProcessorWidgetLooks.tubeMessage(
                         name,
