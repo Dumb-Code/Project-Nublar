@@ -1,7 +1,11 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.util.RenderUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -21,8 +25,9 @@ import org.joml.Vector3f;
  * @param model from the model's space to the space round the camera: the place, the heading and the
  *     size of the whole model
  * @param bones each bone that draws a cube, itself or through a child, by its name
+ * @param clips what each controller plays in the frame, by its name
  */
-record BonePose(double age, Matrix4f model, Map<String, Bone> bones) {
+record BonePose(double age, Matrix4f model, Map<String, Bone> bones, Map<String, Playing> clips) {
     /** No bone turned or moved. */
     static final Step NONE = new Step("no bone", 0);
 
@@ -43,7 +48,23 @@ record BonePose(double age, Matrix4f model, Map<String, Bone> bones) {
         return new BonePose(
                 info.renderState().getAnimatableAge(),
                 new Matrix4f(info.getModelRenderMatrixState()),
-                bones);
+                bones,
+                playing(info));
+    }
+
+    private static Map<String, Playing> playing(RenderPassInfo<?> info) {
+        Map<String, Playing> clips = new LinkedHashMap<>();
+        AnimatableManager<?> manager = info.getGeckolibData(DataTickets.ANIMATABLE_MANAGER);
+        if (manager != null) {
+            manager.getAnimationControllers()
+                    .forEach((name, controller) -> clips.put(name, Playing.of(controller)));
+        }
+        return clips;
+    }
+
+    /** Returns what a controller plays in this frame. */
+    Playing playing(String controller) {
+        return this.clips.getOrDefault(controller, Playing.NOTHING);
     }
 
     /** Adds the bone and its children; returns true when one of them draws a cube. */
@@ -123,13 +144,42 @@ record BonePose(double age, Matrix4f model, Map<String, Bone> bones) {
     }
 
     /**
+     * What a controller plays.
+     *
+     * @param clip the name of the clip, empty for none
+     * @param seconds the place on its timeline, which begins with the blend
+     * @param isBlend whether it still blends into the clip
+     */
+    record Playing(String clip, double seconds, boolean isBlend) {
+        static final Playing NOTHING = new Playing("", 0, false);
+
+        private static Playing of(AnimationController<?> controller) {
+            RawAnimation clip = controller.getCurrentRawAnimation();
+            return clip == null
+                    ? NOTHING
+                    : new Playing(
+                            clip.getAnimationStages().getFirst().animationName(),
+                            controller.getCurrentTimelineTime(),
+                            controller.isTransitioning());
+        }
+
+        @Override
+        public String toString() {
+            return this.clip.isEmpty()
+                    ? "nothing"
+                    : "%s at %.3f s%s"
+                            .formatted(this.clip, this.seconds, this.isBlend ? " (blend)" : "");
+        }
+    }
+
+    /**
      * One bone against its parent.
      *
      * @param turn the turn, its rest pose with it
      * @param shift how far its pivot is from the place in the rest pose, in units
      */
     record Bone(Quaternionf turn, Vector3f shift) {
-        /** Reads a bone that has the pose of the frame. */
+        /** Reads a bone that has the pose of the frame. The bone can have a size of its own. */
         static Bone of(GeoBone bone) {
             PoseStack pose = new PoseStack();
             RenderUtil.prepMatrixForBone(pose, bone);
@@ -138,7 +188,7 @@ record BonePose(double age, Matrix4f model, Map<String, Bone> bones) {
                     new Vector3f(bone.pivotX(), bone.pivotY(), bone.pivotZ()).div(UNITS_PER_BLOCK);
             Vector3f shift =
                     place.transformPosition(pivot, new Vector3f()).sub(pivot).mul(UNITS_PER_BLOCK);
-            return new Bone(place.getNormalizedRotation(new Quaternionf()), shift);
+            return new Bone(place.getUnnormalizedRotation(new Quaternionf()), shift);
         }
     }
 

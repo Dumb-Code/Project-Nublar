@@ -154,6 +154,7 @@
             "net.dumbcode.projectnublar.clientgametest.LargeGeneratorDoorAndTripClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ClipChangesClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.PostAndCheekLightClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.AttackStartClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.OtherModsBesideNublarClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.OtherModsAtWorkClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest",

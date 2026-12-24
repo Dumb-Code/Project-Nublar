@@ -53,6 +53,9 @@ final class StoppedWorld implements AutoCloseable {
         0.1F, 0.2F, 0.3F, 0.4F, 0.5F, 0.6F, 0.7F, 0.8F, 0.9F, 0.999F
     };
 
+    /** The poses that {@link #stepInParts} gives for a tick. */
+    static final int PARTS_IN_TICK = PARTS.length;
+
     private static final double CLIP_TICK_TOLERANCE = 0.02;
     private static final double TICKS_PER_SECOND = 20;
 
@@ -147,6 +150,30 @@ final class StoppedWorld implements AutoCloseable {
                         poses.add(bones.takeLast().orElseThrow());
                     });
             return poses;
+        });
+    }
+
+    /**
+     * Runs one tick as {@link #step(int, UUID)} does, and stops after the first tenth of it.
+     *
+     * @param pause runs while the clips stand there; it may make a picture
+     */
+    void stepWithPause(UUID animal, Runnable pause) {
+        step(animal);
+        this.context.runOnClient(client -> {
+            var frames = frames(client, animal);
+            frames.read(STILL);
+            frames.read(PARTS[0]);
+        });
+        pause.run();
+        this.context.runOnClient(client -> {
+            // The frames of the pause set the clock of the clips back to the whole tick, so the
+            // nine tenths that are left count from there.
+            var frames = frames(client, animal);
+            frames.read(STILL);
+            for (int part = 0; part < PARTS.length - 1; part++) {
+                frames.read(PARTS[part]);
+            }
         });
     }
 

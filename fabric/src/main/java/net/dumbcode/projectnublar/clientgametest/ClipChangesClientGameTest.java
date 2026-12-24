@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.renderer.CarnivoreFeederRenderer;
+import net.dumbcode.projectnublar.clientgametest.BonePose.Playing;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -62,8 +63,9 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code w34_g2_<species>_walk}, {@code _run} and {@code _stop}, for {@code brachiosaurus},
  *       {@code dilophosaurus} and {@code gallimimus}: one adult from the side, its head to the
  *       left. The camera goes with it. It starts to walk, starts to run, and stops: the change is
- *       in the second or third frame. The whole pose changes little by little from frame to frame;
- *       no leg, neck, head or tail is suddenly somewhere else.
+ *       in the second or third frame. A stop has two changes: the run becomes a walk in the third
+ *       frame, and the animal stands 8 ticks later. The whole pose changes little by little from
+ *       frame to frame; no leg, neck, head or tail is suddenly somewhere else.
  *   <li>{@code w34_g3_velociraptor} and {@code w34_g3_tyrannosaurus_rex}: the animal bites a pig
  *       for the second time; its second attack starts in the third frame. The head, the neck and
  *       the tail go into the attack with no snap. GeckoLib counts the 2 ticks of the blend into an
@@ -91,6 +93,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
     private static final String IDLE = "misc.idle";
     private static final String WALK = "move.walk";
     private static final String RUN = "run";
+    static final String MOVEMENT = "movement";
     private static final int STAND_TICKS = 40;
 
     /** More than one whole cycle of each walk and run at the speed of the animal. */
@@ -185,7 +188,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         scene.context.waitTicks(LATE_TICKS);
     }
 
-    private static String name(EntityType<?> type) {
+    static String name(EntityType<?> type) {
         return EntityType.getKey(type).getPath();
     }
 
@@ -208,7 +211,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
     }
 
     /** What the animal is asked to do, and the clip that shows it. */
-    private enum Gait {
+    enum Gait {
         STAND("stop", IDLE),
         WALK("walk", ClipChangesClientGameTest.WALK),
         RUN("run", ClipChangesClientGameTest.RUN);
@@ -234,6 +237,30 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         }
     }
 
+    /** Finds the tick in which the walk clip replaces the run clip, and how long it blends. */
+    private static final class Slowing {
+        private String before = "";
+        private int first = Integer.MIN_VALUE / 2;
+        private int blendParts;
+        private boolean isBlending;
+
+        void look(int tick, Playing now) {
+            if (now.clip().equals(WALK) && this.before.equals(RUN)) {
+                this.first = tick;
+                this.blendParts = 0;
+                this.isBlending = true;
+            }
+            this.isBlending &= now.isBlend();
+            this.blendParts += this.isBlending ? 1 : 0;
+            this.before = now.clip();
+        }
+
+        /** Returns the last tick with a step out of the blend. */
+        int end() {
+            return this.first + Math.ceilDiv(this.blendParts, StoppedWorld.PARTS_IN_TICK) + 1;
+        }
+    }
+
     /** One animal that walks east, with the camera beside it and a look at its bones each tick. */
     private static final class Walker implements AutoCloseable {
         private final AnimalScene scene;
@@ -244,6 +271,9 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         private final ClipSteps steps = new ClipSteps(BonePose.ALL);
         private final List<String> clipTimes = new ArrayList<>(List.of("no tick yet"));
         private int tick;
+
+        /** The last change from the run to the walk. A stop from a run goes through it. */
+        private final Slowing slowing = new Slowing();
 
         /** The first tick of the clip that plays now. */
         private int lastChange;
@@ -269,11 +299,13 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         private boolean play(Gait gait) {
             // One request for each tick: the move control forgets it when it has used it.
             this.scene.runOnServer(this.id, gait::ask);
-            this.stopped.step(1, this.id);
+            for (BonePose part : this.stopped.stepInParts(this.id, this.bones)) {
+                this.slowing.look(this.tick + 1, part.playing(MOVEMENT));
+            }
             this.scene.onClient(
                     this.id,
                     animal -> {
-                        follow(animal);
+                        follow(animal, this.toCamera);
                         return null;
                     });
             this.tick++;
@@ -285,14 +317,6 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                                     pose.age(),
                                     this.scene.onClient(this.id, DinosaurBones::clipTimes)));
             return this.scene.onClient(this.id, AnimalScene::clips).contains(gait.clip);
-        }
-
-        /** Moves the spectator's eyes beside the animal, so that its body stays in its place. */
-        private void follow(Dinosaur animal) {
-            var player = Minecraft.getInstance().player;
-            player.setPos(animal.position().add(this.toCamera));
-            player.setDeltaMovement(Vec3.ZERO);
-            player.setOldPosAndRot();
         }
 
         void watch(int ticks, Gait gait) {
@@ -324,13 +348,22 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                 play(gait);
                 frames.add(picture(name, frames.size()));
             }
-            strip("G2", name, frames, firstFrame);
+            boolean isSlowing = this.slowing.first > asked && this.slowing.first < first;
+            strip(
+                    "G2",
+                    name,
+                    frames,
+                    isSlowing ? this.slowing.first - asked : firstFrame,
+                    firstFrame);
             GapParts.log(
                     "G2",
                     "%s: %s plays %d ticks after the request, from tick %d"
                             .formatted(name, gait.clip, first - asked, first));
             watch(GAIT_TICKS, gait);
             report(name, previous, first);
+            if (isSlowing) {
+                reportSlowing(name, previous, first);
+            }
             require(
                     play(gait),
                     "The clip %s did not go on for %d ticks: %s"
@@ -362,10 +395,31 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                             + ": "
                             + this.steps.compare(
                                     tick -> tick >= first - 1 && tick <= first + BLEND_TICKS,
-                                    tick ->
-                                            tick > previous + BLEND_TICKS
-                                                            && tick < first - LATE_TICKS
-                                                    || tick > first + BLEND_TICKS));
+                                    tick -> isInsideClips(tick, previous, first)));
+        }
+
+        /** Logs the change from the run to the walk, which comes before the idle clip. */
+        private void reportSlowing(String name, int previous, int first) {
+            int from = this.slowing.first;
+            GapParts.log(
+                    "G2",
+                    ("%s: before that, move.walk replaces run in tick %d; that blend takes about"
+                                    + " %.1f ticks, not %d; %s")
+                            .formatted(
+                                    name,
+                                    from,
+                                    this.slowing.blendParts / (double) StoppedWorld.PARTS_IN_TICK,
+                                    DinoAnimator.MOVEMENT_TRANSITION_TICKS,
+                                    this.steps.compare(
+                                            tick -> tick >= from - 1 && tick <= this.slowing.end(),
+                                            tick -> isInsideClips(tick, previous, first))));
+        }
+
+        private boolean isInsideClips(int tick, int previous, int first) {
+            boolean isSlowing = tick >= this.slowing.first - 1 && tick <= this.slowing.end();
+            return !isSlowing
+                    && (tick > previous + BLEND_TICKS && tick < first - LATE_TICKS
+                            || tick > first + BLEND_TICKS);
         }
 
         @Override
@@ -374,8 +428,19 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * Moves the spectator's eyes beside the animal, so that its body stays in its place. Client
+     * thread only.
+     */
+    static void follow(Dinosaur animal, Vec3 toCamera) {
+        var player = Minecraft.getInstance().player;
+        player.setPos(animal.position().add(toCamera));
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setOldPosAndRot();
+    }
+
     /** Returns the bones that the game draws of the present tick of a stopped world. */
-    private static BonePose drawnPose(AnimalScene scene, PoseLog bones) {
+    static BonePose drawnPose(AnimalScene scene, PoseLog bones) {
         // A frame from before the tick, or one that a picture drew, may still be there.
         scene.context.runOnClient(_ -> bones.takeLast());
         scene.context.waitTick();
@@ -389,10 +454,10 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                 TestScreenshotOptions.of(name).withSize(FRAME_WIDTH, FRAME_HEIGHT));
     }
 
-    /** Saves the frames round the first one of the new clip. */
-    private static void strip(String line, String name, List<Path> frames, int first) {
+    /** Saves the frames from two before {@code shown} until the new clip has played on. */
+    private static void strip(String line, String name, List<Path> frames, int shown, int first) {
         FrameStrip strip = new FrameStrip(COLUMNS);
-        int from = Math.max(0, first - FRAMES_BEFORE);
+        int from = Math.max(0, shown - FRAMES_BEFORE);
         int to = Math.min(frames.size(), first + FRAMES_AFTER + 1);
         frames.subList(from, to).forEach(frame -> strip.add(frame, 1));
         strip.save(name);
@@ -433,7 +498,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
     }
 
     /** Adds a pig that stays where it is and lives through every bite. */
-    private static UUID toughPig(ServerLevel level, Vec3 place) {
+    static UUID toughPig(ServerLevel level, Vec3 place) {
         Pig pig = EntityTypes.PIG.create(level, EntitySpawnReason.EVENT);
         require(pig != null, "No pig");
         pig.snapTo(place.x, place.y, place.z, 0F, 0F);
@@ -506,7 +571,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
             }
             until(false, NEXT_ATTACK_TICKS, false);
             int end = this.tick;
-            strip("G3", this.name, this.frames, firstFrame);
+            strip("G3", this.name, this.frames, firstFrame, firstFrame);
 
             GapParts.log(
                     "G3",
