@@ -146,6 +146,21 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
+        add("projectnublar.fences.length.notenough",
+                "Not enough cable. Need a total of %s cable. (You have %s)");
+        add("attributes.projectnublar.dinosaur_hunger", "Hunger");
+        add("attributes.projectnublar.dinosaur_social", "Social");
+        add("attributes.projectnublar.dinosaur_thirst", "Thirst");
+        add("attributes.projectnublar.dinosaur_stamina", "Stamina");
+        add("attributes.projectnublar.dinosaur_aggression", "Aggression");
+        add("attributes.projectnublar.dinosaur_intelligence", "Intelligence");
+        add("attributes.projectnublar.dinosaur_fertility", "Fertility");
+        add("attributes.projectnublar.dinosaur_vision", "Vision");
+        add("attributes.projectnublar.dinosaur_immunity", "Immunity");
+        add("item.projectnublar.dev_computer_chip", "Dev Computer Chip");
+        add("item.projectnublar.dev_bulb", "Dev Bulb");
+        add("item.projectnublar.dev_filter", "Dev Filter");
+        add("item.projectnublar.dev_ssd", "Dev SSD");
         addConfigNames();
         add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");

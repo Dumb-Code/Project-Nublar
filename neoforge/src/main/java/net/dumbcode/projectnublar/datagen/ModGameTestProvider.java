@@ -2386,7 +2386,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("theflagiswrittentwiceperreverse", 200),
             ownGrowthTest("thereverseendswhentheanimaldies", 100),
             growthTest("ahatchlingatthefootofastepstopsthereverse", 200),
-            ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100));
+            ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100),
+            machineTest("everyitemblockanimalandtabofthemodhasanenglishline", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

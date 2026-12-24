@@ -2898,6 +2898,8 @@ public final class GameTestInit {
                 () -> JumpGameTests::aJumpEndsInTheTickInWhichTheBodyRisesIntoWater);
         TEST_FUNCTIONS.register("ajumpbesidewatergoeson",
                 () -> JumpGameTests::aJumpBesideWaterGoesOn);
+        TEST_FUNCTIONS.register("everyitemblockanimalandtabofthemodhasanenglishline",
+                () -> LanguageGameTests::everyItemBlockAnimalAndTabOfTheModHasAnEnglishLine);
     }
 
     private GameTestInit() {
