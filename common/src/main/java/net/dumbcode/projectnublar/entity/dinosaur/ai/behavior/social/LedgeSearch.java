@@ -5,11 +5,11 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -19,7 +19,6 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -138,9 +137,10 @@ final class LedgeSearch {
                         middle.offset(-BLOCKS_OUT, -BLOCKS_UP, -BLOCKS_OUT),
                         middle.offset(BLOCKS_OUT, BLOCKS_UP, BLOCKS_OUT));
         Predicate<BlockState> readAsAir = ThinCover.readAsAir(this.animal);
+        BlockFilter filter = this.animal.blockFilter();
         Set<BlockPos> ledges = new HashSet<>();
         for (BlockPos pos : BlockPos.withinManhattan(middle, BLOCKS_OUT, BLOCKS_UP, BLOCKS_OUT)) {
-            if (isLedge(region, pos, heights, readAsAir)
+            if (isLedge(region, pos, heights, readAsAir, filter)
                     && !this.failedLedges.contains(pos.asLong())
                     && LabHatchling.mayGoTo(this.animal, pos.getX() + 0.5, pos.getZ() + 0.5)) {
                 ledges.add(pos.immutable());
@@ -222,6 +222,7 @@ final class LedgeSearch {
             return null;
         }
         Predicate<BlockState> readAsAir = ThinCover.readAsAir(animal);
+        BlockFilter filter = animal.blockFilter();
         // Vanilla's path search counts floor(width + 1) columns, from the place on.
         int last = Mth.floor(animal.getBbWidth());
         Vec3 aim = path.getEntityPosAtNode(animal, index);
@@ -229,8 +230,8 @@ final class LedgeSearch {
         for (BlockPos pos :
                 BlockPos.betweenClosed(
                         node.x, node.y, node.z, node.x + last, highestRow, node.z + last)) {
-            if (isLedge(animal.level(), pos, bank, readAsAir)
-                    || isLedge(animal.level(), pos, shelf, readAsAir)) {
+            if (isLedge(animal.level(), pos, bank, readAsAir, filter)
+                    || isLedge(animal.level(), pos, shelf, readAsAir, filter)) {
                 ledge = pos.immutable();
                 if (ClimbOut.isInReach(animal, ledge, aim)) {
                     return ledge;
@@ -270,24 +271,27 @@ final class LedgeSearch {
      * hazard at it or under it. Water is a hazard too, unless the ground may be wet.
      */
     private static boolean isLedge(
-            BlockGetter level, BlockPos pos, Heights heights, Predicate<BlockState> readAsAir) {
+            BlockGetter level,
+            BlockPos pos,
+            Heights heights,
+            Predicate<BlockState> readAsAir,
+            BlockFilter filter) {
         // The ground lies in the block below, so most of the blocks need no read.
         if (pos.getY() < heights.lowest || !(pos.getY() - 1 < heights.highest)) {
             return false;
         }
         BlockPos below = pos.below();
-        VoxelShape ground = level.getBlockState(below).getCollisionShape(level, below);
-        if (ground.isEmpty() || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
+        double floor = BlockReads.groundTop(level, below, filter);
+        if (Double.isNaN(floor) || !Double.isNaN(BlockReads.groundTop(level, pos, filter))) {
             return false;
         }
-        double floor = below.getY() + ground.max(Direction.Axis.Y);
         AABB stand =
                 new AABB(pos.getX(), floor, pos.getZ(), pos.getX() + 1, floor + 1, pos.getZ() + 1);
         return floor > heights.lowest
                 && floor <= heights.highest
-                && !BodyFit.isBrokenCover(level, below, readAsAir)
+                && !BlockReads.isBrokenCover(level, below, readAsAir)
                 && !(heights.mayBeWet
-                        ? BodyFit.touchesHazardInWater(level, stand)
-                        : BodyFit.touchesHazard(level, stand));
+                        ? BlockReads.touchesHazardInWater(level, stand, filter)
+                        : BlockReads.touchesHazard(level, stand, filter));
     }
 }

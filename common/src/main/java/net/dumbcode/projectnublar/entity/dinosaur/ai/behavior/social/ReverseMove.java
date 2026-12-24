@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
@@ -256,9 +257,11 @@ public final class ReverseMove implements BodyMove {
         Level level = animal.level();
         AABB box = animal.getBoundingBox().move(step);
         Vec3 middle = box.getCenter();
+        BlockFilter filter = animal.blockFilter();
         return !LabHatchling.blocksMove(animal, middle.x, middle.z)
-                && BodyFit.isFree(level, animal, box.deflate(TOUCH), ThinCover.readAsAir(animal))
-                && BodyFit.fullSupport(level, box)
+                && BlockReads.isFreeFor(
+                        level, animal, box.deflate(TOUCH), ThinCover.readAsAir(animal), filter)
+                && BlockReads.fullSupport(level, box, filter)
                 && !meetsDanger(animal, box)
                 && !entersAnimal(animal, step);
     }
@@ -352,6 +355,7 @@ public final class ReverseMove implements BodyMove {
     private static boolean isColumnDangerous(
             Dinosaur animal, BlockPos.MutableBlockPos cell, int feetY) {
         Level level = animal.level();
+        BlockFilter filter = animal.blockFilter();
         for (int y = cell.getY(); y >= feetY - 1; y--) {
             BlockState state = level.getBlockState(cell.setY(y));
             if (state.isAir()) {
@@ -364,7 +368,7 @@ public final class ReverseMove implements BodyMove {
                 if (WaterSpots.isWater(state) && isDeep(animal, cell)) {
                     return true;
                 }
-                if (!state.getCollisionShape(level, cell).isEmpty()) {
+                if (!BlockReads.shape(level, cell, state, filter).isEmpty()) {
                     return false;
                 }
             }
@@ -383,7 +387,13 @@ public final class ReverseMove implements BodyMove {
         double height = BodyMass.heightBlocks(animal);
         double entry = WaterMotion.swimEntryDepth(BodyMass.profile(animal).wadeShare(), height);
         WaterMotion.Column column =
-                WaterProbe.probe(animal.level(), cell, entry, height, ThinCover.readAsAir(animal));
+                WaterProbe.probe(
+                        animal.level(),
+                        cell,
+                        entry,
+                        height,
+                        ThinCover.readAsAir(animal),
+                        animal.blockFilter());
         return WaterMotion.classify(column, entry) == Mode.SWIM;
     }
 }

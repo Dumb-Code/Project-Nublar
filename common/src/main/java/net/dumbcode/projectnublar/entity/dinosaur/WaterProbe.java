@@ -4,6 +4,7 @@ import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Surface;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -46,6 +47,23 @@ public final class WaterProbe {
             double depthBlocks,
             double heightBlocks,
             Predicate<BlockState> readAsAir) {
+        return probe(level, feet, depthBlocks, heightBlocks, readAsAir, BlockFilter.VANILLA);
+    }
+
+    /**
+     * Returns the water at the feet of an animal, as {@link #probe(BlockGetter, BlockPos, double,
+     * double, Predicate)}, for an animal that goes through some blocks: they are no ground under
+     * the water and no roof on it.
+     *
+     * @param filter what blocks are for the animal
+     */
+    public static WaterMotion.Column probe(
+            BlockGetter level,
+            BlockPos feet,
+            double depthBlocks,
+            double heightBlocks,
+            Predicate<BlockState> readAsAir,
+            BlockFilter filter) {
         if (level instanceof Level world && !world.isLoaded(feet)) {
             return NO_WATER;
         }
@@ -71,7 +89,7 @@ public final class WaterProbe {
             return NO_WATER;
         }
 
-        double floorY = floorY(level, cell.setY(feet.getY()), feetState, depthBlocks);
+        double floorY = floorY(level, cell.setY(feet.getY()), feetState, depthBlocks, filter);
         boolean deep = Double.isNaN(floorY);
         double bottomY = deep ? cell.getY() : floorY;
         double waterTopY = topY + 1.0;
@@ -87,7 +105,7 @@ public final class WaterProbe {
 
         // The cell above holds no water, so this is what FluidState.getHeight gives, with no read.
         double surfaceY = topY + (double) topWater.getFluidState().getOwnHeight();
-        double roofY = roofY(level, cell.setY(topY + 1), cover, readAsAir);
+        double roofY = roofY(level, cell.setY(topY + 1), cover, readAsAir, filter);
         return new WaterMotion.Column(
                 surfaceY - bottomY,
                 deep,
@@ -107,14 +125,15 @@ public final class WaterProbe {
             BlockGetter level,
             BlockPos.MutableBlockPos cell,
             BlockState feetState,
-            double depthBlocks) {
+            double depthBlocks,
+            BlockFilter filter) {
         int feetY = cell.getY();
         // These are ceil(depth) + 1 cells. When all of them hold water, it is too deep to wade.
         int lowestY = feetY - Mth.ceil(depthBlocks);
         for (int y = feetY; y >= lowestY; y--) {
             BlockState state = y == feetY ? feetState : level.getBlockState(cell.setY(y));
             double top =
-                    state.getCollisionShape(level, cell)
+                    BlockReads.shapeOfState(level, cell, state, filter)
                             .max(Direction.Axis.Y, CELL_MIDDLE, CELL_MIDDLE);
             if (Double.isFinite(top)) {
                 return y + top;
@@ -129,10 +148,14 @@ public final class WaterProbe {
 
     /** Returns the bottom of the shape on the water, or NaN when nothing with a shape is there. */
     private static double roofY(
-            BlockGetter level, BlockPos cell, BlockState cover, Predicate<BlockState> readAsAir) {
+            BlockGetter level,
+            BlockPos cell,
+            BlockState cover,
+            Predicate<BlockState> readAsAir,
+            BlockFilter filter) {
         // At the middle of the cell, as the ground: a ladder at the side is no roof.
         double bottom =
-                cover.getCollisionShape(level, cell)
+                BlockReads.shapeOfState(level, cell, cover, filter)
                         .min(Direction.Axis.Y, CELL_MIDDLE, CELL_MIDDLE);
         return Double.isFinite(bottom) && !readAsAir.test(cover)
                 ? cell.getY() + bottom

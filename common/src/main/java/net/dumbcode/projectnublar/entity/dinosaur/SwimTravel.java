@@ -92,7 +92,12 @@ public final class SwimTravel {
             state.probedFeet = feet;
             state.column =
                     WaterProbe.probe(
-                            animal.level(), feet, entry, height, ThinCover.readAsAir(animal));
+                            animal.level(),
+                            feet,
+                            entry,
+                            height,
+                            ThinCover.readAsAir(animal),
+                            animal.blockFilter());
         }
         SpeciesCoreConfig config = NublarConfig.species();
         double exit =

@@ -4,10 +4,12 @@ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.doubles.DoubleList;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * three, and the animal asks them again at the launch, from the place where it stands then.
  *
  * <p>A place here is a path node: the lowest corner of the block columns under the body. The class
- * reads blocks only, and it keeps nothing.
+ * reads blocks only, and it keeps nothing. A block that the body goes through ({@link
+ * Jumper#filter}), such as leaves, is not there for a jump: it is no ledge, no ground and no wall.
  *
  * @param kind what the body jumps at
  * @param landing the node where it lands
@@ -85,8 +87,9 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
      * @param height the height of the hitbox, in blocks
      * @param step the step height, in blocks
      * @param riseLimit the highest rise that it jumps, in blocks
+     * @param filter what blocks are for the body
      */
-    record Jumper(float width, float height, double step, double riseLimit) {
+    record Jumper(float width, float height, double step, double riseLimit, BlockFilter filter) {
         /**
          * Returns the body of an animal, or null for one that does not jump: one of a species that
          * never does, one that rides, or one that is too small.
@@ -99,13 +102,23 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
                     animal.getBbWidth(),
                     animal.getBbHeight(),
                     animal.maxUpStep(),
-                    BodyMass.sizeRatio(animal));
+                    BodyMass.sizeRatio(animal),
+                    animal.blockFilter());
         }
 
         /** Returns a body of a size, or null for one that jumps no higher than it steps. */
         static @Nullable Jumper of(float width, float height, double step, double sizeRatio) {
+            return of(width, height, step, sizeRatio, BlockFilter.VANILLA);
+        }
+
+        /**
+         * Returns a body of a size that goes through some blocks, or null for one that jumps no
+         * higher than it steps.
+         */
+        static @Nullable Jumper of(
+                float width, float height, double step, double sizeRatio, BlockFilter filter) {
             double riseLimit = JumpEdge.riseLimit(sizeRatio);
-            return riseLimit > step ? new Jumper(width, height, step, riseLimit) : null;
+            return riseLimit > step ? new Jumper(width, height, step, riseLimit, filter) : null;
         }
 
         /** The block columns under the body on each axis, as the path search counts them. */
@@ -277,13 +290,16 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         boolean isClosedAbove() {
             for (int i = 0; i < this.columns; i++) {
                 this.moveTo(i, this.freeRow);
-                if (this.level
-                        .getBlockState(this.cell)
-                        .isCollisionShapeFullBlock(this.level, this.cell)) {
+                if (this.isFullBlock(this.level.getBlockState(this.cell))) {
                     return true;
                 }
             }
             return false;
+        }
+
+        /** Whether the block at the scratch position is a full block for the body. */
+        private boolean isFullBlock(BlockState state) {
+            return BlockReads.isFullBlock(this.level, this.cell, state, this.body.filter());
         }
 
         boolean isInReach(double top) {
@@ -313,11 +329,11 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
                 if (state.isAir()) {
                     continue;
                 }
-                if (state.isCollisionShapeFullBlock(this.level, this.cell)) {
+                if (this.isFullBlock(state)) {
                     return Double.NaN;
                 }
                 if (this.fences.isFence(this.level, this.cell)) {
-                    double top = topOf(this.level, this.cell);
+                    double top = this.topOfCell();
                     if (top > this.feet + SAME_HEIGHT) {
                         return top;
                     }
@@ -350,11 +366,12 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             double floor = this.floorUnder(behind, Mth.floor(fenceTop), lowestRow);
             if (floor < fenceTop
                     && this.feet - floor <= BodyFit.MAX_DROP + SAME_HEIGHT
-                    && isGround(this.level, this.body.boxAt(behind, floor))) {
+                    && isGround(this.level, this.body.boxAt(behind, floor), this.body.filter())) {
                 targets.add(new JumpEdge(Kind.OVER, onFloor(behind, floor), fenceTop, floor));
             }
             BlockPos on = this.from.relative(this.side, this.columns);
-            if (isFenceTop(this.level, this.fences, this.body.boxAt(on, fenceTop))) {
+            AABB onTop = this.body.boxAt(on, fenceTop);
+            if (isFenceTop(this.level, this.fences, onTop, this.body.filter())) {
                 targets.add(
                         new JumpEdge(Kind.ONTO, this.onFence(on, fenceTop), fenceTop, fenceTop));
             }
@@ -377,7 +394,8 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             double floor = this.floorUnder(ledge, this.freeRow, lowestRow);
             return floor > this.lowest + SAME_HEIGHT
                             && this.isInReach(floor)
-                            && isGround(this.level, this.body.boxAt(ledge, floor))
+                            && isGround(
+                                    this.level, this.body.boxAt(ledge, floor), this.body.filter())
                     ? new JumpEdge(Kind.LEDGE, onFloor(ledge, floor), floor, floor)
                     : null;
         }
@@ -400,12 +418,17 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         /** The first top in the column of the scratch position, from its row down, or NaN. */
         private double topAtCell(int lowestRow) {
             for (; this.cell.getY() >= lowestRow; this.cell.move(Direction.DOWN)) {
-                double top = topOf(this.level, this.cell);
+                double top = this.topOfCell();
                 if (!Double.isNaN(top)) {
                     return top;
                 }
             }
             return Double.NaN;
+        }
+
+        /** The top of the block at the scratch position for the body, or NaN. */
+        private double topOfCell() {
+            return topOf(this.level, this.cell, this.body.filter());
         }
 
         /** The node of a body whose feet are at a height: the lowest row with no floor in it. */
@@ -425,23 +448,23 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
     }
 
     /**
-     * The height of the top of what a block collides with, or NaN for nothing. The question has a
-     * context, because without one the game gives a wire no shape.
+     * The height of the top of what a block collides with for a body, or NaN for nothing. A wire
+     * has a top.
      */
-    static double topOf(BlockGetter level, BlockPos pos) {
-        VoxelShape shape =
-                level.getBlockState(pos).getCollisionShape(level, pos, CollisionContext.empty());
-        return shape.isEmpty() ? Double.NaN : pos.getY() + shape.max(Direction.Axis.Y);
+    static double topOf(BlockGetter level, BlockPos pos, BlockFilter filter) {
+        return BlockReads.groundTop(level, pos, filter);
     }
 
     // Where the body lands.
 
     /** Whether a fence with no power ends at the feet in each column under a box. */
-    private static boolean isFenceTop(BlockGetter level, Fences fences, AABB box) {
+    private static boolean isFenceTop(
+            BlockGetter level, Fences fences, AABB box, BlockFilter filter) {
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         for (int x = Mth.floor(box.minX + TOUCH); x <= Mth.floor(box.maxX - TOUCH); x++) {
             for (int z = Mth.floor(box.minZ + TOUCH); z <= Mth.floor(box.maxZ - TOUCH); z++) {
-                if (!isFenceUnder(level, fences, cell.set(x, Mth.floor(box.minY), z), box.minY)) {
+                cell.set(x, Mth.floor(box.minY), z);
+                if (!isFenceUnder(level, fences, cell, box.minY, filter)) {
                     return false;
                 }
             }
@@ -450,9 +473,13 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
     }
 
     private static boolean isFenceUnder(
-            BlockGetter level, Fences fences, BlockPos.MutableBlockPos cell, double feet) {
+            BlockGetter level,
+            Fences fences,
+            BlockPos.MutableBlockPos cell,
+            double feet,
+            BlockFilter filter) {
         for (; cell.getY() + FENCE_HEIGHT >= feet - SAME_HEIGHT; cell.move(Direction.DOWN)) {
-            if (Math.abs(topOf(level, cell) - feet) <= SAME_HEIGHT) {
+            if (Math.abs(topOf(level, cell, filter) - feet) <= SAME_HEIGHT) {
                 return fences.isFence(level, cell) && !fences.isPowered(level, cell);
             }
         }
@@ -460,15 +487,15 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
     }
 
     /** Whether a box stands on ground in each column, with a sturdy top under its middle. */
-    private static boolean isGround(BlockGetter level, AABB box) {
-        return BodyFit.fullSupport(level, box) && isMiddleSturdy(level, box);
+    private static boolean isGround(BlockGetter level, AABB box, BlockFilter filter) {
+        return BlockReads.fullSupport(level, box, filter) && isMiddleSturdy(level, box, filter);
     }
 
     /**
      * Whether the ground under the middle of a box has a sturdy top at its feet. On the line
      * between two columns, or the corner of four, half of them are enough.
      */
-    private static boolean isMiddleSturdy(BlockGetter level, AABB box) {
+    private static boolean isMiddleSturdy(BlockGetter level, AABB box, BlockFilter filter) {
         Vec3 middle = box.getCenter();
         int columns = 0;
         int sturdy = 0;
@@ -477,7 +504,7 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
                 BlockPos ground = new BlockPos(x, Mth.floor(box.minY - TOUCH), z);
                 columns++;
                 if (level.getBlockState(ground).isFaceSturdy(level, ground, Direction.UP)
-                        && Math.abs(topOf(level, ground) - box.minY) <= SAME_HEIGHT) {
+                        && Math.abs(topOf(level, ground, filter) - box.minY) <= SAME_HEIGHT) {
                     sturdy++;
                 }
             }
@@ -556,6 +583,17 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
      * @param plan the plan ({@link #plan})
      */
     static boolean isWayFree(BlockGetter level, Fences fences, List<AABB> plan) {
+        return isWayFree(level, fences, plan, BlockFilter.VANILLA);
+    }
+
+    /**
+     * Returns whether a body can fly a plan, as {@link #isWayFree(BlockGetter, Fences, List)}, for
+     * a body that goes through some blocks.
+     *
+     * @param filter what blocks are for the body ({@link Jumper#filter})
+     */
+    static boolean isWayFree(
+            BlockGetter level, Fences fences, List<AABB> plan, BlockFilter filter) {
         List<AABB> ways = new ArrayList<>(plan.size() - 1);
         AABB all = plan.getFirst();
         for (int tick = 1; tick < plan.size(); tick++) {
@@ -569,7 +607,8 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         for (BlockPos pos : BlockPos.betweenClosed(first, last)) {
             BlockState state = level.getBlockState(pos);
             if (!state.isAir()
-                    && (hits(level, pos, state, ways) || isPowerNear(level, fences, pos, ways))) {
+                    && (hits(level, pos, state, ways, filter)
+                            || isPowerNear(level, fences, pos, ways))) {
                 return false;
             }
         }
@@ -577,14 +616,18 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
     }
 
     private static boolean hits(
-            BlockGetter level, BlockPos pos, BlockState state, List<AABB> ways) {
+            BlockGetter level,
+            BlockPos pos,
+            BlockState state,
+            List<AABB> ways,
+            BlockFilter filter) {
         if (!touches(pos, FENCE_HEIGHT, ways)) {
             return false;
         }
-        if (slows(state) || state.isCollisionShapeFullBlock(level, pos)) {
+        if (slows(state) || BlockReads.isFullBlock(level, pos, state, filter)) {
             return touches(pos, 1, ways);
         }
-        VoxelShape shape = state.getCollisionShape(level, pos, CollisionContext.empty());
+        VoxelShape shape = BlockReads.shape(level, pos, state, filter);
         for (AABB part : shape.toAabbs()) {
             AABB block = part.move(pos);
             for (AABB way : ways) {

@@ -23,4 +23,14 @@ public class TagInit {
     public static TagKey<Block> SANDSTONE_ORE_REPLACEABLES = TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("sandstone_ore_replaceables"));
     /** Thin things that lie on water, for pack authors: a dinosaur in water breaks them. */
     public static TagKey<Block> THIN_WATER_COVER = TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("thin_water_cover"));
+    /** The blocks that a charge of a big dinosaur breaks, for pack authors: the logs. */
+    public static final TagKey<Block> CHARGE_BREAKABLE =
+            TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("charge_breakable"));
+    /**
+     * The leaves that a big dinosaur breaks when it runs through them, for pack authors. It goes
+     * through other leaves too, and they stay.
+     */
+    public static final TagKey<Block> DINOSAUR_BREAKABLE_LEAVES =
+            TagKey.create(
+                    BuiltInRegistries.BLOCK.key(), Constants.modLoc("dinosaur_breakable_leaves"));
 }

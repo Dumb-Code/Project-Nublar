@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import java.util.Set;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
@@ -8,9 +10,13 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.Vec3;
@@ -75,7 +81,29 @@ public class FenceAwareNavigation extends GroundPathNavigation
     @Override
     public @Nullable Path createPath(BlockPos pos, int reachRange) {
         this.search.beginRequest();
-        return super.createPath(pos, reachRange);
+        BlockPos inLeaves = this.goalInLeaves(pos);
+        return inLeaves == null
+                ? super.createPath(pos, reachRange) : this.createPath(Set.of(inLeaves), reachRange);
+    }
+
+    /**
+     * Returns the goal of a walk into leaves, or null for a goal that vanilla may move. Vanilla moves a goal in a solid
+     * block up to the first place that is not solid. For it leaves are solid, so the goal came to lie on top of them,
+     * where a body that goes through leaves finds no floor. Here the first block that the body goes through is the goal.
+     */
+    private @Nullable BlockPos goalInLeaves(BlockPos pos) {
+        LevelChunk chunk = this.level.getChunkSource().getChunkNow(
+                SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        if (chunk == null || !(this.mob instanceof Dinosaur dinosaur)) {
+            return null;
+        }
+        BlockFilter filter = dinosaur.blockFilter();
+        BlockPos.MutableBlockPos cell = pos.mutable();
+        BlockState state = chunk.getBlockState(cell);
+        while (state.isSolid() && !filter.readsAsAir(state) && cell.getY() < this.level.getMaxY()) {
+            state = chunk.getBlockState(cell.move(Direction.UP));
+        }
+        return filter.readsAsAir(state) ? cell.immutable() : null;
     }
 
     @Override

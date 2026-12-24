@@ -1,13 +1,13 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -30,6 +30,9 @@ public final class NodeSupport implements GroundSupport.ColumnGround {
     /** The body does not move while its path is computed, so one context serves every node. */
     private final CollisionContext context;
 
+    /** What blocks are for the body: leaves that it passes are no ground. */
+    private final BlockFilter filter;
+
     private final int footprint;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
@@ -43,6 +46,8 @@ public final class NodeSupport implements GroundSupport.ColumnGround {
     NodeSupport(Mob mob, int footprint) {
         this.mob = mob;
         this.context = CollisionContext.of(mob);
+        this.filter =
+                mob instanceof Dinosaur dinosaur ? dinosaur.blockFilter() : BlockFilter.VANILLA;
         this.footprint = footprint;
     }
 
@@ -86,9 +91,10 @@ public final class NodeSupport implements GroundSupport.ColumnGround {
             if (!state.getFluidState().isEmpty()) {
                 return true;
             }
-            VoxelShape shape = state.getCollisionShape(this.region, this.pos, this.context);
-            if (!shape.isEmpty()) {
-                return GroundSupport.columnGrounds(this.nodeY, by + shape.max(Direction.Axis.Y));
+            double top =
+                    BlockReads.groundTop(this.region, this.pos, state, this.filter, this.context);
+            if (!Double.isNaN(top)) {
+                return GroundSupport.columnGrounds(this.nodeY, top);
             }
         }
         return false;

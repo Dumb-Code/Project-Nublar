@@ -11,7 +11,7 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Column;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Surface;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ColumnPos;
 import net.minecraft.util.Mth;
@@ -46,6 +46,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>An electric fence closes a swim node as it closes a place on land, also in the first row
  *       over the water: a low body would swim right under the wire.
  *   <li>A cover that the animal breaks, such as a lily pad, reads as air ({@link ThinCover}).
+ *   <li>Leaves that the animal goes through read as air ({@link BlockFilter}), and with water in
+ *       them as water.
  * </ul>
  *
  * <p>One object serves all searches of an animal. It reads the water of each block column once in a
@@ -99,6 +101,7 @@ public final class WaterNodes {
     private @Nullable Entity swimmer;
     private @Nullable Body body;
     private Predicate<BlockState> readAsAir = NEVER;
+    private BlockFilter filter = BlockFilter.VANILLA;
 
     /**
      * What the shape of a block can depend on. Without it the game gives the shape from its cache,
@@ -130,8 +133,8 @@ public final class WaterNodes {
             double entryDepth,
             double step) {
         /**
-         * The body with its hitbox, also in a herd: the wider clearance box of a herd member has no
-         * room at a bank, so the animal would find no way out of the water.
+         * The body of an animal now, with a herd or alone: as wide as its movement box, and as high
+         * as its body box, because its neck needs room over the water too.
          */
         static Body of(Dinosaur animal) {
             BodyProfile profile = BodyMass.profile(animal);
@@ -193,7 +196,8 @@ public final class WaterNodes {
                         pos,
                         body.entryDepth(),
                         body.heightBlocks(),
-                        ThinCover.readAsAir(animal));
+                        ThinCover.readAsAir(animal),
+                        animal.blockFilter());
         return WaterMotion.classify(column, body.entryDepth()) == Mode.SWIM;
     }
 
@@ -217,6 +221,7 @@ public final class WaterNodes {
                 animal,
                 Body.of(animal),
                 readAsAir,
+                animal.blockFilter(),
                 PathCosts.closesSwimWater(animal.isWaterTired(), animal.waterMode()),
                 opensFences);
     }
@@ -228,11 +233,30 @@ public final class WaterNodes {
             Predicate<BlockState> readAsAir,
             boolean isSwimWaterClosed,
             boolean opensFences) {
+        this.begin(
+                level,
+                swimmer,
+                body,
+                readAsAir,
+                BlockFilter.VANILLA,
+                isSwimWaterClosed,
+                opensFences);
+    }
+
+    void begin(
+            CollisionGetter level,
+            @Nullable Entity swimmer,
+            Body body,
+            Predicate<BlockState> readAsAir,
+            BlockFilter filter,
+            boolean isSwimWaterClosed,
+            boolean opensFences) {
         this.clear();
         this.level = level;
         this.swimmer = swimmer;
         this.body = body;
         this.readAsAir = readAsAir;
+        this.filter = filter;
         this.isSwimWaterClosed = isSwimWaterClosed;
         this.opensFences = opensFences;
         this.shapes = swimmer == null ? CollisionContext.empty() : CollisionContext.of(swimmer);
@@ -246,6 +270,7 @@ public final class WaterNodes {
         this.level = null;
         this.swimmer = null;
         this.body = null;
+        this.filter = BlockFilter.VANILLA;
         this.shapes = CollisionContext.empty();
         this.hasWater = false;
     }
@@ -261,7 +286,7 @@ public final class WaterNodes {
     public PathfindingContext view(CollisionGetter level, Mob mob) {
         Long2ObjectOpenHashMap<PathType> types = TYPES.get();
         types.clear();
-        CollisionGetter withoutCovers = new WithoutCovers(level, this.readAsAir);
+        CollisionGetter withoutCovers = new WithoutCovers(level, this.readAsAir, this.filter);
         return new PathfindingContext(level, mob) {
             /** Covers lie on water, so a search that met none reads its blocks directly. */
             @Override
@@ -290,12 +315,14 @@ public final class WaterNodes {
      *
      * @param level the blocks
      * @param readAsAir the blocks that count as air when they lie on water
+     * @param filter what blocks are for the animal
      */
-    private record WithoutCovers(CollisionGetter level, Predicate<BlockState> readAsAir)
+    private record WithoutCovers(
+            CollisionGetter level, Predicate<BlockState> readAsAir, BlockFilter filter)
             implements CollisionGetter {
         @Override
         public boolean noCollision(@Nullable Entity entity, AABB box) {
-            return BodyFit.isFree(this.level, entity, box, this.readAsAir);
+            return BlockReads.isFreeFor(this.level, entity, box, this.readAsAir, this.filter);
         }
 
         @Override
@@ -350,8 +377,9 @@ public final class WaterNodes {
     }
 
     /**
-     * Returns the type of one block for this animal: {@code OPEN} for water in which it wades and
-     * for a cover that it breaks, {@code WATER} for water in which it swims, else vanilla's.
+     * Returns the type of one block for this animal: {@code OPEN} for water in which it wades, for
+     * a cover that it breaks and for a block that it goes through, {@code WATER} for water in which
+     * it swims, else vanilla's. So a canopy is no floor, and leaves with water in them are water.
      *
      * @param vanilla vanilla's type of the block's state
      */
@@ -360,15 +388,25 @@ public final class WaterNodes {
             return vanilla;
         }
         if (vanilla == PathType.WATER) {
-            this.hasWater = true;
-            return this.modeAt(x, y, z) == Mode.WADE ? PathType.OPEN : vanilla;
+            return this.typeOfWater(x, y, z);
         }
-        return this.isBrokenCover(this.cell.set(x, y, z)) ? PathType.OPEN : vanilla;
+        BlockState state = this.level.getBlockState(this.cell.set(x, y, z));
+        if (this.filter.readsAsAir(state)) {
+            return WaterSpots.isWater(state) ? this.typeOfWater(x, y, z) : PathType.OPEN;
+        }
+        return BlockReads.isBrokenCover(this.level, this.cell, state, this.readAsAir)
+                ? PathType.OPEN
+                : vanilla;
+    }
+
+    private PathType typeOfWater(int x, int y, int z) {
+        this.hasWater = true;
+        return this.modeAt(x, y, z) == Mode.WADE ? PathType.OPEN : PathType.WATER;
     }
 
     /** Returns whether a block lies on water and breaks under the animal, such as a lily pad. */
     public boolean isBrokenCover(BlockPos pos) {
-        return this.level != null && BodyFit.isBrokenCover(this.level, pos, this.readAsAir);
+        return this.level != null && BlockReads.isBrokenCover(this.level, pos, this.readAsAir);
     }
 
     /** Returns whether a cell holds water. */
@@ -423,7 +461,8 @@ public final class WaterNodes {
                         this.cell.set(x, y, z),
                         this.body.scanDepth(),
                         this.body.heightBlocks(),
-                        this.readAsAir);
+                        this.readAsAir,
+                        this.filter);
         this.columns.put(key, read);
         return read;
     }
@@ -551,8 +590,7 @@ public final class WaterNodes {
                     if (by >= feetRow && !this.opensFences && this.isFence.test(state)) {
                         return NO_ROOM;
                     }
-                    isEmpty &=
-                            state.getCollisionShape(this.level, this.cell, this.shapes).isEmpty();
+                    isEmpty &= this.shapeAtCell(state).isEmpty();
                 }
             }
         }
@@ -646,8 +684,12 @@ public final class WaterNodes {
     private boolean isFenceTop(int x, double top, int z) {
         this.cell.set(x, Mth.ceil(top - TOUCH) - 1, z);
         BlockState state = this.level.getBlockState(this.cell);
-        return this.isFence.test(state)
-                || state.getCollisionShape(this.level, this.cell, this.shapes).isEmpty();
+        return this.isFence.test(state) || this.shapeAtCell(state).isEmpty();
+    }
+
+    /** The collision shape of the block at the scratch position for this animal. */
+    private VoxelShape shapeAtCell(BlockState state) {
+        return BlockReads.shape(this.level, this.cell, state, this.filter, this.shapes);
     }
 
     /** The height of the feet of a body that floats at a node. */
@@ -681,6 +723,7 @@ public final class WaterNodes {
 
     private boolean isFree(AABB box) {
         Predicate<BlockState> opened = this.opensFences ? this.isFence : NEVER;
-        return BodyFit.isFree(this.level, this.swimmer, box, this.readAsAir, opened);
+        return BlockReads.isFreeFor(
+                this.level, this.swimmer, box, this.readAsAir, opened, this.filter);
     }
 }
