@@ -144,7 +144,8 @@
             "net.dumbcode.projectnublar.clientgametest.CullingClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MotionClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SwimEdgeClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.ColourReferenceClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.ColourReferenceClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.LightAndGlowClientGameTest"
         ]
     },
     "depends": {
