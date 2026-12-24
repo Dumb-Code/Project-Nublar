@@ -158,6 +158,15 @@ final class DrawnAnimal extends SubmitNodeStorage {
         return this.passes.stream().map(Pass::type).toList();
     }
 
+    /** Returns the number of vertices of all passes. */
+    int vertices() {
+        int numbers = 0;
+        for (Pass pass : this.passes) {
+            numbers += pass.places.size();
+        }
+        return numbers / AXES;
+    }
+
     /** Returns the vertex colours of each pass, as ARGB, in the order of drawing. */
     List<Set<Integer>> colours() {
         return this.passes.stream().map(pass -> Collections.unmodifiableSet(pass.colours)).toList();

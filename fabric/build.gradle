@@ -69,6 +69,7 @@ loom {
         }
         named('clientGameTest') {
             systemProperties.put('nublar.clientgametest.only', clientGameTests)
+            systemProperties.put('nublar.clientgametest.references', providers.gradleProperty('clientGameTestReferences').orElse('compare'))
         }
     }
 }
