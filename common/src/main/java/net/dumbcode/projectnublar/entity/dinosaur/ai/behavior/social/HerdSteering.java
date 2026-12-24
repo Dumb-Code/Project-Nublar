@@ -39,6 +39,9 @@ final class HerdSteering {
      */
     static final int EVALUATE_EVERY_TICKS = 2;
 
+    /** A member of a band of up to 30 steers by no older heading, in ticks ({@link #isTooOld}). */
+    static final int OLDEST_HEADING_TICKS = 3;
+
     /** The wanted position lies this far ahead along the chosen heading. */
     static final double WANTED_AHEAD = 2.0D;
 
@@ -343,6 +346,20 @@ final class HerdSteering {
     }
 
     /**
+     * Whether a heading is too old to walk by. Such a member asks for an evaluation in each tick,
+     * and gets one after fewer refusals than its {@link #cadence} has ticks: in that time each of
+     * the others takes one at most, and there is a place for every member. So it stands at most 1
+     * tick longer, or 2 in a band of 21 to 30. In a band of more than 30, which only a data pack
+     * can have, a heading may be as old as the cadence, or its members would stand again and again.
+     *
+     * @param ageTicks the ticks since the evaluation that chose the heading
+     * @param cadence the ticks between two evaluations of the member
+     */
+    static boolean isTooOld(long ageTicks, int cadence) {
+        return ageTicks > Math.max(OLDEST_HEADING_TICKS, cadence);
+    }
+
+    /**
      * The ground speed of the slowest walk ({@link GroundSpeed#minWalkModifier}) for this
      * attribute.
      */
@@ -387,7 +404,10 @@ final class HerdSteering {
 
     /** One tick of the follower's steering toward the target of {@link #steerTo}. */
     void steerToTarget(ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
-        moveToward(level, group, bodies, self, this.targetX, this.targetZ, this.targetSpeed);
+        // Another herd goes through the gap ahead first: the member waits before it.
+        boolean waits = GapTurns.holdsSteering(level, self, this.targetX, this.targetZ);
+        double speed = waits ? 0D : this.targetSpeed;
+        moveToward(level, group, bodies, self, this.targetX, this.targetZ, speed);
     }
 
     /**
@@ -460,6 +480,13 @@ final class HerdSteering {
             this.stopTicks++;
             this.waiting = ContextSteering.waiting(this.yieldingOnly, this.stopTicks);
             this.blockedTicks = this.waiting ? 0 : this.blockedTicks + 1;
+            this.control.setWait();
+            return;
+        }
+        if (isTooOld(now - this.lastEvaluationTick, cadence)) {
+            // It waited, and the herd has used its evaluations of this tick: it stands on until it
+            // gets one, and does not set off in the direction from before its wait. This is no wait
+            // for a mate, so nothing else changes.
             this.control.setWait();
             return;
         }

@@ -39,7 +39,10 @@ final class TurnGate {
         WALK_SLOWER,
         /** It stands and turns. */
         STEP_TURN,
-        /** It walks backward, because it has no room to turn round. */
+        /**
+         * It walks backward, because it has no room to turn round. Or it stands, because a mate
+         * right behind it backs out too and will leave its way back free.
+         */
         REVERSE
     }
 
@@ -73,6 +76,15 @@ final class TurnGate {
      * begins up to 40 later, so the way out of most lanes takes more than one walk.
      */
     private static final int BACKING_OUT_TICKS = 100;
+
+    /**
+     * An animal waits so long for a mate behind it that backs out too, in ticks (start value). A
+     * walk backward takes up to 60 ticks, and the mate can need three of them.
+     */
+    private static final int MATE_WAIT_TICKS = 200;
+
+    /** A mate that backs out pauses for less than so many ticks: the time between two walks. */
+    private static final int MATE_PAUSE_TICKS = 40;
 
     /**
      * An animal this far from the end of its last reverse, squared, is away from there: its ground
@@ -122,6 +134,11 @@ final class TurnGate {
     private long blockedTick;
     private double blockedX;
     private double blockedZ;
+
+    /** When the wait for a mate behind that backs out too began, and when that mate last did so. */
+    private long mateWaitTick = DinoGroup.UNSET;
+
+    private long mateTick = DinoGroup.UNSET;
 
     /** The last answer of {@link TurnRoom}, and for what it holds. */
     private boolean hasRoom;
@@ -265,7 +282,9 @@ final class TurnGate {
      * no room since the last one, the next one starts without the wait between two reverses: in the
      * wait the animal would turn round in the lane (D1115). The same after the step back from a
      * meal at the end of a lane. None starts with something right behind the animal, until it is
-     * away from there.
+     * away from there. For a mate that backs out too the animal waits.
+     *
+     * @return whether the reverse runs, or the animal waits for it
      */
     private boolean startReverse(long now) {
         if (this.isBackBlocked) {
@@ -282,10 +301,29 @@ final class TurnGate {
             this.reverseZ = this.dinosaur.getZ();
             return true;
         }
+        if (this.waitsForMate(now)) {
+            return true;
+        }
         if (this.dinosaur.isReverseReady()) {
             this.blockBack(now);
         }
         return false;
+    }
+
+    /**
+     * Whether a mate behind the animal backs out of the same lane, so the way back will be free.
+     * The wait has a limit, so that no two animals can wait for each other for ever.
+     */
+    private boolean waitsForMate(long now) {
+        boolean isNewWait =
+                this.mateTick == DinoGroup.UNSET || now - this.mateTick > MATE_PAUSE_TICKS;
+        if (ReverseMove.isMateBackingOut(this.dinosaur)) {
+            this.mateTick = now;
+            this.mateWaitTick = isNewWait ? now : this.mateWaitTick;
+        } else if (isNewWait) {
+            return false;
+        }
+        return now - this.mateWaitTick < MATE_WAIT_TICKS;
     }
 
     /** The control tells of each reverse that starts, also of one that the gate did not ask for. */
@@ -305,7 +343,8 @@ final class TurnGate {
                     Math.hypot(
                             this.dinosaur.getX() - this.reverseX,
                             this.dinosaur.getZ() - this.reverseZ);
-            if (wasCutShort(now - this.reverseTick, blocks, ReverseLimits.current())) {
+            if (wasCutShort(now - this.reverseTick, blocks, ReverseLimits.current())
+                    && !this.waitsForMate(now)) {
                 this.blockBack(now);
             }
             this.reverseTick = DinoGroup.UNSET;

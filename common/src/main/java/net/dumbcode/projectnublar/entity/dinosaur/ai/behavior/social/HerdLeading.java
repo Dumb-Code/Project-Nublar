@@ -84,6 +84,10 @@ public final class HerdLeading {
         // A leader change ended the journey (any member's tick logs it).
         logEnd(group);
         if (!group.isLeader(dinosaur.getUUID())) {
+            // Not in a fight: then no rule of the herd holds an animal.
+            if (HerdSpacing.applies(dinosaur) && GapTurns.holdsWalk(level, dinosaur)) {
+                dinosaur.getMoveControl().setWait();
+            }
             return;
         }
         long start = System.nanoTime();
@@ -188,7 +192,10 @@ public final class HerdLeading {
     }
 
     private static void travel(ServerLevel level, Dinosaur leader, DinoGroup group, long now) {
-        recordTrail(level, leader, group);
+        if (!GapTurns.isLeaderWaiting(level, leader, group)) {
+            // Before a gap it steps aside for the other herd: its followers do not come after it.
+            recordTrail(level, leader, group);
+        }
         group.refreshLayout(level);
         if (isDue(leader, now, SLOW_LOOK_TICKS)) {
             YoungGuard.look(level, leader, group);
@@ -246,12 +253,45 @@ public final class HerdLeading {
             }
         }
         group.journey().setOff();
+        if (standsAtGap(level, leader, group, roams)) {
+            return;
+        }
         if (!roams) {
             walkToNeed(leader, group, now);
         } else if (!endsPackJourney(leader, group, now) && !crossWater(level, leader, group, now)
                 && !paused(level, leader, group, now) && !isBusyWithNeed(leader, group)) {
             roam(level, leader, group, now);
         }
+    }
+
+    /**
+     * While another herd has its turn at the gap ahead, the leader stands before it ({@link GapTurns}). As with a leg
+     * that is asked: no path end, no arrival and no wait for stragglers counts. A leg is given up, and asked again when
+     * the turn comes. A walk to food or water stays.
+     */
+    private static boolean standsAtGap(ServerLevel level, Dinosaur leader, DinoGroup group, boolean roams) {
+        boolean stood = GapTurns.isLeaderWaiting(level, leader, group);
+        if (!GapTurns.holdsLeader(level, leader, group)) {
+            if (stood && roams && walkEnded(leader)) {
+                group.journey().forgetPathEnd();
+                leader.legSearch().open();
+            }
+            return false;
+        }
+        endSlowWalk(leader, group);
+        WalkTarget walk = BrainUtil.getMemory(leader, MemoryModuleType.WALK_TARGET);
+        if (roams && (walk == null ? leader.getNavigation().isInProgress() : leader.legSearch().isLeg(walk))) {
+            dropWalk(leader);
+        }
+        leader.getMoveControl().setWait();
+        return true;
+    }
+
+    /**
+     * Returns whether an animal on a path stands before a gap on purpose, because another herd goes through first.
+     */
+    public static boolean waitsAtGap(Dinosaur animal) {
+        return GapTurns.isHeld(animal);
     }
 
     /** Whether a look that comes once per so many ticks is due now; the leaders of a level look in different ticks. */
@@ -278,7 +318,7 @@ public final class HerdLeading {
         if (isDue(leader, now, SLOW_LOOK_TICKS)) {
             // A young or a member that came along can jump lower than the others.
             refreshJumpLimit(level, group);
-            legs.followJumpLimit(leader, LeaderJourney.roamJumpLimit(group));
+            legs.followJumpLimit(leader, group);
         }
         if (group.journey().makesRoom()) {
             makeRoom(level, leader, group, now);
@@ -310,7 +350,12 @@ public final class HerdLeading {
             arriveOnLand(leader, group, JourneyPolicy.endReason(distance, group.journeyKind(), false), now);
             return;
         }
-        gather(level, leader, group);
+        if (GapTurns.isPassing(level, group)) {
+            group.setStragglerSlow(false);
+            endSlowWalk(leader, group);
+        } else {
+            gather(level, leader, group);
+        }
     }
 
     /**
@@ -569,6 +614,7 @@ public final class HerdLeading {
         JourneyState journey = group.journey();
         LeaderTrail trail = group.trail();
         return (journey.journeyActive() && !journey.guardsYoung(animal.getUUID()) || journey.isLate(animal.getUUID()))
+                && !RoomRecords.isCutOff(animal)
                 && maySwim(trail, trail.project(animal.getX(), animal.getZ(), Double.NaN, 0D));
     }
 
@@ -698,12 +744,12 @@ public final class HerdLeading {
         List<UUID> behind = new ArrayList<>();
         for (UUID id : group.memberIds()) {
             Dinosaur member = GroupManager.resolve(level, id);
-            if (member != null && member != leader && !isAcross(member, group)) {
+            if (member != null && member != leader && !isAcross(member, group) && !RoomRecords.isCutOff(member)) {
                 behind.add(id);
             }
         }
         HerdYoung.forEachYoung(group, young -> {
-            if (!isAcross(young, group)) {
+            if (!isAcross(young, group) && !RoomRecords.isCutOff(young)) {
                 behind.add(young.getUUID());
             }
         });
@@ -748,7 +794,12 @@ public final class HerdLeading {
             group.journey().addToEnd(String.format(Locale.ROOT, ", close-up not complete: %d of %d members are not at their slots",
                     late.size(), group.size() - 1));
         }
-        group.endJourney(leader.getX(), leader.getY(), leader.getZ());
+        if (LeaderJourney.isAwayFromHome(leader) && group.journeyKind() == JourneyPolicy.Kind.ROAM) {
+            // It left its pen on the way, to drink. The area stays, and the leader goes home.
+            group.endJourney(group.centreX(), group.centreY(), group.centreZ());
+        } else {
+            group.endJourney(leader.getX(), leader.getY(), leader.getZ());
+        }
         group.journey().noteLate(late);
     }
 
@@ -756,7 +807,7 @@ public final class HerdLeading {
         List<UUID> late = new ArrayList<>();
         for (UUID id : group.memberIds()) {
             Dinosaur member = GroupManager.resolve(level, id);
-            if (member != null && member != leader && !hasArrived(member, group)) {
+            if (member != null && member != leader && !hasArrived(member, group) && !RoomRecords.isCutOff(member)) {
                 late.add(id);
             }
         }
@@ -851,7 +902,8 @@ public final class HerdLeading {
         for (UUID id : group.journey().lateMembers()) {
             Dinosaur member = GroupManager.resolve(level, id);
             if (member != null) {
-                group.journey().followLate(id, hasArrived(member, group), isOnLastRung(member));
+                boolean isDone = hasArrived(member, group) || RoomRecords.isCutOff(member);
+                group.journey().followLate(id, isDone, isOnLastRung(member));
             }
         }
     }
@@ -1059,9 +1111,15 @@ public final class HerdLeading {
         WalkTarget walkTarget = BrainUtil.getMemory(leader, MemoryModuleType.WALK_TARGET);
         // A leashed leader has no walk of its own: the lead moves it, whatever walk target it still holds.
         boolean ownWalk = walkTarget != null && !leader.isLeashed();
-        // Not a drag: a fight's knockback (the fight owns the leader's moves), or a ride (the vehicle moves it).
-        boolean free = HerdSpacing.applies(leader) && !leader.isPassenger();
-        if (!group.grazePinned() && free && JourneyPolicy.dragStarts(fromCentre, radius, ownWalk, step)) {
+        // Not a drag: a fight's knockback (the fight owns the leader's moves), a ride (the vehicle moves it), or a
+        // step of its own with no walk target, out of the way of a member (with its roll-out). On a lead it is one.
+        boolean movesItself = !leader.isLeashed()
+                && leader.getMoveControl() instanceof HerdMoveControl control
+                && control.movesItself();
+        boolean free = HerdSpacing.applies(leader) && !leader.isPassenger() && !movesItself;
+        // A leader that left its pen on its own eats and drinks out there alone: its herd does not jump after it.
+        boolean isAlone = LeaderJourney.isOutOfPen(leader);
+        if (!group.grazePinned() && free && !isAlone && JourneyPolicy.dragStarts(fromCentre, radius, ownWalk, step)) {
             if (walkTarget != null) {
                 // A graze move (or a need's walk) would pull against the lead.
                 BrainUtil.clearMemory(leader, MemoryModuleType.WALK_TARGET);
@@ -1069,10 +1127,10 @@ public final class HerdLeading {
             group.startDrag(leader.getX(), leader.getY(), leader.getZ(), followersByDistance(level, group, leader), now);
             return;
         }
-        if (JourneyPolicy.shouldRecentre(group.countOutside(outside))) {
+        if (JourneyPolicy.shouldRecentre(group.countOutside(outside)) && !isAlone) {
             group.recentre(leader.getX(), leader.getY(), leader.getZ());
         }
-        if (!ownWalk || group.grazePinned()) {
+        if (!ownWalk || isAlone || group.grazePinned()) {
             // A leashed leader's need walk starts no urgent trip against the lead (P8c fix round 1).
             return;
         }

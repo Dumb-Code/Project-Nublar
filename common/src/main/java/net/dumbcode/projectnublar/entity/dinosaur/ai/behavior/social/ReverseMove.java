@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
@@ -64,6 +65,9 @@ public final class ReverseMove implements BodyMove {
 
     /** Two boxes that only touch do not overlap. In blocks. */
     private static final double TOUCH = 1.0E-7;
+
+    /** A mate so near behind the animal holds its way back, in blocks (start value). */
+    private static final double MATE_BLOCKS = 0.5;
 
     /** A slower step is none, in blocks per tick. */
     private static final double STILL = 1.0E-5;
@@ -301,13 +305,41 @@ public final class ReverseMove implements BodyMove {
      * @param step the step of the animal, level
      */
     private static boolean entersAnimal(Dinosaur animal, Vec3 step) {
+        return entersAnimal(animal, step, ReverseMove::isBody);
+    }
+
+    /**
+     * Returns whether a mate holds the way back of an animal and leaves it soon: it stands right
+     * behind the animal, it backs out too or turns where it stands, and its own way back leads
+     * away. Of two that back toward each other none waits for the other one.
+     */
+    static boolean isMateBackingOut(Dinosaur animal) {
+        Vec3 facing = Vec3.directionFromRotation(0, animal.yBodyRot);
+        return entersAnimal(
+                animal,
+                facing.scale(-MATE_BLOCKS),
+                other ->
+                        other instanceof Dinosaur mate
+                                && mate.isAlive()
+                                && mate.getMoveControl() instanceof HerdMoveControl control
+                                && (control.turnsOnPurpose()
+                                        || control.moveOperation() == MoveOperation.REVERSE)
+                                && isSameWay(facing, mate.yBodyRot));
+    }
+
+    /** Whether an animal with this body yaw backs away from one behind which it stands. */
+    static boolean isSameWay(Vec3 facing, float bodyYaw) {
+        return facing.dot(Vec3.directionFromRotation(0, bodyYaw)) > 0;
+    }
+
+    private static boolean entersAnimal(Dinosaur animal, Vec3 step, Predicate<Entity> which) {
         AABB before = animal.bodyBoxInWorld();
         AABB after = before.move(step);
         AABB way = after.setMinY(after.minY - BodyFit.STEP_HEIGHT);
         // Vanilla finds an animal by its hitbox, which can be narrower than its body.
         AABB search =
                 way.inflate(HerdSpacing.BODY_BESIDE_HITBOX, 0, HerdSpacing.BODY_BESIDE_HITBOX);
-        for (Entity other : animal.level().getEntities(animal, search, ReverseMove::isBody)) {
+        for (Entity other : animal.level().getEntities(animal, search, which)) {
             AABB body =
                     other instanceof Dinosaur dinosaur
                             ? dinosaur.bodyBoxInWorld()
