@@ -92,7 +92,7 @@ final class BlockFaceLighting implements VertexConsumer {
     private boolean glint;
     private @Nullable GeoBone turnRoot;
     private @Nullable Turn turn;
-    private boolean turning;
+    private @Nullable Turn activeTurn;
     private final Matrix4f toRest = new Matrix4f();
     private final Vector3f restPoint = new Vector3f();
     private final Vector3f restNormal = new Vector3f();
@@ -170,14 +170,8 @@ final class BlockFaceLighting implements VertexConsumer {
         this.cornerX = masterPose.m30();
         this.cornerY = masterPose.m31();
         this.cornerZ = masterPose.m32();
-        this.turning = false;
+        this.activeTurn = null;
         return this;
-    }
-
-    /** Maps a single upright hinge back to its shut position. */
-    void turned(float x, float z, float angle) {
-        this.turning = angle != 0;
-        this.toRest.translation(x, 0, z).rotateY(-angle).translate(-x, 0, -z);
     }
 
     /** Selects the moving branch for the next model passes. Null restores the ordinary draw. */
@@ -216,17 +210,17 @@ final class BlockFaceLighting implements VertexConsumer {
             RenderUtil.prepMatrixForBoneAndUpdateListeners(stack, bone, pass);
             if (moving) {
                 motion.mapToRest(bone, stack.last().pose(), this.toRest);
-                this.turning = true;
+                this.activeTurn = motion;
             }
             bone.render(pass, stack, this, light, overlay, colour);
-            this.turning = false;
+            this.activeTurn = null;
             if (bone.frameSnapshot == null || !bone.frameSnapshot.areChildrenHidden()) {
                 for (GeoBone child : bone.children()) {
                     renderBone(pass, child, motion, moving, light, overlay, colour);
                 }
             }
         } finally {
-            this.turning = false;
+            this.activeTurn = null;
             stack.popPose();
         }
     }
@@ -419,11 +413,8 @@ final class BlockFaceLighting implements VertexConsumer {
             int light, float normalX, float normalY, float normalZ) {
         float shade;
         int packed;
-        if (this.turning) {
-            shade = blendedShade(this.lighting, normalX, normalY, normalZ);
-            if (this.turn != null) {
-                shade = this.turn.shade(shade);
-            }
+        if (this.activeTurn != null) {
+            shade = this.activeTurn.shade(blendedShade(this.lighting, normalX, normalY, normalZ));
             Vector3f point = this.toRest.transformPosition(x, y, z, this.restPoint);
             Vector3f normal = this.toRest.transformDirection(normalX, normalY, normalZ,
                     this.restNormal);

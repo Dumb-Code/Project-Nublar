@@ -5,14 +5,12 @@ import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -62,7 +60,6 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
     private static final Map<Direction, VoxelShape> REACH =
             Shapes.rotateHorizontal(Shapes.box(-1.5, 0, -1, 1.5, 3, 1.5));
 
-    private final Map<IncubatorBlockEntity, JoinedBox> boxes = new WeakHashMap<>();
     private final ItemModelResolver itemModelResolver;
 
     /** Uses the shared renderer for the four-cell model. */
@@ -193,29 +190,16 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
         view.nest.submit(itemModelResolver, pass.poseStack(), tasks, pass.packedLight());
     }
 
-    /**
-     * Returns the box of the cells and the status panel, joined with the room of the lifted lid and
-     * the arm. The game asks on each frame, so the joined box is kept until the first one changes.
-     */
+    /** Includes the lifted lid and arm before the shared renderer adds the status panel. */
     @Override
-    public AABB getRenderBoundingBox(IncubatorBlockEntity machine) {
-        AABB cells = super.getRenderBoundingBox(machine);
-        JoinedBox box = boxes.get(machine);
-        // The superclass gives the same object until the machine's state changes.
-        if (box == null || box.cells != cells) {
-            Direction facing = machine.getBlockState().getValue(MachineBlock.FACING);
-            box = new JoinedBox(cells, withReach(cells, machine.getBlockPos(), facing));
-            boxes.put(machine, box);
-        }
-        return box.joined;
+    protected AABB includeMovingParts(AABB model, BlockPos master, Direction facing) {
+        return withReach(model, master, facing);
     }
 
     /** Returns the framework's box joined with the room of the lifted lid and the arm. */
     static AABB withReach(AABB cells, BlockPos master, Direction facing) {
         return cells.minmax(REACH.get(facing).bounds().move(master));
     }
-
-    private record JoinedBox(AABB cells, AABB joined) {}
 
     private static final class IncubatorView extends ScreenState {
         private final EggsInNest nest = new EggsInNest();

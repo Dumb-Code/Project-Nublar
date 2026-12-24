@@ -181,7 +181,7 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
     }
 
     /** The last paid tick can already show Done. Only the output glows then. */
-    public static boolean showsArrowGlow(boolean working, @Nullable Kind status) {
+    static boolean showsArrowGlow(boolean working, @Nullable Kind status) {
         return working && status != Kind.DONE;
     }
 

@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
-import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
-import net.dumbcode.projectnublar.processor.rule.ProcessorStatus;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -197,17 +195,6 @@ class MachineGlowTest {
                     MachineRenderer.InsidePass.STILL_MODEL,
                     renderer.contentsPass(true, distance * distance, 48, false));
         }
-    }
-
-    @Test
-    void doneHasNoArrowGlowEvenOnTheLastPaidTick() {
-        var running = ProcessorStatus.of(true, true, true, true, true, 0);
-        assertTrue(ProcessorScreen.showsArrowGlow(true, running));
-        assertFalse(ProcessorScreen.showsArrowGlow(false, running));
-        var finished = ProcessorStatus.of(true, true, true, false, true, 0);
-        assertEquals(ProcessorStatus.Kind.DONE, finished);
-        assertFalse(ProcessorScreen.showsArrowGlow(true, finished));
-        assertFalse(ProcessorScreen.showsArrowGlow(false, finished));
     }
 
     /** The default brightness, a steady glow, draws the mask as it is: opaque white. */

@@ -5,10 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.loading.definition.geometry.Geometry;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,8 +35,10 @@ import net.minecraft.client.renderer.block.BlockModelLighter;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.block.Block;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -72,9 +80,6 @@ class SequencerLookHandoverTest {
 
     private static final float PIXELS = 16.0F;
 
-    /** A geo model's x and z count from the block's centre, and its x runs the other way. */
-    private static final float HALF_BLOCK_PIXELS = 8.0F;
-
     /** Turns of the door in degrees, from shut to open, with both sides of a straight face. */
     private static final float[] DOOR_ANGLES = {0.0F, 0.5F, 30.0F, 45.0F, 89.1F, 89.9F, 90.0F};
 
@@ -102,7 +107,7 @@ class SequencerLookHandoverTest {
         }
 
         for (Face face : idleFaces()) {
-            assertKeepsLight(face, new Vector3f(), 0.0F);
+            assertKeepsLight(face);
         }
     }
 
@@ -170,60 +175,115 @@ class SequencerLookHandoverTest {
                 + normal.z * normal.z * 0.8F;
     }
 
-    /** The renderer tells the lighting the door's turn just before the door, its last bone. */
+    /** Checks every vertex of the baked door against the block lighter with the door shut. */
     @Test
     void theDoorKeepsItsLightThroughItsSwing() throws IOException {
-        JsonArray bones =
-                read(GEO_MODEL)
-                        .getAsJsonArray("minecraft:geometry")
-                        .get(0)
-                        .getAsJsonObject()
-                        .getAsJsonArray("bones");
-        JsonObject door = bones.get(bones.size() - 1).getAsJsonObject();
-        assertEquals(
-                SequencerMachine.DEFINITION.parts().get(SequencerMachine.DOOR).bone(),
-                door.get("name").getAsString(),
-                "the model's last bone");
-
-        for (int turn : TURNS.values()) {
-            Matrix4f facing = facing(turn);
-            Vector3f pivot = pixels(door.getAsJsonArray("pivot"));
-            Vector3f hinge = facing.transformPosition(geoPlace(pivot));
-            for (JsonElement cube : door.getAsJsonArray("cubes")) {
-                for (Face face : cubeFaces(cube.getAsJsonObject(), facing)) {
+        var model =
+                Geometry.GSON
+                        .fromJson(read(GEO_MODEL), Geometry.class)
+                        .bake(Identifier.withDefaultNamespace("sequencer"));
+        String name = SequencerMachine.DEFINITION.parts().get(SequencerMachine.DOOR).bone();
+        var door = (CuboidGeoBone) model.getBone(name).orElseThrow();
+        var doorModel = new BakedGeoModel(new GeoBone[] {door}, Map.of(), model.properties());
+        LightLevel level = level();
+        var lighting = new BlockFaceLighting(() -> true);
+        lighting.sample(level, MASTER, level.getBlockState(MASTER), 0);
+        lighting.keepLightWhileTurned(door);
+        var swing = BoneSnapshot.create(door);
+        swing.apply();
+        try {
+            for (int turn : TURNS.values()) {
+                Matrix4f base = facing(turn).translate(0.5F, 0, 0.5F);
+                List<Integer> shut = shutLights(level, door, base);
+                assertFalse(shut.isEmpty());
+                for (Vector3f corner : CORNERS) {
+                    var poses = new PoseStack();
+                    poses.translate(corner.x, corner.y, corner.z);
+                    Matrix4f masterPose = new Matrix4f(poses.last().pose());
+                    poses.mulPose(base);
+                    var pass = new LitPass(poses, doorModel, CardinalLighting.DEFAULT, true);
+                    var vertices = new DoorVertices();
+                    lighting.wrap(vertices, masterPose);
                     for (float angle : DOOR_ANGLES) {
-                        assertKeepsLight(face, hinge, (float) Math.toRadians(angle));
+                        swing.setRotY((float) Math.toRadians(angle));
+                        vertices.lights.clear();
+                        lighting.render(pass, -1);
+                        assertEquals(shut, vertices.lights, turn + " degrees, swing " + angle);
                     }
+                    assertTrue(vertices.moved, "the door must actually swing");
                 }
             }
+        } finally {
+            swing.cleanup();
         }
     }
 
-    /**
-     * Checks that a face, drawn turned by the angle about the hinge, has the light that the shut
-     * block model has there.
-     */
-    private static void assertKeepsLight(Face face, Vector3f hinge, float angle) {
+    private static List<Integer> shutLights(LightLevel level, CuboidGeoBone door, Matrix4f base) {
+        List<Integer> lights = new ArrayList<>();
+        for (var cube : door.cubes) {
+            for (var quad : cube.quads()) {
+                if (quad == null) {
+                    continue;
+                }
+                List<Vector3f> corners = new ArrayList<>();
+                for (var vertex : quad.vertices()) {
+                    var point = new Vector3f(vertex.posX(), vertex.posY(), vertex.posZ());
+                    corners.add(base.transformPosition(point).mul(ROUNDING).round().div(ROUNDING));
+                }
+                var face = new Face(corners, base.transformDirection(quad.normalVec()));
+                int light = blockModelLight(level, face).getLightCoords(0);
+                for (int i = 0; i < corners.size(); i++) {
+                    lights.add(light);
+                }
+            }
+        }
+        return lights;
+    }
+
+    private static final class DoorVertices extends Recorder {
+        private final List<Integer> lights = new ArrayList<>();
+        private final Vector3f first = new Vector3f();
+        private boolean started;
+        private boolean moved;
+
+        @Override
+        public void addVertex(
+                float x,
+                float y,
+                float z,
+                int color,
+                float u,
+                float v,
+                int overlay,
+                int light,
+                float normalX,
+                float normalY,
+                float normalZ) {
+            if (!started) {
+                first.set(x, y, z);
+                started = true;
+            } else if (lights.isEmpty() && first.distance(x, y, z) > 0.01F) {
+                moved = true;
+            }
+            lights.add(light);
+        }
+    }
+
+    private static void assertKeepsLight(Face face) {
         LightLevel level = level();
         BlockFaceLighting lighting = new BlockFaceLighting(() -> true);
         lighting.sample(level, MASTER, level.getBlockState(MASTER), 0);
         int shut = blockModelLight(level, face).getLightCoords(0);
-        Matrix4f swing =
-                new Matrix4f()
-                        .translate(hinge)
-                        .rotateY(angle)
-                        .translate(-hinge.x, -hinge.y, -hinge.z);
-        Vector3f normal = swing.transformDirection(face.normal(), new Vector3f());
+        Vector3f normal = face.normal();
         for (Vector3f masterCorner : CORNERS) {
             Matrix4f pose = new Matrix4f().translation(masterCorner);
             for (Vector3f corner : face.corners()) {
                 Recorder recorder = new Recorder();
-                Vector3f drawn = swing.transformPosition(corner, new Vector3f()).add(masterCorner);
+                Vector3f drawn = new Vector3f(corner).add(masterCorner);
                 lighting.wrap(recorder, pose);
-                lighting.turned(masterCorner.x + hinge.x, masterCorner.z + hinge.z, angle);
                 lighting.addVertex(
                         drawn.x, drawn.y, drawn.z, -1, 0, 0, 0, 0, normal.x, normal.y, normal.z);
-                assertEquals(shut, recorder.light, face + " turned " + angle);
+                assertEquals(shut, recorder.light, face.toString());
             }
         }
     }
@@ -283,24 +343,6 @@ class SequencerLookHandoverTest {
             faces.add(face(from, to, Direction.byName(side), place));
         }
         return faces;
-    }
-
-    private static List<Face> cubeFaces(JsonObject cube, Matrix4f facing) {
-        Vector3f origin = pixels(cube.getAsJsonArray("origin"));
-        Vector3f end = pixels(cube.getAsJsonArray("size")).add(origin);
-        Vector3f low = geoPlace(new Vector3f(end.x, origin.y, origin.z));
-        Vector3f high = geoPlace(new Vector3f(origin.x, end.y, end.z));
-        List<Face> faces = new ArrayList<>();
-        for (Direction side : Direction.values()) {
-            faces.add(face(low, high, side, facing));
-        }
-        return faces;
-    }
-
-    /** Returns a place of the geo model, in pixels, as a place in the master cell, in blocks. */
-    private static Vector3f geoPlace(Vector3f pixels) {
-        return new Vector3f(HALF_BLOCK_PIXELS - pixels.x, pixels.y, HALF_BLOCK_PIXELS + pixels.z)
-                .div(PIXELS);
     }
 
     private static Face face(Vector3f from, Vector3f to, Direction side, Matrix4f place) {

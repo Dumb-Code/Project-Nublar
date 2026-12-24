@@ -344,15 +344,19 @@ class BlockFaceLightingTest {
 
     /** Returns the drawn shade of a south face that looks the angle towards the east. */
     private static float sideShade(BlockFaceLighting lighting, int degrees, boolean turning) {
-        float angle = (float) Math.toRadians(degrees);
+        GeoBone side = faceBone(null, "side", Direction.SOUTH);
+        var pose = BoneSnapshot.create(side).setRotY((float) Math.toRadians(degrees));
         Recorder recorder = new Recorder();
         lighting.wrap(recorder, new Matrix4f());
-        if (turning) {
-            lighting.turned(0.0F, 0.0F, angle);
+        lighting.keepLightWhileTurned(turning ? side : null);
+        pose.apply();
+        try {
+            lighting.render(pass(side), -1);
+            assertEquals(4, recorder.vertices);
+            return ARGB.red(recorder.color) / 255.0F;
+        } finally {
+            pose.cleanup();
         }
-        lighting.addVertex(0, 0, 0, -1, 0, 0, 0, 0, (float) Math.sin(angle), 0,
-                (float) Math.cos(angle));
-        return ARGB.red(recorder.color) / 255.0F;
     }
 
     /**
@@ -445,7 +449,7 @@ class BlockFaceLightingTest {
     }
 
     /** Keeps the one vertex written in one call, or the last colour written by itself. */
-    static final class Recorder implements VertexConsumer {
+    static class Recorder implements VertexConsumer {
         int color;
         int light;
         private int vertices;

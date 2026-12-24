@@ -115,7 +115,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
  * ({@link MachineRenderBounds}, D413), joined with the status panel's box while the status
- * display is on. {@link #shouldRenderOffScreen} is true, so the game asks {@link #shouldRender}
+ * display is in range. {@link #shouldRenderOffScreen} is true, so the game asks for a draw
  * for each machine each frame wherever it stands, and the {@code ANIMATED} check keeps an idle
  * machine free unless it shows contents, a status panel or cracks. A machine is drawn
  * only while its box is in the camera's view: on NeoForge, {@link #getRenderBoundingBox}
@@ -916,7 +916,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             StatusDisplay status = view.status;
             if (status.update(machine,
                     ClientClock.ticks(Objects.requireNonNull(machine.getLevel()), partialTick))) {
-                view.joinPanelBox(machine.getBlockPos());
+                status.buildBounds(machine.getBlockPos(), view.box);
             }
             renderState.addGeckolibData(STATUS, status);
         }
@@ -937,7 +937,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         }
         StatusDisplay status = renderState.getGeckolibData(STATUS);
         if (status != null) {
-            status.submit(poseStack, collector, camera,
+            status.submit(poseStack, collector, camera, renderState.blockPos,
                     Math.sqrt(renderState.blockPos.distToCenterSqr(camera.pos)),
                     NublarConfig.statusDisplayRange());
         }
@@ -1021,20 +1021,21 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Returns the machine's render box ({@link MachineRenderBounds}), built again only when the
-     * master's block state changes; while {@code status_display.enabled} is on, the box joined
-     * with the status panel's box ({@link StatusDisplay#bounds}), built again also when the
-     * panel's size changes. NeoForge calls it each frame to test the box against the view; there
-     * it overrides {@code IBlockEntityRendererExtension.getRenderBoundingBox}. Fabric's game never
-     * calls it; {@link #shouldRender} calls it on both loaders. A model with no visible bounds
-     * gives a box that is always in view, and one warning in the log.
+     * Returns the model box with room for the panel only when it can show. NeoForge calls
+     * this before {@link #shouldRender}. Both loaders use the same camera as the panel draw.
      *
      * @param machine the machine
      * @return the box in world coordinates
      */
     public AABB getRenderBoundingBox(T machine) {
         MachineView view = view(machine);
-        return NublarConfig.statusDisplayEnabled() ? view.boxWithPanel : view.box;
+        if (view.box == EVERYWHERE) {
+            return view.box;
+        }
+        var camera = Minecraft.getInstance().gameRenderer.gameRenderState()
+                .levelRenderState.cameraRenderState;
+        return view.status.bounds(machine.getBlockPos(), camera, NublarConfig.statusDisplayRange(),
+                NublarConfig.statusDisplayEnabled(), machine.isAssembled());
     }
 
     /** Returns the machine's view, built again first when its block state or a tier changed. */
@@ -1061,7 +1062,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         Direction facing = state.getValue(MachineBlock.FACING);
         view.box = renderBox(machine.getBlockPos(), facing);
         view.status.place(machine.definition(), facing);
-        view.joinPanelBox(machine.getBlockPos());
+        view.status.buildBounds(machine.getBlockPos(), view.box);
         view.state = state;
     }
 
@@ -1083,8 +1084,14 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             }
             return EVERYWHERE;
         }
-        return MachineRenderBounds.box(master, facing, width, height, (float) offset.x,
+        AABB model = MachineRenderBounds.box(master, facing, width, height, (float) offset.x,
                 (float) offset.y, (float) offset.z);
+        return includeMovingParts(model, master, facing);
+    }
+
+    /** Extends the model box for parts that can move outside the model's visible bounds. */
+    protected AABB includeMovingParts(AABB model, BlockPos master, Direction facing) {
+        return model;
     }
 
     /**
@@ -1124,8 +1131,6 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private @Nullable BlockState state;
         private String[] hiddenBones = NO_BONES;
         private AABB box = EVERYWHERE;
-        /** {@link #box} joined with the status panel's box. */
-        private AABB boxWithPanel = EVERYWHERE;
 
         MachineView(MachineDefinition definition, Font font, BooleanSupplier slopeRule) {
             this.tiers = new int[definition.upgrades().size()];
@@ -1167,12 +1172,6 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             draw.masterPose = masterPose;
             draw.glint = glint;
             tasks.submitCustomGeometry(pass.poseStack(), type, draw);
-        }
-
-        /** Builds {@link #boxWithPanel} again from the box and the panel's place and size. */
-        void joinPanelBox(BlockPos master) {
-            this.boxWithPanel = this.box == EVERYWHERE ? EVERYWHERE
-                    : this.box.minmax(this.status.bounds(master));
         }
 
         /** Takes the machine's synced tiers; returns true when one differs from the last. */
