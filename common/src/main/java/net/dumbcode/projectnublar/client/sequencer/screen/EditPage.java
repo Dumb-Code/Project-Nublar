@@ -77,20 +77,6 @@ final class EditPage implements SequencerPage {
     /** The Edit page art with its trapezoid painted out; the switch draws its words there. */
     private static final Identifier PAGE = Constants.modLoc("textures/gui/edit_page_plain.png");
 
-    /**
-     * The line under the narrow view switch, from the Sequence page (subLineN): only its flat part,
-     * because {@link ViewSwitch} draws the divider between the words.
-     */
-    private static final Identifier SEQUENCE_PAGE =
-            Constants.modLoc("textures/gui/sequencer_page.png");
-
-    private static final int SEQUENCE_PAGE_WIDTH = 472;
-    private static final int SUB_LINE_X = 96;
-    private static final int SUB_LINE_Y = 33;
-    private static final int SUB_LINE_U = 112;
-    private static final int SUB_LINE_V = 33;
-    private static final int SUB_LINE_HEIGHT = 1;
-
     private final SequencerScreen screen;
     private final SequencerMenu menu;
     private final ViewSwitch viewSwitch = new ViewSwitch();
@@ -661,24 +647,8 @@ final class EditPage implements SequencerPage {
         return this.presetSave;
     }
 
-    static int subLineWidth(EditLayout layout) {
-        return layout.preview.left() - SUB_LINE_X;
-    }
-
     private void extractPageArt(GuiGraphicsExtractor graphics) {
         if (this.layout.narrow) {
-            graphics.blit(
-                    RenderPipelines.GUI_TEXTURED,
-                    SEQUENCE_PAGE,
-                    this.left + SUB_LINE_X,
-                    this.top + SUB_LINE_Y,
-                    SUB_LINE_U,
-                    SUB_LINE_V,
-                    subLineWidth(this.layout),
-                    SUB_LINE_HEIGHT,
-                    SEQUENCE_PAGE_WIDTH,
-                    SequencerFrameLayout.HEIGHT,
-                    this.screen.pageArtColour());
             return;
         }
         graphics.blit(

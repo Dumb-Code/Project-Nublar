@@ -743,7 +743,7 @@ final class ColourControl {
         this.tools.strip().extractRenderState(graphics, mouseX, mouseY, 0);
     }
 
-    /** Draws the sliders first and their texts over them, so a handle covers no text. */
+    /** Draws each name and value above its track and the notes below the last track. */
     private void extractSliders(
             GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
         int count = ColourTools.SETTINGS.size();
@@ -992,7 +992,7 @@ final class ColourControl {
                     : colour;
         }
 
-        /** Returns the text of the slider at a height from the first name's top, or null. */
+        /** The name and track share a tooltip, including the grab margin on the name. */
         @Nullable
         Component tooltip(int y) {
             boolean onSliders = y >= 0 && y < this.tips.size() * ColourTools.SLIDER_PITCH;

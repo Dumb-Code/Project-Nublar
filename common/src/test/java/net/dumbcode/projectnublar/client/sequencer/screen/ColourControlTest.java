@@ -1002,17 +1002,25 @@ class ColourControlTest {
     void noSliderHandleTouchesALabel() {
         ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes -> {});
         tools.place(0, 0, 90, 4, 101);
-        for (int index = 0; index < 3; index++) {
+        tools.show(true, true);
+        // Window rows of the three names and the "Hidden" note below the last track.
+        int[] textTops = {101, 114, 127, 141};
+        for (int index = 0; index < ColourTools.SETTINGS.size(); index++) {
             ShareSlider slider = tools.slider(index);
-            int label = 101 + index * ColourTools.SLIDER_PITCH;
             for (int percent : List.of(0, 100)) {
                 slider.setValue(percent);
                 int left = ShareSlider.handleLeft(slider.getWidth(), percent);
                 assertTrue(left >= 0 && left + 2 <= slider.getWidth());
-                assertTrue(slider.getY() >= label + 9);
+                assertEquals(textTops[index] + 9, slider.getY());
+                assertEquals(4, slider.handleHeight());
                 int bottom = slider.getY() + slider.handleHeight();
-                assertTrue(bottom <= label + ColourTools.SLIDER_PITCH);
-                assertTrue(bottom <= 150, "button row");
+                assertTrue(bottom <= textTops[index + 1], "text below slider " + index);
+                int x = slider.getX() + left;
+                assertFalse(slider.isMouseOver(x, bottom - 8));
+                for (int y = bottom - 7; y < bottom; y++) {
+                    assertTrue(slider.isMouseOver(x, y), "grab row " + y);
+                }
+                assertFalse(slider.isMouseOver(x, bottom));
             }
         }
     }
@@ -1028,7 +1036,7 @@ class ColourControlTest {
         assertEquals(0, ColourTools.nameAt(0));
         assertEquals(1, ColourTools.nameAt(ColourTools.SLIDER_PITCH + 4));
         assertEquals(2, ColourTools.nameAt(2 * ColourTools.SLIDER_PITCH + 4));
-        assertTrue(names >= 3 * 3, "each name keeps rows of its own");
+        assertEquals(3 * 9, names, "each name has nine rows above its track");
         // A click on the second name, just under the first slider, does not move that slider.
         List<LayerColour> changes = new ArrayList<>();
         ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes::add);
@@ -1081,10 +1089,20 @@ class ColourControlTest {
         assertNull(tools.tooltip(keys.size() * ColourTools.SLIDER_PITCH));
 
         ColourControl.LayerTools narrow = layerTools(12, changes -> {});
+        narrow.widgets.place(0, 0, 90, 4, 101);
+        narrow.widgets.show(true, true);
         for (int i = 0; i < keys.size(); i++) {
             Component name = ColourTools.SETTINGS.get(i).label();
-            assertRowsShow(CommonComponents.joinLines(name, tips.get(i)), narrow, i);
+            Component fullTip = CommonComponents.joinLines(name, tips.get(i));
+            assertTrue(narrow.names.get(i).cut());
+            assertRowsShow(fullTip, narrow, i);
+            ShareSlider slider = narrow.widgets.slider(i);
+            for (int y = slider.getY() - 3; y < slider.getY(); y++) {
+                assertTrue(slider.isMouseOver(5, y));
+                assertEquals(fullTip, narrow.tooltip(y - 101), "name in grab margin at " + y);
+            }
         }
+        assertNull(narrow.tooltip(141 - 101), "the notes row has its own tooltip");
         tools.follow(BELLY, LayerColour.of(RED), PAINTED, ColourRules.NO_SLOT);
         for (int i = 0; i < keys.size(); i++) {
             Component locked = CommonComponents.joinLines(tips.get(i), ColourRules.NO_SLOT);
