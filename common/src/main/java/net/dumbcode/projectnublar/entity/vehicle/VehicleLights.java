@@ -33,28 +33,34 @@ public final class VehicleLights {
         if (vehicle.driver() == null) {
             vehicle.manualLights = false;
             vehicle.setFlag(VehicleEntity.LIGHTS, false);
-            state.ticksToLook = 0;
+            state.lookNext();
             return;
         }
         if (vehicle.manualLights) {
             return;
         }
-        if (state.ticksToLook > 0) {
-            state.ticksToLook--;
+        if (!state.looksNow()) {
             return;
         }
-        state.ticksToLook = LOOK_TICKS - 1;
-
         BlockPos place =
                 BlockPos.containing(
                         vehicle.getX(), vehicle.getY() + LOOK_BLOCKS_UP, vehicle.getZ());
         int brightness = vehicle.level().getMaxLocalRawBrightness(place);
         int dark = NublarConfig.vehicles().headlightDarkLevel();
-        if (brightness < dark) {
-            vehicle.setFlag(VehicleEntity.LIGHTS, true);
-        } else if (brightness >= dark + LEVELS_BRIGHTER) {
-            vehicle.setFlag(VehicleEntity.LIGHTS, false);
-        }
+        boolean on = vehicle.flag(VehicleEntity.LIGHTS);
+        vehicle.setFlag(VehicleEntity.LIGHTS, areOn(on, brightness, dark));
+    }
+
+    /**
+     * Returns whether the lights are on after a look. Between the two levels they stay as they are,
+     * so that they do not blink at dusk.
+     *
+     * @param on whether they are on now
+     * @param brightness the light level around the vehicle, 0 to 15
+     * @param dark they go on below this level ({@code headlight_dark_level})
+     */
+    static boolean areOn(boolean on, int brightness, int dark) {
+        return brightness < dark || on && brightness < dark + LEVELS_BRIGHTER;
     }
 
     /**
@@ -74,5 +80,20 @@ public final class VehicleLights {
     static final class State {
         /** The ticks until the vehicle looks again how dark it is. */
         private int ticksToLook;
+
+        /** Lets the vehicle look in the next tick. */
+        void lookNext() {
+            ticksToLook = 0;
+        }
+
+        /** Counts one tick, and returns whether the vehicle looks in it. */
+        boolean looksNow() {
+            if (ticksToLook > 0) {
+                ticksToLook--;
+                return false;
+            }
+            ticksToLook = LOOK_TICKS - 1;
+            return true;
+        }
     }
 }

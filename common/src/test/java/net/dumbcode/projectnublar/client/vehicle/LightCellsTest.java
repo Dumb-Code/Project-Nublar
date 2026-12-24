@@ -248,6 +248,33 @@ class LightCellsTest {
         return world.lightBlocks();
     }
 
+    /** The game builds the land around the light anew for each move: three at once cost one. */
+    @Test
+    void theCellsOfACarMoveInTheSameTick() {
+        for (int yaw = 0; yaw < 360; yaw += 15) {
+            List<BlockPos> before = null;
+            int moves = 0;
+            for (int tick = 0; tick < 40; tick++) {
+                double way = 1.4 * tick;
+                List<BlockPos> now =
+                        places(
+                                VehicleSpec.JEEP,
+                                100.3 + VehicleSpec.offsetX(way, 0.0, yaw),
+                                64.0,
+                                200.4 + VehicleSpec.offsetZ(way, 0.0, yaw),
+                                yaw);
+                if (before != null && !now.equals(before)) {
+                    moves++;
+                    for (int cell = 0; cell < 3; cell++) {
+                        assertFalse(now.get(cell).equals(before.get(cell)), yaw + " degrees");
+                    }
+                }
+                before = now;
+            }
+            assertTrue(moves >= 18, yaw + " degrees: " + moves + " moves");
+        }
+    }
+
     @Test
     void aCellMovesOnlyWhenItsBlockChanges() {
         for (float yaw : new float[] {0.0F, 90.0F, 180.0F, -90.0F}) {
@@ -284,7 +311,8 @@ class LightCellsTest {
                 double z = places.get(cell).getZ() + 0.5 + 3.8;
                 double ahead = VehicleSpec.forwardOf(x, z, yaw) - 1.37;
                 double wanted = 4.0 + 6.0 * cell;
-                assertEquals(wanted, ahead, 2.2, "ahead at yaw " + yaw);
+                // Half a step of 2 blocks and half a block, on a slanting way.
+                assertEquals(wanted, ahead, 2.7, "ahead at yaw " + yaw);
                 assertEquals(0.0, VehicleSpec.leftOf(x, z, yaw), 1.0, "aside at yaw " + yaw);
             }
         }

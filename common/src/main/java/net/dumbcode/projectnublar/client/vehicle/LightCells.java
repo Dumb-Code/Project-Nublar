@@ -209,7 +209,9 @@ final class LightCells {
      * Finds the lowest place of a cell, at the height of the lamps. The cell stands in the middle
      * of the light and moves in steps of two blocks: along the axis of the world to which the
      * vehicle points most it only takes every second block. So it stays where it is while the
-     * vehicle drives on by less than that.
+     * vehicle drives on by less than that. All cells of a vehicle move in the same tick, for each
+     * move makes the game build the land around the light anew: the farther ones stand a number of
+     * whole blocks from the nearest one.
      *
      * @param car the vehicle
      * @param cell the cell, 0 for the nearest one
@@ -219,15 +221,16 @@ final class LightCells {
         double yaw = Math.toRadians(car.yaw);
         double east = -Math.sin(yaw);
         double south = Math.cos(yaw);
-        double way = car.lamp.forward() + BLOCKS_AHEAD[cell];
-        double x = car.x + east * way;
-        double z = car.z + south * way;
+        double nearest = car.lamp.forward() + BLOCKS_AHEAD[0];
+        double further = BLOCKS_AHEAD[cell] - BLOCKS_AHEAD[0];
+        double x = car.x + east * nearest;
+        double z = car.z + south * nearest;
         if (Math.abs(south) >= Math.abs(east)) {
-            double middle = middleOfStep(z);
+            double middle = middleOfStep(z) + Math.round(south * further);
             x += (middle - z) * east / south;
             z = middle;
         } else {
-            double middle = middleOfStep(x);
+            double middle = middleOfStep(x) + Math.round(east * further);
             z += (middle - x) * south / east;
             x = middle;
         }

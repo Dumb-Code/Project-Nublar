@@ -829,9 +829,8 @@ class VehicleBonesTest {
                 assertHolds(jeep, yaw, -9.0, 2.3 * side, -4.5);
                 assertHolds(truck, yaw, -16.0, 3.0 * side, 8.0);
             }
-            // Sodium hides nothing behind a hill whose box is over 204,800 cubic blocks. This box
-            // is
-            // long and narrow, so its real volume counts here and not its longer side twice.
+            // With a box over 204,800 cubic blocks Sodium would draw the car behind a hill too.
+            // The box is long and narrow: its real volume counts, not its longer side twice.
             double volume = truck.getXsize() * truck.getYsize() * truck.getZsize();
             assertTrue(volume < 204_800.0, () -> "Sodium's limit: " + volume);
         }

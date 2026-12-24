@@ -16,14 +16,19 @@ import org.spongepowered.asm.mixin.Mixin;
  */
 @Mixin(SectionCompiler.class)
 abstract class SectionCompileCountMixin {
-    /** Whether a build counts is decided once, at its start, so the count of running ones fits. */
+    /**
+     * Whether a build counts is decided once, at its start, so the count of running ones fits. When
+     * the method has changed after an update, the game starts without the counter, and the scene
+     * that needs it fails.
+     */
     @WrapMethod(
             method =
                     "compile(Lnet/minecraft/core/SectionPos;"
                             + "Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;"
                             + "Lcom/mojang/blaze3d/vertex/VertexSorting;"
                             + "Lnet/minecraft/client/renderer/SectionBufferBuilderPack;)"
-                            + "Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;")
+                            + "Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;",
+            require = 0)
     private SectionCompiler.Results projectnublar$countCompile(
             SectionPos sectionPos,
             RenderSectionRegion region,

@@ -374,7 +374,7 @@ class VehicleConfigTest {
         assertTrue(looks.slipstreamView());
         assertTrue(looks.keyList());
         assertTrue(looks.speedDisplay());
-        assertRange(NublarConfig.CLIENT_SPEC, "vehicles.headlight_cars", 0, 16);
+        assertRange(NublarConfig.CLIENT_SPEC, "vehicles.headlight_cars", 0, 8);
         assertRange(NublarConfig.CLIENT_SPEC, "vehicles.drift_smoke", 0, 1);
     }
 
@@ -431,11 +431,11 @@ class VehicleConfigTest {
     @Test
     void theOtherValuesOfTheLooksReachTheirGetters() {
         CommentedConfig file = defaults(NublarConfig.CLIENT_SPEC);
-        file.set("vehicles.headlight_cars", 11);
+        file.set("vehicles.headlight_cars", 6);
         file.set("vehicles.drift_smoke", 0.4);
         loadClient(file);
 
-        assertEquals(11, VehicleConfig.looks().headlightCars());
+        assertEquals(6, VehicleConfig.looks().headlightCars());
         assertEquals(0.4, VehicleConfig.looks().driftSmoke(), TOLERANCE);
     }
 

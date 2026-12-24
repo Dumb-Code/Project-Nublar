@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -11,6 +12,7 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -395,25 +397,48 @@ class HeadlightFieldTest {
 
     /**
      * Cars drive about in a village with walls, a tunnel and torches, while the server builds,
-     * sends light, sends chunks again and takes them out of view. When the cars are gone the client
-     * has the light of the server, and no light block.
+     * sends light and sends chunks again. When the cars are gone the client has the light of the
+     * server, and no light block. Every chunk stays loaded here.
      */
     @Test
     void whateverTheServerSendsNoLightStaysWhenTheCarsAreGone() {
         for (int seed = 0; seed < 60; seed++) {
-            new Village(seed).run();
+            new Village(seed, false).run();
+        }
+    }
+
+    /**
+     * As above, and chunks at the edge of the view go away and come back. No place may be brighter
+     * than on the server. Beside a chunk that was gone it can be darker: the light of a torch in
+     * that chunk is lost with it, and a game with no headlights has the same gap.
+     */
+    @Test
+    void noLightStaysWhenChunksLeaveTheViewAndComeBack() {
+        for (int seed = 0; seed < 60; seed++) {
+            new Village(seed, true).run();
         }
     }
 
     private final class Village {
         private final Random random;
         private final int seed;
+
+        /** Whether chunks leave the view. */
+        private final boolean chunksLeave;
+
+        /** The chunks that the client does not have now. */
+        private final Set<ChunkPos> gone = new HashSet<>();
+
+        /** The chunks that the client did not have at some time. */
+        private final Set<ChunkPos> wereGone = new HashSet<>();
+
         private final HeadlightField cars = new HeadlightField();
         private final LightWorld client = road();
         private final LightWorld truth = road();
 
-        private Village(int seed) {
+        private Village(int seed, boolean chunksLeave) {
             this.seed = seed;
+            this.chunksLeave = chunksLeave;
             random = new Random(seed);
             for (int wall = 0; wall < 12; wall++) {
                 int x = random.nextInt(-20, 36);
@@ -448,12 +473,63 @@ class HeadlightFieldTest {
                 }
                 cars.step(client, client, 4, true, tick % 17 > 8);
                 serverActs();
+                if (chunksLeave) {
+                    chunkLeavesOrComesBack();
+                }
+            }
+            for (ChunkPos chunk : Set.copyOf(gone)) {
+                sendChunk(chunk.x(), chunk.z());
             }
             for (int tick = 0; tick < 3; tick++) {
                 cars.step(client, client, 4, true, false);
             }
             assertEquals(Set.of(), client.lightBlocks(), "seed " + seed);
-            assertSameLight(client, truth, "seed " + seed);
+            if (chunksLeave) {
+                assertNoLightStayed();
+            } else {
+                assertSameLight(client, truth, "seed " + seed);
+            }
+        }
+
+        /** The village has the chunks -2 to 2 and -2 to 3; only the outer ones leave the view. */
+        private void chunkLeavesOrComesBack() {
+            ChunkPos chunk = new ChunkPos(random.nextInt(-2, 3), random.nextInt(-2, 4));
+            boolean isOuter = Math.abs(chunk.x()) == 2 || chunk.z() == -2 || chunk.z() == 3;
+            if (gone.contains(chunk)) {
+                sendChunk(chunk.x(), chunk.z());
+            } else if (isOuter && random.nextInt(3) == 0) {
+                gone.add(chunk);
+                wereGone.add(chunk);
+                client.unload(chunk.x(), chunk.z());
+                if (random.nextBoolean()) {
+                    cars.step(client, client, 4, true, false);
+                }
+                client.unloadLight(chunk.x(), chunk.z());
+            }
+        }
+
+        private void sendChunk(int x, int z) {
+            gone.remove(new ChunkPos(x, z));
+            client.serverSendsChunk(x, z, truth);
+            if (random.nextBoolean()) {
+                cars.step(client, client, 4, true, false);
+            }
+            client.serverSendsChunkLight(x, z, truth);
+        }
+
+        private void assertNoLightStayed() {
+            for (BlockPos pos : BlockPos.betweenClosed(-40, 60, -40, 56, 84, 72)) {
+                int more = client.light(pos) - truth.light(pos);
+                boolean isFine = more == 0 || more < 0 && isBesideOneThatWasGone(pos);
+                assertTrue(isFine, () -> "seed " + seed + ": " + more + " levels at " + pos);
+            }
+        }
+
+        private boolean isBesideOneThatWasGone(BlockPos pos) {
+            return wereGone.stream()
+                    .anyMatch(chunk ->
+                            Math.abs(chunk.x() - (pos.getX() >> 4)) <= 1
+                                    && Math.abs(chunk.z() - (pos.getZ() >> 4)) <= 1);
         }
 
         private void serverActs() {
@@ -466,23 +542,29 @@ class HeadlightFieldTest {
                 case 0 -> build(place, Blocks.TORCH.defaultBlockState());
                 case 1 -> build(place, stone);
                 case 2 -> build(place, air);
-                case 3 -> client.serverSendsLight(SectionPos.of(place), truth);
-                case 4 -> {
-                    int x = place.getX() >> 4;
-                    int z = place.getZ() >> 4;
-                    client.serverSendsChunk(x, z, truth);
-                    if (random.nextBoolean()) {
-                        cars.step(client, client, 4, true, false);
+                case 3 -> {
+                    if (!gone.contains(ChunkPos.containing(place))) {
+                        client.serverSendsLight(SectionPos.of(place), truth);
                     }
-                    client.serverSendsChunkLight(x, z, truth);
                 }
+                case 4 -> sendChunk(place.getX() >> 4, place.getZ() >> 4);
                 default -> {}
             }
         }
 
         private void build(BlockPos place, BlockState block) {
+            truth.dirtySections.clear();
             truth.serverPuts(place, block);
             client.serverPuts(place, block);
+            if (gone.contains(ChunkPos.containing(place))) {
+                // The client cannot work this light out, so the server sends it.
+                for (long section : truth.dirtySections) {
+                    SectionPos lit = SectionPos.of(section);
+                    if (!gone.contains(lit.chunk())) {
+                        client.serverSendsLight(lit, truth);
+                    }
+                }
+            }
         }
     }
 

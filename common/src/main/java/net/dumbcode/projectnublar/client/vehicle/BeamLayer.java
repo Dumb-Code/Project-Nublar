@@ -11,6 +11,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
@@ -112,9 +113,10 @@ final class BeamLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderSt
             RenderPassInfo<EntityRenderState> pass,
             BiConsumer<GeoBone, PerBoneRender<EntityRenderState>> consumer) {
         if (pass.getGeckolibData(ALPHA) != null) {
-            pass.model()
-                    .getBone(VehicleBones.BODY)
-                    .ifPresent(body -> consumer.accept(body, submit));
+            Optional<GeoBone> body = pass.model().getBone(VehicleBones.BODY);
+            if (body.isPresent()) {
+                consumer.accept(body.get(), submit);
+            }
         }
     }
 

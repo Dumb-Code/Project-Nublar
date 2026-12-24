@@ -830,8 +830,10 @@ public final class VehicleConfig {
                     builder.comment(
                                     "How many vehicles near you light up the ground, the nearest",
                                     "ones first. It counts for the soft light and for the real",
-                                    "light. A lower value costs less frame time.")
-                            .defineInRange("headlight_cars", 4, 0, 16);
+                                    "light. For the real light the game builds the land around",
+                                    "each moving vehicle again and again: above 4 it can stutter",
+                                    "at night.")
+                            .defineInRange("headlight_cars", 4, 0, 8);
             tailLightGlow =
                     builder.comment(
                                     "Show a red glow at the rear lights and on the ground behind",
@@ -920,7 +922,7 @@ public final class VehicleConfig {
 
         /**
          * Returns how many of the nearest vehicles light up the ground, with the soft and with the
-         * real light ({@code headlight_cars}), 0 to 16. The value {@code nan} in the file counts as
+         * real light ({@code headlight_cars}), 0 to 8. The value {@code nan} in the file counts as
          * 0.
          */
         public int headlightCars() {

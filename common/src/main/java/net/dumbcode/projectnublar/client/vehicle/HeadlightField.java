@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.vehicle;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
@@ -64,6 +65,12 @@ public final class HeadlightField {
 
     private final List<Cell> cells = new ArrayList<>();
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+    /** Made once: a walk makes no garbage for it. */
+    private final BiFunction<World, BlockPos, @Nullable Boolean> walk = this::walkInto;
+
+    /** The last free place of the last walk, or {@link #NOWHERE}. */
+    private long lastFree = NOWHERE;
 
     /** The level of the cells. The weak link keeps no level that the player has left. */
     private WeakReference<Object> home = new WeakReference<>(null);
@@ -395,9 +402,12 @@ public final class HeadlightField {
             LightCells.place(car, number, cursor);
             long lowest = cursor.asLong();
             Vec3 lamps = LightCells.lamps(car);
-            long place = findAir(world, cursor) && sees(world, lamps) ? cursor.asLong() : NOWHERE;
-            if (place == NOWHERE && number == 0) {
-                place = beforeTheWall(world, lamps, cursor.set(lowest));
+            boolean seen = findAir(world, cursor) && sees(world, lamps, cursor);
+            long place = seen ? cursor.asLong() : NOWHERE;
+            if (!seen && number == 0) {
+                // So a wall in front of a parked car stays lit.
+                sees(world, lamps, cursor.set(lowest));
+                place = lastFree;
             }
             sight.look(lowest, place);
         }
@@ -432,39 +442,25 @@ public final class HeadlightField {
     }
 
     /**
-     * Returns whether nothing that stops light stands between the lamps and the place in {@link
-     * #cursor}: no light comes out behind a house or a hill.
+     * Walks from the lamps to a place, up to the first block that stops light: no light comes out
+     * behind a house or a hill. {@link #lastFree} is then the last free place on the way.
+     *
+     * @return whether the lamps see the place
      */
-    private boolean sees(World world, Vec3 lamps) {
-        return BlockGetter.traverseBlocks(
-                lamps,
-                Vec3.atCenterOf(cursor),
-                world,
-                (blocks, pos) -> stopsLight(blocks, pos) ? false : null,
-                _ -> true);
+    private boolean sees(World world, Vec3 lamps, BlockPos place) {
+        lastFree = NOWHERE;
+        return BlockGetter.traverseBlocks(lamps, Vec3.atCenterOf(place), world, walk, _ -> true);
     }
 
-    /**
-     * Returns the last free place before the block that hides the nearest cell, so that a wall in
-     * front of a parked car stays lit.
-     *
-     * @param lowest the lowest place of the cell: it is as high as the lamps
-     */
-    private long beforeTheWall(World world, Vec3 lamps, BlockPos lowest) {
-        long[] last = {NOWHERE};
-        BlockGetter.traverseBlocks(
-                lamps,
-                Vec3.atCenterOf(lowest),
-                world,
-                (blocks, pos) -> {
-                    if (stopsLight(blocks, pos)) {
-                        return true;
-                    }
-                    last[0] = isFree(blocks, pos) ? pos.asLong() : last[0];
-                    return null;
-                },
-                _ -> true);
-        return last[0];
+    /** One block of the walk: returns false where it ends, and null where it goes on. */
+    private @Nullable Boolean walkInto(World world, BlockPos pos) {
+        if (stopsLight(world, pos)) {
+            return false;
+        }
+        if (isFree(world, pos)) {
+            lastFree = pos.asLong();
+        }
+        return null;
     }
 
     /** Leaves, glass and fences let light through. */
