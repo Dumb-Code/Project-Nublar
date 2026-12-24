@@ -506,6 +506,23 @@ final class FramePerformance implements AutoCloseable {
     }
 
     /**
+     * Times a view in which the animals move, so that no two frames need to draw the same passes.
+     *
+     * @param frames the timed frames
+     * @param fewest how many of the timed animals each frame must draw at least
+     */
+    void moving(String name, int frames, int fewest, Supplier<String> more) {
+        begin(name);
+        until((_, count) -> count >= frames);
+        this.context.runOnClient(_ ->
+                require(
+                        this.stage.fewestAnimals >= fewest,
+                        "%s: a frame draws only %d animals, not %d"
+                                .formatted(name, this.stage.fewestAnimals, fewest)));
+        end(more);
+    }
+
+    /**
      * Waits for some frames in a row that draw the same passes with the same textures, and logs
      * nothing. Java compiles the code of the drawing in the first of them, so they are slower.
      *

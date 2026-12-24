@@ -3,6 +3,13 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.ArrayList;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicBoolean;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -100,6 +107,14 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
 
     /** After this the first skin of a new herd is there, and one more comes in each frame. */
     private static final int SKIN_TICKS = 40;
+
+    // The walk: the time to get going, and a place in the clearing that the camera sees.
+    private static final int WALK_TICKS = 100;
+    private static final int WALK_FRAMES = 1000;
+    private static final double WALK_SIDE = 25;
+    private static final double WALK_NORTH = 8;
+    private static final double WALK_SOUTH = 25;
+    private static final double LEAST_STEP_BLOCKS = 0.01;
 
     private static final int CLIENT_TIMEOUT_TICKS = 400;
     private static final int CHUNK_TIMEOUT_TICKS = 24_000;
@@ -337,12 +352,76 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 settled(frames, UNEDITED + " Gallimimus settled", UNEDITED);
                 if (this.isLow) {
                     ClientGameTestScreenshots.capture(this.context, "f24_regular_world");
+                    walking(frames, UNEDITED);
                 }
                 clearDinosaurs();
                 add(Crowd.rows(0, EDITED, true));
                 settled(frames, EDITED + " edited settled", EDITED);
+                if (this.isLow) {
+                    walking(frames, EDITED);
+                }
                 clearDinosaurs();
             }
+        }
+
+        /**
+         * Times the animals that are there while they walk about with their AI on. Each one gets a
+         * new place in the clearing when it has none to go to.
+         */
+        private void walking(FramePerformance frames, int animals) {
+            this.scene.eggs.onServer(level -> {
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof Dinosaur dinosaur) {
+                        dinosaur.setNoAi(false);
+                    }
+                }
+                return animals;
+            });
+            Vec3 middle = Crowd.MIDDLE.add(this.shift);
+            AtomicBoolean isOver = new AtomicBoolean();
+            Random random = new Random(1);
+            ServerTickEvents.END_SERVER_TICK.register(server -> {
+                if (!isOver.get()) {
+                    sendOn(server.overworld(), middle, random);
+                }
+            });
+            try {
+                this.context.waitTicks(WALK_TICKS);
+                String name = animals + " Gallimimus that walk about";
+                frames.moving(name, WALK_FRAMES, animals / 2, () -> walkers(animals));
+                ClientGameTestScreenshots.capture(this.context, "f24_regular_walk_" + animals);
+            } finally {
+                isOver.set(true);
+            }
+        }
+
+        private static void sendOn(ServerLevel level, Vec3 middle, Random random) {
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof Dinosaur animal
+                        && !animal.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
+                    Vec3 place =
+                            middle.add(
+                                    random.nextDouble(-WALK_SIDE, WALK_SIDE),
+                                    0,
+                                    random.nextDouble(-WALK_NORTH, WALK_SOUTH));
+                    animal.getBrain()
+                            .setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(place, 1, 1));
+                }
+            }
+        }
+
+        /** How many animals move now, on the client thread. The most is a guard for the test. */
+        private static String walkers(int animals) {
+            int moving = 0;
+            for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (entity instanceof Dinosaur
+                        && Math.hypot(entity.getX() - entity.xOld, entity.getZ() - entity.zOld)
+                                > LEAST_STEP_BLOCKS) {
+                    moving++;
+                }
+            }
+            require(moving >= animals / 2, "Only " + moving + " of " + animals + " animals walk");
+            return moving + " of " + animals + " animals walk";
         }
 
         /** Discards the dinosaurs. The mobs of a regular world stay, as they belong to its cost. */
