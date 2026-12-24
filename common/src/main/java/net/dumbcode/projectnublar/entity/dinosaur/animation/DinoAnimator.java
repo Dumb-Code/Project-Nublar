@@ -28,7 +28,7 @@ import java.util.Arrays;
 /**
  * Chooses a dinosaur's animations on the client (fix P10), for every species: each state plays the first
  * {@link AnimationChoice} candidate the species has ({@link DinoAnimationAvailability}), or a random one for
- * variants. Three controllers use it:
+ * variants. Four controllers use it:
  * <ul>
  *   <li>{@link #movement}: stand, walk or run from the smoothed ground speed, with a minimum time in each gait, and
  *       the leg cycle rate scaled by the ground speed over the species' own stride ({@link MovementGait}, fix P12a,
@@ -42,6 +42,8 @@ import java.util.Arrays;
  *       ({@link Dinosaur#herdTravels}) or the animal floats in deep water, play the main idle only (P13b).</li>
  *   <li>{@link #turnPose}: while the animal steps through a turn, the species' turn pose, added to the walk on the
  *       bones of the body ({@link TurnPoseController}). Only the Tyrannosaurus and the Velociraptor have one.</li>
+ *   <li>{@link #stance}: while the animal stands, its feet stay where its last walk put them ({@link Stance}), until it
+ *       walks on or an action moves its legs. After some seconds it steps back into its default pose.</li>
  * </ul>
  * Variant picks (attack, eat, drink) are made when the state starts; the idle pick changes after its cycle
  * finishes or after 4-8 s, but not before one full cycle played, with the main idle weighted most. These picks use
@@ -59,7 +61,8 @@ import java.util.Arrays;
  * pose on screen: it blends from the clip's end pose, or, before the clip's first loop wrap, from
  * the point the clip's start blended from. So every stop here ends the animation through
  * {@code reset()}. The movement controller first blends the legs back to rest over its transition
- * ticks ({@link #blendToRest}, Task 53), as GeckoLib 4 did, then ends it. The main controller ends
+ * ticks ({@link #blendToRest}, Task 53), as GeckoLib 4 did, then ends it; the stance controller adds the
+ * pose of the legs in the same ticks, so the feet do not slide. The main controller ends
  * at once ({@link #stopController}): it is written over the walk, so a blend to rest would hold the
  * bones it shares with the walk on a fading pose and hide the walk. It stops mostly when a walk
  * starts, and the walk has then taken its pose over (hand-over).
@@ -84,6 +87,14 @@ public final class DinoAnimator {
      * the ticks into seconds as a float and counts a length a hair over n ticks as n + 1: 4 ticks end at 80 % and step.
      */
     public static final int MOVEMENT_TRANSITION_TICKS = 5;
+    /**
+     * Blend into a walk from a stand, in ticks: longer, because the whole body goes into the walk while the animal
+     * speeds up slowly. In 5 ticks all bones of a Brachiosaurus together moved twice as much per tick as in its steady
+     * walk. It gets shorter when the legs step fast ({@link RestartableAnimationController#blendSpeed}).
+     */
+    static final int WALK_START_TICKS = 13;
+    /** The same when the legs still stand as the last walk left them: they are nearer to the walk. */
+    static final int WALK_ON_TICKS = 10;
     /** Blend of the main controller into a new state or idle pick, in ticks. */
     public static final int MAIN_TRANSITION_TICKS = 5;
     /**
@@ -138,6 +149,8 @@ public final class DinoAnimator {
     private double stepRate = 1D;
     /** How far the walk or run clip goes on each frame. */
     private final LegClock legClock = new LegClock();
+    /** Where the feet of the animal stand; with no stance until the species is read. */
+    private Stance stance = new Stance(null);
     /** The species' pose for {@link #turn}; {@code null} with none. */
     private @Nullable RawAnimation turnPose;
     private boolean wasAttacking;
@@ -170,7 +183,9 @@ public final class DinoAnimator {
             EntityType<?> type = this.dinosaur.getType();
             this.walkCycleTicks = DinoAnimationLengths.lengthTicks(type, AnimationChoice.WALK);
             this.runCycleTicks = DinoAnimationLengths.lengthTicks(type, AnimationChoice.RUN);
-            this.strides = MovementGait.strides(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath());
+            String speciesId = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+            this.strides = MovementGait.strides(speciesId);
+            this.stance = new Stance(WalkLegs.of(speciesId));
         }
         // The render scale grows with the animal (growth stage, SIZE gene), and the speeds its leg clips are made
         // for grow with it.
@@ -221,7 +236,9 @@ public final class DinoAnimator {
 
     /**
      * Follows the server's turn intent, the one sign of a turn on the spot: the gait of such an animal stands. Like a
-     * gait, a turn lasts at least {@link MovementGait#HOLD_TICKS} before it changes, so no blend is cut.
+     * gait, a turn lasts at least {@link MovementGait#HOLD_TICKS} before it changes. Each counts for itself: a turn can
+     * start while the last walk still blends out, and it goes on from the pose that shows
+     * ({@link RestartableAnimationController#blendsFromFadingPose}).
      */
     private void followTurn() {
         TurnIntent wanted = this.dinosaur.getTurnIntent();
@@ -297,12 +314,14 @@ public final class DinoAnimator {
      * it stands; never for a dead animal (replaces GeckoLib's generic walk controller). The leg cycle plays at
      * {@link #legRate}, its ease-in at a speed of at least 1 ({@link #playGait}), and the clip runs on at its own rate
      * under that ease-in, so the feet step from the first tick. On each frame the clip goes as far as the body is drawn
-     * to go ({@link RestartableAnimationController#followLegs}). The controller must be a
-     * {@link RestartableAnimationController}, so a stop can blend the legs to rest.
+     * to go ({@link RestartableAnimationController#followLegs}). A walk starts in the phase in which the animal stands
+     * ({@link Stance#walks}). The controller must be a {@link RestartableAnimationController}, so a stop can blend the
+     * legs to rest.
      */
     public PlayState movement(AnimationTest<Dinosaur> state) {
         this.movementController = (RestartableAnimationController<?>) state.controller();
         if (this.dinosaur.isDeadOrDying() || !legsMove()) {
+            this.stance.stops(this.movementController);
             return blendToRest(state);
         }
         AnimationChoice choice = this.gait.gait() == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
@@ -314,8 +333,27 @@ public final class DinoAnimator {
         if (animation == null) {
             return blendToRest(state);
         }
-        this.movementController.followLegs(this.legClock);
+        boolean isWalk = choice == AnimationChoice.WALK;
+        this.movementController.followLegs(this.legClock, this.stance.walks(isWalk, this.legClock.rate()));
+        this.movementController.setTransitionTicks(
+                this.movementController.isAtRest() ? this.stance.blendTicks() : MOVEMENT_TRANSITION_TICKS);
         return playGait(state, animation, this.legClock.rate(), this.mainController);
+    }
+
+    /** Returns a new controller for the stance of one animal. It is registered after those that it adds to. */
+    public AnimationController<Dinosaur> newStanceController() {
+        return new StanceController<>("stance", MOVEMENT_TRANSITION_TICKS, this::stance,
+                StanceController.standsSeconds(this.dinosaur.getId()));
+    }
+
+    /**
+     * The stance controller: it keeps the feet in their place while the animal stands, and later takes the legs back to
+     * the default pose ({@link Stance#play}).
+     */
+    private PlayState stance(AnimationTest<Dinosaur> state) {
+        boolean isOnFeet = !legsMove() && !floats() && !this.dinosaur.isDeadOrDying();
+        return this.stance.play((StanceController<?>) state.controller(), first(AnimationChoice.WALK), isOnFeet,
+                this.mainController);
     }
 
     /**
@@ -329,7 +367,8 @@ public final class DinoAnimator {
      * During an ease-in GeckoLib's point is the clip's first frame, not the pose shown, and a stop
      * ({@link #blendToRest}) or a walk to run switch blends from that point: a jump of up to the whole first-frame
      * pose. At a speed of at least 1 the ease-in lasts at most {@link #MOVEMENT_TRANSITION_TICKS}, so every stop and
-     * every switch starts from the pose on screen.
+     * every switch starts from the pose on screen. A walk from a stand eases in for longer, and the controller itself
+     * goes on from the pose on screen there ({@link Stance#blendTicks}).
      * <p>
      * GeckoLib reads the speed before it calls the handler, and on the frame a clip starts the controller is not yet
      * in its ease-in: the first frame of an ease-in still plays at the gait rate, so it lasts up to one render frame

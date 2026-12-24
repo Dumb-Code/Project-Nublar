@@ -18,13 +18,10 @@ import com.geckolib.cache.animation.KeyframeStack;
 import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
-
+import java.util.stream.DoubleStream;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.LegClip;
 import net.minecraft.resources.Identifier;
-
 import org.junit.jupiter.api.Test;
-
-import java.util.stream.DoubleStream;
 
 /**
  * The legs beside the drawn body on each frame: the gait, the clock and a real GeckoLib controller,
@@ -44,6 +41,7 @@ class LegPaceTest {
                         0.135, 0.135, 0.135
                     },
                     0.14,
+                    60,
                     new double[] {
                         0.1312, 0.1182, 0.1182, 0.1182, 0.0381, 0.0381, 0.0381, 0.0062, 0.0062,
                         0.0062
@@ -61,6 +59,7 @@ class LegPaceTest {
                         0.0578, 0.0578, 0.0578
                     },
                     0.065,
+                    60,
                     new double[] {
                         0.0618, 0.0618, 0.0618, 0.0526, 0.0526, 0.0526, 0.0431, 0.0431, 0.0431,
                         0.0334, 0.0334, 0.0334, 0.0237, 0.0237, 0.0237, 0.0138, 0.0138, 0.0138
@@ -80,6 +79,16 @@ class LegPaceTest {
     void theLegsGoAsFarAsTheBodyOnEachFrameOfASlowGame() {
         new Walk(GALLIMIMUS).play(1.23);
         new Walk(BRACHIOSAURUS).play(1.23);
+    }
+
+    /**
+     * A walk goes on from the phase in which the animal stood, and its clip starts over 4 times.
+     */
+    @Test
+    void theLegsKeepPaceForSeveralCyclesFromAnotherPhase() {
+        Mover farther = BRACHIOSAURUS.walkingFor(250);
+        new Walk(farther, 0.635).play(1 / 3.0);
+        new Walk(farther, 0.95).play(1.23);
     }
 
     /** A late position packet gives one still tick in the start, here at each place of it. */
@@ -119,12 +128,22 @@ class LegPaceTest {
      * @param clip its walk clip
      * @param start its first steps, in blocks per tick
      * @param pace its walk, in blocks per tick
+     * @param paceTicks how long it walks at that pace
      * @param stop its last steps, in blocks per tick
      */
     private record Mover(
-            double attribute, LegClip clip, double[] start, double pace, double[] stop) {
+            double attribute,
+            LegClip clip,
+            double[] start,
+            double pace,
+            int paceTicks,
+            double[] stop) {
+        Mover walkingFor(int ticks) {
+            return new Mover(this.attribute, this.clip, this.start, this.pace, ticks, this.stop);
+        }
+
         double[] steps() {
-            DoubleStream walk = DoubleStream.generate(() -> this.pace).limit(60);
+            DoubleStream walk = DoubleStream.generate(() -> this.pace).limit(this.paceTicks);
             return DoubleStream.concat(
                             DoubleStream.concat(DoubleStream.of(this.start), walk),
                             DoubleStream.of(this.stop))
@@ -138,6 +157,7 @@ class LegPaceTest {
         private static final double SAME_WAY_BLOCKS = 0.001;
 
         private final Mover mover;
+        private final double startPhase;
         private final MovementGait gait = new MovementGait();
         private final LegClock clock = new LegClock();
         private final RestartableAnimationController<Walk> legs =
@@ -147,7 +167,12 @@ class LegPaceTest {
         private double time;
 
         Walk(Mover mover) {
+            this(mover, 0);
+        }
+
+        Walk(Mover mover, double startPhase) {
             this.mover = mover;
+            this.startPhase = startPhase;
         }
 
         void play(double frameTicks) {
@@ -198,7 +223,7 @@ class LegPaceTest {
             if (!this.gait.moving()) {
                 return DinoAnimator.blendToRest(test);
             }
-            this.legs.followLegs(this.clock);
+            this.legs.followLegs(this.clock, this.startPhase);
             return DinoAnimator.playGait(test, WALK, this.clock.rate(), null);
         }
 

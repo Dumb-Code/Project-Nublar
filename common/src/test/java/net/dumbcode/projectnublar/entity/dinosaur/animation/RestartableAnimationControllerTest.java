@@ -266,23 +266,27 @@ class RestartableAnimationControllerTest {
     }
 
     /**
-     * GeckoLib 5 blends a new clip in from one clip's pose. During the blend to rest that is the empty clip, so a walk
-     * that starts then blends in from rest (on the movement controller the gait's 8-tick hold keeps a walk from
-     * starting during the 5-tick blend).
+     * GeckoLib 5 blends a new clip in from one clip's pose. During the blend to rest that is the empty clip, and the
+     * legs jumped to rest when a walk started then: a turn does so soon after a stop, a walk soon after a turn. So the
+     * walk blends in from what still shows of the old pose.
      */
     @Test
     void aWalkThatStartsDuringTheBlendBlendsIn() {
         walk(PAST_A_LOOP_WRAP + 10);
         this.moving = false;
+        double oneBefore = 0D;
+        double last = 0D;
         for (int i = 0; i < BLEND_FRAMES / 2; i++) {
-            frame();
+            oneBefore = last;
+            last = legAngle(frame());
         }
         this.moving = true;
         ControllerState start = frame();
         assertNotNull(start);
         assertEquals(0D, start.transitionTime(), "a new blend-in");
         assertNotNull(start.prevAnimationPoint());
-        assertEquals(0D, legAngle(start), 1.0E-5D, "from the empty clip's pose: rest");
+        assertTrue(Math.abs(last) > 0.1D, "the old pose still shows: " + last);
+        assertEquals(2D * last - oneBefore, legAngle(start), 1.0E-5D, "the next step of the blend to rest");
         double played = walk(PAST_A_LOOP_WRAP);
         assertTrue(this.controller.isAnimatingBones());
         assertNotEquals(0D, played, "the walk plays");
