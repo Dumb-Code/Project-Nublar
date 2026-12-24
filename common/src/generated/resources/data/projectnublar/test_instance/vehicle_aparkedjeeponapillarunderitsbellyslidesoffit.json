@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aparkedjeeponapillarunderitsbellyslidesoffit",
+  "function": "projectnublar:vehicle_aparkedjeeponapillarunderitsbellyslidesoffit",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

@@ -139,7 +139,7 @@ The lead asked for these numbers as a baseline for low-end computers. They pass 
 | 24 Triceratops in front of them | 66.7 ms | none | 58 | 232 MB |
 | 140 Gallimimus with edited colours appear | 69.9 ms, longest 100.9 ms | 9.8 ms, longest 13.3 ms | 154 | 616 MB |
 | The same 140, their skins made in 9.7 s | 73.1 ms | none | 154 | 616 MB |
-| A colour dragged in the Sequencer, 40 Gallimimus behind it | 57.8 ms, longest 82.4 ms | 12.8 ms, longest 26.2 ms | 26 | 104 MB |
+| A colour dragged in the Sequencer, 40 Gallimimus behind it | 57.8 ms, longest 82.4 ms | 12.8 ms, longest 26.2 ms | 26 shown, 155 kept | 620 MB |
 
 A frame makes at most one skin. A skin is 1024 × 1024 pixels at most and takes 4 MB. With the start values the game keeps up to 32 skins of natural colours and up to 128 with edited ones, so a very large crowd of edited animals can fill about 600 MB. The minimum PC has 2 GB of graphics memory. A player lowers the two limits with `render.bake_cache_size` and `render.bake_edited_ceiling`.
 
@@ -161,3 +161,51 @@ A frame makes at most one skin. A skin is 1024 × 1024 pixels at most and takes 
 2. Install Java 25 and run in the repository folder: `gradlew.bat :fabric:runClientGameTest --no-daemon -PclientGameTests=CrowdCostClientGameTest`. On a PC that somebody works at, start it through `tools/client-gametest/run_on_hidden_desktop.py`, so that the game does not take the mouse.
 3. Read the lines that start with "Performance:". The gate asks for at least 30 fps in the Fast line, and on the recommended PC at least 60 fps in the Fancy line. The test has 10 Dilophosaurus more than the gate asks.
 4. Add the numbers here as a row of their own, with the PC's processor, memory and graphics card.
+
+## Frame rate on a PC with a graphics card (F2.4, 2026-12-24)
+
+The lead's target of 2026-12-24: more than 100 fps at 1440p on Fancy, and as much more as possible.
+
+**The computer:** AMD Ryzen 5 5600X, 16 GB of Java heap, NVIDIA GeForce RTX 3070 Ti, Windows 11, Fabric, no optimization mod, no shader pack. V-Sync off, no frame limit. It is faster than the recommended PC above, so these numbers do not pass the gates for players' PCs.
+
+**Flat world** (`CrowdCostClientGameTest`). The 1440p columns give both runs with the final drawing code:
+
+| View | Before F2.4, 1080p Fancy or 720p | 1440p, Fancy, 12 chunks | 1440p, every setting at its most, 32 chunks |
+| --- | --- | --- | --- |
+| 20 Gallimimus and 10 Dilophosaurus | 24.7 fps (1080p) | 445 and 449 fps | 251 and 253 fps |
+| 100 Gallimimus | 9.5 fps (720p) | 171 and 262 fps | 202 and 206 fps |
+| 140 Gallimimus with edited colours | 6.4 fps (720p) | 142 and 153 fps | 136 and 144 fps |
+
+**Regular world** (`CrowdRegularWorldClientGameTest`): seed "nublar", hills, trees, water, caves and mobs. The herds stand and walk in a clearing at the start of the world, and the camera sees the land up to the horizon. 2560 x 1440:
+
+| View | Fancy, 16 chunks | Every setting at its most, 32 chunks |
+| --- | --- | --- |
+| No dinosaurs, view of the herds | 318 to 559 fps | 123 to 152 fps |
+| 20 Gallimimus and 10 Dilophosaurus, standing | 213 to 348 fps | 86 to 121 fps |
+| 100 Gallimimus, standing | 201 to 225 fps | 82 to 101 fps |
+| 100 Gallimimus, walking | 168 and 182 fps | 68 fps |
+| 140 Gallimimus with edited colours, standing | 128 to 146 fps | 57 and 70 fps |
+| 140 Gallimimus with edited colours, walking | 111 and 123 fps | 55 fps |
+
+The numbers are the lowest and the highest of four runs, or of the runs that reached the view. Most of the lowest ones are from the last run, in which a flight recording ran in the first half.
+
+**The server while they walk.** The frames stay smooth, but the server does not keep up. A tick may take 50 ms:
+
+| Walking, last 100 ticks | Median | 95 % | Longest |
+| --- | --- | --- | --- |
+| 100 Gallimimus, Fancy (12 chunks of simulation) | 9.4 ms | 450 ms | 534 ms |
+| 140 Gallimimus, Fancy | 10.6 ms | 638 ms | 702 ms |
+| 100 Gallimimus, every setting at its most (32 chunks) | 36.8 ms | 431 ms | 490 ms |
+| 140 Gallimimus, every setting at its most | 36.2 ms | 589 ms | 623 ms |
+
+Standing animals with no AI give 8 ms at 95 % on Fancy. 64 % of the time of the server goes to two searches: each animal looks through 68,921 blocks for water and through the same blocks again for a feeder, and animals that wake together search in the same tick. F2.13 replaces both searches and spreads them ("Block scans and registries" and "Sensor offset" in the backlog, estimated there at 440 ms).
+
+"Every setting at its most" is the Fabulous preset with each slider of the video settings at its end: 32 chunks of render and of simulation distance, entity distance 500 %, clouds to 128 chunks, biome blend 15 x 15, anisotropic filter.
+
+**What the numbers show**
+
+- Most of the gain is the one skin for each look: before, each colour layer was a pass of its own.
+- The rest came from the drawing itself. GeckoLib turned each cube in each frame and made an object for each vertex. `CubeMesh` keeps the cubes as numbers and `EntityVertices` writes them as one block: the work for 140 animals fell from 8.0 ms to 2.7 ms in a frame.
+- With every setting at its most, the land of the regular world alone takes 6 to 8 ms of a frame. Each animal with colours of its own needs a draw of its own, so 140 of them cost most there.
+- One run differs from the next by up to a half. Compare medians of several runs before you say that a change made the game slower.
+

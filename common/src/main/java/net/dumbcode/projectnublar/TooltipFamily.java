@@ -59,7 +59,7 @@ public enum TooltipFamily {
 
     /**
      * Looks up a mod item path at registration. The machine framework assigns its own parts and
-     * assembled items directly to {@link #MACHINES}.
+     * assembled items directly to {@link #MACHINES}, and the vehicles their parts and the Wrench.
      */
     public static Optional<TooltipFamily> ofItemId(String path) {
         return switch (path) {

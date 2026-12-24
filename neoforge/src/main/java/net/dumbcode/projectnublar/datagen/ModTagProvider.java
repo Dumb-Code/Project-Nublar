@@ -5,6 +5,8 @@ import net.dumbcode.projectnublar.api.dinosaur.PigmentClass;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -16,8 +18,11 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
@@ -35,7 +40,7 @@ import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
-/** The item, block, biome and entity type tags of the mod. */
+/** The item, block, biome, entity type and damage type tags of the mod. */
 public class ModTagProvider {
 
     /**
@@ -87,8 +92,8 @@ public class ModTagProvider {
     }
 
     /**
-     * The block tags: sandstone ore replaceables, thin water covers, and every fossil block
-     * mineable with a pickaxe.
+     * The block tags: sandstone ore replaceables, thin water covers, every fossil block mineable
+     * with a pickaxe, and the ground kinds and plants of the vehicles.
      */
     public static class BlockTag extends TagsProvider<Block>{
 
@@ -107,6 +112,75 @@ public class ModTagProvider {
             for (Block ore : FossilBlocks.fossilOres()) {
                 tag(BlockTags.MINEABLE_WITH_PICKAXE)
                         .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+            }
+            addVehicleGround();
+            addBlocks(VehicleInit.VEHICLE_BREAKABLE, Blocks.VINE, Blocks.GLOW_LICHEN);
+            tag(VehicleInit.WINCH_ANCHOR).addTag(BlockTags.LOGS).addTag(BlockTags.FENCES)
+                    .addTag(BlockTags.WALLS);
+            addBlocks(VehicleInit.WINCH_ANCHOR,
+                    BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
+                    BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
+        }
+
+        /**
+         * What a vehicle feels under its wheels. The lists are start values, for pack authors to
+         * change. A block with no kind counts as grass.
+         */
+        private void addVehicleGround() {
+            tag(VehicleInit.GROUND_ROAD).addTag(BlockTags.BASE_STONE_OVERWORLD)
+                    .addTag(BlockTags.STONE_BRICKS).addTag(BlockTags.PLANKS)
+                    .addTag(BlockTags.CONCRETE).addTag(BlockTags.SLABS)
+                    .addTag(BlockTags.STAIRS).addTag(BlockTags.TERRACOTTA)
+                    .addTag(BlockTags.GLAZED_TERRACOTTA).addTag(BlockTags.COPPER);
+            addBlocks(VehicleInit.GROUND_ROAD, Blocks.DIRT_PATH,
+                    // Natural stone and cobblestone.
+                    Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.COBBLED_DEEPSLATE,
+                    Blocks.REINFORCED_DEEPSLATE, Blocks.CALCITE, Blocks.DRIPSTONE_BLOCK,
+                    Blocks.SULFUR, Blocks.CINNABAR, Blocks.PRISMARINE, Blocks.BASALT,
+                    Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.GILDED_BLACKSTONE,
+                    Blocks.END_STONE, Blocks.SANDSTONE, Blocks.RED_SANDSTONE,
+                    // Smooth, polished and cut stone.
+                    Blocks.SMOOTH_STONE, Blocks.POLISHED_GRANITE, Blocks.POLISHED_DIORITE,
+                    Blocks.POLISHED_ANDESITE, Blocks.POLISHED_TUFF, Blocks.POLISHED_DEEPSLATE,
+                    Blocks.POLISHED_SULFUR, Blocks.POLISHED_CINNABAR, Blocks.POLISHED_BASALT,
+                    Blocks.POLISHED_BLACKSTONE, Blocks.CUT_SANDSTONE, Blocks.SMOOTH_SANDSTONE,
+                    Blocks.CUT_RED_SANDSTONE, Blocks.SMOOTH_RED_SANDSTONE,
+                    Blocks.DARK_PRISMARINE,
+                    // Chiseled stone.
+                    Blocks.CHISELED_TUFF, Blocks.CHISELED_DEEPSLATE, Blocks.CHISELED_SULFUR,
+                    Blocks.CHISELED_CINNABAR, Blocks.CHISELED_POLISHED_BLACKSTONE,
+                    Blocks.CHISELED_SANDSTONE, Blocks.CHISELED_RED_SANDSTONE,
+                    // Bricks and tiles.
+                    Blocks.BRICKS, Blocks.MUD_BRICKS, Blocks.RESIN_BRICKS,
+                    Blocks.CHISELED_RESIN_BRICKS, Blocks.TUFF_BRICKS,
+                    Blocks.CHISELED_TUFF_BRICKS, Blocks.DEEPSLATE_BRICKS,
+                    Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.DEEPSLATE_TILES,
+                    Blocks.CRACKED_DEEPSLATE_TILES, Blocks.POLISHED_BLACKSTONE_BRICKS,
+                    Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS, Blocks.NETHER_BRICKS,
+                    Blocks.CRACKED_NETHER_BRICKS, Blocks.CHISELED_NETHER_BRICKS,
+                    Blocks.RED_NETHER_BRICKS, Blocks.END_STONE_BRICKS,
+                    Blocks.PRISMARINE_BRICKS, Blocks.QUARTZ_BRICKS, Blocks.SULFUR_BRICKS,
+                    Blocks.CINNABAR_BRICKS,
+                    // The other blocks that have a slab or stairs, so a ramp and its road match.
+                    Blocks.QUARTZ_BLOCK, Blocks.SMOOTH_QUARTZ, Blocks.PURPUR_BLOCK,
+                    Blocks.BAMBOO_MOSAIC,
+                    // Other blocks that players build roads of.
+                    Blocks.NETHERRACK, Blocks.QUARTZ_PILLAR, Blocks.PURPUR_PILLAR);
+            addBlocks(VehicleInit.GROUND_ROAD, Blocks.CUT_COPPER.asList().toArray(Block[]::new));
+            tag(VehicleInit.GROUND_GRASS).addTag(BlockTags.GRASS_BLOCKS)
+                    .addTag(BlockTags.MOSS_BLOCKS);
+            tag(VehicleInit.GROUND_DIRT).addTag(BlockTags.DIRT);
+            addBlocks(VehicleInit.GROUND_DIRT, Blocks.FARMLAND, Blocks.GRAVEL);
+            tag(VehicleInit.GROUND_SAND).addTag(BlockTags.SAND).addTag(BlockTags.SNOW);
+            addBlocks(VehicleInit.GROUND_SAND, Blocks.SOUL_SAND);
+            tag(VehicleInit.GROUND_MUD).addTag(BlockTags.MUD);
+            addBlocks(VehicleInit.GROUND_MUD, Blocks.CLAY);
+            tag(VehicleInit.GROUND_ICE).addTag(BlockTags.ICE);
+        }
+
+        private void addBlocks(TagKey<Block> tag, Block... blocks) {
+            for (Block block : blocks) {
+                tag(tag).add(BuiltInRegistries.BLOCK.getResourceKey(block).orElseThrow());
             }
         }
 
@@ -181,8 +255,8 @@ public class ModTagProvider {
 
     /**
      * The entity type tags: the vanilla animals that give an embryo, the base species that take no
-     * jump from a donor, the donors whose genes are rolled at hatch, and the donors whose DNA counts
-     * for less in the genome risk.
+     * jump from a donor, the donors whose genes are rolled at hatch, the donors whose DNA counts
+     * for less in the genome risk, and the animals that push a parked truck.
      */
     public static class EntityTypeTag extends TagsProvider<EntityType<?>>{
 
@@ -197,7 +271,8 @@ public class ModTagProvider {
                     EntityInit.TRICERATOPS.get(), EntityInit.BRACHIOSAURUS.get());
             populateTag(DonorEffects.RANDOM_GENE_DONOR, EntityTypes.VILLAGER);
             populateTag(DonorEffects.LOW_RISK_DONORS, EntityTypes.CHICKEN, EntityTypes.PARROT);
-
+            populateTag(VehicleInit.MOVES_PARKED_TRUCK, EntityInit.TYRANNOSAURUS_REX.get(),
+                    EntityInit.BRACHIOSAURUS.get());
         }
 
         /** Adds the entity types the suppliers give to the tag. */
@@ -212,6 +287,29 @@ public class ModTagProvider {
             for (EntityType<?> item : items) {
                 tag(tag).add(BuiltInRegistries.ENTITY_TYPE.getResourceKey(item).orElseThrow());
             }
+        }
+    }
+
+    /**
+     * The damage type tags: what a closed roof stops, and the vehicle hit, which gives no shove and
+     * makes an animal panic.
+     */
+    public static final class DamageTypeTag extends TagsProvider<DamageType> {
+        /** Creates the provider for the damage types. */
+        public DamageTypeTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookup) {
+            super(output, Registries.DAMAGE_TYPE, lookup, Constants.MODID);
+        }
+
+        @Override
+        protected void addTags(HolderLookup.Provider lookup) {
+            // The vehicle pushes its target itself. The type is a hand-written data file that this
+            // run does not load, so each entry is an optional one.
+            tag(DamageTypeTags.NO_KNOCKBACK).addOptional(VehicleInit.VEHICLE_HIT);
+            // An animal that a vehicle hurts runs about in panic.
+            tag(DamageTypeTags.PANIC_CAUSES).addOptional(VehicleInit.VEHICLE_HIT);
+            tag(VehicleInit.STOPPED_BY_ROOF).add(DamageTypes.MOB_ATTACK)
+                    .add(DamageTypes.MOB_ATTACK_NO_AGGRO).add(DamageTypes.PLAYER_ATTACK)
+                    .add(DamageTypes.STING).add(DamageTypes.SPEAR).add(DamageTypes.MACE_SMASH);
         }
     }
 }

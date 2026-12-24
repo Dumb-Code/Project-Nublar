@@ -18,11 +18,14 @@ import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
+import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
@@ -65,8 +68,10 @@ public class ProjectNublarNeoForge {
      * sensor types, the data-load condition type and the common and server config files, and adds
      * the listeners of the id aliases, of the data generation and of the server file's loads
      * ({@link #countRules}). It sets the Sequencer menu's view hook and the answer hooks of the
-     * Edit tab's packets ({@link EditViews}, {@link EditAnswers}). The power network classes are
-     * named only in the loader entry points, so no common block or machine class depends on them.
+     * Edit tab's packets ({@link EditViews}, {@link EditAnswers}). It registers the vehicles
+     * ({@link VehicleInit}), their GameTests ({@link VehicleTestInit}) and the handlers of their
+     * packets ({@link VehicleHooks#install}). The power network and the vehicle classes are named
+     * only in the loader entry points, so no common block or machine class depends on them.
      *
      * <p>It also registers the client config file ({@code NublarConfig.CLIENT_SPEC}), which only
      * the physical client loads.
@@ -103,6 +108,10 @@ public class ProjectNublarNeoForge {
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
+        VehicleInit.loadClass();
+        VehicleTestInit.testBreakEvent(NeoForgeBreakEvent::listen);
+        VehicleTestInit.loadClass();
+        VehicleHooks.install();
         SequencerMenu.setColourButtons(SequencerColourButtons::press);
         SequencerMenu.setViewSender(EditViews::send);
         UpdateEditInfoPacket.setServerAnswer(EditAnswers::edit);
@@ -175,6 +184,7 @@ public class ProjectNublarNeoForge {
         event.createProvider(ModTagProvider.BiomeTag::new);
         event.createProvider(ModTagProvider.ItemTag::new);
         event.createProvider(ModTagProvider.EntityTypeTag::new);
+        event.createProvider(ModTagProvider.DamageTypeTag::new);
         event.createProvider(ModModelProvider::new);
         event.createProvider(ModFossilOverlayProvider::new);
         event.createProvider(ModLangProvider::new);

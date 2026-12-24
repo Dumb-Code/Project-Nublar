@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "J": "minecraft:chest"
+  },
+  "pattern": [
+    "III",
+    " J "
+  ],
+  "result": {
+    "id": "projectnublar:truck_deck"
+  }
+}

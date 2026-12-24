@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_anadultbrachiosauruspushesboth",
+  "function": "projectnublar:vehicle_anadultbrachiosauruspushesboth",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

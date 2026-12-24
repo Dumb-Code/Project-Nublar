@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aconnectedtruckthatbrakeswithitslastaxleovertheedgeisdowninfortyticks",
+  "function": "projectnublar:vehicle_aconnectedtruckthatbrakeswithitslastaxleovertheedgeisdowninfortyticks",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aportalinsideonelevelstopsthemusicandletsthehookgo",
+  "function": "projectnublar:vehicle_aportalinsideonelevelstopsthemusicandletsthehookgo",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

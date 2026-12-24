@@ -151,7 +151,21 @@
             "net.dumbcode.projectnublar.clientgametest.CrowdCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CrowdRegularWorldClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.LooksClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.DistanceClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.DistanceClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleBuildClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleNightClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleRealLightClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleLightCostClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleDriveClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleSeatClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleSeatItemsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleSlipstreamClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleEffectsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleJumpClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleEdgeClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleEdgeTruckClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleRidersClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleDeckClientGameTest"
         ]
     },
     "depends": {

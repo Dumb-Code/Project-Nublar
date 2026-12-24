@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_acarwaitswheretheworldisnotloaded",
+  "function": "projectnublar:vehicle_acarwaitswheretheworldisnotloaded",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

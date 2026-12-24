@@ -6550,6 +6550,10 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
 - [ ] A herd that sees food behind its closed fence does not slow down the herd next door. When the fresh measure says that the pen is closed, and no place to stand at the goal lies inside, the answer is "no way" without a search. An old or unknown measure gives a normal search. A fence that the animal can jump (D754) does not count as closed. The hunt of F2.19 uses the same answer for prey and visitors outside. (audit 876)
 - [ ] A herd looks out while it drinks. Each animal looks left and right for 40 to 80 ticks before it drinks, with its head look. In a herd of 3 or more adults, one keeps watch at the edge and drinks last; the next time another one does. An animal with thirst below 25 % drinks first and takes no watch. (audit 879)
 
+#### Scope: with the vehicles of F4.3 (D1159)
+
+- [ ] A hungry hunter that chases stops to eat meat that a player throws to it, also from a vehicle.
+
 #### Config (defaults)
 
 | Key | Default |
@@ -7515,6 +7519,10 @@ F2.19 makes carnivores pick prey, stalk, chase and hunt as a pack.
 - [ ] A hungry carnivore goes to a feeder with food that it can reach and leaves its pen mates alone. An animal with an aggression gene of +50 % or more hunts anyway. F3.5 adds the wait at a shut hatch, and F3.6 the live bait. (audit 880)
 - [ ] A pen of hungry raptors costs no more than a grazing herd. A hunter with no prey picks at most once in 20 ticks, from the shared list of nearby animals. The cheap tests come first and the fence test last. (audit 914)
 
+#### Scope: with the vehicles of F4.3 (D1159)
+
+- [ ] A large hunter chases a vehicle with people in it, a little slower than the Jeep's top speed, and rams its side. The vehicle jolts sideways and the view shakes. The vehicle takes no damage.
+
 #### Config (defaults)
 
 | Key | Default |
@@ -8005,6 +8013,11 @@ Connect `ThreatDisplay`:
 - [ ] The Tyrannosaurus warns with its short roar. The long `roar` (12 s) is for fights over rank and rare moments. (audit 882)
 - [ ] A calm Dilophosaurus is curious first. One that is fed and has stress below 20 follows a noticed player for up to 20 seconds. It turns its head to him and calls softly. It stays outside its reaction distance to that player (D702: 6 blocks for a stranger). When he comes closer than that, the warning starts as planned. The rules for a known keeper and for a player with its food stay. In a pen the fence stops it. (audit 898)
 - [ ] The heaviest hits feel heavy. When a Tyrannosaurus bites or a Triceratops rams, the drawn pose of the attacker stops for 2 ticks, and so does the pose of the victim when it is a Nublar dinosaur. It happens at most once per second for each animal. The player's own view never stops. Movement, damage and input go on. (audit 909)
+
+#### Scope: with the vehicles of F4.3 (D1159)
+
+- [ ] Dinosaurs hear a running engine from far. A key switches the engine off, and a silent parked vehicle is hardly noticed. Starting it takes about a second.
+- [ ] The horn has an effect: small dinosaurs run, large carnivores come to look. There is a short pause between two honks.
 
 #### Config (defaults)
 
@@ -8863,7 +8876,7 @@ F3.2 makes the electric fence play like the original 1.12.2 fence on both loader
 - The fence scan runs only on a breaker's F29 check, for every breaker species (D536). Today it reads 9,261 blocks per scan, always.
 - Vanilla fences and walls hold dinosaurs with normal collision. Dinosaurs cannot break them. Exception: the Velociraptor and the Gallimimus jump onto or over a fence, wall or gate whose top is within their jump rise and that holds no powered post or wire (F2.1, D754).
 - Doors (D759): the F3.2 task plan decides whether a Velociraptor opens a door, together with the fence rules.
-- A live fence stops a vehicle like a wall and shocks the driver once. F4.3 builds the vehicle side.
+- A live fence stops a vehicle like a wall and shocks the driver once. F4.4 builds the shock (D1150).
 
 ##### Switch and redstone
 
@@ -9238,7 +9251,7 @@ The models and their textures are in the asset repo: `REPO/assets/blocks/modern_
 - [ ] Opening (D843):
   - An empty-hand click opens and closes the door.
   - A redstone signal opens the door, as for a vanilla iron door.
-  - The door opens by itself for a vehicle with a driver and closes behind it. F4.3 builds the vehicle side, and F4.4 adds the driverless tour.
+  - The door opens by itself for a vehicle with a driver and closes behind it. F4.4 builds the vehicle side, also for the driverless tour (D1150).
   - The door moves only while its fence has power. Without power it stays as it is, open or closed, for every way of opening.
 - [ ] The door of a sliding gate slides into the fixed panel. The airlock doors swing out 90°. Code moves the door bone at a steady speed, as `DoorSwing` does for the Sequencer. No clip (D848).
 - [ ] The door does not close on a player, an animal or a vehicle that stands in the opening.
@@ -9607,6 +9620,10 @@ The clips are the ones in each model file.
 - [ ] The hatch of a feeder holds water back, and neither water nor lava washes a feeder away (audit 674)
 - [ ] No snow lies on a feeder hatch. The feeders are in the vanilla tag for blocks that carry no snow layer (audit 707)
 - [ ] A feeder with a little food never looks empty. Any food in the gauge shows at least one row in the bar, the full look and, while the hatch is open, at least one piece on the platform. A shut hatch shows only its lid (audit 786)
+
+#### Scope: with the vehicles of F4.3 (D1159)
+
+- [ ] A player who parks an FMTV truck beside a feeder moves feed from its 27 slots into the feeder with one key.
 
 #### Config (defaults)
 
@@ -10159,225 +10176,160 @@ F4.2 adds the people of the digsites: paleontologists who trade, and Paleo-Illag
 F4.3 adds the Jeep Wrangler and the FMTV truck, built part by part, and the base that every vehicle uses.
 
 - **Size:** XL
-- **Depends on:** M3
-- **Takes from them:** the fences and gates of M3.
+- **Depends on:** F2.1
+- **Takes from them:** the species data of F2.1 for the animals that a vehicle meets. It waits for nothing of M3 (D1150).
 - **Specs:** feature spec "Vehicles: Jeep Wrangler, FMTV truck, Ford Explorer tours".
-- **Touches:** new `J/entity/vehicle/*`, the vehicle part items and the assembly state, client renderers, the input packet.
+- **Task plan:** `docs/superpowers/plans/2026-12-23-f4.3-jeep-and-truck.md`.
+- **Touches:** new `J/entity/vehicle/*`, the vehicle part items and the assembly state, client renderers, key bindings, one server config section per vehicle.
 
 **In game:** the player builds a vehicle part by part, like a lab machine, and drives the Jeep or the FMTV truck around the park. The Jeep drifts and jumps.
 
 #### At a glance
 
-- **Assembly.** The parts go on in order: a body, 4 wheels one by one and seats. The FMTV truck takes 6 wheels. The Explorer adds a Tour Computer. The body and each wheel show on the model.
-- **Body decides.** A Jeep body gives a Jeep Wrangler. An Explorer body gives a Ford Explorer, which also takes a Tour Computer. A truck body gives an FMTV truck.
-- **Drive.** When the last part is on, the vehicle becomes a driveable entity. The player drives the Jeep around the park.
-- **Handling.** Drift boost, slipstream, air pitch and air tricks on the Jeep and the hand-driven Explorer (D288).
-- **Customise.** Dye on a vehicle tints its colours, and a Wrench cycles its variation.
+- **Assembly.** The parts go on in order: a body, 4 wheels one by one and seats. The FMTV truck takes 6 wheels. The Explorer adds a Tour Computer. Each part shows on the model.
+- **Drive.** With the last part on, the player drives. The vehicle handles like a small arcade car (D1165).
+- **Look.** Body and wheels move on springs, wipers run in rain and snow, headlights light the road at night.
+- **Customise.** Dye colours a vehicle, and a Wrench cycles its variation.
+- **Settings.** The server config holds the handling of each vehicle, and every key can be changed (D1169).
 
 #### Not in Beta
 
 - Gyrosphere, monorail, aircraft, boats.
-- Vehicle health, wrecks and repair (D206, Unassigned backlog). Visible damage stages, self-healing dents, breakdown after 160 ticks in water.
-- Fuel.
-- Boost pads, upgrades, physics bodies, and any collision of their own beyond the body sections (D998), the roofs (audit 476) and the bump between vehicles (D999).
-- Camera distance keys: they need a NeoForge-only camera event.
+- Vehicle health, wrecks and repair (D206, Unassigned backlog). Fuel. Boost pads, upgrades.
+- Tricks: no spin, no roll and no trick boost (D1165).
+- Camera distance keys.
 
 #### Open questions
 
-- Update interval: the tech survey proposes 3 ticks, the entity survey 1 tick, and JC3 ships 1. The task plan picks one.
-- Does the FMTV truck take a dye?
+- The grids of the truck chassis, cab and deck. The start grids stand under "Recipes and progression gates" until the lead has looked at it in game.
 
 #### Scope: Assembly
 
-- [ ] The player assembles each vehicle with right-clicks of part items, in a set order, like the F1.10 lab machines. The stages use only the groups that the REPO models have (D267):
-  1. Body: a Jeep body, an Explorer body or a truck body. The player places it on the ground. The body sets the vehicle type and its box, so the placement check runs here.
-  2. Wheels, one at a time: 4 on the Jeep and the Explorer, 6 on the FMTV truck. A developer splits each wheel into a group of its own (no art change), so each wheel shows when placed.
-  3. Seats. The Explorer shows its `Salon` group with the seats and the steering wheel. The FMTV truck shows its `Salone` group. The Jeep has no seat group, so its seats item shows nothing and only unlocks riding.
-  4. Explorer only: the Tour Computer. It has no model part. It shows only in the tooltip and unlocks tours.
-- [ ] Every part except the body serves all three vehicles: wheel, seats. There is no chassis item and no engine item. The Tour Computer serves only the Explorer.
+- [ ] The player assembles each vehicle with right-clicks of part items, in a set order (D267):
+  1. Body: a Jeep body, an Explorer body or a truck chassis. The body sets the vehicle type, so the room test runs here. It rests on the ground until it has wheels.
+  2. Wheels, one at a time, where the player clicks: 4 on the Jeep and the Explorer, 6 on the FMTV truck. The truck also takes a cab and a cargo deck, in any order with the wheels (D1176).
+  3. Seats. On the truck they need the cab. They show on the model only when they are fitted, on every vehicle.
+  4. Explorer only: the Tour Computer (F4.4).
+- [ ] A see-through ghost of the next part shows while the player holds that part (D1168).
+- [ ] Every part except the body serves all three vehicles. The truck cab and the cargo deck are for the truck only. There is no engine item.
 - [ ] A part placed out of order does nothing, and the player keeps the item.
-- [ ] Each placed part that has a model group shows on the model.
-  - The Jeep seats and the Tour Computer have no group. A test reads their saved state and the function they unlock.
-  - Asset basis: the REPO models of each vehicle "without wheels" and the Explorer `Wheels.bbmodel`.
-  - The REPO models have no chassis, engine or Tour Computer group of their own, so the stages above use only the body, the wheels and the Explorer `Salon` group.
-- [ ] The body item ray-traces to the hit face. It fails with a message if the box of that vehicle type hits blocks.
-- [ ] The last part turns the assembly into the driveable vehicle entity. A new vehicle starts at variation 1.
+- [ ] The body item fails with a message if the whole finished vehicle would sit in blocks.
+- [ ] Taking back (D1151): sneak and use the Wrench on a parked, empty vehicle, and the last part comes off and drops. A few hits break a parked, empty vehicle into its parts. The goods of a truck drop first.
 
 #### Scope: Vehicle base
 
-- [ ] Seats, driver input, collision, a GeckoLib model. No fuel.
-- [ ] Variations: a synced variation index picks the model.
-  - Jeep: 1 roll bar, 2 soft top, 3 open.
-  - Explorer: 1v roof rack, 2v, 3v, 4v.
-  - FMTV truck: one variation, so a Wrench changes nothing on it.
-  - A Wrench (new item) used on an assembled vehicle moves it to the next index.
-- [ ] Dye tints the colours of the vehicle, and the vehicle uses up the dye. The artist marks the parts that take the tint (Art list question 20).
-- [ ] Vehicles have no health. No damage, wrecks or repair in Beta.
-- [ ] Hits: below `vehicles.hurt_speed`, a vehicle pushes players and mobs aside with no damage, less the more they resist knockback. Above it, the hit does damage scaled by speed.
-- [ ] Leaves and vines (D485, proposal, lead decides). Each tick, a vehicle with a driver that moves faster than `vehicles.foliage_break_speed` (start 4 blocks per second) breaks the leaves and vines inside its collision box, grown to the front by the distance it covers in 10 ticks at its speed. The driver's client may still bump a leaf for one round trip.
-  - Blocks in the tags `minecraft:leaves` and `projectnublar:vehicle_breakable` (vines, glow lichen) only. Never logs.
-  - Leaves with `persistent` true (player-placed) stay. A block without that property counts as natural.
-  - Before each break, code checks `ServerPlayer.mayInteract(level, pos)` (spawn protection, world border) and the adventure-mode rule. It then fires the loader's player break event (NeoForge `BlockEvent.BreakEvent`, Fabric `PlayerBlockBreakEvents.BEFORE`), so claim mods apply. A cancelled event skips the block. Then `level.destroyBlock(pos, true, driver)` runs, which drops as an empty-hand break.
-  - An Explorer on its track or in driverless mode breaks nothing, with or without a player in seat 0.
-- [ ] A vehicle stops at an electric fence like at a wall. A live fence also shocks the driver once.
-- [ ] A powered gate of F3.3 opens by itself for a vehicle with a driver and closes behind it (D843). F4.4 adds the driverless tour. An Airlock Gate follows its mode.
-- [ ] Dinosaurs never board. `projectnublar:vehicle_may_autoboard` is empty.
-  - Override `canBeCollidedWith` for everyone only on the tour vehicle. The roof of a vehicle is solid only for the player above it.
-- [ ] Vehicles are solid to each other (D999). Two moving vehicles bump and stop. A moving vehicle pushes a parked one slowly ahead while there is room, and stops when there is none. This does no damage. The push speed: value open.
-- [ ] The FMTV truck has 3 body sections in a row with no gap (D998). The whole length, turned with the truck, stops at walls and takes clicks, and one click counts once. The room test when a player places the truck uses the whole length too. The main box stays small, so the driver does not pick up items along the whole truck. The sections add no vehicle health (D206).
-- [ ] A rider who leaves and joins again sits in the same seat: one synced integer per seat, a saved map from player UUID to seat.
-- [ ] Headlights work with LambDynamicLights through an optional data file.
+- [ ] One class for the Jeep, the Explorer and the FMTV truck, with one record of values per vehicle.
+- [ ] Sizes (D1160): the Jeep is drawn at 1.4 times its model file, the FMTV truck and the Explorer at the size of the file. Players keep their size.
+- [ ] Seats: Jeep 4 (D1180), FMTV truck 2. Nobody sits on the truck's deck; players stand on it and ride along (D1165).
+- [ ] Variations: Jeep 1 roll bar, 2 soft top, 3 open. FMTV truck 1. A Wrench (new item) moves an assembled vehicle to the next one. One key opens and closes the Jeep's soft top with no Wrench.
+- [ ] Dye, and the vehicle uses it up. On the Jeep a dye colours the body, and sneak and use colours the stripes. On the FMTV truck it colours the whole camouflage. A wet sponge takes the dye off. Any player may dye and drive any vehicle.
+- [ ] A parked vehicle is solid in the shape of its model (D1155). What is open on the model stays open: over the deck, over the low hood, under a high floor. Each vehicle has body sections that turn with it, 3 or more in a row with no gap on the truck (D998).
+- [ ] Vehicles are solid to each other (D999): two moving ones bump and stop, and a moving one pushes a parked one slowly ahead while there is room.
+- [ ] Large animals move a parked vehicle, with no damage (D1161): an adult Triceratops, Tyrannosaurus or Brachiosaurus moves a Jeep, an adult Tyrannosaurus or Brachiosaurus moves the FMTV truck, slower. An animal of about the size of a cow or more shoves a Jeep a little at a time.
+- [ ] Hits (D1163): from half of the vehicle's top speed a hit hurts, 2 hearts there and up to 10 hearts at top speed; the FMTV truck hits harder at the same speed. Slower hits push aside, less the more the target resists knockback. A normal adult Tyrannosaurus, Triceratops or Brachiosaurus stands like a wall, and a fast hit still hurts it. The driver gets the kill and the experience. One contact is one hit.
+- [ ] Leaves and vines (D1162): above 4 blocks per second a driven vehicle breaks natural leaves and vines in its path, and thick leaves cost some speed. It stops at the first log. Player-placed leaves stay. Spawn protection, adventure mode and the loader's block break event are asked first. An Explorer on its track breaks nothing.
+- [ ] Falls (D1152): riders take nothing up to about 10 blocks, beyond that half of the vanilla damage. Water (D1153): up to 1 block deep at about half speed; deeper, the vehicle sinks and crawls along the bottom at walking speed and can be driven out.
+- [ ] Behind a closed roof no melee attack of any mob reaches a rider; arrows, spit and explosions do (D1156). In an open vehicle a dinosaur can bite the riders. Closed: the soft-top Jeep, the FMTV truck and each Explorer.
+- [ ] A vehicle stops at a fence as at a wall. The gate that opens by itself and the shock of a live fence come with F4.4 (D1150).
+- [ ] Dinosaurs never board.
 - [ ] Code drives all motion. No keyframed clips.
-  - Wheel spin from the speed and front-wheel steering on the wheel groups.
-  - Doors swing open when a player gets in or out, where the model has door parts.
-- [ ] Sounds: engine loop, horn, door, crash, and the tour stop chime.
 
-#### Scope: Controls and network
+#### Scope: Driving
 
-- [ ] The driver's client runs physics. Others interpolate over the real update interval.
-  - The server clamps speed and distance per packet to the TOML top speed.
-- [ ] The server reads forward, back, left, right and jump from the controlling passenger's vanilla input.
-  - Extra keys (horn, driverless start) travel in one checked packet of vehicle id and one byte, sent only on change.
-  - The sender of a driving key must be the controlling passenger in seat 0 and not a spectator, one packet per tick at most.
-  - Dismount clears the input.
-- [ ] One handling record per vehicle: top speed, acceleration time, turn rate, reverse at a third of top speed, a collision speed cap, half speed in tight turns.
-- [ ] The Jeep, the Explorer and the FMTV truck share one class. Boat-style controls: A and D turn, the mouse looks.
-- [ ] Seats sit at model locators. A development command computes offsets.
-- [ ] Animation-only values stay on the client.
-- [ ] Vanilla tracking sends position. Extra state (wheel angle source, lights, horn) goes only on change, and a stopped vehicle sends one final state.
-- [ ] Tracking range 10 chunks. Update interval: open, see "Open questions".
-- [ ] Render distance grows while a vehicle carries passengers. The culling box covers the whole model.
+- [ ] The car model (D1165): a vehicle turns only while it rolls, about its rear axle, and keeps its speed in a turn. The wheel angle gets smaller with speed, so that the grip is never passed. Standing still, A and D turn only the front wheels. Reverse steers as a real car does.
+- [ ] Start values (D1168): Jeep 28 blocks per second in 4 seconds, FMTV truck 20 in 6.5 seconds. Letting go rolls out slowly. S brakes, and after a stop it reverses up to a third of top speed.
+- [ ] Ground kinds have their own grip and speed: road, dirt, grass, sand and mud, ice.
+- [ ] Space is the handbrake. While steering at speed the rear steps out into a drift that keeps the speed and charges a boost: small after 1 second, full after 2. The opposite side catches it. In a straight line it slows the car.
+- [ ] Brake and gas together at standstill spin the rear wheels, and letting go of the brake gives a launch boost.
+- [ ] Slipstream: a vehicle that drives close behind another one gains speed after 1.5 seconds and keeps it for 2 seconds after it pulls out. A touring Explorer counts.
+- [ ] A ramp throws a vehicle into the air. It leaves with the tilt and speed that it has, its nose drops slowly, and W and S shift the tilt by at most 20°. A flat landing keeps the speed. A landing more than 30° off, nose or side, costs half the speed and does no damage. Downhill the wheels stay on the road.
+- [ ] A vehicle that leaves a ramp or an edge over its side, tilted sideways, turns back onto its wheels when it touches the ground. Gas, brake and steering work again from the first contact, and no tilt keeps a vehicle in the air state (D1171).
+- [ ] At a slant a vehicle slides along a wall and loses only the part of the speed that goes into it.
+- [ ] Boosts do not add up. A stronger or longer one replaces the other.
+- [ ] The driver's client runs the physics, and the server checks speed, distance and climb with the boost that it knows itself. Other players see the same motion, tilt included.
 
-#### Scope: Jeep Wrangler
+#### Scope: Look, views and sound
 
-- [ ] Driven, 2 seats (proposal, lead decides).
-- [ ] It climbs a one-block ledge with a step height of 1.0 to 1.25 (1.5 as the upper bound).
-- [ ] Handling, each tick:
-  - Multiply velocity and yaw rate by the drag (start 0.8). Gravity in the air.
-  - Push along the facing by top speed × (1 − drag), a third in reverse, and a small push while only steering.
-  - Steering changes yaw rate by a factor times the push, clamped to the turn limit of the vehicle, inverted in reverse.
-  - Back held while the vehicle moves forward brakes at a set rate, stronger than the reverse push (proposal, lead decides, D325). The rate: value open.
-  - The server clamp stays.
-- [ ] The body pitches and rolls on the client from four edge probes in 0.25-block steps.
-  - Each probe takes the highest collision top within half the length of the vehicle below.
+- [ ] The body sits on springs above the wheels (D1158). It lifts its nose when it pulls away, dips when it brakes, rocks back after a stop, leans in a turn and presses down on a landing. Each wheel follows its own ground. The riders move with it.
+- [ ] Driver view as in a car game: the dashboard stands still, the road moves and tilts, the steering wheel turns, and the player's hands hold it. The view turns with the car, and the mouse still looks around. Outside view: a chase view that shows the whole vehicle. One key looks back while it is held.
+- [ ] Wipers, arm and blade together, run in rain and snow while a driver sits in the car, slower in snow and faster in a thunderstorm, and go back to rest (D1166).
+- [ ] Headlights light the road, walls and animals ahead for every player near, in the plain mod, with a faint beam in the air. They go on by themselves in the dark while somebody drives, and a key switches them. Red tail lamps get brighter while braking (D1167).
+- [ ] Effects (D1168): drift smoke in the colour of the ground that thickens with the charge, sparks, tyre marks that fade in 10 seconds after a drift and after hard braking from more than half of top speed (D1172), short backfire pops from the exhaust on a boost, short wind lines in a slipstream, a dust ring and a short shake on a landing, sparks on a bad landing.
+- [ ] Sounds: the lead's 17 picks (D1164). The engine gets louder and higher with the gas. For a listener outside, a car that comes closer sounds a little higher. At most one crash sound in 10 ticks.
+- [ ] A tyre mark shows the tread of that vehicle's own tyre, as wide as the tyre (D1173).
+- [ ] A running engine shows (D1174): with a driver the body shakes a little, most at idle, and the exhaust smokes, pale from the Jeep's tailpipe and dark from the truck's stack, thicker on the gas. Tyres throw up a little grass at speed. With no driver there is nothing.
+- [ ] Doors swing open when a player gets in or out, where the model has them.
+- [ ] A boost opens the driver's view by up to 11°, by the vanilla setting "FOV Effects".
+- [ ] A rider in a parked vehicle sees a short list of its keys.
+- [ ] The driver sees his speed as a small round number in the corner, with a client switch, and as a needle on the dashboard in the driver view (D1170).
 
-#### Scope: FMTV truck
+#### Scope: Riders
 
-- [ ] Driven, 2 seats (proposal, lead decides). Size 3.99 × 3.81 × 11.67 blocks, so it passes a 5-block gate.
-- [ ] The player builds it from a truck body, 6 wheels and seats (D855). REPO `vehicles/truck_fmtv_camoflauge_cargo` has a group for each wheel and each door. The spare wheel belongs to the body.
-- [ ] It has a handling record of its own. All values but the turn limit are open and come from a playtest.
-- [ ] The player can drive it with no trailer. F4.6 adds the tow hitch and the towing.
+- [ ] One key moves a rider to the next free seat. Riders, the driver too, use bows, food and other items from their seat (D1157).
+- [ ] A rider gets out on his own side, clear of the vehicle, at any speed. If that side has no room, he takes the next free side.
+- [ ] A vehicle stays in the park when its last rider leaves the game. He gets his seat back when he returns, if it is free.
+- [ ] A player can stand, walk and jump on a roof or on the truck's deck and rides along. A low gate stops him. A tilt above about 30° throws him off.
+- [ ] The FMTV truck carries goods in 27 slots, as a vanilla chest boat does.
+- [ ] A vehicle goes through a Nether portal with its riders and goods, as a vanilla boat does, and comes out in a free place. With no free place near the other portal it stays (D1178).
 
-#### Scope: Arcade handling
+#### Scope: Extras of the lead's pick (D1157)
 
-- [ ] The four moves live in the shared vehicle class, so the Jeep and the hand-driven Explorer get them. The FMTV truck gets them too (proposal, lead decides). An Explorer on its track, or in driverless mode, skips them.
-- [ ] **Drift:** on the ground, jump held, steering held, and speed at least `vehicles.drift_min_speed` × top speed.
-  - The yaw rate rises by a drift factor, and the velocity keeps part of its old heading, so the rear slides.
-  - The charge counts ticks: small at 20, full at 40. Releasing jump fires the boost.
-  - A hit, or speed below the threshold, drops the charge with no boost.
-- [ ] **Slipstream:** every 5 ticks, a moving vehicle looks for a leader. The leader is another moving vehicle up to `vehicles.slipstream_range` blocks ahead, inside a narrow cone (start: dot product above 0.95).
-  - A touring Explorer counts as a leader.
-  - After 30 ticks behind a leader, the boost starts. It lasts while the follower stays behind, and 40 ticks after it leaves.
-- [ ] **Airborne:** the vehicle is off the ground for more than 2 ticks, so step-ups do not count.
-  - Forward and back set the body pitch rate, up to 4.5° per tick.
-  - On landing, compare the body pitch with the ground slope from the four edge probes. More than `vehicles.bad_landing_degrees` off: speed × `vehicles.bad_landing_speed`. No damage.
-- [ ] **Trick:** jump in the air starts a 10-tick trick that code plays on the whole model. Steering held left or right gives a roll, no steering a spin.
-  - A finished trick and a good landing fire the trick boost.
-  - A landing before the trick ends counts as a bad landing.
-  - A jump press counts for a few ticks (proposal, lead decides, D325). If the vehicle becomes airborne in that time, the trick starts. One press starts one trick at most.
-- [ ] **Boost:** one timed multiplier on top speed and push. A new boost replaces a weaker or shorter one. Boosts do not stack.
-  - The server speed clamp uses the boosted top speed only while the server sees an active boost.
-- [ ] **Network:** drift, trick and boost states and the air pitch travel in the existing on-change state: one byte of flags, the boost ticks and the pitch, which goes back to 0 on landing. So all players see a car tilt in the air (audit 522). Smoke, wind lines and the drawing of model turns stay on the client.
-- [ ] **Sounds and effects:** skid loop, boost burst, wind loop, landing thud. Tyre smoke, an exhaust puff and wind lines. Each uses a vanilla particle or a sprite that this task makes (D330).
+- [ ] Winch on the Jeep: a key hooks the rope onto the nearest tree, post or vehicle up to 16 blocks ahead, and forward pulls the car out.
+- [ ] Car radio: a music disc in a vehicle plays from the moving vehicle.
+- [ ] Find my car: a dot on the vanilla locator bar shows the player his parked vehicle.
+- [ ] Connection points only, for later packages (D1159): engine on or off, the horn as an event, a jolt from the side, a lookup of vehicles near an animal.
 
-#### Scope: from the audit of 2026-12-22
+#### Config
 
-- [ ] The engine sounds louder and higher as the driver gives throttle and fades as he lets go. One client sound loop follows the throttle: pitch 0.8 to 1.2, volume up by 0.25 and down by 0.1 per tick (start values). With a driver and no throttle the engine idles. For a listener outside, the pitch is a little higher while the car comes closer and lower while it drives away. The loop stops when the vehicle is removed (audit 118, 647)
-- [ ] A player can stand, walk and jump on the roof of each vehicle and rides along. A low gate stops him while the car drives on. The roof is solid only from above and only in his own game; the server checks his place against where the car was. He does not count as flying. His place on the roof goes to the other players, so they see him on it. A roll, a spin or a tilt above about 30° throws him off at the speed of the car, and for 1 second that car cannot hit him. After a logout on the roof he stands on the ground beside the car. The rule is in the vehicle base (audit 476, 515, 516)
-- [ ] In the outside view the driver of the FMTV truck sees his truck and the road. While he drives, a temporary modifier raises his vanilla attribute `camera_distance` from 4 to 10 blocks (start value). Getting out, death and leaving the game remove only this modifier. Walls still shorten the view, as in vanilla (audit 502)
-- [ ] A Triceratops stops a Jeep. A vehicle pushes an animal less the more it resists knockback. An animal that resists fully, as a normal adult Tyrannosaurus, Triceratops or Brachiosaurus does, stands like a wall. A fast hit still hurts it (audit 589)
-- [ ] In an open vehicle a dinosaur can bite the riders. Behind a closed roof they are safe, and the animal strikes at the car with no damage to it. Each variation says if it is closed: the soft-top Jeep, the FMTV truck and each Explorer are; the Jeep with the roll bar and the open Jeep are not (audit 594)
-- [ ] One key moves a rider to the next free seat, also behind the wheel, with no need to get out. The task plan picks a default key that vanilla does not use. The server checks that the seat is free (audit 602)
-- [ ] A Jeep keeps its wheels on the road downhill. On ground that falls, a car whose wheels are less than about 1 block above it is pulled down to the road (start value). A car that took off from a ramp, drove over a cliff or is in a trick is not pulled (audit 638)
-- [ ] A ramp throws the Jeep up. When the ground ends under a climbing car, it takes off with the steepest climb of the last 2 ticks as its upward speed, never more than its driving speed. The server uses the same limit (audit 639)
-- [ ] The car body follows the road at once, and the Jeep does not stand on its nose at a cliff. The four edge probes run each tick while the vehicle moves, and at most every 20 ticks when it stands, offset by id. The body tilts as fast as the vehicle climbs. A probe that finds no ground gives no tilt (audit 640, 645)
-- [ ] The driver gets the kill and the experience for an animal that he runs over. One contact gives one hit and one shove, also in reverse. A vehicle with no driver gives nobody a kill (audit 641)
-- [ ] The riders roll and spin with the car in a trick. The first-person view stays level (start value, looked at in game) (audit 644)
-- [ ] A rider in a parked vehicle sees a short list of its keys: drift, horn and seat, with the keys that he has set. The list goes away while the vehicle drives. A client setting turns it off. A later package can add a key to the list (audit 649)
-- [ ] A boost feels fast: the view of the driver opens by up to 11 degrees. It follows the vanilla setting "FOV Effects", so a player can turn it off (audit 650)
-- [ ] A vehicle stays in the park when its last passenger leaves the game. His seat is noted, then he gets off before he is saved, and the vehicle is not stored with the player, so there is never a second copy. After his return he sits in that seat if the vehicle is near and the seat is free. The rule is in the vehicle base (audit 664)
-- [ ] The FMTV truck carries goods in 27 slots, like a chest. It opens as a vanilla chest boat does. If a command removes the truck, the goods drop (audit 668)
-- [ ] A rider gets out beside the vehicle, on his own side and clear of all its body sections. At any speed he is out at once, as in vanilla. If that side has no room, he takes the next free side. Only when no side is free does he stand on the roof (audit 693, 517)
-- [ ] The Jeep is nimble, the Explorer is a little slower, and the truck needs a wide turn. Each handling record has its own turn limit: Jeep 3° per tick, Explorer 2°, FMTV truck 1.1° (a quarter turn in about 4 seconds). Start values for the playtest (audit 838)
-- [ ] A car that scrapes along a wall makes one crash sound, not a rattle. A vehicle plays at most one crash sound per 10 ticks. A hard crash is louder than a bump, and never above normal volume (start values) (audit 839)
-
-#### Config (defaults)
-
-| Key | Default |
-| --- | --- |
-| `vehicles.hurt_speed` | Set in the task plan |
-| `vehicles.foliage_break_speed` | 4 blocks per second (proposal, lead decides) |
-| Handling records | Per vehicle, see "Vehicle base" |
-| `vehicles.drift_min_speed` | 0.6 of top speed (proposal, lead decides) |
-| `vehicles.drift_small_ticks`, `vehicles.drift_full_ticks` | 20, 40 (proposal, lead decides) |
-| `vehicles.drift_boost` | +25 % top speed, 20 ticks small, 40 ticks full (proposal, lead decides) |
-| `vehicles.slipstream_range` | 6 blocks (proposal, lead decides) |
-| `vehicles.slipstream_boost` | +15 % top speed after 30 ticks, kept 40 ticks after leaving (proposal, lead decides) |
-| `vehicles.air_pitch_rate` | 4.5° per tick (proposal, lead decides) |
-| `vehicles.trick_boost` | +20 % top speed for 20 ticks (proposal, lead decides) |
-| `vehicles.bad_landing_degrees` | 30 (proposal, lead decides) |
-| `vehicles.bad_landing_speed` | 0.5 (proposal, lead decides) |
+- [ ] Server config, a section for each vehicle: every value of "Driving", the hit, fall, water, leaves and push values. The server sends them to the clients.
+- [ ] Vanilla Controls screen, a heading of its own: every vehicle key, also gas, brake, left, right and handbrake. Defaults W, S, A, D and Space.
+- [ ] Client config: body movement, hands, view tilt and shake, headlight beam and real light, drift smoke, tyre marks, wind lines, key list, speed number.
+- The keys and start values: task plan, "Config".
 
 #### Produces, recipes and art
 
-- **Produces:** the vehicle entity, the vehicle part items and the assembly state.
-- **Recipe rows:** Wrench, wheel (4 per craft), seats, Jeep body. This package adds them to the recipe provider from "Recipes and progression gates". The truck body has no grid yet. This package adds its row after the lead approves the grid.
-- **Art:** see Art list → Vehicles (models and textures for every variation, item sprites, vehicle sounds). Seat positions are code values per vehicle, not art.
-  - The assembly stages use existing groups. A developer splits each wheel into its own group, with no art change.
-  - Code drives the motion, so no clips.
-  - Not done until those rows are Done (no Placeholder, no To check).
+- **Produces:** the vehicle base with its seats, body sections and record of values, the vehicle part items and the assembly state.
+- **Recipe rows:** Wrench, wheel (4 per craft), seats, Jeep body, FMTV truck chassis, cab and deck (start grids, open).
+- **Art:** see Art list → Vehicles. Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance (both loaders)
 
-- Two Jeeps that drive at each other bump, stop and stay apart. A Jeep that drives into a parked one pushes it slowly; against a wall both stop (D999).
-- A wall at the front, the middle or the back of the FMTV truck stops it, straight and at a slant. A sneak-click anywhere along it opens its goods once. The driver picks up an item at the seat and none at the nose or the tail (D998).
-- A player assembles a Jeep from a Jeep body, 4 wheels and seats, in that order. Then the player drives it around a paddock. The body and each wheel show on the model when the player places them.
-- A player assembles an FMTV truck from a truck body, 6 wheels and seats, and drives it through a gate with a 5-block opening. With 5 wheels the seats do not go on.
-- A fifth wheel used on a Jeep or Explorer body does nothing, and the player keeps the item.
-- A Jeep driven at speed into a jungle breaks the leaves and vines in its path and stops at the first log. Player-placed leaves stay. A break event that a listener cancels, as a claim mod does, breaks nothing (GameTest). An Explorer on its track breaks nothing (D485).
-- A Jeep at full speed drifts through a turn with jump held, with tyre smoke. After a 2 s drift and release, it goes faster than its top speed for 2 s.
-- A drift that hits a block ends with no boost.
-- A Jeep that jumps off a ramp tilts nose down when the driver holds forward. It lands level with no speed loss. A nose-first landing halves its speed and does no damage.
-- A trick finished before landing gives a boost. A landing in the middle of a trick halves the speed.
-- The server clamps a speed packet above top speed when no boost is active.
-- A body does not place where the finished vehicle would sit inside a wall.
-- An extra-key packet from a non-controlling player changes nothing.
-- A parked vehicle sends no movement packets. A driven Jeep sends no Nublar movement packet.
-- On a 1-block slope the Jeep body pitches on the client with no step jump.
-- A Jeep driven into a live fence stops, and its driver takes one shock.
-- A Wrench used on a Jeep three times cycles it through all 3 variations and back. The variation stays after a reload.
-- Red dye on a Jeep tints its marked parts red, and the player loses one dye.
-- Wheels turn with speed and the front wheels steer. Explorer doors swing open when a player gets in.
-- A slow Jeep pushes a cow aside with no damage. A fast Jeep hurts the cow.
-- Full throttle against a wall gives a higher pitch than rolling with no throttle. Ten switches between the two leave one loop. A passing Jeep sounds higher before it passes than after. Removing the Jeep ends the loop. (audit 118)
-- For each vehicle: a player walks and jumps on the roof while it drives over gentle hills, and a second player sees him there. A low gate stops him. A roll, a spin and a tilt of 35° each throw him off at the speed of the car, with no damage from it for 1 second. After a logout he stands on the ground. F4.4 and F4.6 run the same test for the Explorer and the flatbeds. (audit 476)
-- In third person the whole truck is in view. A player with another camera modifier has his old distance again after getting out, after death and after a new login. (audit 502)
-- A second player sees the nose go down, up and stay level as the driver of a jumping Jeep holds forward, back and nothing. After the landing the pitch is 0 for both, and a parked Jeep sends nothing. (audit 522)
-- A slow Jeep pushes a target with resistance 0 the full way, one with 0.65 about a third of it, and stops at one with 1.0. A fast hit hurts all three, forward and in reverse. (audit 589)
-- A Tyrannosaurus hurts the driver of both open Jeeps. It does not hurt the driver of the soft-top Jeep or of the truck, and the vehicle stays whole. F4.4 runs the same test for the Explorer. (audit 594)
-- A passenger presses the key in a Jeep with no driver: he sits behind the wheel and only his game steers it. With all seats taken, as a spectator or from outside, nothing happens. Two passengers who press at once get one seat. (audit 602)
-- A Jeep at top speed down a slope of 1 in 2 is never counted as airborne and can drift. Over a cliff of 3 blocks and off a ramp it is airborne. (audit 638)
-- A Jeep at top speed over a 2-block ramp rises above the ramp and stays in the air for at least 10 ticks. The same Jeep over the top of a hill that falls away does not jump. The server corrects a faster rise. (audit 639)
-- A Jeep that drives onto a slope of 1 in 2 has the angle of the slope within 3 ticks. At a cliff edge it stays level until it falls. A parked Jeep probes at most once in 20 ticks and tilts after the ground below a wheel is dug away. (audit 640)
-- An unhurt cow run over by a player, forward or in reverse, takes one hit per contact, drops experience and counts as his kill. An unhurt cow hit by a rolling Jeep with nobody in it drops none. (audit 641)
-- From outside, the driver stays in his seat with his head to the roof at each moment of a roll and a spin. In first person the horizon stays level. (audit 644)
-- The list shows in a parked Jeep with a changed horn key, is gone while it drives, and stays away with the setting off. (audit 649)
-- A boost widens the view by at most 11° at FOV Effects 100 %, by half of that at 50 % and not at all at 0 %. After the boost the view is as before. (audit 650)
-- A player leaves the game alone in a Jeep, and once as one of two riders. After a server restart there is one Jeep in the world and none in his player file. After his return he sits in his seat, or beside the Jeep when the seat is taken. (audit 664)
-- A player puts 27 stacks into the truck, reloads and finds them. `/kill` on the truck drops each stack once. (audit 668)
-- The driver of a Jeep gets out on the left and the passenger on the right, also at full speed. With a wall on the right, the passenger stands in a free place beside the car. From the FMTV truck nobody ends up inside a section. (audit 693)
-- At the same speed and full steering, the Jeep turns by at most 3° per tick, the Explorer by 2° and the truck by 1.1°. A quarter turn takes the truck about 82 ticks. (audit 838)
-- In a scrape of 2 seconds two crash sounds are never less than 10 ticks apart. A crash at top speed is louder than a slow bump, and none is above volume 1. (audit 839)
+- A player builds a Jeep from a body, 4 wheels and seats and an FMTV truck from a chassis, 6 wheels, a cab, a cargo deck and seats. Each part shows. A part out of order and a fifth wheel on a Jeep do nothing. A body does not place where the finished vehicle would sit in a wall.
+- The Wrench takes the parts off one by one, and a few hits drop every part once.
+- 3 seconds of A at standstill turn the front wheels and not the vehicle. 3 seconds of full steering at top speed keep at least 92 % of the speed.
+- The Jeep reaches 14 blocks per second in about 1.3 seconds and 95 % of its top speed in 4 seconds.
+- A drift of 2 seconds keeps at least 80 % of the speed. Letting go gives more than top speed for 2 seconds. A drift that hits a block head on gives no boost.
+- A Jeep that jumps off a ramp and lands flat keeps its speed. A nose-first landing halves it and does no damage. No key spins or rolls the vehicle in the air.
+- A Jeep and a truck that leave a ramp over the side land on their wheels and stop when the driver brakes (D1171).
+- Braking from top speed leaves a mark behind every wheel, and a gentle stop from a third of top speed leaves none (D1172).
+- An honest driver at top speed with a boost, in a jump and on a ramp is never set back. A packet above the allowed speed, distance or climb is.
+- A changed top speed in the server config changes the vehicle for every player after a reload.
+- A changed gas key drives the vehicle and leaves the walking key as it was.
+- A wall at the front, the middle or the back of the FMTV truck stops it, straight and at a slant. It passes a 5-block opening. The driver picks up an item at the seat and none at the nose or the tail.
+- Two Jeeps that meet bump, stop and stay apart. A Jeep pushes a parked one slowly; against a wall both stop.
+- An adult Triceratops moves a parked Jeep and not a parked truck. An adult Brachiosaurus moves both.
+- A slow Jeep pushes a cow aside with no damage. From half of top speed it hurts the cow, one hit per contact, and a kill counts for the driver. A Jeep with nobody in it gives nobody a kill.
+- A Jeep breaks the leaves and vines in its path and stops at the first log. Player-placed leaves stay. A cancelled break event breaks nothing.
+- A Tyrannosaurus hurts the driver of an open Jeep, and does not hurt the driver of the soft-top Jeep or of the truck. An arrow still does.
+- Riders take no damage from a fall of 9 blocks. A Jeep in deep water reaches the shore on its own wheels.
+- A body dye and a stripe dye show at the same time, survive a reload, and a wet sponge removes them.
+- A Wrench used three times cycles the Jeep through its variations and back, also after a reload.
+- A parked vehicle sends no Nublar payload and does not change its place.
+- At night the ground 10 blocks ahead of a driven Jeep is lit, and dark again after the car has passed, after the driver has got out and after the vehicle is removed. No block of the server world changes.
+- The wipers move in rain, and rest under a roof and after the rain.
+- A player rides on the roof over gentle hills, a low gate stops him, and a tilt of 35° throws him off. Two players stand on the truck's deck.
+- A passenger who presses the seat key in a Jeep with no driver sits behind the wheel. As a spectator or from outside nothing happens.
+- A player leaves the game alone in a Jeep. After a restart there is one Jeep in the world and none in his player file.
+- 27 stacks in the truck survive a reload. `/kill` drops each stack once.
+- Ten switches between gas and no gas leave one engine loop. Removing the vehicle ends it. A passing Jeep sounds higher before it passes than after. (audit 118)
+- In third person the whole vehicle is in view. A player with another camera modifier has his old distance again after getting out, after death and after a new login. (audit 502)
+- A second player sees the nose of a jumping Jeep go down, up and stay level as the driver holds forward, back and nothing. (audit 522)
+- A Jeep at top speed down a slope of 1 in 2 is never in the air. Over a cliff of 3 blocks and off a ramp it is. Over the top of a hill that falls away it does not jump. (audit 638, 639)
+- A Jeep on a slope of 1 in 2 has the angle of the slope within 3 ticks. At a cliff edge it stays level until it falls. (audit 640)
+- The key list shows in a parked Jeep with a changed horn key, is gone while it drives, and stays away with the setting off. (audit 649)
+- A boost widens the view by at most 11° at FOV Effects 100 % and not at all at 0 %. (audit 650)
+- The driver gets out on the left and the passenger on the right, also at full speed. With a wall on the right, the passenger stands in a free place beside the car. (audit 693)
+- In a scrape of 2 seconds two crash sounds are never less than 10 ticks apart. (audit 839)
 
 ### F4.4: Explorer tours
 
@@ -10385,7 +10337,7 @@ F4.4 adds the Ford Explorer and its driverless tours on a road-marker track.
 
 - **Size:** L
 - **Depends on:** M3, F4.3
-- **Takes from them:** the vehicle base, the assembly and the handling of F4.3.
+- **Takes from them:** the vehicle base, the assembly and the handling of F4.3, the fences and gates of M3.
 - **Specs:** feature spec "Vehicles: Jeep Wrangler, FMTV truck, Ford Explorer tours".
 - **Touches:** `J/entity/vehicle/*` (the Explorer), `J/block/TrackBlock`, `J/block/TourStopBlock`, the stop-name screen.
 
@@ -10400,6 +10352,11 @@ F4.4 adds the Ford Explorer and its driverless tours on a road-marker track.
 
 - Schedules beyond a loop, and track junctions: a tour is one closed loop in Beta. A timed Tour Station (D25).
 - Abstract tour data.
+
+#### Scope: every vehicle at fences and gates (D1150)
+
+- [ ] A live fence also shocks the driver once.
+- [ ] A powered gate of F3.3 opens by itself for a vehicle with a driver and closes behind it (D843). An Airlock Gate follows its mode.
 
 #### Scope: Ford Explorer and tours
 
@@ -10467,6 +10424,8 @@ F4.4 adds the Ford Explorer and its driverless tours on a road-marker track.
 
 #### Acceptance (both loaders)
 
+- A Jeep driven into a live fence stops, and its driver takes one shock.
+- A powered gate opens for a Jeep with a driver and closes behind it. It stays shut for a parked one.
 - An Explorer needs the Tour Computer after its seats. Before that part, it is not a vehicle that a player can drive.
 - The Explorer completes a laid loop with two stops unattended and carries a passenger.
 - A Jeep up to 6 blocks behind a touring Explorer gains speed after 1.5 s.
@@ -10492,7 +10451,6 @@ F4.4 adds the Ford Explorer and its driverless tours on a road-marker track.
 - The Explorer passes a powered gate with no stop. With a cow in the opening, with no power, and when the power fails while the door moves, it stops with its bumper before the door, shows the reason and drives on when the way is free. (audit 709)
 - A driverless Explorer passes an Airlock Gate in each of its three modes. In "one set at a time" both sets are never open together, and the car never moves through a shut door. (audit 710)
 - A player lays a closed loop by hand, with curves, one slope up and one down, and a stop. Each block joins its neighbours, and the tour runs a full round. With one block taken out it does not start. (audit 713)
-
 ### F4.5: Cages and dart gun
 
 F4.5 adds seven transport cages and a dart gun that puts a dinosaur to sleep.
@@ -11800,6 +11758,9 @@ Each vehicle part except the body serves both vehicles.
 | Vehicle wheel (both vehicles) | F4.3 | Iron (slime) | Shapeless: slime block + iron ingot. Out 4, one full set | Approved |
 | Vehicle seats (both vehicles) | F4.3 | Surface | `H.H` / `HHH`. H = leather | Approved |
 | Jeep body | F4.3 | Iron | `IQI` / `ITI` / `I.I`. About 10 iron value, 1 glass pane | Approved |
+| FMTV truck chassis | F4.3 | Iron | Iron, iron block, iron / iron trapdoor, iron block, iron trapdoor. 28 iron | Start value, open: the lead looks at it in game (D1154) |
+| FMTV truck cab | F4.3 | Iron | `III` / `IQI`. 5 iron, 1 glass pane | Start value, open (D1154) |
+| FMTV truck deck | F4.3 | Iron | `III` / `.T.`, T = chest here. 3 iron | Start value, open (D1154) |
 | Explorer body | F4.4 | Iron | `QQQ` / `IBI` / `TIT`. B = block of iron. See note | Approved |
 | Tour Computer (Explorer only) | F4.4 | Gold (1 ingot) | `RXR` / `.O.`. R = redstone, X = redstone comparator, O = gold ingot | Approved |
 | Tour track | F4.4 | Iron | `ISI` / `IRI` / `ISI`. Out 16. A powered-rail style guide strip | Approved |
@@ -13268,6 +13229,56 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1098 | F2.1, F2.4 | Do dinosaurs cast a shadow? | Answered 2026-12-23 (lead): yes, as in vanilla, and it grows with the animal | Answered |
 | D1099 | F2.1 | The other four species float "far too out of the water". How deep do they float? | Answered 2026-12-23 (lead): deeper: about the upper third of the trunk shows, with neck and head out. Waterlines 0.77 (Tyrannosaurus), 0.61 (Velociraptor), 0.68 (Dilophosaurus) and 0.64 (Gallimimus) | Answered |
 
+### D1150 to D1192: the lead's answers for F4.3, of 2026-12-23
+
+They replace D288 where it names air tricks, D325, the seat counts and D843 for the package that builds the vehicle side.
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D1150 | F4.3, F4.4 | Does F4.3 wait for the fences and gates of M3? | Answered 2026-12-23 (lead): no. F4.3 is built now. The gate that opens for a vehicle and the shock of a live fence move to F4.4 | Answered |
+| D1151 | F4.3 | How does a player take a vehicle back? | Answered 2026-12-23 (lead): both: the Wrench takes the parts off, and a few hits break it like a boat | Answered |
+| D1152 | F4.3 | Do riders take fall damage? | Answered 2026-12-23 (lead): half, and only on long falls: nothing up to about 10 blocks | Answered |
+| D1153 | F4.3 | What does a vehicle do in water? | Answered 2026-12-23 (lead): it wades up to 1 block deep, deeper it crawls along the bottom | Answered |
+| D1154 | F4.3 | The grids of the FMTV truck's chassis, cab and deck? | Answered 2026-12-23 (lead): no choice made. Start grids of about 36 iron together stand until the lead has looked at it in game | Open |
+| D1155 | F4.3 | Is a parked vehicle solid? | Answered 2026-12-23 (lead): yes, in the shape of the model; a player walks through its gaps | Answered |
+| D1156 | F4.3 | What does a closed roof stop? | Answered 2026-12-23 (lead): bites and punches of every mob. Arrows, spit and explosions pass | Answered |
+| D1157 | F4.3 | Which new vehicle mechanics come in? | Answered 2026-12-23 (lead): winch, car radio, ground grip, find my car, body leans, look back key, burnout start, soft top by key, passengers fight | Answered |
+| D1158 | F4.3 | Does the body move with the momentum? | Answered 2026-12-23 (lead): yes, on springs, when it starts, stops, turns and lands | Answered |
+| D1159 | F2.7, F2.13, F2.18, F2.19, F2.21, F3.5, F4.3 | Which mechanics link vehicles and dinosaurs? | Answered 2026-12-23 (lead): a hunter chases and rams a car, engine off to hide, a horn that animals hear, thrown meat stops a hunter, feeders filled from the truck. They come with the packages named here; F4.3 makes the connection points | Answered |
+| D1160 | F4.3, F4.4 | How large are the vehicles? | Answered 2026-12-23 (lead): Jeep 140 % of its model file, FMTV truck and Explorer 100 %. Real sizes do not work in Minecraft | Answered |
+| D1161 | F4.3 | Which animals move a parked vehicle? | Answered 2026-12-23 (lead): adult Triceratops, Tyrannosaurus and Brachiosaurus a Jeep, the last two also the truck; animals of about cow size or more shove a Jeep a little | Answered |
+| D1162 | F4.3 | What do leaves and vines do to a fast vehicle? (D485) | Answered 2026-12-23 (lead): it smashes through them and they cost some speed; logs stop it | Answered |
+| D1163 | F4.3 | From which speed does a hit hurt, and how much? | Answered 2026-12-23 (lead): from half of top speed, 2 hearts, up to 10 hearts at top speed | Answered |
+| D1164 | F4.3 | Which sounds do the vehicles use? | Answered 2026-12-23 (lead): 17 picks from Jurassic World Evolution 3 and recordings of real vehicles | Answered |
+| D1165 | F4.3 | How do the vehicles drive? | Answered 2026-12-23 (lead): as real cars: no turning at standstill, no speed lost by steering, faster than a horse, a proper driver view, no air tricks, no seats on the truck deck, body and stripes of the Jeep dyed apart, no vanilla flame | Answered |
+| D1166 | F4.3 | Do the wipers move? | Answered 2026-12-23 (lead): yes, in rain and snow | Answered |
+| D1167 | F4.3 | Do the headlights work? | Answered 2026-12-23 (lead): yes, they light the road at night, with no other mod | Answered |
+| D1168 | F4.3 | Looks and start values? | Answered 2026-12-23 (lead): picked on the driving page: body rests low, wheels where clicked, ghost of the next part, strong body movement, headlight beam, ground-coloured smoke with sparks, fading tyre marks, backfire pops, short wind lines, dust and shake, sparks on a bad landing, 3 Jeep seats, Jeep 28 and truck 20 blocks per second | Answered |
+| D1169 | F4.3 | What can be configured? | Answered 2026-12-23 (lead): the driving and handling per vehicle, and every key; looks and comfort per player | Answered |
+| D1170 | F4.3 | Does the game show the speed? | Answered 2026-12-23 (lead): both, a number in the corner and a needle on the dashboard | Answered |
+| D1171 | F4.3 | What happens when a vehicle lands tilted sideways? | Answered 2026-12-23 (lead): it lands properly, on its wheels, and the driver can stop it | Answered |
+| D1172 | F4.3 | Does braking leave tyre marks? | Answered 2026-12-23 (lead): yes, when a player brakes at high speed | Answered |
+| D1173 | F4.3, F4.4 | What do the tyre marks look like? | Answered 2026-12-23 (lead): they match the treads of the Jeep, the truck and the Explorer, each at the size of its tyres | Answered |
+| D1174 | F4.3 | Does a running car show it? | Answered 2026-12-23 (lead): yes, some motion and exhaust smoke. The first shake was too strong; it is a quarter of that now | Answered |
+| D1175 | F4.3 | How do the truck's wipers move? | Answered 2026-12-23 (lead): fixed after he saw the blade swing without its arm: both move as one | Answered |
+| D1176 | F4.3 | From how many pieces is the truck built? | Answered 2026-12-23 (lead): more than before. The body becomes a chassis, a cab and a cargo deck, so the truck has 10 parts | Answered |
+| D1177 | F4.3 | Are the agent-made vehicle icons and effect sprites final? | Answered 2026-12-23 (lead): no. They are placeholders, and a human artist replaces them: 7 item sprites, the backfire, the wind line and the 2 tyre marks | Answered |
+| D1178 | F4.3 | What happens when a vehicle drives into a Nether portal? | Answered 2026-12-23 (lead): it travels like a boat, with its riders and goods, and comes out in a free place | Answered |
+| D1179 | F4.3 | What does a player see and hear in a slipstream? | Answered 2026-12-23 (lead): each player has his own switches for the wind lines, the wind sound and the wider view; all are on at the start. The speed gain stays a server value | Answered |
+| D1180 | F4.3 | How many players ride in the Jeep? | Answered 2026-12-23 (lead): four, two of them side by side in the back. Replaces the three seats of D1168. The wide rear bench of the film is a model change for the artist or Claude 1; the seats work before it | Answered |
+| D1181 | F4.3 | How do the headlights light the road? | Answered 2026-12-23 (lead): a smooth pool of light with soft edges on the road, and real light on walls and animals, which also works with shader packs. A player can turn the soft light off | Answered |
+| D1182 | F4.3 | Do the rear lights glow? | Answered 2026-12-23 (lead): yes, a subtle red halo at each lamp and a faint red shine on the road behind the car, stronger while braking | Answered |
+| D1183 | F4.3 | Does the number of the Jeep take a dye? | Answered 2026-12-23 (lead): yes, a third colour for the 21 and the JP21 together. A click on the number with a dye colours it. This build cuts the masks from the artist's texture | Answered |
+| D1184 | F4.3 | What does an animal do that survives a hit by a car? | Answered 2026-12-23 (lead): it runs away | Answered |
+| D1185 | F4.3 | Which blocks count as road? | Answered 2026-12-23 (lead): all stone kinds, slabs and stairs, and also terracotta, netherrack, plain copper blocks, quartz and purpur pillars | Answered |
+| D1186 | F4.3 | Where does a new truck chassis stand? | Answered 2026-12-23 (lead): ahead of the player, with its tail away from him | Answered |
+| D1187 | F4.3 | Does a vehicle have a shadow? | Answered 2026-12-23 (lead): yes, the round shadow of the game | Answered |
+| D1188 | F4.3 | At full speed the wheels do not stay fully turned. Is that right? | Answered 2026-12-23 (lead): it stays, because it is how a real car behaves: the grip limits the turn | Answered |
+| D1189 | F4.3 | How does a car behave over the left or right edge of a ramp? | Answered 2026-12-23 (lead): with no jank: no jumps, no flutter, no sticking | Answered |
+| D1190 | F4.3 | Can players dye the seats? | Answered 2026-12-23 (lead): yes, on both vehicles | Answered |
+| D1191 | F4.3 | Do these changes also hold for the truck? | Answered 2026-12-23 (lead): yes, wherever they apply | Answered |
+| D1192 | F4.3 | Where does the truck's exhaust smoke come out? | Answered 2026-12-23 (lead): out of the black opening of its stack | Answered |
+
 ## Change log
 
 An entry before 2026-12-22 that says "old" before a package number means the old number. The table "Old package numbers" gives the new one.
@@ -13458,3 +13469,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-22 (lead: review of the older mod audit):** D1019 to D1056. The lead went through the findings package by package. The rules that fit stand in each package under "Scope: from the audit of 2026-12-22". New packages: F1.14 fixes to the finished lab, F1.15 the lab works while you are away, F3.8 hidden power cables. The body-part package is split into F2.5 to F2.8, so the later M2 packages move up by 3: F2.6 to F2.21 of earlier the same day are now F2.9 to F2.24.
 - **2026-12-23 (lead: natural swimming):** D1072. New package F2.25, the last of M2: swim speed and turning circle per species, a long drift, a light surge per kick, a small roll into turns and a nose that tips at the bank. No diving in Beta. Research: `research_notes/Terrestrial animal swimming/`.
 - **2026-12-23 (lead: answers during the build of F2.1):** D1073 to D1099. Each species floats at a waterline of its own model, dinosaurs cast shadows, an animal backs away until 2 blocks are clear, a changed growth time keeps each animal's progress, and a hunter that is now the weaker one gives up. Young that cannot jump a fence are a step of F2.2.
+- **2026-12-23 (lead: Jeep and truck):** D1150 to D1192. F4.3 no longer waits for M3, and the gate and fence-shock lines move to F4.4. The vehicles drive like real cars, with springs, working headlights and wipers. Air tricks are out. Handling and keys can be configured.

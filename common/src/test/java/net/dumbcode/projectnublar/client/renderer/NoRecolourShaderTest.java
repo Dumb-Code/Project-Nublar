@@ -28,6 +28,9 @@ class NoRecolourShaderTest {
     private static final Pattern MAKES_A_RENDER_TYPE =
             Pattern.compile("\\bRenderType\\s*(\\.\\s*create\\s*\\(|::\\s*create\\b)");
 
+    /** The light of the vehicles on the ground. It is no dinosaur. */
+    private static final String VEHICLE_LIGHT = "LightPicture.java";
+
     @Test
     void theResourcesHaveNoRecolourShader() throws IOException {
         assertEquals(2, accessFiles().size(), "the resources are not found");
@@ -47,20 +50,18 @@ class NoRecolourShaderTest {
     }
 
     /**
-     * A render type of the mod needs a pipeline of its own or a copy of vanilla's, which a shader
-     * pack does not know. So the method is closed again for both loaders.
+     * A render type of the mod needs a pipeline. A shader pack does not know one of the mod's own,
+     * so only the light of the vehicles makes a type, and it takes a pipeline of vanilla.
      */
     @Test
     void theModMakesNoRenderTypeWithCreate() throws IOException {
         assertTrue(MAKES_A_RENDER_TYPE.matcher("RenderType.create(\"name\", setup)").find());
         assertTrue(MAKES_A_RENDER_TYPE.matcher("RenderType\n    .create(name)").find());
-        assertEquals(
-                List.of(),
-                those(sources(), file -> MAKES_A_RENDER_TYPE.matcher(read(file)).find()));
-
-        List<Path> access = accessFiles();
-        assertEquals(2, access.size(), access.toString());
-        assertEquals(List.of(), those(access, file -> read(file).contains("RenderType create")));
+        List<Path> makers =
+                those(sources(), file -> MAKES_A_RENDER_TYPE.matcher(read(file)).find());
+        assertEquals(1, makers.size(), makers.toString());
+        assertEquals(VEHICLE_LIGHT, makers.getFirst().getFileName().toString());
+        assertTrue(read(makers.getFirst()).contains("RenderSetup.builder(RenderPipelines.EYES)"));
     }
 
     @Test

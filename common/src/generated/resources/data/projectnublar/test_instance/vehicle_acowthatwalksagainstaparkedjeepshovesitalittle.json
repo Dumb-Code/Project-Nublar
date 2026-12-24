@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_acowthatwalksagainstaparkedjeepshovesitalittle",
+  "function": "projectnublar:vehicle_acowthatwalksagainstaparkedjeepshovesitalittle",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

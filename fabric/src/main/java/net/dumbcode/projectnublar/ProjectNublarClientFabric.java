@@ -4,6 +4,7 @@ import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
 import java.util.List;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -31,6 +32,9 @@ import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.client.vehicle.VehicleClientInit;
+import net.dumbcode.projectnublar.client.vehicle.VehicleHud;
+import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -62,8 +66,12 @@ import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.item.crafting.Recipe;
@@ -100,7 +108,9 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     public void onInitializeClient() {
         ClientRegistrationHolder.registerEntityRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
+        VehicleClientInit.registerRenderers();
         ParticleProviderRegistry.register(ParticleInit.DUST_PUFF, DustPuffParticle.Provider::new);
+        VehicleClientInit.registerParticles(ProjectNublarClientFabric::registerSpriteParticle);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();
@@ -118,6 +128,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(
                 (client, level) -> SkinReload.levelLeft());
         MachineClientHooks.register();
+        VehicleClientInit.init();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
         // Forge Config API Port hands this screen to Mod Menu when a player has that mod.
@@ -146,12 +157,23 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 client -> MenuScreens.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new));
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 HoverBoxOverlay.LAYER_ID, HoverBoxOverlay::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
+                VehicleHud.LAYER_ID, VehicleHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(HoverBoxOverlay::clientTick);
         // The controls screen lists only registered categories; the record that vanilla registers
         // equals MachineKeys.CATEGORY, which the key holds.
         KeyMapping.Category.register(MachineKeys.CATEGORY.id());
         KeyMappingHelper.registerKeyMapping(MachineKeys.TOGGLE_STATUS_DISPLAY);
         ClientTickEvents.END_CLIENT_TICK.register(client -> MachineKeys.clientTick());
+        KeyMapping.Category.register(VehicleKeys.CATEGORY.id());
+        VehicleKeys.ALL.forEach(KeyMappingHelper::registerKeyMapping);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> VehicleClientInit.clientTick());
+    }
+
+    /** Registers one particle that draws sprites, through Architectury at client startup. */
+    private static <T extends ParticleOptions> void registerSpriteParticle(
+            ParticleType<T> type, Function<SpriteSet, ParticleProvider<T>> provider) {
+        ParticleProviderRegistry.register(type, sprites -> provider.apply(sprites));
     }
 
     /**

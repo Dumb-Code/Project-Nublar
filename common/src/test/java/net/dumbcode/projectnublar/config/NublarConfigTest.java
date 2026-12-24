@@ -908,7 +908,14 @@ class NublarConfigTest {
         assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
                 "status_display.enabled", "status_display.range", "names.full_species_names",
                 "screen.reduced_motion", "screen.contrast", "render.bake_cache_size",
-                "render.bake_edited_ceiling", "detail.added_gap_blocks", "debug.render_counts"),
+                "render.bake_edited_ceiling", "detail.added_gap_blocks", "debug.render_counts",
+                "vehicles.body_movement",
+                "vehicles.driver_hands", "vehicles.driver_view_tilt", "vehicles.view_shake",
+                "vehicles.view_recentre", "vehicles.fov_change", "vehicles.headlight_beam",
+                "vehicles.headlight_soft_light", "vehicles.headlight_real_light",
+                "vehicles.headlight_cars", "vehicles.tail_light_glow", "vehicles.drift_smoke",
+                "vehicles.tyre_marks", "vehicles.slipstream_lines", "vehicles.slipstream_sound",
+                "vehicles.slipstream_view", "vehicles.key_list", "vehicles.speed_display"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);

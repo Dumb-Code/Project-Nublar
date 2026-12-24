@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_acrashattopspeedislouderthanaslowbumpandnoneisaboveone",
+  "function": "projectnublar:vehicle_acrashattopspeedislouderthanaslowbumpandnoneisaboveone",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

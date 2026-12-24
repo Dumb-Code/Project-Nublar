@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_apassengerinajeepwithnodrivermovesbehindthewheel",
+  "function": "projectnublar:vehicle_apassengerinajeepwithnodrivermovesbehindthewheel",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

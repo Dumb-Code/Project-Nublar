@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
@@ -183,6 +184,7 @@ public class ModModelProvider extends ModelProvider {
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
         meatItems(itemModels);
+        vehicleItems(itemModels);
 
         // One item each, whose look comes from the data of the stack.
         fossilItem(itemModels);
@@ -291,6 +293,15 @@ public class ModModelProvider extends ModelProvider {
             Identifier model = flatModel(itemModels, ModelLocationUtils.getModelLocation(item),
                     "item/" + SequencerMachine.NAME);
             itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+        }
+    }
+
+    /** The vehicle parts and the Wrench: flat items with the textures {@code item/<id>}. */
+    private static void vehicleItems(ItemModelGenerators itemModels) {
+        for (Supplier<Item> item : List.of(VehicleInit.WHEEL, VehicleInit.SEATS,
+                VehicleInit.JEEP_BODY, VehicleInit.TRUCK_CHASSIS, VehicleInit.TRUCK_CAB,
+                VehicleInit.TRUCK_DECK, VehicleInit.WRENCH)) {
+            itemModels.generateFlatItem(item.get(), ModelTemplates.FLAT_ITEM);
         }
     }
 

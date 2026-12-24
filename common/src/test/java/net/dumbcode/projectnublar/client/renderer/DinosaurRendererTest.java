@@ -87,7 +87,7 @@ class DinosaurRendererTest {
                     "state.addGeckolibData(DinoGlowLayer.EYESHINE, eyes);",
                     "animal.isResting() && !animal.showsPigmentCondition()",
                     "state.addGeckolibData(DinoEyelidLayer.EYELIDS, lids);",
-                    "new Outline(super::submitRenderTasks);",
+                    "new Outline(this::submitBody);",
                     "this.outline.submitWithBody(renderPassInfo, renderTasks, renderType);",
                     "bones.throats().sway(snapshots, seconds, strength);",
                     "FarPose.decide(drawn, animal.getId(), Math.sqrt(state.distanceToCameraSq),",

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_acowthatsurvivesafasthitpanics",
+  "function": "projectnublar:vehicle_acowthatsurvivesafasthitpanics",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

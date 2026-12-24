@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_arefusalsendstheserversplaceandyawtothedriver",
+  "function": "projectnublar:vehicle_arefusalsendstheserversplaceandyawtothedriver",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

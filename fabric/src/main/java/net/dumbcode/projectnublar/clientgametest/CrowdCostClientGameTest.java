@@ -3,17 +3,15 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.ArrayList;
-import java.util.Random;
-import java.util.concurrent.atomic.AtomicBoolean;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.client.Minecraft;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.WalkTarget;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -23,13 +21,18 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.GraphicsPreset;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -114,7 +117,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     private static final double WALK_SIDE = 25;
     private static final double WALK_NORTH = 8;
     private static final double WALK_SOUTH = 25;
-    private static final double LEAST_STEP_BLOCKS = 0.01;
+    private static final double LEAST_WAY_BLOCKS = 1;
 
     private static final int CLIENT_TIMEOUT_TICKS = 400;
     private static final int CHUNK_TIMEOUT_TICKS = 24_000;
@@ -388,8 +391,15 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             try {
                 this.context.waitTicks(WALK_TICKS);
                 String name = animals + " Gallimimus that walk about";
-                frames.moving(name, WALK_FRAMES, animals / 2, () -> walkers(animals));
+                Map<UUID, Vec3> starts = this.context.computeOnClient(_ -> places());
+                frames.moving(
+                        name,
+                        WALK_FRAMES,
+                        animals / 2,
+                        () -> walkers(starts) + " of " + animals + " walked; " + serverTicks());
                 ClientGameTestScreenshots.capture(this.context, "f24_regular_walk_" + animals);
+                int walked = this.context.computeOnClient(_ -> walkers(starts));
+                require(walked >= animals / 2, "Only " + walked + " of " + animals + " walked");
             } finally {
                 isOver.set(true);
             }
@@ -410,18 +420,42 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             }
         }
 
-        /** How many animals move now, on the client thread. The most is a guard for the test. */
-        private static String walkers(int animals) {
-            int moving = 0;
+        /** Where each dinosaur is now. Client thread only. */
+        private static Map<UUID, Vec3> places() {
+            Map<UUID, Vec3> places = new HashMap<>();
             for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
-                if (entity instanceof Dinosaur
-                        && Math.hypot(entity.getX() - entity.xOld, entity.getZ() - entity.zOld)
-                                > LEAST_STEP_BLOCKS) {
-                    moving++;
+                if (entity instanceof Dinosaur) {
+                    places.put(entity.getUUID(), entity.position());
                 }
             }
-            require(moving >= animals / 2, "Only " + moving + " of " + animals + " animals walk");
-            return moving + " of " + animals + " animals walk";
+            return places;
+        }
+
+        /** How many dinosaurs have left their starts. Client thread only. */
+        private static int walkers(Map<UUID, Vec3> starts) {
+            int walkers = 0;
+            for (Map.Entry<UUID, Vec3> now : places().entrySet()) {
+                Vec3 start = starts.get(now.getKey());
+                if (start != null && start.distanceTo(now.getValue()) > LEAST_WAY_BLOCKS) {
+                    walkers++;
+                }
+            }
+            return walkers;
+        }
+
+        /**
+         * What the last 100 ticks of the server took. Above 50 ms the server falls behind, and the
+         * animals move in jerks however fast the frames are.
+         */
+        private static String serverTicks() {
+            long[] nanos =
+                    Minecraft.getInstance().getSingleplayerServer().getTickTimesNanos().clone();
+            Arrays.sort(nanos);
+            return "a server tick takes %.1f / %.1f / %.1f ms (median / 95 %% / longest)"
+                    .formatted(
+                            nanos[nanos.length / 2] / 1e6,
+                            nanos[nanos.length * 95 / 100] / 1e6,
+                            nanos[nanos.length - 1] / 1e6);
         }
 
         /** Discards the dinosaurs. The mobs of a regular world stay, as they belong to its cost. */
@@ -455,7 +489,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         }
 
         private static void settled(FramePerformance frames, String name, int animals) {
-            frames.settled(name, WARM_UP_FRAMES, TIMED_FRAMES, animals, () -> "");
+            frames.settled(name, WARM_UP_FRAMES, TIMED_FRAMES, animals, Run::serverTicks);
         }
 
         private void add(List<Crowd.Animal> animals) {

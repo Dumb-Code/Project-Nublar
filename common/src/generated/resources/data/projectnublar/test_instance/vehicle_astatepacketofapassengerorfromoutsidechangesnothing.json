@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_astatepacketofapassengerorfromoutsidechangesnothing",
+  "function": "projectnublar:vehicle_astatepacketofapassengerorfromoutsidechangesnothing",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

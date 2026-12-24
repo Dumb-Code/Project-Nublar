@@ -1,0 +1,8 @@
+{
+  "values": [
+    {
+      "id": "projectnublar:vehicle_hit",
+      "required": false
+    }
+  ]
+}

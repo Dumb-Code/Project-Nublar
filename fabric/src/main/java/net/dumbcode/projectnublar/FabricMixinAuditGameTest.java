@@ -21,9 +21,13 @@ import org.spongepowered.asm.mixin.Mixins;
  * after an update of the game fails here, and not when a player first meets the feature.
  *
  * <p>The GameTest run is a server, so the test covers only the {@code mixins} list ({@code
- * EntityTypeTrackingMixin}, {@code ItemEntityMixin}), not the {@code client} list ({@code
- * ClientLanguageMixin}, {@code ClientPacketListenerMixin}, {@code HudMixin}, {@code
- * MinecraftMixin}). A wrong client hook shows at the first start of a client.
+ * EntityTypeTrackingMixin}, {@code ItemEntityMixin}, {@code VehicleDismountMixin}, {@code
+ * VehicleItemPickupMixin}, {@code VehicleMovePacketMixin}, {@code VehicleStabMixin}), not the
+ * {@code client} list ({@code AbstractClientPlayerMixin}, {@code AvatarRendererMixin}, {@code
+ * CameraMixin}, {@code ClientLanguageMixin}, {@code ClientPacketListenerMixin}, {@code HudMixin},
+ * {@code HumanoidModelMixin}, {@code InventoryScreenMixin}, {@code ItemInHandRendererMixin}, {@code
+ * LivingEntityRendererMixin}, {@code MinecraftMixin}, {@code SectionCompileCountMixin}). A wrong
+ * client hook shows at the first start of a client.
  */
 final class FabricMixinAuditGameTest {
     /** The mixin config of this loader, at the root of the mod's own files. */

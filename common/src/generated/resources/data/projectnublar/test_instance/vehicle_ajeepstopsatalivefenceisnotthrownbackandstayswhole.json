@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:slow_vehicle_ajeepstopsatalivefenceisnotthrownbackandstayswhole",
+  "function": "projectnublar:vehicle_ajeepstopsatalivefenceisnotthrownbackandstayswhole",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

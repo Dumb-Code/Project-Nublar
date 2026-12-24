@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.ReloadHooks;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.data.WeightClassReloadListener;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchPickup;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
@@ -34,7 +35,9 @@ import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -46,7 +49,8 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  * fence repair, fossil pouch pickup, pouch use on the Processor, the registration of the machine
  * tester commands ({@link MachineCommand}), the machine turbo reset at each server start, the
  * power network tick of each server level, the growth clock's tick and join sync, the hook of each
- * server data load, and the reset of the weight classes at each server stop.
+ * server data load, the reset of the weight classes at each server stop, and the join, leave and
+ * damage hooks of the vehicles' riders.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -262,6 +266,43 @@ public final class NeoForgeGameEvents {
     public static void tickGrowthClock(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level) {
             GrowthClock.get(level.getServer()).tick(level);
+        }
+    }
+
+    /**
+     * Tells the vehicles that a player joined the game ({@link VehicleHooks#onJoin}).
+     *
+     * @param event the join, with the player in his level
+     */
+    @SubscribeEvent
+    public static void joinVehicles(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            VehicleHooks.onJoin(player);
+        }
+    }
+
+    /**
+     * Tells the vehicles that a player leaves the game ({@link VehicleHooks#onLeave}). NeoForge
+     * posts the event before the player is saved, so the vehicle that he rides stays in the park.
+     *
+     * @param event the leave, with the player still in his level
+     */
+    @SubscribeEvent
+    public static void leaveVehicles(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            VehicleHooks.onLeave(player);
+        }
+    }
+
+    /**
+     * Stops the damage that a closed roof keeps from a rider ({@link VehicleHooks#allowDamage}).
+     *
+     * @param event the damage, before armour and effects lower it
+     */
+    @SubscribeEvent
+    public static void stopDamageAtTheRoof(LivingIncomingDamageEvent event) {
+        if (!VehicleHooks.allowDamage(event.getEntity(), event.getSource())) {
+            event.setCanceled(true);
         }
     }
 

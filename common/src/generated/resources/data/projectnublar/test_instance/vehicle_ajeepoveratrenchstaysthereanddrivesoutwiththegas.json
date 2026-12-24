@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_ajeepoveratrenchstaysthereanddrivesoutwiththegas",
+  "function": "projectnublar:vehicle_ajeepoveratrenchstaysthereanddrivesoutwiththegas",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}
