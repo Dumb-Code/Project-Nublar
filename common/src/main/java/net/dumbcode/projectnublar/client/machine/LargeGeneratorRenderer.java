@@ -27,6 +27,7 @@ import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -34,6 +35,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -68,6 +70,7 @@ public final class LargeGeneratorRenderer
     private static final int LAMP_ORDER = 2;
     private static final int GLOW_ORDER = 3;
     private static final int LAMP_GLOW_ORDER = 4;
+    private static final int CRACK_ORDER = LAMP_GLOW_ORDER + 1;
     private static final int WHITE = 0xFFFFFFFF;
     private static final double CENTRE_X = 0.5;
     private static final double CENTRE_Z = -1.5;
@@ -77,6 +80,7 @@ public final class LargeGeneratorRenderer
     private final RenderType limeLamps = RenderTypes.entityCutout(LIME_LAMPS);
     private final RenderType glow = RenderTypes.entityTranslucentEmissive(GLOW);
     private final RenderType limeGlow = RenderTypes.entityTranslucentEmissive(LIME_GLOW);
+    private final MiningCracks cracks = MiningCracks.forGenerator();
     private final Map<LargeGeneratorBlockEntity, View> views = new WeakHashMap<>();
     private final Set<BakedGeoModel> warnedModels = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -138,6 +142,17 @@ public final class LargeGeneratorRenderer
         state.addGeckolibData(DYE, generator.dye());
         state.addGeckolibData(TEXTURE, LargeGeneratorDisplay.powered(view.reading) ? LIT : DARK);
         Level level = generator.getLevel();
+        if (level instanceof ClientLevel client) {
+            int stage =
+                    cracks.stage(
+                            client.destructionProgress(),
+                            generator.getBlockPos(),
+                            view.facing,
+                            MiningCracks.Model.GECKOLIB);
+            if (stage >= 0) {
+                state.addGeckolibData(MiningCracks.STAGE, ModelBakery.DESTROY_TYPES.get(stage));
+            }
+        }
         if (level instanceof BlockAndTintGetter blocks) {
             double now = ClientClock.now(level, partialTick);
             view.seconds = now / SharedConstants.TICKS_PER_SECOND;
@@ -202,6 +217,11 @@ public final class LargeGeneratorRenderer
                 view.draws,
                 pass.getOrDefaultGeckolibData(DYE, MachineDye.NONE),
                 LIT.equals(pass.getGeckolibData(TEXTURE)));
+        RenderType stage = pass.getGeckolibData(MiningCracks.STAGE);
+        if (stage != null) {
+            view.draws.submit(
+                    pass, tasks.order(CRACK_ORDER), stage, WHITE, pass.getPreRenderMatrixPose());
+        }
     }
 
     void submitLayers(
