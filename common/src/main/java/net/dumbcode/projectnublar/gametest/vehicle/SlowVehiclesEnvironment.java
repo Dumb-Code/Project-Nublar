@@ -22,9 +22,12 @@ public record SlowVehiclesEnvironment()
     /** The top speed of the truck in the batch, in blocks per second. */
     public static final double TRUCK_TOP_SPEED = 10.0;
 
-    /** The codec of the type; it has no value to choose. */
+    /**
+     * The codec of the type; it has no value to choose. Each test has an environment of its own,
+     * and a registry refuses one object under two keys, so each file read makes a new one.
+     */
     static final MapCodec<SlowVehiclesEnvironment> CODEC =
-            MapCodec.unit(new SlowVehiclesEnvironment());
+            MapCodec.unit(SlowVehiclesEnvironment::new);
 
     /**
      * The top speeds of both vehicles.

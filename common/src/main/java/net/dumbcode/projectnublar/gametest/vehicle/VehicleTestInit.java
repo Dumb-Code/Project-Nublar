@@ -1,13 +1,16 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
 import com.mojang.serialization.MapCodec;
+
 import dev.architectury.registry.registries.DeferredRegister;
-import java.util.Locale;
-import java.util.function.Consumer;
+
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+
+import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * Registers the GameTest functions of the vehicles and their environment type with registers of its
@@ -46,6 +49,18 @@ public final class VehicleTestInit {
                 "aTruckAcrossTwoChunksLosesAndGetsBackItsSectionsThroughAnUnloadAndAReload",
                 VehicleBaseGameTests
                         ::aTruckAcrossTwoChunksLosesAndGetsBackItsSectionsThroughAnUnloadAndAReload);
+        test(
+                "theTailGoesTooWhenOnlyTheChunkOfTheVehicleUnloads",
+                VehicleBaseGameTests::theTailGoesTooWhenOnlyTheChunkOfTheVehicleUnloads);
+        test(
+                "aPlayerWhoComesAfterADriveGetsEachSectionAtItsPlaceNow",
+                VehicleBaseGameTests::aPlayerWhoComesAfterADriveGetsEachSectionAtItsPlaceNow);
+        test(
+                "aTeleportTakesTheSectionsAlongInTheSameTick",
+                VehicleBaseGameTests::aTeleportTakesTheSectionsAlongInTheSameTick);
+        test(
+                "theRigFailsWhenTheServerDropsEveryMove",
+                VehicleBaseGameTests::theRigFailsWhenTheServerDropsEveryMove);
         test(
                 "aHalfBuiltTruckKeepsItsSectionsToo",
                 VehicleBaseGameTests::aHalfBuiltTruckKeepsItsSectionsToo);
@@ -92,6 +107,348 @@ public final class VehicleTestInit {
         test(
                 "anActionOfASpectatorOrOfAPlayerOutsideDoesNothing",
                 VehicleBaseGameTests::anActionOfASpectatorOrOfAPlayerOutsideDoesNothing);
+
+        // Building and taking back (Task 5).
+        test(
+                "aJeepIsBuiltFromBodyFourWheelsAndSeats",
+                VehicleBuildGameTests::aJeepIsBuiltFromBodyFourWheelsAndSeats);
+        test(
+                "aTruckIsBuiltFromChassisSixWheelsCabDeckAndSeatsWithWheelsCabAndDeckInAnyOrder",
+                VehicleBuildGameTests
+                        ::aTruckIsBuiltFromChassisSixWheelsCabDeckAndSeatsWithWheelsCabAndDeckInAnyOrder);
+        test(
+                "truckSeatsBeforeTheCabDoNothingAndNameTheCab",
+                VehicleBuildGameTests::truckSeatsBeforeTheCabDoNothingAndNameTheCab);
+        test("aCabOnAJeepDoesNothing", VehicleBuildGameTests::aCabOnAJeepDoesNothing);
+        test(
+                "aFifthWheelOnAJeepDoesNothingAndStaysInTheHand",
+                VehicleBuildGameTests::aFifthWheelOnAJeepDoesNothingAndStaysInTheHand);
+        test("seatsBeforeTheWheelsDoNothing", VehicleBuildGameTests::seatsBeforeTheWheelsDoNothing);
+        test(
+                "aBodyDoesNotPlaceWhereAWallStandsAtTheTruckTail",
+                VehicleBuildGameTests::aBodyDoesNotPlaceWhereAWallStandsAtTheTruckTail);
+        test("aCabDoesNotGoOnUnderALowBeam", VehicleBuildGameTests::aCabDoesNotGoOnUnderALowBeam);
+        test(
+                "aRearWheelClickedThroughASectionGoesOnAtTheRear",
+                VehicleBuildGameTests::aRearWheelClickedThroughASectionGoesOnAtTheRear);
+        test(
+                "aHalfBuiltJeepTakesNoDyeAndNoRider",
+                VehicleBuildGameTests::aHalfBuiltJeepTakesNoDyeAndNoRider);
+        test(
+                "threeWrenchClicksGoThroughTheVariationsAndBack",
+                VehicleBuildGameTests::threeWrenchClicksGoThroughTheVariationsAndBack);
+        test("theVariationStaysAfterAReload", VehicleBuildGameTests::theVariationStaysAfterAReload);
+        test(
+                "aSoftTopDoesNotCloseUnderACeilingOfTwoBlocks",
+                VehicleBuildGameTests::aSoftTopDoesNotCloseUnderACeilingOfTwoBlocks);
+        test(
+                "theWrenchChangesNothingOnATruck",
+                VehicleBuildGameTests::theWrenchChangesNothingOnATruck);
+        test(
+                "wheelsFittedInTheOrderFourOneThreeTwoComeOffInTheOrderTwoThreeOneFourAlsoAfterAReload",
+                VehicleBuildGameTests
+                        ::wheelsFittedInTheOrderFourOneThreeTwoComeOffInTheOrderTwoThreeOneFourAlsoAfterAReload);
+        test(
+                "theCabComesOffOnlyAfterTheSeatsAndTheGoodsDropBeforeTheDeck",
+                VehicleBuildGameTests::theCabComesOffOnlyAfterTheSeatsAndTheGoodsDropBeforeTheDeck);
+        test(
+                "theWrenchTakesTheBodyOffLastWithItsNameAndTheVehicleIsGone",
+                VehicleBuildGameTests::theWrenchTakesTheBodyOffLastWithItsNameAndTheVehicleIsGone);
+        test(
+                "theWrenchTakesNothingOffAVehicleWithARiderAndSaysSo",
+                VehicleBuildGameTests::theWrenchTakesNothingOffAVehicleWithARiderAndSaysSo);
+        test(
+                "theWrenchGivesThePartAlsoWithEntityDropsOff",
+                VehicleBuildGameTests::theWrenchGivesThePartAlsoWithEntityDropsOff);
+        test(
+                "aDiscDropsOnceWithTheFirstPartThatComesOff",
+                VehicleBuildGameTests::aDiscDropsOnceWithTheFirstPartThatComesOff);
+        test(
+                "fiveHitsBreakAParkedJeepIntoItsSixPartsEachOnce",
+                VehicleHitGameTests::fiveHitsBreakAParkedJeepIntoItsSixPartsEachOnce);
+        test(
+                "aFifthHitThreeSecondsLateDoesNotBreakIt",
+                VehicleHitGameTests::aFifthHitThreeSecondsLateDoesNotBreakIt);
+        test(
+                "oneSwingThroughTwoSectionsCountsOnce",
+                VehicleHitGameTests::oneSwingThroughTwoSectionsCountsOnce);
+        test("hitsOfTwoPlayersCountTogether", VehicleHitGameTests::hitsOfTwoPlayersCountTogether);
+        test(
+                "aCreativeHitRemovesALoadedTruckWithNoItemAtAll",
+                VehicleHitGameTests::aCreativeHitRemovesALoadedTruckWithNoItemAtAll);
+        test(
+                "aTruckDropsItsGoodsBeforeItsParts",
+                VehicleHitGameTests::aTruckDropsItsGoodsBeforeItsParts);
+        test(
+                "fiveHitsGiveTheGoodsAlwaysAndThePartsOnlyWithEntityDropsOn",
+                VehicleHitGameTests::fiveHitsGiveTheGoodsAlwaysAndThePartsOnlyWithEntityDropsOn);
+        test(
+                "killDropsTheGoodsAndNoPartWithEntityDropsOnAndOff",
+                VehicleHitGameTests::killDropsTheGoodsAndNoPartWithEntityDropsOnAndOff);
+        test("aVehicleWithARiderDoesNotBreak", VehicleHitGameTests::aVehicleWithARiderDoesNotBreak);
+        test(
+                "aRollingJeepWithNobodyInItIsNotTakenApart",
+                VehicleHitGameTests::aRollingJeepWithNobodyInItIsNotTakenApart);
+        test(
+                "noExplosionArrowOrMobBreaksAVehicle",
+                VehicleHitGameTests::noExplosionArrowOrMobBreaksAVehicle);
+        test(
+                "redDyeColoursTheBodyAndCostsOneDye",
+                VehicleBuildGameTests::redDyeColoursTheBodyAndCostsOneDye);
+        test("theSameDyeAgainCostsNothing", VehicleBuildGameTests::theSameDyeAgainCostsNothing);
+        test(
+                "aBodyDyeAndAStripeDyeHoldTogetherThroughAReload",
+                VehicleBuildGameTests::aBodyDyeAndAStripeDyeHoldTogetherThroughAReload);
+        test(
+                "aDyeColoursTheCamouflageOfATruckAlsoWithSneak",
+                VehicleBuildGameTests::aDyeColoursTheCamouflageOfATruckAlsoWithSneak);
+        test(
+                "aWetSpongeClearsTheColourAndStaysWet",
+                VehicleBuildGameTests::aWetSpongeClearsTheColourAndStaysWet);
+        test(
+                "aPlayerWhoMayNotBuildCannotDyeAVehicle",
+                VehicleBuildGameTests::aPlayerWhoMayNotBuildCannotDyeAVehicle);
+        test(
+                "aPlayerWithAStickInHisHandBoards",
+                VehicleBuildGameTests::aPlayerWithAStickInHisHandBoards);
+
+        // The mover (Task 6).
+        test(
+                "aWallAtTheNoseTheMiddleAndTheTailStopsTheTruckStraightAndAtASlant",
+                VehicleMoverGameTests
+                        ::aWallAtTheNoseTheMiddleAndTheTailStopsTheTruckStraightAndAtASlant);
+        test(
+                "aPostAtOneCornerStopsATruckAtFortyFiveDegrees",
+                VehicleMoverGameTests::aPostAtOneCornerStopsATruckAtFortyFiveDegrees);
+        test(
+                "anEndRodUnderTheMiddleStopsATruckAtFortyFiveDegrees",
+                VehicleMoverGameTests::anEndRodUnderTheMiddleStopsATruckAtFortyFiveDegrees);
+        test(
+                "aLowBeamOverTheMiddleStopsTheCabAndLetsTheDeckPass",
+                VehicleMoverGameTests::aLowBeamOverTheMiddleStopsTheCabAndLetsTheDeckPass);
+        test(
+                "theJeepStopsWithItsTailAtAWallAndNotInIt",
+                VehicleMoverGameTests::theJeepStopsWithItsTailAtAWallAndNotInIt);
+        test(
+                "aLedgeUnderOnlyTheFrontLiftsTheWholeVehicle",
+                VehicleMoverGameTests::aLedgeUnderOnlyTheFrontLiftsTheWholeVehicle);
+        test(
+                "aCeilingOneBlockAboveTheJeepStopsItsStepUp",
+                VehicleMoverGameTests::aCeilingOneBlockAboveTheJeepStopsItsStepUp);
+        test(
+                "aLowCeilingOverOnlyTheRearStopsTheStepUp",
+                VehicleMoverGameTests::aLowCeilingOverOnlyTheRearStopsTheStepUp);
+        test("aTwoBlockWallIsNotClimbed", VehicleMoverGameTests::aTwoBlockWallIsNotClimbed);
+        test("aTurnIntoAWallIsNotTaken", VehicleMoverGameTests::aTurnIntoAWallIsNotTaken);
+        test(
+                "aBodyFitsBesideAWallAndNotInIt",
+                VehicleMoverGameTests::aBodyFitsBesideAWallAndNotInIt);
+        test(
+                "aTruckWithOnlyItsEndsOnBlocksStands",
+                VehicleMoverGameTests::aTruckWithOnlyItsEndsOnBlocksStands);
+        test(
+                "aJeepThatComesDownOnAPillarUnderItsMiddleStandsOnIt",
+                VehicleMoverGameTests::aJeepThatComesDownOnAPillarUnderItsMiddleStandsOnIt);
+
+        // The server's guard (Task 6).
+        test(
+                "anHonestJeepAtTopSpeedIsNeverSetBack",
+                VehicleGuardGameTests::anHonestJeepAtTopSpeedIsNeverSetBack);
+        test(
+                "anHonestBoostedJeepWithFourLatePacketsInOneTickIsNeverSetBack",
+                VehicleGuardGameTests
+                        ::anHonestBoostedJeepWithFourLatePacketsInOneTickIsNeverSetBack);
+        test(
+                "anHonestDriftAndItsReleaseOnTheTruckAreNeverSetBack",
+                VehicleGuardGameTests::anHonestDriftAndItsReleaseOnTheTruckAreNeverSetBack);
+        test(
+                "anHonestJeepUpALedgeDownALedgeAndOffAThreeBlockCliffIsNeverSetBack",
+                VehicleGuardGameTests
+                        ::anHonestJeepUpALedgeDownALedgeAndOffAThreeBlockCliffIsNeverSetBack);
+        test(
+                "withARoadSpeedFactorOfOnePointTwoAnHonestJeepIsNeverSetBack",
+                VehicleGuardGameTests::withARoadSpeedFactorOfOnePointTwoAnHonestJeepIsNeverSetBack);
+        test(
+                "aMoveOfTwelveBlocksAfterStandingStillIsSetBack",
+                VehicleGuardGameTests::aMoveOfTwelveBlocksAfterStandingStillIsSetBack);
+        test(
+                "drivingAboveTheGuardSpeedIsSetBackWithinTwentyTicks",
+                VehicleGuardGameTests::drivingAboveTheGuardSpeedIsSetBackWithinTwentyTicks);
+        test(
+                "aRefusedPacketGivesNoAllowanceBack",
+                VehicleGuardGameTests::aRefusedPacketGivesNoAllowanceBack);
+        test(
+                "aTurnBeyondTheTurnAllowanceIsSetBack",
+                VehicleGuardGameTests::aTurnBeyondTheTurnAllowanceIsSetBack);
+        test(
+                "aPoseWithItsTailATenthOfABlockInAWallIsSetBack",
+                VehicleGuardGameTests::aPoseWithItsTailATenthOfABlockInAWallIsSetBack);
+        test(
+                "aMoveThroughAWallIsSetBackAlthoughBothEndsAreFree",
+                VehicleGuardGameTests::aMoveThroughAWallIsSetBackAlthoughBothEndsAreFree);
+        test(
+                "aPoseInsideAnotherVehicleIsSetBack",
+                VehicleGuardGameTests::aPoseInsideAnotherVehicleIsSetBack);
+        test(
+                "aJeepThatABlockWasPutIntoDrivesOutOfIt",
+                VehicleGuardGameTests::aJeepThatABlockWasPutIntoDrivesOutOfIt);
+        test(
+                "aClimbInTheAirNeverPassesSevenAndAHalfBlocksAboveTheLastStandingPlace",
+                VehicleGuardGameTests
+                        ::aClimbInTheAirNeverPassesSevenAndAHalfBlocksAboveTheLastStandingPlace);
+        test(
+                "hoveringIsSetBackOnceTheCeilingHasFallenBelowIt",
+                VehicleGuardGameTests::hoveringIsSetBackOnceTheCeilingHasFallenBelowIt);
+        test(
+                "aFalseOnGroundInThePacketChangesNothing",
+                VehicleGuardGameTests::aFalseOnGroundInThePacketChangesNothing);
+        test(
+                "aPassengersMovePacketChangesNothing",
+                VehicleGuardGameTests::aPassengersMovePacketChangesNothing);
+        test(
+                "theFirstPacketsAfterASeatChangeChangeNothing",
+                VehicleGuardGameTests::theFirstPacketsAfterASeatChangeChangeNothing);
+        test(
+                "anInfiniteYawNeverReachesTheGuard",
+                VehicleGuardGameTests::anInfiniteYawNeverReachesTheGuard);
+        test("anInfinitePlaceIsRefused", VehicleGuardGameTests::anInfinitePlaceIsRefused);
+        test(
+                "aValidMoveAfterARefusedOneIsCommitted",
+                VehicleGuardGameTests::aValidMoveAfterARefusedOneIsCommitted);
+        test(
+                "aRefusalSendsTheServersPlaceAndYawToTheDriver",
+                VehicleGuardGameTests::aRefusalSendsTheServersPlaceAndYawToTheDriver);
+        test(
+                "twoConnectedJeepsThatDriveAtEachOtherInOneTickEndApart",
+                VehicleGuardGameTests::twoConnectedJeepsThatDriveAtEachOtherInOneTickEndApart);
+
+        // Driving, the seats and the state that others see (Task 18).
+        test(
+                "aJeepWithNoGasDoesNotTurnOnTheSpot",
+                VehicleDriveGameTests::aJeepWithNoGasDoesNotTurnOnTheSpot);
+        test(
+                "aJeepReachesItsTopSpeedAndKeepsItInAFullTurn",
+                VehicleDriveGameTests::aJeepReachesItsTopSpeedAndKeepsItInAFullTurn);
+        test(
+                "brakingStopsTheJeepAndThenItReverses",
+                VehicleDriveGameTests::brakingStopsTheJeepAndThenItReverses);
+        test(
+                "afterAChangedTopSpeedAndAReloadTheJeepReachesTheNewSpeed",
+                VehicleDriveGameTests::afterAChangedTopSpeedAndAReloadTheJeepReachesTheNewSpeed);
+        test(
+                "aJeepClimbsAOneBlockLedgeAndNotATwoBlockWall",
+                VehicleDriveGameTests::aJeepClimbsAOneBlockLedgeAndNotATwoBlockWall);
+        test(
+                "theTruckPassesAFiveBlockOpening",
+                VehicleDriveGameTests::theTruckPassesAFiveBlockOpening);
+        test(
+                "aJeepSlidesAlongAWallAndKeepsSpeed",
+                VehicleDriveGameTests::aJeepSlidesAlongAWallAndKeepsSpeed);
+        test(
+                "aJeepDrivenOffALedgeFallsAndLands",
+                VehicleDriveGameTests::aJeepDrivenOffALedgeFallsAndLands);
+        test(
+                "aParkedJeepFallsWhenItsGroundIsDugAway",
+                VehicleDriveGameTests::aParkedJeepFallsWhenItsGroundIsDugAway);
+        test(
+                "aDriftOfFortyTicksAndAReleaseGiveMoreThanTopSpeedForFortyTicks",
+                VehicleDriveGameTests
+                        ::aDriftOfFortyTicksAndAReleaseGiveMoreThanTopSpeedForFortyTicks);
+        test(
+                "aDriftThatHitsABlockHeadOnEndsWithNoBoost",
+                VehicleDriveGameTests::aDriftThatHitsABlockHeadOnEndsWithNoBoost);
+        test(
+                "aJeepThirtyTicksBehindAnotherIsFasterThanTopSpeedAndTwentyNineTicksIsNot",
+                VehicleDriveGameTests
+                        ::aJeepThirtyTicksBehindAnotherIsFasterThanTopSpeedAndTwentyNineTicksIsNot);
+        test(
+                "fortyOneTicksAfterItPullsOutTheSlipstreamIsGone",
+                VehicleDriveGameTests::fortyOneTicksAfterItPullsOutTheSlipstreamIsGone);
+        test(
+                "aJeepSixBlocksBehindATruckAndATruckBehindAJeepGetTheSlipstream",
+                VehicleDriveGameTests
+                        ::aJeepSixBlocksBehindATruckAndATruckBehindAJeepGetTheSlipstream);
+        test(
+                "aJeepStopsAtALiveFenceIsNotThrownBackAndStaysWhole",
+                VehicleDriveGameTests::aJeepStopsAtALiveFenceIsNotThrownBackAndStaysWhole);
+        test(
+                "aJeepDoesNotClimbTheWiresOfASixWireFence",
+                VehicleDriveGameTests::aJeepDoesNotClimbTheWiresOfASixWireFence);
+        test(
+                "threePlayersSitOnThreeSeatsAndTheFourthStaysOutside",
+                VehicleDriveGameTests::threePlayersSitOnThreeSeatsAndTheFourthStaysOutside);
+        test("theTruckSeatsTwo", VehicleDriveGameTests::theTruckSeatsTwo);
+        test(
+                "twoRidersWhoAskForOneSeatAtOnceGetOneSeat",
+                VehicleDriveGameTests::twoRidersWhoAskForOneSeatAtOnceGetOneSeat);
+        test(
+                "aPassengerInAJeepWithNoDriverMovesBehindTheWheel",
+                VehicleDriveGameTests::aPassengerInAJeepWithNoDriverMovesBehindTheWheel);
+        test(
+                "withAllSeatsTakenNothingChanges",
+                VehicleDriveGameTests::withAllSeatsTakenNothingChanges);
+        test(
+                "theOldDriverStaysUntilTheNewOneIsIn",
+                VehicleDriveGameTests::theOldDriverStaysUntilTheNewOneIsIn);
+        test(
+                "ridersLookStraightBackAlsoInATurnAndSitForward",
+                VehicleDriveGameTests::ridersLookStraightBackAlsoInATurnAndSitForward);
+        test(
+                "aDriverWhoGetsOutDoesNotTripAWireFarBehindHim",
+                VehicleDriveGameTests::aDriverWhoGetsOutDoesNotTripAWireFarBehindHim);
+        test(
+                "anEmptyJeepRollsOnAndStopsAfterTheDriverGetsOut",
+                VehicleDriveGameTests::anEmptyJeepRollsOnAndStopsAfterTheDriverGetsOut);
+        test(
+                "aPassengerWhoMovesBehindTheWheelAtSpeedKeepsTheSpeed",
+                VehicleDriveGameTests::aPassengerWhoMovesBehindTheWheelAtSpeedKeepsTheSpeed);
+        test(
+                "aMockDrivenJeepPublishesGasDriftChargeAndBurnoutBits",
+                VehicleDriveGameTests::aMockDrivenJeepPublishesGasDriftChargeAndBurnoutBits);
+        test(
+                "theDriversStateReachesAnObserverAsBitsAndRoll",
+                VehicleStateGameTests::theDriversStateReachesAnObserverAsBitsAndRoll);
+        test(
+                "aStatePacketOfAPassengerOrFromOutsideChangesNothing",
+                VehicleStateGameTests::aStatePacketOfAPassengerOrFromOutsideChangesNothing);
+        test("aRollOfNinetyDegreesIsClamped", VehicleStateGameTests::aRollOfNinetyDegreesIsClamped);
+        test(
+                "nineStatePacketsInOneTickEndWithTheLastOne",
+                VehicleStateGameTests::nineStatePacketsInOneTickEndWithTheLastOne);
+        test(
+                "aBadLandingInTheStateReachesAnObserverAsItsEvent",
+                VehicleStateGameTests::aBadLandingInTheStateReachesAnObserverAsItsEvent);
+        test(
+                "gettingInAndOutMovesTheDoorOfTheSeatsSide",
+                VehicleStateGameTests::gettingInAndOutMovesTheDoorOfTheSeatsSide);
+        test(
+                "theStateDoesNotChangeTheLightsBit",
+                VehicleStateGameTests::theStateDoesNotChangeTheLightsBit);
+        test(
+                "aConnectedDriverWhoGetsOutAtSpeedLeavesAJeepThatRollsOnTheSameWay",
+                VehicleStateGameTests
+                        ::aConnectedDriverWhoGetsOutAtSpeedLeavesAJeepThatRollsOnTheSameWay);
+        test(
+                "aParkedJeepSendsNoNublarPayloadAndNoChangedPlaceInAHundredTicks",
+                VehicleStateGameTests
+                        ::aParkedJeepSendsNoNublarPayloadAndNoChangedPlaceInAHundredTicks);
+
+        // How far down the sections reach (Task 18).
+        test(
+                "aLookAtARearWheelPlaceOfATruckPutsTheWheelThere",
+                VehicleSectionGameTests::aLookAtARearWheelPlaceOfATruckPutsTheWheelThere);
+        test(
+                "aLookAtAMiddleWheelPlaceOfATruckPutsTheWheelThere",
+                VehicleSectionGameTests::aLookAtAMiddleWheelPlaceOfATruckPutsTheWheelThere);
+        test(
+                "aLookAtAWheelPlaceOfAJeepPutsTheWheelThere",
+                VehicleSectionGameTests::aLookAtAWheelPlaceOfAJeepPutsTheWheelThere);
+        test(
+                "theSectionsReachTheGroundWhileAWheelIsMissing",
+                VehicleSectionGameTests::theSectionsReachTheGroundWhileAWheelIsMissing);
+        test(
+                "aChickenHasRoomUnderAFinishedTruckAndNotWithAWheelMissing",
+                VehicleSectionGameTests::aChickenHasRoomUnderAFinishedTruckAndNotWithAWheelMissing);
     }
 
     private VehicleTestInit() {

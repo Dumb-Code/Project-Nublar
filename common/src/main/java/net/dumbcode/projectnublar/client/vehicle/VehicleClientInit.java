@@ -1,10 +1,10 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
-import java.util.function.Function;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleClientHooks;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,6 +14,8 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
+
+import java.util.function.Function;
 
 /**
  * The client set-up of the vehicles. Each loader's client entry point calls {@link #init}, {@link
@@ -43,13 +45,18 @@ public final class VehicleClientInit {
         VehicleClientHooks.tick = VehicleClientInit::vehicleTick;
         VehicleClientHooks.entityEvent = VehicleClientInit::entityEvent;
         VehicleClientHooks.localRides = VehicleClientInit::localRides;
+        VehicleClientHooks.localHeld = VehicleKeys::held;
         VehicleCorrectionPayload.setHandler(VehicleClientInit::corrected);
     }
 
-    /** Registers the renderers. No vehicle has a look yet, and a section never has one. */
+    /** Registers the renderers. A section is never drawn: its vehicle is. */
     public static void registerRenderers() {
-        EntityRenderers.register(VehicleInit.JEEP.get(), NoopRenderer::new);
-        EntityRenderers.register(VehicleInit.TRUCK.get(), NoopRenderer::new);
+        EntityRenderers.register(
+                VehicleInit.JEEP.get(), context -> new VehicleRenderer(context, VehicleKind.JEEP));
+        // The type is named, because the truck's own class would not fit the shared renderer.
+        EntityRenderers.<VehicleEntity>register(
+                VehicleInit.TRUCK.get(),
+                context -> new VehicleRenderer(context, VehicleKind.TRUCK));
         EntityRenderers.register(VehicleInit.SECTION.get(), NoopRenderer::new);
     }
 
@@ -64,6 +71,7 @@ public final class VehicleClientInit {
     public static void clientTick() {
         VehicleKeys.clientTick();
         DeckRide.tick();
+        GhostPart.tick();
         HeadlightField.tick();
     }
 

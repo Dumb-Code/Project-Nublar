@@ -11,7 +11,8 @@ import org.jetbrains.annotations.Nullable;
  * exported models; how the vehicle drives is {@code VehicleHandling}, which a server can change.
  *
  * <p>A place on a vehicle is given in the vehicle's own frame: forward, left and up from the
- * entity's place on the ground. {@link #offsetX} and {@link #offsetZ} turn it into the world.
+ * entity's place on the ground. {@link #offsetX} and {@link #offsetZ} turn it into the world,
+ * {@link #forwardOf} and {@link #leftOf} turn a place in the world back.
  *
  * <p>Immutable, but for the arrays of {@link #wheelForward} and {@link #wheelLeft}, which nobody
  * may write.
@@ -86,7 +87,8 @@ public final class VehicleSpec {
      * @param forward the middle, in blocks ahead of the entity's place
      * @param left the middle, in blocks to the left of it
      * @param size the width and the length of the box
-     * @param bottom the bottom of the box, in blocks above the entity's place
+     * @param bottom the bottom of the box once every wheel is on, in blocks above the entity's
+     *     place
      * @param openTop the top while the roof is open
      * @param closedTop the top while the roof is closed ({@link VehicleSpec#closedRoof})
      */
@@ -104,6 +106,17 @@ public final class VehicleSpec {
          */
         public double top(boolean closedRoof) {
             return closedRoof ? closedTop : openTop;
+        }
+
+        /**
+         * Returns the bottom of the box, in blocks above the entity's place. While a wheel is
+         * missing, the box reaches down to the ground: a player who looks at the place of that
+         * wheel must meet the vehicle, and not the ground behind it.
+         *
+         * @param allWheelsOn whether no wheel is missing ({@link VehicleSpec#hasAllWheels})
+         */
+        public double bottom(boolean allWheelsOn) {
+            return allWheelsOn ? bottom : 0.0;
         }
     }
 
@@ -232,6 +245,31 @@ public final class VehicleSpec {
     public static double offsetZ(double forward, double left, float yawDegrees) {
         double yaw = Math.toRadians(yawDegrees);
         return left * Math.sin(yaw) + forward * Math.cos(yaw);
+    }
+
+    /**
+     * Returns how far ahead of a vehicle a place lies. With {@link #leftOf} it undoes {@link
+     * #offsetX} and {@link #offsetZ}.
+     *
+     * @param x blocks to the east of the vehicle's place
+     * @param z blocks to the south of it
+     * @param yawDegrees the yaw of the vehicle
+     */
+    public static double forwardOf(double x, double z, double yawDegrees) {
+        double yaw = Math.toRadians(yawDegrees);
+        return z * Math.cos(yaw) - x * Math.sin(yaw);
+    }
+
+    /**
+     * Returns how far to the left of a vehicle a place lies.
+     *
+     * @param x blocks to the east of the vehicle's place
+     * @param z blocks to the south of it
+     * @param yawDegrees the yaw of the vehicle
+     */
+    public static double leftOf(double x, double z, double yawDegrees) {
+        double yaw = Math.toRadians(yawDegrees);
+        return x * Math.cos(yaw) + z * Math.sin(yaw);
     }
 
     /** Returns the size of the vehicle in the game as a share of its model file. */
@@ -413,6 +451,16 @@ public final class VehicleSpec {
      */
     public int wheelBit(int wheel) {
         return BODY + 1 + Objects.checkIndex(wheel, wheelCount());
+    }
+
+    /**
+     * Returns whether every wheel is on.
+     *
+     * @param parts the parts that are on, one bit per part
+     */
+    public boolean hasAllWheels(int parts) {
+        int wheels = ((1 << wheelCount()) - 1) << wheelBit(0);
+        return (parts & wheels) == wheels;
     }
 
     /** Returns the part bit of the truck's cab, or {@link #NO_PART}. */

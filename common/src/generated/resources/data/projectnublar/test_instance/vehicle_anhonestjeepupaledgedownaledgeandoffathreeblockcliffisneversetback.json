@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_anhonestjeepupaledgedownaledgeandoffathreeblockcliffisneversetback",
+  "function": "projectnublar:vehicle_anhonestjeepupaledgedownaledgeandoffathreeblockcliffisneversetback",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

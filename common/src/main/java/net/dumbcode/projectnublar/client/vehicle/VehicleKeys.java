@@ -1,9 +1,20 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import java.util.List;
+
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * The eleven vehicle keys, under their own heading "Project Nublar: Vehicles" of the controls
@@ -54,21 +65,71 @@ public final class VehicleKeys {
     public static final List<KeyMapping> ALL =
             List.of(GAS, BRAKE, LEFT, RIGHT, HANDBRAKE, HORN, SEAT, LOOK_BACK, LIGHTS, WINCH, ROOF);
 
+    /** The keys that ask the server for one action per press. */
+    private static final Map<KeyMapping, Byte> ACTIONS =
+            Map.of(
+                    SEAT, VehicleActionPayload.SEAT,
+                    LIGHTS, VehicleActionPayload.LIGHTS,
+                    ROOF, VehicleActionPayload.ROOF,
+                    WINCH, VehicleActionPayload.WINCH,
+                    HORN, VehicleActionPayload.HORN);
+
+    /** Whether each key of {@link #ALL} was down at the end of the last tick. */
+    private static final boolean[] wasDown = new boolean[ALL.size()];
+
     private VehicleKeys() {
         throw new AssertionError("No instances");
     }
 
     /**
-     * Forgets the presses since the last tick, so a press on foot does nothing later in a car. Call
-     * it at the end of each client tick.
+     * Returns the driving keys that the local player holds now, as the bits of {@link CarInput}: 0
+     * while he rides no vehicle, and while a screen such as the chat is open. The vehicle asks in
+     * its own tick, so a key acts in the tick in which it goes down.
+     */
+    static int held() {
+        if (ridden() == null || Minecraft.getInstance().gui.screen() != null) {
+            return 0;
+        }
+        return bit(GAS, CarInput.GAS)
+                | bit(BRAKE, CarInput.BRAKE)
+                | bit(LEFT, CarInput.LEFT)
+                | bit(RIGHT, CarInput.RIGHT)
+                | bit(HANDBRAKE, CarInput.HANDBRAKE);
+    }
+
+    private static int bit(KeyMapping key, int bit) {
+        return key.isDown() ? bit : 0;
+    }
+
+    /**
+     * Sends the presses since the last tick to the server, which decides whether this rider may do
+     * that. A press on foot is forgotten, so it does nothing later in a car. Call it at the end of
+     * each client tick.
      */
     public static void clientTick() {
+        VehicleEntity vehicle = ridden();
         for (int i = 0; i < ALL.size(); i++) {
             KeyMapping key = ALL.get(i);
+            boolean clicked = false;
             while (key.consumeClick()) {
                 // Each call takes one press off the count.
+                clicked = true;
+            }
+            // The game counts a key that is held down again and again; one press is one action.
+            boolean pressed = clicked && !wasDown[i];
+            wasDown[i] = key.isDown();
+            if (pressed && vehicle != null && ACTIONS.containsKey(key)) {
+                Services.NETWORK.sendToServer(
+                        new VehicleActionPayload(vehicle.getId(), ACTIONS.get(key)));
             }
         }
+    }
+
+    private static @Nullable VehicleEntity ridden() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.getVehicle() instanceof VehicleEntity vehicle
+                ? vehicle
+                : null;
     }
 
     private static KeyMapping key(String name, int defaultKey) {

@@ -5,14 +5,9 @@ import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import com.mojang.serialization.Codec;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+
 import net.dumbcode.projectnublar.entity.api.ParkVehicle;
+import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
@@ -26,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
@@ -39,9 +35,18 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * A park vehicle: the Jeep, and the base of the truck. It is one entity from the placed body on;
@@ -88,11 +93,10 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     static final int FIRST_VARIATION = 1;
 
     /** The value of a seat with nobody on it; no entity has this id. */
-    private static final int NO_RIDER = 0;
+    static final int NO_RIDER = 0;
 
     private static final int DYE_BITS = 5;
     private static final int DYE_MASK = (1 << DYE_BITS) - 1;
-    private static final int SECTION_CHECK_TICKS = 20;
 
     /** As vanilla: a client draws a new place over three ticks. */
     private static final int INTERPOLATION_STEPS = 3;
@@ -173,16 +177,17 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     private final InterpolationHandler interpolation =
             new InterpolationHandler(this, INTERPOLATION_STEPS);
 
-    /** The sections by their index; null while one is missing. */
-    private final VehicleSectionEntity[] sections;
+    private final VehicleSections sections;
 
     /** The part bits in the order in which the parts went on, the body first. */
     private final List<Byte> partOrder = new ArrayList<>();
 
     private MachineDye dye = MachineDye.NONE;
     private int decodedDye;
-    private int ticksToSectionCheck;
     private boolean carFacesYaw;
+
+    /** True while a new rider gets in before the old one on his seat gets out. */
+    private boolean seatChangesHands;
 
     /** The place up to which plates and wires have felt this vehicle; null = start anew. */
     private @Nullable Vec3 pressedUpTo;
@@ -196,7 +201,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     public VehicleEntity(EntityType<? extends VehicleEntity> type, Level level) {
         super(type, level);
         kind = VehicleKind.of(type);
-        sections = new VehicleSectionEntity[kind.spec().sections().size()];
+        sections = new VehicleSections(this);
         partOrder.add((byte) VehicleSpec.BODY);
         blocksBuilding = true;
     }
@@ -269,6 +274,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     /**
      * Returns the bit of the part that went on last; {@link VehicleSpec#BODY} with only the body.
+     * Ask on the server only: a client knows which parts are on, but not their order.
      */
     public int lastPart() {
         return partOrder.getLast();
@@ -519,8 +525,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     /**
      * Puts a rider on a seat, or empties it. An entity that does not ride yet gets in, if the
-     * vehicle takes it; a rider only changes his seat. Whoever sat there gets out. On the client it
-     * does nothing: the seats come from the server.
+     * vehicle takes it; a rider only changes his seat. Whoever sat there gets out, but only once
+     * the new rider is in. On the client it does nothing: the seats come from the server.
      *
      * @param seat the seat, from 0; the driver has seat 0
      * @param rider the new rider, or null to empty the seat
@@ -536,24 +542,38 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         if (before != null && before == rider) {
             return;
         }
-        if (before != null) {
-            before.stopRiding();
-        }
         if (rider == null) {
+            if (before != null) {
+                before.stopRiding();
+            }
             writeSeat(seat, NO_RIDER);
             return;
         }
 
         int oldSeat = seatOf(rider);
+        int idBefore = riderId(seat);
         writeSeat(seat, rider.getId());
+        if (rider.getVehicle() != this && !getsIn(rider, before != null)) {
+            writeSeat(seat, idBefore);
+            return;
+        }
         if (oldSeat != SavedSeats.NONE && oldSeat != seat) {
             writeSeat(oldSeat, NO_RIDER);
         }
-        if (rider.getVehicle() != this && !rider.startRiding(this)) {
-            writeSeat(seat, NO_RIDER);
-            return;
+        if (before != null) {
+            savedSeats.forget(before.getUUID());
+            before.stopRiding();
         }
         savedSeats.put(rider.getUUID(), seat);
+    }
+
+    private boolean getsIn(Entity rider, boolean forAnother) {
+        seatChangesHands = forAnother;
+        try {
+            return rider.startRiding(this);
+        } finally {
+            seatChangesHands = false;
+        }
     }
 
     /** Writes who sits on a seat. When the driver leaves the wheel, the server runs the car on. */
@@ -606,13 +626,17 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         if (seat != SavedSeats.NONE) {
             savedSeats.forget(passenger.getUUID());
             writeSeat(seat, NO_RIDER);
+            if (!isRemoved()) {
+                VehicleSeats.slamDoor(this, seat);
+            }
         }
     }
 
     /** Takes players only, never an animal, and only into a finished vehicle with a free seat. */
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return passenger instanceof Player && isComplete() && getPassengers().size() < seatCount();
+        int places = seatChangesHands ? seatCount() + 1 : seatCount();
+        return passenger instanceof Player && isComplete() && getPassengers().size() < places;
     }
 
     /** The rider behind the wheel, so his client runs the vehicle. */
@@ -634,6 +658,23 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         return VehicleRiders.exitPlace(this, passenger);
     }
 
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(
+            Entity passenger, EntityDimensions dimensions, float scale) {
+        return VehicleSeats.seatPoint(this, passenger);
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, MoveFunction moveFunction) {
+        super.positionRider(passenger, moveFunction);
+        VehicleSeats.turnAlong(this, passenger);
+    }
+
+    @Override
+    public void onPassengerTurned(Entity passenger) {
+        VehicleSeats.sitStraight(this, passenger);
+    }
+
     // ---- Sections ----
 
     /**
@@ -642,8 +683,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
      * @param index the index of the section in {@link VehicleSpec#sections}
      */
     public @Nullable VehicleSectionEntity section(int index) {
-        VehicleSectionEntity section = sections[index];
-        return section == null || section.isRemoved() ? null : section;
+        return sections.get(index);
     }
 
     /**
@@ -651,42 +691,12 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
      * after a load. Server side; the tick calls it once per second.
      */
     public void ensureSections() {
-        if (!(level() instanceof ServerLevel level) || isRemoved()) {
-            return;
-        }
-        for (int index = 0; index < sections.length; index++) {
-            if (section(index) != null) {
-                continue;
-            }
-            VehicleSectionEntity section =
-                    new VehicleSectionEntity(VehicleInit.SECTION.get(), level);
-            section.join(this, index);
-            sections[index] = section;
-            placeSections();
-            if (!level.addFreshEntity(section)) {
-                sections[index] = null;
-            }
-        }
+        sections.ensure();
     }
 
-    /**
-     * Takes a section that names this vehicle as its own. On the client the last one that comes
-     * holds the place. The server makes its sections itself and refuses a second one.
-     *
-     * @param section the section
-     * @return whether the section belongs to this vehicle now
-     */
+    /** Takes a section that names this vehicle as its own, and returns whether it is that now. */
     boolean adopt(VehicleSectionEntity section) {
-        int index = section.index();
-        if (index < 0 || index >= sections.length) {
-            return false;
-        }
-        if (!level().isClientSide()) {
-            return sections[index] == section;
-        }
-        sections[index] = section;
-        placeSections();
-        return true;
+        return sections.adopt(section);
     }
 
     /**
@@ -694,23 +704,18 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
      * and at once after a move between two ticks. A section that is there already does not move.
      */
     public void placeSections() {
-        List<VehicleSpec.Section> shapes = spec().sections();
-        boolean closedRoof = coversRiders();
-        double yaw = Math.toRadians(getYRot());
-        double sin = Math.sin(yaw);
-        double cos = Math.cos(yaw);
-        for (int index = 0; index < sections.length; index++) {
-            VehicleSectionEntity section = section(index);
-            if (section == null) {
-                continue;
-            }
-            VehicleSpec.Section shape = shapes.get(index);
-            section.place(
-                    getX() + shape.left() * cos - shape.forward() * sin,
-                    getY() + shape.bottom(),
-                    getZ() + shape.left() * sin + shape.forward() * cos,
-                    (float) shape.size(),
-                    (float) (shape.top(closedRoof) - shape.bottom()));
+        sections.place();
+    }
+
+    /**
+     * Gives the sections their new size at once when a part goes on or comes off, on both sides:
+     * they reach down to the ground while a wheel is missing, and the cab makes a truck higher.
+     */
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+        super.onSyncedDataUpdated(accessor);
+        if (PARTS.equals(accessor)) {
+            placeSections();
         }
     }
 
@@ -718,15 +723,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     @Override
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
-        if (level().isClientSide()) {
-            return;
-        }
-        for (int index = 0; index < sections.length; index++) {
-            VehicleSectionEntity section = section(index);
-            sections[index] = null;
-            if (section != null) {
-                section.discard();
-            }
+        if (!level().isClientSide()) {
+            sections.discard();
         }
     }
 
@@ -762,11 +760,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     }
 
     private void tickServerRules() {
-        ticksToSectionCheck--;
-        if (ticksToSectionCheck <= 0) {
-            ticksToSectionCheck = SECTION_CHECK_TICKS;
-            ensureSections();
-        }
+        sections.tick();
         VehicleMoveCheck.serverTick(this);
         VehicleRiders.tick(this);
         VehicleLights.tick(this);
@@ -778,7 +772,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
             VehicleDrive.tick(this);
             applyEffectsFromBlocks();
         } else {
-            interpolation.interpolate();
+            VehicleDrive.follow(this);
             if (!client) {
                 pressBlocksOnTheWay();
             }
@@ -796,6 +790,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     private void pressBlocksOnTheWay() {
         Vec3 now = position();
         applyEffectsFromBlocks(pressedUpTo == null ? now : pressedUpTo, now);
+        // What a piston has written there would press the old plates again when the driver leaves.
+        clearMovementThisTick();
     }
 
     private void tickWorldAround() {
@@ -812,10 +808,14 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         }
     }
 
-    /** Forgets the way since the last tick, and points the car along its new yaw. */
+    /**
+     * Forgets the way since the last tick, points the car along its new yaw and takes the sections
+     * along at once: where no chunk ticks, no later tick would do it.
+     */
     private void relocated() {
         pressedUpTo = null;
         car.faceYaw(getYRot());
+        placeSections();
     }
 
     @Override
@@ -848,15 +848,13 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
      */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
-        double yaw = Math.toRadians(getYRot());
-        double sin = Math.sin(yaw);
-        double cos = Math.cos(yaw);
+        float yaw = getYRot();
         return VehicleInteract.interact(
                 this,
                 player,
                 hand,
-                location.z * cos - location.x * sin,
-                location.x * cos + location.z * sin);
+                VehicleSpec.forwardOf(location.x, location.z, yaw),
+                VehicleSpec.leftOf(location.x, location.z, yaw));
     }
 
     /** No fire, mob, arrow or explosion harms a vehicle; only {@link VehicleBuild} decides. */
@@ -935,6 +933,19 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     @Override
     public InterpolationHandler getInterpolation() {
         return interpolation;
+    }
+
+    /**
+     * Draws a vehicle as far away as its length asks for, and twice as far with a rider in it.
+     * Vanilla would take the small box at the seats, and a truck would vanish at 100 blocks.
+     */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        double limit = CullingMemory.drawDistance(spec().length(), getViewScale());
+        if (isVehicle()) {
+            limit *= 2.0;
+        }
+        return distance < limit * limit;
     }
 
     // ---- GeckoLib ----

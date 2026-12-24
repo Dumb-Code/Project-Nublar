@@ -18,6 +18,9 @@ class VehicleSpecTest {
 
     private static final double EXACT = 1.0E-9;
 
+    /** A yaw is a float, so a turned place is this exact, in blocks. */
+    private static final double TURNED = 1.0E-6;
+
     @Test
     void theJeepHasSixPartsAndTheTruckTen() {
         VehicleSpec jeep = VehicleSpec.JEEP;
@@ -59,6 +62,23 @@ class VehicleSpecTest {
         assertEquals(1.9, truck.topAt(0.0, false), EXACT);
         assertEquals(3.81, truck.topAt(0.0, true), EXACT);
         assertEquals(1.94, truck.topAt(-9.0, true), EXACT);
+    }
+
+    /** Bits 1 to 4 are the wheels of a Jeep, bits 1 to 6 those of a truck. */
+    @Test
+    void everySectionReachesTheGroundUntilTheLastWheelIsOn() {
+        assertFalse(VehicleSpec.JEEP.hasAllWheels(0b00_0001));
+        assertFalse(VehicleSpec.JEEP.hasAllWheels(0b11_1011), "one wheel in the middle is missing");
+        assertTrue(VehicleSpec.JEEP.hasAllWheels(0b01_1111), "the seats do not count");
+        assertFalse(VehicleSpec.TRUCK.hasAllWheels(0b11_1011_1111), "the last wheel is missing");
+        assertTrue(VehicleSpec.TRUCK.hasAllWheels(0b00_0111_1111), "cab and deck do not count");
+        for (VehicleSpec spec : List.of(VehicleSpec.JEEP, VehicleSpec.TRUCK)) {
+            for (VehicleSpec.Section section : spec.sections()) {
+                assertEquals(0.0, section.bottom(false), EXACT);
+                assertTrue(section.bottom(true) >= 0.4, "nothing passes under " + section);
+            }
+        }
+        assertEquals(0.9, VehicleSpec.TRUCK.sections().getLast().bottom(true), EXACT);
     }
 
     @Test
@@ -140,6 +160,22 @@ class VehicleSpecTest {
         assertEquals(2.0, VehicleSpec.offsetZ(2.0, 0.5, 0.0F), EXACT);
         assertEquals(-2.0, VehicleSpec.offsetX(2.0, 0.5, 90.0F), EXACT);
         assertEquals(0.5, VehicleSpec.offsetZ(2.0, 0.5, 90.0F), EXACT);
+    }
+
+    /** A place 2 blocks ahead and half a block to the left, seen from the world and back. */
+    @Test
+    void aPlaceInTheWorldTurnsBackIntoTheVehiclesFrame() {
+        assertBothWays(0.0F, 0.5, 2.0);
+        assertBothWays(90.0F, -2.0, 0.5);
+        // The sine of this yaw is -0.6 and its cosine is -0.8.
+        assertBothWays(-143.1301F, 0.8, -1.9);
+    }
+
+    private static void assertBothWays(float yaw, double x, double z) {
+        assertEquals(2.0, VehicleSpec.forwardOf(x, z, yaw), TURNED, "forward at yaw " + yaw);
+        assertEquals(0.5, VehicleSpec.leftOf(x, z, yaw), TURNED, "left at yaw " + yaw);
+        assertEquals(x, VehicleSpec.offsetX(2.0, 0.5, yaw), TURNED, "x at yaw " + yaw);
+        assertEquals(z, VehicleSpec.offsetZ(2.0, 0.5, yaw), TURNED, "z at yaw " + yaw);
     }
 
     /** {@code ClientPacketListener.handleEntityEvent} keeps 21, 35 and 63 for vanilla entities. */
