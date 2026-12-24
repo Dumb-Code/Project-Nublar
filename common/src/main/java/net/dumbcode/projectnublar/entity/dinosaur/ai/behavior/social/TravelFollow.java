@@ -794,8 +794,9 @@ final class TravelFollow implements FollowFormation.Follower {
 
     /**
      * Asks for a path to the member's own lane at a place of the trail; a pending ask keeps its
-     * goal, and with it its turn in the line. A new ask gets the limits of the herd's journey: on a
-     * roaming journey no fallback path has a jump that a leg of the leader may not have.
+     * goal, and with it its turn in the line. Each ask gets the limits of the herd's journey as
+     * they are now: on a roaming journey no fallback path has a jump that a leg of the leader may
+     * not have.
      *
      * @param goalArc the place of a new goal; NaN when there is none, and then it steers on
      */
@@ -818,8 +819,8 @@ final class TravelFollow implements FollowFormation.Follower {
                 return;
             }
             goal = this.goalInLane(level, animal, group, goalArc);
-            this.setLimits(animal, group, goal);
         }
+        this.setLimits(animal, group, goal);
         this.headway.ask(animal, control, goal, TravelOrder.CATCH_UP_SPEED, now);
     }
 
@@ -847,7 +848,12 @@ final class TravelFollow implements FollowFormation.Follower {
         }
         if (group.journeyKind() == JourneyPolicy.Kind.ROAM) {
             boolean maySwim = HerdLeading.maySwim(group.trail(), this.lastArc);
-            search.setJourneyLimits(goal, LeaderJourney.roamJumpLimit(group), maySwim);
+            // One that is outside the pen of its herd may jump back in, and none jumps out to its
+            // leader.
+            double jumpRise =
+                    RoomRecords.memberJumpLimit(
+                            animal, goal, LeaderJourney.roamJumpLimit(group, goal));
+            search.setJourneyLimits(goal, jumpRise, maySwim);
             this.hasLimits = true;
         } else {
             this.clearLimits(animal);

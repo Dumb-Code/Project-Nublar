@@ -187,6 +187,11 @@ final class TravelOrder {
         return this.orderView;
     }
 
+    /** Compares the order with the members again at the next layout: one is present now, or is not any more. */
+    void compareAgain() {
+        this.isCompared = false;
+    }
+
     /** Whether the members changed since the order was last compared with them. */
     boolean isBehindRoster() {
         return !this.isCompared || this.comparedVersion != this.roster.version();
@@ -543,6 +548,12 @@ final class TravelOrder {
         return place < 0 ? Double.NaN : this.rows.pitches[place];
     }
 
+    /** See {@link DinoGroup#opennessOf}. */
+    double opennessOf(UUID member) {
+        int place = placeInLayout(member);
+        return place < 0 ? Double.NaN : this.rows.formOf(place);
+    }
+
     /** The tight pitch between two members of the latest layout, the leader also; NaN when one is in no slot. */
     double tightPitchOf(UUID ahead, UUID follower) {
         int place = placeInLayout(follower);
@@ -849,6 +860,8 @@ final class TravelOrder {
         private double[] arcs = new double[0];
         private double[] offsets = new double[0];
         private double[] pitches = new double[0];
+        /** Per place: how open its row is, 0 for a tight one. */
+        private double[] forms = new double[0];
         /** The row laid last: its first place ({@link #LEADER} for the leader), the place behind it, and its arc. */
         private int rowFirst;
         private int rowEnd;
@@ -864,6 +877,7 @@ final class TravelOrder {
                 this.arcs = new double[followers];
                 this.offsets = new double[followers];
                 this.pitches = new double[followers];
+                this.forms = new double[followers];
             }
         }
 
@@ -881,6 +895,7 @@ final class TravelOrder {
             Arrays.fill(this.arcs, Double.NaN);
             Arrays.fill(this.offsets, 0D);
             Arrays.fill(this.pitches, Double.NaN);
+            Arrays.fill(this.forms, Double.NaN);
         }
 
         /** Begins with the leader alone at an arc. */
@@ -908,6 +923,10 @@ final class TravelOrder {
             return this.offsets[place];
         }
 
+        double formOf(int place) {
+            return this.forms[place];
+        }
+
         private Size sizeAt(int place) {
             return place == LEADER ? this.leader : this.sizes[place];
         }
@@ -923,6 +942,7 @@ final class TravelOrder {
             this.arcs[place] = this.arc - step - gapBlocks;
             this.offsets[place] = 0D;
             this.pitches[place] = step;
+            this.forms[place] = openness;
             return this.arcs[place];
         }
 
@@ -959,6 +979,7 @@ final class TravelOrder {
                     this.arcs[i] = this.arc - step;
                     this.offsets[i] = (i - placed - (last - placed - 1) / 2D) * gap;
                     this.pitches[i] = step;
+                    this.forms[i] = form;
                 }
                 this.arc -= step;
                 this.rowFirst = placed;

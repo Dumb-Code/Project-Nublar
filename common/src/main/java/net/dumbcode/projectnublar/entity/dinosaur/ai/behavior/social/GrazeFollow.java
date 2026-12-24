@@ -43,6 +43,9 @@ final class GrazeFollow implements FollowFormation.Follower {
      */
     private static final double EDGE_MARGIN = 1.0D;
 
+    /** The ticks between two looks whether the spot still lies in the pen. */
+    private static final int PEN_LOOK_TICKS = 20;
+
     private final FollowFormation.Headway headway = new FollowFormation.Headway();
     private final GrazeSchedule schedule = new GrazeSchedule();
 
@@ -125,18 +128,25 @@ final class GrazeFollow implements FollowFormation.Follower {
         }
     }
 
-    /** The herd area as it is now; the same object while nothing in it changes. */
+    /**
+     * The herd area as it is now; the same object while nothing in it changes. For a member in a
+     * pen that does not hold the middle of the herd area it is that pen, as far as a spot may be
+     * away: it can never get to the middle, so it would press against its fence.
+     */
     private Area areaOf(Dinosaur animal, DinoGroup group) {
         double width = animal.spacingWidth();
         double personalSpace = HerdSpacing.personalSpace(width, width);
-        double radius = group.radius(personalSpace, width);
+        boolean isCutOff = RoomRecords.isCutOff(animal);
+        double centreX = isCutOff ? animal.getX() : group.centreX();
+        double centreZ = isCutOff ? animal.getZ() : group.centreZ();
+        double radius = isCutOff ? FALLBACK_RANGE : group.radius(personalSpace, width);
         double spacing = HerdArea.grazeSpacing(personalSpace);
         if (this.area == null
-                || this.area.centreX() != group.centreX()
-                || this.area.centreZ() != group.centreZ()
+                || this.area.centreX() != centreX
+                || this.area.centreZ() != centreZ
                 || this.area.radius() != radius
                 || this.area.spacing() != spacing) {
-            this.area = new Area(group.centreX(), group.centreZ(), radius, spacing);
+            this.area = new Area(centreX, centreZ, radius, spacing);
         }
         return this.area;
     }
@@ -169,7 +179,12 @@ final class GrazeFollow implements FollowFormation.Follower {
             Area area,
             long now) {
         HerdArea.Point spot = group.spotOf(animal.getUUID());
-        boolean valid = spot != null && !Double.isNaN(this.spotY) && area.holds(spot.x(), spot.z());
+        boolean valid =
+                spot != null
+                        && !Double.isNaN(this.spotY)
+                        && area.holds(spot.x(), spot.z())
+                        && ((now + animal.getId()) % PEN_LOOK_TICKS != 0
+                                || isInPen(animal, spot, this.spotY));
         GrazeSchedule.Action action = this.schedule.decide(now, spot != null, valid, this.chance);
         if (action == GrazeSchedule.Action.HOLD) {
             return;
@@ -191,12 +206,28 @@ final class GrazeFollow implements FollowFormation.Follower {
     }
 
     /**
+     * Whether a place lies in the pen of an animal, if it is in one, or in the pen of its herd when
+     * it is outside of that. A spot can be older than the pen: a gap was closed, or the ground was
+     * not measured yet.
+     *
+     * @param feetY the height of the feet at the place
+     */
+    private static boolean isInPen(Dinosaur animal, HerdArea.Point place, double feetY) {
+        RoomRecord home = RoomRecords.homeOf(animal);
+        if (home != null) {
+            return home.holds(place.x(), feetY, place.z());
+        }
+        RoomRecord ground = RoomRecords.peek(animal);
+        return ground == null || !ground.isPen() || ground.holds(place.x(), feetY, place.z());
+    }
+
+    /**
      * No spot: stand still and try again later (spec), but first walk into the herd area if outside
-     * it (Review Focus 1). The centre is where the leader stood, so a fallback path can go there,
-     * at the centre's own ground height (playtest 2 fix P8a: the leader's height is elsewhere while
-     * it is dragged on a lead). At the catch-up speed, as the old build regrouped: a straggler
-     * after a journey has 20 or more blocks to cover, 0.20 blocks per tick against 0.05 at the
-     * graze speed.
+     * it (Review Focus 1), and into the pen of the herd if outside of that. The centre is where the
+     * leader stood, so a fallback path can go there, at the centre's own ground height (playtest 2
+     * fix P8a: the leader's height is elsewhere while it is dragged on a lead). At the catch-up
+     * speed, as the old build regrouped: a straggler after a journey has 20 or more blocks to
+     * cover, 0.20 blocks per tick against 0.05 at the graze speed.
      */
     private void standWithoutSpot(
             ServerLevel level,
@@ -208,11 +239,14 @@ final class GrazeFollow implements FollowFormation.Follower {
         double x = area.centreX();
         double z = area.centreZ();
         double measure = -FollowFormation.horizontalDistance(animal, x, z);
-        if (!HerdArea.inside(x, z, area.radius() - EDGE_MARGIN, animal.getX(), animal.getZ())) {
+        if (RoomRecords.homeOf(animal) != null
+                || !HerdArea.inside(
+                        x, z, area.radius() - EDGE_MARGIN, animal.getX(), animal.getZ())) {
             this.standHere = false;
             control.steerTo(x, z, TravelOrder.CATCH_UP_SPEED);
             if (this.headway.wantsPath(animal, control, measure, now)) {
                 BlockPos goal = BlockPos.containing(x, group.centreY(), z);
+                LeaderJourney.limitOwnPath(animal, goal);
                 this.headway.ask(animal, control, goal, TravelOrder.CATCH_UP_SPEED, now);
             }
             return;
@@ -269,6 +303,7 @@ final class GrazeFollow implements FollowFormation.Follower {
             return;
         }
         BlockPos goal = BlockPos.containing(spot.x(), this.spotY, spot.z());
+        LeaderJourney.limitOwnPath(animal, goal);
         if (this.headway.ask(animal, control, goal, speed, now) != PathAsk.State.PENDING) {
             this.fallbacksForSpot++;
         }
@@ -354,6 +389,10 @@ final class GrazeFollow implements FollowFormation.Follower {
      * from the leader, and that the member's box reaches in a straight line from here (so never
      * behind a wall or outside an arena).
      *
+     * <p>In a measured pen a spot is a place of the pen ({@link RoomRecords#penOf}). The herd area
+     * can be larger than the pen, so a random point outside it gives its try to a random place
+     * inside. A member outside the pen of its herd takes none: it reaches only places out there.
+     *
      * @return the spot with its feet height, or null with none
      */
     static @Nullable Vec3 pickSpot(
@@ -363,22 +402,13 @@ final class GrazeFollow implements FollowFormation.Follower {
             Dinosaur leader,
             Area area,
             HerdArea.@Nullable Point near) {
-        RandomSource random = animal.getRandom();
+        if (RoomRecords.homeOf(animal) != null) {
+            return null;
+        }
+        RoomRecord pen = RoomRecords.penOf(animal);
         List<HerdArea.Point> candidates = new ArrayList<>(HerdArea.SPOT_CANDIDATES);
         for (int attempt = 0; attempt < HerdArea.SPOT_CANDIDATES; attempt++) {
-            double angle = random.nextDouble();
-            double distance = random.nextDouble();
-            HerdArea.Point point =
-                    near == null
-                            ? HerdArea.sample(
-                                    area.centreX(), area.centreZ(), area.radius(), angle, distance)
-                            : HerdArea.sampleRing(
-                                    near.x(),
-                                    near.z(),
-                                    0D,
-                                    GrazeSchedule.SHORT_MOVE_RANGE,
-                                    angle,
-                                    distance);
+            HerdArea.Point point = randomPoint(animal, area, near, pen);
             if (area.holds(point.x(), point.z())
                     && FollowFormation.horizontalDistance(animal, point.x(), point.z())
                             <= FALLBACK_RANGE) {
@@ -404,13 +434,28 @@ final class GrazeFollow implements FollowFormation.Follower {
                                             point.x(),
                                             point.z());
                             reachY[candidates.indexOf(point)] = y;
-                            return !Double.isNaN(y);
+                            return !Double.isNaN(y)
+                                    && (pen == null || pen.hasFloorAt(point.x(), y, point.z()));
                         });
         if (best < 0) {
             return null;
         }
         HerdArea.Point point = candidates.get(best);
         return new Vec3(point.x(), reachY[best], point.z());
+    }
+
+    private static HerdArea.Point randomPoint(
+            Dinosaur animal, Area area, HerdArea.@Nullable Point near, @Nullable RoomRecord pen) {
+        RandomSource random = animal.getRandom();
+        double angle = random.nextDouble();
+        double distance = random.nextDouble();
+        if (near != null) {
+            double reach = GrazeSchedule.SHORT_MOVE_RANGE;
+            return HerdArea.sampleRing(near.x(), near.z(), 0D, reach, angle, distance);
+        }
+        HerdArea.Point point =
+                HerdArea.sample(area.centreX(), area.centreZ(), area.radius(), angle, distance);
+        return pen == null ? point : pen.orInside(point, animal);
     }
 
     /**

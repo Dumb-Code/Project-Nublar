@@ -441,6 +441,17 @@ class TravelOrderTest {
     }
 
     @Test
+    void eachPlaceKnowsWhetherItsRowIsOpenOrTight() {
+        // The second row, 12 blocks behind the leader, lands in a gap with room for one lane.
+        TravelOrder.Rows rows = laidOut(6, 1D, arc -> arc < 91D && arc > 80D ? 0D : 10D);
+        assertEquals(1D, rows.formOf(0));
+        assertEquals(1D, rows.formOf(1));
+        assertEquals(0D, rows.formOf(2));
+        assertEquals(0.5D, laidOut(6, 0.5D, arc -> 10D).formOf(5));
+        assertEquals(0D, laidOut(6, 0D, arc -> 10D).formOf(0));
+    }
+
+    @Test
     void singleFollowerWalksOnTheTrail() {
         TravelOrder.Rows rows = laidOut(1, 1D, arc -> 6D);
         assertSlots(new double[]{94D}, new double[]{0D}, rows);

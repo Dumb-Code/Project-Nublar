@@ -11,12 +11,15 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
@@ -33,6 +36,9 @@ import java.util.Set;
  *       first leg is not usable is tried again after {@link JourneyPolicy#JOURNEY_RETRY_TICKS}, as is a try in the
  *       rest hours (the species' sleep window), after sunset for a day-active species, with less than 75% stamina
  *       ({@link JourneyPolicy#roamMayStart}, P13a rulings Q2 and Q3) or on a lead.</li>
+ *   <li><b>In a pen</b> (F2.2, {@link RoomRecords}) both stay inside: a journey goes to a random place of the
+ *       measured pen. In ground that is not measured the herd goes at most {@link JourneyPolicy#LEG_LENGTH} blocks,
+ *       to a place that the leader finds a whole way to.</li>
  *   <li><b>A pack</b> (a species with {@code group.roams_freely} false, A15) checks its home area when a journey is
  *       due, and sets off only when it lacks food or water ({@link JourneyPolicy.PackCheck}). The next check comes a
  *       normal interval later.</li>
@@ -51,6 +57,19 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** A graze move ends only in the spot's own block: the spot is reserved, so the leader should stand on it. */
     static final int GRAZE_MOVE_CLOSE_ENOUGH = 0;
     static final int COOLDOWN_TICKS = 20;
+
+    static {
+        RoomRecords.onChange(LeaderJourney::endJumps);
+    }
+
+    /** A leader that is outside of the pen of its herd tries for so many ticks to get home (start value). */
+    private static final int HOMECOMING_TICKS = 1200;
+    /** A way that ends outside of the pen must bring it so much nearer, in blocks (start value). */
+    private static final double HOMECOMING_STEP = 8;
+
+    /** The ticks of its first and of its last try to get home ({@link JourneyPolicy#homecomingStart}). */
+    private long outSince = JourneyPolicy.NO_TRY;
+    private long lastTry = JourneyPolicy.NO_TRY;
 
     /** The check of a pack whether its home area lacks something (A15). */
     private final JourneyPolicy.PackCheck packCheck = new JourneyPolicy.PackCheck();
@@ -85,6 +104,9 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return;
         }
         long now = level.getGameTime();
+        if (goesHome(entity, group, now)) {
+            return;
+        }
         RandomSource random = entity.getRandom();
         if (!group.grazePinned() && now >= group.nextJourneyTick()) {
             // A leashed leader's ROAM journey would only become a drag (P8c), and P13a rulings Q2 and Q3 start
@@ -101,6 +123,9 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
                     DinoNeedsUtils.getCurrentStamina(entity), DinoNeedsUtils.getMaxStamina(entity));
             Vec3 target = mayStart ? journeyTarget(level, entity, group) : null;
             boolean started = target != null && begin(entity, target, JourneyPolicy.Kind.ROAM);
+            if (started && RoomRules.targets(RoomRecords.peek(entity)) == RoomRules.Targets.NEAR) {
+                entity.legSearch().stayNear();
+            }
             // A try that found no target is retried soon, not a whole interval later (playtest 1, R3); not for a pack.
             group.setNextJourneyTick(isPack ? JourneyPolicy.nextJourneyAfterPackCheck(now, random.nextDouble())
                     : JourneyPolicy.nextJourneyAfterTry(now, random.nextDouble(), started));
@@ -119,6 +144,70 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
                         new WalkTarget(spot, JourneyPolicy.GRAZE_MOVE_SPEED, GRAZE_MOVE_CLOSE_ENOUGH));
             }
         }
+    }
+
+    /**
+     * Whether a leader is outside of the pen of its herd on its own. The herd area stays in the pen then; it goes
+     * along with a leader that a player leads away.
+     */
+    static boolean isOutOfPen(Dinosaur leader) {
+        RoomRecord pen = leader.isLeashed() ? null : RoomRecords.penOfHerd(leader);
+        return pen != null && !pen.holds(leader);
+    }
+
+    /**
+     * Whether a leader is outside of the pen of its herd and goes back there, as far as is known. One in a neighbour
+     * paddock does not.
+     */
+    static boolean isAwayFromHome(Dinosaur leader) {
+        return isOutOfPen(leader) && (RoomRecords.recordFor(leader) == null || RoomRecords.homeOf(leader) != null);
+    }
+
+    /**
+     * A leader that is outside of the pen of its herd, after a drink, goes back to the middle of the herd area before
+     * it grazes or roams. It waits while its ground out there is not measured, and while too many animals want a
+     * path. With no way that {@link #leadsHome}, or after {@value #HOMECOMING_TICKS} ticks, the herd area moves to it
+     * and it lives out there. One in a neighbour paddock stays.
+     */
+    private boolean goesHome(Dinosaur leader, DinoGroup group, long now) {
+        RoomRecord ground = RoomRecords.recordFor(leader);
+        if (!isAwayFromHome(leader)) {
+            return false;
+        }
+        this.outSince = JourneyPolicy.homecomingStart(this.outSince, this.lastTry, now);
+        this.lastTry = now;
+        if (now - this.outSince < HOMECOMING_TICKS) {
+            boolean isInAir = !leader.onGround() && !leader.isInLiquid();
+            if (isInAir || ground == null) {
+                return true;
+            }
+            Path way = leader.getNavigation().createPath(
+                    BlockPos.containing(group.centreX(), group.centreY(), group.centreZ()), 1);
+            if (SearchControl.isRefused(leader)) {
+                return true;
+            }
+            if (way != null && way.getNodeCount() > 0) {
+                Vec3 end = way.getEntityPosAtNode(leader, way.getNodeCount() - 1);
+                if (leadsHome(leader, group, end)) {
+                    BrainUtil.setMemory(leader, MemoryModuleType.WALK_TARGET,
+                            new WalkTarget(BlockPos.containing(end), JourneyPolicy.JOURNEY_SPEED, 1));
+                    return true;
+                }
+            }
+        }
+        group.recentre(leader.getX(), leader.getY(), leader.getZ());
+        return false;
+    }
+
+    /**
+     * Whether a way brings a leader home: it ends in the pen, or a good part nearer to the middle of the herd area. One
+     * search reaches 35 blocks at most, and a pen can be larger.
+     */
+    private static boolean leadsHome(Dinosaur leader, DinoGroup group, Vec3 end) {
+        RoomRecord pen = RoomRecords.penOfHerd(leader);
+        double now = Math.hypot(leader.getX() - group.centreX(), leader.getZ() - group.centreZ());
+        double then = Math.hypot(end.x - group.centreX(), end.z - group.centreZ());
+        return pen != null && pen.holds(end.x, end.y, end.z) || now - then >= HOMECOMING_STEP;
     }
 
     /** What the leader of a pack does not have in reach now (A15). One entity query, when it sees no other food. */
@@ -203,6 +292,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         // Fix P10: on a roaming journey the leader calls first; the first walk waits for the call (at most 60
         // ticks) and HerdLeading.travel asks for it when the wait ends. A species without a call sets off at once.
         if (kind == JourneyPolicy.Kind.ROAM) {
+            RoomRecords.recordFor(leader);
             HerdLeading.refreshJumpLimit(level, group);
             leader.legSearch().openFirst();
             if (leader.oneShots().beginJourneyCall() > 0) {
@@ -239,8 +329,56 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * failed one); usually 1. The probes are cached in the herd's {@link BodyFit}, so a first walk set at once
      * ({@link #begin}, a species with no journey call) finds the same point in the cache. {@code null} after all
      * tries fail.
+     * <p>
+     * That is for open ground. In a measured pen the target is a place of it ({@link #penTarget}). While the ground
+     * is not known the target is only a heading: the leader looks for a near place there ({@link LegSearch#stayNear}).
      */
     private static @Nullable Vec3 journeyTarget(ServerLevel level, Dinosaur leader, DinoGroup group) {
+        RoomRecord ground = RoomRecords.recordFor(leader);
+        return switch (RoomRules.targets(ground)) {
+            case PEN -> penTarget(leader, ground);
+            case FAR -> farTarget(level, leader, group);
+            case NEAR -> {
+                HerdArea.Point heading = RoomRules.nearPlace(leader.getX(), leader.getZ(),
+                        leader.getRandom().nextDouble() * 2D * Math.PI, 0);
+                yield new Vec3(heading.x(), Double.NaN, heading.z());
+            }
+        };
+    }
+
+    /**
+     * The farthest of some random places of a pen that is at least {@link RoomRules#LEAST_JOURNEY_BLOCKS} away and
+     * whose first leg is usable; {@code null} with none.
+     */
+    private static @Nullable Vec3 penTarget(Dinosaur leader, RoomRecord pen) {
+        List<Vec3> places = new ArrayList<>(RoomRules.TARGET_TRIES);
+        for (int attempt = 0; attempt < RoomRules.TARGET_TRIES; attempt++) {
+            Vec3 place = pen.randomFloor(leader.getRandom());
+            if (place != null && blocksTo(leader, place) >= RoomRules.LEAST_JOURNEY_BLOCKS) {
+                places.add(place);
+            }
+        }
+        places.sort(Comparator.comparingDouble((Vec3 place) -> blocksTo(leader, place)).reversed());
+        for (Vec3 place : places) {
+            double x = pen.goalOf(place.x);
+            double z = pen.goalOf(place.z);
+            if (JourneyPolicy.chooseLeg(leader.getX(), leader.getY(), leader.getZ(), x, z, Double.NaN, floorOf(pen, leader)) != null) {
+                return new Vec3(x, Double.NaN, z);
+            }
+        }
+        return null;
+    }
+
+    private static double blocksTo(Dinosaur leader, Vec3 place) {
+        return Math.hypot(place.x - leader.getX(), place.z - leader.getZ());
+    }
+
+    /** The floor of a pen as the ground of a leg: a leg point outside the pen is not usable. */
+    private static JourneyPolicy.StandHeight floorOf(RoomRecord pen, Dinosaur leader) {
+        return (x, z) -> pen.floorAtGoal(x, leader.getY(), z);
+    }
+
+    private static @Nullable Vec3 farTarget(ServerLevel level, Dinosaur leader, DinoGroup group) {
         BodyFit fit = group.fit();
         RandomSource random = leader.getRandom();
         JourneyPolicy.StandHeight stand = (x, z) -> fit.surfaceStandY(level, leader, x, z);
@@ -256,12 +394,64 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Returns the highest rise that a roaming journey of a herd may jump, in blocks (A9): the lowest one of its
-     * loaded members and of the young that follow them, so that all can go where the leader goes; 0 when one of them
-     * does not jump. It holds for the legs of the leader and for the fallback paths of its followers.
+     * Returns the highest rise that a walk of a roaming journey may jump, in blocks (A9): the lowest one of the
+     * loaded members of the herd and of the young that follow them, so that all can go where the leader goes; 0 when
+     * one of them does not jump. It holds for the legs of the leader and for the fallback paths of its followers.
+     * <p>
+     * A roaming journey never leaves a pen by a jump, so it is 0 unless the ground of the herd is measured and open,
+     * with no fence in it, and the walk ends there ({@link RoomRules#jumpLimit}). It asks for a measure when the
+     * leader has walked out of the measured ground, also in a herd that jumps nowhere: its next leg needs one.
+     *
+     * @param goal the goal of the walk
      */
-    static double roamJumpLimit(DinoGroup herd) {
-        return herd.journey().jumpLimit();
+    static double roamJumpLimit(DinoGroup herd, BlockPos goal) {
+        RoomRecord ground = RoomRecords.ofHerd(herd);
+        return ground == null ? 0D : ground.jumpLimit(goal, herd.journey().jumpLimit());
+    }
+
+    /**
+     * Sets the limits of a path that a member of a herd asks for on its own: to its spot, or to get free where it is
+     * stuck. While the herd grazes, rests or roams, no jump leads out of its pen ({@link
+     * RoomRecords#memberJumpLimit}). On an urgent trip each way is free. Call it before each ask.
+     */
+    static void limitOwnPath(Dinosaur member, BlockPos goal) {
+        DinoGroup herd = GroupManager.groupOf(member);
+        SearchControl search = SearchControl.of(member);
+        if (herd == null || search == null) {
+            return;
+        }
+        boolean isUrgent = herd.journey().isOnUrgentTrip(member.getUUID());
+        RoomRecord ground = RoomRecords.recordFor(member);
+        double groundLimit = ground == null ? 0D : ground.jumpLimit(goal, Double.POSITIVE_INFINITY);
+        double jumpRise = isUrgent ? Double.POSITIVE_INFINITY
+                : RoomRecords.memberJumpLimit(member, goal, groundLimit);
+        search.setJourneyLimits(goal, jumpRise, true);
+    }
+
+    /**
+     * Ends the jumps of a herd on a roaming journey at once when its ground has changed or reads closed: the leg of
+     * the leader and the fallback paths of the followers get new limits, and a path with a jump ahead is given up. A
+     * follower that still waits for its path gets them with its next ask ({@code TravelFollow}).
+     */
+    private static void endJumps(RoomRecord changed) {
+        if (!(changed.owner() instanceof DinoGroup herd) || !herd.journeyActive()
+                || herd.journeyKind() != JourneyPolicy.Kind.ROAM) {
+            return;
+        }
+        RoomRecords.forEachOwner(changed, member -> {
+            if (herd.isLeader(member.getUUID())) {
+                member.legSearch().followJumpLimit(member, herd);
+                return;
+            }
+            HerdMoveControl control = FollowFormation.control(member);
+            BlockPos goal = control == null ? null : control.fallbackGoal();
+            SearchControl search = SearchControl.of(member);
+            if (goal != null && search != null && roamJumpLimit(herd, goal) == 0D) {
+                LeaderTrail trail = herd.trail();
+                double arc = trail.project(member.getX(), member.getZ(), Double.NaN, 0D);
+                search.setJourneyLimits(goal, 0D, HerdLeading.maySwim(trail, arc));
+            }
+        });
     }
 
     /**
@@ -269,14 +459,16 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * tick. First it looks for a dry way: straight ahead, then at +20, -20, +40 and -40 degrees
      * ({@link JourneyPolicy#chooseLeg}), each with "must reach" on, because a path that ends at the water is no way.
      * Only when no heading has one, it asks the first heading once more, with swimming, and then a part of the way
-     * is enough. While too many animals want a path the answer waits, and the heading stays. After a walk that ended
-     * while another animal held the leader, another heading comes first ({@link #beginWith}).
+     * is enough: in a pen each leg point is a place of the pen. In ground that is not known the whole way counts there
+     * too, or the herd would press against a fence. While too many animals want a path the answer waits, and the heading stays.
+     * After a walk that ended while another animal held the leader, another heading comes first ({@link #beginWith}).
      * <p>
      * Each point is resolved with the leader's own box on the surface ({@link BodyFit#surfaceStandY}: nothing is read
      * unless the point's chunk is loaded and entity-ticking; ground height, hazards and water; at most
      * {@link JourneyPolicy#JOURNEY_MAX_HEIGHT_DIFF} above or below the leader, lead ruling 14). The last leg, once the
      * target is within {@link JourneyPolicy#LEG_LENGTH}, resolves the target: the spot it found becomes the journey
-     * target ({@link DinoGroup#retarget}), so arrival is measured to a spot the leader can stand on.
+     * target ({@link DinoGroup#retarget}), so arrival is measured to a spot the leader can stand on. In a measured pen
+     * each point is a place of the pen instead ({@link RoomRecord}).
      * <p>
      * It sets the limits of the journey ({@link SearchControl#setJourneyLimits}) before it asks, and takes them back
      * when the leg is over ({@link #leave}). It holds the navigation of its animal, so it lies with the animal and
@@ -299,6 +491,10 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         /** The journey has had no leg yet. */
         private boolean isFirst;
         private boolean maySwim;
+        /** A path that ends before the leg point is no answer. */
+        private boolean mustReach;
+        /** The journey goes to a near place, because the ground is not known ({@link #stayNear}). */
+        private boolean staysNear;
         /** The number of the heading that comes first ({@link #beginWith}). */
         private int turn;
         /** No heading is asked with swimming ({@link #openDry}, {@link #openAway}). */
@@ -328,6 +524,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.ask.cancel();
             this.isOpen = true;
             this.isFirst = false;
+            this.staysNear = false;
             this.maySwim = false;
             this.isDryOnly = false;
             this.turn = 0;
@@ -378,6 +575,14 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return !Double.isNaN(this.awayX);
         }
 
+        /**
+         * Makes the first leg the whole journey: it goes to one of some near places round the leader
+         * ({@link RoomRules#nearPlace}).
+         */
+        void stayNear() {
+            this.staysNear = true;
+        }
+
         /** Whether a leg is asked and not answered yet. Nothing counts as the end of a walk then. */
         boolean isOpen() {
             return this.isOpen;
@@ -390,10 +595,9 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         /** Asks for a path, at most one per tick. Call it only while the search is open. */
         Answer next(ServerLevel level, Dinosaur leader, DinoGroup group) {
             if (this.leg == null && !choose(level, leader, group, 0)) {
-                leave(leader);
-                return Answer.NONE;
+                return giveUp(level, leader, group);
             }
-            return switch (this.ask.ask(leader, this.goal, JourneyPolicy.JOURNEY_SPEED, CLOSE_ENOUGH, !this.maySwim)) {
+            return switch (this.ask.ask(leader, this.goal, JourneyPolicy.JOURNEY_SPEED, CLOSE_ENOUGH, this.mustReach)) {
                 case IDLE, PENDING -> Answer.PENDING;
                 case TAKEN -> {
                     this.isOpen = false;
@@ -404,18 +608,26 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 }
                 case FAILED -> {
                     // An animal whose search failed asks for no other goal in the same tick.
-                    if (!this.maySwim && choose(level, leader, group, this.leg.attempt() + 1)) {
+                    if ((!this.maySwim || this.staysNear) && choose(level, leader, group, this.leg.attempt() + 1)) {
                         yield Answer.PENDING;
                     }
-                    leave(leader);
-                    yield Answer.NONE;
+                    yield giveUp(level, leader, group);
                 }
             };
         }
 
+        /** No heading has a way. A herd that looked for a near place soon tries again: its ground is measured then. */
+        private Answer giveUp(ServerLevel level, Dinosaur leader, DinoGroup group) {
+            if (this.staysNear && leader.getSpeciesData().group().roamsFreely()) {
+                group.setNextJourneyTick(level.getGameTime() + JourneyPolicy.JOURNEY_RETRY_TICKS);
+            }
+            leave(leader);
+            return Answer.NONE;
+        }
+
         /**
          * Takes the next heading, from the given one on; with none left the first one again, with swimming. A leader
-         * that swims already has no dry way from there.
+         * that swims already has no dry way from there. Of the near places it asks each one again with swimming.
          *
          * @return {@code false} if the leader can stand at no point
          */
@@ -423,23 +635,57 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             BodyFit fit = group.fit();
             double targetX = leadsAway() ? this.awayX : group.journeyX();
             double targetZ = leadsAway() ? this.awayZ : group.journeyZ();
-            double targetY = leadsAway() ? Double.NaN : group.journeyY();
-            JourneyPolicy.Leg next = JourneyPolicy.chooseLeg(leader.getX(), leader.getY(), leader.getZ(), targetX, targetZ, targetY,
-                    (x, z) -> fit.surfaceStandY(level, leader, x, z), attempt, this.turn);
+            RoomRecord ground = RoomRecords.recordFor(leader);
+            RoomRules.Targets reach = RoomRules.targets(ground);
+            double targetY = leadsAway() || !mayGoStraight(leader, group, reach, ground) ? Double.NaN : group.journeyY();
+            JourneyPolicy.StandHeight stand = reach == RoomRules.Targets.PEN ? floorOf(ground, leader)
+                    : (x, z) -> fit.surfaceStandY(level, leader, x, z);
+            JourneyPolicy.Leg next = this.staysNear ? nearLeg(leader, group, stand, attempt)
+                    : JourneyPolicy.chooseLeg(leader.getX(), leader.getY(), leader.getZ(), targetX, targetZ, targetY, stand, attempt, this.turn);
             if (this.firstLeg == null) {
                 this.firstLeg = next;
                 this.maySwim = leader.waterMode() == WaterMotion.Mode.SWIM;
-            } else if (next == null && !this.isDryOnly) {
+            } else if (next == null && !this.isDryOnly && !this.maySwim) {
                 next = this.firstLeg;
                 this.maySwim = true;
             }
             if (next == null) {
                 return false;
             }
+            this.mustReach = !this.maySwim || reach == RoomRules.Targets.NEAR;
             this.leg = next;
             this.goal = BlockPos.containing(next.x(), next.y(), next.z());
-            setLimits(leader, roamJumpLimit(group));
+            setLimits(leader, roamJumpLimit(group, this.goal));
             return true;
+        }
+
+        /**
+         * Whether the next leg may lead right to a target whose height is known. Not when a gap was closed on the way
+         * and the target lies outside the pen now. In ground that is not known only a whole way counts, and one search
+         * finds none to a far target, as after a walk to water: there the leader goes in legs again.
+         */
+        private static boolean mayGoStraight(Dinosaur leader, DinoGroup group, RoomRules.Targets reach, @Nullable RoomRecord ground) {
+            double x = group.journeyX();
+            double z = group.journeyZ();
+            return switch (reach) {
+                case FAR -> true;
+                case PEN -> ground.holds(x, group.journeyY(), z);
+                case NEAR -> Math.hypot(x - leader.getX(), z - leader.getZ()) <= JourneyPolicy.LEG_LENGTH;
+            };
+        }
+
+        /** The first near place from a number on where the leader can stand; {@code null} with none left. */
+        private static JourneyPolicy.@Nullable Leg nearLeg(Dinosaur leader, DinoGroup group, JourneyPolicy.StandHeight stand,
+                                                           int firstAttempt) {
+            double heading = Math.atan2(group.journeyZ() - leader.getZ(), group.journeyX() - leader.getX());
+            for (int attempt = firstAttempt; attempt < RoomRules.NEAR_TRIES; attempt++) {
+                HerdArea.Point place = RoomRules.nearPlace(leader.getX(), leader.getZ(), heading, attempt);
+                double y = stand.at(place.x(), place.z());
+                if (!Double.isNaN(y) && JourneyPolicy.withinJourneyHeight(y, leader.getY())) {
+                    return new JourneyPolicy.Leg(place.x(), y, place.z(), true, attempt);
+                }
+            }
+            return null;
         }
 
         private void setLimits(Dinosaur leader, double jumpRise) {
@@ -450,8 +696,12 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             }
         }
 
-        /** Sets the limits of the leg again when the herd jumps higher or lower than before. */
-        void followJumpLimit(Dinosaur leader, double jumpRise) {
+        /** Sets the limits of the leg again when the herd may jump higher or lower on it than before. */
+        void followJumpLimit(Dinosaur leader, DinoGroup group) {
+            if (this.goal == null) {
+                return;
+            }
+            double jumpRise = roamJumpLimit(group, this.goal);
             if (jumpRise != this.jumpLimit) {
                 setLimits(leader, jumpRise);
             }
@@ -493,6 +743,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         double radius = group.radius(personalSpace, width);
         List<HerdArea.Point> reserved = group.reservedSpotsExcept(leader.getUUID());
         BodyFit fit = group.fit();
+        RoomRecord pen = RoomRecords.penOf(leader);
         RandomSource random = leader.getRandom();
         for (int attempt = 0; attempt < HerdArea.SPOT_CANDIDATES; attempt++) {
             HerdArea.Point point = HerdArea.sampleRing(leader.getX(), leader.getZ(), JourneyPolicy.GRAZE_MOVE_MIN,
@@ -502,7 +753,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 continue;
             }
             double y = fit.reachY(level, leader, leader.getX(), leader.getY(), leader.getZ(), point.x(), point.z());
-            if (!Double.isNaN(y)) {
+            if (!Double.isNaN(y) && (pen == null || pen.hasFloorAt(point.x(), y, point.z()))) {
                 return new Vec3(point.x(), y, point.z());
             }
         }

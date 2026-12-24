@@ -75,6 +75,28 @@ public interface SearchControl {
      */
     boolean requestReplacement();
 
+    // The debug tools.
+
+    /**
+     * Searches a way to a place and walks none of it. It is a new search with the animal's own
+     * rules, and it takes one place of the path budget of the level. It changes nothing for the
+     * animal: not its path, its open request or {@link #lastResult}. When the budget has no place
+     * left the ask waits in no line.
+     *
+     * @param target the place; a goal in the air or in a solid block moves as that of a walk does
+     */
+    RouteReport inspect(BlockPos target);
+
+    /**
+     * Returns the last place of a path that the body went past without coming to it; null with none
+     * in the last 200 ticks.
+     */
+    @Nullable
+    BlockPos lastCutCorner();
+
+    /** Returns the age of {@link #lastCutCorner} in ticks, or -1 when that is null. */
+    int ticksSinceCutCorner();
+
     /**
      * Returns whether the newest request of an animal was refused: no search ran, and the animal
      * asks again in the next tick.

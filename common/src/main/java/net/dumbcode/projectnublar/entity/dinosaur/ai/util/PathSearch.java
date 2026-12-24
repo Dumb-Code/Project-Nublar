@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
@@ -151,11 +152,20 @@ final class PathSearch {
     /** The limits of the way to one goal, or null for none. */
     private @Nullable JourneyLimits limits;
 
+    /**
+     * The limits with which the path in use was searched, when another goal has the limits now. A
+     * new plan of that path keeps them.
+     */
+    private @Nullable JourneyLimits limitsInUse;
+
     /** The cell that the request goes round, or null for none. */
     private @Nullable BlockPos avoided;
 
     /** The request that runs now. It is null while none does. */
     private @Nullable Request request;
+
+    /** Whether the request that runs now is one of {@link #inspect}. */
+    private boolean isInspecting;
 
     /** How the newest request ended. */
     private SearchResult lastResult = SearchResult.FAILED;
@@ -297,6 +307,9 @@ final class PathSearch {
             this.lastResult = SearchResult.FAILED;
             return null;
         }
+        if (this.isInspecting) {
+            return this.searchAside(targets, radiusOffset, reachRange, maxPathLength);
+        }
         if (this.navigation.isInAir()) {
             Path inUse = this.navigation.getPath();
             this.lastResult = inUse == null ? SearchResult.FAILED : SearchResult.PATH;
@@ -328,11 +341,7 @@ final class PathSearch {
             boolean above,
             int reachRange,
             float maxPathLength) {
-        float width = this.mob.getBbWidth();
-        int range =
-                this.wouldSwimAtOneOf(targets)
-                        ? swimReachRange(reachRange, width)
-                        : reachRange(reachRange, width);
+        int range = this.rangeOf(targets, reachRange);
         double toll = PathCosts.bankToll();
         this.finder.setToll(toll);
         // A kept second search and a way round a cell are new ways to the goal of the path in use.
@@ -557,11 +566,7 @@ final class PathSearch {
                 : this.searchAgain(now, found, region, targets, reachRange, visitedShare);
     }
 
-    /**
-     * Runs the path finder once, with the limits of the goal. The evaluator ends a search on land
-     * at its share of the places, because only the evaluator knows when a search comes to deep
-     * water.
-     */
+    /** Runs the path finder once and notes how the search ended. */
     private @Nullable Path run(
             Goal goal,
             PathNavigationRegion region,
@@ -569,7 +574,31 @@ final class PathSearch {
             float maxPathLength,
             int reachRange,
             float visitedShare) {
+        Path found = this.find(goal, region, targets, maxPathLength, reachRange, visitedShare);
+        long gameTime = this.level.getGameTime();
+        SearchCount.record(this.mob, gameTime, outcomeOf(found));
+        if (found == null || !found.canReach()) {
+            this.failedSearch = new Failure(goal, gameTime);
+        }
+        return found;
+    }
+
+    /**
+     * Runs the path finder once, with the limits of the goal. The evaluator ends a search on land
+     * at its share of the places, because only the evaluator knows when a search comes to deep
+     * water.
+     */
+    private @Nullable Path find(
+            Goal goal,
+            PathNavigationRegion region,
+            Set<BlockPos> targets,
+            float maxPathLength,
+            int reachRange,
+            float visitedShare) {
         JourneyLimits limit = this.limits;
+        if (limit == null || !goal.isNear(limit.goal())) {
+            limit = this.limitsInUse;
+        }
         if (limit != null && goal.isNear(limit.goal())) {
             this.evaluator.setLimits(limit.jumpRise(), limit.swimAllowed());
         } else {
@@ -577,15 +606,13 @@ final class PathSearch {
         }
         int landPlaces = this.finder.nodesOf(visitedShare);
         this.evaluator.setLandNodes(landPlaces);
-        float swimShare = this.finder.shareOf(Math.max(landPlaces, this.swimPlaces()));
-        Path found =
-                this.finder.run(region, this.mob, targets, maxPathLength, reachRange, swimShare);
-        long gameTime = this.level.getGameTime();
-        SearchCount.record(this.mob, gameTime, outcomeOf(found));
-        if (found == null || !found.canReach()) {
-            this.failedSearch = new Failure(goal, gameTime);
-        }
-        return found;
+        float swimShare = this.swimShare(landPlaces);
+        return this.finder.run(region, this.mob, targets, maxPathLength, reachRange, swimShare);
+    }
+
+    /** The part of vanilla's places at which a search looks after it came to deep water. */
+    private float swimShare(int landPlaces) {
+        return this.finder.shareOf(Math.max(landPlaces, this.swimPlaces()));
     }
 
     /** How many places a search may look at after it came to water in which the animal swims. */
@@ -613,6 +640,14 @@ final class PathSearch {
     static float visitedShare(int cap, double followRange) {
         double vanillaPlaces = Math.max(followRange, LEAST_RANGE) * NODES_PER_BLOCK;
         return (float) Math.min(1, cap / vanillaPlaces);
+    }
+
+    /** The distance to one of the goals at which a search of this animal ends, in blocks. */
+    private int rangeOf(Set<BlockPos> targets, int given) {
+        float width = this.mob.getBbWidth();
+        return this.wouldSwimAtOneOf(targets)
+                ? swimReachRange(given, width)
+                : reachRange(given, width);
     }
 
     private boolean wouldSwimAtOneOf(Set<BlockPos> targets) {
@@ -757,6 +792,76 @@ final class PathSearch {
         path.setNextNodeIndex(nearest);
     }
 
+    // The search of the route command.
+
+    /**
+     * Searches a way once and gives no path away. The goal moves as that of a walk does, and then
+     * {@link #createPath} comes to {@link #searchAside}. The caller gets the report of what it
+     * found.
+     */
+    RouteReport inspect(BlockPos target) {
+        SearchResult resultBefore = this.lastResult;
+        this.isInspecting = true;
+        try {
+            Path found = this.navigation.createPath(target, 0);
+            if (found == null) {
+                return this.lastResult == SearchResult.REFUSED
+                        ? RouteReport.REFUSED
+                        : RouteReport.NO_PATH;
+            }
+            int places = this.evaluator.visitedNodes();
+            int landPlaces = this.finder.nodesOf(this.visitedShare());
+            boolean isOnLand = places < landPlaces;
+            return RouteReport.of(
+                    found,
+                    places,
+                    isOnLand ? landPlaces : this.finder.nodesOf(this.swimShare(landPlaces)));
+        } finally {
+            this.isInspecting = false;
+            this.lastResult = resultBefore;
+        }
+    }
+
+    /**
+     * Runs one search beside those of the animal. It does not go through vanilla's navigation,
+     * which would note the goal for its next plan and start its clocks again. The places are those
+     * of a walk.
+     *
+     * @return the path; null when the animal can plan none now, or when the level has no place left
+     *     in this tick
+     */
+    private @Nullable Path searchAside(
+            Set<BlockPos> targets, int radiusOffset, int reachRange, float maxPathLength) {
+        if (!(this.level instanceof ServerLevel server)
+                || this.navigation.isInAir()
+                || !this.navigation.canPlanNow()
+                || this.mob.getY() < this.level.getMinY()) {
+            return null;
+        }
+        SearchAdmission gate = SearchAdmission.of(server, TravelKeys.pathBudgetPerTick());
+        if (!SearchAdmission.admitNoQueue(this.mob.getUUID(), server.getGameTime(), gate)) {
+            this.lastResult = SearchResult.REFUSED;
+            return null;
+        }
+        double toll = PathCosts.bankToll();
+        this.finder.setToll(toll);
+        float longest = TollPathFinder.lengthLimit(maxPathLength, toll);
+        int radius = (int) (longest + radiusOffset);
+        BlockPos start = this.mob.blockPosition();
+        PathNavigationRegion region =
+                new PathNavigationRegion(
+                        this.level,
+                        start.offset(-radius, -radius, -radius),
+                        start.offset(radius, radius, radius));
+        return this.find(
+                this.goalOf(targets),
+                region,
+                targets,
+                longest,
+                this.rangeOf(targets, reachRange),
+                this.visitedShare());
+    }
+
     // The limits of a journey.
 
     /**
@@ -765,8 +870,15 @@ final class PathSearch {
      */
     void setJourneyLimits(BlockPos goal, double jumpRise, boolean swimAllowed) {
         JourneyLimits limit = new JourneyLimits(goal.immutable(), jumpRise, swimAllowed);
-        this.limits = limit;
         Path path = this.navigation.getPath();
+        JourneyLimits last = this.limits;
+        if (path == null || path.isDone()) {
+            this.limitsInUse = null;
+        } else if (last != null
+                && path.getTarget().distChessboard(last.goal()) <= SAME_GOAL_BLOCKS) {
+            this.limitsInUse = last;
+        }
+        this.limits = limit;
         if (path != null
                 && !path.isDone()
                 && path.getTarget().distChessboard(goal) <= SAME_GOAL_BLOCKS
@@ -778,6 +890,7 @@ final class PathSearch {
     /** Ends the limits of {@link #setJourneyLimits}. */
     void clearJourneyLimits() {
         this.limits = null;
+        this.limitsInUse = null;
     }
 
     /** Whether the rest of a path has a jump or a swim that the limits forbid. */

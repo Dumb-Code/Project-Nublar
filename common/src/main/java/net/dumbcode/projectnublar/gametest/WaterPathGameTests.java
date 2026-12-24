@@ -552,6 +552,7 @@ public final class WaterPathGameTests {
                                                     == GroupManager.groupOf(second),
                                     "the two are no herd");
                             Vec3 far = helper.absoluteVec(Vec3.atBottomCenterOf(BEHIND_STREAMS));
+                            JourneyScenes.openGround(leaderOf(first, second));
                             helper.assertTrue(
                                     LeaderJourney.beginRoam(leaderOf(first, second), far),
                                     "the herd does not go");

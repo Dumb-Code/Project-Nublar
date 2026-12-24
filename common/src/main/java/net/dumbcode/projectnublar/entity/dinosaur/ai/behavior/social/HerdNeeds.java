@@ -93,11 +93,10 @@ public final class HerdNeeds {
 
     /** {@link #sleepsNow} for an animal: besides tiredness, the start test of {@code Rest}. */
     public static boolean sleepsNow(Dinosaur dinosaur) {
-        DinoGroup group = GroupManager.groupOf(dinosaur);
         long dayTime = dinosaur.level().getOverworldClockTime();
         return sleepsNow(dinosaur.getSpeciesData().inSleepWindow(dayTime),
                 isRising(dinosaur), dinosaur.onGround() && !dinosaur.isInWater(),
-                DinoNeedsUtils.isDehydratedOrStarving(dinosaur), group != null && group.state() == HerdState.TRAVEL);
+                DinoNeedsUtils.isDehydratedOrStarving(dinosaur), travels(dinosaur));
     }
 
     /**
@@ -133,7 +132,7 @@ public final class HerdNeeds {
      */
     public static boolean mayLeaveFor(Dinosaur animal, Need need) {
         DinoGroup group = GroupManager.groupOf(animal);
-        if (group == null || !group.journeyActive()) {
+        if (group == null || !travels(animal)) {
             return true;
         }
         boolean leads = group.isLeader(animal.getUUID());
@@ -231,6 +230,12 @@ public final class HerdNeeds {
     }
 
     private static boolean isTravellingFollower(Dinosaur dinosaur, @Nullable DinoGroup group) {
-        return group != null && group.state() == HerdState.TRAVEL && !group.isLeader(dinosaur.getUUID());
+        return group != null && travels(dinosaur) && !group.isLeader(dinosaur.getUUID());
+    }
+
+    /** Returns whether an animal is on a journey with its herd: not one that a fence cuts off from it. */
+    public static boolean travels(Dinosaur animal) {
+        DinoGroup group = GroupManager.groupOf(animal);
+        return group != null && group.state() == HerdState.TRAVEL && !RoomRecords.isCutOff(animal);
     }
 }

@@ -768,6 +768,11 @@ public final class JourneyState {
         }
     }
 
+    /** Whether a member is on an urgent trip, or still on its way behind the herd after one. */
+    boolean isOnUrgentTrip(UUID member) {
+        return this.journeyKind == JourneyPolicy.Kind.URGENT && (journeyActive() || isLate(member));
+    }
+
     boolean isLate(UUID member) {
         return this.late.containsKey(member);
     }

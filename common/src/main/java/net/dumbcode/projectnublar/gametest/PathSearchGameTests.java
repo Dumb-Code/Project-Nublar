@@ -1483,6 +1483,19 @@ public final class PathSearchGameTests {
                 .thenExecuteAfter(
                         1,
                         () -> {
+                            Path part = ask(helper, jumper, overFence);
+                            jumper.getNavigation().moveTo(part, 1);
+                            limit(helper, jumper, overFence.south(6), 2, true);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            // A new plan of the path in use has the limits of that path.
+                            assertWay(helper, jumper, overFence.north(), false);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
                             // The fence is 1.5 blocks high.
                             limit(helper, jumper, overFence, 1.5, false);
                             assertWay(helper, jumper, overFence, true);

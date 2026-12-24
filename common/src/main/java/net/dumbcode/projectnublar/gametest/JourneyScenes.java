@@ -21,6 +21,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JourneyState.Phase;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecords;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -64,6 +66,16 @@ final class JourneyScenes {
     static final double ONE_TICK_BLOCKS = 0.25;
 
     private JourneyScenes() {}
+
+    /**
+     * Says that the ground round the leader of a herd is open, with no fence. Call it before a
+     * roaming journey. Vanilla closes each arena with barriers, so it would read as a pen or as not
+     * known: there a journey stays inside and never jumps, and the tests of the jumps would be
+     * green for the wrong reason. {@link RoomGameTests} has the pens.
+     */
+    static void openGround(Dinosaur leader) {
+        RoomRecords.setForTest(leader, RoomRecord.Result.OPEN);
+    }
 
     // The scenes.
 
@@ -146,6 +158,7 @@ final class JourneyScenes {
                     "the herd has no area yet");
             this.helper.assertTrue(
                     GroupManager.isLeader(this.animalList.getFirst()), "another one leads");
+            openGround(this.leader());
         }
 
         DinoGroup group() {

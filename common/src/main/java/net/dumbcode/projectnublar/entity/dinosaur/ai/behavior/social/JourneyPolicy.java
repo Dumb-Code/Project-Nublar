@@ -175,9 +175,10 @@ final class JourneyPolicy {
     static final double REISSUE_PROGRESS = 0.5D;
     /**
      * A leader that other animals hold on its way tries for so many ticks without getting nearer to its target. Then
-     * its journey ends there (start value).
+     * its journey ends there. Measured with two crossing herds of Brachiosaurus: knots of both herds open by
+     * themselves after 530 to 820 ticks.
      */
-    static final int HELD_LEADER_TICKS = 600;
+    static final int HELD_LEADER_TICKS = 1200;
     /** A walk ended by a hold if another animal held the leader in the last so many ticks of it (start value). */
     static final int HELD_END_TICKS = 5;
     /**
@@ -230,6 +231,10 @@ final class JourneyPolicy {
     /** Ruling Q3: a roaming journey starts only with at least this fraction of the maximum stamina (150 of 200 for Gallimimus). */
     static final double JOURNEY_MIN_STAMINA_FRACTION = 0.75D;
     static final int OUTSIDE_RECENTRE_TICKS = 100;
+    /** After so many ticks with no try to get home a leader counts its tries anew (start value). */
+    static final int HOMECOMING_PAUSE_TICKS = 400;
+    /** The tick of a try that never was: long before each other tick. */
+    static final long NO_TRY = Long.MIN_VALUE / 2;
     /**
      * A leader beyond the herd area (plus {@link #DRAG_EDGE_MARGIN}) that moved at least this far since its
      * previous tick, with no walk of its own, is dragged ({@link #dragStarts}). Above
@@ -679,6 +684,17 @@ final class JourneyPolicy {
      */
     static boolean sleepsAtSpot(boolean restHours, boolean leaderRising, float stamina, float maxStamina) {
         return !leaderRising && (restHours || stamina < maxStamina);
+    }
+
+    /**
+     * The tick from which the tries of a leader to get home count. It tries once per second or after a walk home of at
+     * most 249 ticks. A longer pause was a night, a fight or a lost lead, and the count begins anew after it.
+     *
+     * @param start   the tick from which they counted until now
+     * @param lastTry the tick of the last try; {@link #NO_TRY} with none
+     */
+    static long homecomingStart(long start, long lastTry, long now) {
+        return now - lastTry > HOMECOMING_PAUSE_TICKS ? now : start;
     }
 
     static boolean shouldRecentre(int outsideTicks) {

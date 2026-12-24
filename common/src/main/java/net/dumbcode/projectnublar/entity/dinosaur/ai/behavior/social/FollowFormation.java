@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.profiling.Profiler;
@@ -93,6 +94,11 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected void start(E entity) {
+        SearchControl search = SearchControl.of(entity);
+        if (search != null) {
+            // The walk of the last path is over, and its limits with it.
+            search.clearJourneyLimits();
+        }
         if (this.current != null) {
             this.current.headway().restart(entity.level().getGameTime());
         }
@@ -166,6 +172,9 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     private Follower wayOf(E entity, DinoGroup group) {
+        if (RoomRecords.isCutOff(entity)) {
+            return this.graze;
+        }
         if (group.state() == HerdState.TRAVEL) {
             return group.herdSpread() ? this.rest : this.travel;
         }

@@ -17,6 +17,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JourneyPolicyTest {
 
     @Test
+    void theTriesOfALeaderToGetHomeCountAnewAfterAPauseOf400Ticks() {
+        assertEquals(5_000, JourneyPolicy.homecomingStart(JourneyPolicy.NO_TRY, JourneyPolicy.NO_TRY, 5_000));
+        assertEquals(5_000, JourneyPolicy.homecomingStart(5_000, 5_100, 5_500));
+        assertEquals(15_000, JourneyPolicy.homecomingStart(5_000, 5_100, 15_000), "a night outside");
+    }
+
+    @Test
     void grazeMovesComeEvery20To40Seconds() {
         assertEquals(1400L, JourneyPolicy.nextGrazeMove(1000L, 0D));
         long latest = JourneyPolicy.nextGrazeMove(1000L, 0.9999D);

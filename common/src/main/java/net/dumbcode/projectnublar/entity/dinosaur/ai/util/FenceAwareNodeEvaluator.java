@@ -327,6 +327,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.landNodes = count;
     }
 
+    /** Returns at how many nodes the last search looked for neighbours. */
+    int visitedNodes() {
+        return this.visitedNodes;
+    }
+
     /** Sets the cell that the next searches go round when there is another way; null for none. */
     void setAvoided(@Nullable BlockPos cell) {
         this.avoided = cell;

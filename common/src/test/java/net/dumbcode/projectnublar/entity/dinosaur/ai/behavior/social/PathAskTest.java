@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.PathAsk.State;
@@ -87,6 +88,21 @@ class PathAskTest {
 
         @Override
         public boolean requestReplacement() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public RouteReport inspect(BlockPos target) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public @Nullable BlockPos lastCutCorner() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int ticksSinceCutCorner() {
             throw new UnsupportedOperationException();
         }
     }

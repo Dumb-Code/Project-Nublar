@@ -68,6 +68,7 @@ public final class DinoGroup {
     static final int MAX_EVALUATIONS_PER_TICK = 10;
 
     private final HerdRoster members;
+    private final HerdReserve reserve = new HerdReserve();
     private final JourneyState journey = new JourneyState();
     private final GrazeSpots spots = new GrazeSpots();
     private final LeaderTrail trail = new LeaderTrail();
@@ -96,11 +97,11 @@ public final class DinoGroup {
 
     /** Makes a herd that holds a fixed number of members, whatever the species record says. */
     DinoGroup(int capacity) {
-        this(capacity, 1D);
+        this(UUID.randomUUID(), capacity, 1D);
     }
 
-    private DinoGroup(int fixedCapacity, double socialFactor) {
-        this.members = new HerdRoster(fixedCapacity, socialFactor, this::onLeaderChange);
+    private DinoGroup(UUID id, int fixedCapacity, double socialFactor) {
+        this.members = new HerdRoster(id, fixedCapacity, socialFactor, this::onLeaderChange);
         this.order = new TravelOrder(this.members, this.trail);
     }
 
@@ -110,7 +111,32 @@ public final class DinoGroup {
      * @param socialFactor the founder's factor of the gene that sizes its group; it stays when the founder is gone
      */
     static DinoGroup ofFounder(double socialFactor) {
-        return new DinoGroup(HerdRoster.LIMIT_OF_RECORD, socialFactor);
+        return ofSaved(UUID.randomUUID(), socialFactor);
+    }
+
+    /** Makes the herd of a saved id again, with no member and with the founder's factor that was saved with it. */
+    static DinoGroup ofSaved(UUID id, double socialFactor) {
+        return new DinoGroup(id, HerdRoster.LIMIT_OF_RECORD, socialFactor);
+    }
+
+    /**
+     * Makes an empty herd for a part that leaves this one: a new id, the limit of this herd, and a leader that drops
+     * the walk of its time as a follower ({@link #leaderChanged}).
+     */
+    DinoGroup emptyPart() {
+        DinoGroup part = new DinoGroup(UUID.randomUUID(), this.members.fixedCapacity(), this.members.socialFactor());
+        part.members.noteNewLead();
+        return part;
+    }
+
+    /** Returns the one id of this herd, which each member saves. Code at run time passes the herd itself. */
+    public UUID id() {
+        return this.members.id();
+    }
+
+    /** Returns the factor of the Social gene of the animal that started the herd. */
+    double socialFactor() {
+        return this.members.socialFactor();
     }
 
     /** Returns the most members that this herd takes in now, by the species record of the animal that asks. */
@@ -135,6 +161,16 @@ public final class DinoGroup {
 
     public int size() {
         return this.members.size();
+    }
+
+    /** Returns the places that are taken: the members, and those that have not come back since a restart. */
+    int places() {
+        return this.members.size() + this.reserve.places();
+    }
+
+    /** The places that wait for members which have not come back since a restart. */
+    HerdReserve reserve() {
+        return this.reserve;
     }
 
     /** A read-only view of the member UUIDs. */
@@ -652,6 +688,11 @@ public final class DinoGroup {
         return this.order.followers();
     }
 
+    /** A member is cut off from the herd now, or is not any more ({@link RoomRecords#isCutOff}). */
+    void compareOrder() {
+        this.order.compareAgain();
+    }
+
     /** Whether a member joined, left, loaded or unloaded since the last layout took the members in. */
     boolean orderDirty() {
         return this.order.isBehindRoster();
@@ -733,11 +774,11 @@ public final class DinoGroup {
         }
     }
 
+    /** Held once, so a layout boxes nothing. */
+    private static final Double NO_PITCH = Double.NaN;
+
     /** The live members of a level, for one layout. */
     private record LoadedMembers(ServerLevel level) implements TravelOrder.Members {
-
-        /** Held once, so a layout boxes nothing. */
-        private static final Double NO_PITCH = Double.NaN;
 
         private Dinosaur animal(UUID member) {
             Dinosaur animal = GroupManager.resolve(this.level, member);
@@ -749,7 +790,8 @@ public final class DinoGroup {
 
         @Override
         public boolean isPresent(UUID member) {
-            return GroupManager.resolve(this.level, member) != null;
+            Dinosaur animal = GroupManager.resolve(this.level, member);
+            return animal != null && !RoomRecords.isCutOff(animal);
         }
 
         @Override
@@ -759,16 +801,7 @@ public final class DinoGroup {
                 // It unloaded in this very tick: the next layout takes it out.
                 return last;
             }
-            Dinosaur present = animal(member);
-            BodySpine spine = present.bodySpine();
-            double ratio = BodyMass.sizeRatio(present);
-            double width = present.spacingWidth();
-            SpeciesData.Group species = present.getSpeciesData().group();
-            double open = species.pitchOpenBlocks().orElse(NO_PITCH);
-            double tight = species.pitchTightBlocks().orElse(NO_PITCH);
-            boolean isSame = last != null && last.spine() == spine && last.sizeRatio() == ratio && last.width() == width
-                    && Double.compare(last.openPitch(), open) == 0 && Double.compare(last.tightPitch(), tight) == 0;
-            return isSame ? last : new TravelOrder.Size(spine, ratio, width, open, tight);
+            return DinoGroup.sizeOf(animal(member), last);
         }
 
         @Override
@@ -805,6 +838,37 @@ public final class DinoGroup {
      */
     double pitchOf(UUID member) {
         return this.order.pitchOf(member);
+    }
+
+    /**
+     * How open the row of the member is in the latest layout: 0 in tight form, 1 in open form, and between the two
+     * while its band opens. NaN if it has no slot.
+     */
+    double opennessOf(UUID member) {
+        return this.order.opennessOf(member);
+    }
+
+    /** Lays the slots of this tick again: the debug stick changed the rule. */
+    void layAgain(ServerLevel level) {
+        this.order.dropLayout();
+        refreshLayout(level);
+    }
+
+    /**
+     * The size with which an animal counts in the layout, also one that is dying or has no herd.
+     *
+     * @param last what this gave before for the animal, or {@code null}
+     */
+    static TravelOrder.Size sizeOf(Dinosaur animal, TravelOrder.@Nullable Size last) {
+        BodySpine spine = animal.bodySpine();
+        double ratio = BodyMass.sizeRatio(animal);
+        double width = animal.spacingWidth();
+        SpeciesData.Group species = animal.getSpeciesData().group();
+        double open = species.pitchOpenBlocks().orElse(NO_PITCH);
+        double tight = species.pitchTightBlocks().orElse(NO_PITCH);
+        boolean isSame = last != null && last.spine() == spine && last.sizeRatio() == ratio && last.width() == width
+                && Double.compare(last.openPitch(), open) == 0 && Double.compare(last.tightPitch(), tight) == 0;
+        return isSame ? last : new TravelOrder.Size(spine, ratio, width, open, tight);
     }
 
     /** Two followers change their places in the travel order, with their slots ({@link TravelOrder#changePlaces}). */

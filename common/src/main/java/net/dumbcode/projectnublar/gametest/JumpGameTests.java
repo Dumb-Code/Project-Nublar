@@ -877,7 +877,11 @@ public final class JumpGameTests {
         herdGoesOverTheFence(helper, EntityInit.VELOCIRAPTOR.get());
     }
 
-    /** The leader walks to a place behind the fence, and the others follow it on their own. */
+    /**
+     * The leader walks to a place behind the fence, and the others follow it on their own. A
+     * roaming journey jumps only in open ground with no fence, and vanilla closes the arena with
+     * barriers. So the test says that this ground is open.
+     */
     private static void herdGoesOverTheFence(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {
         LandPathGameTests.setMorning(helper);
@@ -897,6 +901,7 @@ public final class JumpGameTests {
                 .thenExecute(() -> {
                     DinoGroup herd = HerdGameTests.herdOf(animals);
                     Dinosaur leader = GroupManager.leaderOf(herd, helper.getLevel());
+                    JourneyScenes.openGround(leader);
                     helper.assertTrue(LeaderJourney.beginRoam(leader, goal), "no journey");
                 })
                 .thenWaitUntil(() -> {
