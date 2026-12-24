@@ -10,7 +10,6 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -24,13 +23,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * of its menu and sends its version back with each edit and each "Save preset", so the server
  * refuses one made on older data. It also holds what only the server knows of the layer colours
  * (Task 21): the hidden ones, a pair that is too close, and the links of the species. And it holds
- * the species' variants and named variants (Task 23), which no species sync sends. Immutable.
+ * the species' named variants, which no species sync sends; the skin sets come with the species
+ * sync ({@code SpeciesProjection#skins}), so the page and the server read one list. Immutable.
  *
  * <p>Wire format: the menu id and the view version as var-ints, the hidden colours, the close pair,
- * the links, the variants, then the named variants. A map of more than {@link
- * DinoData#MAX_LAYER_COLOURS} layers, more than {@link SpeciesData.Look#MAX_VARIANTS} variants, or
- * more than {@link NamedVariant#MAX_PER_SPECIES} named variants fails the decode before the map or
- * the list is made.
+ * the links, then the named variants. A map of more than {@link DinoData#MAX_LAYER_COLOURS} layers
+ * or more than {@link NamedVariant#MAX_PER_SPECIES} named variants fails the decode before the map
+ * or the list is made.
  *
  * @param containerId the id of the menu that the view is for
  * @param viewVersion the Sequencer's view version ({@code SequencerBlockEntity#viewVersion})
@@ -39,9 +38,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *     the next clone shifts one of them (D796); empty for none
  * @param leadOfFollower the lead of each linked follower of the stored genome's species: the player
  *     cannot edit a follower alone (D796)
- * @param variants the {@code look.variants} entries of the stored genome's species
- * @param namedVariants the named variants of that species (D800), with their genes as the animal
- *     gets them
+ * @param namedVariants the named variants of the stored genome's species (D800), with their genes
+ *     as the animal gets them
  */
 public record EditViewPayload(
         int containerId,
@@ -49,7 +47,6 @@ public record EditViewPayload(
         HiddenColours hidden,
         Optional<ClosePair> tooClose,
         Map<VariantLayer, VariantLayer> leadOfFollower,
-        List<SpeciesData.Variant> variants,
         List<NamedVariant> namedVariants)
         implements CustomPacketPayload {
     /** The payload id, {@code projectnublar:edit_view}. */
@@ -83,16 +80,13 @@ public record EditViewPayload(
                     EditViewPayload::tooClose,
                     LINKS_CODEC,
                     EditViewPayload::leadOfFollower,
-                    SpeciesData.Variant.STREAM_CODEC.apply(
-                            ByteBufCodecs.list(SpeciesData.Look.MAX_VARIANTS)),
-                    EditViewPayload::variants,
                     NamedVariant.STREAM_CODEC.apply(
                             ByteBufCodecs.list(NamedVariant.MAX_PER_SPECIES)),
                     EditViewPayload::namedVariants,
                     EditViewPayload::new);
 
     /**
-     * Checks the components and copies the links and the two lists.
+     * Checks the components and copies the links and the named variants.
      *
      * @throws NullPointerException if a component, a key, a value or an entry is null
      */
@@ -100,12 +94,11 @@ public record EditViewPayload(
         Objects.requireNonNull(hidden, "hidden");
         Objects.requireNonNull(tooClose, "tooClose");
         leadOfFollower = Map.copyOf(leadOfFollower);
-        variants = List.copyOf(variants);
         namedVariants = List.copyOf(namedVariants);
     }
 
     /**
-     * Makes a view of a species with no variant and no named variant.
+     * Makes a view of a species with no named variant.
      *
      * @param containerId the id of the menu that the view is for
      * @param viewVersion the Sequencer's view version
@@ -120,11 +113,11 @@ public record EditViewPayload(
             HiddenColours hidden,
             Optional<ClosePair> tooClose,
             Map<VariantLayer, VariantLayer> leadOfFollower) {
-        this(containerId, viewVersion, hidden, tooClose, leadOfFollower, List.of(), List.of());
+        this(containerId, viewVersion, hidden, tooClose, leadOfFollower, List.of());
     }
 
     /**
-     * Makes a view with no hidden colour, close pair, link, variant or named variant.
+     * Makes a view with no hidden colour, close pair, link or named variant.
      *
      * @param containerId the id of the menu that the view is for
      * @param viewVersion the Sequencer's view version

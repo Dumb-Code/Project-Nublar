@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -150,10 +149,14 @@ final class EditPage implements SequencerPage {
         this.screen = screen;
         this.menu = screen.getMenu();
         var send = this.colourTry.sending(screen::sendUpdate);
-        Supplier<@Nullable EntityType<?>> first =
-                () -> AnimalPicker.firstBase(pool(), SpeciesList.selectedIn(screen.children()));
-        Consumer<EntityType<?>> claim = base -> screen.sendBasePick(base, false);
-        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, first, claim);
+        EditCandidate.BaseRule base =
+                (stored, picks) ->
+                        AnimalPicker.baseOf(
+                                pool(),
+                                stored,
+                                picks ? SpeciesList.selectedIn(screen.children()) : null);
+        Consumer<EntityType<?>> claim = first -> screen.sendBasePick(first, false);
+        this.candidate = new EditCandidate(this::modelOf, send, this::showRefusal, base, claim);
     }
 
     @Override
@@ -364,7 +367,7 @@ final class EditPage implements SequencerPage {
                         NublarConfig.editing().risk(),
                         baseSpecies(
                                 candidate.getBaseDino(),
-                                this.candidate.viewOf(candidate),
+                                this.candidate.viewOf(candidate, this.shownDrive),
                                 BaseSpecies::of),
                         this::coloursOf));
     }

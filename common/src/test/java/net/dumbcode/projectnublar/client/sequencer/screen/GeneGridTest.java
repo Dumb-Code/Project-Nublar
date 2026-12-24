@@ -18,7 +18,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LookRowsTest;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -27,14 +31,16 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Real drive and gene table with the horse standing in for a two-variant dinosaur. */
+/** Real drive and gene table with the horse standing in for a dinosaur of three sets. */
 class GeneGridTest {
     private Map<EntityType<?>, GeneData> before;
 
@@ -72,7 +78,17 @@ class GeneGridTest {
         return result;
     }
 
+    /** A model on a drive with this percent of the base, which has hatched the two variants. */
     static EditModel model(int dna, DinoData wish) {
+        return model(dna, wish, DriveData.EMPTY);
+    }
+
+    /** A model at 100 % on a drive that has hatched the base set too, so the layer rows open. */
+    static EditModel layerModel(DinoData wish) {
+        return model(100, wish, DriveData.EMPTY.withHatch(EntityTypes.HORSE));
+    }
+
+    private static EditModel model(int dna, DinoData wish, DriveData start) {
         DNAData sample = new DNAData();
         sample.setEntityType(EntityTypes.HORSE);
         sample.setDnaPercentage(dna / 100D);
@@ -80,8 +96,7 @@ class GeneGridTest {
         donor.setEntityType(EntityTypes.TURTLE);
         donor.setDnaPercentage(1D);
         DriveData drive =
-                DriveData.EMPTY
-                        .withId(UUID.randomUUID())
+                start.withId(UUID.randomUUID())
                         .withSample(sample)
                         .withSample(donor)
                         .withHatch(EntityTypes.HORSE, "sorna")
@@ -91,7 +106,7 @@ class GeneGridTest {
                         true,
                         false,
                         true,
-                        List.of("sorna", "nublar"),
+                        List.of(VariantLayer.OWN_SET, "sorna", "nublar"),
                         List.of(
                                 layer("sorna", "base"),
                                 layer("sorna", "belly"),
@@ -99,7 +114,15 @@ class GeneGridTest {
                                 layer("nublar", "base"),
                                 layer("nublar", "spots"),
                                 new BaseSpecies.ColourLayer(
-                                        new VariantLayer("nublar", "crest"), Gender.FEMALE)));
+                                        new VariantLayer("nublar", "crest"), Gender.FEMALE)),
+                        BaseSpecies.LookLists.NONE,
+                        List.of(),
+                        Map.of(),
+                        List.of(),
+                        LookRowsTest.setsOf(
+                                new SpeciesData.Variant("sorna", "forest", "sorna"),
+                                new SpeciesData.Variant("nublar", "plains", "nublar")),
+                        GeneGridTest::rowsOf);
         return EditModel.of(
                 wish,
                 new EditModel.Sources(
@@ -109,6 +132,21 @@ class GeneGridTest {
                         RiskCoefficients.DEFAULTS,
                         facts,
                         type -> ColourSwatch.WHITE));
+    }
+
+    /** The rows of the test species: the layers with a colour, for the sex that has them. */
+    private static List<SpeciesLayers.Layer> rowsOf(
+            SkinSet set, @Nullable Identifier model, Gender sex) {
+        List<String> names =
+                switch (set.id()) {
+                    case "sorna" -> List.of("base", "belly", "stripes");
+                    case "nublar" ->
+                            sex == Gender.FEMALE
+                                    ? List.of("base", "spots", "crest")
+                                    : List.of("base", "spots");
+                    default -> List.of("base");
+                };
+        return names.stream().map(LookRowsTest::row).toList();
     }
 
     private static BaseSpecies.ColourLayer layer(String variant, String name) {

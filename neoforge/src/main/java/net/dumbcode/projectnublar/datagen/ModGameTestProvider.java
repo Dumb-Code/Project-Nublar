@@ -1738,6 +1738,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("anidleprinterislitbyitsownbasedraw", 40),
             machineTest("afullhopperunderawaitingeggsendsnosync", 200),
             machineTest("arefusedbegintakesnobase", 100),
+            // The edits belong to the drive that they were made on, registered by GeneTestInit. Two
+            // runs, then three.
+            machineTest("theeditsstaywiththeirdriveatbegin", 200),
+            machineTest("adrivewithoutthebaseprintsitsowndinosaur", 200),
+            machineTest("arollonanotherdriveisforacleananimal", 20),
+            machineTest("apresetonanotherdriveisunderitsowndinosaur", 20),
             machineTest("adriveat99percentdropsthekeptpickandstoresthehealthedit", 20),
             // The named-variant log line and the debug preset command (F1.5b Task 26). Both
             // change the species records, so each runs alone.

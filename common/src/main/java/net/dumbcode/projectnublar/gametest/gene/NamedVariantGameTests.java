@@ -6,20 +6,30 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
+import net.dumbcode.projectnublar.api.dinosaur.HatchInput;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
@@ -38,10 +48,13 @@ import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.network.colour.EditViews;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,11 +64,11 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * GameTests of the named variants on the server (F1.5b Task 24, D800, D928) and of the variant that
- * the biome gives below 100 % DNA (D180). No shipped species lists a named variant or a variant, so
- * each test gives the Sequencer the real Tyrannosaurus facts with test variants added, as the
- * packet's handler gives them. Run a test with {@code /test run projectnublar:<name>}, where the
- * name is the method name in lower case.
+ * GameTests of the named variants on the server (D800, D928) and of the skin set that the biome of
+ * the fossils gives (D180). Each test gives the Sequencer the real facts of a species with test
+ * variants in place of its own, as the packet's handler gives them; the sets of the Velociraptor
+ * and the Gallimimus have the biome groups that the game gives them. Run a test with {@code /test
+ * run projectnublar:<name>}, where the name is the method name in lower case.
  */
 public final class NamedVariantGameTests {
     private static final String ALPHA = "alpha";
@@ -75,6 +88,9 @@ public final class NamedVariantGameTests {
     private static final double EIGHTY = 0.8D;
 
     private static final int HATCHES = 1_000;
+
+    /** The male clones of the Sorna test. */
+    private static final int SORNA_MALES = 20;
 
     private static final double TOLERANCE = 1.0E-6D;
 
@@ -276,12 +292,11 @@ public final class NamedVariantGameTests {
         RandomSource random = RandomSource.create(HATCHES);
         DinoData picked = pick(EditCheckGameTests.rexWish(), ALPHA, Map.of());
         for (int i = 0; i < HATCHES; i++) {
-            DinoData clone =
-                    CloneRoll.roll(EditCheckGameTests.rexWish(), species, EggOrigin.LAB, random);
+            DinoData clone = labClone(EditCheckGameTests.rexWish(), species, random);
             helper.assertValueEqual(phenotype(clone), Phenotype.NONE, "the look of clone " + i);
         }
         helper.assertValueEqual(
-                phenotype(CloneRoll.roll(picked, species, EggOrigin.LAB, random)),
+                phenotype(labClone(picked, species, random)),
                 phenotype(picked),
                 "the look of a clone with a pick");
         helper.succeed();
@@ -308,7 +323,7 @@ public final class NamedVariantGameTests {
                 CloneRoll.roll(
                         parent.toBredYoung(),
                         SpeciesRegistry.get(type),
-                        EggOrigin.NEST,
+                        HatchInput.of(UUID.randomUUID(), EggOrigin.NEST),
                         RandomSource.create(1));
 
         Phenotype look = phenotype(young);
@@ -345,24 +360,23 @@ public final class NamedVariantGameTests {
     }
 
     /**
-     * Below 100 % DNA the Variant row and the preview ({@link EditRules#biomeVariant} of the view's
-     * variants and the drive), the syringe and its clone have one variant. A drive with equal
-     * shares gives the own set, and a drive swapped in with no edit gives its own variant.
+     * The Variant row and the preview ({@link EditRules#biomeVariant} of the species' sets and the
+     * drive), the syringe and its clone have one variant. A drive with equal shares gives the base
+     * set, and a drive swapped in with no edit gives its own variant.
      */
     public static void theRowThePreviewAndTheTubeHaveOneVariant(GameTestHelper helper) {
         EntityType<?> type = EntityInit.TYRANNOSAURUS_REX.get();
-        List<SpeciesData.Variant> variants = biomeVariants();
-        BaseSpecies rex = rexWith(List.of(), variants);
+        BaseSpecies rex = rexWith(List.of(), biomeVariants());
         DriveData plains = biomeDrive(EIGHTY, 0);
         DriveData even = biomeDrive(EIGHTY / 2, EIGHTY / 2);
         DriveData forest = biomeDrive(0, EIGHTY);
         helper.assertValueEqual(
-                EditRules.biomeVariant(variants, plains.biomeShare(type)),
-                Optional.of(NUBLAR),
+                EditRules.biomeVariant(rex.sets(), plains.biomeShare(type)),
+                NUBLAR,
                 "the row's variant");
         helper.assertValueEqual(
-                EditRules.biomeVariant(variants, even.biomeShare(type)),
-                Optional.empty(),
+                EditRules.biomeVariant(rex.sets(), even.biomeShare(type)),
+                VariantLayer.OWN_SET,
                 "the row's variant at equal shares");
         SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
         sequencer.setDinoData(EditCheckGameTests.rexWish());
@@ -380,7 +394,7 @@ public final class NamedVariantGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(
                             variantsOf(printed),
-                            List.of(Optional.of(NUBLAR), Optional.empty(), Optional.of(SORNA)),
+                            List.of(Optional.of(NUBLAR), Optional.of(""), Optional.of(SORNA)),
                             "the variants of the three syringes");
                     Dinosaur clone = GenomeGameTests.hatchRexEgg(helper, printed.getFirst());
                     helper.assertValueEqual(
@@ -394,9 +408,9 @@ public final class NamedVariantGameTests {
     }
 
     /**
-     * A pick and a health edit stored at 100 %, then only a drive at 99 % and a synthesis with no
-     * edit: the syringe has no pick and none of its genes but has the health edit, so it is no
-     * clean genome. The Edit data keep the pick.
+     * A pick and a health edit stored at 100 %, then only another drive at 99 % and a synthesis
+     * with no edit: the syringe has a clean genome, as the edits belong to the first drive. The
+     * Edit data keep the pick.
      */
     public static void aDriveSwapDropsThePickAtSynthesis(GameTestHelper helper) {
         BaseSpecies rex = aggressive(List.of());
@@ -408,21 +422,151 @@ public final class NamedVariantGameTests {
         wish.setGeneValue(health, SMALL_EDIT);
         assertVerdict(helper, sequencer.applyEdit(wish, rex), EditVerdict.OK, "the wish");
         // Only the drive changes: the rig's Edit data would replace the pick.
-        EditCheckGameTests.insertDrive(sequencer, isolating(rexAt(NINETY_NINE), genes));
+        DriveData other = isolating(rexAt(NINETY_NINE), genes);
+        EditCheckGameTests.insertDrive(sequencer, other);
         List<DinoData> printed = new ArrayList<>();
         helper.startSequence()
                 .thenWaitUntil(() -> begin(helper, sequencer, rex))
                 .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed))
                 .thenExecute(() -> {
-                    DinoData syringe = printed.getFirst();
-                    helper.assertValueEqual(phenotype(syringe), Phenotype.NONE, "the look");
                     helper.assertValueEqual(
-                            syringe.getAdvancedGenes().get(health), SMALL_EDIT, "the edit");
+                            printed.getFirst(),
+                            EditCheckGameTests.rexWish().withSourceDrive(other.id().orElseThrow()),
+                            "the syringe of the other drive");
                     helper.assertValueEqual(
                             phenotype(sequencer.getDinoData()).namedVariant(),
                             Optional.of(ALPHA),
                             "the pick of the Edit data");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * The edits stay with their drive. A pick, a health edit, a sure Male and a colour are made on
+     * one drive with all the DNA, from the plains. A second full drive, from the forest, allows
+     * them too, but its syringe has a clean Tyrannosaurus of the forest's set, and its view hides
+     * no colour. The stored edits do not change meanwhile, and the first drive put back prints
+     * them.
+     */
+    public static void theEditsStayWithTheirDriveAtBegin(GameTestHelper helper) {
+        BaseSpecies rex = aggressive(biomeVariants());
+        Genes.Gene health = GeneInit.HEALTH.get();
+        List<Genes.Gene> genes = List.of(GeneInit.AGGRESSION.get(), health);
+        DriveData first = editingDrive(BiomeGroup.PLAINS, genes);
+        DriveData second = editingDrive(BiomeGroup.FOREST, genes);
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        EditCheckGameTests.insertDrive(sequencer, first);
+        DinoData wish =
+                pick(EditCheckGameTests.rexWish(), ALPHA, Map.of())
+                        .withGenderChoice(GenderChoice.MALE, true);
+        wish.setGeneValue(health, SMALL_EDIT);
+        for (int rgb : new int[] {0x3A5F2B, 0xC3A175}) {
+            VariantLayer body = VariantLayer.ownSet(BaseSpecies.BASE_LAYER);
+            wish = wish.withLayerColours(Map.of(body, LayerColour.of(rgb)));
+            assertVerdict(helper, sequencer.applyEdit(wish, rex), EditVerdict.OK, "the wish");
+        }
+        DinoData edited = sequencer.getDinoData().copy();
+        helper.assertTrue(edited.genderSure(), "the Male is not sure");
+        helper.assertFalse(EditViews.of(0, sequencer).hidden().isEmpty(), "no hidden colour");
+        helper.assertValueEqual(
+                EditRules.check(edited, EditContext.of(second, rex)),
+                EditVerdict.OK,
+                "the edits on the second drive");
+
+        EditCheckGameTests.insertDrive(sequencer, second);
+        helper.assertTrue(
+                EditViews.of(0, sequencer).hidden().isEmpty(), "the second drive hides a colour");
+        DinoData clean =
+                withPhenotype(
+                                EditCheckGameTests.rexWish(),
+                                new Phenotype(
+                                        Optional.of(SORNA), Optional.empty(), Optional.empty()))
+                        .withSourceDrive(second.id().orElseThrow());
+        List<DinoData> printed = new ArrayList<>();
+        helper.startSequence()
+                .thenWaitUntil(() -> begin(helper, sequencer, rex))
+                .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            printed.getFirst(), clean, "the second drive's syringe");
+                    EditCheckGameTests.assertUnchanged(helper, sequencer, edited, "the swap");
+                    loadWithTheSameEdits(sequencer, first);
+                })
+                .thenWaitUntil(() -> begin(helper, sequencer, rex))
+                .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed))
+                .thenExecute(() ->
+                        helper.assertValueEqual(
+                                printed.getLast(), edited, "the first drive's syringe"))
+                .thenSucceed();
+    }
+
+    /**
+     * An edited Tyrannosaurus of one drive, and a second drive with all the DNA of the Triceratops
+     * and the Velociraptor and none of the Tyrannosaurus. Begin through its packet prints the
+     * second drive's own dinosaur, clean and with that drive's id: the picked one, and with no pick
+     * the first by id. The stored edits do not change, and the first drive put back prints them.
+     */
+    public static void aDriveWithoutTheBasePrintsItsOwnDinosaur(GameTestHelper helper) {
+        EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
+        EntityType<?> triceratops = EntityInit.TRICERATOPS.get();
+        BaseSpecies rex = rexWith(List.of(), List.of());
+        Genes.Gene health = GeneInit.HEALTH.get();
+        DriveData first = isolating(fullRex(), List.of(health));
+        DriveData second =
+                DriveData.EMPTY
+                        .withSample(EditCheckGameTests.fullSample(triceratops))
+                        .withSample(EditCheckGameTests.fullSample(raptor))
+                        .withId(UUID.randomUUID());
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        EditCheckGameTests.insertDrive(sequencer, first);
+        DinoData wish = EditCheckGameTests.rexWish();
+        wish.setGeneValue(health, SMALL_EDIT);
+        assertVerdict(helper, sequencer.applyEdit(wish, rex), EditVerdict.OK, "the wish");
+        DinoData edited = sequencer.getDinoData().copy();
+        EditCheckGameTests.insertDrive(sequencer, second);
+        ServerPlayer player = EditCheckGameTests.openScreen(helper, sequencer);
+        List<DinoData> printed = new ArrayList<>();
+        GameTestSequence sequence = helper.startSequence();
+        for (Optional<EntityType<?>> pick :
+                List.of(Optional.<EntityType<?>>of(raptor), Optional.<EntityType<?>>empty())) {
+            sequence.thenWaitUntil(() ->
+                            helper.assertTrue(
+                                    sequencer.canSynth(),
+                                    "cannot synthesize: " + sequencer.synthesisBlock()))
+                    .thenExecute(() -> {
+                        new BasePickPayload(sequencer.getBlockPos(), pick, true)
+                                .handle(player, SpeciesRegistry::get);
+                        helper.assertTrue(sequencer.isSynthesizing(), "Begin was refused");
+                        EditCheckGameTests.assertUnchanged(helper, sequencer, edited, "Begin");
+                    })
+                    .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed))
+                    .thenExecute(() -> loadWithTheSameEdits(sequencer, second));
+        }
+        sequence.thenExecute(
+                        () -> {
+                            List<EntityType<?>> dinosaurs = new ArrayList<>();
+                            for (DinoData syringe : printed) {
+                                dinosaurs.add(syringe.getBaseDino());
+                                helper.assertValueEqual(
+                                        syringe.sourceDrive(),
+                                        second.id(),
+                                        "the drive of a syringe");
+                                helper.assertValueEqual(
+                                        syringe.getAdvancedGenes(),
+                                        Map.of(),
+                                        "the edits of a syringe");
+                            }
+                            helper.assertValueEqual(
+                                    dinosaurs,
+                                    List.of(raptor, triceratops),
+                                    "the syringes' dinosaurs");
+                            loadWithTheSameEdits(sequencer, first);
+                        })
+                .thenWaitUntil(() -> begin(helper, sequencer, rex))
+                .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed))
+                .thenExecute(() ->
+                        helper.assertValueEqual(
+                                printed.getLast(), edited, "the first drive's syringe"))
                 .thenSucceed();
     }
 
@@ -498,21 +642,23 @@ public final class NamedVariantGameTests {
     }
 
     /**
-     * Through the edit at 99 %: the wish keeps the stored pick and adds a health edit. The server
-     * drops the pick and stores the edit, with {@link EditVerdict#OK}.
+     * Through the edit on the drive of the pick, now at 99 %: the wish keeps the stored pick and
+     * adds a health edit. The server drops the pick and stores the edit, with {@link
+     * EditVerdict#OK}.
      */
     public static void aDriveAt99PercentDropsTheKeptPickAndStoresTheHealthEdit(
             GameTestHelper helper) {
         BaseSpecies rex = aggressive(List.of());
         List<Genes.Gene> genes = List.of(GeneInit.AGGRESSION.get(), GeneInit.HEALTH.get());
-        SequencerBlockEntity sequencer =
-                EditCheckGameTests.place(helper, isolating(fullRex(), genes));
+        DriveData full = isolating(fullRex(), genes);
+        SequencerBlockEntity sequencer = EditCheckGameTests.place(helper, full);
         assertVerdict(
                 helper,
                 sequencer.applyEdit(pick(EditCheckGameTests.rexWish(), ALPHA, Map.of()), rex),
                 EditVerdict.OK,
                 "the pick");
-        EditCheckGameTests.insertDrive(sequencer, isolating(rexAt(NINETY_NINE), genes));
+        EditCheckGameTests.insertDrive(
+                sequencer, isolating(rexAt(NINETY_NINE), genes).withId(full.id().orElseThrow()));
         DinoData wish = sequencer.getDinoData().copy();
         wish.setGeneValue(GeneInit.HEALTH.get(), SMALL_EDIT);
 
@@ -524,25 +670,161 @@ public final class NamedVariantGameTests {
         helper.succeed();
     }
 
+    /**
+     * A Velociraptor from badlands fossils is a Sorna raptor and one from desert fossils a Nublar
+     * one, at 80 % DNA and at 100 %: the syringe has the set, and the clone keeps it.
+     */
+    public static void aVelociraptorFromDesertFossilsIsNublarAndOneFromBadlandsFossilsIsSorna(
+            GameTestHelper helper) {
+        EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
+        SpeciesData record = withSet(raptor, SORNA, "badlands", "hills", "caves");
+        List<DriveData> drives =
+                List.of(
+                        driveOf(raptor, Map.of(BiomeGroup.DESERT, 1D)),
+                        driveOf(raptor, Map.of(BiomeGroup.BADLANDS, 1D)),
+                        driveOf(raptor, Map.of(BiomeGroup.DESERT, EIGHTY)),
+                        driveOf(raptor, Map.of(BiomeGroup.BADLANDS, EIGHTY)));
+        printFromEach(
+                helper,
+                record,
+                drives,
+                printed -> {
+                    List<Optional<String>> nublarThenSorna =
+                            List.of(
+                                    Optional.of(VariantLayer.OWN_SET),
+                                    Optional.of(SORNA),
+                                    Optional.of(VariantLayer.OWN_SET),
+                                    Optional.of(SORNA));
+                    helper.assertValueEqual(variantsOf(printed), nublarThenSorna, "the syringes");
+                    RandomSource random = RandomSource.create(1);
+                    List<DinoData> clones =
+                            printed.stream().map(egg -> labClone(egg, record, random)).toList();
+                    helper.assertValueEqual(variantsOf(clones), nublarThenSorna, "the clones");
+                });
+    }
+
+    /**
+     * A Gallimimus from 60 % badlands is of the second set. With equal DNA of the badlands and the
+     * plains it is of the base set, and so it is with equal DNA of the badlands and the caves,
+     * which both belong to the second set.
+     */
+    public static void aGallimimusMostlyFromBadlandsShowsTheSecondSetAndWithEqualDnaTheBaseSet(
+            GameTestHelper helper) {
+        EntityType<?> gallimimus = EntityInit.GALLIMIMUS.get();
+        List<DriveData> drives =
+                List.of(
+                        driveOf(
+                                gallimimus,
+                                Map.of(BiomeGroup.BADLANDS, 0.6D, BiomeGroup.PLAINS, 0.4D)),
+                        driveOf(
+                                gallimimus,
+                                Map.of(BiomeGroup.BADLANDS, 0.5D, BiomeGroup.PLAINS, 0.5D)),
+                        driveOf(
+                                gallimimus,
+                                Map.of(BiomeGroup.BADLANDS, 0.5D, BiomeGroup.CAVES, 0.5D)));
+        printFromEach(
+                helper,
+                withSet(gallimimus, "jw", "badlands", "caves"),
+                drives,
+                printed ->
+                        helper.assertValueEqual(
+                                variantsOf(printed),
+                                List.of(Optional.of("jw"), Optional.of(""), Optional.of("")),
+                                "the sets of the syringes"));
+    }
+
+    /**
+     * Twenty male clones of one badlands syringe: each is male, has the whole Sorna set and no
+     * layer pick. So each has the rows of that set, with its head quills, and none a mixed look.
+     */
+    public static void overTwentyMaleSornaClonesEachIsThePlainSornaSetWithNoLayerPicks(
+            GameTestHelper helper) {
+        EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
+        SpeciesData record = withSet(raptor, SORNA, "badlands", "hills", "caves");
+        printFromEach(
+                helper,
+                record,
+                List.of(driveOf(raptor, Map.of(BiomeGroup.BADLANDS, 1D))),
+                printed -> {
+                    DinoData male = printed.getFirst().withGenderChoice(GenderChoice.MALE, true);
+                    RandomSource random = RandomSource.create(SORNA_MALES);
+                    Phenotype wholeSorna =
+                            new Phenotype(Optional.of(SORNA), Optional.empty(), Optional.empty());
+                    for (int i = 0; i < SORNA_MALES; i++) {
+                        DinoData clone = labClone(male, record, random);
+                        helper.assertValueEqual(clone.gender(), Gender.MALE, "the sex of " + i);
+                        helper.assertValueEqual(phenotype(clone), wholeSorna, "the look of " + i);
+                        helper.assertValueEqual(
+                                SkinSets.resolve(
+                                                SkinSets.of(record),
+                                                phenotype(clone).modelVariant())
+                                        .id(),
+                                SORNA,
+                                "the skin set of " + i);
+                    }
+                });
+    }
+
+    /**
+     * Prints a clean genome of a species once from each drive, one run after the other with no edit
+     * between them, then checks the genomes of the syringes in their order. The Edit data stay the
+     * same from the first run to the last, so a set that one run prints must not become a pick.
+     */
+    private static void printFromEach(
+            GameTestHelper helper,
+            SpeciesData record,
+            List<DriveData> drives,
+            Consumer<List<DinoData>> check) {
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(record.entityType());
+        BaseSpecies facts = BaseSpecies.of(type, _ -> record);
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        sequencer.setDinoData(DefaultBase.cleanGenome(type));
+        List<DinoData> printed = new ArrayList<>();
+        GameTestSequence sequence = helper.startSequence();
+        for (DriveData drive : drives) {
+            sequence.thenExecute(() -> loadWithTheSameEdits(sequencer, drive))
+                    .thenWaitUntil(() -> begin(helper, sequencer, facts))
+                    .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed));
+        }
+        sequence.thenExecute(() -> check.accept(printed)).thenSucceed();
+    }
+
+    /** The server's record of a species with one more skin set, of these biome groups. */
+    private static SpeciesData withSet(EntityType<?> type, String id, String... biomeGroups) {
+        SpeciesData record = SpeciesRegistry.get(type);
+        SpeciesData.Variant set =
+                new SpeciesData.Variant(
+                        id,
+                        id,
+                        List.of(biomeGroups),
+                        Optional.empty(),
+                        SkinSet.FULL_COLOUR_STRENGTH,
+                        SkinProfile.Overrides.NONE);
+        return record.withLook(record.look().withVariants(List.of(set)));
+    }
+
+    /** A drive with an id and DNA of one species: the share from each biome group. */
+    private static DriveData driveOf(EntityType<?> type, Map<BiomeGroup, Double> parts) {
+        DriveData drive = DriveData.EMPTY.withId(UUID.randomUUID());
+        for (Map.Entry<BiomeGroup, Double> part : parts.entrySet()) {
+            DNAData sample = EditCheckGameTests.sample(type, part.getValue());
+            sample.setBiomeGroup(part.getKey());
+            drive = drive.withSample(sample);
+        }
+        return drive;
+    }
+
+    /** What the hatch of a printed egg of this genome rolls, for a new animal. */
+    private static DinoData labClone(DinoData egg, SpeciesData species, RandomSource random) {
+        return CloneRoll.roll(
+                egg, species, HatchInput.of(UUID.randomUUID(), EggOrigin.LAB), random);
+    }
+
     /** The Tyrannosaurus facts of the server with these named variants and variants. */
     private static BaseSpecies rexWith(
             List<NamedVariant> named, List<SpeciesData.Variant> variants) {
-        BaseSpecies rex = BaseSpecies.of(EntityInit.TYRANNOSAURUS_REX.get(), SpeciesRegistry::get);
-        List<String> ids = new ArrayList<>();
-        for (SpeciesData.Variant variant : variants) {
-            ids.add(variant.id());
-        }
-        return new BaseSpecies(
-                rex.dinosaur(),
-                rex.noDonorJump(),
-                rex.hornLists(),
-                ids.isEmpty() ? rex.variants() : ids,
-                rex.colourLayers(),
-                rex.lookLists(),
-                rex.detailLayers(),
-                rex.colourUnits(),
-                named,
-                variants);
+        SpeciesData record = rexRecord(variants, named);
+        return BaseSpecies.of(EntityInit.TYRANNOSAURUS_REX.get(), _ -> record);
     }
 
     /** The Tyrannosaurus with the named variant alpha, which sets aggression to 40. */
@@ -649,6 +931,21 @@ public final class NamedVariantGameTests {
         return drive;
     }
 
+    /**
+     * A drive with an id and all the Tyrannosaurus DNA from one biome group. It has these genes and
+     * the colour gene isolated, and two edit slots more than a new drive.
+     */
+    private static DriveData editingDrive(BiomeGroup group, Iterable<Genes.Gene> genes) {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        DNAData sample = EditCheckGameTests.fullSample(rex);
+        sample.setBiomeGroup(group);
+        DriveData drive = isolating(EditCheckGameTests.colouredDrive().withSample(sample), genes);
+        for (int i = 0; i < 2 * editing().gates().clonesPerEditSlot(); i++) {
+            drive = drive.withHatch(rex);
+        }
+        return drive.withId(UUID.randomUUID());
+    }
+
     /** The drive with each gene isolated. */
     private static DriveData isolating(DriveData drive, Iterable<Genes.Gene> genes) {
         DriveData full = drive;
@@ -679,6 +976,17 @@ public final class NamedVariantGameTests {
     private static void load(SequencerBlockEntity sequencer, DriveData drive) {
         SequencerMachine.rigSynthesis(sequencer);
         EditCheckGameTests.insertDrive(sequencer, drive);
+    }
+
+    /**
+     * Refills the inputs of a run and puts the drive in, with the Edit data that the Sequencer has.
+     * The rig alone brings those of a Tyrannosaurus, which Begin refuses for a drive with no DNA of
+     * one.
+     */
+    private static void loadWithTheSameEdits(SequencerBlockEntity sequencer, DriveData drive) {
+        DinoData edits = sequencer.getDinoData();
+        load(sequencer, drive);
+        sequencer.setDinoData(edits);
     }
 
     /**

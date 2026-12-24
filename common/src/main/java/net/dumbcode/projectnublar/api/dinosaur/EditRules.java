@@ -287,26 +287,33 @@ public final class EditRules {
     }
 
     /**
-     * Returns the variant of the largest matching DNA share. A tie at the largest share, or no
-     * matching sample or no variants, gives the species' own set (D180).
+     * Returns the skin set that the biomes of the fossils give a clone: the set of the one biome
+     * group with the largest share of the DNA. The groups are never added up by set. When two or
+     * more groups share the largest share, the clone has the base set, also when those groups
+     * belong to one other set (D180); so it has with no sample from a biome.
      *
-     * @param variants the species variants
+     * @param sets the skin sets of the species; empty for facts with none
      * @param shares the drive's biome shares for this species
-     * @return the variant id; empty for the own set
+     * @return the id of the set; {@link SkinSets#BASE} for the base set
      */
-    public static Optional<String> biomeVariant(
-            List<SpeciesData.Variant> variants, Map<BiomeGroup, Double> shares) {
+    public static String biomeVariant(List<SkinSet> sets, Map<BiomeGroup, Double> shares) {
         double largest = 0;
-        String pick = null;
-        for (SpeciesData.Variant variant : variants) {
-            BiomeGroup group = BiomeGroup.byName(variant.biomeGroup());
-            double share = group == null ? 0 : shares.getOrDefault(group, 0D);
-            if (share > 0 && share >= largest) {
-                pick = share > largest ? variant.id() : null;
-                largest = share;
+        BiomeGroup leader = null;
+        for (Map.Entry<BiomeGroup, Double> group : shares.entrySet()) {
+            int order = Double.compare(group.getValue(), largest);
+            if (order > 0) {
+                largest = group.getValue();
+                leader = group.getKey();
+            } else if (order == 0) {
+                leader = null;
             }
         }
-        return Optional.ofNullable(pick);
+        for (SkinSet set : sets) {
+            if (leader != null && set.biomeGroups().contains(leader)) {
+                return set.id();
+            }
+        }
+        return SkinSets.BASE;
     }
 
     /**
@@ -331,7 +338,7 @@ public final class EditRules {
 
     /**
      * Returns the ids that a look list offers, the one list of the screen and of the check: the
-     * species' variants for the Phenotype gene, else the species' horn sets, horn colours or
+     * species' skin sets for the Phenotype gene, else the species' horn sets, horn colours or
      * special genes ({@link BaseSpecies.LookLists}). The special genes are empty until F2.7 fills
      * them (decision 12), and the check refuses a pick that its list does not hold.
      *
@@ -395,7 +402,8 @@ public final class EditRules {
      * <p>A layer percent outside 0 to 100 never gets here: {@link LayerColour} refuses it. Nor does
      * the check name the drive: the server refuses an empty slot itself and gives an unnamed drive
      * its id before the stored copy ({@link #storedGenome}), so a drive put in while the screen is
-     * open passes on both sides.
+     * open passes on both sides. A stored genome of another drive counts as a clean one ({@link
+     * #ownEdits}).
      *
      * <p>The sure flag of the wish is the player's click, and the stored genome keeps its own
      * ({@link #withServerSure}): a click that the drive does not allow any more leaves the pick not
@@ -407,10 +415,11 @@ public final class EditRules {
      * @return {@link EditVerdict#OK}, or the first reason of the refusal
      */
     public static EditVerdict check(DinoData wish, EditContext context, DinoData stored) {
-        DinoData sure = withServerSure(wish, context, stored);
-        DinoData drawn = NamedVariants.withServerPick(sure, stored, context);
-        EditVerdict verdict = checkWish(sure, drawn, context, stored.genderChoice());
-        return verdict == EditVerdict.OK ? NamedVariants.check(wish, stored, context) : verdict;
+        DinoData before = ownEdits(stored, context.drive());
+        DinoData sure = withServerSure(wish, context, before);
+        DinoData drawn = NamedVariants.withServerPick(sure, before, context);
+        EditVerdict verdict = checkWish(sure, drawn, context, before.genderChoice());
+        return verdict == EditVerdict.OK ? NamedVariants.check(wish, before, context) : verdict;
     }
 
     /**
@@ -430,7 +439,10 @@ public final class EditRules {
                 : withoutLostSure(wish, context.drive(), context.gates());
     }
 
-    /** The steps of the check; the colours are those of {@code drawn}, on the server's skin. */
+    /**
+     * The steps of the check; {@code drawn} is the wish on the server's skin, which has the model
+     * and the colours.
+     */
     private static EditVerdict checkWish(
             DinoData wish, DinoData drawn, EditContext context, GenderChoice storedChoice) {
         Objects.requireNonNull(wish, "wish");
@@ -451,7 +463,7 @@ public final class EditRules {
             verdict = checkSlots(wish, context, baseDna);
         }
         if (verdict == EditVerdict.OK) {
-            verdict = checkLooks(wish, context, baseDna);
+            verdict = checkLooks(wish, drawn, context, baseDna);
         }
         if (verdict == EditVerdict.OK
                 && wish.genderSure()
@@ -462,9 +474,59 @@ public final class EditRules {
     }
 
     /**
+     * Returns the edits that the drive in the slot has. Edits belong to the drive that they were
+     * made on ({@link DinoData#sourceDrive}), as files belong to a disk. On another drive, whatever
+     * its DNA, the animal starts clean: no look, gene edit, gender pick or colour comes along. This
+     * is the one place that decides it: the rules that read the Sequencer's stored Edit data take
+     * them through it. The stored data themselves stay until the first edit on the other drive, so
+     * the first drive has its edits again when it is back.
+     *
+     * @param stored the Sequencer's stored Edit data; not changed
+     * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
+     * @return a clean genome of the base when the edits are of another drive ({@link
+     *     #isOfAnotherDrive}), else {@code stored} itself
+     */
+    public static DinoData ownEdits(DinoData stored, DriveData drive) {
+        return ownEdits(stored, drive, stored.getBaseDino());
+    }
+
+    /**
+     * Returns the edits that the drive in the slot has, as {@link #ownEdits(DinoData, DriveData)}
+     * does, with the base that a clean genome gets. The Edit tab and Begin give the one of {@link
+     * DefaultBase#forEdits}: a drive with no DNA of the first drive's dinosaur has its own.
+     *
+     * @param stored the Sequencer's stored Edit data; not changed
+     * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
+     * @param base the base dinosaur of the clean genome; null only for Edit data with no base
+     * @return a clean genome of {@code base} when the edits are of another drive, else {@code
+     *     stored} itself
+     */
+    public static DinoData ownEdits(
+            DinoData stored, DriveData drive, @Nullable EntityType<?> base) {
+        return base != null && isOfAnotherDrive(stored, drive)
+                ? DefaultBase.cleanGenome(base)
+                : stored;
+    }
+
+    /**
+     * Returns true when stored Edit data name another drive than the one in the slot. A drive with
+     * no id is another one too: the server names a drive before it stores an edit. Edit data that
+     * name no drive, such as those of an old save, are of no other drive, and an empty slot has no
+     * other drive in it.
+     *
+     * @param stored the Sequencer's stored Edit data
+     * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
+     */
+    public static boolean isOfAnotherDrive(DinoData stored, DriveData drive) {
+        Optional<UUID> source = stored.sourceDrive();
+        return source.isPresent() && !source.equals(drive.id()) && !drive.equals(DriveData.EMPTY);
+    }
+
+    /**
      * Chooses the genome that Begin prints, the Edit tab starts from and the risk line of the
      * Synthesis tab shows ({@link NamedVariants#printedGenome}); the caller must leave it as it is.
-     * At Begin the server names the drive and stamps it on a new genome ({@link #storedGenome}).
+     * Edits of another drive are none here ({@link #ownEdits}). At Begin the server names the drive
+     * and stamps it on a new genome ({@link #storedGenome}).
      *
      * @param stored the Sequencer's stored Edit data
      * @param context the current drive, gene table, editing values and stored base's facts
@@ -515,7 +577,8 @@ public final class EditRules {
                 drive.id()
                         .orElseThrow(() ->
                                 new IllegalArgumentException("the drive has no id: " + drive));
-        return withServerSure(NamedVariants.resolved(wish, stored, context), context, stored)
+        DinoData before = ownEdits(stored, drive);
+        return withServerSure(NamedVariants.resolved(wish, before, context), context, before)
                 .withVariation(CloneVariation.EMPTY)
                 .withSourceDrive(id);
     }
@@ -644,8 +707,10 @@ public final class EditRules {
      * picks' fixed base, else the variant that the animal draws, {@link Phenotype#modelVariant()})
      * when the species has that colour layer, then the Phenotype order of the layer picks; with no
      * layer picks, Belly and then the other layers of the drawn variant for the genome's gender
-     * choice ({@link BaseSpecies#isColourLayer}), in the order of the species file. No detail layer
-     * ({@link #FIXED_COLOUR_LAYERS}) and no layer twice.
+     * choice, in the order of the species file, without a layer that the whole set does not draw
+     * ({@link BaseSpecies#wholeSetLayers}), such as a crest that was fitted to another model. Only
+     * colour layers of the species ({@link BaseSpecies#isColourLayer}), no detail layer ({@link
+     * #FIXED_COLOUR_LAYERS}) and no layer twice.
      *
      * @param genome the genome
      * @param species the facts of its base species
@@ -665,29 +730,36 @@ public final class EditRules {
         if (species.isColourLayer(base, choice)) {
             layers.add(base);
         }
-        if (picks != null) {
-            for (VariantLayer key : picks.order()) {
-                addListed(layers, key);
-            }
-            return List.copyOf(layers);
-        }
-        for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
-            VariantLayer key = layer.key();
-            if (key.variant().equals(variant)
-                    && BELLY_LAYER.equals(key.layer())
-                    && species.isColourLayer(key, choice)) {
-                addListed(layers, key);
-            }
-        }
-        for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
-            VariantLayer key = layer.key();
-            if (key.variant().equals(variant)
-                    && !BaseSpecies.BASE_LAYER.equals(key.layer())
-                    && species.isColourLayer(key, choice)) {
+        List<VariantLayer> drawn =
+                picks == null ? wholeSetColours(variant, choice, species) : picks.order();
+        for (VariantLayer key : drawn) {
+            if (species.isColourLayer(key, choice)) {
                 addListed(layers, key);
             }
         }
         return List.copyOf(layers);
+    }
+
+    /** The colour entries of a whole variant but its base: Belly, then the others in file order. */
+    private static List<VariantLayer> wholeSetColours(
+            String variant, GenderChoice choice, BaseSpecies species) {
+        List<VariantLayer> ownRows = species.wholeSetLayers(variant, choice);
+        List<VariantLayer> colours = new ArrayList<>();
+        for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
+            VariantLayer key = layer.key();
+            // Facts with no rows know only the entries of the file, so each of them counts.
+            if (!key.variant().equals(variant)
+                    || BaseSpecies.BASE_LAYER.equals(key.layer())
+                    || (species.rows() != null && !ownRows.contains(key))) {
+                continue;
+            }
+            if (BELLY_LAYER.equals(key.layer())) {
+                colours.addFirst(key);
+            } else {
+                colours.add(key);
+            }
+        }
+        return colours;
     }
 
     /** Adds a layer to the colour window's list unless it is a detail layer or already in it. */
@@ -705,7 +777,8 @@ public final class EditRules {
 
     /**
      * The values that no screen sends: one that is not a number, a share out of range, no dinosaur
-     * base, a rolled value or an incubation value.
+     * base, a rolled value or an incubation value. The pigment genes and the pull of the fossil
+     * biomes on them are the server's own, as what the hatch rolls is.
      */
     private static EditVerdict checkValues(DinoData wish, BaseSpecies base) {
         if (!isAllNumbers(wish)) {
@@ -722,7 +795,9 @@ public final class EditRules {
         if (wish.getBaseDino() == null || !base.dinosaur()) {
             return EditVerdict.BASE_NOT_DINOSAUR;
         }
-        if (!wish.variation().isEmpty()) {
+        if (!wish.variation().isEmpty()
+                || !wish.pigment().equals(PigmentGenes.NORMAL)
+                || !wish.pigmentPull().equals(PigmentPull.NONE)) {
             return EditVerdict.ROLLED_VALUE;
         }
         return isIncubating(wish) ? EditVerdict.INCUBATING : EditVerdict.OK;
@@ -911,7 +986,8 @@ public final class EditRules {
      * special genes (decision 12). A forged id would take an edit slot that no control can give
      * back.
      */
-    private static EditVerdict checkLooks(DinoData wish, EditContext context, double baseDna) {
+    private static EditVerdict checkLooks(
+            DinoData wish, DinoData drawn, EditContext context, double baseDna) {
         LookChoices look = wish.lookChoices();
         BaseSpecies species = context.base();
         EditGates gates = context.gates();
@@ -942,7 +1018,7 @@ public final class EditRules {
         }
         return phenotype
                 .layers()
-                .map(picks -> checkLayerPicks(picks, wish, context))
+                .map(picks -> checkLayerPicks(picks, drawn, context))
                 .orElse(EditVerdict.OK);
     }
 
@@ -952,9 +1028,9 @@ public final class EditRules {
     }
 
     /**
-     * True when the Variant pick and the variant of each fixed layer are variants of the species
-     * ({@link BaseSpecies#hasVariant}); no Variant pick is the own set. Checked over every fixed
-     * layer before any other layer fault, so the order of the map never picks the reason.
+     * True when the Variant pick and the variant of each fixed layer are skin sets of the species
+     * ({@link BaseSpecies#hasVariant}). Checked over every fixed layer before any other layer
+     * fault, so the order of the map never picks the reason.
      */
     private static boolean hasOnlyVariantsOf(Phenotype phenotype, BaseSpecies species) {
         if (!phenotype.variant().map(species::hasVariant).orElse(true)) {
@@ -974,33 +1050,42 @@ public final class EditRules {
 
     /**
      * The layer picks of a mixed look (D811), whose variants {@link #hasOnlyVariantsOf} checked: a
-     * sure sex, every variant hatched on the drive, an order of colour layers of the sex, each once
-     * and never the base, and fixed layers that are Base or a detail layer of their variant for the
-     * sex ({@link BaseSpecies#isDetailLayer}, from the layer table {@link SpeciesLayers}): so a
-     * pattern of either sex and an unknown name are refused.
+     * sure sex, every variant hatched on the drive, and only layers with a file for the model that
+     * the animal draws ({@link BaseSpecies#availableLayers}): an order of belly and pattern layers,
+     * no two of one name and never the base, and as the fixed layers a base, or a detail layer of
+     * its variant for the sex ({@link BaseSpecies#isDetailLayer}). So a pattern of either sex and
+     * an unknown name are refused among the fixed layers.
+     *
+     * @param drawn the wish on the server's skin: its Variant pick, or the biome with no pick,
+     *     gives the model
      */
     private static EditVerdict checkLayerPicks(
-            LayerPicks picks, DinoData wish, EditContext context) {
-        GenderChoice choice = wish.genderChoice();
+            LayerPicks picks, DinoData drawn, EditContext context) {
+        GenderChoice choice = drawn.genderChoice();
         if (choice == GenderChoice.RANDOM) {
             return EditVerdict.PHENOTYPE_GENDER_RANDOM;
         }
         BaseSpecies species = context.base();
-        if (firstUnhatched(wish, species, context.drive()).isPresent()) {
+        if (firstUnhatched(drawn, species, context.drive()).isPresent()) {
             return EditVerdict.PHENOTYPE_NOT_HATCHED;
         }
-        Set<VariantLayer> ordered = new HashSet<>();
+        Phenotype look = NamedVariants.withBiomeVariant(drawn, context).lookChoices().phenotype();
+        List<VariantLayer> available = species.availableLayers(look.modelVariant(), choice);
+        Set<String> names = new HashSet<>();
         for (VariantLayer layer : picks.order()) {
             if (BaseSpecies.BASE_LAYER.equals(layer.layer())
-                    || !species.isColourLayer(layer, choice)
-                    || !ordered.add(layer)) {
+                    || !available.contains(layer)
+                    || !names.add(layer.layer())) {
                 return EditVerdict.PHENOTYPE_LAYER_INVALID;
             }
         }
         for (Map.Entry<String, String> fixed : picks.fixedLayers().entrySet()) {
             VariantLayer layer = new VariantLayer(fixed.getValue(), fixed.getKey());
-            if (!BaseSpecies.BASE_LAYER.equals(fixed.getKey())
-                    && !species.isDetailLayer(layer, choice)) {
+            boolean allowed =
+                    BaseSpecies.BASE_LAYER.equals(fixed.getKey())
+                            ? available.contains(layer)
+                            : species.isDetailLayer(layer, choice);
+            if (!allowed) {
                 return EditVerdict.PHENOTYPE_LAYER_INVALID;
             }
         }
@@ -1013,7 +1098,7 @@ public final class EditRules {
      * @param wish the genome whose base is being edited
      * @param species the base species' look facts
      * @param drive the drive in the slot
-     * @return the missing variant, including the empty id for the own set, or empty if all hatched
+     * @return the missing variant, including the empty id for the base set, or empty if all hatched
      */
     public static Optional<String> firstUnhatched(
             DinoData wish, BaseSpecies species, DriveData drive) {

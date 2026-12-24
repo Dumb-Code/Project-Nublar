@@ -31,6 +31,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.LookRowsTest;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -163,8 +164,9 @@ class ColourControlTest {
 
     /** A model of a species with a Sorna and a Nublar look, on a drive with 80 % of the plains. */
     private static EditModel onThePlains(DinoData wish, DriveData extra) {
+        List<String> variants = List.of(VariantLayer.OWN_SET, "sorna", "nublar");
         List<BaseSpecies.ColourLayer> layers = new ArrayList<>();
-        for (String variant : List.of("sorna", "nublar")) {
+        for (String variant : variants) {
             for (String layer : List.of("base", "belly")) {
                 layers.add(new BaseSpecies.ColourLayer(new VariantLayer(variant, layer), null));
             }
@@ -174,15 +176,16 @@ class ColourControlTest {
                         true,
                         false,
                         false,
-                        List.of("sorna", "nublar"),
+                        variants,
                         layers,
                         BaseSpecies.LookLists.NONE,
                         List.of(),
                         Map.of(),
                         List.of(),
-                        List.of(
+                        LookRowsTest.setsOf(
                                 new SpeciesData.Variant("sorna", "forest", "sorna"),
-                                new SpeciesData.Variant("nublar", "plains", "nublar")));
+                                new SpeciesData.Variant("nublar", "plains", "nublar")),
+                        null);
         DNAData plains = new DNAData();
         plains.setEntityType(EntityTypes.HORSE);
         plains.setDnaPercentage(0.3);
@@ -564,7 +567,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -632,7 +635,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -685,7 +688,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         Map<VariantLayer, LayerColour> stored = Map.of(BASE, LayerColour.of(TURTLE_GREEN));
         DinoData server = genome().withLayerColours(stored);
@@ -1055,7 +1058,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -1105,7 +1108,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -1164,7 +1167,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES, clones),
                         (wish, viewVersion) -> 0,
                         reason -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData applied = genome().withGenderChoice(GenderChoice.MALE, true);
         applied.setGeneValue(Genes.byName("speed"), 5);
@@ -1195,7 +1198,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES, DriveData.EMPTY, 0.6),
                         recording(sent),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         candidate.follow(genome().withGenderChoice(GenderChoice.MALE, false), EditGates.DEFAULTS);
         ColourTry colourTry = new ColourTry();
@@ -1308,7 +1311,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         recording(sent),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);
@@ -1341,7 +1344,7 @@ class ColourControlTest {
                         wish -> model(wish, SPECIES),
                         colourTry.sending(recording(sent)),
                         refused -> {},
-                        () -> null,
+                        (stored, picks) -> stored.getBaseDino(),
                         base -> {});
         DinoData server = genome();
         candidate.follow(server, EditGates.DEFAULTS);

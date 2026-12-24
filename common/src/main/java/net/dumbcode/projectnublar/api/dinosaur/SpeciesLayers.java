@@ -303,6 +303,28 @@ public final class SpeciesLayers {
         return colourIndex == FIXED ? Kind.DETAIL : Kind.PATTERN;
     }
 
+    /**
+     * The layers of one species, for the questions of {@link LookRows}. Two of one species are
+     * equal, so the facts of a species that hold one are too.
+     *
+     * @param species the species' entity type id
+     */
+    public record OfSpecies(Identifier species) implements LookRows.Fitted {
+        /**
+         * Checks the id.
+         *
+         * @throws NullPointerException if {@code species} is null
+         */
+        public OfSpecies {
+            Objects.requireNonNull(species, "species");
+        }
+
+        @Override
+        public List<Layer> rows(SkinSet set, @Nullable Identifier model, Gender sex) {
+            return fitted(species, set, model, sex);
+        }
+    }
+
     /** What a layer is to the colour rules. */
     public enum Kind {
         /** The base pass, {@code base}: the body colour. */

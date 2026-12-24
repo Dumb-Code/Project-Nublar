@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -176,6 +177,48 @@ class RiskStripTest {
         assertSame(stored, ofFull);
         assertNotEquals(cleanLine, line(ofFull), "the line of the edit");
         assertEquals(before, stored, "the stored genome");
+    }
+
+    /** Edits belong to their drive: with another one in the slot the line is of a clean genome. */
+    @Test
+    void theSynthesisLineOfAnotherDriveIsOfTheCleanGenome() {
+        UUID first = new UUID(0L, 1L);
+        DinoData stored = DefaultBase.cleanGenome(EntityTypes.HORSE);
+        stored.setGeneValue(IMMUNITY, 5);
+        stored = stored.withSourceDrive(first);
+        DriveData full = drive(Map.of(EntityTypes.HORSE, 1.0, EntityTypes.TURTLE, 1.0));
+
+        assertSame(stored, genomeOfBegin(stored, full.withId(first), null));
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.HORSE),
+                genomeOfBegin(stored, full.withId(new UUID(0L, 2L)), null));
+    }
+
+    /**
+     * Edits of another drive with too little DNA of their base: Begin takes the drive's own
+     * dinosaur, the one that the Sequence tab selects first. The base stays when the drive can make
+     * no dinosaur.
+     */
+    @Test
+    void theSynthesisLineOfADriveWithoutTheBaseIsOfItsOwnDinosaur() {
+        DinoData stored =
+                DefaultBase.cleanGenome(EntityTypes.HORSE).withSourceDrive(new UUID(0L, 1L));
+        UUID second = new UUID(0L, 2L);
+        DriveData donkeys = drive(Map.of(EntityTypes.DONKEY, 1.0, EntityTypes.HORSE, 0.4));
+        DriveData none = drive(Map.of(EntityTypes.DONKEY, 0.4, EntityTypes.HORSE, 0.4));
+
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.DONKEY),
+                genomeOfBegin(stored, donkeys.withId(second), EntityTypes.HORSE));
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.HORSE),
+                genomeOfBegin(stored, none.withId(second), EntityTypes.DONKEY));
+        assertSame(stored, genomeOfBegin(stored, donkeys.withId(new UUID(0L, 1L)), null));
+        // With a clone threshold of 0 Begin still asks for some DNA of the base.
+        DriveData little = drive(Map.of(EntityTypes.DONKEY, 0.01)).withId(second);
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.DONKEY),
+                genomeOfBegin(stored, little, null, withCloneThreshold(0)));
     }
 
     /**

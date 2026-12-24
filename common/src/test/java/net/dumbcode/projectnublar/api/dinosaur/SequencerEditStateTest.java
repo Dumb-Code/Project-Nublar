@@ -53,7 +53,7 @@ class SequencerEditStateTest {
     void withNoDinosaurBaseTheRunTakesACopyOfTheEditData() {
         DinoData stored = DefaultBase.cleanGenome(EntityTypes.HORSE);
 
-        var start = SequencerEditState.runStart(stored, HIDDEN, null);
+        var start = SequencerEditState.runStart(stored, EntityTypes.HORSE, HIDDEN, null);
 
         assertEquals(stored, start.genome());
         assertNotSame(stored, start.genome());
@@ -61,8 +61,9 @@ class SequencerEditStateTest {
     }
 
     /**
-     * Below 100 % DNA Begin prints the variant of the drive's biomes, the plains' Nublar here: a
-     * clean genome hides nothing. At 100 % the genome goes as it is, with its hidden colours.
+     * Begin prints the skin set of the drive's biomes, the plains' Nublar here: a clean genome
+     * hides nothing. At 100 % DNA a genome with a pick of the player goes as it is, with its hidden
+     * colours.
      */
     @Test
     void aCleanGenomeThatBeginPrintsHidesNothing() {
@@ -76,30 +77,43 @@ class SequencerEditStateTest {
         more.setEntityType(EntityTypes.HORSE);
         more.setDnaPercentage(0.2);
 
-        var eighty = SequencerEditState.runStart(stored, HIDDEN, context(drive));
-        var full = SequencerEditState.runStart(stored, HIDDEN, context(drive.withSample(more)));
+        var eighty = SequencerEditState.runStart(stored, EntityTypes.HORSE, HIDDEN, context(drive));
+        DinoData picked =
+                stored.withLookChoices(
+                        new LookChoices(
+                                new Phenotype(
+                                        Optional.of("nublar"), Optional.empty(), Optional.empty()),
+                                Optional.empty(),
+                                Optional.empty(),
+                                List.of()));
+        var full =
+                SequencerEditState.runStart(
+                        picked, EntityTypes.HORSE, HIDDEN, context(drive.withSample(more)));
 
         assertEquals(Optional.of("nublar"), eighty.genome().lookChoices().phenotype().variant());
         assertSame(HiddenColours.NONE, eighty.hidden());
-        assertEquals(stored, full.genome());
+        assertEquals(picked, full.genome());
         assertSame(HIDDEN, full.hidden());
     }
 
     private static EditContext context(DriveData drive) {
+        List<SkinSet> sets =
+                LookRowsTest.setsOf(
+                        new SpeciesData.Variant("sorna", "forest", "sorna"),
+                        new SpeciesData.Variant("nublar", "plains", "nublar"));
         BaseSpecies species =
                 new BaseSpecies(
                         true,
                         false,
                         false,
-                        List.of("sorna", "nublar"),
+                        List.of(VariantLayer.OWN_SET, "sorna", "nublar"),
                         List.of(),
                         BaseSpecies.LookLists.NONE,
                         List.of(),
                         Map.of(),
                         List.of(),
-                        List.of(
-                                new SpeciesData.Variant("sorna", "forest", "sorna"),
-                                new SpeciesData.Variant("nublar", "plains", "nublar")));
+                        sets,
+                        null);
         return new EditContext(drive, GeneTable.current(), EditGates.DEFAULTS, species);
     }
 }

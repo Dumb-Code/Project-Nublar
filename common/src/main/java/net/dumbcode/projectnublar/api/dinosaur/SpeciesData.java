@@ -7,15 +7,12 @@ import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.ExtraCodecs;
@@ -988,17 +985,6 @@ public record SpeciesData(
         /** One entry of the {@code variants} list. */
         public static final Codec<Variant> CODEC = MAP_CODEC.codec();
 
-        /**
-         * The synced form: the id, the first biome group and the texture folder; a text that is too
-         * long fails the decode.
-         */
-        public static final StreamCodec<ByteBuf, Variant> STREAM_CODEC =
-                StreamCodec.composite(
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::id,
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::biomeGroup,
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH), Variant::textureSet,
-                        Variant::new);
-
         /** Checks every component and copies the biome groups. */
         public Variant {
             Objects.requireNonNull(id, "id");
@@ -1026,11 +1012,6 @@ public record SpeciesData(
                                         SkinProfile.Overrides overrides) {
             List<String> groups = Stream.concat(biomeGroups.stream(), biomeGroup.stream()).toList();
             return new Variant(id, textureSet, groups, model, maleColourStrength, overrides);
-        }
-
-        /** Returns the first biome group of the set; empty for a set with none. */
-        public String biomeGroup() {
-            return biomeGroups.isEmpty() ? "" : biomeGroups.getFirst();
         }
 
         /**

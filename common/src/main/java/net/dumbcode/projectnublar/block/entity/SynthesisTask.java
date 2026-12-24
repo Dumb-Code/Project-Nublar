@@ -294,9 +294,8 @@ final class SynthesisTask extends MachineTask {
 
     /**
      * Checks the drive for the base that a run would take: the dinosaur of the Edit data, else the
-     * drive's default base ({@link DefaultBase#of}), as {@link
-     * SequencerBlockEntity#takeDinosaurBase} takes it. The drive must hold DNA of it, also with a
-     * clone threshold of 0. Writes nothing.
+     * drive's own one ({@link DefaultBase#forEdits}), as {@link SequencerBlockEntity#dinosaurBase}
+     * gives it. The drive must hold DNA of it, also with a clone threshold of 0. Writes nothing.
      */
     private SynthesisBlock genomeBlock(@Nullable EntityType<?> picked) {
         ItemStack stack = this.sequencer.getItem(SequencerMachine.SLOT_STORAGE);
@@ -305,10 +304,13 @@ final class SynthesisTask extends MachineTask {
         }
         DriveData drive = DriveData.fromStack(stack);
         EditGates gates = NublarConfig.editing().gates();
-        EntityType<?> base = this.sequencer.getDinoData().getBaseDino();
-        if (!DefaultBase.isDinosaur(base)) {
-            base = DefaultBase.of(drive, DefaultBase::isDinosaur, gates, picked);
-        }
+        EntityType<?> base =
+                DefaultBase.forEdits(
+                        this.sequencer.getDinoData(),
+                        drive,
+                        DefaultBase::isDinosaur,
+                        gates,
+                        picked);
         if (base == null) {
             return SynthesisBlock.DINOSAUR;
         }

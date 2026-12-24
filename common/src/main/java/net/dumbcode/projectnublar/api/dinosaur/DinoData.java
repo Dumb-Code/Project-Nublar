@@ -526,7 +526,8 @@ public class DinoData {
 
     /**
      * Returns the id of the drive that the server checked the genome's last edit against; empty for
-     * a genome that no checked edit touched.
+     * a genome that no checked edit touched. The edits belong to that drive: with another one in
+     * the slot the Sequencer starts from a clean genome ({@link EditRules#ownEdits}).
      */
     public Optional<UUID> sourceDrive() {
         return editFields.sourceDrive();

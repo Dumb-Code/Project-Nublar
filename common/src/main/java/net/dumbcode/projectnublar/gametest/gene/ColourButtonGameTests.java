@@ -1,13 +1,17 @@
 package net.dumbcode.projectnublar.gametest.gene;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.ColourTrialResult;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -51,6 +55,8 @@ import net.minecraft.world.item.ItemStack;
  *   <li>{@code asavedpresetleavesthegenomeunchanged}
  *   <li>{@code apresetwiththecolourgenelockedisrefused}
  *   <li>{@code acopieddrivehasthesamepresets}
+ *   <li>{@code arollonanotherdriveisforacleananimal}
+ *   <li>{@code apresetonanotherdriveisunderitsowndinosaur}
  * </ul>
  */
 public final class ColourButtonGameTests {
@@ -193,26 +199,123 @@ public final class ColourButtonGameTests {
     }
 
     /**
-     * A drive with all the Tyrannosaurus DNA, an id and no fish colour: the colour gene is locked.
+     * The edits belong to their drive, a female Tyrannosaurus here. On its own drive Random colours
+     * the layers of a female. On another drive with all the Tyrannosaurus DNA the animal has no sex
+     * pick, so Random colours the layers of both sexes. On a drive with Velociraptor DNA alone
+     * Random and Natural are for a Velociraptor. No press changes the stored edits.
      */
-    private static DriveData rexDriveWithColourGeneLocked() {
-        DNAData rex = new DNAData();
-        rex.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
-        rex.setDnaPercentage(1D);
-        return DriveData.EMPTY.withSample(rex).withId(UUID.randomUUID());
+    public static void aRollOnAnotherDriveIsForACleanAnimal(GameTestHelper helper) {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
+        DriveData own = rexDriveWithColourGeneIsolated();
+        SequencerBlockEntity sequencer = place(helper, own);
+        DinoData edited = femaleOf(own);
+        sequencer.setDinoData(edited.copy());
+        ServerPlayer player = openScreen(helper, sequencer);
+        Set<VariantLayer> female = colourLayers(rex, GenderChoice.FEMALE);
+        Set<VariantLayer> both = colourLayers(rex, GenderChoice.RANDOM);
+        helper.assertTrue(
+                !female.equals(both), "a female has every layer: the test proves nothing");
+
+        SequencerMenu.MenuButton random = SequencerMenu.MenuButton.COLOUR_RANDOM;
+        helper.assertValueEqual(
+                trialOfPress(helper, player, random).colours().keySet(), female, "its own drive");
+        insertDrive(sequencer, rexDriveWithColourGeneIsolated());
+        helper.assertValueEqual(
+                trialOfPress(helper, player, random).colours().keySet(), both, "another drive");
+        insertDrive(sequencer, withColourGeneIsolated(fullDrive(raptor)));
+        Set<VariantLayer> ofRaptor = colourLayers(raptor, GenderChoice.RANDOM);
+        helper.assertValueEqual(
+                trialOfPress(helper, player, random).colours().keySet(),
+                ofRaptor,
+                "a drive with no Tyrannosaurus");
+        Set<VariantLayer> natural =
+                trialOfPress(helper, player, SequencerMenu.MenuButton.COLOUR_NATURAL)
+                        .colours()
+                        .keySet();
+        helper.assertTrue(
+                !natural.isEmpty() && ofRaptor.containsAll(natural),
+                "Natural of a Velociraptor coloured " + natural);
+        assertUnchanged(helper, sequencer, edited, "a press");
+        helper.succeed();
     }
 
     /**
-     * {@link #rexDriveWithColourGeneLocked} with a sample of every fish colour that the colour gene
-     * needs, written into its save as a sequenced tropical fish leaves it: the colour gene is
-     * isolated.
+     * "Save preset" while the stored edits, a Tyrannosaurus, are of another drive. A drive with all
+     * the Tyrannosaurus DNA has the preset under the Tyrannosaurus. A drive with Velociraptor DNA
+     * alone has it under the Velociraptor, whose colours the Edit tab shows. The stored edits do
+     * not change.
      */
+    public static void aPresetOnAnotherDriveIsUnderItsOwnDinosaur(GameTestHelper helper) {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
+        DriveData own = rexDriveWithColourGeneIsolated();
+        SequencerBlockEntity sequencer = place(helper, own);
+        DinoData edited = femaleOf(own);
+        sequencer.setDinoData(edited.copy());
+        ServerPlayer player = openScreen(helper, sequencer);
+
+        for (EntityType<?> type : List.of(rex, raptor)) {
+            insertDrive(sequencer, withColourGeneIsolated(fullDrive(type)));
+            savePreset(player, GREEN_BASE);
+            DriveData drive = driveIn(sequencer);
+            for (EntityType<?> species : List.of(rex, raptor)) {
+                helper.assertValueEqual(
+                        drive.colourPresets(species),
+                        species == type ? List.of(GREEN_BASE) : List.of(),
+                        "the presets of " + species + " on a drive of " + type);
+            }
+        }
+        assertUnchanged(helper, sequencer, edited, "a saved preset");
+        helper.succeed();
+    }
+
+    /** A female Tyrannosaurus that a player edited on this drive. */
+    private static DinoData femaleOf(DriveData drive) {
+        return rexGenome()
+                .withGenderChoice(GenderChoice.FEMALE, true)
+                .withSourceDrive(drive.id().orElseThrow());
+    }
+
+    /** The colour layers that an animal of the species and the gender choice can have. */
+    private static Set<VariantLayer> colourLayers(EntityType<?> type, GenderChoice choice) {
+        BaseSpecies species = BaseSpecies.of(type, SpeciesRegistry::get);
+        Set<VariantLayer> layers = new HashSet<>();
+        for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
+            if (species.isColourLayer(layer.key(), choice)) {
+                layers.add(layer.key());
+            }
+        }
+        return layers;
+    }
+
+    /**
+     * A drive with all the Tyrannosaurus DNA, an id and no fish colour: the colour gene is locked.
+     */
+    private static DriveData rexDriveWithColourGeneLocked() {
+        return fullDrive(EntityInit.TYRANNOSAURUS_REX.get());
+    }
+
+    /** A drive with all the DNA of one species and an id. */
+    private static DriveData fullDrive(EntityType<?> type) {
+        DNAData sample = new DNAData();
+        sample.setEntityType(type);
+        sample.setDnaPercentage(1D);
+        return DriveData.EMPTY.withSample(sample).withId(UUID.randomUUID());
+    }
+
+    /** {@link #rexDriveWithColourGeneLocked} with the colour gene isolated. */
     private static DriveData rexDriveWithColourGeneIsolated() {
+        return withColourGeneIsolated(rexDriveWithColourGeneLocked());
+    }
+
+    /**
+     * The drive with a sample of every fish colour that the colour gene needs, written into its
+     * save as a sequenced tropical fish leaves it: the colour gene is isolated.
+     */
+    private static DriveData withColourGeneIsolated(DriveData drive) {
         CompoundTag saved =
-                (CompoundTag)
-                        DriveData.CODEC
-                                .encodeStart(NbtOps.INSTANCE, rexDriveWithColourGeneLocked())
-                                .getOrThrow();
+                (CompoundTag) DriveData.CODEC.encodeStart(NbtOps.INSTANCE, drive).getOrThrow();
         ListTag colours = new ListTag();
         for (DyeColor colour : EditRules.colourNeeds()) {
             colours.add(StringTag.valueOf(colour.getSerializedName()));
@@ -224,11 +327,15 @@ public final class ColourButtonGameTests {
     /** Places a Sequencer with a Tyrannosaurus genome and a Hard Drive that holds {@code drive}. */
     private static SequencerBlockEntity place(GameTestHelper helper, DriveData drive) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        insertDrive(sequencer, drive);
+        sequencer.setDinoData(rexGenome());
+        return sequencer;
+    }
+
+    private static void insertDrive(SequencerBlockEntity sequencer, DriveData drive) {
         ItemStack stack = new ItemStack(ItemInit.HARD_DRIVE.get());
         drive.saveTo(stack);
         sequencer.setItem(SequencerMachine.SLOT_STORAGE, stack);
-        sequencer.setDinoData(rexGenome());
-        return sequencer;
     }
 
     /** A Tyrannosaurus at 100 % share with no donor and no edit. */

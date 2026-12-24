@@ -16,9 +16,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link BaseSpecies}: the server takes the variants and the named variants of a species from its
- * file, and a client takes them from the Edit tab's view, so both check a pick in the same way. The
- * mod's entity types are not in the registry in a unit test, so the tests give the facts an id.
+ * {@link BaseSpecies}: the server takes the skin sets and the named variants of a species from its
+ * file. A client takes the sets from the species sync and the named variants from the Edit tab's
+ * view, so both check a pick in the same way. The mod's entity types are not in the registry in a
+ * unit test, so the tests give the facts an id.
  */
 class BaseSpeciesTest {
     private static final Identifier RAPTOR = Constants.modLoc("velociraptor");
@@ -31,6 +32,7 @@ class BaseSpeciesTest {
                     new SpeciesData.Variant("sorna", "forest", "raptor_sorna"));
 
     private static SpeciesData.Look look;
+    private static SpeciesData species;
     private static SpeciesProjection projection;
 
     @BeforeAll
@@ -50,6 +52,7 @@ class BaseSpeciesTest {
                         List.of(),
                         List.of(),
                         List.of(blue, delta));
+        species = SpeciesData.FALLBACK.withLook(look);
         projection =
                 new SpeciesProjection(
                         RAPTOR,
@@ -57,32 +60,45 @@ class BaseSpeciesTest {
                         "cretaceous",
                         List.of(
                                 new SpeciesProjection.LayerMedian(OWN_BODY, null, null),
-                                new SpeciesProjection.LayerMedian(SORNA_BODY, null, null)));
+                                new SpeciesProjection.LayerMedian(SORNA_BODY, null, null)),
+                        Optional.empty(),
+                        LayerColour.MAX_RGB,
+                        1,
+                        1,
+                        1,
+                        1,
+                        1,
+                        SkinData.of(species));
     }
 
     @Test
     void theServerFactsHoldTheNamedVariants() {
-        BaseSpecies server = BaseSpecies.ofLook(RAPTOR, false, look);
+        BaseSpecies server = BaseSpecies.ofLook(RAPTOR, false, species);
 
         assertEquals(look.namedVariants(), server.namedVariants());
         assertEquals(
                 40.0,
                 server.namedVariants().getFirst().genes().get(Genes.byName("aggression")),
                 "the value as written");
-        assertEquals(VARIANTS, server.variantData());
-        assertEquals(List.of("nublar", "sorna"), server.variants());
+        assertEquals(SkinSets.of(species), server.sets());
+        assertEquals(
+                List.of(VariantLayer.OWN_SET, "nublar", "sorna"),
+                server.variants(),
+                "the base set is one of the sets, also of a species that lists others");
     }
 
     /** All facts but the colour units, which no client has, are those of the server. */
     @Test
     void theClientFactsHoldTheViewsVariants() {
-        BaseSpecies server = BaseSpecies.ofLook(RAPTOR, true, look);
+        BaseSpecies server = BaseSpecies.ofLook(RAPTOR, true, species);
 
         BaseSpecies client =
-                BaseSpecies.ofProjection(RAPTOR, true, projection, VARIANTS, look.namedVariants());
+                BaseSpecies.ofProjection(RAPTOR, true, projection, look.namedVariants());
 
         assertTrue(client.hasVariant("sorna"));
-        assertFalse(client.hasVariant(VariantLayer.OWN_SET));
+        assertTrue(client.hasVariant(VariantLayer.OWN_SET));
+        assertEquals(List.of(VariantLayer.OWN_SET, "nublar", "sorna"), client.variants());
+        assertEquals(new SpeciesLayers.OfSpecies(RAPTOR), client.rows());
         assertFalse(server.colourUnits().isEmpty());
         assertEquals(
                 new BaseSpecies(
@@ -95,17 +111,18 @@ class BaseSpeciesTest {
                         server.detailLayers(),
                         Map.of(),
                         server.namedVariants(),
-                        server.variantData()),
+                        server.sets(),
+                        server.rows()),
                 client);
     }
 
+    /** Before the species sync a client knows no projection of the species. */
     @Test
     void withNoViewTheClientHasOnlyTheOwnSet() {
-        BaseSpecies client =
-                BaseSpecies.ofProjection(RAPTOR, false, projection, List.of(), List.of());
+        BaseSpecies client = BaseSpecies.ofProjection(RAPTOR, false, null, List.of());
 
         assertEquals(List.of(VariantLayer.OWN_SET), client.variants());
-        assertEquals(List.of(), client.variantData());
+        assertEquals(List.of(), client.sets());
         assertEquals(List.of(), client.namedVariants());
         assertFalse(client.hasVariant("sorna"));
     }

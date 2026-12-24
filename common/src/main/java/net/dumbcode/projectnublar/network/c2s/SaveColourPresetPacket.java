@@ -121,7 +121,7 @@ public record SaveColourPresetPacket(
         if (viewVersion != sequencer.viewVersion()) {
             verdict = EditVerdict.STALE_VIEW;
         } else {
-            BaseSpecies base = BaseSpecies.of(sequencer.getDinoData().getBaseDino(), species);
+            BaseSpecies base = BaseSpecies.of(sequencer.editsInSlot().getBaseDino(), species);
             verdict = sequencer.saveColourPreset(colours, base);
         }
         if (verdict != EditVerdict.OK) {

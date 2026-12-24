@@ -92,7 +92,7 @@ public final class SequencerColourButtons {
         if (!EditRules.isIsolated(drive, COLOUR, GeneTable.current())) {
             return new ColourTrialPayload(containerId, ColourTrialResult.LOCKED, Map.of());
         }
-        DinoData genome = sequencer.getDinoData();
+        DinoData genome = sequencer.editsInSlot();
         BaseSpecies base = BaseSpecies.of(genome.getBaseDino(), SpeciesRegistry::get);
         Map<VariantLayer, LayerColour> colours;
         if (result == ColourTrialResult.NATURAL) {

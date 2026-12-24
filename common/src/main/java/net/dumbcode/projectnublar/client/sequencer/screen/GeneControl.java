@@ -245,6 +245,8 @@ final class GeneControl {
 
     /**
      * Returns the genome with a clicked choice: Male or Female is sure when the drive allows it.
+     * Another sex can have other swatch layers, so a donor swatch colour with no place there goes
+     * while the drive locks colours of the player's own ({@link EditRules#withoutLockedColours}).
      */
     static DinoData gender(EditModel model, GenderChoice choice) {
         DinoData genome = model.candidate();
@@ -258,9 +260,9 @@ final class GeneControl {
                         || look.layers().orElseThrow().order().stream()
                                 .anyMatch(layer ->
                                         !model.sources().base().isColourLayer(layer, choice)))) {
-            return ChoiceList.phenotype(next, look.withLayers(null));
+            next = ChoiceList.phenotype(next, look.withLayers(null));
         }
-        return next;
+        return EditRules.withoutLockedColours(next, model.context());
     }
 
     /** Returns the genome with its own Male or Female made sure by the player's click (D906). */

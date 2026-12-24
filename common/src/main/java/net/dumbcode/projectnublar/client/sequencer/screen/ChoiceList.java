@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
@@ -157,7 +158,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 if (!model.sources().base().hasVariant(id)) {
                     return genome;
                 }
-                return phenotype(genome, VariantPicks.whole(id));
+                return withPicked(model, VariantPicks.whole(id));
             }
             case HORN_SET -> set = togglePick(set, id);
             case HORN_COLOUR -> colour = togglePick(colour, id);
@@ -187,6 +188,20 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 new LookChoices(next, old.hornSet(), old.hornColour(), old.specialGenes()));
     }
 
+    /**
+     * Returns the candidate with a look that the player picks in the Phenotype list. Another look
+     * can move the donor swatches to other layers ({@link EditRules#donorSwatchLayers}). So while
+     * the drive locks colours of the player's own, a swatch colour that has no place in the new
+     * look goes, as with a donor that leaves the mix. Else the server would refuse the click.
+     *
+     * @param model the page's model
+     * @param next the picked look
+     * @return a new genome
+     */
+    static DinoData withPicked(EditModel model, Phenotype next) {
+        return EditRules.withoutLockedColours(phenotype(model.candidate(), next), model.context());
+    }
+
     static boolean layersOpen(EditModel model) {
         DinoData genome = model.candidate();
         return model.isLookOpen(LookChoice.PHENOTYPE)
@@ -195,24 +210,17 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                         .isEmpty();
     }
 
+    /** The layers with a file for the model that the preview shows, the base of each set too. */
     private static List<VariantLayer> available(EditModel model) {
-        BaseSpecies species = model.sources().base();
-        GenderChoice gender = model.candidate().genderChoice();
-        var keys = new LinkedHashSet<VariantLayer>();
-        for (String variant : species.variants()) {
-            for (BaseSpecies.ColourLayer layer : species.colourLayers()) {
-                VariantLayer key = layer.key();
-                if (variant.equals(key.variant())
-                        && !BASE.equals(key.layer())
-                        && species.isColourLayer(key, gender)) {
-                    keys.add(key);
-                }
-            }
-        }
-        return List.copyOf(keys);
+        DinoData genome = model.candidate();
+        String modelSet = VariantPicks.shownVariant(genome, model.sources());
+        return model.sources().base().availableLayers(modelSet, genome.genderChoice());
     }
 
-    /** Belly starts below the patterns. An explicit order contains only the switched-on rows. */
+    /**
+     * Returns the belly and pattern layers that are on, from the bottom to the top: the layer
+     * picks, else those of the shown variant as the artist stacked them.
+     */
     static List<VariantLayer> order(EditModel model) {
         DinoData genome = model.candidate();
         Phenotype look = genome.lookChoices().phenotype();
@@ -220,42 +228,48 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             return look.layers().orElseThrow().order();
         }
         String variant = VariantPicks.shownVariant(genome, model.sources());
-        List<VariantLayer> result = new ArrayList<>();
-        for (VariantLayer key : available(model)) {
-            if (key.variant().equals(variant)) {
-                if (BELLY.equals(key.layer())) {
-                    result.addFirst(key);
-                } else {
-                    result.add(key);
-                }
-            }
-        }
-        return List.copyOf(result);
+        return model.sources().base().wholeSetLayers(variant, genome.genderChoice());
     }
 
     private static DinoData withOrder(EditModel model, List<VariantLayer> order) {
+        Phenotype old = model.candidate().lookChoices().phenotype();
+        Map<String, String> fixed = old.layers().map(LayerPicks::fixedLayers).orElse(Map.of());
+        return withLayers(model, new LayerPicks(fixed, order));
+    }
+
+    /**
+     * Returns the candidate with these layer picks. They fit only the model of the shown variant,
+     * so that variant is a pick from now on, also when the biome gave it.
+     */
+    private static DinoData withLayers(EditModel model, LayerPicks layers) {
         DinoData genome = model.candidate();
         Phenotype old = genome.lookChoices().phenotype();
-        Map<String, String> fixed = old.layers().map(LayerPicks::fixedLayers).orElse(Map.of());
-        return withLayers(genome, new LayerPicks(fixed, order));
+        return withPicked(
+                model,
+                new Phenotype(
+                        Optional.of(VariantPicks.shownVariant(genome, model.sources())),
+                        old.namedVariant(),
+                        Optional.of(layers),
+                        old.namedVariantGenes()));
     }
 
-    private static DinoData withLayers(DinoData genome, LayerPicks layers) {
-        return phenotype(genome, genome.lookChoices().phenotype().withLayers(layers));
-    }
-
+    /**
+     * Returns the candidate with a pattern layer turned on or off. A layer that is turned on takes
+     * the place of one with the same name, such as the crest of another variant.
+     */
     static DinoData toggle(EditModel model, VariantLayer key) {
-        if (!layersOpen(model) || !available(model).contains(key) || BELLY.equals(key.layer())) {
+        if (!layersOpen(model)
+                || !available(model).contains(key)
+                || BASE.equals(key.layer())
+                || BELLY.equals(key.layer())) {
             return model.candidate();
         }
-        List<VariantLayer> next = new ArrayList<>(order(model));
+        List<VariantLayer> order = order(model);
+        List<VariantLayer> next = new ArrayList<>(order);
         if (!next.remove(key)) {
-            if (next.size() == LayerPicks.MAX_ORDER) {
-                return model.candidate();
-            }
-            next.add(key);
+            next = LookRows.withPick(order, key);
         }
-        return withOrder(model, next);
+        return next.size() > LayerPicks.MAX_ORDER ? model.candidate() : withOrder(model, next);
     }
 
     static DinoData move(EditModel model, VariantLayer key, int destination) {
@@ -271,29 +285,44 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         return withOrder(model, next);
     }
 
+    /** Returns the candidate with the layer of the next variant that has it, else as it is. */
     private static DinoData cycleLayer(EditModel model, VariantLayer key) {
         DinoData genome = model.candidate();
-        List<String> variants = model.sources().base().variants();
-        boolean belly = BELLY.equals(key.layer());
+        VariantLayer next = nextLayer(model, key);
+        if (next == null) {
+            return genome;
+        }
+        if (BELLY.equals(key.layer())) {
+            return withOrder(model, LookRows.withPick(order(model), next));
+        }
+        Phenotype look = genome.lookChoices().phenotype();
+        Map<String, String> fixed =
+                new HashMap<>(look.layers().map(LayerPicks::fixedLayers).orElse(Map.of()));
+        fixed.put(next.layer(), next.variant());
+        return withLayers(model, new LayerPicks(fixed, order(model)));
+    }
+
+    /**
+     * Returns the layer that a click on a Base, Belly or detail row goes to: that of the next
+     * variant that the server allows for the shown model; null when no other variant has one.
+     */
+    private static @Nullable VariantLayer nextLayer(EditModel model, VariantLayer key) {
+        BaseSpecies species = model.sources().base();
+        List<String> variants = species.variants();
+        boolean drawn = BASE.equals(key.layer()) || BELLY.equals(key.layer());
+        List<VariantLayer> available = drawn ? available(model) : List.of();
         int start = variants.indexOf(key.variant());
         for (int i = 1; i < variants.size(); i++) {
-            String id = variants.get((start + i) % variants.size());
-            if (belly) {
-                VariantLayer replacement = new VariantLayer(id, BELLY);
-                if (!model.sources().base().isColourLayer(replacement, genome.genderChoice())) {
-                    continue;
-                }
-                List<VariantLayer> next = new ArrayList<>(order(model));
-                next.set(next.indexOf(key), replacement);
-                return withOrder(model, next);
+            var next = new VariantLayer(variants.get((start + i) % variants.size()), key.layer());
+            boolean allowed =
+                    drawn
+                            ? available.contains(next)
+                            : species.isDetailLayer(next, model.candidate().genderChoice());
+            if (allowed) {
+                return next;
             }
-            Phenotype look = genome.lookChoices().phenotype();
-            Map<String, String> fixed =
-                    new HashMap<>(look.layers().map(LayerPicks::fixedLayers).orElse(Map.of()));
-            fixed.put(key.layer(), id);
-            return withLayers(genome, new LayerPicks(fixed, order(model)));
         }
-        return genome;
+        return null;
     }
 
     private static Component label(String id) {
@@ -612,8 +641,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 }
             }
             int count = variants.size() + named.size();
-            // A single entry cycles too while the row shows none of them, such as the own set of
-            // a species that lists one variant: else that variant could never be picked.
+            // A single entry cycles too while the row shows none of them, such as a variant that a
+            // data reload took away.
             boolean cycles = count > 1 || place < 0;
             EntityType<?> base = this.model.candidate().getBaseDino();
             Component name =
@@ -646,8 +675,9 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             lines.add(new Alert(new Caption(text, Component.empty())));
         }
 
-        private Component tag(String variant) {
-            return cycled(label(variant), this.model.sources().base().variants().size() > 1);
+        /** The variant of a Base, Belly or detail row, with the cycle mark when it has a next. */
+        private Component tag(VariantLayer key) {
+            return cycled(label(key.variant()), nextLayer(this.model, key) != null);
         }
 
         private static Component cycled(Component name, boolean cycles) {
@@ -659,11 +689,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private Line fixed(String layer, Map<String, String> fixed, String variant) {
-            String id = fixed.getOrDefault(layer, variant);
+            var key = new VariantLayer(fixed.getOrDefault(layer, variant), layer);
             return new Fixed(
-                    new Caption(label(layer), tag(id)),
-                    new VariantLayer(id, layer),
-                    this.layerPicks && this.model.sources().base().variants().size() > 1);
+                    new Caption(label(layer), tag(key)),
+                    key,
+                    this.layerPicks && nextLayer(this.model, key) != null);
         }
 
         private void addPatterns(List<Line> lines) {
@@ -671,16 +701,14 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             this.count = order.size();
             var keys = new LinkedHashSet<>(order);
             for (VariantLayer key : available(this.model)) {
-                if (!BELLY.equals(key.layer())) {
+                if (!BASE.equals(key.layer()) && !BELLY.equals(key.layer())) {
                     keys.add(key);
                 }
             }
             for (VariantLayer key : keys) {
                 boolean belly = BELLY.equals(key.layer());
                 var caption =
-                        new Caption(
-                                label(key.layer()),
-                                belly ? tag(key.variant()) : label(key.variant()));
+                        new Caption(label(key.layer()), belly ? tag(key) : label(key.variant()));
                 int place = order.indexOf(key);
                 var slide = new ExactSpring(ExactSpring.MARKER, 0);
                 lines.add(

@@ -25,8 +25,13 @@ import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.LookRowsTest;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SkinData;
+import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -36,6 +41,7 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.minecraft.client.input.KeyEvent;
@@ -60,6 +66,8 @@ class EditCandidateTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
     private static final double TOLERANCE = 1e-9;
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e151");
+    private static final UUID OTHER_DRIVE_ID =
+            UUID.fromString("00000000-0000-0000-0000-00000000e152");
 
     /** The id of the open screen's menu. */
     private static final int MENU = 5;
@@ -74,7 +82,7 @@ class EditCandidateTest {
                     List.of(VariantLayer.OWN_SET),
                     List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
 
-    /** The two variants that a view can give the page (F1.5b Task 25). */
+    /** The two variants that a species sync can give the page beside the base set. */
     private static final List<SpeciesData.Variant> VARIANTS =
             List.of(
                     new SpeciesData.Variant("sorna", "forest", "sorna"),
@@ -142,6 +150,7 @@ class EditCandidateTest {
     void putTheLoadedAnimalsBack() {
         GeneTable.publishLoaded(this.loadedBefore);
         EditView.clear();
+        SpeciesRegistry.clearProjections();
     }
 
     /**
@@ -427,9 +436,10 @@ class EditCandidateTest {
     }
 
     /**
-     * A drive swapped for one that allows less leaves a genome that no single step makes valid: two
-     * donors with one donor slot. The page starts from a clean genome of the base, whose edits are
-     * sent; a drive swapped back gives the stored genome back (F2).
+     * Edits of an old save name no drive, so they count on each one. A drive swapped for one that
+     * allows less leaves a genome that no single step makes valid: two donors with one donor slot.
+     * The page starts from a clean genome of the base, whose edits are sent; a drive swapped back
+     * gives the stored genome back (F2).
      */
     @Test
     void aGenomeThatTheDriveInTheSlotRefusesStartsFromACleanGenome() {
@@ -450,6 +460,116 @@ class EditCandidateTest {
         this.drive = drive(100);
         candidate.follow(server.copy(), GATES);
         assertEquals(server, candidate.model().candidate());
+    }
+
+    /**
+     * The edits belong to the drive that they were made on: another drive of the same dinosaur
+     * starts from a clean one, though it allows each of them. The page sends nothing by itself, so
+     * the Sequencer keeps the edits, and the first drive put back shows them again. An edit on the
+     * other drive goes out alone.
+     */
+    @Test
+    void aSecondDriveStartsFromACleanGenomeAndTheFirstOneShowsItsEditsAgain() {
+        DriveData first = this.drive;
+        DinoData server =
+                withShare(baseOnly(), EntityTypes.TURTLE, 10)
+                        .withGenderChoice(GenderChoice.MALE, true)
+                        .withSourceDrive(DRIVE_ID);
+        EditCandidate candidate = following(server);
+        candidate.pageShown(GATES);
+        assertEquals(server, candidate.model().candidate());
+
+        this.drive = first.withId(OTHER_DRIVE_ID);
+        assertEquals(EditVerdict.OK, model(server).verdict(), "the other drive refuses the edits");
+        candidate.rebuild(GATES);
+
+        assertEquals(baseOnly(), candidate.model().candidate());
+        assertEquals(baseOnly(), candidate.storedGenome(), "what a pick is tested against");
+        assertEquals(List.of(), this.sent, "the page sent the clean start");
+
+        this.drive = first;
+        candidate.rebuild(GATES);
+        assertEquals(server, candidate.model().candidate());
+
+        this.drive = first.withId(OTHER_DRIVE_ID);
+        candidate.follow(synced(server), GATES);
+        candidate.rebuild(GATES);
+        DinoData wolf = withShare(baseOnly(), EntityTypes.WOLF, 10);
+        candidate.change(this.wolfSlider, wolf);
+        candidate.release(this.wolfSlider);
+        assertEquals(List.of(wolf), this.sent);
+        assertEquals(List.of(), this.refusals);
+    }
+
+    /**
+     * A second drive that cannot make the base of the stored edits: the page starts from that
+     * drive's own dinosaur, the one that the Sequence tab selects when the page shows. It claims
+     * nothing, unlike for a Sequencer with no base, so the first drive's edits stay in the
+     * Sequencer and come back with it. An edit of the new dinosaur goes out.
+     */
+    @Test
+    void aSecondDriveWithoutTheBaseStartsFromItsOwnDinosaurAndClaimsNothing() {
+        DriveData first = this.drive;
+        DinoData server = withShare(baseOnly(), EntityTypes.TURTLE, 10).withSourceDrive(DRIVE_ID);
+        EditCandidate candidate = following(server);
+        candidate.pageShown(GATES);
+
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.DONKEY, 1.0))
+                        .withSample(dna(EntityTypes.MULE, 1.0))
+                        .withSample(dna(base, 0.49))
+                        .withSample(dna(EntityTypes.TURTLE, 1.0))
+                        .withId(OTHER_DRIVE_ID);
+        candidate.rebuild(GATES);
+        DinoData donkey = EditModel.cleanGenome(EntityTypes.DONKEY);
+        assertEquals(donkey, candidate.model().candidate());
+
+        candidate.pageHidden();
+        this.selected = EntityTypes.MULE;
+        candidate.pageShown(GATES);
+        DinoData mule = EditModel.cleanGenome(EntityTypes.MULE);
+        assertEquals(mule, candidate.model().candidate(), "the selected dinosaur");
+        assertEquals(List.of(), this.claims, "a claim would take the first drive's edits");
+        assertEquals(List.of(), this.sent);
+
+        this.drive = first;
+        candidate.rebuild(GATES);
+        assertEquals(server, candidate.model().candidate());
+
+        this.drive = first.withId(OTHER_DRIVE_ID);
+        candidate.rebuild(GATES);
+        assertEquals(baseOnly(), candidate.model().candidate(), "a drive that can make the base");
+    }
+
+    /**
+     * The server's view names no species. For edits of another drive it is of the dinosaur that the
+     * server gives with no selection, so a dinosaur that the player selected has no view: its
+     * Variant row must not show the named variants of another one.
+     */
+    @Test
+    void theViewOfASecondDriveCountsForTheServersDinosaurOnly() {
+        EditView.open(MENU, answer -> {});
+        showView(3);
+        DinoData server = baseOnly().withSourceDrive(DRIVE_ID);
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.DONKEY, 1.0))
+                        .withSample(dna(EntityTypes.MULE, 1.0))
+                        .withId(OTHER_DRIVE_ID);
+        this.selected = EntityTypes.MULE;
+        EditCandidate candidate = following(server);
+
+        assertSame(EntityTypes.MULE, candidate.model().candidate().getBaseDino());
+        assertNull(candidate.viewOf(candidate.model().candidate(), this.drive));
+        assertNull(candidate.viewOf(baseOnly(), this.drive), "the base of the first drive");
+        assertSame(
+                EditView.current(),
+                candidate.viewOf(EditModel.cleanGenome(EntityTypes.DONKEY), this.drive));
+        assertSame(
+                EditView.current(),
+                candidate.viewOf(baseOnly(), this.drive.withId(DRIVE_ID)),
+                "the drive of the edits");
     }
 
     /**
@@ -845,8 +965,9 @@ class EditCandidateTest {
     }
 
     /**
-     * A view with other variants or named variants builds the model again, so the Variant row and
-     * the screen's own check know them (F1.5b Task 25). The same view builds nothing again.
+     * A view of another version or with other named variants builds the model again, so the Variant
+     * row and the screen's own check know them, and the variants that the species sync brought
+     * before it. The same view builds nothing again.
      */
     @Test
     void aViewWithOtherVariantsMakesTheModelAgain() {
@@ -864,8 +985,73 @@ class EditCandidateTest {
 
         EditModel after = candidate.model();
         assertNotSame(before, after, "the new view built no model");
-        assertEquals(List.of("sorna", "nublar"), after.sources().base().variants());
+        assertEquals(List.of("", "sorna", "nublar"), after.sources().base().variants());
         assertEquals(List.of(BLUE), after.sources().base().namedVariants());
+    }
+
+    /**
+     * A client of a dedicated server knows the skin sets from the species sync alone: the page
+     * lists the same sets as the server, each with all its biome groups and its model.
+     */
+    @Test
+    void theEditPageOfAClientListsTheSetsOfTheProjection() {
+        SpeciesData.Variant sorna =
+                new SpeciesData.Variant(
+                        "sorna",
+                        "sorna",
+                        List.of("badlands", "hills", "caves"),
+                        Optional.empty(),
+                        SkinSet.FULL_COLOUR_STRENGTH,
+                        SkinProfile.Overrides.NONE);
+        EditView.open(MENU, answer -> {});
+        showSpeciesView(3, List.of(sorna, LookRowsTest.ISLA), List.of());
+
+        List<SkinSet> sets = following(baseOnly()).model().sources().base().sets();
+
+        assertEquals(List.of("", "sorna", "isla"), sets.stream().map(SkinSet::id).toList());
+        assertEquals(
+                List.of(BiomeGroup.BADLANDS, BiomeGroup.HILLS, BiomeGroup.CAVES),
+                sets.get(1).biomeGroups());
+        assertEquals(Optional.empty(), sets.get(1).model());
+        assertEquals(List.of(BiomeGroup.SWAMP), sets.get(2).biomeGroups());
+        assertEquals(LookRowsTest.ISLA.model(), sets.get(2).model());
+        assertEquals(LookRowsTest.setsOf(sorna, LookRowsTest.ISLA), sets, "the server's sets");
+    }
+
+    /**
+     * At 100 % DNA with no pick Begin prints the variant of the drive's biomes, the plains' Nublar
+     * here. The start and the next gene edit hold no pick of it, so a drive of another biome still
+     * gives its own variant. A pick of the player stays.
+     */
+    @Test
+    void aStartAtFullDnaHoldsNoPickOfTheBiomesVariant() {
+        EditView.open(MENU, answer -> {});
+        showSpeciesView(3, VARIANTS, List.of());
+        DNAData plains = dna(base, 1.0);
+        plains.setBiomeGroup(BiomeGroup.PLAINS);
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(plains)
+                        .withSample(dna(EntityTypes.TURTLE, 1.0))
+                        .withId(DRIVE_ID);
+        DinoData server = baseOnly();
+        EditCandidate candidate = following(server);
+        assertEquals(
+                "nublar",
+                candidate.model().genomeToPrint(server).lookChoices().phenotype().modelVariant(),
+                "Begin prints no biome variant: the test proves nothing");
+        assertEquals(server, candidate.model().candidate(), "the start holds the biome's variant");
+
+        Object slider = new Object();
+        DinoData edited = candidate.model().candidate();
+        edited.setGeneValue(Genes.byName("immunity"), 5);
+        candidate.change(slider, edited);
+        assertTrue(candidate.release(slider), "the edit was not sent");
+        assertEquals(Phenotype.NONE, this.sent.getLast().lookChoices().phenotype());
+
+        Phenotype sorna = VariantPicks.whole("sorna");
+        DinoData picked = ChoiceList.phenotype(baseOnly(), sorna);
+        assertEquals(sorna, lookOf(following(picked)), "the start lost the player's pick");
     }
 
     /**
@@ -939,14 +1125,17 @@ class EditCandidateTest {
                         candidate::storedGenome);
         layers.visible = true;
 
-        // Blue goes on to Sorna, which clears it, then to Nublar and to Blue again.
+        // Blue goes on to the base set, which clears it, then to Sorna, Nublar and Blue again.
         clickVariantRow(layers, candidate);
         assertEquals(Optional.empty(), lookOf(candidate).namedVariant(), "the clear kept Blue");
+        assertEquals(Optional.of(""), lookOf(candidate).variant(), "the base set is no pick");
+        clickVariantRow(layers, candidate);
+        assertEquals("sorna", lookOf(candidate).modelVariant());
         clickVariantRow(layers, candidate);
         assertEquals("nublar", lookOf(candidate).modelVariant());
         clickVariantRow(layers, candidate);
 
-        assertEquals(3, this.sent.size(), "a click was not sent: " + this.sent);
+        assertEquals(4, this.sent.size(), "a click was not sent: " + this.sent);
         assertEquals(Optional.of(BLUE.id()), lookOf(candidate).namedVariant());
         assertEquals(
                 Map.of(social, 20.0),
@@ -1270,7 +1459,8 @@ class EditCandidateTest {
                         this::model,
                         send,
                         this.refusals::add,
-                        () -> AnimalPicker.firstBase(pool(), this.selected),
+                        (stored, picks) ->
+                                AnimalPicker.baseOf(pool(), stored, picks ? this.selected : null),
                         this.claims::add);
         candidate.follow(server, GATES);
         return candidate;
@@ -1316,7 +1506,6 @@ class EditCandidateTest {
                 slots,
                 d.specialSlotThresholds(),
                 d.variationPercent(),
-                d.morphChance(),
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),
@@ -1326,18 +1515,31 @@ class EditCandidateTest {
                 d.baseMinShare());
     }
 
-    /** A view with the variants and named variants of the base species reaches the screen. */
+    /**
+     * A species sync with these variants of the base species reaches the client, then a view with
+     * these named variants of it reaches the screen.
+     */
     private static void showSpeciesView(
             int version, List<SpeciesData.Variant> variants, List<NamedVariant> named) {
+        SpeciesData.Look look = SpeciesData.Look.NONE.withVariants(variants);
+        SpeciesRegistry.acceptProjections(
+                List.of(
+                        new SpeciesProjection(
+                                EntityType.getKey(base),
+                                1,
+                                "cretaceous",
+                                List.of(),
+                                Optional.empty(),
+                                0xFFFFFF,
+                                1,
+                                1,
+                                1,
+                                1,
+                                1,
+                                SkinData.of(SpeciesData.FALLBACK.withLook(look)))));
         EditView.accept(
                 new EditViewPayload(
-                        MENU,
-                        version,
-                        HiddenColours.NONE,
-                        Optional.empty(),
-                        Map.of(),
-                        variants,
-                        named));
+                        MENU, version, HiddenColours.NONE, Optional.empty(), Map.of(), named));
         EditView.show();
     }
 
@@ -1395,29 +1597,28 @@ class EditCandidateTest {
     }
 
     /**
-     * The facts of a dinosaur of the test, with the variants of the view, through the Edit page's
-     * one way to build them; a stand-in builds them in place of {@code BaseSpecies.of}.
+     * The facts of a dinosaur of the test, with the variants of the species sync, through the Edit
+     * page's one way to build them; a stand-in builds them in place of {@code BaseSpecies.of}.
      */
     private static BaseSpecies dinosaurFacts(EntityType<?> species) {
         return EditPage.baseSpecies(species, EditView.current(), EditCandidateTest::viewFacts);
     }
 
-    /** The facts that a client has of the test's dinosaur with these variants of a view. */
+    /** The facts that a client has of the test's dinosaur with this projection of the sync. */
     private static BaseSpecies viewFacts(
             @Nullable EntityType<?> species,
             @Nullable SpeciesProjection projection,
-            List<SpeciesData.Variant> variants,
             List<NamedVariant> named) {
-        if (variants.isEmpty() && named.isEmpty()) {
+        if (projection == null) {
             return DINOSAUR;
         }
+        List<SkinSet> sets = SkinSets.of(projection.skins());
         List<String> ids = new ArrayList<>();
         List<BaseSpecies.ColourLayer> layers = new ArrayList<>();
-        for (SpeciesData.Variant variant : variants) {
-            ids.add(variant.id());
+        for (SkinSet set : sets) {
+            ids.add(set.id());
             for (String layer : List.of(BaseSpecies.BASE_LAYER, "belly")) {
-                layers.add(
-                        new BaseSpecies.ColourLayer(new VariantLayer(variant.id(), layer), null));
+                layers.add(new BaseSpecies.ColourLayer(new VariantLayer(set.id(), layer), null));
             }
         }
         return new BaseSpecies(
@@ -1430,11 +1631,12 @@ class EditCandidateTest {
                 List.of(),
                 Map.of(),
                 named,
-                variants);
+                sets,
+                LookRowsTest.RAPTOR_ROWS);
     }
 
     private static boolean isDinosaur(@Nullable EntityType<?> type) {
-        return type == EntityTypes.HORSE || type == EntityTypes.DONKEY;
+        return type == EntityTypes.HORSE || type == EntityTypes.DONKEY || type == EntityTypes.MULE;
     }
 
     /** The picker's pool of the test's drive. */

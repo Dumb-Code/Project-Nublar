@@ -192,8 +192,35 @@ class NamedVariantCodecTest {
         assertRefused(() -> blue(Map.of(gene("agility"), Double.NaN)));
     }
 
+    /**
+     * The view holds named variants and no list of the skin sets, which come with the species sync:
+     * its bytes are those of its other parts.
+     */
     @Test
-    void theViewRoundTripsItsVariantsAndNamedVariants() {
+    void theEditPayloadRoundTripsWithNoVariantList() {
+        Map<Genes.Gene, Double> genes = Map.of(gene("agility"), 10.0);
+        NamedVariant named = new NamedVariant("blue", "sorna", genes);
+        EditViewPayload view =
+                new EditViewPayload(
+                        7, 1, HiddenColours.NONE, Optional.empty(), Map.of(), List.of(named));
+        RegistryFriendlyByteBuf expected = viewUpToTheNamedVariants();
+        expected.writeVarInt(1);
+        expected.writeUtf("blue");
+        expected.writeUtf("sorna");
+        expected.writeVarInt(1);
+        expected.writeUtf("agility");
+        expected.writeDouble(10);
+        RegistryFriendlyByteBuf buf = newBuffer();
+
+        EditViewPayload.STREAM_CODEC.encode(buf, view);
+
+        assertEquals(expected, buf);
+        assertEquals(view, EditViewPayload.STREAM_CODEC.decode(buf));
+        assertFalse(buf.isReadable());
+    }
+
+    @Test
+    void theViewRoundTripsItsNamedVariants() {
         SpeciesData data = SpeciesDataCodecTest.parse(withNamed(ALL_SEVEN)).getOrThrow();
         EditViewPayload view =
                 new EditViewPayload(
@@ -202,7 +229,6 @@ class NamedVariantCodecTest {
                         HiddenColours.NONE,
                         Optional.empty(),
                         Map.of(),
-                        data.look().variants(),
                         data.look().namedVariants());
         RegistryFriendlyByteBuf buf = newBuffer();
 
@@ -210,40 +236,31 @@ class NamedVariantCodecTest {
 
         assertEquals(view, EditViewPayload.STREAM_CODEC.decode(buf));
         assertFalse(buf.isReadable());
-        assertEquals("plain", view.variants().getFirst().id());
         assertEquals("blue", view.namedVariants().getFirst().id());
     }
 
     /** The bytes end after the count: only a count that is checked first gives this exception. */
     @Test
-    void aViewOfSeventeenEntriesOfEitherFailsTheDecode() {
-        RegistryFriendlyByteBuf variants = viewUpToTheVariants();
-        variants.writeVarInt(SpeciesData.Look.MAX_VARIANTS + 1);
-        assertDecodeFails(variants);
-
-        RegistryFriendlyByteBuf namedVariants = viewUpToTheVariants();
-        namedVariants.writeVarInt(0);
+    void aViewOfSeventeenNamedVariantsFailsTheDecode() {
+        RegistryFriendlyByteBuf namedVariants = viewUpToTheNamedVariants();
         namedVariants.writeVarInt(NamedVariant.MAX_PER_SPECIES + 1);
+
         assertDecodeFails(namedVariants);
-        assertEquals(16, SpeciesData.Look.MAX_VARIANTS);
         assertEquals(16, NamedVariant.MAX_PER_SPECIES);
     }
 
     @Test
     void aViewWithATextOf65CharactersFailsTheDecode() {
-        RegistryFriendlyByteBuf variant = viewUpToTheVariants();
-        variant.writeVarInt(1);
-        variant.writeUtf("sorna");
-        variant.writeUtf("forest");
-        variant.writeUtf("x".repeat(65));
-        assertDecodeFails(variant);
+        RegistryFriendlyByteBuf id = viewUpToTheNamedVariants();
+        id.writeVarInt(1);
+        id.writeUtf("x".repeat(65));
+        assertDecodeFails(id);
 
-        RegistryFriendlyByteBuf namedVariant = viewUpToTheVariants();
-        namedVariant.writeVarInt(0);
-        namedVariant.writeVarInt(1);
-        namedVariant.writeUtf("blue");
-        namedVariant.writeUtf("x".repeat(65));
-        assertDecodeFails(namedVariant);
+        RegistryFriendlyByteBuf skin = viewUpToTheNamedVariants();
+        skin.writeVarInt(1);
+        skin.writeUtf("blue");
+        skin.writeUtf("x".repeat(65));
+        assertDecodeFails(skin);
     }
 
     @Test
@@ -325,8 +342,8 @@ class NamedVariantCodecTest {
         return variants;
     }
 
-    /** The bytes of a view with no hidden colour, close pair or link, up to its variants. */
-    private static RegistryFriendlyByteBuf viewUpToTheVariants() {
+    /** The bytes of a view with no hidden colour, close pair or link, up to its named variants. */
+    private static RegistryFriendlyByteBuf viewUpToTheNamedVariants() {
         RegistryFriendlyByteBuf buf = newBuffer();
         buf.writeVarInt(7);
         buf.writeVarInt(1);
@@ -336,10 +353,9 @@ class NamedVariantCodecTest {
         return buf;
     }
 
-    /** The bytes of a view with no variant and one named variant, up to its genes. */
+    /** The bytes of a view with one named variant, up to its genes. */
     private static RegistryFriendlyByteBuf viewUpToTheGenes() {
-        RegistryFriendlyByteBuf buf = viewUpToTheVariants();
-        buf.writeVarInt(0);
+        RegistryFriendlyByteBuf buf = viewUpToTheNamedVariants();
         buf.writeVarInt(1);
         buf.writeUtf("blue");
         buf.writeUtf(VariantLayer.OWN_SET);

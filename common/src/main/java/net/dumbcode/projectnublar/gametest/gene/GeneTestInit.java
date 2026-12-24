@@ -278,6 +278,19 @@ public final class GeneTestInit {
                 () -> NamedVariantGameTests::anUntouchedSequencerPrintsTheBiomeVariant);
         TEST_FUNCTIONS.register(
                 "arefusedbegintakesnobase", () -> NamedVariantGameTests::aRefusedBeginTakesNoBase);
+        // The edits belong to the drive that they were made on.
+        TEST_FUNCTIONS.register(
+                "theeditsstaywiththeirdriveatbegin",
+                () -> NamedVariantGameTests::theEditsStayWithTheirDriveAtBegin);
+        TEST_FUNCTIONS.register(
+                "adrivewithoutthebaseprintsitsowndinosaur",
+                () -> NamedVariantGameTests::aDriveWithoutTheBasePrintsItsOwnDinosaur);
+        TEST_FUNCTIONS.register(
+                "arollonanotherdriveisforacleananimal",
+                () -> ColourButtonGameTests::aRollOnAnotherDriveIsForACleanAnimal);
+        TEST_FUNCTIONS.register(
+                "apresetonanotherdriveisunderitsowndinosaur",
+                () -> ColourButtonGameTests::aPresetOnAnotherDriveIsUnderItsOwnDinosaur);
         // The skin set of the fossil biome (F2.4).
         TEST_FUNCTIONS.register(
                 "avelociraptorfromdesertfossilsisnublarandonefrombadlandsfossilsissorna",
