@@ -110,12 +110,6 @@ final class HerdSteering {
      */
     private long lastEvaluationTick = DinoGroup.UNSET;
 
-    /**
-     * The heading the guard stopped at blocks since the last evaluation, or {@link
-     * ContextSteering#STOP}: masked next time.
-     */
-    private int walledHeading = ContextSteering.STOP;
-
     private boolean waiting;
     private int blockedTicks;
 
@@ -168,7 +162,6 @@ final class HerdSteering {
      */
     void resetHeading() {
         this.heading = ContextSteering.STOP;
-        this.walledHeading = ContextSteering.STOP;
         this.waiting = false;
         this.yieldingOnly = false;
         this.yieldBlocker = null;
@@ -291,13 +284,6 @@ final class HerdSteering {
     /** Read-only: z of the latest {@link #moveToward} target. */
     double lastTargetZ() {
         return this.lastTargetZ;
-    }
-
-    /**
-     * The guard stopped the body at blocks on the heading it walks: the next evaluation masks it.
-     */
-    void maskWalkedHeading() {
-        this.walledHeading = this.heading;
     }
 
     /**
@@ -515,14 +501,14 @@ final class HerdSteering {
     /**
      * Scores the 12 headings (spec steps 1-5) and returns the pick; also sets the pick's free
      * distance from blocks ({@link #blockFree}) for the speed. Stage 1 probes every heading one
-     * block ahead and the members; the heading the guard stopped at blocks since the last
-     * evaluation is masked without a probe. Stage 2 probes only the previous heading (if open) and
-     * the {@link #DEEP_PROBES} best open headings two blocks ahead (mask) and three blocks ahead
+     * block ahead and the members. Stage 2 probes only the previous heading (if open) and the
+     * {@link #DEEP_PROBES} best open headings two blocks ahead (mask) and three blocks ahead
      * (danger); the other open headings are not probed and count as masked. So a wall ahead still
      * leaves the headings along the wall, and a dead end still gives "stop", at a third of the
      * probes. The probes chain heights like {@link BodyFit#reachY}: the mid probe starts from the
      * near probe's stand height and the far probe from the mid one's, so a 1-in-1 rise (one step up
-     * per block) stays open.
+     * per block) stays open. Stage 3 looks at the pick once more, right before the body ({@link
+     * #pickPastCorners}).
      */
     private int evaluate(
             ServerLevel level,
@@ -532,7 +518,6 @@ final class HerdSteering {
             double dx,
             double dz,
             double speed) {
-        ClearanceBox box = this.control.box();
         BodyFit fit = group.fit();
         double x = this.dinosaur.getX();
         double y = this.dinosaur.getY();
@@ -555,18 +540,8 @@ final class HerdSteering {
         for (int h = 0; h < ContextSteering.HEADINGS; h++) {
             double hx = ContextSteering.dirX(h);
             double hz = ContextSteering.dirZ(h);
-            // A guard wall stop is a block mask the probes missed (a corner between 0 and 1 block),
-            // so the heading is not open and does not count as yielding.
             this.nearY[h] =
-                    h == this.walledHeading
-                            ? Double.NaN
-                            : fit.standY(
-                                    level,
-                                    this.dinosaur,
-                                    box,
-                                    x + hx * PROBE_NEAR,
-                                    y,
-                                    z + hz * PROBE_NEAR);
+                    fit.standY(level, this.dinosaur, x + hx * PROBE_NEAR, y, z + hz * PROBE_NEAR);
             boolean open = !Double.isNaN(this.nearY[h]);
             double perTick = open ? maskedSpeed(bodies, self, hx, hz, fullPerTick, attribute) : 0D;
             this.crowder[h] = open ? bodies.crowder(self, hx * perTick, hz * perTick) : -1;
@@ -582,7 +557,6 @@ final class HerdSteering {
                             : 0D;
             this.deep[h] = false;
         }
-        this.walledHeading = ContextSteering.STOP;
         int next = this.heading >= 0 && !this.masked[this.heading] ? this.heading : -1;
         for (int n = 0; n <= DEEP_PROBES; n++) {
             if (next < 0) {
@@ -608,14 +582,13 @@ final class HerdSteering {
                     fit.standY(
                             level,
                             this.dinosaur,
-                            box,
                             x + hx * PROBE_MID,
                             this.nearY[next],
                             z + hz * PROBE_MID);
             if (Double.isNaN(midY)) {
                 this.masked[next] = true;
             } else if (!fit.canStand(
-                    level, this.dinosaur, box, x + hx * PROBE_FAR, midY, z + hz * PROBE_FAR)) {
+                    level, this.dinosaur, x + hx * PROBE_FAR, midY, z + hz * PROBE_FAR)) {
                 this.danger[next] += ContextSteering.DANGER_BLOCKED_FAR;
             }
             next = -1;
@@ -625,8 +598,7 @@ final class HerdSteering {
                 this.masked[h] = true;
             }
         }
-        int pick =
-                ContextSteering.pick(dx, dz, yaw, this.heading, this.masked, this.danger, maxTurn);
+        int pick = pickPastCorners(level, fit, dx, dz, yaw, maxTurn);
         if (pick != ContextSteering.STOP) {
             this.blockFree =
                     this.danger[pick] >= ContextSteering.DANGER_BLOCKED_FAR ? PROBE_MID : PROBE_FAR;
@@ -649,5 +621,41 @@ final class HerdSteering {
             this.yieldBlocker = null;
         }
         return pick;
+    }
+
+    /**
+     * Returns the best open heading on which the guard lets the body go on, or {@link
+     * ContextSteering#STOP}. A heading that it does not is masked, and the next best one is asked.
+     *
+     * <p>The near probe is a block ahead, so it misses a corner between the body and that place,
+     * and it rounds to the grid. Without this look the body stood at such a corner for ever: the
+     * guard held it on that heading, and each evaluation took the same heading again.
+     */
+    private int pickPastCorners(
+            ServerLevel level, BodyFit fit, double dx, double dz, float yaw, double maxTurn) {
+        while (true) {
+            int pick =
+                    ContextSteering.pick(
+                            dx, dz, yaw, this.heading, this.masked, this.danger, maxTurn);
+            if (pick == ContextSteering.STOP || isOpenAtGuard(level, fit, pick)) {
+                return pick;
+            }
+            this.masked[pick] = true;
+        }
+    }
+
+    /**
+     * Whether the body stands where the guard looks on a heading ({@link
+     * HerdMoveControl#GUARD_AHEAD}): rounded to the grid, as the guard tests it, and at the very
+     * place, because the body can touch a block by less than the rounding.
+     */
+    private boolean isOpenAtGuard(ServerLevel level, BodyFit fit, int heading) {
+        double x =
+                this.dinosaur.getX() + ContextSteering.dirX(heading) * HerdMoveControl.GUARD_AHEAD;
+        double z =
+                this.dinosaur.getZ() + ContextSteering.dirZ(heading) * HerdMoveControl.GUARD_AHEAD;
+        double y = this.dinosaur.getY();
+        return fit.canStand(level, this.dinosaur, x, y, z)
+                && fit.canStandExactly(level, this.dinosaur, x, y, z);
     }
 }

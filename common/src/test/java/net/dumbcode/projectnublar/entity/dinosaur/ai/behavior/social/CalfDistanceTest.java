@@ -84,10 +84,22 @@ class CalfDistanceTest {
         assertFalse(tooNear(boxAt(0, 0.85, 2.19), 1.88, 0));
     }
 
+    /** It stops in time: with 0.6 blocks to rest it needs 1.1 blocks of room, not 0.5. */
+    @Test
+    void theWayToRestIsAPartOfTheRoom() {
+        AABB calf = boxAt(0, 0.85, 2.19);
+        assertTrue(tooNear(calf, 2.47, 0, 0.6));
+        assertFalse(tooNear(calf, 2.48, 0, 0.6));
+    }
+
     /** An adult Tyrannosaurus (clearance width 1.75) beside a half-grown one (1.0). */
     private static boolean tooNear(AABB calf, double parentX, double parentY) {
+        return tooNear(calf, parentX, parentY, 0);
+    }
+
+    private static boolean tooNear(AABB calf, double parentX, double parentY, double rollBlocks) {
         AABB parent = boxAt(parentX, 1.56, 4).move(0, parentY, 0);
-        return CalfDistance.tooNear(calf, parent, 1.75, 1);
+        return CalfDistance.tooNear(calf, parent, 1.75, 1, rollBlocks);
     }
 
     private static AABB boxAt(double x, double width, double height) {

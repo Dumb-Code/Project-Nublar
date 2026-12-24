@@ -20,7 +20,7 @@ import java.util.UUID;
  * server tick; for non-leaders it only settles a change of lead ({@link #settleLeaderChange}) and returns.
  * <ul>
  *   <li><b>TRAVEL</b>: record the trail every block walked and measure the side room of each new point with
- *       the clearance box; rebuild the travel order after a join or leave; on a roaming journey set the first
+ *       its own box; rebuild the travel order after a join or leave; on a roaming journey set the first
  *       walk target when the leader's journey-start call ends (fix P10, {@code DinoOneShots}), and set the next
  *       leg each time the walk ends while the leader still gets on (a vanilla walk reaches at most the follow
  *       range and runs 150-249 ticks; legs toward a far target, fix P11, {@link #walkNextLeg}); arrival (within
@@ -481,18 +481,16 @@ public final class HerdLeading {
     }
 
     /**
-     * Side room of a trail point on both sides, with the leader's clearance box (spec: "measured once").
+     * Side room of a trail point on both sides, with the leader's own box (spec: "measured once").
      * Nothing is measured for a point without a direction (a one-point trail).
      */
     private static void measureRoom(ServerLevel level, Dinosaur leader, DinoGroup group, int index, @Nullable LeaderTrail.TrailPoint point) {
         if (point == null || point.dirX() == 0D && point.dirZ() == 0D) {
             return;
         }
-        // The leader's cached box (rebuilt every BOX_REFRESH_TICKS), not a new one per trail point.
-        ClearanceBox box = leader.getMoveControl() instanceof HerdMoveControl control ? control.box() : BodyFit.boxOf(leader);
         BodyFit fit = group.fit();
-        float roomPos = fit.sideRoom(level, leader, box, point.x(), point.y(), point.z(), -point.dirZ(), point.dirX());
-        float roomNeg = fit.sideRoom(level, leader, box, point.x(), point.y(), point.z(), point.dirZ(), -point.dirX());
+        float roomPos = fit.sideRoom(level, leader, point.x(), point.y(), point.z(), -point.dirZ(), point.dirX());
+        float roomNeg = fit.sideRoom(level, leader, point.x(), point.y(), point.z(), point.dirZ(), -point.dirX());
         group.trail().setRoom(index, roomPos, roomNeg);
     }
 }

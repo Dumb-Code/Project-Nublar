@@ -128,11 +128,17 @@ public final class GroupManager {
         return this.groupByMember.get(member);
     }
 
-    /** Starts a new group of two. The caller checks that both animals are groupless. */
+    /**
+     * Starts a new group of two. The caller checks that both animals are groupless.
+     *
+     * <p>Neither of them led or followed before, so nobody has a walk of an old role to drop, also
+     * when the partner outranks the founder and leads at once: each goes on to where it went.
+     */
     void create(UUID founder, UUID partner, int capacity, DinoGroup.Roster roster) {
         DinoGroup group = new DinoGroup(capacity);
         put(group, founder, roster);
         put(group, partner, roster);
+        group.leaderChangeSettled();
     }
 
     /**

@@ -2,50 +2,60 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
-import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CollisionGetter;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
 
 /**
- * The only herd class that reads blocks (spec "Fitting"; the 26.2 port changes this one place). Every test
- * uses a member's {@link ClearanceBox}:
+ * The stand and fit tests of a body against the blocks, with a cache (spec "Fitting"). Every test
+ * uses the movement box of the animal that asks, at its real size: the same box that the game moves
+ * and that its paths are planned for (F2.2).
  * <ul>
- *   <li><b>Fit</b>: the vanilla collision query ({@code noCollision}) on the whole box at feet height, or
- *       raised by {@link #STEP_HEIGHT}. Real collision shapes: leaves, slabs, carpets, glass and barrier
- *       blocks count as they are. One exception: a thing on water that the animal breaks, such as a lily pad
+ *   <li><b>Fit</b>: the whole box at feet height, or raised by a step of {@link #STEP_HEIGHT},
+ *       holds no block, no boat and no world border ({@link BlockReads#isFreeFor}). The blocks
+ *       count as they are for this animal ({@link BlockFilter}): leaves that it walks through do
+ *       not. One more exception: a thing on water that the animal breaks, such as a lily pad
  *       ({@link ThinCover}), counts as air.</li>
- *   <li><b>Ground</b>: a collision shape within {@link #MAX_DROP} blocks under the column that holds the box
- *       centre (fix P12c, {@link GroundSupport#standTop}: under at least half the columns when the centre lies on
- *       a column boundary; before P12c any footprint column was enough, so a body 0.6 past a rim "stood"), with
- *       no hazard (fluid, fire, cactus, fences, walls, electric fences ...) under any column on the way down
- *       and none in the feet layer. The stand height is the highest ground top under the box.</li>
+ *   <li><b>Ground</b>: a collision shape within {@link #MAX_DROP} blocks under the column that
+ *       holds the box centre (fix P12c, {@link GroundSupport#standTop}: under at least half the
+ *       columns when the centre lies on a column boundary; before P12c any footprint column was
+ *       enough, so a body 0.6 past a rim "stood"), with no hazard (fluid, fire, cactus, fences,
+ *       walls, electric fences ...) under any column on the way down and none in the feet layer.
+ *       The stand height is the highest ground top under the box.</li>
  * </ul>
- * Results are cached per herd, keyed by {@link ClearanceBox#probeKey}; probe positions are rounded to 0.25
- * first so a cached answer is exact. Stand results live {@link #STAND_CACHE_TICKS}: the ground does not
- * change faster than that, and followers in a column probe the same cells a few ticks apart, so they share
- * them (a per-tick cache would miss on every probe). The guard's fit results live one tick. One instance
- * per herd. Server thread only. The block tests that need no cache lie in {@link BlockReads}; the
- * static methods here pass on to them.
+ * Results are cached, keyed by {@link ProbeGrid#probeKey}; probe positions are rounded to 0.25
+ * first ({@link ProbeGrid}), and each exact size of a body has keys of its own, so a cached answer
+ * is exact. Stand results live {@link #STAND_CACHE_TICKS}: the ground does not change faster than
+ * that, and followers in a column probe the same cells a few ticks apart, so they share them (a
+ * per-tick cache would miss on every probe). The guard's fit results live one tick. One instance
+ * per herd, and one per animal for the time in which it has no herd ({@link #of}). Server thread
+ * only. No test loads a chunk: land that is not loaded holds no block and is no ground. The block
+ * tests that need no cache lie in {@link BlockReads}; the static methods here pass on to them.
  * <p>
- * Public for one caller outside the package, {@code FenceAwareNodeEvaluator}: the path node test
- * ({@link #pathProbe}, {@link PathProbe}), so a vanilla path never leads a herd member where the guard stops it,
- * and the rim rules of every dinosaur's paths ({@link #nodeSupport}, {@link NodeSupport}).
+ * Public for the callers outside the package, {@code FenceAwareNodeEvaluator} above all: the path
+ * node test ({@link #pathProbe}, {@link PathProbe}), so a path never leads an animal where its body
+ * does not fit or where the guard stops it, and the rim rules of every dinosaur's paths
+ * ({@link #nodeSupport}, {@link NodeSupport}).
  */
 public final class BodyFit {
 
@@ -88,52 +98,102 @@ public final class BodyFit {
 
     private final Long2DoubleOpenHashMap standCache = new Long2DoubleOpenHashMap();
     private final Long2ByteOpenHashMap fitCache = new Long2ByteOpenHashMap();
+    /**
+     * The number of each exact size of a body in the keys of the two caches ({@link #bodyNumber}).
+     */
+    private final Long2IntOpenHashMap bodyNumbers = new Long2IntOpenHashMap();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private long fitTick = Long.MIN_VALUE;
     private long standTick = -STAND_CACHE_TICKS;
     /** One column scan of {@link #groundBelow} ({@link #scanColumn}), made once so a probe allocates no lambda. */
     private final GroundSupport.ColumnTop columnScan = this::scanColumn;
-    /** The level, collision context and top row {@link #scanColumn} reads; set by {@link #groundBelow} for its scan only. */
+    /**
+     * The level, the collision context, what the blocks are for the body, and the top row that
+     * {@link #scanColumn} reads; set by {@link #groundBelow} for its scan only.
+     */
     private @Nullable ServerLevel scanLevel;
-    private @Nullable CollisionContext scanContext;
+    private CollisionContext scanContext = CollisionContext.empty();
+    private BlockFilter scanFilter = BlockFilter.VANILLA;
+    private Predicate<BlockState> scanCovers = state -> false;
     private int scanStart;
 
     BodyFit() {
         this.standCache.defaultReturnValue(STAND_ABSENT);
         this.fitCache.defaultReturnValue(FIT_ABSENT);
+        this.bodyNumbers.defaultReturnValue(-1);
     }
 
     /**
-     * The clearance box of a herd member, from its species, its hitbox and its size ratio
-     * ({@link BodyMass#sizeRatio}), which holds the growth, the size gene and the rolled size.
+     * The tests that an animal uses: those of its herd, or its own while it has no herd
+     * ({@link HerdMoveControl#ownFit}). An animal that rides has the move control of what it rides,
+     * and then it gets new ones.
      */
-    static ClearanceBox boxOf(Dinosaur dinosaur) {
-        return ClearanceBox.of(BuiltInRegistries.ENTITY_TYPE.getKey(dinosaur.getType()).getPath(),
-                dinosaur.getBbWidth(), dinosaur.getBbHeight(), BodyMass.sizeRatio(dinosaur));
+    static BodyFit of(Dinosaur animal) {
+        DinoGroup group = GroupManager.groupOf(animal);
+        if (group != null) {
+            return group.fit();
+        }
+        return animal.getMoveControl() instanceof HerdMoveControl control
+                ? control.ownFit() : new BodyFit();
     }
 
     /**
-     * The feet height at which the box stands with its bottom centre at (x, z), starting from {@code feetY}
-     * (stepping up at most {@link #STEP_HEIGHT}, down at most {@link #MAX_DROP}), or NaN if it cannot stand
-     * there (no fit, no ground, or a hazard). Cached for {@link #STAND_CACHE_TICKS}.
+     * The feet height at which the walker's box stands with its bottom centre at (x, z), starting
+     * from {@code feetY} (stepping up at most {@link #STEP_HEIGHT}, down at most
+     * {@link #MAX_DROP}), or NaN if it cannot stand there (no fit, no ground, or a hazard). Cached
+     * for {@link #STAND_CACHE_TICKS}.
      */
-    double standY(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
+    double standY(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        double qx = ProbeGrid.quantise(x);
+        double qy = ProbeGrid.quantiseFeet(feetY);
+        double qz = ProbeGrid.quantise(z);
+        if (walker.isCharging()) {
+            // Logs can be air for it, and for none of its mates: its answers stay out of the cache.
+            return standUncached(level, walker, qx, qy, qz);
+        }
         refresh(level);
-        double qx = ClearanceBox.quantise(x);
-        double qy = ClearanceBox.quantise(feetY);
-        double qz = ClearanceBox.quantise(z);
-        long key = box.probeKey(qx, qy, qz);
+        int body = bodyNumber(walker.getBbWidth(), walker.getBbHeight());
+        long key = ProbeGrid.probeKey(qx, qy, qz, body);
         double cached = this.standCache.get(key);
         if (cached != STAND_ABSENT) {
             return cached;
         }
-        double result = standUncached(level, walker, box, qx, qy, qz);
+        double result = standUncached(level, walker, qx, qy, qz);
         this.standCache.put(key, result);
         return result;
     }
 
-    boolean canStand(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
-        return !Double.isNaN(standY(level, walker, box, x, feetY, z));
+    boolean canStand(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return !Double.isNaN(standY(level, walker, x, feetY, z));
+    }
+
+    /**
+     * {@link #canStand} at the very place, not rounded to the grid, and with no cache. For the one
+     * place to which a body really goes next.
+     */
+    boolean canStandExactly(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return !Double.isNaN(standUncached(level, walker, x, feetY, z));
+    }
+
+    /**
+     * The number of a body in the keys of the caches: one for each exact width and height, so no
+     * body gets the answer of one that is a little larger. The numbers live as long as the stand
+     * results. A herd whose bodies use up all numbers of the key ({@link ProbeGrid#MAX_BODIES})
+     * before that starts with an empty cache.
+     */
+    int bodyNumber(float width, float height) {
+        long size = (long) Float.floatToIntBits(width) << 32 | Float.floatToIntBits(height);
+        int known = this.bodyNumbers.get(size);
+        if (known >= 0) {
+            return known;
+        }
+        if (this.bodyNumbers.size() == ProbeGrid.MAX_BODIES) {
+            clear();
+        }
+        int number = this.bodyNumbers.size();
+        this.bodyNumbers.put(size, number);
+        return number;
     }
 
     /**
@@ -142,36 +202,29 @@ public final class BodyFit {
      * any block read. An entity-ticking chunk has its neighbours loaded, so the box's footprint reads only
      * loaded chunks. The start height is the chunk's heightmap ({@code MOTION_BLOCKING_NO_LEAVES}: just above
      * the ground, or the water, under any leaves); {@link #standY} then rejects water, hazards and places where
-     * the box does not fit (under low leaves, on a trunk among leaves).
+     * the box does not fit (under leaves that stop this animal, on a trunk among leaves).
      */
-    double surfaceStandY(ServerLevel level, Entity walker, ClearanceBox box, double x, double z) {
+    double surfaceStandY(ServerLevel level, Dinosaur walker, double x, double z) {
         int blockX = Mth.floor(x);
         int blockZ = Mth.floor(z);
         if (!level.isPositionEntityTicking(this.pos.set(blockX, walker.getBlockY(), blockZ))) {
             return Double.NaN;
         }
         int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ);
-        return standY(level, walker, box, x, surface, z);
+        return standY(level, walker, x, surface, z);
     }
 
     /**
-     * The path node test for this animal's next path computation, or {@code null} when the guard does not
-     * run for it ({@link HerdSpacing#applies}: no group, or fighting), so vanilla pathing stays as it was: a
-     * solo animal's box can be far taller than its hitbox (the model top sets it), and nothing stops its
-     * body at a gap. Server thread only; paths are computed synchronously in the mob's tick.
+     * The path node test for this animal's next path computation, for each animal, with a herd or
+     * alone: {@code null} only for one that is in no server level. Server thread only; paths are
+     * computed synchronously in the mob's tick.
      *
-     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
+     * @param readAsAir the blocks that count as air when they lie on water
+     *     ({@link ThinCover#readAsAir})
      */
     public static @Nullable PathProbe pathProbe(Dinosaur dinosaur, Predicate<BlockState> readAsAir) {
-        if (!(dinosaur.level() instanceof ServerLevel level) || !HerdSpacing.applies(dinosaur)) {
-            return null;
-        }
-        DinoGroup group = GroupManager.groupOf(dinosaur);
-        if (group == null) {
-            return null;
-        }
-        ClearanceBox box = dinosaur.getMoveControl() instanceof HerdMoveControl control ? control.box() : boxOf(dinosaur);
-        return new PathProbe(group.fit(), level, dinosaur, box, readAsAir);
+        return dinosaur.level() instanceof ServerLevel level
+                ? new PathProbe(of(dinosaur), level, dinosaur, readAsAir) : null;
     }
 
     /**
@@ -220,20 +273,44 @@ public final class BodyFit {
         return BlockReads.isFenceLike(level, pos);
     }
 
-    /** Collision only: does the box fit at feet height or one step up? The guard's test. Cached for this tick. */
-    boolean fits(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
+    /**
+     * Collision only: does the walker's box fit at feet height or one step up? The guard's test.
+     * The answer at the rounded place is cached for this tick. Where that place has no room the
+     * real place decides, so rounding never stops a body in a gap that it fits.
+     */
+    boolean fits(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        double qx = ProbeGrid.quantise(x);
+        double qy = ProbeGrid.quantiseFeet(feetY);
+        double qz = ProbeGrid.quantise(z);
+        if (fitsOnGrid(level, walker, qx, qy, qz)) {
+            return true;
+        }
+        boolean isOnGrid = qx == x && qy == feetY && qz == z;
+        return !isOnGrid && hasRoom(level, walker, x, feetY, z);
+    }
+
+    /** {@link #fits} at a place of the grid, with the cache. */
+    private boolean fitsOnGrid(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        if (walker.isCharging()) {
+            // As in standY.
+            return hasRoom(level, walker, x, feetY, z);
+        }
         refresh(level);
-        double qx = ClearanceBox.quantise(x);
-        double qy = ClearanceBox.quantise(feetY);
-        double qz = ClearanceBox.quantise(z);
-        long key = box.probeKey(qx, qy, qz);
+        int body = bodyNumber(walker.getBbWidth(), walker.getBbHeight());
+        long key = ProbeGrid.probeKey(x, feetY, z, body);
         byte cached = this.fitCache.get(key);
         if (cached != FIT_ABSENT) {
             return cached == FIT_YES;
         }
-        boolean result = boxClear(level, walker, box, qx, qy, qz) || boxClear(level, walker, box, qx, qy + STEP_HEIGHT, qz);
+        boolean result = hasRoom(level, walker, x, feetY, z);
         this.fitCache.put(key, result ? FIT_YES : FIT_NO);
         return result;
+    }
+
+    private boolean hasRoom(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return isFreeAt(level, walker, x, feetY, z)
+                || !Double.isNaN(steppedUp(level, walker, x, feetY, z));
     }
 
     /**
@@ -242,14 +319,15 @@ public final class BodyFit {
      *
      * @return the feet height at the destination, or NaN if any step cannot stand
      */
-    double reachY(ServerLevel level, Entity walker, ClearanceBox box, double fromX, double fromY, double fromZ, double toX, double toZ) {
+    double reachY(ServerLevel level, Dinosaur walker, double fromX, double fromY, double fromZ,
+                  double toX, double toZ) {
         double dx = toX - fromX;
         double dz = toZ - fromZ;
         int steps = Math.max(1, (int) Math.ceil(Math.sqrt(dx * dx + dz * dz) / REACH_STEP));
         double y = fromY;
         for (int i = 1; i <= steps; i++) {
             double t = i / (double) steps;
-            y = standY(level, walker, box, fromX + dx * t, y, fromZ + dz * t);
+            y = standY(level, walker, fromX + dx * t, y, fromZ + dz * t);
             if (Double.isNaN(y)) {
                 return Double.NaN;
             }
@@ -261,8 +339,9 @@ public final class BodyFit {
      * How far the box can stand sideways from (x, z) along the unit direction (sideX, sideZ), in steps of
      * {@link #SIDE_ROOM_STEP}, at most {@link #MAX_SIDE_ROOM}.
      */
-    float sideRoom(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z, double sideX, double sideZ) {
-        return sideRoom(level, walker, box, x, feetY, z, sideX, sideZ, MAX_SIDE_ROOM);
+    float sideRoom(ServerLevel level, Dinosaur walker, double x, double feetY, double z,
+                   double sideX, double sideZ) {
+        return sideRoom(level, walker, x, feetY, z, sideX, sideZ, MAX_SIDE_ROOM);
     }
 
     /**
@@ -271,11 +350,11 @@ public final class BodyFit {
      * does not probe the whole {@link #MAX_SIDE_ROOM} in open ground. Returns at least {@code enough} when the
      * room reaches it, the room found otherwise.
      */
-    float sideRoom(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z,
+    float sideRoom(ServerLevel level, Dinosaur walker, double x, double feetY, double z,
                    double sideX, double sideZ, double enough) {
         double limit = Math.min(enough, MAX_SIDE_ROOM);
         for (double shift = SIDE_ROOM_STEP; ; shift += SIDE_ROOM_STEP) {
-            if (!canStand(level, walker, box, x + sideX * shift, feetY, z + sideZ * shift)) {
+            if (!canStand(level, walker, x + sideX * shift, feetY, z + sideZ * shift)) {
                 return (float) (shift - SIDE_ROOM_STEP);
             }
             if (shift >= limit - EPSILON) {
@@ -291,34 +370,192 @@ public final class BodyFit {
             this.fitTick = now;
         }
         if (now - this.standTick >= STAND_CACHE_TICKS || now < this.standTick) {
-            this.standCache.clear();
+            clear();
             this.standTick = now;
         }
     }
 
-    private double standUncached(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
-        if (boxClear(level, walker, box, x, feetY, z)) {
+    /** Forgets every answer, and with them the numbers of the bodies in their keys. */
+    private void clear() {
+        this.standCache.clear();
+        this.fitCache.clear();
+        this.bodyNumbers.clear();
+    }
+
+    private double standUncached(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        if (isFreeAt(level, walker, x, feetY, z)) {
             // The step-up scans a subset of the same columns, so it cannot succeed when this one fits.
-            return feetHazard(level, box, x, feetY, z) ? Double.NaN : groundBelow(level, walker, box, x, feetY, z);
+            return groundAt(level, walker, x, feetY, z);
         }
-        double up = feetY + STEP_HEIGHT;
-        if (boxClear(level, walker, box, x, up, z) && !feetHazard(level, box, x, up, z)) {
-            return groundBelow(level, walker, box, x, up, z);
-        }
-        return Double.NaN;
+        double up = steppedUp(level, walker, x, feetY, z);
+        // The guard refuses the step onto a hopper or a fence, so no steering may lead there.
+        return Double.isNaN(up)
+                        || holdsStepStopper(level, walker, boxAt(walker, x, z, feetY, up))
+                ? Double.NaN : groundAt(level, walker, x, up, z);
+    }
+
+    /** The ground under a box that is free at this feet height, or NaN for none or for a hazard. */
+    private double groundAt(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return feetHazard(level, walker, x, feetY, z)
+                ? Double.NaN : groundBelow(level, walker, x, feetY, z);
     }
 
     /**
-     * The vanilla collision query on the whole box, a hair smaller so touching faces do not count. A thing on water
-     * that the animal breaks does not count either.
+     * The feet height to which the body steps at a place that is not free at its own height, or NaN
+     * when it finds no room there: a whole step of {@link #STEP_HEIGHT}, and under a roof that is
+     * too low for that, only as high as what lies at its feet. So a carpet under a low roof stops
+     * no body that fits over it. The search for what lies there begins one step of the grid lower,
+     * because the feet can be rounded up by that much.
      */
-    private boolean boxClear(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
-        double half = box.halfWidth();
-        AABB aabb = new AABB(x - half + EPSILON, feetY + EPSILON, z - half + EPSILON,
-                x + half - EPSILON, feetY + box.height() - EPSILON, z + half - EPSILON);
-        return level.noCollision(walker, aabb) || (walker instanceof Dinosaur dinosaur
-                && BlockReads.hitsOnlyCovers(level, walker, aabb, ThinCover.readAsAir(dinosaur),
-                        state -> false));
+    private double steppedUp(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        double up = feetY + STEP_HEIGHT;
+        if (isFreeAt(level, walker, x, up, z)) {
+            return up;
+        }
+        double top = highestIn(level, walker, boxAt(walker, x, z, feetY - ProbeGrid.QUANTUM, up));
+        boolean isOtherHeight = top < up - EPSILON && Math.abs(top - feetY) > EPSILON;
+        return isOtherHeight && isFreeAt(level, walker, x, top, z) ? top : Double.NaN;
+    }
+
+    /**
+     * The walker's box at (x, z) between two heights, a hair smaller so touching faces do not
+     * count.
+     */
+    static AABB boxAt(Dinosaur walker, double x, double z, double bottom, double top) {
+        double half = walker.getBbWidth() / 2D;
+        return new AABB(x - half + EPSILON, bottom + EPSILON, z - half + EPSILON,
+                x + half - EPSILON, top - EPSILON, z + half - EPSILON);
+    }
+
+    /**
+     * Whether the walker's box is free with its bottom centre exactly at (x, feetY, z), with no
+     * cache: no block that stops this animal, no boat, no world border. A thing on water that it
+     * breaks does not count.
+     */
+    boolean isFreeAt(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        AABB box = boxAt(walker, x, z, feetY, feetY + walker.getBbHeight());
+        return BlockReads.isFreeFor(
+                level, walker, box, ThinCover.readAsAir(walker), walker.blockFilter());
+    }
+
+    /** Whether a block is a door that stands open. */
+    static boolean isOpenDoor(BlockState state) {
+        return state.getBlock() instanceof DoorBlock && state.getValue(DoorBlock.OPEN);
+    }
+
+    /** The height of the highest block in a box that stops this animal, or NaN for none. */
+    private double highestIn(ServerLevel level, Dinosaur walker, AABB box) {
+        BlockFilter filter = walker.blockFilter();
+        Predicate<BlockState> covers = ThinCover.readAsAir(walker);
+        CollisionContext context = CollisionContext.of(walker);
+        double highest = Double.NaN;
+        for (int bx = Mth.floor(box.minX); bx <= Mth.floor(box.maxX); bx++) {
+            for (int bz = Mth.floor(box.minZ); bz <= Mth.floor(box.maxZ); bz++) {
+                if (!isColumnLoaded(level, bx, bz)) {
+                    continue;
+                }
+                // From the row under the box: a shape can rise above its own cell, as a fence does.
+                for (int by = Mth.floor(box.minY) - 1; by <= Mth.floor(box.maxY); by++) {
+                    BlockState state = level.getBlockState(this.pos.set(bx, by, bz));
+                    if (state.isAir()) {
+                        continue;
+                    }
+                    VoxelShape shape = BlockReads.shape(level, this.pos, state, filter, context);
+                    if (meets(shape, this.pos, box)
+                            && !BlockReads.isBrokenCover(level, this.pos, covers)) {
+                        double top = by + shape.max(Direction.Axis.Y);
+                        highest = top <= highest ? highest : top;
+                    }
+                }
+            }
+        }
+        return highest;
+    }
+
+    /**
+     * Whether a step in a box could take the walker onto a block that stops a step (D387): a fence,
+     * a wall, or another block that is no full one and is taller than 1 or has a gap in it
+     * ({@link BlockReads#stopsStep}).
+     *
+     * <p>A block counts when the box meets it and it has a surface in the height of the box. So a
+     * fence of 1.5 blocks does not count for an animal with a step of 1: no step leads onto it, and
+     * the animal still steps onto a full block beside it.
+     *
+     * @param zone the box of the body over the way of its move, from the feet to the highest place
+     *     of its step
+     */
+    boolean holdsStepStopper(ServerLevel level, Dinosaur walker, AABB zone) {
+        BlockFilter filter = walker.blockFilter();
+        int feetRow = Mth.floor(zone.minY);
+        for (int bx = Mth.floor(zone.minX); bx <= Mth.floor(zone.maxX); bx++) {
+            for (int bz = Mth.floor(zone.minZ); bz <= Mth.floor(zone.maxZ); bz++) {
+                if (!isColumnLoaded(level, bx, bz)) {
+                    continue;
+                }
+                // A fence one row under the feet reaches half a block into the box.
+                for (int by = feetRow - 1; by <= Mth.floor(zone.maxY); by++) {
+                    BlockState state = level.getBlockState(this.pos.set(bx, by, bz));
+                    if (state.isAir() || state.isCollisionShapeFullBlock(level, this.pos)) {
+                        continue;
+                    }
+                    VoxelShape shape = BlockReads.shape(level, this.pos, state, filter);
+                    if (meets(shape, this.pos, zone)
+                            && hasSurfaceIn(shape, by, zone)
+                            && (by < feetRow
+                                    ? isOpenFence(level, this.pos)
+                                    : BlockReads.stopsStep(level, this.pos, filter))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a part of a block in this row begins or ends in the height of a box. Vanilla's step
+     * tries exactly these heights.
+     */
+    private static boolean hasSurfaceIn(VoxelShape shape, int row, AABB box) {
+        // The box is a hair smaller than the body on each side.
+        double highest = box.maxY + 2 * EPSILON;
+        for (double height : shape.getCoords(Direction.Axis.Y)) {
+            if (row + height > box.minY && row + height <= highest) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a block one row under the feet is a fence with no full block on it. Such a block
+     * hides the fence, and the step goes onto that block.
+     */
+    private static boolean isOpenFence(ServerLevel level, BlockPos pos) {
+        BlockPos above = pos.above();
+        return BlockReads.isFenceLike(level, pos)
+                && !level.getBlockState(above).isCollisionShapeFullBlock(level, above);
+    }
+
+    /** Whether the shape of the block at a place reaches into a box. */
+    static boolean meets(VoxelShape shape, BlockPos pos, AABB box) {
+        if (shape.isEmpty()) {
+            return false;
+        }
+        return shape == Shapes.block()
+                ? box.intersects(pos.getX(), pos.getY(), pos.getZ(),
+                        pos.getX() + 1D, pos.getY() + 1D, pos.getZ() + 1D)
+                : Shapes.joinIsNotEmpty(shape.move(pos), Shapes.create(box), BooleanOp.AND);
+    }
+
+    /**
+     * Whether a block column can be read without loading its chunk: the question of vanilla's own
+     * collision test.
+     */
+    private static boolean isColumnLoaded(ServerLevel level, int bx, int bz) {
+        return level.getChunkForCollisions(
+                SectionPos.blockToSectionCoord(bx), SectionPos.blockToSectionCoord(bz)) != null;
     }
 
     /**
@@ -348,12 +585,16 @@ public final class BodyFit {
     }
 
     /** A hazard in the feet layer (water has no collision shape, so the fit test does not see it). */
-    private boolean feetHazard(ServerLevel level, ClearanceBox box, double x, double feetY, double z) {
-        double half = box.halfWidth();
+    private boolean feetHazard(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        double half = walker.getBbWidth() / 2D;
         int y = Mth.floor(feetY + EPSILON);
-        for (int bx = Mth.floor(x - half + EPSILON); bx <= Mth.floor(x + half - EPSILON); bx++) {
-            for (int bz = Mth.floor(z - half + EPSILON); bz <= Mth.floor(z + half - EPSILON); bz++) {
-                if (BlockReads.isHazard(level.getBlockState(this.pos.set(bx, y, bz)))) {
+        int lastX = Mth.floor(x + half - EPSILON);
+        int lastZ = Mth.floor(z + half - EPSILON);
+        for (int bx = Mth.floor(x - half + EPSILON); bx <= lastX; bx++) {
+            for (int bz = Mth.floor(z - half + EPSILON); bz <= lastZ; bz++) {
+                if (isColumnLoaded(level, bx, bz)
+                        && BlockReads.isHazard(level.getBlockState(this.pos.set(bx, y, bz)))) {
                     return true;
                 }
             }
@@ -369,49 +610,62 @@ public final class BodyFit {
      * ({@link #reachY}), journey targets and leg points ({@link #surfaceStandY}), side steps, tight ground and the
      * guard.
      */
-    private double groundBelow(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
+    private double groundBelow(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
         this.scanLevel = level;
         this.scanContext = CollisionContext.of(walker);
+        this.scanFilter = walker.blockFilter();
+        this.scanCovers = ThinCover.readAsAir(walker);
         this.scanStart = Mth.floor(feetY - EPSILON);
-        double top = GroundSupport.standTop(x, z, box.halfWidth(), this.columnScan);
+        double top = GroundSupport.standTop(x, z, walker.getBbWidth() / 2D, this.columnScan);
         this.scanLevel = null;
-        this.scanContext = null;
+        this.scanContext = CollisionContext.empty();
         return top;
     }
 
     /**
-     * One column of {@link #groundBelow}: the top of the first collision shape from the row under the feet down
-     * {@link #MAX_DROP} more rows, NaN if none, {@link GroundSupport#HAZARD} if a hazard comes first.
+     * One column of {@link #groundBelow}: the top of the first collision shape from the row under
+     * the feet down {@link #MAX_DROP} more rows, NaN if none or if the column is not loaded,
+     * {@link GroundSupport#HAZARD} if a hazard comes first. A lily pad that the body breaks is no
+     * ground: the water under it is the hazard.
      */
     private double scanColumn(int bx, int bz) {
+        if (!isColumnLoaded(this.scanLevel, bx, bz)) {
+            return Double.NaN;
+        }
         for (int by = this.scanStart; by >= this.scanStart - MAX_DROP; by--) {
             BlockState state = this.scanLevel.getBlockState(this.pos.set(bx, by, bz));
             if (BlockReads.isHazard(state)) {
                 return GroundSupport.HAZARD;
             }
-            VoxelShape shape = state.getCollisionShape(this.scanLevel, this.pos, this.scanContext);
-            if (!shape.isEmpty()) {
-                return by + shape.max(Direction.Axis.Y);
+            double top = BlockReads.groundTop(
+                    this.scanLevel, this.pos, state, this.scanFilter, this.scanContext);
+            if (!Double.isNaN(top)
+                    && !BlockReads.isBrokenCover(this.scanLevel, this.pos, this.scanCovers)) {
+                return top;
             }
         }
         return Double.NaN;
     }
 
     /**
-     * Where the feet rest at a path node: the highest {@link ClearanceBox#columnFeet} over the hitbox
-     * columns (vanilla's footprint, floor(width + 1) square: half the hitbox width each side of the node
-     * centre lands on exactly those columns), read from the node cell row and the row below, or the node
-     * floor when every column is a hole (a cell vanilla only falls through). The clearance box's wider
-     * columns are not used here: a block in an overhang column (a wall beside a velociraptor or a
-     * triceratops) is not under the body and must not lift the feet; the fit test looks at it instead.
-     * Reads through the path's region (no chunk loads).
+     * Where the feet rest at a path node: the highest {@link ProbeGrid#columnFeet} over the columns
+     * of the box (vanilla's footprint, floor(width + 1) square: half the box width each side of the
+     * node centre lands on exactly those columns), read from the node cell row and the row below,
+     * or the node floor when every column is a hole (a cell vanilla only falls through). Only what
+     * lies under the box lifts the feet ({@link #topUnder}): not a ladder on the wall beside it,
+     * and not the panel of an open door. Reads through the path's region (no chunk loads).
      */
     double feetAt(BlockGetter region, PathProbe probe, double x, int nodeY, double z) {
         double half = probe.width / 2D;
+        int lastX = Mth.floor(x + half - EPSILON);
+        int lastZ = Mth.floor(z + half - EPSILON);
         double feet = Double.NaN;
-        for (int bx = Mth.floor(x - half + EPSILON); bx <= Mth.floor(x + half - EPSILON); bx++) {
-            for (int bz = Mth.floor(z - half + EPSILON); bz <= Mth.floor(z + half - EPSILON); bz++) {
-                double column = ClearanceBox.columnFeet(nodeY, shapeTop(region, probe, bx, nodeY, bz), shapeTop(region, probe, bx, nodeY - 1, bz));
+        for (int bx = Mth.floor(x - half + EPSILON); bx <= lastX; bx++) {
+            for (int bz = Mth.floor(z - half + EPSILON); bz <= lastZ; bz++) {
+                double cellTop = topUnder(region, probe, x, z, bx, nodeY, bz);
+                double belowTop = topUnder(region, probe, x, z, bx, nodeY - 1, bz);
+                double column = ProbeGrid.columnFeet(nodeY, cellTop, belowTop);
                 if (!Double.isNaN(column) && !(column <= feet)) {
                     feet = column;
                 }
@@ -420,9 +674,45 @@ public final class BodyFit {
         return Double.isNaN(feet) ? nodeY : feet;
     }
 
-    /** The top of the collision shape in one cell, 0 when it has none or the body breaks the block. */
+    /**
+     * The top of those parts of the collision shape in one cell that lie under a box with its
+     * middle at (x, z), 0 when there are none. An open door has none.
+     */
+    private double topUnder(
+            BlockGetter region, PathProbe probe, double x, double z, int bx, int by, int bz) {
+        double top = shapeTop(region, probe, bx, by, bz);
+        if (top == 0D) {
+            return 0D;
+        }
+        BlockState state = region.getBlockState(this.pos.set(bx, by, bz));
+        if (isOpenDoor(state)) {
+            return 0D;
+        }
+        VoxelShape shape = BlockReads.shape(region, this.pos, state, probe.filter, probe.context);
+        if (shape == Shapes.block()) {
+            return top;
+        }
+        double reach = probe.width / 2D - EPSILON;
+        double under = 0D;
+        for (AABB part : shape.toAabbs()) {
+            if (bx + part.maxX > x - reach && bx + part.minX < x + reach
+                    && bz + part.maxZ > z - reach && bz + part.minZ < z + reach) {
+                under = Math.max(under, part.maxY);
+            }
+        }
+        return under;
+    }
+
+    /**
+     * The top of the collision shape in one cell, 0 when it has none or the body breaks the block
+     * or passes it.
+     */
     private double shapeTop(BlockGetter region, PathProbe probe, int bx, int by, int bz) {
-        VoxelShape shape = region.getBlockState(this.pos.set(bx, by, bz)).getCollisionShape(region, this.pos, probe.context);
+        BlockState state = region.getBlockState(this.pos.set(bx, by, bz));
+        if (state.isAir()) {
+            return 0D;
+        }
+        VoxelShape shape = BlockReads.shape(region, this.pos, state, probe.filter, probe.context);
         return shape.isEmpty() || BlockReads.isBrokenCover(region, this.pos, probe.readAsAir)
                 ? 0D : shape.max(Direction.Axis.Y);
     }
@@ -436,9 +726,8 @@ public final class BodyFit {
      * the guard still sees them. Reads through the path's region (no chunk loads).
      */
     boolean boxCellsEmpty(BlockGetter region, PathProbe probe, double x, double feetY, double z) {
-        ClearanceBox box = probe.box;
-        double half = box.halfWidth();
-        int top = Mth.floor(feetY + box.height() - EPSILON);
+        double half = probe.width / 2D;
+        int top = Mth.floor(feetY + probe.height - EPSILON);
         for (int by = Mth.floor(feetY + EPSILON) - 1; by <= top; by++) {
             for (int bx = Mth.floor(x - half + EPSILON); bx <= Mth.floor(x + half - EPSILON); bx++) {
                 for (int bz = Mth.floor(z - half + EPSILON); bz <= Mth.floor(z + half - EPSILON); bz++) {

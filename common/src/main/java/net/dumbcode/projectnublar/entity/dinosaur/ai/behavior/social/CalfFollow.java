@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -161,7 +162,17 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
 
     private static boolean isTooNear(Dinosaur calf, LivingEntity parent) {
         return CalfDistance.tooNear(
-                bodyOf(calf), bodyOf(parent), bodyWidth(parent), bodyWidth(calf));
+                bodyOf(calf), bodyOf(parent), bodyWidth(parent), bodyWidth(calf), rollBlocks(calf));
+    }
+
+    /**
+     * How far the calf goes on when its walk ends ({@link BendBrake#rollBlocks(double, int)}). For
+     * a calf at rest the speed of its walk counts: it starts only where it has the room to stop
+     * again, so it does not start over and over beside its parent.
+     */
+    private static double rollBlocks(Dinosaur calf) {
+        double speed = Math.max(calf.walkBlocksPerTick(), BendBrake.speedOf(calf));
+        return BendBrake.rollBlocks(speed, BodyMass.brakingTicks(calf));
     }
 
     /** The body with its neck: under a parent on a ledge the head of a calf would be in it. */

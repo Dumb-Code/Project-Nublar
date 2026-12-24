@@ -28,7 +28,7 @@ import java.util.function.DoubleSupplier;
  * <ul>
  *   <li><b>Graze</b>: hold a reserved spot ({@link GrazeSchedule}): the roomiest of
  *       {@link HerdArea#SPOT_CANDIDATES} candidates inside the herd area that is farther than the graze
- *       spacing from every reserved spot and reachable in a straight line by the clearance box. Without a
+ *       spacing from every reserved spot and reachable in a straight line by its box. Without a
  *       spot: walk into the area, then stand only where a herd mate can pass ({@link #roomBeside}).</li>
  *   <li><b>Travel</b>: see {@link #travel}. While the leader rests on a roaming journey in its sleep window or longer than
  *       {@link JourneyPolicy#SHORT_REST_PAUSE_TICKS}, the herd spreads out to rest instead ({@link #restSpread}).</li>
@@ -331,7 +331,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             retarget(now);
             double width = entity.spacingWidth();
             double personalSpace = HerdSpacing.personalSpace(width, width);
-            Vec3 picked = pickSpot(level, entity, group, leader, control, leader.getX(), leader.getZ(),
+            Vec3 picked = pickSpot(level, entity, group, leader, leader.getX(), leader.getZ(),
                     group.radius(personalSpace, width), HerdArea.grazeSpacing(personalSpace), null);
             if (picked == null) {
                 picked = entity.position();
@@ -435,7 +435,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             // Every branch below calls spotTaken or noSpot (after releasing an invalid spot), so a pick is
             // never retried every tick (GrazeSchedule's caller contract).
             HerdArea.Point near = action == GrazeSchedule.Action.PICK_NEAR ? spot : null;
-            Vec3 picked = pickSpot(level, entity, group, leader, control, centreX, centreZ, radius, spacing, near);
+            Vec3 picked = pickSpot(level, entity, group, leader, centreX, centreZ, radius, spacing, near);
             if (picked != null) {
                 group.reserveSpot(entity.getUUID(), picked.x, picked.z);
                 this.spotY = picked.y;
@@ -467,7 +467,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 // a herd mate can pass it; otherwise it keeps on toward the centre at the graze speed, and
                 // stands anyway once it cannot get on (blocked, or a yield that outlasted the time-out): no
                 // fallback path inside the area, or every member in a tight place would path to the centre.
-                this.standHere = roomBeside(level, entity, group, control)
+                this.standHere = roomBeside(level, entity, group)
                         || stuck(entity, control, -horizontalDistance(entity, centreX, centreZ), now);
                 if (!this.standHere) {
                     control.steerTo(centreX, centreZ, GRAZE_SPEED);
@@ -546,7 +546,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Playtest 2 fix P8a: can a herd mate pass this member where it stands? The clearance box's side room
+     * Playtest 2 fix P8a: can a herd mate pass this member where it stands? The side room of its box
      * ({@link BodyFit#sideRoom}) on both sides of the body yaw, against the hard minimum
      * ({@link HerdSpacing#roomToPass}). The yaw is the way the member walked in, so the sides lie across the
      * passage it stands in. The <b>tight</b> minimum is the one to measure against (P8b): a place with less
@@ -555,20 +555,19 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * So at most four stand probes per side. Stand results are cached, so a standing member costs nothing
      * after the first look.
      */
-    private static boolean roomBeside(ServerLevel level, Dinosaur entity, DinoGroup group, HerdMoveControl control) {
+    private static boolean roomBeside(ServerLevel level, Dinosaur entity, DinoGroup group) {
         double yaw = Math.toRadians(entity.getYRot());
         double sideX = Math.cos(yaw);
         double sideZ = Math.sin(yaw);
         BodyFit fit = group.fit();
-        ClearanceBox box = control.box();
         double width = entity.spacingWidth();
         double minimum = HerdSpacing.hardMinimum(width, width, false, true);
         // Measured only up to the minimum, and the other side only when the first falls short (fix round 1).
-        float roomOneSide = fit.sideRoom(level, entity, box, entity.getX(), entity.getY(), entity.getZ(), sideX, sideZ, minimum);
+        float roomOneSide = fit.sideRoom(level, entity, entity.getX(), entity.getY(), entity.getZ(), sideX, sideZ, minimum);
         if (HerdSpacing.roomToPass(roomOneSide, 0F, minimum)) {
             return true;
         }
-        float roomOtherSide = fit.sideRoom(level, entity, box, entity.getX(), entity.getY(), entity.getZ(), -sideX, -sideZ, minimum);
+        float roomOtherSide = fit.sideRoom(level, entity, entity.getX(), entity.getY(), entity.getZ(), -sideX, -sideZ, minimum);
         return HerdSpacing.roomToPass(roomOneSide, roomOtherSide, minimum);
     }
 
@@ -619,12 +618,12 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * A graze spot: {@link HerdArea#SPOT_CANDIDATES} random points inside the herd area (or within
      * {@link GrazeSchedule#SHORT_MOVE_RANGE} of {@code near}) and within {@link #FALLBACK_RANGE} of the
      * member, the roomiest that is farther than the graze spacing from every reserved spot and from the
-     * leader, and that the clearance box reaches in a straight line from here (so never behind a wall or
+     * leader, and that the member's box reaches in a straight line from here (so never behind a wall or
      * outside an arena). Returns the spot with its feet height.
      */
     private static @Nullable Vec3 pickSpot(ServerLevel level, Dinosaur entity, DinoGroup group, Dinosaur leader,
-                                           HerdMoveControl control, double centreX, double centreZ, double radius,
-                                           double spacing, @Nullable HerdArea.Point near) {
+                                           double centreX, double centreZ, double radius, double spacing,
+                                           @Nullable HerdArea.Point near) {
         RandomSource random = entity.getRandom();
         List<HerdArea.Point> candidates = new ArrayList<>(HerdArea.SPOT_CANDIDATES);
         for (int attempt = 0; attempt < HerdArea.SPOT_CANDIDATES; attempt++) {
@@ -637,12 +636,11 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             }
         }
         List<HerdArea.Point> reserved = reservedSpots(group, entity, leader);
-        ClearanceBox box = control.box();
         BodyFit fit = group.fit();
         double[] reachY = new double[candidates.size()];
         int best = HerdArea.pickSpot(candidates, reserved, spacing, point -> {
             int index = candidates.indexOf(point);
-            reachY[index] = fit.reachY(level, entity, box, entity.getX(), entity.getY(), entity.getZ(), point.x(), point.z());
+            reachY[index] = fit.reachY(level, entity, entity.getX(), entity.getY(), entity.getZ(), point.x(), point.z());
             return !Double.isNaN(reachY[index]);
         });
         if (best < 0) {

@@ -22,7 +22,7 @@ import java.util.Set;
  * random wander:
  * <ul>
  *   <li><b>Graze move</b> every 400-800 ticks: walk 3-8 blocks to a free spot inside the herd area that the
- *       clearance box reaches in a straight line, at {@link JourneyPolicy#GRAZE_MOVE_SPEED}. The herd state
+ *       its box reaches in a straight line, at {@link JourneyPolicy#GRAZE_MOVE_SPEED}. The herd state
  *       does not change, so no follower moves because of it (T3).</li>
  *   <li><b>Journey</b> every 2400-6000 ticks: a heading and a distance of 156-314 blocks ({@link #journeyTarget};
  *       the target's chunk need not be loaded), walked in legs ({@link #nextLeg}) at
@@ -169,10 +169,9 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * tries fail.
      */
     private static @Nullable Vec3 journeyTarget(ServerLevel level, Dinosaur leader, DinoGroup group) {
-        ClearanceBox box = BodyFit.boxOf(leader);
         BodyFit fit = group.fit();
         RandomSource random = leader.getRandom();
-        JourneyPolicy.StandHeight stand = (x, z) -> fit.surfaceStandY(level, leader, box, x, z);
+        JourneyPolicy.StandHeight stand = (x, z) -> fit.surfaceStandY(level, leader, x, z);
         for (int attempt = 0; attempt < JourneyPolicy.JOURNEY_ATTEMPTS; attempt++) {
             HerdArea.Point target = HerdArea.sampleRing(leader.getX(), leader.getZ(), JourneyPolicy.JOURNEY_MIN,
                     JourneyPolicy.JOURNEY_MAX, random.nextDouble(), random.nextDouble());
@@ -187,17 +186,16 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /**
      * The walk target of the roaming journey's next leg (playtest fix P11, {@link JourneyPolicy#chooseLeg}), from
      * where the leader stands now, or {@code null} if no leg point is usable. Each point is resolved with the
-     * leader's clearance box on the surface ({@link BodyFit#surfaceStandY}: nothing is read unless the point's
+     * leader's own box on the surface ({@link BodyFit#surfaceStandY}: nothing is read unless the point's
      * chunk is loaded and entity-ticking; ground height, hazards and water; at most
      * {@link JourneyPolicy#JOURNEY_MAX_HEIGHT_DIFF} above or below the leader, lead ruling 14). The last leg, once the target is
      * within {@link JourneyPolicy#LEG_LENGTH}, resolves the target: the spot it found becomes the journey target
      * ({@link DinoGroup#retarget}), so arrival is measured to a spot the leader can stand on.
      */
     static @Nullable Vec3 nextLeg(ServerLevel level, Dinosaur leader, DinoGroup group) {
-        ClearanceBox box = BodyFit.boxOf(leader);
         BodyFit fit = group.fit();
         JourneyPolicy.Leg leg = JourneyPolicy.chooseLeg(leader.getX(), leader.getY(), leader.getZ(), group.journeyX(), group.journeyZ(),
-                group.journeyY(), (x, z) -> fit.surfaceStandY(level, leader, box, x, z));
+                group.journeyY(), (x, z) -> fit.surfaceStandY(level, leader, x, z));
         if (leg == null) {
             return null;
         }
@@ -214,7 +212,6 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         double spacing = HerdArea.grazeSpacing(personalSpace);
         double radius = group.radius(personalSpace, width);
         List<HerdArea.Point> reserved = group.reservedSpotsExcept(leader.getUUID());
-        ClearanceBox box = BodyFit.boxOf(leader);
         BodyFit fit = group.fit();
         RandomSource random = leader.getRandom();
         for (int attempt = 0; attempt < HerdArea.SPOT_CANDIDATES; attempt++) {
@@ -224,7 +221,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
                     || HerdArea.roominess(point, reserved) <= spacing) {
                 continue;
             }
-            double y = fit.reachY(level, leader, box, leader.getX(), leader.getY(), leader.getZ(), point.x(), point.z());
+            double y = fit.reachY(level, leader, leader.getX(), leader.getY(), leader.getZ(), point.x(), point.z());
             if (!Double.isNaN(y)) {
                 return new Vec3(point.x(), y, point.z());
             }

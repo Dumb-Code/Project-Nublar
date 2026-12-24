@@ -69,6 +69,19 @@ class GroupManagerTest {
         assertIndexMatchesGroups(group);
     }
 
+    /** The founder walks to water, for example: that walk goes on, whoever leads the new herd. */
+    @Test
+    void aNewGroupDropsNoWalkAlsoWhenThePartnerLeads() {
+        UUID founder = animal(2, 0.75F);
+        UUID partner = animal(1, 0.75F);
+        this.manager.create(founder, partner, 5, this.roster);
+
+        DinoGroup group = this.manager.groupOf(founder);
+        assertEquals(partner, group.leader(this.roster));
+        assertFalse(group.leaderChanged());
+        assertEquals(List.of(), group.deposedLeaders());
+    }
+
     @Test
     void newcomerThatOutranksTheLeaderLeadsAtOnceEvenOnATie() {
         UUID a = animal(2, 0.75F);

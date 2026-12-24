@@ -260,12 +260,10 @@ final class CrowdRelief {
         DinoGroup group = GroupManager.groupOf(this.dinosaur);
         if (group != null && this.dinosaur.level() instanceof ServerLevel level) {
             BodyFit fit = group.fit();
-            ClearanceBox box = this.control.box();
             float ownRoom =
                     fit.sideRoom(
                             level,
                             this.dinosaur,
-                            box,
                             x,
                             this.dinosaur.getY(),
                             z,
@@ -282,7 +280,6 @@ final class CrowdRelief {
                         fit.sideRoom(
                                 level,
                                 this.dinosaur,
-                                box,
                                 x,
                                 this.dinosaur.getY(),
                                 z,

@@ -73,7 +73,6 @@ import java.util.Map;
  * <li>{@code herdtravelsalongtrail}</li>
  * <li>{@code herdcrossesforest}</li>
  * <li>{@code herdpassescorridor}</li>
- * <li>{@code memberneverenterslowgap}</li>
  * <li>{@code scalefollowsgrowthstage}</li>
  * <li>{@code summoneddinosaurtakesspeciesstats}</li>
  * <li>{@code specieschangereachesalivinganimal}</li>
@@ -93,7 +92,7 @@ import java.util.Map;
  * {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
  * {@code smallleadermoveskeepgraze}, {@code stackedmembersseparate},
  * {@code herdtravelsalongtrail}, {@code herdcrossesforest}, {@code herdpassescorridor},
- * {@code memberneverenterslowgap}, {@code summoneddinosaurlivespastdawn}
+ * {@code summoneddinosaurlivespastdawn}
  * and {@code summoneddinosaurlivespastdawnafteralateclock}.</li>
  * <li>{@link LeftoverDinosaurCleanup} guards {@code deadmemberleavesitsherdbesidealeftoverherd}
  * and {@code twentyformoneherdbesidealeftoverherd}.</li>
@@ -103,11 +102,11 @@ import java.util.Map;
  * ({@link HerdScenes#swapCapacity}): {@code twentygallimimusformoneherdoftwenty},
  * {@code twentyformoneherdbesidealeftoverherd}, {@code herdpassescorridor} and, through
  * {@link #hatchTwenty}, {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
- * {@code smallleadermoveskeepgraze}, {@code herdtravelsalongtrail}, {@code herdcrossesforest} and
- * {@code memberneverenterslowgap}.</li>
+ * {@code smallleadermoveskeepgraze}, {@code herdtravelsalongtrail} and
+ * {@code herdcrossesforest}.</li>
  * </ul>
- * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_corridor} and
- * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
+ * The arenas {@code herd_track}, {@code herd_forest} and {@code herd_corridor} come from
+ * {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
  * 24 x 24 formation arena) does not come from that script. Every herd test first checks that its animals stand
  * on the arena floor.
  * <p>
@@ -160,8 +159,6 @@ public final class HerdGameTests {
     public static final String FOREST = "herd_forest";
     /** Template {@code data/projectnublar/structure/herd_corridor.nbt}; public for {@code ModGameTestProvider}. */
     public static final String CORRIDOR = "herd_corridor";
-    /** Template {@code data/projectnublar/structure/herd_lowgap.nbt}; public for {@code ModGameTestProvider}. */
-    public static final String LOWGAP = "herd_lowgap";
     /**
      * Pinned grazing ticks before counting: spots are picked within 60 ticks (GrazeSchedule.ENTER_STAGGER_TICKS).
      * At the graze speed (0.0496 b/t) a member walks only up to 11.9 blocks toward its spot in the other 240,
@@ -237,20 +234,12 @@ public final class HerdGameTests {
      * (playtest 1, finding C).
      */
     private static final BlockPos CORRIDOR_GOAL = new BlockPos(60, FLOOR_Y, 11);
-    /** Just east of the low-gap wall, behind the trapdoor gap (z 3-7): the herd area then covers the gap. */
-    private static final BlockPos LOWGAP_GOAL = new BlockPos(40, FLOOR_Y, 5);
     /** Spec herdTravelsAlongTrail: all within R of the new centre this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int TRAVEL_TICKS = 1700;
     /** Spec herdCrossesForest: back in GRAZE at the goal, all within R, this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int FOREST_TRAVEL_TICKS = 2400;
     /** Spec herdPassesCorridor: all pass within this many ticks (arithmetic: the test's Javadoc). */
     private static final int CORRIDOR_TICKS = 2500;
-    /**
-     * memberNeverEntersLowGap (the plan's own limit, not a spec number): all past the wall and together at the
-     * goal this many ticks after the start (arithmetic: the test's Javadoc). The test then watches
-     * {@link #GRAZE_SETTLE_TICKS} of grazing.
-     */
-    private static final int LOWGAP_TICKS = 1700;
     /** A journey has reached its goal when the new herd centre is within this many blocks of it. */
     private static final double GOAL_TOLERANCE = 6D;
     /** Spec herdCrossesForest: no member without progress for this many ticks. */
@@ -266,18 +255,6 @@ public final class HerdGameTests {
     private static final int MAX_FALLBACKS_PER_TICK = 2;
     /** The corridor ends at x 43; a member beyond this has passed it. */
     private static final double CORRIDOR_END_X = 44D;
-    /** The low-gap wall ends at x 31; a member beyond this has passed it. */
-    private static final double WALL_END_X = 33D;
-    /**
-     * Clear height of the tested low gap (make_templates.py): floor top to the bottom of a closed top-half
-     * trapdoor, 2 + 13/16. Taller than the Gallimimus hitbox (2.39), lower than its clearance box (3.0).
-     */
-    private static final double TRAPDOOR_GAP_HEIGHT = 2.8125D;
-    /**
-     * Clear height of the slab gap: floor top to the bottom of a top slab. It too is taller than the hitbox and
-     * lower than the clearance box.
-     */
-    private static final double SLAB_GAP_HEIGHT = 2.5D;
     private static final double SAME_TARGET = 1.0E-6D;
     /**
      * Herd area scale of every test herd ({@link #herdOf}; playtest fix P9): the arenas were sized for the
@@ -874,73 +851,6 @@ public final class HerdGameTests {
                         checkDistinctTargets(helper, group, animals);
                     }
                     return allPassed(helper, animals, passed, CORRIDOR_END_X);
-                });
-    }
-
-    /**
-     * Spec T8: no member ever enters a gap its clearance box does not fit. The wall at x 30-31 has a trapdoor
-     * gap (z 3-7, {@link #TRAPDOOR_GAP_HEIGHT} = 2.8125 high under closed top-half trapdoors), a slab gap
-     * (z 10-14, {@link #SLAB_GAP_HEIGHT} = 2.5 high) and an open passage (z 17-21). The Gallimimus hitbox
-     * (2.39 tall, the movement box) fits both gaps, so collision keeps no body out of them: only the clearance
-     * box (3.0 tall) forbids them. The test checks both gaps on every tick. The trapdoor gap is the harder case:
-     * vanilla pathing checks 3 blocks of height for a 2.39-tall mob and may count a closed trapdoor as passable,
-     * so a vanilla path (the leader's journey walk, a fallback path) can plan through the trapdoor gap; the
-     * guard must then stop the body at it.
-     * <p>
-     * The journey goes through the open passage to {@link #LOWGAP_GOAL}, just east of the wall behind the
-     * trapdoor gap. The herd area (R about 11.2 for 20) then covers the gap and ground west of the wall, which
-     * a graze spot can reach only through the trapdoor gap. So the graze reach check must reject such spots,
-     * and steering near the gap must refuse it. Passes when every member has been past x {@link #WALL_END_X}
-     * and the herd grazes together at the goal ({@link #arrivedTogether}) within {@link #LOWGAP_TICKS} of the
-     * start, and then stays in GRAZE for {@link #GRAZE_SETTLE_TICKS} (pinned from the arrival, so a roaming
-     * journey cannot start in the meantime); no wall press over 40 ticks.
-     * <p>
-     * Limit (class Javadoc): route 45 blocks (cell 3.5, 3.5 to the passage 30.5, 19: 31.1; on to 3 short of
-     * the goal: 13.8); start 90 + walk 45 / 0.088 = 511 + re-issues 3 x 40 = 120 + wait 100 (open ground; the
-     * passage is 2 blocks long) + settle 100 + walk-in (wedge about 32 deep, tail 33 behind along the trail,
-     * back through the passage) (33 - 11.2) / 0.198 = 110, + 60 to find it stuck at the wall and get a fallback
-     * path = 170 + stagger 60; total 1151, x 1.3 = 1496. A full 200-tick wait makes 1251, x 1.3 = 1626, so
-     * 1700 (1.48 x the realistic total, 1.36 x with the full wait). The timeout leaves 1500 ticks to form the
-     * herd (after the limit and the 300 ticks of grazing).
-     */
-    public static void memberNeverEntersLowGap(GameTestHelper helper) {
-        requireClockChangeAllowed(helper);
-        removeLeftoverDinosaurs(helper);
-        List<Dinosaur> animals = hatchTwenty(helper, 3);
-        boolean[] passed = new boolean[animals.size()];
-        boolean[] travelled = new boolean[1];
-        long[] arrived = {-1L}; // ticks after the start when all were past the wall and together at the goal
-        AABB trapdoorGap = new AABB(helper.absoluteVec(new Vec3(30D, FLOOR_Y, 3D)),
-                helper.absoluteVec(new Vec3(32D, FLOOR_Y + TRAPDOOR_GAP_HEIGHT, 8D)));
-        AABB slabGap = new AABB(helper.absoluteVec(new Vec3(30D, FLOOR_Y, 10D)),
-                helper.absoluteVec(new Vec3(32D, FLOOR_Y + SLAB_GAP_HEIGHT, 15D)));
-        int limitTicks = LOWGAP_TICKS + GRAZE_SETTLE_TICKS;
-        runJourney(helper, animals, LOWGAP_GOAL, limitTicks,
-                "the herd did not pass the wall and graze " + GRAZE_SETTLE_TICKS + " ticks at the goal within " + limitTicks + " ticks",
-                () -> {
-                    for (Dinosaur animal : animals) {
-                        if (animal.getBoundingBox().intersects(trapdoorGap) || animal.getBoundingBox().intersects(slabGap)) {
-                            helper.fail(Component.literal("a herd member entered a gap lower than its clearance box"),
-                                    animal);
-                        }
-                    }
-                },
-                (group, sinceStart) -> {
-                    if (arrived[0] < 0) {
-                        boolean allPast = allPassed(helper, animals, passed, WALL_END_X);
-                        if (arrivedTogether(helper, group, animals, LOWGAP_GOAL, travelled) && allPast) {
-                            arrived[0] = sinceStart;
-                            // Pinned from here: a spontaneous roaming journey must not break the GRAZE hold.
-                            group.pinGraze(true);
-                        } else if (sinceStart > LOWGAP_TICKS) {
-                            helper.fail("the herd was not past the wall and together at the goal within " + LOWGAP_TICKS + " ticks");
-                        }
-                        return false;
-                    }
-                    if (group.state() != HerdState.GRAZE) {
-                        helper.fail("the herd left GRAZE next to the trapdoor gap");
-                    }
-                    return sinceStart - arrived[0] >= GRAZE_SETTLE_TICKS;
                 });
     }
 

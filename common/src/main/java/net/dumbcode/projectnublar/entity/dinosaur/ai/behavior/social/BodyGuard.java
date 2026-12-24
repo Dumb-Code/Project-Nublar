@@ -5,14 +5,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The guard of one herd member: it stops the body in the tick in which it would walk into a block,
- * over a rim or into a herd mate, and it ends a fallback path that it holds too long. A part of
- * {@link HerdMoveControl}, which keeps the order of the tick. The server thread only.
+ * The guard of one animal. It stops a herd member in the tick in which its body would walk into a
+ * block, over a rim or into a herd mate, and it ends a fallback path that it holds too long. It can
+ * only lower the speed. And it keeps every animal, with a herd or alone, from a step up onto a
+ * fence or a wall while the game moves the body ({@link #beginMove}): the animal goes on along the
+ * fence, as along a high wall. A part of {@link HerdMoveControl}, which keeps the order of the
+ * tick. The server thread only.
  */
 final class BodyGuard {
     /**
@@ -108,6 +112,18 @@ final class BodyGuard {
     private double guardWallX;
     private double guardWallY;
     private double guardWallZ;
+
+    /** How far the wanted position of this tick is, in blocks ({@link #guardDirection}). */
+    private double wantedDistance = Double.POSITIVE_INFINITY;
+
+    /** The move of the body that runs now takes no step up ({@link #beginMove}). */
+    private boolean refusesStep;
+
+    /**
+     * How far the last move of the animal's own walk went over the ground, in blocks; 0 after a
+     * move that something else gave it ({@link #isOwnWalk}).
+     */
+    private double lastWalkMove;
 
     BodyGuard(Dinosaur dinosaur, HerdMoveControl control, HerdSteering steering) {
         this.dinosaur = dinosaur;
@@ -207,6 +223,82 @@ final class BodyGuard {
         return this.guardWallZ;
     }
 
+    // The step onto a fence.
+
+    /**
+     * Settles, before the game moves the body, whether this move may step up (D387). Vanilla's step
+     * takes a body onto each top that its step height reaches, so a Brachiosaurus would walk over a
+     * fence, and a small animal onto one that stands a block lower. The path search plans no such
+     * step ({@code FenceAwareNodeEvaluator.canStepTo}), and here the same rule holds for the body:
+     * where the way of the move meets such a block ({@link BodyFit#holdsStepStopper}), the step
+     * height of this move is 0. The body then slides along the block as along a high wall, so the
+     * rule never holds an animal that only passes it.
+     *
+     * <p>Only the animal's own walk has the rule ({@link #isOwnWalk}).
+     *
+     * @param mayBeWalk whether the walk can have given the body this move: it is no push by a
+     *     piston, no jump, no other move operation and no swim step
+     * @param motion the motion of the move
+     * @return the answer for the move inside which this one runs, for {@link #endMove}
+     */
+    boolean beginMove(boolean mayBeWalk, Vec3 motion) {
+        boolean refusedBefore = this.refusesStep;
+        // The test reads the step height, so the old answer must be gone first.
+        this.refusesStep = false;
+        this.refusesStep = mayBeWalk && walksItself(motion) && meetsStepStopper(motion);
+        return refusedBefore;
+    }
+
+    /** Ends a move of the body, also one that failed: {@link #beginMove} gave the answer before. */
+    void endMove(boolean refusedBefore) {
+        this.refusesStep = refusedBefore;
+    }
+
+    /** Whether the move of the body that runs now takes no step up. */
+    boolean refusesStep() {
+        return this.refusesStep;
+    }
+
+    /**
+     * Whether this move is one of the animal's own walk ({@link #isOwnWalk}), and notes its way.
+     */
+    private boolean walksItself(Vec3 motion) {
+        double blocks = motion.horizontalDistance();
+        boolean isWalk = isOwnWalk(this.dinosaur.zza > 0F, blocks, this.lastWalkMove);
+        this.lastWalkMove = isWalk ? blocks : 0;
+        return isWalk;
+    }
+
+    /**
+     * Whether the animal moves itself: it has forward input, or it still glides after its last
+     * step. A glide only gets slower. A body that gets faster with no input of its own is pushed or
+     * pulled, by a boat, a herd mate or a lead, and steps up as before.
+     *
+     * @param hasInput whether the animal has forward input in this tick
+     * @param blocks how far this move goes over the ground, in blocks
+     * @param lastBlocks how far the last move of its own walk went; 0 for none
+     */
+    static boolean isOwnWalk(boolean hasInput, double blocks, double lastBlocks) {
+        return hasInput || blocks < lastBlocks;
+    }
+
+    /** Whether a step in this move could take the body onto a block that stops a step. */
+    private boolean meetsStepStopper(Vec3 motion) {
+        double feetY = this.dinosaur.getY();
+        AABB zone =
+                BodyFit.boxAt(
+                                this.dinosaur,
+                                this.dinosaur.getX(),
+                                this.dinosaur.getZ(),
+                                feetY,
+                                feetY + this.dinosaur.maxUpStep())
+                        .expandTowards(motion.x, 0, motion.z);
+        return BodyFit.of(this.dinosaur)
+                .holdsStepStopper((ServerLevel) this.dinosaur.level(), this.dinosaur, zone);
+    }
+
+    // The guard of a herd member.
+
     /** Forgets the stops of the last tick: the animal is in no herd that keeps its spacing now. */
     void clear() {
         this.wallBlockedTicks = 0;
@@ -231,13 +323,15 @@ final class BodyGuard {
      * the next path node) while the yaw is within {@link HerdMoveControl#GUARD_TURN_LIMIT_DEGREES}
      * of it; the yaw otherwise, and when no wanted position was set. During a heading change the
      * yaw sweeps across ground between the two headings for several ticks, and a mate's minimum
-     * there braked the body mid-turn; the heading itself was tested free by the masks.
+     * there braked the body mid-turn; the heading itself was tested free by the masks. It also
+     * notes how far the wanted position is, for the guard's look on a path ({@link #lookAhead}).
      */
     void guardDirection(boolean moves, double moveX, double moveZ) {
         double yaw = Math.toRadians(this.dinosaur.getYRot());
         this.guardDirX = -Math.sin(yaw);
         this.guardDirZ = Math.cos(yaw);
         double length = Math.sqrt(moveX * moveX + moveZ * moveZ);
+        this.wantedDistance = moves ? length : Double.POSITIVE_INFINITY;
         if (!moves
                 || length < MOVE_DIRECTION_EPSILON
                 || !ContextSteering.facesDirection(
@@ -261,13 +355,13 @@ final class BodyGuard {
      * GroundSupport#guardChecksGround}): the nodes passed the rim rules, so a leader on a rim node
      * or a ridge is never held; a held body keeps turning toward its node and walks on once it
      * faces it. A bank that is too high for the fit test, and not for the step of this body, does
-     * not stop it ({@link #stepsUp}). A swimmer on a path has no guard. The path search tests its
-     * way with the hitbox, and the clearance box is wider, so it would hold the body beside a bank;
-     * and a mate that stands on the ledge would keep it in the water. Bodies in water push each
-     * other apart, as on the fallback path. The horizontal velocity is cut too: with friction alone
-     * a body coasts on 1.2 times its last move (0.24 blocks at the catch-up speed), a good part of
-     * the 0.6 the probe looked ahead. A stop at blocks (a wall or a drop) while steering remembers
-     * the heading, so the next evaluation masks it and picks another.
+     * not stop it ({@link #stepsUp}). A body that walks along its path is stopped only by a block
+     * in the place to which it goes, not by a corner beside its way ({@link #isWayFree}). A swimmer
+     * on a path has no guard: at a bank its box touches the ground on which it climbs out, and a
+     * mate that stands on the ledge would keep it in the water. Bodies in water push each other
+     * apart, as on the fallback path. The horizontal velocity is cut too: with friction alone a
+     * body coasts on 1.2 times its last move (0.24 blocks at the catch-up speed), a good part of
+     * the 0.6 the probe looked ahead.
      *
      * @param onPath a vanilla path is in progress (the leader's walks, need walks, fallback paths)
      * @param facesNextNode the yaw is within {@link #GUARD_PATH_TRUST_DEGREES} of the wanted
@@ -288,32 +382,10 @@ final class BodyGuard {
             return;
         }
         double yaw = Math.toRadians(this.dinosaur.getYRot());
-        double aheadX = this.dinosaur.getX() - Math.sin(yaw) * HerdMoveControl.GUARD_AHEAD;
-        double aheadZ = this.dinosaur.getZ() + Math.cos(yaw) * HerdMoveControl.GUARD_AHEAD;
-        // Blocks ahead: the box must fit, and (fix P12c) stand unless guardChecksGround exempts
-        // this tick.
-        boolean clearAhead =
-                group.fit()
-                                .fits(
-                                        level,
-                                        this.dinosaur,
-                                        this.control.box(),
-                                        aheadX,
-                                        this.dinosaur.getY(),
-                                        aheadZ)
-                        ? !GroundSupport.guardChecksGround(
-                                        this.dinosaur.onGround() && !this.dinosaur.isInWater(),
-                                        onPath,
-                                        facesNextNode)
-                                || group.fit()
-                                        .canStand(
-                                                level,
-                                                this.dinosaur,
-                                                this.control.box(),
-                                                aheadX,
-                                                this.dinosaur.getY(),
-                                                aheadZ)
-                        : stepsUp(level, group.fit(), aheadX, aheadZ);
+        double lookAhead = lookAhead(onPath);
+        double aheadX = this.dinosaur.getX() - Math.sin(yaw) * lookAhead;
+        double aheadZ = this.dinosaur.getZ() + Math.cos(yaw) * lookAhead;
+        boolean clearAhead = isWayFree(level, group.fit(), aheadX, aheadZ, onPath, facesNextNode);
         // Ghosting: on its herd fallback path the body passes herd mates (vanilla pushing keeps
         // them apart). Members along the move direction (P12b), so a turn's yaw does not brake the
         // body for a mate it turns away from.
@@ -326,63 +398,118 @@ final class BodyGuard {
                                 this.dinosaur.getZ()
                                         + this.guardDirZ * HerdMoveControl.GUARD_AHEAD);
         if (!clearAhead || blocker >= 0) {
-            this.dinosaur.setSpeed(0F);
-            Vec3 velocity = this.dinosaur.getDeltaMovement();
-            this.dinosaur.setDeltaMovement(
-                    velocity.x * HerdMoveControl.GUARD_VELOCITY_FACTOR,
-                    velocity.y,
-                    velocity.z * HerdMoveControl.GUARD_VELOCITY_FACTOR);
+            holdBody();
         }
         if (!clearAhead) {
-            this.guardWall = true;
-            this.guardWallTick = level.getGameTime();
-            this.guardWallX = aheadX;
-            this.guardWallY = this.dinosaur.getY();
-            this.guardWallZ = aheadZ;
-            // Only a stop on the heading the body walks masks it (playtest 2 fix P8a, geometry
-            // cause 4): the guard tests along the yaw, which lags a new heading by up to 30 degrees
-            // for about six ticks after a pick (the eased turn, TurnEasing: 2, 4, 6, 8, 6.3, 3.7
-            // degrees), so a stop during the turn (0.3 blocks beside the heading's line) says
-            // nothing about the heading; the next evaluation probes it again instead of masking it
-            // blind.
+            rememberWall(level, aheadX, aheadZ);
+            // Only a stop on the heading that the body walks counts as blocked (playtest 2 fix P8a,
+            // geometry cause 4): the guard tests along the yaw, which lags a new heading by up to
+            // 30 degrees for about six ticks after a pick (the eased turn, TurnEasing: 2, 4, 6, 8,
+            // 6.3, 3.7 degrees), so a stop during the turn (0.3 blocks beside the heading's line)
+            // says nothing about the heading. No stop masks a heading: the next evaluation looks at
+            // the same place (HerdSteering.pickPastCorners).
             this.wallOnHeading =
                     this.steering.isActive()
                             && ContextSteering.walksHeading(
                                     this.dinosaur.getYRot(), this.steering.heading());
-            if (this.wallOnHeading) {
-                this.steering.maskWalkedHeading();
-            }
         }
         this.wallBlockedTicks = clearAhead ? 0 : this.wallBlockedTicks + 1;
         this.guardBlocker = blocker;
     }
 
     /**
+     * How far ahead the guard looks at the blocks: {@link HerdMoveControl#GUARD_AHEAD}, and on a
+     * path no farther than the place to which the animal goes. The path can turn there, at a wall
+     * right behind the place, and the body has to come near the middle of the place to go on.
+     */
+    private double lookAhead(boolean onPath) {
+        return onPath
+                ? Math.min(HerdMoveControl.GUARD_AHEAD, this.wantedDistance)
+                : HerdMoveControl.GUARD_AHEAD;
+    }
+
+    /** Gives the body no forward input in this tick, and takes most of its speed. */
+    private void holdBody() {
+        this.dinosaur.setSpeed(0F);
+        Vec3 velocity = this.dinosaur.getDeltaMovement();
+        this.dinosaur.setDeltaMovement(
+                velocity.x * HerdMoveControl.GUARD_VELOCITY_FACTOR,
+                velocity.y,
+                velocity.z * HerdMoveControl.GUARD_VELOCITY_FACTOR);
+    }
+
+    /** Notes a stop at blocks in this tick, and where the guard looked. */
+    private void rememberWall(ServerLevel level, double aheadX, double aheadZ) {
+        this.guardWall = true;
+        this.guardWallTick = level.getGameTime();
+        this.guardWallX = aheadX;
+        this.guardWallY = this.dinosaur.getY();
+        this.guardWallZ = aheadZ;
+    }
+
+    /**
+     * Whether a herd member can go on to a place ahead: the box must fit there, and (fix P12c)
+     * stand unless {@link GroundSupport#guardChecksGround} exempts this tick.
+     *
+     * <p>A body that faces the next place of its path goes on also where its box ahead does not
+     * fit, as long as it fits at that place. Such a body cuts a corner, or it goes through a door
+     * with a hair of room beside the panel, and the game moves it along what it touches, as it
+     * moves an animal with no herd. The search tested the place, and a block that somebody sets
+     * there later stops the body.
+     */
+    private boolean isWayFree(
+            ServerLevel level,
+            BodyFit fit,
+            double x,
+            double z,
+            boolean onPath,
+            boolean facesNextNode) {
+        double feetY = this.dinosaur.getY();
+        if (fit.fits(level, this.dinosaur, x, feetY, z)) {
+            boolean isGrounded = this.dinosaur.onGround() && !this.dinosaur.isInWater();
+            return !GroundSupport.guardChecksGround(isGrounded, onPath, facesNextNode)
+                    || fit.canStand(level, this.dinosaur, x, feetY, z);
+        }
+        return stepsUp(level, fit, x, z)
+                || (onPath && facesNextNode && fitsAtNextPlace(level, fit));
+    }
+
+    /**
+     * Whether the body fits at the place to which it goes: the point to which the navigation leads
+     * it, which lies beside the panel at an open door, or else the next place of its path.
+     */
+    private boolean fitsAtNextPlace(ServerLevel level, BodyFit fit) {
+        if (fitsOrStepsUp(level, fit, this.control.getWantedX(), this.control.getWantedZ())) {
+            return true;
+        }
+        Path path = this.dinosaur.getNavigation().getPath();
+        if (path == null || path.isDone()) {
+            return false;
+        }
+        Vec3 next = path.getNextEntityPos(this.dinosaur);
+        return fitsOrStepsUp(level, fit, next.x, next.z);
+    }
+
+    private boolean fitsOrStepsUp(ServerLevel level, BodyFit fit, double x, double z) {
+        return fit.fits(level, this.dinosaur, x, this.dinosaur.getY(), z)
+                || stepsUp(level, fit, x, z);
+    }
+
+    /**
      * Whether the body steps onto what is ahead, after {@link BodyFit#fits} found no room at its
      * own height and one block up: the box is free at the step height of this body or one block
-     * below that. Only a body with a step above one block has this second try, such as a grown
-     * Brachiosaurus. A fence holds it, as before: vanilla's step alone would take it over one.
+     * below that, and nothing there stops the step, as a fence does. Only a body with a step above
+     * one block has this second try, such as a grown Brachiosaurus.
      */
     private boolean stepsUp(ServerLevel level, BodyFit fit, double x, double z) {
         double step = this.dinosaur.maxUpStep();
-        double raisedY = this.dinosaur.getY() + step - BodyFit.STEP_HEIGHT;
+        double feetY = this.dinosaur.getY();
         return step > BodyFit.STEP_HEIGHT
-                && fit.fits(level, this.dinosaur, this.control.box(), x, raisedY, z)
-                && !isFenceAhead(level, x, z, step);
-    }
-
-    /** Whether the box ahead holds a fence, a wall or a gate, up to the step height. */
-    private boolean isFenceAhead(ServerLevel level, double x, double z, double step) {
-        double half = this.control.box().halfWidth();
-        // From one row down: a fence there reaches half a block into the box.
-        BlockPos lowest = BlockPos.containing(x - half, this.dinosaur.getY() - 1.0D, z - half);
-        BlockPos highest = BlockPos.containing(x + half, this.dinosaur.getY() + step, z + half);
-        for (BlockPos pos : BlockPos.betweenClosed(lowest, highest)) {
-            if (BodyFit.isFenceLike(level, pos)) {
-                return true;
-            }
-        }
-        return false;
+                && fit.fits(level, this.dinosaur, x, feetY + step - BodyFit.STEP_HEIGHT, z)
+                && !fit.holdsStepStopper(
+                        level,
+                        this.dinosaur,
+                        BodyFit.boxAt(this.dinosaur, x, z, feetY, feetY + step));
     }
 
     /**

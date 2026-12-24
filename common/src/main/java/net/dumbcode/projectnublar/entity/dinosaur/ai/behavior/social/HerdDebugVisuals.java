@@ -36,11 +36,11 @@ import java.util.UUID;
  *       {@link #CENTRE_COLUMN_POINTS} <b>blue</b> dots and its edge as a ring of {@link #RING_POINTS} blue
  *       dots at radius R. These points have no height of their own: they are drawn on the heightmap
  *       (motion-blocking, no leaves), so under a roof they sit on the roof.</li>
- *   <li><b>Clearance</b>: the clearance box's outline ({@link DebugShapes#boxEdges}) in <b>purple</b> at the
+ *   <li><b>Clearance</b>: the outline of the member's own box ({@link DebugShapes#boxEdges}) in <b>purple</b> at the
  *       guard's test point of a member the guard stopped at blocks within the last draw interval; and the
  *       remaining nodes (at most {@link #MAX_PATH_NODES}) of each member's active vanilla path in
  *       <b>light grey</b>, or <b>pink</b> while the member ghosts through herd mates on its fallback path
- *       ({@link HerdMoveControl#ghosting}), where the body stands at each node ({@link ClearanceBox#nodeCentre}).</li>
+ *       ({@link HerdMoveControl#ghosting}), where the body stands at each node ({@link ProbeGrid#nodeCentre}).</li>
  * </ol>
  * Budget: at most {@link #MAX_PARTICLES_PER_DRAW} particles per herd per draw, whatever the herd's size: one
  * counter shared by all four layers, so once it is spent the shapes drawn later in the order above are cut,
@@ -220,9 +220,8 @@ final class HerdDebugVisuals {
     /** Layer 4. */
     private void clearance(Dinosaur member, HerdMoveControl control) {
         if (control.guardWallTick() != DinoGroup.UNSET && this.now - control.guardWallTick() < DRAW_EVERY_TICKS) {
-            ClearanceBox box = control.box();
-            DebugShapes.boxEdges(control.guardWallX(), control.guardWallY(), control.guardWallZ(), box.halfWidth(), box.height(),
-                    BOX_EDGE_INTERIOR_POINTS, (x, y, z) -> dot(BOX, x, y, z));
+            DebugShapes.boxEdges(control.guardWallX(), control.guardWallY(), control.guardWallZ(),
+                    member.getBbWidth() / 2D, member.getBbHeight(), BOX_EDGE_INTERIOR_POINTS, (x, y, z) -> dot(BOX, x, y, z));
         }
         Path path = member.getNavigation().getPath();
         if (path == null || member.getNavigation().isDone()) {
@@ -233,7 +232,7 @@ final class HerdDebugVisuals {
         int end = Math.min(path.getNodeCount(), path.getNextNodeIndex() + MAX_PATH_NODES);
         for (int i = path.getNextNodeIndex(); i < end; i++) {
             Node node = path.getNode(i);
-            dot(options, ClearanceBox.nodeCentre(node.x, width), node.y + LIFT, ClearanceBox.nodeCentre(node.z, width));
+            dot(options, ProbeGrid.nodeCentre(node.x, width), node.y + LIFT, ProbeGrid.nodeCentre(node.z, width));
         }
     }
 

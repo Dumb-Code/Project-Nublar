@@ -17,7 +17,7 @@ public final class CalfDistance {
     /** The least half width of the box in which a calf looks for its parent, in blocks. */
     private static final int MIN_SEARCH = 8;
 
-    /** The room between the two bodies below which a calf does not walk nearer, in blocks. */
+    /** The room that a calf leaves between the two bodies when it stops, in blocks. */
     private static final double CALF_GAP = 0.5;
 
     private CalfDistance() {
@@ -65,17 +65,23 @@ public final class CalfDistance {
      * body. {@link #stop} alone does not prevent that: the walk counts the steps up and down too,
      * so a parent that stands higher lets the calf come nearer to its side.
      *
+     * <p>A calf that stops still rolls on, a large one farther than half a block. So its way to
+     * rest counts as a part of the room that it needs.
+     *
      * @param calf the calf's box in the world; its middle and its height count
      * @param parent the parent's box in the world; its middle and its height count
      * @param parentWidth the width of the parent's body in blocks
      * @param calfWidth the width of the calf's body in blocks
-     * @return whether the room between the two sides is below half a block and the heights overlap
+     * @param rollBlocks how far the calf goes on when its walk ends now, in blocks, 0 or more
+     * @return whether the room between the two sides is below half a block and the way to rest, and
+     *     the heights overlap
      */
-    public static boolean tooNear(AABB calf, AABB parent, double parentWidth, double calfWidth) {
+    public static boolean tooNear(
+            AABB calf, AABB parent, double parentWidth, double calfWidth, double rollBlocks) {
         if (calf.minY >= parent.maxY || parent.minY >= calf.maxY) {
             return false;
         }
-        double reach = (parentWidth + calfWidth) / 2 + CALF_GAP;
+        double reach = (parentWidth + calfWidth) / 2 + CALF_GAP + rollBlocks;
         // Twice the distance of the two middles; no getCenter(), which makes a new object.
         double dx = Math.abs(calf.minX + calf.maxX - parent.minX - parent.maxX);
         double dz = Math.abs(calf.minZ + calf.maxZ - parent.minZ - parent.maxZ);
