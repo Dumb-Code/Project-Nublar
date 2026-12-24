@@ -797,13 +797,13 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                                 seen.drawn() == GROUP
                                         && seen.own().size() == KEPT
                                         && seen.file().isEmpty());
+                ColourDrag mouse = new ColourDrag(DRAGGED_FRAMES);
                 PresentedFrames.until(
                         this.context,
                         SKIN_FRAMES,
                         "a finished skin in the Edit preview",
-                        (client, number) -> ColourDrag.previewKey(client) != null);
+                        (client, number) -> mouse.isReady(client));
 
-                ColourDrag mouse = new ColourDrag(DRAGGED_FRAMES);
                 Set<String> wrong = this.costs.drag(mouse, DRAGGED_FRAMES, GROUP);
                 this.scene.check(wrong.isEmpty(), "While a colour is dragged: " + wrong);
                 until(

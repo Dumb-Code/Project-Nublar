@@ -33,10 +33,26 @@ final class ColourDrag {
     private final int steps;
     private int done;
     private int wanted;
+    private boolean isMale;
 
     /** Creates a drag of this many steps for the whole way round. */
     ColourDrag(int steps) {
         this.steps = steps;
+    }
+
+    /**
+     * Reads which animal the page shows. Ask in a frame before the first step, which is taken
+     * between two frames, where {@link #previewKey} has no answer.
+     *
+     * @return false while the preview has no finished skin
+     */
+    boolean isReady(Minecraft client) {
+        BakeKey key = previewKey(client);
+        if (key == null) {
+            return false;
+        }
+        this.isMale = key.layers().getFirst().texture().getPath().contains("/male/");
+        return true;
     }
 
     /** Presses the mouse at the first step, and moves it on at each other one. */
@@ -75,7 +91,7 @@ final class ColourDrag {
     }
 
     /** The colour of the wheel and the strip, as a skin has it. */
-    private static int colourOf(Minecraft client, ColourWheel wheel) {
+    private int colourOf(Minecraft client, ColourWheel wheel) {
         var strip = Playtest.widgets(client, BrightnessStrip.class).getFirst();
         int rgb =
                 Mth.hsvToRgb(
@@ -83,13 +99,11 @@ final class ColourDrag {
                                 (float) wheel.saturation(),
                                 (float) strip.brightness())
                         & LayerColour.MAX_RGB;
-        BakeKey key = previewKey(client);
-        require(key != null, "The Edit preview draws no finished skin");
-        boolean isMale = key.layers().getFirst().texture().getPath().contains("/male/");
         var species = Dinosaur.speciesProjection(Body.BRACHIOSAURUS.type());
         return LayerTint.pack(
                 LayerColour.of(rgb),
-                species.medianOf(VariantLayer.ownSet("base"), isMale ? Gender.MALE : Gender.FEMALE),
+                species.medianOf(
+                        VariantLayer.ownSet("base"), this.isMale ? Gender.MALE : Gender.FEMALE),
                 true);
     }
 
