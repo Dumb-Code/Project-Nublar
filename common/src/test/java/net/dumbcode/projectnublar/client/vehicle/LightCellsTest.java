@@ -10,11 +10,19 @@ import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** Where the light of the headlights stands in the air, how bright it is, and who gets it. */
 class LightCellsTest {
+    /** The cells of a Jeep at (100.5, 64, 200.5) that looks to the south. */
+    private static final BlockPos NEAR = new BlockPos(100, 65, 207);
+
+    private static final BlockPos MIDDLE = new BlockPos(100, 65, 213);
+    private static final BlockPos FAR = new BlockPos(100, 65, 219);
+
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
@@ -42,7 +50,10 @@ class LightCellsTest {
 
         // The lamps of a truck are 1.37 ahead and 1.36 up. It looks to the north.
         assertEquals(
-                List.of(new BlockPos(0, 71, -5), new BlockPos(0, 71, -11), new BlockPos(0, 71, -17)),
+                List.of(
+                        new BlockPos(0, 71, -5),
+                        new BlockPos(0, 71, -11),
+                        new BlockPos(0, 71, -17)),
                 places(VehicleSpec.TRUCK, 0.5, 70.0, 0.5, 180.0F));
 
         assertEquals(14, LightCells.level(0, false));
@@ -62,20 +73,179 @@ class LightCellsTest {
         LightWorld world = new LightWorld();
         world.fill(80, 60, 190, 120, 63, 230);
         // A wall 5 blocks high from 12 blocks ahead of the Jeep on: the second and third cell are
-        // in it. A step of 2 blocks lies under the first one, so that one stands on it.
+        // in it. A stone, 2 blocks high, is where the first one would be: that one stands on it.
         world.fill(80, 64, 212, 120, 68, 230);
-        world.fill(80, 64, 205, 120, 65, 208);
+        world.fill(80, 64, 207, 120, 65, 208);
 
         HeadlightField field = new HeadlightField();
         note(field, 1, VehicleSpec.JEEP, 100.5, 64.0, 200.5, 0.0F);
         field.step(world, world, 4, true, false);
         assertEquals(Set.of(new BlockPos(100, 66, 207)), world.lightBlocks());
 
-        // With 3 blocks over the height of the lamps taken there is no place for it.
-        world.fill(80, 66, 205, 120, 67, 208);
+        // With 3 blocks over the height of the lamps taken it stands before the stone.
+        world.fill(80, 66, 207, 120, 67, 208);
         note(field, 1, VehicleSpec.JEEP, 100.5, 64.0, 200.5, 0.0F);
         field.step(world, world, 4, true, false);
-        assertEquals(Set.of(), world.lightBlocks());
+        assertEquals(Set.of(new BlockPos(100, 65, 206)), world.lightBlocks());
+    }
+
+    @Test
+    void aWallEightBlocksAheadHidesTheCellsBehindIt() {
+        LightWorld world = roadToTheSouth();
+        HeadlightField field = new HeadlightField();
+        assertEquals(Set.of(NEAR, MIDDLE, FAR), litCells(field, world));
+
+        // One block thick, 5 high and 11 wide. The cells behind it stand in free air.
+        world.fill(95, 64, 211, 105, 68, 211);
+        for (int tick = 0; tick < 5; tick++) {
+            litCells(field, world);
+        }
+        assertEquals(Set.of(NEAR), litCells(field, world));
+        assertEquals(0, world.light(new BlockPos(100, 64, 230)), "the room behind the wall");
+
+        // A window in the line of the lamps lets the light through again.
+        world.serverPuts(new BlockPos(100, 65, 211), Blocks.GLASS.defaultBlockState());
+        for (int tick = 0; tick < 10; tick++) {
+            litCells(field, world);
+        }
+        assertEquals(Set.of(NEAR, MIDDLE, FAR), litCells(field, world));
+    }
+
+    /** The lamps of the Jeep are at z 202.88, in the block 202. */
+    @Test
+    void aCarTwoBlocksBeforeAWallHasOneCellInFrontOfIt() {
+        LightWorld world = roadToTheSouth();
+        // So high that no light comes over it.
+        world.fill(80, 64, 205, 120, 80, 205);
+        HeadlightField field = new HeadlightField();
+        assertEquals(Set.of(new BlockPos(100, 65, 204)), litCells(field, world));
+        assertEquals(14, world.light(new BlockPos(100, 65, 204)), "at the wall");
+        assertEquals(0, world.light(new BlockPos(100, 65, 206)), "behind it");
+    }
+
+    @Test
+    void theCellBeforeAWallStandsInTheAirAndNotInAFence() {
+        LightWorld world = roadToTheSouth();
+        world.fill(80, 64, 206, 120, 80, 206);
+        BlockPos fence = new BlockPos(100, 65, 205);
+        world.serverPuts(fence, Blocks.OAK_FENCE.defaultBlockState());
+        HeadlightField field = new HeadlightField();
+        assertEquals(Set.of(fence.north()), litCells(field, world));
+        assertEquals(Blocks.OAK_FENCE.defaultBlockState(), world.block(fence), "the fence stays");
+    }
+
+    @Test
+    void lampsThatTouchAWallPutNoCellBehindIt() {
+        LightWorld world = roadToTheSouth();
+        world.fill(80, 64, 203, 120, 68, 203);
+        HeadlightField field = new HeadlightField();
+        assertEquals(Set.of(new BlockPos(100, 65, 202)), litCells(field, world));
+
+        // The lamps in the wall itself, as after a push: no cell at all.
+        world.fill(80, 64, 202, 120, 68, 202);
+        assertEquals(Set.of(), litCells(field, world));
+    }
+
+    @Test
+    void creepingUpToAWallMovesTheNearestCellByNoMoreThanAStep() {
+        for (int wall = 215; wall <= 218; wall++) {
+            LightWorld world = roadToTheSouth();
+            world.fill(80, 64, wall, 120, 68, wall + 1);
+            HeadlightField field = new HeadlightField();
+            // The nearest cell is always the one with the lowest z.
+            int before = 207;
+            for (double z = 200.5; z < wall - 2.9; z += 0.1) {
+                note(field, 1, VehicleSpec.JEEP, 100.5, 64.0, z, 0.0F);
+                field.step(world, world, 4, true, false);
+                int now = world.lightBlocks().stream().mapToInt(BlockPos::getZ).min().orElseThrow();
+                assertTrue(now >= before && now <= before + 2, "from " + before + " to " + now);
+                assertTrue(now < wall, now + " is behind the wall at " + wall);
+                before = now;
+            }
+            assertEquals(Set.of(new BlockPos(100, 65, wall - 1)), world.lightBlocks());
+        }
+    }
+
+    @Test
+    void leavesGlassAndFencesHideNoCell() {
+        for (Block block : List.of(Blocks.OAK_LEAVES, Blocks.GLASS, Blocks.OAK_FENCE)) {
+            LightWorld world = roadToTheSouth();
+            for (int up = 64; up < 68; up++) {
+                world.serverPuts(new BlockPos(100, up, 205), block.defaultBlockState());
+            }
+            assertEquals(
+                    Set.of(NEAR, MIDDLE, FAR),
+                    litCells(new HeadlightField(), world),
+                    () -> block + " hides a cell");
+        }
+    }
+
+    @Test
+    void theCellBehindTheEdgeOfAHillIsLeftOut() {
+        LightWorld world = roadToTheSouth();
+        // A ridge 3 blocks high between the second and the third cell.
+        world.fill(80, 64, 215, 120, 66, 216);
+        assertEquals(Set.of(NEAR, MIDDLE), litCells(new HeadlightField(), world));
+    }
+
+    /** The hill is of whole blocks and rises 1 block in 2: its steps are as high as the lamps. */
+    @Test
+    void theNearestCellStaysOnTheWayUpAHill() {
+        for (VehicleSpec spec : List.of(VehicleSpec.JEEP, VehicleSpec.TRUCK)) {
+            LightWorld world = roadToTheSouth();
+            for (int step = 1; step <= 20; step++) {
+                world.fill(90, 63 + step, 198 + 2 * step, 110, 63 + step, 240);
+            }
+            HeadlightField field = new HeadlightField();
+            for (double z = 204.0; z < 222.0; z += 0.3) {
+                double driven = z;
+                double y = 64.0 + (z - 200.0) / 2.0;
+                note(field, 1, spec, 100.5, y, z, 0.0F).pitch = Math.atan(0.5);
+                field.step(world, world, 4, true, false);
+                assertFalse(world.lightBlocks().isEmpty(), () -> spec + " is dark at " + driven);
+            }
+        }
+    }
+
+    /** The post stands in the way for one tick; the light then comes back once and stays. */
+    @Test
+    void aPostThatPassesMakesNoCellFlicker() {
+        LightWorld world = roadToTheSouth();
+        HeadlightField field = new HeadlightField();
+        litCells(field, world);
+        // It is looked for when the car looks again, or when it drives on and the cells move.
+        BlockPos post = new BlockPos(100, 65, 204);
+        world.serverPuts(post, Blocks.OAK_LOG.defaultBlockState());
+        int ticks = 0;
+        while (litCells(field, world).size() == 3) {
+            ticks++;
+            assertTrue(ticks < 5, "a post in the way hides the cells within 5 ticks");
+        }
+        assertEquals(Set.of(post.north()), litCells(field, world), "the nearest one steps back");
+
+        world.serverPuts(post, Blocks.AIR.defaultBlockState());
+        List<Integer> litPerTick = new ArrayList<>();
+        for (int tick = 0; tick < 11; tick++) {
+            litPerTick.add(litCells(field, world).size());
+        }
+        // The car looks again in the fourth tick, and the far cells are lit in the fifth tick of
+        // those in which they are seen.
+        assertEquals(List.of(1, 1, 1, 1, 1, 1, 1, 3, 3, 3, 3), litPerTick);
+        assertEquals(Set.of(NEAR, MIDDLE, FAR), world.lightBlocks());
+    }
+
+    /** Returns a flat road of stone with its top at 64. */
+    private static LightWorld roadToTheSouth() {
+        LightWorld world = new LightWorld();
+        world.fill(80, 60, 190, 120, 63, 240);
+        return world;
+    }
+
+    /** Runs a tick of a Jeep that stands on this road, and returns its cells. */
+    private static Set<BlockPos> litCells(HeadlightField field, LightWorld world) {
+        note(field, 1, VehicleSpec.JEEP, 100.5, 64.0, 200.5, 0.0F);
+        field.step(world, world, 4, true, false);
+        return world.lightBlocks();
     }
 
     @Test

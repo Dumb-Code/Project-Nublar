@@ -4,12 +4,15 @@ import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,12 +55,17 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
     /** Adds what is drawn on top of the model, in this order. */
     private void addLayers(EntityRendererProvider.Context context) {
         withRenderLayer(new VehicleDyeLayer(this, kind));
+        withRenderLayer(new SpeedNeedleLayer(this, kind));
+        withRenderLayer(new LampLayer(this, kind));
+        withRenderLayer(new BeamLayer(this, bones));
         withRenderLayer(
                 new DriverHandsLayer(
                         this,
                         bones,
                         new PlayerModel(context.bakeLayer(ModelLayers.PLAYER), false),
                         new PlayerModel(context.bakeLayer(ModelLayers.PLAYER_SLIM), true)));
+        withRenderLayer(new WinchRopeLayer(this));
+        withRenderLayer(new BackfireLayer(this, bones));
         withRenderLayer(new GhostPartLayer(this, bones));
     }
 
@@ -77,6 +85,7 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
         VehicleClientState client = VehicleClientState.of(vehicle);
         state.addGeckolibData(VehicleRenderKeys.BODY_POSE, client.body.drawnPose(partialTick));
         state.addGeckolibData(VehicleRenderKeys.WHEEL_MODE, VehicleView.wheelModeIn(vehicle));
+        client.wipers.addRenderData(state, partialTick);
 
         WheelSpin wheels = client.wheels;
         state.addGeckolibData(VehicleRenderKeys.WHEEL_SPIN, wheels.front(partialTick));
@@ -86,6 +95,19 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
 
         // GeckoLib lets a frozen entity tremble. Powder snow freezes a car, and nothing thaws it.
         state.addGeckolibData(DataTickets.IS_SHAKING, false);
+
+        GroundLight.extract(vehicle, state, partialTick);
+    }
+
+    /** Lays the light of the lamps on the road, then draws the vehicle. */
+    @Override
+    public void submit(
+            EntityRenderState state,
+            PoseStack poses,
+            SubmitNodeCollector renderTasks,
+            CameraRenderState camera) {
+        GroundLight.submit(state, poses, renderTasks, camera);
+        super.submit(state, poses, renderTasks, camera);
     }
 
     /** Turns smoothly between two ticks; GeckoLib does that for living entities only. */
@@ -105,26 +127,30 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
     }
 
     /**
-     * Hides the parts that are not on, turns the wheels and moves the body on its springs. The
-     * ghost pass runs this too and then decides itself what shows.
+     * Hides the parts that are not on, turns the wheels, the wipers and the doors and moves the
+     * body on its springs. The ghost pass runs this too and then decides itself what shows.
      */
     @Override
     public void adjustModelBonesForRender(
             RenderPassInfo<EntityRenderState> pass, BoneSnapshots snapshots) {
         bones.pose(pass, snapshots);
+        WiperAndDoorBones.apply(kind, pass, snapshots);
     }
 
     /**
      * The entity's own box is small and stands at the seats: with it, a truck would vanish while
-     * the camera sees only its deck.
+     * the camera sees only its deck, and the light that it throws on the road with it.
      */
     @Override
     protected AABB getBoundingBoxForCulling(VehicleEntity vehicle) {
-        return VehicleBones.cullingBox(
-                vehicle.spec(),
-                vehicle.variation(),
-                vehicle.getX(),
-                vehicle.getY(),
-                vehicle.getZ());
+        AABB box =
+                VehicleBones.cullingBox(
+                        vehicle.spec(),
+                        vehicle.variation(),
+                        vehicle.position(),
+                        vehicle.getYRot(),
+                        VehicleClientState.of(vehicle).body.pose(1.0F).groundPitch(),
+                        LampLayer.lampsOf(vehicle));
+        return WinchRopeLayer.cover(vehicle, box);
     }
 }

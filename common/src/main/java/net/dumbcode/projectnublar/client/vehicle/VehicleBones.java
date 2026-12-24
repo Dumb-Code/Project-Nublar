@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -45,6 +46,17 @@ final class VehicleBones {
      * far below it.
      */
     private static final double CULLING_SHARE_BELOW = Math.sin(Math.toRadians(37.0));
+
+    /** The soft light and the beam end this far ahead of the headlights. */
+    private static final double LIGHT_BLOCKS_AHEAD = 36.0;
+
+    /** The red shine ends this far behind the tail. */
+    private static final double SHINE_BLOCKS_BEHIND = 6.0;
+
+    /** The light reaches this far to each side, and this far above and below its road. */
+    private static final double LIGHT_BLOCKS_ASIDE = 8.0;
+
+    private static final double LIGHT_BLOCKS_UP = 9.0;
 
     private static final VehicleBones JEEP =
             new VehicleBones(
@@ -332,5 +344,46 @@ final class VehicleBones {
                 x + reach,
                 y + spec.height(variation) + CULLING_BLOCKS_ABOVE,
                 z + reach);
+    }
+
+    /**
+     * Returns a box that holds the model and the light that its lamps throw on the road, uphill and
+     * downhill too. With the box of the model alone the light would vanish as soon as the vehicle
+     * itself leaves the picture.
+     *
+     * @param spec the measures of the vehicle
+     * @param variation its variation, from 1
+     * @param place the place of the vehicle
+     * @param yaw its yaw in degrees
+     * @param pitch the pitch of the ground in radians; above 0 = nose up
+     * @param lamps the lamps that are on, as {@link LampLayer#lampsOf} gives them
+     */
+    static AABB cullingBox(
+            VehicleSpec spec, int variation, Vec3 place, float yaw, double pitch, int lamps) {
+        AABB box = cullingBox(spec, variation, place.x, place.y, place.z);
+        double slope = Math.tan(pitch);
+        if ((lamps & LampLayer.LIGHTS) != 0) {
+            double end = spec.headlight().forward() + LIGHT_BLOCKS_AHEAD;
+            box = box.minmax(lightBox(place, yaw, slope, end));
+        }
+        if ((lamps & (LampLayer.LIGHTS | LampLayer.BRAKES)) != 0) {
+            double end = spec.tail() - SHINE_BLOCKS_BEHIND;
+            box = box.minmax(lightBox(place, yaw, slope, end));
+        }
+        return box;
+    }
+
+    /**
+     * Returns a box around a light that lies on the road from the vehicle to an end.
+     *
+     * @param end the end, in blocks ahead of the vehicle's place; below 0 behind it
+     */
+    private static AABB lightBox(Vec3 place, float yaw, double slope, double end) {
+        double x = VehicleSpec.offsetX(end, 0.0, yaw);
+        double z = VehicleSpec.offsetZ(end, 0.0, yaw);
+        // The road beyond a car that crosses a kerb is level: both roads are in the box.
+        double y = slope * end;
+        return new AABB(place, place.add(x, y, z))
+                .inflate(LIGHT_BLOCKS_ASIDE, LIGHT_BLOCKS_UP, LIGHT_BLOCKS_ASIDE);
     }
 }

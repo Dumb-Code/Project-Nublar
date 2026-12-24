@@ -4,6 +4,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Which cells of air ahead of a vehicle hold the real light of its headlights, how bright each one
@@ -37,11 +38,54 @@ final class LightCells {
      */
     private static final double MARGIN = 2.0;
 
+    /** A cell that was hidden comes back when the lamps have seen it for so many ticks. */
+    private static final int SEEN_TICKS = 5;
+
     /** The air gets thick or clear within ten ticks. */
     private static final float HAZE_STEP = 0.1F;
 
     private LightCells() {
         throw new AssertionError("No instances");
+    }
+
+    /** What a vehicle knows about one of its cells: where it can stand, and since when. */
+    static final class Sight {
+        /** No block has this place: it is beyond the border of every world. */
+        static final long NOWHERE = Long.MIN_VALUE;
+
+        private long lookedFor = NOWHERE;
+        private long found = NOWHERE;
+        private int seenTicks = SEEN_TICKS;
+
+        /** Returns whether the last look was not for this place. */
+        boolean isNew(BlockPos lowest) {
+            return lookedFor != lowest.asLong();
+        }
+
+        /**
+         * Notes a look.
+         *
+         * @param lowest the lowest place of the cell, as {@link LightCells#place} gives it
+         * @param place where the cell can stand, or {@link #NOWHERE}
+         */
+        void look(long lowest, long place) {
+            lookedFor = lowest;
+            found = place;
+        }
+
+        /** Returns where the cell can stand, or {@link #NOWHERE}. */
+        long found() {
+            return found;
+        }
+
+        /**
+         * Counts one tick, and returns whether the cell has its light. A hidden one is dark at once
+         * and stays so for a moment: a row of posts that passes would else make it flicker.
+         */
+        boolean isLit() {
+            seenTicks = found == NOWHERE ? 0 : Math.min(seenTicks + 1, SEEN_TICKS);
+            return seenTicks == SEEN_TICKS;
+        }
     }
 
     /** A vehicle with its lights on, as the client has it at the end of a tick. */
@@ -54,11 +98,17 @@ final class LightCells {
         /** The way to the local player, in blocks. */
         double distance;
 
+        /** One for each cell. */
+        final List<Sight> sights = List.of(new Sight(), new Sight(), new Sight());
+
         private final VehicleSpec.Point lamp;
         double x;
         double y;
         double z;
         float yaw;
+
+        /** How far the nose is up, in radians, as the vehicle is drawn. */
+        double pitch;
 
         /** Whether the client has ticked it in this tick. */
         boolean seen;
@@ -182,6 +232,20 @@ final class LightCells {
             x = middle;
         }
         out.set(Mth.floor(x), Mth.floor(car.y + car.lamp.up()), Mth.floor(z));
+    }
+
+    /**
+     * Returns the point between the two headlights of a vehicle. It goes up with the nose: on a
+     * steep way up it would else be inside the hill, and the vehicle would see none of its cells.
+     */
+    static Vec3 lamps(Car car) {
+        double cos = Math.cos(car.pitch);
+        double sin = Math.sin(car.pitch);
+        double ahead = car.lamp.forward() * cos - car.lamp.up() * sin;
+        return new Vec3(
+                car.x + VehicleSpec.offsetX(ahead, 0.0, car.yaw),
+                car.y + car.lamp.up() * cos + car.lamp.forward() * sin,
+                car.z + VehicleSpec.offsetZ(ahead, 0.0, car.yaw));
     }
 
     private static double middleOfStep(double place) {

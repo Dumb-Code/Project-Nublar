@@ -809,6 +809,40 @@ class VehicleBonesTest {
         assertTrue(CullingMemory.fits(box.getXsize(), box.getYsize()), "small enough for Sodium");
     }
 
+    @Test
+    void theCullingBoxOfACarWithLightsOnHoldsTheSoftLightAndTheRedShine() {
+        Vec3 place = new Vec3(100.0, 64.0, -30.0);
+        for (int yaw = 0; yaw < 360; yaw += 15) {
+            // Nose up by 26.6 degrees: a climb of 1 in 2. The lamps of a Jeep are 2.38 ahead.
+            double climb = Math.toRadians(26.565);
+            AABB jeep = VehicleBones.cullingBox(VehicleSpec.JEEP, 1, place, yaw, climb, 1);
+            AABB truck = VehicleBones.cullingBox(VehicleSpec.TRUCK, 1, place, yaw, -climb, 1);
+            for (int side = -1; side <= 1; side += 2) {
+                // The end of the soft light: on the road uphill, and on level ground.
+                assertHolds(jeep, yaw, 38.3, 7.9 * side, 19.1);
+                assertHolds(jeep, yaw, 38.3, 7.9 * side, 0.0);
+                // It fades over 9 blocks of height: a wall uphill and a hollow beside the road.
+                assertHolds(jeep, yaw, 38.3, 7.9 * side, 19.1 + 8.9);
+                assertHolds(jeep, yaw, 2.4, 7.9 * side, -8.9);
+                assertHolds(truck, yaw, 37.3, 7.9 * side, -18.6);
+                // The red shine, 6 blocks behind the tail.
+                assertHolds(jeep, yaw, -9.0, 2.3 * side, -4.5);
+                assertHolds(truck, yaw, -16.0, 3.0 * side, 8.0);
+            }
+            assertTrue(CullingMemory.fits(truck.getXsize(), truck.getYsize()), "Sodium's limit");
+        }
+
+        // By day a brake lamp gives the red shine only, and with no lamp the box is that of the
+        // model.
+        AABB brakes = VehicleBones.cullingBox(VehicleSpec.JEEP, 1, place, 0.0F, 0.0, 2);
+        assertHolds(brakes, 0.0F, -9.0, 2.3, 0.0);
+        assertTrue(brakes.maxZ < -30.0 + 12.0, "no light ahead: " + brakes);
+        AABB dark = VehicleBones.cullingBox(VehicleSpec.JEEP, 1, place, 0.0F, 0.0, 0);
+        assertEquals(VehicleBones.cullingBox(VehicleSpec.JEEP, 1, 100.0, 64.0, -30.0), dark);
+        AABB backward = VehicleBones.cullingBox(VehicleSpec.JEEP, 1, place, 0.0F, 0.0, 4);
+        assertEquals(dark, backward);
+    }
+
     private static void assertHolds(AABB box, float yaw, double forward, double left, double up) {
         double x = 100.0 + VehicleSpec.offsetX(forward, left, yaw);
         double z = -30.0 + VehicleSpec.offsetZ(forward, left, yaw);

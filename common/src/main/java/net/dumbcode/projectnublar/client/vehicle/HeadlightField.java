@@ -12,6 +12,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -19,6 +20,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
+import net.minecraft.world.level.lighting.LightEngine;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -51,6 +54,8 @@ public final class HeadlightField {
      * the connection.
      */
     private static final int WATCH_TICKS = 600;
+
+    private static final long NOWHERE = LightCells.Sight.NOWHERE;
 
     private static final Direction[] DIRECTIONS = Direction.values();
 
@@ -127,7 +132,7 @@ public final class HeadlightField {
         private final BlockPos pos;
 
         /** The air that was there; it comes back when the light goes. */
-        private BlockState air;
+        private BlockState air = Blocks.AIR.defaultBlockState();
 
         /** The level of the light block that the field has there; 0 = it has none there now. */
         private int laid;
@@ -141,9 +146,8 @@ public final class HeadlightField {
         /** The ticks for which a lost cell is still watched. */
         private int watched;
 
-        private Cell(BlockPos pos, BlockState air) {
+        private Cell(BlockPos pos) {
             this.pos = pos;
-            this.air = air;
         }
 
         /** Returns the level of a light block that the field has laid there, or 0. */
@@ -175,6 +179,7 @@ public final class HeadlightField {
         car.y = vehicle.getY();
         car.z = vehicle.getZ();
         car.yaw = vehicle.getYRot();
+        car.pitch = VehicleClientState.of(vehicle).body.pose(1.0F).groundPitch();
         car.thicken(FIELD.hasHaze(vehicle));
     }
 
@@ -316,16 +321,13 @@ public final class HeadlightField {
             cell.wanted = 0;
             check(world, cell);
             if (looks && cell.laid > 0 && !shines(world, cell)) {
-                // It is laid again below, and then its light spreads anew.
-                takeOut(world, cell);
+                // The light block stays, and its light is worked out anew before the next frame.
+                clearLight(world, cell);
+                world.checkLight(cell.pos);
             }
         }
-        if (changed) {
-            spread(world);
-        }
-
         if (realLight) {
-            ask(world, softLight);
+            ask(world, softLight, looks);
         }
         // The new cells come first: a section that never runs empty costs less light work.
         for (int i = 0; i < cells.size(); i++) {
@@ -341,13 +343,9 @@ public final class HeadlightField {
             }
         }
         if (changed) {
-            spread(world);
+            world.spreadLight();
+            changed = false;
         }
-    }
-
-    private void spread(World world) {
-        world.spreadLight();
-        changed = false;
     }
 
     /** Looks whether the light block of a cell is still there, or is there again. */
@@ -363,44 +361,115 @@ public final class HeadlightField {
         }
     }
 
-    /** Notes which cells the vehicles want, and how bright. */
-    private void ask(World world, boolean softLight) {
+    /**
+     * Notes which cells the vehicles want, and how bright.
+     *
+     * @param looks whether each vehicle looks again for cells that it knows
+     */
+    private void ask(World world, boolean softLight, boolean looks) {
         for (int i = 0; i < cars.size(); i++) {
             LightCells.Car car = cars.get(i);
             for (int number = 0; car.ranked && number < LightCells.PER_CAR; number++) {
-                LightCells.place(car, number, cursor);
-                Cell cell = free(world, cursor);
-                if (cell != null) {
-                    cell.wanted = Math.max(cell.wanted, LightCells.level(number, softLight));
+                long place = findPlace(world, car, number, looks);
+                if (place == NOWHERE) {
+                    continue;
                 }
+                Cell cell = cellAt(cursor.set(place));
+                if (cell == null) {
+                    cell = new Cell(cursor.immutable());
+                    cells.add(cell);
+                }
+                cell.wanted = Math.max(cell.wanted, LightCells.level(number, softLight));
             }
         }
     }
 
     /**
-     * Returns the first cell of air from a place upward, or null. A cell that the field has lit
-     * counts as air.
-     *
-     * @param place the lowest place; it is moved
+     * Returns the place of a cell of a vehicle in this tick, or {@link #NOWHERE}. The vehicle looks
+     * for it when the cell moves on, when something stands in it now, and every few ticks.
      */
-    private @Nullable Cell free(World world, BlockPos.MutableBlockPos place) {
-        for (int above = 0; above <= LightCells.BLOCKS_ABOVE; above++) {
-            Cell cell = cellAt(place);
-            if (cell != null && cell.laid > 0) {
-                return cell;
+    private long findPlace(World world, LightCells.Car car, int number, boolean looks) {
+        LightCells.place(car, number, cursor);
+        LightCells.Sight sight = car.sights.get(number);
+        if (looks || sight.isNew(cursor) || isTaken(world, sight.found())) {
+            LightCells.place(car, number, cursor);
+            long lowest = cursor.asLong();
+            Vec3 lamps = LightCells.lamps(car);
+            long place = findAir(world, cursor) && sees(world, lamps) ? cursor.asLong() : NOWHERE;
+            if (place == NOWHERE && number == 0) {
+                place = beforeTheWall(world, lamps, cursor.set(lowest));
             }
-            BlockState block = world.block(place);
-            if (isAir(block)) {
-                if (cell == null) {
-                    cell = new Cell(place.immutable(), block);
-                    cells.add(cell);
-                }
-                cell.air = block;
-                return cell;
+            sight.look(lowest, place);
+        }
+        return sight.isLit() ? sight.found() : NOWHERE;
+    }
+
+    /** Returns whether a place that was free has a block now. */
+    private boolean isTaken(World world, long place) {
+        return place != NOWHERE && !isFree(world, cursor.set(place));
+    }
+
+    /** Returns whether a cell can stand at a place: in the air, or where one stands already. */
+    private boolean isFree(World world, BlockPos place) {
+        Cell cell = cellAt(place);
+        return cell != null && cell.laid > 0 || isAir(world.block(place));
+    }
+
+    /**
+     * Finds the first free place from a place upward.
+     *
+     * @param place the lowest place; it is moved to the free one
+     * @return whether there is one
+     */
+    private boolean findAir(World world, BlockPos.MutableBlockPos place) {
+        for (int above = 0; above <= LightCells.BLOCKS_ABOVE; above++) {
+            if (isFree(world, place)) {
+                return true;
             }
             place.move(Direction.UP);
         }
-        return null;
+        return false;
+    }
+
+    /**
+     * Returns whether nothing that stops light stands between the lamps and the place in {@link
+     * #cursor}: no light comes out behind a house or a hill.
+     */
+    private boolean sees(World world, Vec3 lamps) {
+        return BlockGetter.traverseBlocks(
+                lamps,
+                Vec3.atCenterOf(cursor),
+                world,
+                (blocks, pos) -> stopsLight(blocks, pos) ? false : null,
+                _ -> true);
+    }
+
+    /**
+     * Returns the last free place before the block that hides the nearest cell, so that a wall in
+     * front of a parked car stays lit.
+     *
+     * @param lowest the lowest place of the cell: it is as high as the lamps
+     */
+    private long beforeTheWall(World world, Vec3 lamps, BlockPos lowest) {
+        long[] last = {NOWHERE};
+        BlockGetter.traverseBlocks(
+                lamps,
+                Vec3.atCenterOf(lowest),
+                world,
+                (blocks, pos) -> {
+                    if (stopsLight(blocks, pos)) {
+                        return true;
+                    }
+                    last[0] = isFree(blocks, pos) ? pos.asLong() : last[0];
+                    return null;
+                },
+                _ -> true);
+        return last[0];
+    }
+
+    /** Leaves, glass and fences let light through. */
+    private static boolean stopsLight(World world, BlockPos pos) {
+        return world.block(pos).getLightDampening() >= LightEngine.MAX_LEVEL;
     }
 
     private @Nullable Cell cellAt(BlockPos pos) {
@@ -419,7 +488,9 @@ public final class HeadlightField {
 
     private void lay(World world, Cell cell) {
         if (cell.wanted > 0 && cell.wanted != cell.laid) {
-            if (cell.laid > 0 && !shines(world, cell)) {
+            if (cell.laid == 0) {
+                cell.air = world.block(cell.pos);
+            } else if (leavesLight(world, cell)) {
                 clearLight(world, cell);
             }
             world.put(
@@ -433,7 +504,7 @@ public final class HeadlightField {
 
     /** Puts the air back. */
     private void takeOut(World world, Cell cell) {
-        if (!shines(world, cell)) {
+        if (leavesLight(world, cell)) {
             clearLight(world, cell);
         }
         world.put(cell.pos, cell.air);
@@ -472,22 +543,63 @@ public final class HeadlightField {
     }
 
     /**
-     * Clears what a cell has lit, also where the way of the light from the cell is broken: the
-     * light engine follows a light only from its source. Each place that is no brighter than the
-     * cell could make it is worked out anew. A torch near it keeps its light.
+     * Returns whether light of a cell would stay when its light block goes. The light engine
+     * follows a light from its source, from each place to the darker ones beside it. So the light
+     * stays when the brightest place of it has no brighter one beside it. That happens where the
+     * server has sent the light of the section next door, and thus only at the side of a section.
+     */
+    private boolean leavesLight(World world, Cell cell) {
+        int reach = cell.laid - 1;
+        for (BlockPos pos : BlockPos.withinManhattan(cell.pos, reach, reach, reach)) {
+            int brightest = cell.laid - pos.distManhattan(cell.pos);
+            if (brightest <= 0) {
+                // The places come from near to far.
+                return false;
+            }
+            if (isAtSideOfSection(pos)) {
+                int light = world.light(pos);
+                if (light > 0 && light <= brightest && !isFed(world, pos, light)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Returns whether the light of a place comes from a brighter one beside it or is its own. */
+    private boolean isFed(World world, BlockPos pos, int light) {
+        for (Direction direction : DIRECTIONS) {
+            if (world.light(cursor.setWithOffset(pos, direction)) > light) {
+                return true;
+            }
+        }
+        return world.block(pos).getLightEmission() >= light;
+    }
+
+    private static boolean isAtSideOfSection(BlockPos pos) {
+        return isAtSide(pos.getX()) || isAtSide(pos.getY()) || isAtSide(pos.getZ());
+    }
+
+    private static boolean isAtSide(int coordinate) {
+        int inSection = coordinate & 15;
+        return inSection == 0 || inSection == 15;
+    }
+
+    /**
+     * Clears what a cell has lit, also where the way of the light from the cell is broken. Each
+     * place that is no brighter than the cell could make it is worked out anew. A torch near it
+     * keeps its light.
      */
     private void clearLight(World world, Cell cell) {
         int reach = cell.laid - 1;
-        for (int x = -reach; x <= reach; x++) {
-            int left = reach - Math.abs(x);
-            for (int y = -left; y <= left; y++) {
-                int rest = left - Math.abs(y);
-                for (int z = -rest; z <= rest; z++) {
-                    int light = world.light(cursor.setWithOffset(cell.pos, x, y, z));
-                    if (light > 0 && light <= 1 + rest - Math.abs(z)) {
-                        world.checkLight(cursor);
-                    }
-                }
+        for (BlockPos pos : BlockPos.withinManhattan(cell.pos, reach, reach, reach)) {
+            int brightest = cell.laid - pos.distManhattan(cell.pos);
+            if (brightest <= 0) {
+                break;
+            }
+            int light = world.light(pos);
+            if (light > 0 && light <= brightest) {
+                world.checkLight(pos);
             }
         }
         changed = true;
