@@ -46,14 +46,20 @@ protected SquareRadius radius = new SquareRadius(10, 3);
      * Remembers the nearest feeder in the radius that holds food, or forgets the feeder when none does. Each scan starts
      * afresh: before Task 41 the sensor kept the first feeder it ever saw, at any distance, also when it was broken or
      * empty, so animals walked to it from up to 95 blocks away. An alone lab hatchling finds only a feeder inside its
-     * home ({@link LabHatchling#mayGoTo}).
+     * home ({@link LabHatchling#mayGoTo}). It reads loaded land only, so an animal at the edge of the loaded land
+     * loads no chunk (F2.2).
      */
     @Override
     protected void doTick(ServerLevel level, E entity) {
+        BlockPos from = entity.blockPosition().subtract(this.radius.toVec3i());
+        BlockPos to = entity.blockPosition().offset(this.radius.toVec3i());
+        // A block read loads the block's chunk. One test of the whole box saves a test per block.
+        boolean allLoaded = level.hasChunksAt(from, to);
         @Nullable BlockPos nearestFeeder = null;
         double nearestDistance = Double.MAX_VALUE;
-        for (BlockPos pos : BlockPos.betweenClosed(entity.blockPosition().subtract(this.radius.toVec3i()), entity.blockPosition().offset(this.radius.toVec3i()))) {
-            if (this.predicate().test(entity, level.getBlockState(pos))
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            if ((allLoaded || level.isLoaded(pos))
+                    && this.predicate().test(entity, level.getBlockState(pos))
                     && level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity feeder && !feeder.isEmpty()) {
                 double distance = entity.distanceToSqr(Vec3.atCenterOf(pos));
                 if (distance < nearestDistance

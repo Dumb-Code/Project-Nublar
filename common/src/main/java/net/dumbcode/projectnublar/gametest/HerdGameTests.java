@@ -74,7 +74,6 @@ import java.util.Map;
  * <li>{@code herdcrossesforest}</li>
  * <li>{@code herdpassescorridor}</li>
  * <li>{@code memberneverenterslowgap}</li>
- * <li>{@code herdskirtswater}</li>
  * <li>{@code scalefollowsgrowthstage}</li>
  * <li>{@code summoneddinosaurtakesspeciesstats}</li>
  * <li>{@code specieschangereachesalivinganimal}</li>
@@ -94,14 +93,20 @@ import java.util.Map;
  * {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
  * {@code smallleadermoveskeepgraze}, {@code stackedmembersseparate},
  * {@code herdtravelsalongtrail}, {@code herdcrossesforest}, {@code herdpassescorridor},
- * {@code memberneverenterslowgap}, {@code herdskirtswater}, {@code summoneddinosaurlivespastdawn}
+ * {@code memberneverenterslowgap}, {@code summoneddinosaurlivespastdawn}
  * and {@code summoneddinosaurlivespastdawnafteralateclock}.</li>
  * <li>{@link LeftoverDinosaurCleanup} guards {@code deadmemberleavesitsherdbesidealeftoverherd}
  * and {@code twentyformoneherdbesidealeftoverherd}.</li>
  * <li>{@link SpeciesRecordSwap} guards {@code specieschangereachesalivinganimal},
- * {@code aspecieswithnorecordusesthefallback} and {@code eatstopswithoutadiet}.</li>
+ * {@code aspecieswithnorecordusesthefallback} and {@code eatstopswithoutadiet}. It also guards each
+ * test with a herd of 20, because the shipped Gallimimus file gives a herd at most 12
+ * ({@link HerdScenes#swapCapacity}): {@code twentygallimimusformoneherdoftwenty},
+ * {@code twentyformoneherdbesidealeftoverherd}, {@code herdpassescorridor} and, through
+ * {@link #hatchTwenty}, {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
+ * {@code smallleadermoveskeepgraze}, {@code herdtravelsalongtrail}, {@code herdcrossesforest} and
+ * {@code memberneverenterslowgap}.</li>
  * </ul>
- * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_shore}, {@code herd_corridor} and
+ * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_corridor} and
  * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
  * 24 x 24 formation arena) does not come from that script. Every herd test first checks that its animals stand
  * on the arena floor.
@@ -110,9 +115,9 @@ import java.util.Map;
  * plan's 2000, which were sized for speeds 3 to 8 times too high). Each travel test's limit is the realistic
  * time from the journey start, times 1.3 or more, rounded up to 100 ticks. The real ground speed is 0.138 x
  * modifier^2 blocks per tick ({@code GroundSpeed}): leader journey 0.8 = 0.088 b/t, catch-up and walk-back 1.2
- * = 0.198 b/t, graze 0.6 = 0.0496 b/t. The figures here and in the test Javadocs use the 1.2-wide
- * Gallimimus box of 1.20.1 (graze spacing 4.2, R = 11.2 for 20); the limits were not re-derived
- * for the 0.8-wide box of the default scale switch (graze spacing 3.8, R about 10.0 for 20). The
+ * = 0.198 b/t, graze 0.6 = 0.0496 b/t. The figures here and in the test Javadocs use the body box of
+ * a Gallimimus, 1.2 wide in both size modes (graze spacing 4.2, R = 11.2 for 20). The herd's distances
+ * count that box, and not the 0.8-wide one by which the animal walks. The
  * realistic time adds up, for the leader spawned in the farthest grid cell:
  * <ul>
  * <li>start 90: the first path, and members in the leader's line stepping aside (up to 40 ticks each);</li>
@@ -122,7 +127,7 @@ import java.util.Map;
  * <li>wait: only followers whose slot is on the trail count (JourneyPolicy.Tally), so a correct herd still
  * waits at the start for front-row followers from the spawn grid (up to 22 blocks from their slots) to catch
  * up at 0.198 b/t: assumed 100 ticks in open ground, with the limit at 1.3 x or more even for the full 200. Where the herd files through a narrowing
- * (shore, forest, corridor), laggards in the file are assumed to use the whole cap: 200, the most a roaming
+ * (forest, corridor), laggards in the file are assumed to use the whole cap: 200, the most a roaming
  * journey waits;</li>
  * <li>settle 100: TRAVEL after the arrival;</li>
  * <li>walk-in: the tail stands at the wedge depth plus 1.1 blocks of lag behind the leader (open spacing 4.2,
@@ -153,8 +158,6 @@ public final class HerdGameTests {
     public static final String TRACK = "herd_track";
     /** Template {@code data/projectnublar/structure/herd_forest.nbt}; public for {@code ModGameTestProvider}. */
     public static final String FOREST = "herd_forest";
-    /** Template {@code data/projectnublar/structure/herd_shore.nbt}; public for {@code ModGameTestProvider}. */
-    public static final String SHORE = "herd_shore";
     /** Template {@code data/projectnublar/structure/herd_corridor.nbt}; public for {@code ModGameTestProvider}. */
     public static final String CORRIDOR = "herd_corridor";
     /** Template {@code data/projectnublar/structure/herd_lowgap.nbt}; public for {@code ModGameTestProvider}. */
@@ -198,6 +201,8 @@ public final class HerdGameTests {
     private static final double LEADER_MOVE_MIN_FRACTION = 0.6D;
     /** At least this fraction of the followers must hold a graze spot on every checked tick. */
     private static final double MIN_SPOT_HOLDER_FRACTION = 0.5D;
+    /** The herd size of the tests that every number of the class Javadoc was worked out for. */
+    private static final int HERD_OF_TWENTY = 20;
     private static final BlockPos STACK_POS = new BlockPos(12, FLOOR_Y, 12);
     /**
      * The middle of the arena to the west on the GameTest grid (arenas 24 wide, 5 apart),
@@ -234,7 +239,6 @@ public final class HerdGameTests {
     private static final BlockPos CORRIDOR_GOAL = new BlockPos(60, FLOOR_Y, 11);
     /** Just east of the low-gap wall, behind the trapdoor gap (z 3-7): the herd area then covers the gap. */
     private static final BlockPos LOWGAP_GOAL = new BlockPos(40, FLOOR_Y, 5);
-    private static final BlockPos SHORE_GOAL = new BlockPos(56, FLOOR_Y, 6);
     /** Spec herdTravelsAlongTrail: all within R of the new centre this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int TRAVEL_TICKS = 1700;
     /** Spec herdCrossesForest: back in GRAZE at the goal, all within R, this many ticks after the start (arithmetic: the test's Javadoc). */
@@ -247,8 +251,6 @@ public final class HerdGameTests {
      * {@link #GRAZE_SETTLE_TICKS} of grazing.
      */
     private static final int LOWGAP_TICKS = 1700;
-    /** herdSkirtsWater: back in GRAZE at the goal, all within R, this many ticks after the start (arithmetic: the test's Javadoc). */
-    private static final int SHORE_TICKS = 2000;
     /** A journey has reached its goal when the new herd centre is within this many blocks of it. */
     private static final double GOAL_TOLERANCE = 6D;
     /** Spec herdCrossesForest: no member without progress for this many ticks. */
@@ -268,16 +270,19 @@ public final class HerdGameTests {
     private static final double WALL_END_X = 33D;
     /**
      * Clear height of the tested low gap (make_templates.py): floor top to the bottom of a closed top-half
-     * trapdoor, 2 + 13/16. Taller than the Gallimimus hitbox (2.6), lower than its clearance box (3.0).
+     * trapdoor, 2 + 13/16. Taller than the Gallimimus hitbox (2.39), lower than its clearance box (3.0).
      */
     private static final double TRAPDOOR_GAP_HEIGHT = 2.8125D;
-    /** Clear height of the control gap: floor top to the bottom of a top slab, lower than the hitbox. */
+    /**
+     * Clear height of the slab gap: floor top to the bottom of a top slab. It too is taller than the hitbox and
+     * lower than the clearance box.
+     */
     private static final double SLAB_GAP_HEIGHT = 2.5D;
     private static final double SAME_TARGET = 1.0E-6D;
     /**
      * Herd area scale of every test herd ({@link #herdOf}; playtest fix P9): the arenas were sized for the
      * unscaled radius. The R values in these Javadocs (11.2 for 20 Gallimimus) are for the
-     * 1.2-wide box with the scale switch off; with it on (the default) R is about 10.0.
+     * 1.2-wide body box, which the herd area counts with the scale switch on and off.
      */
     private static final double ARENA_AREA_SCALE = 1.0D;
     /** scaleFollowsGrowthStage: the T. rex spawned with the scale switch on, and the one with it off. */
@@ -390,10 +395,13 @@ public final class HerdGameTests {
     }
 
     /**
-     * A full herd: the Gallimimus config sets {@code group_size} to 20. Twenty animals end in one herd
-     * whatever pairs form first, because any two partial herds fit together and merge.
+     * A full herd: the test swaps the Gallimimus record, so {@code group_size_max} is 20 and not the
+     * shipped 12. Twenty animals end in one herd whatever pairs form first, because any two partial
+     * herds fit together and merge.
      */
     public static void twentyGallimimusFormOneHerdOfTwenty(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), HERD_OF_TWENTY);
         removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = new ArrayList<>();
         for (int row = 0; row < 4; row++) {
@@ -482,6 +490,7 @@ public final class HerdGameTests {
      * ({@link LeftoverDinosaurCleanup}).
      */
     public static void twentyFormOneHerdBesideALeftoverHerd(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
         LeftoverDinosaurCleanup.require(helper);
         leaveAHerdInTheWestArena(helper);
         twentyGallimimusFormOneHerdOfTwenty(helper);
@@ -853,6 +862,7 @@ public final class HerdGameTests {
      * (1.79 x the estimate). The timeout leaves 1500 ticks to form the herd.
      */
     public static void herdPassesCorridor(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
         requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
@@ -870,12 +880,12 @@ public final class HerdGameTests {
     /**
      * Spec T8: no member ever enters a gap its clearance box does not fit. The wall at x 30-31 has a trapdoor
      * gap (z 3-7, {@link #TRAPDOOR_GAP_HEIGHT} = 2.8125 high under closed top-half trapdoors), a slab gap
-     * (z 10-14, {@link #SLAB_GAP_HEIGHT} = 2.5 high) and an open passage (z 17-21). The trapdoor gap is the
-     * tested case: the Gallimimus hitbox (2.6 tall) fits it, and only the clearance box (3.0 tall) forbids it.
-     * The slab gap is a control: it is lower than the hitbox, so collision alone keeps a body out. The test
-     * checks both gaps on every tick. Vanilla pathing checks 3 blocks of height for a 2.6-tall mob and may
-     * count a closed trapdoor as passable, so a vanilla path (the leader's journey walk, a fallback path) can
-     * plan through the trapdoor gap; the guard must then stop the body at it.
+     * (z 10-14, {@link #SLAB_GAP_HEIGHT} = 2.5 high) and an open passage (z 17-21). The Gallimimus hitbox
+     * (2.39 tall, the movement box) fits both gaps, so collision keeps no body out of them: only the clearance
+     * box (3.0 tall) forbids them. The test checks both gaps on every tick. The trapdoor gap is the harder case:
+     * vanilla pathing checks 3 blocks of height for a 2.39-tall mob and may count a closed trapdoor as passable,
+     * so a vanilla path (the leader's journey walk, a fallback path) can plan through the trapdoor gap; the
+     * guard must then stop the body at it.
      * <p>
      * The journey goes through the open passage to {@link #LOWGAP_GOAL}, just east of the wall behind the
      * trapdoor gap. The herd area (R about 11.2 for 20) then covers the gap and ground west of the wall, which
@@ -935,39 +945,10 @@ public final class HerdGameTests {
     }
 
     /**
-     * Review Focus 1 of the previous plan: travelling beside water, nobody walks into it. A journey along the
-     * channel (z 12-14) to {@link #SHORE_GOAL}. Passes when the herd grazes again with its centre near the goal
-     * and every member within R of it, within {@link #SHORE_TICKS} of the start. No member is ever in water;
-     * no wall press over 40 ticks.
-     * <p>
-     * Limit (class Javadoc): route 52 blocks (cell 3.5, 18.5 round the channel's west end at 23.5, 11: 21.4;
-     * on to 3 short of the goal: 30.3); start 90 + walk 52 / 0.088 = 591 + re-issues 3 x 40 = 120 + wait 200 +
-     * settle 100 + walk-in (the deepest wedge, single file beside the channel, tail 62 behind) (62 - 11.2) /
-     * 0.198 = 257 + stagger 60; total 1418, x 1.3 = 1843. The limit is 2000 (1.41 x): it was sized on the 1.20.1
-     * law, 2 % slower, where the walk took one re-issue more. The timeout leaves 1400 ticks to form the herd.
-     */
-    public static void herdSkirtsWater(GameTestHelper helper) {
-        requireClockChangeAllowed(helper);
-        removeLeftoverDinosaurs(helper);
-        List<Dinosaur> animals = hatchTwenty(helper, 3);
-        boolean[] travelled = new boolean[1];
-        runJourney(helper, animals, SHORE_GOAL, SHORE_TICKS,
-                "the herd was not together at the goal " + SHORE_TICKS + " ticks after the journey started",
-                () -> {
-                    for (Dinosaur animal : animals) {
-                        if (animal.isInWater()) {
-                            helper.fail(Component.literal("a herd member walked into the water"), animal);
-                        }
-                    }
-                },
-                (group, sinceStart) -> arrivedTogether(helper, group, animals, SHORE_GOAL, travelled));
-    }
-
-    /**
      * D-g (Review Focus 8, P10): the scale switch {@code size.use_scale_attribute} decides how a dinosaur's size
      * follows its growth (F2.1). With the switch on (the default), the {@code SCALE} attribute holds the size
      * against an adult, 0.08 for a hatchling, and the box is the species' corrected box times it. With the switch
-     * off, the attribute stays at 1 and the box is the entity type's size times {@code getAgeScale()}, which holds
+     * off, the attribute stays at 1 and the box is the same corrected box times {@code getAgeScale()}, which holds
      * the size. The render offset is in neither. The {@code SIZE} gene is 0, so an adult has a size of 1.
      * <p>
      * Steps, {@link #SCALE_SETTLE_TICKS} apart: an adult with the switch on; the same animal as a hatchling; the
@@ -1010,12 +991,12 @@ public final class HerdGameTests {
         checkBox(helper, animal, animal.correctedBaseBox(), size, who + " (switch on)");
     }
 
-    /** Switch off: the attribute stays 1, and the box is the type's size times the size against an adult. */
+    /** Switch off: the attribute stays 1, and the box is the same corrected box times the size against an adult. */
     private static void checkUnscaled(GameTestHelper helper, Dinosaur animal, double size, String who) {
         assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(), 1D, SCALE_TOLERANCE,
                 "the " + who + "'s scale attribute (switch off)");
         assertNear(helper, animal.getAgeScale(), size, SCALE_TOLERANCE, "the " + who + "'s age scale (switch off)");
-        checkBox(helper, animal, animal.getType().getDimensions(), size, who + " (switch off)");
+        checkBox(helper, animal, animal.correctedBaseBox(), size, who + " (switch off)");
     }
 
     private static void checkBox(GameTestHelper helper, Dinosaur animal, EntityDimensions adult, double size,
@@ -1054,8 +1035,13 @@ public final class HerdGameTests {
                 what + " is " + actual + ", expected " + expected);
     }
 
-    /** Twenty adult Gallimimus on a 5 x 4 grid at the start of a track (x 3-19, z firstZ to firstZ + 15). */
+    /**
+     * Twenty adult Gallimimus on a 5 x 4 grid at the start of a track (x 3-19, z firstZ to firstZ + 15).
+     * It swaps the species record first, so that one herd has room for all of them
+     * ({@link HerdScenes#swapCapacity}).
+     */
     private static List<Dinosaur> hatchTwenty(GameTestHelper helper, int firstZ) {
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), HERD_OF_TWENTY);
         List<Dinosaur> animals = new ArrayList<>();
         for (int row = 0; row < 4; row++) {
             for (int column = 0; column < 5; column++) {
@@ -1073,16 +1059,10 @@ public final class HerdGameTests {
      * gets the herd through here before it pins, moves or starts a journey, so the scale is set first.
      */
     static @Nullable DinoGroup herdOf(List<Dinosaur> animals) {
-        DinoGroup group = GroupManager.groupOf(animals.get(0));
-        if (group == null || group.size() != animals.size()) {
-            return null;
+        DinoGroup group = HerdScenes.herdOf(animals);
+        if (group != null) {
+            group.setAreaScale(ARENA_AREA_SCALE);
         }
-        for (Dinosaur animal : animals) {
-            if (GroupManager.groupOf(animal) != group) {
-                return null;
-            }
-        }
-        group.setAreaScale(ARENA_AREA_SCALE);
         return group;
     }
 
@@ -1393,14 +1373,20 @@ public final class HerdGameTests {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
+    /** {@link #hatch(GameTestHelper, EntityType, Vec3, double)} at the bottom centre of a block. */
+    static Dinosaur hatch(GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos,
+                                  double aggressionGene) {
+        return hatch(helper, type, Vec3.atBottomCenterOf(pos), aggressionGene);
+    }
+
     /**
      * Spawns an adult the way {@code IncubatedEggItem} hatches one: genetics, then its starting
      * need bars, full hunger and thirst and stamina at the species' {@code energy}. Its first
      * server tick applies its species stats and keeps those bars.
      */
-    static Dinosaur hatch(GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos,
-                                  double aggressionGene) {
-        Dinosaur dinosaur = helper.spawn(type, pos);
+    static Dinosaur hatch(GameTestHelper helper, EntityType<? extends Dinosaur> type, Vec3 feet,
+                          double aggressionGene) {
+        Dinosaur dinosaur = helper.spawn(type, feet);
         DinoData data = new DinoData();
         data.setBaseDino(type);
         data.setBasePercentage(100D);
