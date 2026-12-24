@@ -244,7 +244,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `vehicles.jeep.slipstream_half_width` | `2.0` | double, 0..16 (blocks to the side) | 11.12 | F4.3 |
 | `vehicles.jeep.slipstream_ticks` | `30` | int, 1..200 (ticks) | 11.12 | F4.3 |
 | `vehicles.jeep.slipstream_keep_ticks` | `40` | int, 1..200 (ticks) | 11.12 | F4.3 |
-| `vehicles.jeep.slipstream_boost` | `0.15` | double, 0..0.6 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.slipstream_boost` | `0.15` | double, 0..0.6 (part of the top speed; this value is the server's, and no switch of a player changes it) | 11.12 | F4.3 |
 | `vehicles.jeep.air_launch_max` | `0.7` | double, 0..1.4 (blocks per tick) | 11.12 | F4.3 |
 | `vehicles.jeep.air_tilt_max` | `20.0` | double, 0..45 (degrees) | 11.12 | F4.3 |
 | `vehicles.jeep.air_tilt_rate` | `2.2` | double, 0..10 (degrees per tick) | 11.12 | F4.3 |
@@ -303,7 +303,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `vehicles.truck.slipstream_half_width` | `2.0` | double, 0..16 (blocks to the side) | 11.12 | F4.3 |
 | `vehicles.truck.slipstream_ticks` | `30` | int, 1..200 (ticks) | 11.12 | F4.3 |
 | `vehicles.truck.slipstream_keep_ticks` | `40` | int, 1..200 (ticks) | 11.12 | F4.3 |
-| `vehicles.truck.slipstream_boost` | `0.15` | double, 0..0.6 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.slipstream_boost` | `0.15` | double, 0..0.6 (part of the top speed; this value is the server's, and no switch of a player changes it) | 11.12 | F4.3 |
 | `vehicles.truck.air_launch_max` | `0.7` | double, 0..1.4 (blocks per tick) | 11.12 | F4.3 |
 | `vehicles.truck.air_tilt_max` | `20.0` | double, 0..45 (degrees) | 11.12 | F4.3 |
 | `vehicles.truck.air_tilt_rate` | `2.2` | double, 0..10 (degrees per tick) | 11.12 | F4.3 |
@@ -341,7 +341,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `vehicles.truck.camera_distance` | `13.4` | double, 1..32 (blocks) | 11.12 | F4.3 |
 | `vehicles.push.full_resistance` | `0.95` | double, 0..1 (knockback resistance of an animal) | 11.12 | F4.3 |
 | `vehicles.push.nudge_min_width` | `0.9` | double, 0..8 (width of an animal in blocks) | 11.12 | F4.3 |
-| `vehicles.server_check.budget_ticks` | `4` | int, 1..10 (ticks of driving saved up for late packets) | 11.12 | F4.3 |
+| `vehicles.server_check.budget_ticks` | `10` | int, 1..10 (ticks of driving saved up for late packets) | 11.12 | F4.3 |
 | `vehicles.headlight_dark_level` | `7` | int, 0..15 (light level) | 11.12 | F4.3 |
 
 Notes:
@@ -423,14 +423,14 @@ Notes:
 - `top_speed` is the speed on a road (D1168). `seconds_to_top_speed` sets how long the vehicle takes from rest to 95 % of it, and `engine_trim` makes that time exact. `reverse_share` sets the top speed in reverse. `braking` and `coasting` are the speed that the vehicle loses each second with the brake and with no key held. A brake that starts above `hard_brake_share` of the top speed leaves tire marks under every wheel (D1172).
 - `steering_sharpness` sets how fast the front wheels turn. `max_wheel_angle` limits the turn of a slow vehicle and `grip` the turn of a fast one. A vehicle at rest does not turn (D1165).
 - A drift starts when the driver steers and holds the handbrake above `drift_min_speed`. `drift_slide` is how far the vehicle then turns sideways, and `drift_speed_loss` is what the drift costs. After `drift_small_ticks` of drift the handbrake gives the small boost when the driver lets it go, and after `drift_full_ticks` the full boost. Both add `drift_boost` to the speed, for `drift_boost_small_ticks` or `drift_boost_full_ticks`. A burnout start (gas and brake held at rest, then the brake let go) gives the same boost for `burnout_boost_ticks`.
-- A vehicle is in a slipstream when the tail of another moving vehicle is at most `slipstream_range` ahead of its nose and less than `slipstream_half_width` to the side. After `slipstream_ticks` it gets `slipstream_boost`, and it keeps the boost for `slipstream_keep_ticks` after it leaves the slipstream. Boosts do not add up.
+- A vehicle is in a slipstream when the tail of another moving vehicle is at most `slipstream_range` ahead of its nose and less than `slipstream_half_width` to the side. After `slipstream_ticks` it gets `slipstream_boost`, and it keeps the boost for `slipstream_keep_ticks` after it leaves the slipstream. Boosts do not add up. `slipstream_boost` is the server's value and the same for every player: the switches `vehicles.slipstream_lines`, `vehicles.slipstream_sound` and `vehicles.slipstream_view` of the client file change only what one player sees and hears.
 - `air_launch_max` limits how high a ramp throws a vehicle. In the air, gas and brake tilt the nose up to `air_tilt_max` by `air_tilt_rate` per tick, and the nose drops by `air_nose_drop` per tick. A landing that is tilted more than `bad_landing_degrees` against the ground leaves `bad_landing_speed` of the speed and does no damage. `downhill_hold` is how far the ground can drop under the wheels before the vehicle leaves it.
 - Riders take no fall damage up to `fall_safe_blocks`. After a longer fall they take `fall_damage_share` of the vanilla damage (D1152).
 - `ground.<ground>.speed` and `ground.<ground>.grip` are factors on `top_speed` and `grip` for road (stone and paths), grass, dirt, sand, mud and ice. A block of no such kind counts as grass. `wade_speed_share` slows a vehicle in water less than 1 block deep. In deeper water it crawls along the bottom at `deep_water_speed` (D1153).
 - A hit hurts from `hurt_speed` of the top speed on. The damage goes from `hurt_damage_min` at that speed to `hurt_damage_max` at top speed (D1163). Above `foliage_break_speed` the vehicle breaks leaves and vines, and each second of that takes `foliage_slowdown` off its speed, down to `foliage_break_speed` (D1162).
 - `push_speed` is how fast the vehicle moves when another vehicle pushes it. `animal_push_speed` and `animal_nudge_speed` are how fast a heavy animal and an animal of about the size of a cow move it while it is parked (D1161). At 0 it does not move. `vehicles.push.full_resistance` is the knockback resistance from which an animal counts as heavy. A heavy animal also stops a moving vehicle as a wall does. `vehicles.push.nudge_min_width` is the width from which a lighter animal can move a vehicle a little.
 - `winch_range` is the reach of the winch cable. At 0 the vehicle has no winch. `winch_speed` is the speed of the pull, and `winch_lift_speed` lifts the vehicle out of a hole (D1157). `camera_distance` is the distance of the outside view.
-- `vehicles.server_check.budget_ticks` is for players with a bad connection. The server checks that a vehicle does not go farther than it can. It saves up this many ticks of driving for packets that come late. A higher value sets such a driver back less often, but a changed client can jump farther with it.
+- `vehicles.server_check.budget_ticks` is for players with a bad connection. The server checks that a vehicle does not go farther than it can. It saves up this many ticks of driving for packets that come late. The default is the highest value. With a lower value a changed client can jump less far, but a driver with a bad connection is set back more often. The owner of a single-player world is not checked for this.
 - `vehicles.headlight_dark_level` is the light level below which the headlights of a vehicle with a driver go on by themselves. At 0 only the lights key turns them on.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run with no chip (`base`) and with the iron, gold or diamond chip. The limit of 27 minutes (32,400 ticks) keeps the run time in the range of a signed 16-bit menu value.
@@ -467,11 +467,15 @@ Notes:
 | `vehicles.view_recentre` | `true` | boolean | 11.12 | F4.3 |
 | `vehicles.fov_change` | `true` | boolean | 11.12 | F4.3 |
 | `vehicles.headlight_beam` | `true` | boolean | 11.12 | F4.3 |
-| `vehicles.headlight_real_light` | `true` | boolean | 11.12 | F4.3 |
-| `vehicles.headlight_cars` | `4` | int, 0..16 (vehicles) | 11.12 | F4.3 |
+| `vehicles.headlight_soft_light` | `true` | boolean (soft, even light on the ground) | 11.12 | F4.3 |
+| `vehicles.headlight_real_light` | `true` | boolean (real light on walls and animals, and on the ground; it moves in steps of 2 blocks) | 11.12 | F4.3 |
+| `vehicles.headlight_cars` | `4` | int, 0..16 (vehicles; for the soft light and for the real light) | 11.12 | F4.3 |
+| `vehicles.tail_light_glow` | `true` | boolean (red glow of the rear lights) | 11.12 | F4.3 |
 | `vehicles.drift_smoke` | `1.0` | double, 0..1 (part of the smoke) | 11.12 | F4.3 |
 | `vehicles.tyre_marks` | `true` | boolean | 11.12 | F4.3 |
-| `vehicles.slipstream_lines` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.slipstream_lines` | `true` | boolean (lines of wind in a slipstream) | 11.12 | F4.3 |
+| `vehicles.slipstream_sound` | `true` | boolean (sound of wind for the riders of a vehicle in a slipstream) | 11.12 | F4.3 |
+| `vehicles.slipstream_view` | `true` | boolean (wider view in a slipstream) | 11.12 | F4.3 |
 | `vehicles.key_list` | `true` | boolean | 11.12 | F4.3 |
 | `vehicles.speed_display` | `true` | boolean | 11.12 | F4.3 |
 
@@ -486,11 +490,13 @@ Notes:
 - `names.full_species_names` sets how species names show. When it is `false` (the default), you see the genus only, for example "Tyrannosaurus". When it is `true`, you see the full species name: Tyrannosaurus Rex, Brachiosaurus Altithorax, Dilophosaurus Wetherilli, Gallimimus Bullatus, Triceratops Horridus or Velociraptor Mongoliensis. The value applies everywhere a species name shows: animals, fossils, fossil ores, test tubes, eggs, tooltips, machine screens, and the server's messages when a dinosaur dies or breaks a fence. The game reads the value when it loads its language, so a change applies at the next resource reload (F3 + T), language change or restart. It changes only your own view: the server needs no setting, and each player sees the names in their own setting.
 - `screen.reduced_motion` makes screen changes appear at once. Slides, fades and waves stop, the rings stand still and the glow holds steady.
 - `screen.contrast` selects a fixed colour palette. Use `medium` or `high` for brighter dim text, borders, tracks and lines.
-- The `vehicles.*` keys of the client file set what you see of the vehicles (F4.3). They change only your own view. How a vehicle drives is in the server file.
+- The `vehicles.*` keys of the client file set what you see and hear of the vehicles (F4.3). They change only your own view. How a vehicle drives is in the server file.
 - `vehicles.body_movement` is how much the body of a vehicle dips, leans and bounces (D1158). `OFF` also stops the shake of a running engine. The game takes the names in upper and lower case.
-- `vehicles.driver_hands` shows your hands on the steering wheel in first person. `vehicles.driver_view_tilt` tilts your view a little with the vehicle, `vehicles.view_shake` shakes it at a landing, and `vehicles.view_recentre` turns it back to straight ahead a moment after you last moved the mouse. `vehicles.fov_change` widens your view at speed and in a boost. The vanilla setting "FOV Effects" scales it too.
-- `vehicles.headlight_beam` shows a beam in the air in front of headlights that are on. `vehicles.headlight_real_light` lights up the ground (D1167), for the `vehicles.headlight_cars` nearest vehicles with their lights on. Turn it off, or lower the number, when the game stutters at night near vehicles.
-- `vehicles.drift_smoke` is how much smoke comes from tires and exhausts. At 0 there is none. `vehicles.tyre_marks` shows the marks of a drift and of a hard brake, and `vehicles.slipstream_lines` the lines of wind in a slipstream.
+- `vehicles.driver_hands` shows your hands on the steering wheel in first person. `vehicles.driver_view_tilt` tilts your view a little with the vehicle, `vehicles.view_shake` shakes it at a landing, and `vehicles.view_recentre` turns it back to straight ahead a moment after you last moved the mouse. `vehicles.fov_change` widens your view at speed and in a boost. When it is off, `vehicles.slipstream_view` does nothing. The vanilla setting "FOV Effects" scales it too.
+- `vehicles.headlight_beam` shows a beam in the air in front of headlights that are on. `vehicles.headlight_soft_light` shows a soft, even light on the ground in front of them (D1181). `vehicles.headlight_real_light` is real light on walls and animals, and on the ground (D1167). It moves in steps of 2 blocks. Both lights show only for the `vehicles.headlight_cars` nearest vehicles with their lights on; at 0 there is neither. Turn `vehicles.headlight_real_light` off, or lower the number, when the game stutters at night near vehicles.
+- `vehicles.tail_light_glow` shows a red glow at the rear lights and on the ground behind them (D1182). It is stronger while the driver brakes.
+- `vehicles.drift_smoke` is how much smoke comes from tires and exhausts. At 0 there is none. `vehicles.tyre_marks` shows the marks of a drift and of a hard brake.
+- A slipstream has three switches (D1179), and each player can turn each one on or off. `vehicles.slipstream_lines` shows the lines of wind, `vehicles.slipstream_sound` plays the sound of wind while you ride in the vehicle (you do not hear the wind of other vehicles), and `vehicles.slipstream_view` widens your view while the slipstream pulls your vehicle. For the sound only, turn the other two off. With `vehicles.slipstream_view` off, a boost after a drift or a burnout still widens your view. The extra speed is the same for everybody: `slipstream_boost` in the server file sets it.
 - `vehicles.key_list` shows the list of the vehicle keys while your vehicle stands. `vehicles.speed_display` shows your speed in the corner of the screen while you drive, in blocks per second (D1170). The needle on the dashboard always moves.
 - The volume of the engines has no key here: the vanilla sound sliders set it.
 - You change the vehicle keys in the vanilla Controls screen, under "Project Nublar: Vehicles". On NeoForge, that screen marks the vehicle keys W, S, A, D, Space, C and H and the vanilla keys on them as shared, with yellow brackets. Both still work.
