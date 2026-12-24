@@ -45,6 +45,31 @@ final class CatchUpClockTest {
     }
 
     @Test
+    void anExtraPacketAtAnUnpauseOnAHealthyServerChangesNothing() {
+        for (int phase = 0; phase < 20; phase++) {
+            CatchUpClock clock = new CatchUpClock();
+            clock.restart(100);
+            Server server = new Server(20);
+            double previous = 100;
+            for (int tick = 0; tick < 80; tick++) {
+                if (tick == 20 + phase) {
+                    // No ticks run in the pause. The client can tick once before it receives
+                    // the time sent just before the server's first tick after the pause.
+                    clock.tick();
+                    clock.serverTime(100 + server.elapsed);
+                } else {
+                    server.advance(clock);
+                }
+                double shown = clock.at(0);
+                String sample = "pause phase " + phase + ", client tick " + tick;
+                assertEquals(100 + server.elapsed, shown, 1.0, sample);
+                assertTrue(shown >= previous, sample);
+                previous = shown;
+            }
+        }
+    }
+
+    @Test
     void at15And10And5TicksPerSecondTheShownTimeNeverFalls() {
         for (int rate : new int[] {15, 10, 5}) {
             CatchUpClock clock = new CatchUpClock();

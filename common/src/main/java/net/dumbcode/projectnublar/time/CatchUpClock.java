@@ -6,6 +6,9 @@ final class CatchUpClock {
     private static final int PACKET_TICKS = 20;
     private static final int MAX_STEP = 2;
 
+    /** Start value for the fewest normal client ticks needed to measure the server rate. */
+    private static final int MIN_MEASURE_TICKS = 10;
+
     private long lastServerTime;
     private long ticksSinceLastPacket;
     private double rate;
@@ -27,8 +30,8 @@ final class CatchUpClock {
     }
 
     void serverTime(long gameTime) {
-        // A frozen world can send the same time again without a normal client tick.
-        if (ticksSinceLastPacket > 0) {
+        // The extra packet after a pause can repeat the time just one client tick later.
+        if (ticksSinceLastPacket >= MIN_MEASURE_TICKS) {
             double elapsed = (double) gameTime - lastServerTime;
             rate = Math.clamp(elapsed / ticksSinceLastPacket, 0, 1);
         }
