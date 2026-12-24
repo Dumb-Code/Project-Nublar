@@ -100,10 +100,10 @@ final class CrowdRelief {
     static final int UNSTACK_MAX_TICKS = 40;
 
     /**
-     * So many ticks in which an unstack still turns do not count: a half turn takes 22. Without a
-     * limit two ways out that take turns would keep the body turning for ever.
+     * So many ticks in which an unstack or a side step still turns do not count: the time of a half
+     * turn. Without a limit two ways out that take turns would keep the body turning for ever.
      */
-    static final int UNSTACK_TURN_TICKS = 22;
+    static final int TURN_TICKS = TurnGate.HALF_TURN_TICKS;
 
     private final Dinosaur dinosaur;
     private final HerdMoveControl control;
@@ -132,6 +132,7 @@ final class CrowdRelief {
     private double sideX;
     private double sideZ;
     private int sideTicks;
+    private int sideTurnTicks;
 
     /** The side step goes on although a path is in progress ({@link #stepsOffPath}). */
     private boolean leavesPath;
@@ -287,6 +288,7 @@ final class CrowdRelief {
         this.sideX = x;
         this.sideZ = z;
         this.sideTicks = 0;
+        this.sideTurnTicks = 0;
         this.passer = null;
         // Afresh: the counts of the steering it overrides (a long yield) must not end it as stuck
         // at once.
@@ -571,10 +573,9 @@ final class CrowdRelief {
      */
     private void unstack(ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
         Vec3 away = HerdSpacing.away(bodies.inside(self));
-        boolean isTurning = this.control.turnVerdict() == TurnGate.Verdict.WALK_SLOWER;
         this.unstackTicks++;
-        this.unstackTurnTicks += isTurning ? 1 : 0;
-        if (isUnstackOver(this.unstackTicks, this.unstackTurnTicks)
+        this.unstackTurnTicks += this.control.isInTurn() ? 1 : 0;
+        if (isOver(this.unstackTicks, this.unstackTurnTicks, UNSTACK_MAX_TICKS)
                 || away.lengthSqr() < 1.0E-12D) {
             this.crowdedTicks = 0;
             endUnstack();
@@ -597,12 +598,12 @@ final class CrowdRelief {
     }
 
     /**
-     * Whether an unstack has used up its time: {@link #UNSTACK_MAX_TICKS}, and up to {@link
-     * #UNSTACK_TURN_TICKS} more in which it turned in open ground. Without these the time ended
-     * just before a body was clear that had to turn round first.
+     * Whether an unstack or a side step has used up its time: its most ticks, and up to {@link
+     * #TURN_TICKS} more in which it turned. Without these the time ended just before a body was
+     * clear that had to turn round first.
      */
-    static boolean isUnstackOver(int ticks, int turnTicks) {
-        return ticks - Math.min(turnTicks, UNSTACK_TURN_TICKS) > UNSTACK_MAX_TICKS;
+    static boolean isOver(int ticks, int turnTicks, int mostTicks) {
+        return ticks - Math.min(turnTicks, TURN_TICKS) > mostTicks;
     }
 
     /**
@@ -697,7 +698,9 @@ final class CrowdRelief {
             endSideStep();
             return;
         }
-        if (++this.sideTicks > SIDE_STEP_MAX_TICKS) {
+        this.sideTicks++;
+        this.sideTurnTicks += this.control.isInTurn() ? 1 : 0;
+        if (isOver(this.sideTicks, this.sideTurnTicks, SIDE_STEP_MAX_TICKS)) {
             endSideStep();
             return;
         }

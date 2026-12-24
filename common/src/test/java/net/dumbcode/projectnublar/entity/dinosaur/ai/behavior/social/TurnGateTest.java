@@ -28,7 +28,7 @@ class TurnGateTest {
     }
 
     @Test
-    void inOpenGroundItWalksSlowerThroughEachTurn() {
+    void inOpenGroundItWalksThroughEachTurn() {
         assertEquals(Verdict.WALK_SLOWER, TurnGate.decide(15.1, false, false, false));
         assertEquals(Verdict.WALK_SLOWER, TurnGate.decide(180, false, false, false));
     }
@@ -81,8 +81,24 @@ class TurnGateTest {
         assertFalse(TurnGate.isRecent(1100, 1000));
     }
 
+    /** Walk 0.11 and run 0.325 blocks per tick. */
     @Test
-    void theSpeedFallsWithTheTurnThatIsLeftToATenth() {
+    void aRunnerComesDownToItsWalkForAPointBesideOrBehindIt() {
+        assertEquals(0.325, TurnGate.curveSpeed(0.325, 0.11, 0), TOLERANCE);
+        assertEquals(0.318, TurnGate.curveSpeed(0.325, 0.11, 15), TOLERANCE);
+        assertEquals(0.11, TurnGate.curveSpeed(0.325, 0.11, 90), TOLERANCE);
+        assertEquals(0.11, TurnGate.curveSpeed(0.325, 0.11, 180), TOLERANCE);
+    }
+
+    /** An animal that brakes for a turn spins on the spot. */
+    @Test
+    void aWalkerKeepsItsPaceOnTheCurve() {
+        assertEquals(0.05, TurnGate.curveSpeed(0.05, 0.11, 180), TOLERANCE);
+        assertEquals(0.11, TurnGate.curveSpeed(0.11, 0.11, 180), TOLERANCE);
+    }
+
+    @Test
+    void aSwimmerSlowsDownWithTheTurnThatIsLeftToATenth() {
         assertEquals(1, TurnGate.walkingTurnShare(0), TOLERANCE);
         assertEquals(0.985, TurnGate.walkingTurnShare(15), TOLERANCE);
         assertEquals(0.55, TurnGate.walkingTurnShare(90), TOLERANCE);
@@ -94,5 +110,15 @@ class TurnGateTest {
         assertEquals(20, TurnGate.degreesLeft(350, 10), TOLERANCE);
         assertEquals(20, TurnGate.degreesLeft(-170, 170), TOLERANCE);
         assertEquals(180, TurnGate.degreesLeft(0, 180), TOLERANCE);
+    }
+
+    /** Beside a long wall each walk backward would lead along the wall, and to no room. */
+    @Test
+    void aCurveIntoAWallBecomesATurnOnTheSpotAndNoReverse() {
+        Verdict inTheOpen = TurnGate.decide(180, false, false, false);
+        assertEquals(Verdict.STEP_TURN, TurnGate.onClosedCurve(inTheOpen, true));
+        assertEquals(Verdict.WALK_SLOWER, TurnGate.onClosedCurve(inTheOpen, false));
+        assertEquals(Verdict.REVERSE, TurnGate.onClosedCurve(Verdict.REVERSE, true), "in a lane");
+        assertEquals(Verdict.WALK, TurnGate.onClosedCurve(Verdict.WALK, true));
     }
 }

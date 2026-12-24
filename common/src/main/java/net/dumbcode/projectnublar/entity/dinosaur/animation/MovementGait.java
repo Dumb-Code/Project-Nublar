@@ -68,7 +68,8 @@ public final class MovementGait {
      * over those ticks ({@link DinoAnimator#playGait}, Task 56), and during the ease-in GeckoLib blends a stop or a
      * switch from the clip's first frame, not from the pose shown: a change inside the ease-in jumps. And a stop blends
      * the legs to rest over the same ticks (Task 53); a walk that starts during that blend blends in from rest, not
-     * from the pose shown.
+     * from the pose shown. A leg clip that follows a {@link LegClock} knows the pose shown, so a walk from a stand may
+     * ease in for longer than the hold ({@link Stance#blendTicks}).
      */
     public static final int HOLD_TICKS = 8;
     /**

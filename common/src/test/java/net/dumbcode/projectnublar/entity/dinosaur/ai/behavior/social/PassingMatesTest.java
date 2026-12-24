@@ -35,9 +35,10 @@ class PassingMatesTest {
     }
 
     @Test
-    void aMateThatWalksCountsOnlyWhereItTouchesTheWalker() {
+    void aMateThatWalksCountsWhereTheWalkerIsNowAndNotAtTheEnd() {
         assertTrue(goesOn(2, walking(-1.5)), "the trunks touch");
-        assertFalse(goesOn(2, walking(-1.8)), "it is gone in a moment");
+        assertTrue(goesOn(2, walking(-1.8)), "its curve out of the way can lead it nearer first");
+        assertFalse(goesOn(2, walking(-2.7)), "it stands clear here");
         assertTrue(goesOn(2, standing(-1.8), walking(2)), "it leaves the end");
     }
 

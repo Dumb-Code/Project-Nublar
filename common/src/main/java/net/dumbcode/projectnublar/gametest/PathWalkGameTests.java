@@ -8,6 +8,7 @@ import java.util.function.IntConsumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BendBrake;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -54,6 +55,10 @@ public final class PathWalkGameTests {
     /** A wall that no animal of these tests steps or jumps over. */
     private static final int WALL_BLOCKS = 4;
 
+    /** The side of a fence lies so far inside its block. */
+    private static final double FENCE_INSET = 0.375;
+
+    private static final float SOUTH = 0;
     private static final float WEST = 90;
     private static final float EAST = -90;
 
@@ -737,6 +742,114 @@ public final class PathWalkGameTests {
                 .thenSucceed();
     }
 
+    // Turns before a wall.
+
+    /**
+     * A wall stands across the arena, one block before the front of the animal, and its way leads
+     * off along the wall, almost a quarter turn aside. The curve of its walk is wider than that
+     * block. So it turns where it stands and does not touch the wall.
+     */
+    public static void anAnimalWithAWideCurveTurnsOffBeforeAWallAndDoesNotTouchIt(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        for (int up = 0; up < 3; up++) {
+            LandPathGameTests.fillLine(
+                    helper, WALL_X, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
+        }
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type :
+                List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityInit.BRACHIOSAURUS.get())) {
+            Walk[] walk = new Walk[1];
+            sequence.thenExecute(
+                            () -> {
+                                walk[0] = new Walk(helper, type, List.of());
+                                float width = walk[0].animal.getBbWidth();
+                                double x = WALL_X - 1 - width / 2;
+                                walk[0].place(new Vec3(x, FLOOR_Y, 16.5), EAST);
+                                walk[0].touchesNothing = true;
+                            })
+                    .thenExecuteAfter(
+                            STAND_TICKS,
+                            () -> {
+                                int cells = Mth.floor(walk[0].animal.getBbWidth() + 1);
+                                walk[0].walkTo(new BlockPos(WALL_X - cells, FLOOR_Y, 4));
+                            })
+                    .thenWaitUntil(() -> {
+                        double z = walk[0].relative().z;
+                        helper.assertTrue(z < 7, walk[0].name() + " came only to z " + z);
+                    })
+                    .thenExecute(() -> walk[0].end());
+        }
+        ChunkLoadWatch.guard(helper);
+        sequence.thenSucceed();
+    }
+
+    /**
+     * A Brachiosaurus stands half a block beside a long wall and faces along it. Its goal is 10
+     * blocks behind it and a little nearer to the wall, so the short way round leads towards the
+     * wall. It turns where it stands and walks there. It does not walk backward along the wall.
+     */
+    public static void aBrachiosaurusBesideALongWallDoesNotWalkBackwardToAGoalBehindIt(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        int wallRow = ROW - 4;
+        for (int x = FIRST_ROW; x <= LAST_ROW; x++) {
+            for (int up = 0; up < 3; up++) {
+                helper.setBlock(new BlockPos(x, FLOOR_Y + up, wallRow), Blocks.STONE);
+            }
+        }
+        Walk walk = new Walk(helper, EntityInit.BRACHIOSAURUS.get(), List.of());
+        double z = wallRow + 1.5 + walk.animal.getBbWidth() / 2;
+        walk.place(new Vec3(17.5, FLOOR_Y, z), EAST);
+        ReverseWatch watch = new ReverseWatch(walk.animal);
+        walk.check =
+                () -> {
+                    watch.tick();
+                    helper.assertTrue(watch.starts == 0, "it walks backward at " + walk.relative());
+                };
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        STAND_TICKS, () -> walk.walkTo(new BlockPos(6, FLOOR_Y, wallRow + 1)))
+                .thenWaitUntil(() -> {
+                    Vec3 place = walk.relative();
+                    helper.assertTrue(place.x < 8.5, "it came only to " + place);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A wall begins 2 blocks beside the way of a Brachiosaurus that faces away from its goal. Its
+     * curve would lead it round the end of the wall. It comes to its goal, on its own side of the
+     * wall, and does not step onto it.
+     */
+    public static void aBrachiosaurusThatTurnsAtTheEndOfAWallComesToItsGoalBesideIt(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        for (int x = WALL_X - 4; x <= WALL_X + 6; x++) {
+            for (int up = 0; up < 3; up++) {
+                helper.setBlock(new BlockPos(x, FLOOR_Y + up, ROW + 2), Blocks.STONE);
+            }
+        }
+        Walk walk = new Walk(helper, EntityInit.BRACHIOSAURUS.get(), List.of());
+        walk.place(new Vec3(6.5, FLOOR_Y, ROW + 0.5), SOUTH);
+        walk.check =
+                () ->
+                        helper.assertTrue(
+                                walk.relative().y < FLOOR_Y + 0.5,
+                                "it is on the wall at " + walk.relative());
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        STAND_TICKS, () -> walk.walkTo(new BlockPos(15, FLOOR_Y, ROW - 1)))
+                .thenWaitUntil(() -> {
+                    Vec3 place = walk.relative();
+                    helper.assertTrue(
+                            place.x > 15 && place.z < ROW + 2, "it came only to " + place);
+                })
+                .thenSucceed();
+    }
+
     // Gates.
 
     /**
@@ -823,7 +936,7 @@ public final class PathWalkGameTests {
         placeGate(helper, 2, false);
         Walk walk = gateWalker(helper, ROW + 0.5);
         BlockPos goal = new BlockPos(18, FLOOR_Y, ROW);
-        double fence = WALL_X + 0.375;
+        double fence = WALL_X + FENCE_INSET;
         walk.check =
                 () -> {
                     double front = walk.relative().x + walk.animal.getBbWidth() / 2;
@@ -924,8 +1037,14 @@ public final class PathWalkGameTests {
 
     /** One animal with no behaviours that a test sends on a path, and what it did in each tick. */
     private static final class Walk {
-        /** An animal on a path that gets nowhere for so long stalls (D388). */
+        /**
+         * An animal on a path that gets nowhere for so long stalls (D388). Its turns do not count:
+         * a heavy animal takes slow steps on the spot where the ground is tight.
+         */
         private static final int STALL_TICKS = 20;
+
+        /** So many ticks of all its turns do not count: one that turns to and fro stalls too. */
+        private static final int MOST_TURN_TICKS = 200;
 
         /** An animal gets somewhere when it is this far from where its count began, in blocks. */
         private static final double STALL_BLOCKS = 0.25;
@@ -948,6 +1067,7 @@ public final class PathWalkGameTests {
 
         private Vec3 stallPlace = Vec3.ZERO;
         private int stallTicks;
+        private int turnTicks;
 
         /** The heights at which it stood on the ground, relative to the test. */
         private final TreeSet<Double> heights = new TreeSet<>();
@@ -1095,7 +1215,12 @@ public final class PathWalkGameTests {
                 this.stallTicks = 0;
                 return;
             }
-            this.stallTicks++;
+            boolean isTurning =
+                    this.turnTicks < MOST_TURN_TICKS
+                            && this.animal.getMoveControl() instanceof HerdMoveControl control
+                            && control.isTurning();
+            this.turnTicks += isTurning ? 1 : 0;
+            this.stallTicks += isTurning ? 0 : 1;
             this.helper.assertTrue(
                     this.stallTicks <= STALL_TICKS,
                     this.name() + " stalls on its path at " + place);

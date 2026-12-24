@@ -21,6 +21,12 @@ final class HerdSteering {
     /** Steering stops this close to its target. */
     static final double ARRIVED = 1.0D;
 
+    /**
+     * So near its curve has to bring a member to its target, in blocks: half of {@link #ARRIVED},
+     * because a body that still brakes swings wider ({@code TurnWalkTest}).
+     */
+    private static final double REACH = 0.5;
+
     static final double PROBE_NEAR = 1.0D;
     static final double PROBE_MID = 2.0D;
     static final double PROBE_FAR = 3.0D;
@@ -578,6 +584,7 @@ final class HerdSteering {
                 this.dinosaur.getY(),
                 this.dinosaur.getZ() + ContextSteering.dirZ(this.heading) * WANTED_AHEAD,
                 wanted);
+        this.control.aimFor(targetX, targetZ, REACH);
         // Only an evaluation gives a heading, so the time of the last one is the age of this
         // heading.
         HerdCounters.steered(this.dinosaur, (int) (now - this.lastEvaluationTick));

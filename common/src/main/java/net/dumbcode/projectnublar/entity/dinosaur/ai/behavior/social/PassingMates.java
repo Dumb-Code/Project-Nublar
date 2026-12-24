@@ -78,8 +78,8 @@ public final class PassingMates {
 
     /**
      * Whether an animal stands too near to a mate and would have more room at another place. A mate
-     * that walks is gone in a moment, so it counts only here, and only when the trunks touch: if it
-     * stops now, it stays in the animal.
+     * that walks counts only here: until the animal is at the other place, it has left it. Here it
+     * can be on its curve out of the way, and at first the curve leads it nearer.
      *
      * @param mates the mates near by
      * @param endX the last place of the path
@@ -91,8 +91,8 @@ public final class PassingMates {
         double dirZ = Math.cos(yaw);
         double here = roomAt(self, mates, self.x(), self.z(), dirX, dirZ);
         for (Body mate : mates) {
-            double gap = HerdSpacing.trunkGap(self, mate);
-            if (mate.isWalking() && gap < 0) {
+            if (mate.isWalking()) {
+                double gap = HerdSpacing.trunkGap(self, mate);
                 here = Math.min(here, gap - HerdSpacing.leastGap(self, mate));
             }
         }

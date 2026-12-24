@@ -16,12 +16,13 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The walk of a dinosaur to its walk target. It is the library's walk with three more rules. A
+ * The walk of a dinosaur to its walk target. It is the library's walk with four more rules. A
  * hunter that comes near the end of its path plans the next one as soon as its prey has moved a
  * block. The time since which an animal finds no way is the time of its first failed path in a row,
  * as in vanilla's walk. And a search that is refused, because too many animals want a path now, is
  * no failure: the animal keeps its walk target and the path that it has, and it asks again in the
- * next tick ({@link #attemptNewPath}).
+ * next tick ({@link #attemptNewPath}). The time of the walk does not run in a turn ({@link
+ * #timedOut}).
  *
  * <p>The library plans a new path only when the target is more than 2 blocks from the place of the
  * last plan, and it has no setting for that. A hunter that is only a little faster than its prey
@@ -39,6 +40,15 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
     private static final int DETOUR_BLOCKS = 10;
 
     private static final int DETOUR_HEIGHT = 7;
+
+    /**
+     * So many ticks of its turns are not counted to the time of a walk, for an adult Brachiosaurus
+     * that turns round to a place behind it. Without a limit an animal that never gets out of its
+     * turn would walk for ever. Public for a test.
+     */
+    public static final int MOST_TURN_TICKS = 200;
+
+    private int turnTicks;
 
     /**
      * The other place whose search was refused, or null for none. The next try takes the same one,
@@ -71,8 +81,27 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
     }
 
     @Override
+    protected void start(Dinosaur animal) {
+        super.start(animal);
+        this.turnTicks = 0;
+    }
+
+    /**
+     * The library gives each walk 150 to 249 ticks. A dinosaur walks its turns on a curve, and the
+     * way round took a Brachiosaurus more than that: its walk to a feeder behind it ended on the
+     * way there.
+     */
+    @Override
+    protected boolean timedOut(long gameTime) {
+        return super.timedOut(gameTime - this.turnTicks);
+    }
+
+    @Override
     protected void tick(Dinosaur animal) {
         super.tick(animal);
+        if (this.turnTicks < MOST_TURN_TICKS && animal.isInTurn()) {
+            this.turnTicks++;
+        }
         if (follows(animal, animal.getTarget()) && this.isNearTheEnd(animal)) {
             this.planOn(animal);
         }

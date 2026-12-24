@@ -102,7 +102,7 @@ class SpeciesDataCodecTest {
                         Map.of("desert", 75, "plains", 35), Optional.of("biped"),
                         Optional.of(0.05)),
                 new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0), 8,
-                        16, false, 5, Optional.of(2.5), 300,
+                        16, false, 5, 3.5, Optional.of(2.5), 300,
                         new LeafRule(LeafRule.Mode.BREAK, 0.75), true),
                 new SpeciesData.Look(Optional.of(Constants.modLoc("tyrannosaurus")), 0xE8D8C0,
                         List.of(new SpeciesData.Variant("plain", "desert", "rex_plain")),
@@ -608,6 +608,7 @@ class SpeciesDataCodecTest {
         assertEquals(Optional.of(4.25), group.pitchTightBlocks());
         SpeciesData.Movement movement = data.movement();
         assertEquals(5, movement.turnRadiusBlocks(), DELTA);
+        assertEquals(3.5, movement.walkTurnRadiusBlocks(), DELTA);
         assertEquals(Optional.of(2.5), movement.adultStepHeightBlocks());
         assertEquals(300, movement.pathNodeCap());
         assertEquals(new LeafRule(LeafRule.Mode.BREAK, 0.75), movement.leaves());
@@ -618,8 +619,8 @@ class SpeciesDataCodecTest {
                 "band_size", "band_gap_blocks", "roams_freely", "pitch_open_blocks",
                 "pitch_tight_blocks"), json.getAsJsonObject("group").keySet());
         assertTrue(json.getAsJsonObject("movement").keySet().containsAll(List.of(
-                "turn_radius_blocks", "adult_step_height_blocks", "path_node_cap", "leaves",
-                "breaks_logs_on_charge")));
+                "turn_radius_blocks", "walk_turn_radius_blocks", "adult_step_height_blocks",
+                "path_node_cap", "leaves", "breaks_logs_on_charge")));
         assertEquals("break", json.getAsJsonObject("movement").getAsJsonObject("leaves")
                 .get("mode").getAsString());
         assertEquals(Set.of("nose_reach", "chest_reach", "hip_reach", "tail_reach", "half_width",
@@ -667,6 +668,7 @@ class SpeciesDataCodecTest {
                 "behaviour.sleep_windows.start", "movement.two_block_jump", "diet.avoids",
                 "body.spine", "body.spine.nose_reach", "body.spine.trunk",
                 "body.spine.trunk.ahead", "body.spine.trunk.top", "movement.turn_radius_blocks",
+                "movement.walk_turn_radius_blocks",
                 "movement.adult_step_height_blocks", "movement.path_node_cap", "movement.leaves",
                 "movement.leaves.mode", "movement.leaves.break_from_growth",
                 "movement.breaks_logs_on_charge", "group.band_limit", "group.band_size",
@@ -827,6 +829,7 @@ class SpeciesDataCodecTest {
         assertEquals(10, fallback.movement().hatchlingTurnRateDegPerTick(), DELTA);
         assertFalse(fallback.movement().twoBlockJump());
         assertEquals(0, fallback.movement().turnRadiusBlocks(), DELTA);
+        assertEquals(0, fallback.movement().walkTurnRadiusBlocks(), DELTA);
         assertEquals(Optional.empty(), fallback.movement().adultStepHeightBlocks());
         assertEquals(200, fallback.movement().pathNodeCap());
         assertEquals(new LeafRule(LeafRule.Mode.PASS, 0), fallback.movement().leaves());

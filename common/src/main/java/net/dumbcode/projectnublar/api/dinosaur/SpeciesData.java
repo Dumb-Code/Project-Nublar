@@ -778,6 +778,11 @@ public record SpeciesData(
      *                             blocks; only the Velociraptor and the Gallimimus may have it
      * @param turnRadiusBlocks     {@code turn_radius_blocks}: the radius of the tightest circle of
      *                             an adult at its run speed; 0 for no limit
+     * @param walkTurnRadiusBlocks {@code walk_turn_radius_blocks}: the radius of the curve on which
+     *                             an adult turns at its walk in open ground; 0 for the curve that
+     *                             its slow turn on the spot gives. It is never wider than the
+     *                             circle at the run. With a tighter curve than that of the slow
+     *                             turn the species also turns faster on the spot
      * @param adultStepHeightBlocks {@code adult_step_height_blocks}: the highest step of an adult;
      *                             empty for the step that the height of the movement box gives
      * @param pathNodeCap          {@code path_node_cap}: the most places that one path search of
@@ -794,6 +799,7 @@ public record SpeciesData(
             double hatchlingTurnRateDegPerTick,
             boolean twoBlockJump,
             double turnRadiusBlocks,
+            double walkTurnRadiusBlocks,
             Optional<Double> adultStepHeightBlocks,
             int pathNodeCap,
             LeafRule leaves,
@@ -803,6 +809,9 @@ public record SpeciesData(
 
         /** The turning circle of a file that names none: no limit. */
         public static final double DEFAULT_TURN_RADIUS_BLOCKS = 0;
+
+        /** The curve at the walk of a file that names none: that of its slow turn on the spot. */
+        public static final double DEFAULT_WALK_TURN_RADIUS_BLOCKS = 0;
 
         /** The node cap of a path search in a file that names none. */
         public static final int DEFAULT_PATH_NODE_CAP = 200;
@@ -827,6 +836,10 @@ public record SpeciesData(
                         Codec.DOUBLE
                                 .optionalFieldOf("turn_radius_blocks", DEFAULT_TURN_RADIUS_BLOCKS)
                                 .forGetter(Movement::turnRadiusBlocks),
+                        Codec.DOUBLE
+                                .optionalFieldOf("walk_turn_radius_blocks",
+                                        DEFAULT_WALK_TURN_RADIUS_BLOCKS)
+                                .forGetter(Movement::walkTurnRadiusBlocks),
                         Codec.DOUBLE.optionalFieldOf("adult_step_height_blocks")
                                 .forGetter(Movement::adultStepHeightBlocks),
                         WholeNumber.CODEC.optionalFieldOf("path_node_cap", DEFAULT_PATH_NODE_CAP)
@@ -858,7 +871,7 @@ public record SpeciesData(
                         double hatchlingTurnRateDegPerTick, boolean twoBlockJump) {
             this(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
                     hatchlingTurnRateDegPerTick, twoBlockJump, DEFAULT_TURN_RADIUS_BLOCKS,
-                    Optional.empty(), DEFAULT_PATH_NODE_CAP, LeafRule.DEFAULT, false);
+                    DEFAULT_WALK_TURN_RADIUS_BLOCKS, Optional.empty(), DEFAULT_PATH_NODE_CAP, LeafRule.DEFAULT, false);
         }
 
         private static Movement fromFile(Optional<Double> walkSpeed, Optional<Double> runSpeed,
@@ -866,12 +879,13 @@ public record SpeciesData(
                                          double turnRateDegPerTick,
                                          Optional<Double> hatchlingTurnRate,
                                          boolean twoBlockJump, double turnRadiusBlocks,
+                                         double walkTurnRadiusBlocks,
                                          Optional<Double> adultStepHeightBlocks,
                                          int pathNodeCap, LeafRule leaves,
                                          boolean breaksLogsOnCharge) {
             return new Movement(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
                     hatchlingTurnRate.orElse(turnRateDegPerTick), twoBlockJump, turnRadiusBlocks,
-                    adultStepHeightBlocks, pathNodeCap, leaves, breaksLogsOnCharge);
+                    walkTurnRadiusBlocks, adultStepHeightBlocks, pathNodeCap, leaves, breaksLogsOnCharge);
         }
 
         /** Returns the hatchling rate, or empty when it is the adult rate: a file needs no key. */

@@ -250,6 +250,9 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
 
         private boolean isStuck(Dinosaur animal, HerdMoveControl control, double measure, boolean isWaiting, long now) {
+            if (control.isTurning()) {
+                this.progress.holdForTurn();
+            }
             boolean isStuck = this.progress.update(measure, isWaiting, now, stuckWindow(animal))
                     || control.blockedTicks() >= BLOCKED_FALLBACK_TICKS;
             control.markProgress(this.progress.lastProgressTick());

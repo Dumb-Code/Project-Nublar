@@ -423,6 +423,7 @@ class BlockFilterTest {
                 none.hatchlingTurnRateDegPerTick(),
                 none.twoBlockJump(),
                 none.turnRadiusBlocks(),
+                none.walkTurnRadiusBlocks(),
                 Optional.empty(),
                 none.pathNodeCap(),
                 new LeafRule(mode, FROM_GROWTH),

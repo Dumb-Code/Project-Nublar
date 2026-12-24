@@ -229,7 +229,8 @@ public final class SpeciesValidation {
      * {@code group.pitch_tight_blocks} above 0 and at most 32; both turn rates 2 to
      * 30; {@code movement.walk_speed} 0.5 to 8 and {@code movement.run_speed} 0.5 to 12, both or
      * neither, and the run at least as fast as the walk;
-     * {@code movement.turn_radius_blocks} 0 to 32, {@code movement.adult_step_height_blocks} 0.5
+     * {@code movement.turn_radius_blocks} and {@code movement.walk_turn_radius_blocks} 0 to 32,
+     * {@code movement.adult_step_height_blocks} 0.5
      * to 4, {@code movement.path_node_cap} 50 to 2,000 and
      * {@code movement.leaves.break_from_growth} 0 to 1;
      * {@code behaviour.tracking_range_chunks} 1 to 32;
@@ -558,6 +559,8 @@ public final class SpeciesValidation {
                 "movement.hatchling_turn_rate_deg_per_tick", rate, MIN_TURN_RATE, MAX_TURN_RATE));
         checkBodySpeeds(movement.walkSpeed(), movement.runSpeed(), breaks);
         breaks.within("movement.turn_radius_blocks", movement.turnRadiusBlocks(), 0,
+                MAX_TURN_RADIUS_BLOCKS);
+        breaks.within("movement.walk_turn_radius_blocks", movement.walkTurnRadiusBlocks(), 0,
                 MAX_TURN_RADIUS_BLOCKS);
         movement.adultStepHeightBlocks().ifPresent(step -> breaks.within(
                 "movement.adult_step_height_blocks", step, MIN_STEP_HEIGHT_BLOCKS,

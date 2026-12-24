@@ -328,6 +328,14 @@ public class FenceAwareNavigation extends GroundPathNavigation
     }
 
     /**
+     * Whether the animal would go on over an edge or into a hazard before it comes to rest. It counts no walls, and it
+     * needs no path.
+     */
+    public boolean rollsOffLand() {
+        return this.mob instanceof Dinosaur dinosaur && this.follow.rollsOffLand(dinosaur);
+    }
+
+    /**
      * Returns whether the animal goes along a path now. One that gave its path up stands and waits, so it does not,
      * but its walk is not over: {@link #isDone} says no too.
      */

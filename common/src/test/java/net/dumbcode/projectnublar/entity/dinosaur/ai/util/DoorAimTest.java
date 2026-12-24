@@ -35,6 +35,11 @@ class DoorAimTest {
     /** Narrower than the free part of one door, which is 13/16 of a block. */
     private static final float NARROW = 0.6F;
 
+    /** The speeds of a walking body and of a running one, in blocks per tick. */
+    private static final double WALK = 0.1;
+
+    private static final double RUN = 0.4;
+
     /** Wider than one door, narrower than the free part of two. */
     private static final float WIDE = 1.2F;
 
@@ -151,14 +156,15 @@ class DoorAimTest {
         for (int follower = 0; follower < 100; follower++) {
             Path path = pathThroughTheDoor(false);
             for (double x = -5; x < 5; x += 0.25) {
-                assertNull(DoorAim.steer(blocks, path, atDoor(x, 0.5), NARROW, DOORS));
+                assertNull(DoorAim.steer(blocks, path, atDoor(x, 0.5), NARROW, WALK, DOORS));
             }
         }
         assertEquals(0, blocks.reads());
 
         // The same way with the mark of the search reads the door.
         assertNotNull(
-                DoorAim.steer(blocks, pathThroughTheDoor(true), atDoor(-1, 0.5), NARROW, DOORS));
+                DoorAim.steer(
+                        blocks, pathThroughTheDoor(true), atDoor(-1, 0.5), NARROW, WALK, DOORS));
         assertTrue(blocks.reads() > 0);
     }
 
@@ -169,15 +175,15 @@ class DoorAimTest {
         blocks.set(DOOR, door(Direction.EAST, DoorHingeSide.LEFT, true));
         Path path = pathThroughTheDoor(true);
 
-        assertNull(DoorAim.steer(blocks, path, atDoor(-3.2, 0.5), NARROW, DOORS));
+        assertNull(DoorAim.steer(blocks, path, atDoor(-3.2, 0.5), NARROW, WALK, DOORS));
         for (double x = -2.9; x <= 0.9; x += 0.1) {
-            Vec3 aim = DoorAim.steer(blocks, path, atDoor(x, 0.5), NARROW, DOORS);
+            Vec3 aim = DoorAim.steer(blocks, path, atDoor(x, 0.5), NARROW, WALK, DOORS);
             assertNotNull(aim, "at " + x);
             assertEquals(DOOR.getZ() + 0.59375, aim.z, TOLERANCE, "z at " + x);
             double ahead = aim.x - atDoor(x, 0.5).x;
             assertTrue(ahead > 0 && ahead <= 1 + TOLERANCE, ahead + " ahead at " + x);
         }
-        assertNull(DoorAim.steer(blocks, path, atDoor(1.1, 0.5), NARROW, DOORS));
+        assertNull(DoorAim.steer(blocks, path, atDoor(1.1, 0.5), NARROW, WALK, DOORS));
     }
 
     @Test
@@ -185,10 +191,10 @@ class DoorAimTest {
         BlockMap blocks = new BlockMap();
         blocks.set(DOOR, door(Direction.EAST, DoorHingeSide.LEFT, true));
         Path path = pathThroughTheDoor(true);
-        assertNotNull(DoorAim.steer(blocks, path, atDoor(-2, 0.5), NARROW, DOORS));
+        assertNotNull(DoorAim.steer(blocks, path, atDoor(-2, 0.5), NARROW, WALK, DOORS));
 
         blocks.set(DOOR, door(Direction.EAST, DoorHingeSide.LEFT, false));
-        assertNull(DoorAim.steer(blocks, path, atDoor(-2, 0.5), NARROW, DOORS));
+        assertNull(DoorAim.steer(blocks, path, atDoor(-2, 0.5), NARROW, WALK, DOORS));
     }
 
     // Gates.
@@ -282,20 +288,25 @@ class DoorAimTest {
         DoorAim.Gates near = fenceGates(2, 0.4);
 
         Path path = pathThrough(DoorAim.GateNode::new);
-        Vec3 aim = DoorAim.steer(blocks, path, atDoor(-2.9, 0.5), NARROW, FENCE_GATES);
+        Vec3 aim = DoorAim.steer(blocks, path, atDoor(-2.9, 0.5), NARROW, WALK, FENCE_GATES);
         assertNotNull(aim);
         assertEquals(DOOR.getZ() + 1, aim.z, TOLERANCE);
-        assertNull(DoorAim.steer(blocks, path, atDoor(-2.9, 0.7), NARROW, near));
-        assertNotNull(DoorAim.steer(blocks, path, atDoor(-1.9, 0.7), NARROW, near));
-        assertNull(DoorAim.steer(blocks, path, atDoor(-1.9, 0.5), NARROW, near));
+        assertNull(DoorAim.steer(blocks, path, atDoor(-2.9, 0.7), NARROW, WALK, near));
+        assertNotNull(DoorAim.steer(blocks, path, atDoor(-1.9, 0.7), NARROW, WALK, near));
+        assertNull(DoorAim.steer(blocks, path, atDoor(-1.9, 0.5), NARROW, WALK, near));
 
         // One block past the middle of the gate.
-        assertNotNull(DoorAim.steer(blocks, path, atDoor(0.9, 0.7), NARROW, near));
-        assertNull(DoorAim.steer(blocks, path, atDoor(1.1, 0.7), NARROW, near));
+        assertNotNull(DoorAim.steer(blocks, path, atDoor(0.9, 0.7), NARROW, WALK, near));
+        assertNull(DoorAim.steer(blocks, path, atDoor(1.1, 0.7), NARROW, WALK, near));
         // The same places at a gate without the mark of the walk.
         assertNull(
                 DoorAim.steer(
-                        blocks, pathThroughTheDoor(false), atDoor(-1, 0.5), NARROW, FENCE_GATES));
+                        blocks,
+                        pathThroughTheDoor(false),
+                        atDoor(-1, 0.5),
+                        NARROW,
+                        WALK,
+                        FENCE_GATES));
     }
 
     /**
@@ -309,14 +320,33 @@ class DoorAimTest {
         Path path = pathThrough(DoorAim.GateNode::new);
         path.setNextNodeIndex(4);
 
-        // One block and half its width ahead, and never past the next place.
-        Vec3 early = DoorAim.steer(blocks, path, atDoor(-2.9, 1.2), NARROW, FENCE_GATES);
+        // Less than a block ahead.
+        Vec3 early = DoorAim.steer(blocks, path, atDoor(-2.9, 1.2), NARROW, WALK, FENCE_GATES);
         assertNotNull(early);
-        assertEquals(atDoor(-1.6, 0).x, early.x, 1.0E-5);
+        assertEquals(atDoor(-2.2, 0).x, early.x, 1.0E-5);
         assertEquals(DOOR.getZ() + 0.5, early.z, TOLERANCE);
-        Vec3 later = DoorAim.steer(blocks, path, atDoor(-2, 0.8), NARROW, FENCE_GATES);
+        Vec3 later = DoorAim.steer(blocks, path, atDoor(-2, 0.8), NARROW, WALK, FENCE_GATES);
         assertNotNull(later);
-        assertEquals(atDoor(-1, 0).x, later.x, 1.0E-5);
+        assertEquals(atDoor(-1.3, 0).x, later.x, 1.0E-5);
+    }
+
+    /**
+     * On its way from place to place the body looks past the next one as long as the path goes
+     * straight on. At a place right before it, it would come to the line at a slant and swing past.
+     */
+    @Test
+    void theAimLiesAsFarAheadRightBeforeAPlaceAndFartherForARunner() {
+        BlockMap blocks = new BlockMap();
+        blocks.set(DOOR, gate(Direction.EAST, true));
+        Path path = pathThrough(DoorAim.GateNode::new);
+        path.setNextNodeIndex(3);
+
+        Vec3 aim = DoorAim.steer(blocks, path, atDoor(-2.2, 0.5), NARROW, WALK, FENCE_GATES);
+        assertNotNull(aim);
+        assertEquals(atDoor(-1.5, 0).x, aim.x, 1.0E-5);
+        aim = DoorAim.steer(blocks, path, atDoor(-2.2, 0.5), NARROW, RUN, FENCE_GATES);
+        assertNotNull(aim);
+        assertEquals(atDoor(-1.2, 0).x, aim.x, 1.0E-5);
     }
 
     /** The gate is the third of the next places of the path. */
@@ -327,7 +357,7 @@ class DoorAimTest {
         Vec3 feet = atDoor(-2.5, 0.8);
         for (int places = 0; places <= 4; places++) {
             Path path = pathThrough(DoorAim.GateNode::new);
-            Vec3 aim = DoorAim.steer(blocks, path, feet, NARROW, fenceGates(places, 3, 1));
+            Vec3 aim = DoorAim.steer(blocks, path, feet, NARROW, WALK, fenceGates(places, 3, 1));
             assertEquals(places >= 3, aim != null, places + " places");
         }
     }

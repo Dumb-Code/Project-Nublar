@@ -44,6 +44,18 @@ record DoorAim(Direction way, double doorCentre, double line) {
     /** The body keeps to the line until it is this many blocks past the door. */
     private static final double RELEASE_BLOCKS = 1.0;
 
+    /**
+     * The body walks to a place on the line that it reaches in so many ticks (start values), but no
+     * nearer than {@value #LEAST_LEAD_BLOCKS} blocks and no farther than {@value
+     * #MOST_LEAD_BLOCKS}. With a nearer place a runner swings past the line. With a farther one a
+     * walking body that comes from a block beside the line is not on it at the gate, and touches
+     * the post.
+     */
+    private static final double LEAD_TICKS = 5;
+
+    private static final double LEAST_LEAD_BLOCKS = 0.7;
+    private static final double MOST_LEAD_BLOCKS = 1.0;
+
     /** A body farther than this beside the line first walks on along its path. In blocks. */
     private static final double SIDE_BLOCKS = 1.0;
 
@@ -111,9 +123,11 @@ record DoorAim(Direction way, double doorCentre, double line) {
      * @param path the path that the body walks on, not at its end
      * @param feet the place of the body
      * @param width the hitbox width of the body, in blocks
+     * @param speed how fast the body moves now, in blocks per tick
      * @param gates the gates that count beside the doors
      */
-    static @Nullable Vec3 steer(BlockGetter level, Path path, Vec3 feet, float width, Gates gates) {
+    static @Nullable Vec3 steer(
+            BlockGetter level, Path path, Vec3 feet, float width, double speed, Gates gates) {
         int next = path.getNextNodeIndex();
         int ahead = Math.max(REACH_BLOCKS, gates.placesAhead - 1);
         int last = Math.min(next + ahead, path.getNodeCount() - 1);
@@ -134,7 +148,7 @@ record DoorAim(Direction way, double doorCentre, double line) {
             if (aim != null
                     && aim.along(feet) <= RELEASE_BLOCKS
                     && aim.beside(feet) <= (isGate ? gates.sideBlocks : SIDE_BLOCKS)) {
-                return aim.follow(path, door, feet, width);
+                return aim.follow(path, door, feet, width, speed);
             }
         }
         return null;
@@ -166,7 +180,7 @@ record DoorAim(Direction way, double doorCentre, double line) {
         return after.subtract(before);
     }
 
-    private @Nullable Vec3 follow(Path path, int door, Vec3 feet, float width) {
+    private @Nullable Vec3 follow(Path path, int door, Vec3 feet, float width, double speed) {
         double along = this.along(feet);
         while (!path.isDone()
                 && this.isInLine(path, door, path.getNextNodeIndex())
@@ -179,12 +193,32 @@ record DoorAim(Direction way, double doorCentre, double line) {
 
         int next = path.getNextNodeIndex();
         if (this.isInLine(path, door, next)) {
-            Vec3 centre = centreOf(path, next, width);
-            double farthest = along + RELEASE_BLOCKS + width / 2;
-            return this.at(Math.min(this.along(centre), farthest), centre.y);
+            double farthest =
+                    along + Math.clamp(LEAD_TICKS * speed, LEAST_LEAD_BLOCKS, MOST_LEAD_BLOCKS);
+            double place = this.along(centreOf(path, next, width));
+            // Not only to the next place: the body would come to it at a slant, and swing past the
+            // line in its turn there.
+            for (int i = next + 1; place < farthest && this.goesOnAlongLine(path, door, i); i++) {
+                place = this.along(centreOf(path, i, width));
+            }
+            return this.at(Math.min(place, farthest), centreOf(path, next, width).y);
         }
         boolean goesStraightOn = next > door && this.isInLine(path, door, door + 1);
         return goesStraightOn ? this.at(along + RELEASE_BLOCKS, feet.y) : null;
+    }
+
+    /**
+     * Whether the line leads on to a path node from the one before it, on foot and on level ground.
+     */
+    private boolean goesOnAlongLine(Path path, int door, int index) {
+        if (index >= path.getNodeCount()
+                || !this.isInLine(path, door, index)
+                || path.getNode(index) instanceof JumpEdge.Landing) {
+            return false;
+        }
+        BlockPos step = path.getNodePos(index).subtract(path.getNodePos(index - 1));
+        return step.getY() == 0
+                && step.get(this.way.getAxis()) * this.way.getAxisDirection().getStep() > 0;
     }
 
     /**

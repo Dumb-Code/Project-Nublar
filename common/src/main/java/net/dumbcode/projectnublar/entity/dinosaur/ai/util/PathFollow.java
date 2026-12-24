@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
@@ -16,11 +17,13 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnCircle;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -70,6 +73,9 @@ final class PathFollow {
     /** The height of a fence, a wall and a closed gate, in blocks. */
     private static final double FENCE_BLOCKS = 1.5;
 
+    /** The height of one stair, in blocks. */
+    private static final double STAIR_BLOCKS = 1;
+
     /** A body this near a block does not lie in it, in blocks. */
     private static final double TOUCH_BLOCKS = 1.0E-4;
 
@@ -79,6 +85,33 @@ final class PathFollow {
      * ({@link StraightWay#SPARE_BLOCKS}). In degrees.
      */
     private static final double STRAIGHT_DEGREES = 3;
+
+    /**
+     * The curve of an animal has to come so near to a place of its path, as a share of the distance
+     * from which the place counts as reached: a body that still brakes swings wider ({@code
+     * TurnWalkTest}).
+     */
+    private static final double REACH_SHARE = 0.5;
+
+    /** With more than this left of its turn an animal turns round. In degrees. */
+    private static final double TURN_ROUND_DEGREES = 90;
+
+    /**
+     * An animal whose curve at the walk has a larger radius goes far on along its old way in each
+     * turn, so a wall ahead counts in all of them. In blocks (start value): the Dilophosaurus, the
+     * Tyrannosaurus and the Brachiosaurus. The Triceratops with its 1.13 would stop in each narrow
+     * gap.
+     */
+    private static final double WIDE_CURVE_BLOCKS = 1.5;
+
+    /**
+     * Up to so many times its walk an animal looks for walls on its curve: a follower that catches
+     * up goes 1.44 times its walk. A runner brakes for the wall right ahead of it.
+     */
+    private static final double CURVE_PACE = 1.5;
+
+    /** The ticks between two looks for walls on the curve of a turn. */
+    private static final int CURVE_LOOK_TICKS = 5;
 
     /**
      * A body that a block stops slides back to its lane from at most so far beside it, in blocks:
@@ -152,6 +185,11 @@ final class PathFollow {
     /** For how many ticks in a row the animal has been at a take-off place and could not jump. */
     private int takeOffTicks;
 
+    /** Game time of the next look for walls on the curve of a turn, and the last answer. */
+    private long nextCurveTime;
+
+    private boolean isCurveClosed;
+
     /** Game time from which the next jump may start. */
     private long nextJumpTime;
 
@@ -184,7 +222,8 @@ final class PathFollow {
      * without this the loaders also walk differently.
      *
      * <p>A wide body walks on to {@link #END_TOLERANCE} from the last node; vanilla's half body
-     * width would end the path of the widest species more than a block before it.
+     * width would end the path of the widest species more than a block before it. The last place
+     * also counts from the next stair above it ({@link #isOnStairAbove}).
      *
      * <p>After that the next place is the farthest one that the body can walk straight to ({@link
      * #lookAhead}). A swimmer has its feet deep below the surface, where a swim node lies, so it
@@ -224,14 +263,16 @@ final class PathFollow {
         this.takeOffTicks = 0;
         Vec3 feet = this.feet();
         Vec3 place = path.getNextEntityPos(this.mob);
-        if (width > 1.0F && path.getNextNodeIndex() == path.getNodeCount() - 1) {
+        boolean isLast = path.getNextNodeIndex() == path.getNodeCount() - 1;
+        if (width > 1.0F && isLast) {
             reach = END_TOLERANCE;
         }
         this.navigation.setMaxDistanceToWaypoint(reach);
         boolean isAtHeight =
                 Math.abs(this.mob.getY() - place.y)
                                 < this.navigation.getMaxVerticalDistanceToWaypoint()
-                        || place.y <= this.swimRow();
+                        || place.y <= this.swimRow()
+                        || (isLast && this.isOnStairAbove(path));
         boolean isThere =
                 isAtHeight
                         && Math.abs(this.mob.getX() - place.x) < reach
@@ -251,6 +292,23 @@ final class PathFollow {
             this.slideToLane(path);
         }
         this.navigation.doStuckDetection(feet);
+    }
+
+    /**
+     * Whether the body came up or level to the last place of its path and stands on the next stair,
+     * at most a block above that place: a part of the body lies on the stair. For vanilla the place
+     * is not reached, and a hunter went round it once more before it looked for a new way.
+     *
+     * <p>With a last step that leads down, or with no place before the last one, the body can still
+     * lie on the ledge that it has to leave. Then it walks on until it stands at its place.
+     */
+    private boolean isOnStairAbove(Path path) {
+        int last = path.getNodeCount() - 1;
+        if (last == 0 || path.getNode(last - 1).y > path.getNode(last).y) {
+            return false;
+        }
+        double above = this.mob.getY() - path.getNode(last).y;
+        return this.mob.onGround() && above > 0 && above <= STAIR_BLOCKS;
     }
 
     // The jump.
@@ -324,7 +382,8 @@ final class PathFollow {
                 this.takeOffTicks = 0;
                 return;
             }
-            this.takeOffTicks++;
+            // Beside the middle it first has to turn to it. That time does not count.
+            this.takeOffTicks += control.isTurning() ? 0 : 1;
             if (this.takeOffTicks >= TAKE_OFF_TICKS || this.isWithin(place, MIDDLE_BLOCKS)) {
                 this.giveUpJump(path, path.getNextNodeIndex());
                 return;
@@ -379,13 +438,13 @@ final class PathFollow {
      *
      * <ul>
      *   <li><b>The time limit</b> starts again at each place, and it does not run while the animal
-     *       turns on the spot or backs out of a lane. Vanilla counts the ticks of the whole path,
-     *       but it takes the limit from the way to the middle of one node. For a body 3 blocks wide
-     *       that way is a tenth of a block, so after some 100 ticks a Brachiosaurus stopped on its
-     *       way.
-     *   <li><b>The way of the last {@value #STUCK_CHECK_TICKS} ticks</b> is measured for a swimmer
-     *       by its speed in water. Vanilla takes the speed on land, and so it also ended the path
-     *       of a swimmer that got on well.
+     *       turns or backs out of a lane. Vanilla counts the ticks of the whole path, but it takes
+     *       the limit from the way to the middle of one node. For a body 3 blocks wide that way is
+     *       a tenth of a block, so after some 100 ticks a Brachiosaurus stopped on its way.
+     *   <li><b>The way of the last {@value #STUCK_CHECK_TICKS} ticks</b> is measured from the end
+     *       of a turn: a Brachiosaurus needs 80 of them for a half turn on the spot. It is measured
+     *       for a swimmer by its speed in water. Vanilla takes the speed on land, and so it also
+     *       ended the path of a swimmer that got on well.
      * </ul>
      *
      * An animal that is stuck at a place still loses its path by both.
@@ -398,10 +457,17 @@ final class PathFollow {
         if (path.isDone()) {
             return;
         }
-        boolean turnsOnPurpose =
-                this.mob.getMoveControl() instanceof HerdMoveControl control
-                        && control.turnsOnPurpose();
-        if (turnsOnPurpose || !this.navigation.isTimedNode(path.getNextNodePos())) {
+        boolean isTurning = false;
+        boolean turnsOnPurpose = false;
+        if (this.mob.getMoveControl() instanceof HerdMoveControl control) {
+            isTurning = control.isTurning();
+            turnsOnPurpose = control.turnsOnPurpose();
+        }
+        if (isTurning) {
+            this.navigation.restartStuckCheckTicks();
+            this.navigation.setStuckCheckPlace(feet);
+        }
+        if (isTurning || turnsOnPurpose || !this.navigation.isTimedNode(path.getNextNodePos())) {
             this.navigation.restartNodeTimeout();
         }
     }
@@ -465,6 +531,7 @@ final class PathFollow {
                         this.navigation.getPath(),
                         this.mob.position(),
                         this.mob.getBbWidth(),
+                        this.mob.getKnownSpeed().horizontalDistance(),
                         this.gates);
         this.isLinedUp = aim != null;
         if (this.isLinedUp) {
@@ -620,6 +687,9 @@ final class PathFollow {
      * body moves along its heading in a turn, so before a danger the control turns it on the spot.
      */
     private void aimIntoBend(Dinosaur dinosaur, HerdMoveControl control) {
+        // Through a door it walks on the line. Else each place counts from some way off.
+        double reach =
+                this.isLinedUp ? 0 : REACH_SHARE * this.navigation.getMaxDistanceToWaypoint();
         double dx = control.getWantedX() - dinosaur.getX();
         double dz = control.getWantedZ() - dinosaur.getZ();
         double yaw = Math.toDegrees(Mth.atan2(dz, dx)) - 90;
@@ -634,16 +704,20 @@ final class PathFollow {
                                 : this.straightWay.wayFrom(this.navigation.getPath()),
                         angle,
                         Math.sqrt(dx * dx + dz * dz),
+                        reach,
                         modifier);
         double left = Math.abs(angle);
         boolean isTurning = left > HerdMoveControl.TURN_DEGREES;
-        boolean rollsIntoDanger =
-                left > STRAIGHT_DEGREES && this.rollsIntoDanger(dinosaur, isTurning);
+        boolean rollsIntoDanger = left > STRAIGHT_DEGREES && this.rollsIntoDanger(dinosaur, left);
         if (rollsIntoDanger && !isTurning) {
             // Too little of the turn is left to stop for it, but the body would still roll over the
             // corner of a hazard beside its way. A slow body turns at once.
             bendModifier = Math.min(bendModifier, BendBrake.slowestModifier(dinosaur));
         }
+        boolean hasNoCurve =
+                isTurning
+                        && !rollsIntoDanger
+                        && this.hasNoCurve(dinosaur, angle, Math.min(modifier, bendModifier));
         control.walkOnPath(
                 control.getWantedX(),
                 control.getWantedY(),
@@ -651,6 +725,75 @@ final class PathFollow {
                 modifier,
                 bendModifier,
                 rollsIntoDanger && isTurning);
+        if (hasNoCurve) {
+            control.closeCurve();
+        }
+        control.aimFor(control.getWantedX(), control.getWantedZ(), reach);
+    }
+
+    /**
+     * Whether a wall stands on the curve that the animal would walk in its turn. Then it has no
+     * room for the curve, and turns where it stands: at the end of a wall the curve led a
+     * Brachiosaurus round to the other side, and it stood before the wall. Only for a wide curve.
+     *
+     * <p>Cost: every {@value #CURVE_LOOK_TICKS} ticks of a turn one read of the area round the
+     * curve, at most some 1,700 blocks for a Brachiosaurus. Only when a wall stands in it, the body
+     * is tested along the curve too, in steps of half its width: up to 9 places of 608 blocks. The
+     * animals of a herd that begin to turn in one tick spread their looks from there on.
+     *
+     * @param angle how far it turns, in degrees; below 0 to its left
+     * @param modifier the speed modifier at which it would walk the curve
+     */
+    private boolean hasNoCurve(Dinosaur dinosaur, double angle, double modifier) {
+        double walk = dinosaur.walkBlocksPerTick();
+        if (this.isLinedUp
+                || !Double.isNaN(this.swimRow())
+                || BendBrake.speedOf(dinosaur) > CURVE_PACE * walk) {
+            return false;
+        }
+        double wanted =
+                GroundSpeed.groundSpeed(
+                        modifier, dinosaur.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        double radius = dinosaur.turnCircle().radiusBlocks(Math.min(wanted, walk));
+        if (radius <= WIDE_CURVE_BLOCKS) {
+            return false;
+        }
+        long now = this.level.getGameTime();
+        if (now >= this.nextCurveTime) {
+            this.nextCurveTime =
+                    now
+                            + CURVE_LOOK_TICKS
+                            - Math.floorMod(now + dinosaur.getId(), CURVE_LOOK_TICKS);
+            this.isCurveClosed = this.meetsWallOnCurve(dinosaur, angle, radius);
+        }
+        return this.isCurveClosed;
+    }
+
+    private boolean meetsWallOnCurve(Dinosaur dinosaur, double angle, double radius) {
+        AABB body = dinosaur.getBoundingBox();
+        BlockFilter filter = dinosaur.blockFilter();
+        double blocks = Math.toRadians(Math.abs(angle)) * radius;
+        int steps = Mth.ceil(blocks / Math.max(body.getXsize() / 2, TOUCH_BLOCKS));
+        List<AABB> places = new ArrayList<>(steps);
+        AABB area = body;
+        for (int step = 1; step <= steps; step++) {
+            double turned = angle * step / steps;
+            Vec3 way = TurnCircle.wayOnCurve(dinosaur.getYRot(), turned, radius);
+            AABB place = body.move(way);
+            places.add(place);
+            area = area.minmax(place);
+        }
+        // A data pack can ask for a curve of 32 blocks. No look may load land.
+        if (!this.isLoaded(area.minX, area.minZ, area.maxX, area.maxZ)
+                || !this.meetsWall(dinosaur, area, filter)) {
+            return false;
+        }
+        for (AABB place : places) {
+            if (this.meetsWall(dinosaur, place, filter)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -658,13 +801,36 @@ final class PathFollow {
      * before it comes to rest from its real speed. A body that stands is tested as if it walked at
      * its slowest, else it would creep to the edge while it turns. A swimmer cannot fall.
      *
-     * <p>Above its walk also a wall ahead is a danger ({@link #meetsWall}): the straight run of a
-     * hunter goes past the bend at the corner of a pen, and the body would swing into the fence. At
-     * its walk an animal turns so tightly that it needs no such test.
+     * <p>Above its walk, on a wide curve, and in a turn to a place behind it, also a wall ahead is
+     * a danger ({@link #meetsWall}): the straight run of a hunter goes past the bend at the corner
+     * of a pen, and the curve of a Brachiosaurus swings 3 blocks wide. It would walk into the
+     * fence.
      *
-     * @param countsWalls whether a wall ahead counts too
+     * @param degreesLeft how much of the turn is left, 0 to 180
      */
-    private boolean rollsIntoDanger(Dinosaur dinosaur, boolean countsWalls) {
+    private boolean rollsIntoDanger(Dinosaur dinosaur, double degreesLeft) {
+        return this.rollsInto(dinosaur, countsWalls(dinosaur, degreesLeft));
+    }
+
+    private static boolean countsWalls(Dinosaur dinosaur, double degreesLeft) {
+        if (degreesLeft <= HerdMoveControl.TURN_DEGREES) {
+            return false;
+        }
+        double walk = dinosaur.walkBlocksPerTick();
+        return degreesLeft > TURN_ROUND_DEGREES
+                || BendBrake.speedOf(dinosaur) > walk
+                || dinosaur.turnCircle().radiusBlocks(walk) > WIDE_CURVE_BLOCKS;
+    }
+
+    /**
+     * As {@link #rollsIntoDanger}, but no wall counts. For an animal that has no path: the guard of
+     * its herd stops it 0.6 blocks before a wall in each tick, also in a turn.
+     */
+    boolean rollsOffLand(Dinosaur dinosaur) {
+        return this.rollsInto(dinosaur, false);
+    }
+
+    private boolean rollsInto(Dinosaur dinosaur, boolean countsWalls) {
         if (!Double.isNaN(this.swimRow())) {
             return false;
         }
@@ -677,14 +843,13 @@ final class PathFollow {
         // One move more: an animal that does not brake now does so in the next tick at best.
         double roll =
                 Math.max(leastRoll, BendBrake.rollBlocks(dinosaur) + BendBrake.speedOf(dinosaur));
-        boolean isFast = countsWalls && BendBrake.speedOf(dinosaur) > dinosaur.walkBlocksPerTick();
         Vec3 way = Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(roll);
         int steps = Mth.ceil(roll / LOOK_AHEAD_STEP);
         for (int step = 1; step <= steps; step++) {
             AABB ahead = body.move(way.scale((double) step / steps));
             if (!BlockReads.fullSupport(this.level, ahead, filter)
                     || (!isInHazard && BlockReads.touchesHazard(this.level, ahead, filter))
-                    || (isFast && this.meetsWall(dinosaur, ahead, filter))) {
+                    || (countsWalls && this.meetsWall(dinosaur, ahead, filter))) {
                 return true;
             }
         }
@@ -696,9 +861,9 @@ final class PathFollow {
      * wall. An animal with a step higher than a fence, such as a Brachiosaurus, still does not step
      * onto one, so for it the blocks under its step count too when they stop a step.
      *
-     * <p>Cost: the look ahead asks this 2 or 3 times in a tick, only while a body above its walk
-     * has more than 15 degrees to turn. That reads at most 112 blocks (Velociraptor), 426
-     * (Tyrannosaurus) or 608 (Brachiosaurus) in such a tick.
+     * <p>Cost: the look ahead asks this 1 to 3 times in a tick, only while a body above its walk or
+     * with a wide curve has more than 15 degrees to turn, or any body more than 90. That reads at
+     * most 112 blocks (Velociraptor), 426 (Tyrannosaurus) or 608 (Brachiosaurus) in such a tick.
      */
     private boolean meetsWall(Dinosaur dinosaur, AABB box, BlockFilter filter) {
         double overStep = box.minY + dinosaur.maxUpStep();

@@ -7,15 +7,17 @@ import net.dumbcode.projectnublar.entity.dinosaur.ReverseLimits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove.Trigger;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * How one animal, in a herd or alone, takes the turn to the point that it walks to.
  *
  * <ul>
- *   <li><b>Open ground:</b> it walks and turns, slower the more of the turn is left ({@link
- *       #walkingTurnShare}).
- *   <li><b>Tight ground, or before an edge or a hazard:</b> it stops, steps through the turn and
- *       walks on. So in a pen it does not swing into the fence.
+ *   <li><b>Open ground:</b> it walks a curve ({@link TurnCircle}), at its walk when the point is
+ *       beside or behind it ({@link #curveSpeed}). A nearer point it takes slower, on a tighter
+ *       curve ({@link BendBrake#speedForTurn}), so it never walks round and round a point.
+ *   <li><b>Tight ground, before an edge or a hazard, or a point right beside it:</b> it stops,
+ *       turns slowly with small steps and walks on. So in a pen it does not swing into the fence.
  *   <li><b>No room for the turn</b> ({@link TurnRoom}): with the point behind it, it backs out of
  *       the lane ({@link ReverseMove}). Else, or with something right behind it, it walks slowly
  *       through the turn.
@@ -35,9 +37,9 @@ final class TurnGate {
     enum Verdict {
         /** It walks on: its way is ahead. */
         WALK,
-        /** It walks and turns, slower. */
+        /** It walks through the turn, on a curve. */
         WALK_SLOWER,
-        /** It stands and turns. */
+        /** It stands and turns slowly, with small steps. */
         STEP_TURN,
         /**
          * It walks backward, because it has no room to turn round. Or it stands, because a mate
@@ -55,7 +57,17 @@ final class TurnGate {
     /** With more than this left of the turn, an animal with no room backs out. In degrees. */
     private static final double REVERSE_DEGREES = 120;
 
-    /** The share of the ground speed that is left with the point straight behind the animal. */
+    /**
+     * A half turn on the spot takes the longest animal, an adult Brachiosaurus with average genes,
+     * 79 ticks. What waits for a turn waits so long at most: an animal that turns for longer has
+     * found no end to its turn.
+     */
+    static final int HALF_TURN_TICKS = 85;
+
+    /**
+     * The share of the ground speed that a swimmer, or an animal with no room, keeps with its point
+     * straight behind it.
+     */
     private static final double LEAST_SPEED_SHARE = 0.1;
 
     /** The answer of {@link TurnRoom} holds so long: a block can change. In ticks. */
@@ -97,6 +109,9 @@ final class TurnGate {
     private final HerdMoveControl control;
     private Verdict verdict = Verdict.WALK;
     private double speedShare = 1;
+
+    /** For how many ticks in a row the animal has had a part of its turn left. */
+    private int turnTicks;
 
     /** The turn began in tight ground, so it stays a turn on the spot to its end. */
     private boolean isHardTurn;
@@ -173,9 +188,18 @@ final class TurnGate {
         this.rest();
     }
 
+    /**
+     * Whether the animal is in a turn that still has its time ({@link #HALF_TURN_TICKS}). It gets
+     * no nearer to its point then, and it is not stuck.
+     */
+    boolean isTurning() {
+        return this.turnTicks > 0 && this.turnTicks <= HALF_TURN_TICKS;
+    }
+
     private void rest() {
         this.verdict = Verdict.WALK;
         this.speedShare = 1;
+        this.turnTicks = 0;
         this.isHardTurn = false;
     }
 
@@ -190,10 +214,23 @@ final class TurnGate {
      *
      * @param dx the way to the point along x, in blocks
      * @param dz the way to the point along z, in blocks
+     * @param goal the way to the place for which the animal turns: the point, or for a steered
+     *     animal, whose point only gives a direction, its place in the herd
+     * @param reach how near the animal has to come to that place, in blocks
+     * @param wantedSpeed the ground speed that the walk asks for, in blocks per tick
      * @param isDangerAhead whether the animal would go on over an edge or into a hazard while it
      *     turns
+     * @param isCurveClosed whether a wall stands on the curve that it would walk
      */
-    Verdict pass(ServerLevel level, double dx, double dz, boolean isDangerAhead) {
+    Verdict pass(
+            ServerLevel level,
+            double dx,
+            double dz,
+            Vec3 goal,
+            double reach,
+            double wantedSpeed,
+            boolean isDangerAhead,
+            boolean isCurveClosed) {
         this.lookBack(level.getGameTime());
         if (isAtPoint(dx, dz)) {
             this.rest();
@@ -201,7 +238,8 @@ final class TurnGate {
         }
         boolean isTight = !this.isInWater() && (this.isHardTurn || this.control.tightGround());
         boolean isRoomAsked = isTight || isDangerAhead;
-        if (isRoomAsked) {
+        TurnCircle circle = this.dinosaur.turnCircle();
+        if (!this.control.swims() && (isRoomAsked || !circle.isRunning())) {
             this.dinosaur.turnFromBody();
         }
         float wantedYaw = (float) Math.toDegrees(Mth.atan2(dz, dx)) - 90F;
@@ -219,8 +257,63 @@ final class TurnGate {
         if (this.verdict == Verdict.REVERSE && !this.startReverse(level.getGameTime())) {
             this.verdict = withNoReverse(isDangerAhead);
         }
-        this.speedShare = this.verdict == Verdict.WALK_SLOWER ? walkingTurnShare(left) : 0;
+        this.verdict = onClosedCurve(this.verdict, isCurveClosed);
+        this.speedShare =
+                this.verdict == Verdict.WALK_SLOWER
+                        ? this.shareInTurn(circle, left, isTight, goal, reach, wantedSpeed)
+                        : 0;
+        if (this.speedShare == 0 && this.verdict == Verdict.WALK_SLOWER) {
+            this.verdict = Verdict.STEP_TURN;
+        }
+        this.turnTicks++;
         return this.verdict;
+    }
+
+    /**
+     * Returns the share of the wanted speed at which the animal walks through this tick of its
+     * turn; 0 when even its slowest walk would take it round the place in a circle.
+     */
+    private double shareInTurn(
+            TurnCircle circle,
+            double left,
+            boolean isTight,
+            Vec3 goal,
+            double reach,
+            double wantedSpeed) {
+        if (this.control.swims()) {
+            return walkingTurnShare(left);
+        }
+        float yawToGoal = (float) Math.toDegrees(Mth.atan2(goal.z, goal.x)) - 90F;
+        double limit =
+                BendBrake.speedForTurn(
+                        circle,
+                        degreesLeft(this.dinosaur.getYRot(), yawToGoal),
+                        goal.horizontalDistance(),
+                        reach);
+        if (limit < GroundSpeed.MIN_WALK_BLOCKS_PER_TICK || wantedSpeed <= 0) {
+            return 0;
+        }
+        double speed =
+                isTight
+                        ? wantedSpeed * walkingTurnShare(left)
+                        : curveSpeed(wantedSpeed, circle.walkSpeed(), left);
+        return Math.min(speed, limit) / wantedSpeed;
+    }
+
+    /**
+     * Returns the ground speed of an animal on a curve in open ground. A runner comes down to its
+     * walk for a point beside or behind it, where it turns fastest.
+     *
+     * @param wantedSpeed the ground speed that its walk asks for, in blocks per tick
+     * @param walkSpeed its walk, in blocks per tick
+     * @param degreesLeft how much of the turn is left, 0 to 180
+     */
+    static double curveSpeed(double wantedSpeed, double walkSpeed, double degreesLeft) {
+        if (wantedSpeed <= walkSpeed) {
+            return wantedSpeed;
+        }
+        double ahead = Math.max(0, Math.cos(Math.toRadians(degreesLeft)));
+        return walkSpeed + (wantedSpeed - walkSpeed) * ahead;
     }
 
     private boolean isInWater() {
@@ -266,9 +359,17 @@ final class TurnGate {
     }
 
     /**
-     * Returns the share of the wanted ground speed for a turn while walking: 1 with the point
-     * ahead, 0.55 with it at the side, 0.1 with it behind. The curve is flat near 0, so a hunter
-     * that swings a few degrees round its line keeps its speed.
+     * Returns what an animal does in place of a curve that leads into a wall: it turns where it
+     * stands. It backs out only of tight ground or before a danger. Beside one long wall the way
+     * back leads along the wall, so it would walk backward to its goal.
+     */
+    static Verdict onClosedCurve(Verdict verdict, boolean isCurveClosed) {
+        return isCurveClosed && verdict == Verdict.WALK_SLOWER ? Verdict.STEP_TURN : verdict;
+    }
+
+    /**
+     * Returns the share of the wanted ground speed for the turn of a swimmer, and of an animal with
+     * no room for its turn: 1 with the point ahead, 0.55 with it at the side, 0.1 with it behind.
      *
      * @param degreesLeft how much of the turn is left, 0 to 180
      */

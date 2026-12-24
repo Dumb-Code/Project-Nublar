@@ -49,6 +49,19 @@ class BendBrakeTest {
 
     // The next place.
 
+    /**
+     * A place beside the body at 2 blocks, that counts from 0.5 on: (4 - 0.25) / (2 x 1.5) = 1.25
+     * blocks, and not 1. One 0.71 blocks beside the way counts from 0.78 on, so it asks for
+     * nothing.
+     */
+    @Test
+    void aPlaceThatCountsFromSomeWayOffAllowsAWiderCircle() {
+        double speed = BendBrake.speedToPlace(90, 2, 0.5, RADIUS, WALK, RUN);
+        assertEquals(1.25, radiusAtSpeed(speed), 0.001);
+        assertEquals(1, radiusAtSpeed(toPlace(90, 2)), 0.001);
+        assertEquals(INFINITE, BendBrake.speedToPlace(45, 1, NODE_REACH, RADIUS, WALK, RUN));
+    }
+
     @Test
     void aStraightOrWideTurnKeepsTheSpeed() {
         assertEquals(INFINITE, toPlace(0, 1));
@@ -307,7 +320,7 @@ class BendBrakeTest {
     // The set-up.
 
     private static double toPlace(double angle, double distance) {
-        return BendBrake.speedToPlace(angle, distance, RADIUS, WALK, RUN);
+        return BendBrake.speedToPlace(angle, distance, 0, RADIUS, WALK, RUN);
     }
 
     /** The limit for a body on the first row of a path, with the next place that lies before it. */

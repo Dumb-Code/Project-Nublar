@@ -313,10 +313,16 @@ class ShippedSpeciesFilesTest {
         for (String name : SPECIES) {
             assertEquals(name.equals("brachiosaurus") ? Optional.of(2.5) : Optional.empty(),
                     species(name).movement().adultStepHeightBlocks(), name);
+            // The lead, 2026-12-24: a wide curve for the Brachiosaurus. The two small ones are nimble.
+            assertEquals(WALK_CURVES.getOrDefault(name, 0.0),
+                    species(name).movement().walkTurnRadiusBlocks(), DELTA, name);
             assertEquals(Optional.empty(), species(name).group().pitchOpenBlocks(), name);
             assertEquals(Optional.empty(), species(name).group().pitchTightBlocks(), name);
         }
     }
+
+    private static final Map<String, Double> WALK_CURVES =
+            Map.of("brachiosaurus", 3.1, "velociraptor", 0.63, "gallimimus", 1.1);
 
     private static void assertTravels(String name, BodySpine spine, double turnRadius,
                                       LeafRule leaves) throws IOException {
@@ -364,6 +370,7 @@ class ShippedSpeciesFilesTest {
         assertEquals(99, data.stats().maxHealth(), DELTA, "the file of the pack");
         assertEquals(Optional.empty(), data.body().orElseThrow().spine());
         assertEquals(0, data.movement().turnRadiusBlocks(), DELTA);
+        assertEquals(0, data.movement().walkTurnRadiusBlocks(), DELTA);
         assertEquals(Optional.empty(), data.movement().adultStepHeightBlocks());
         assertEquals(200, data.movement().pathNodeCap());
         assertEquals(new LeafRule(LeafRule.Mode.PASS, 0), data.movement().leaves());
@@ -391,8 +398,8 @@ class ShippedSpeciesFilesTest {
     /** Takes the keys of F2.2 out of a species file. */
     private static void removeTravelKeys(JsonObject file) {
         file.getAsJsonObject("body").remove("spine");
-        for (String key : List.of("turn_radius_blocks", "adult_step_height_blocks",
-                "path_node_cap", "leaves", "breaks_logs_on_charge")) {
+        for (String key : List.of("turn_radius_blocks", "walk_turn_radius_blocks",
+                "adult_step_height_blocks", "path_node_cap", "leaves", "breaks_logs_on_charge")) {
             file.getAsJsonObject("movement").remove(key);
         }
         for (String key : List.of("band_limit", "band_size", "band_gap_blocks", "roams_freely",

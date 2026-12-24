@@ -22,6 +22,8 @@ final class ProgressMonitor {
 
     private double baseline = Double.NaN;
     private long baselineTick;
+    /** The ticks of this window in which the animal turned ({@link #holdForTurn}). */
+    private int turnTicks;
     private long lastProgressTick;
 
     /**
@@ -41,7 +43,19 @@ final class ProgressMonitor {
     void reset(double measure, long now) {
         this.baseline = measure;
         this.baselineTick = now;
+        this.turnTicks = 0;
         this.lastProgressTick = now;
+    }
+
+    /**
+     * Stops the window for this tick, because the animal turns and gets no further. At most
+     * {@link TurnGate#HALF_TURN_TICKS} in one window: an animal that turns to and fro is stuck all the same.
+     */
+    void holdForTurn() {
+        if (this.turnTicks < TurnGate.HALF_TURN_TICKS) {
+            this.turnTicks++;
+            this.baselineTick++;
+        }
     }
 
     /**
@@ -56,6 +70,7 @@ final class ProgressMonitor {
         if (now - this.baselineTick >= windowTicks) {
             this.baseline = measure;
             this.baselineTick = now;
+            this.turnTicks = 0;
             return true;
         }
         return false;

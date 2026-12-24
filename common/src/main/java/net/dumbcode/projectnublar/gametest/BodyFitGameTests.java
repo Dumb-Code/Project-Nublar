@@ -147,6 +147,12 @@ public final class BodyFitGameTests {
     /** Ticks for a steered animal to walk on, if it would, beside the water. */
     private static final int SHORE_TICKS = 60;
 
+    /** The first block of the lake at which a follower turns. */
+    private static final int SHORE_X = 12;
+
+    /** The room between the front of that follower and the edge, in blocks. */
+    private static final double SHORE_GAP = 0.1;
+
     /** The place of an animal, or the side of its body, in blocks. */
     private static final double TOLERANCE = 0.01;
 
@@ -542,6 +548,47 @@ public final class BodyFitGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A follower stands with its front at the edge of a lake and faces the water, and its herd
+     * leads it along the shore. It turns where it stands. On the curve that it walks in open ground
+     * a Brachiosaurus would go 3 blocks on, into the lake.
+     */
+    public static void aFollowerThatTurnsAtAShoreGoesNoStepNearerToTheWater(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        SwimLake lake = SwimLake.pit(helper, SHORE_X, SHORE_X + 6, FIRST_ROW, LAST_ROW, 4);
+        ChunkLoadWatch.guard(helper);
+        double[] farthest = new double[1];
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type :
+                List.of(EntityInit.BRACHIOSAURUS.get(), EntityInit.GALLIMIMUS.get())) {
+            Dinosaur[] animal = new Dinosaur[1];
+            sequence.thenExecute(
+                            () -> {
+                                animal[0] = herdMember(helper, type);
+                                double x = SHORE_X - animal[0].getBbWidth() / 2 - SHORE_GAP;
+                                placeAt(helper, animal[0], x, MIDDLE_ROW + 0.5);
+                                animal[0].setYBodyRot(EAST);
+                                steer(helper, animal[0], new Vec3(x, FLOOR_Y, FIRST_ROW));
+                            })
+                    .thenWaitUntil(() -> {
+                        Vec3 place = relative(helper, animal[0]);
+                        double front = place.x + animal[0].getBbWidth() / 2;
+                        // Once over the edge it fails in each later tick too, with this message.
+                        farthest[0] = Math.max(farthest[0], front);
+                        helper.assertTrue(
+                                farthest[0] < SHORE_X + SHORE_GAP,
+                                type + " goes " + (farthest[0] - SHORE_X) + " over the water");
+                        helper.assertTrue(
+                                place.z < MIDDLE_ROW - 3, type + " came only to z " + place.z);
+                    })
+                    .thenExecute(() -> {
+                        assertHasHerd(helper, animal[0]);
+                        HerdGameTests.removeLeftoverDinosaurs(helper);
+                    });
+        }
+        sequence.thenExecute(lake::end).thenSucceed();
+    }
+
     /** Whether a box of 2 blocks over one block of the middle row is free for the animal. */
     private static boolean isFreeInCell(GameTestHelper helper, Dinosaur animal, int x) {
         AABB box =
@@ -626,7 +673,8 @@ public final class BodyFitGameTests {
     /**
      * The fence ends at a stone wall 3 blocks high, and the way of the animal leans to that wall.
      * So its box meets the fence and the higher wall at once. The step onto the fence is refused
-     * there too.
+     * there too. The animal faces its way from the start: its curve out of another heading would
+     * lead it round the end of the wall.
      */
     public static void aBrachiosaurusDoesNotStepOntoAFenceThatEndsAtAStoneWall(
             GameTestHelper helper) {
@@ -639,6 +687,8 @@ public final class BodyFitGameTests {
         }
         Dinosaur animal =
                 LandPathGameTests.walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
+        startAgain(helper, animal);
+        animal.setYBodyRot(EAST);
         goTo(helper, animal, 18.5, MIDDLE_ROW + 2.5);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
@@ -902,8 +952,13 @@ public final class BodyFitGameTests {
 
     /** Steers a herd member along its row in each tick, as a follower does. */
     private static void steer(GameTestHelper helper, Dinosaur animal, int x) {
+        steer(helper, animal, new Vec3(x, FLOOR_Y, MIDDLE_ROW + 0.5));
+    }
+
+    /** As {@link #steer(GameTestHelper, Dinosaur, int)}, to any place. */
+    private static void steer(GameTestHelper helper, Dinosaur animal, Vec3 place) {
         HerdMoveControl control = (HerdMoveControl) animal.getMoveControl();
-        Vec3 goal = helper.absoluteVec(new Vec3(x, FLOOR_Y, MIDDLE_ROW + 0.5));
+        Vec3 goal = helper.absoluteVec(place);
         helper.onEachTick(() -> control.steerTo(goal.x, goal.z, 1));
     }
 

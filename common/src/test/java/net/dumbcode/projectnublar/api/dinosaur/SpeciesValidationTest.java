@@ -502,6 +502,7 @@ class SpeciesValidationTest {
         assertRange("group", "pitch_open_blocks", 0.1, 32, 0, 32.5);
         assertRange("group", "pitch_tight_blocks", 0.1, 32, 0, 32.5);
         assertRange("movement", "turn_radius_blocks", 0, 32, -0.5, 32.5);
+        assertRange("movement", "walk_turn_radius_blocks", 0, 32, -0.5, 32.5);
         assertRange("movement", "adult_step_height_blocks", 0.5, 4, 0.25, 4.5);
         for (int allowed : new int[] {50, 2000}) {
             assertEquals(List.of(), SpeciesValidation.ruleBreaks(

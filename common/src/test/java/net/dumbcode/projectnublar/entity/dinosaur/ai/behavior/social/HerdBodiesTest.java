@@ -131,12 +131,14 @@ class HerdBodiesTest {
     }
 
     @Test
-    void anUnstackHasFortyTicksAndAtMostTwentyTwoMoreForItsTurn() {
-        assertFalse(CrowdRelief.isUnstackOver(40, 0));
-        assertTrue(CrowdRelief.isUnstackOver(41, 0));
-        assertFalse(CrowdRelief.isUnstackOver(55, 15));
-        assertFalse(CrowdRelief.isUnstackOver(62, 62));
-        assertTrue(CrowdRelief.isUnstackOver(63, 63), "it turns all the time");
+    void anUnstackHasFortyTicksAndAtMostAHalfTurnMore() {
+        assertFalse(CrowdRelief.isOver(40, 0, CrowdRelief.UNSTACK_MAX_TICKS));
+        assertTrue(CrowdRelief.isOver(41, 0, CrowdRelief.UNSTACK_MAX_TICKS));
+        assertFalse(CrowdRelief.isOver(55, 15, CrowdRelief.UNSTACK_MAX_TICKS));
+        assertFalse(CrowdRelief.isOver(125, 125, CrowdRelief.UNSTACK_MAX_TICKS));
+        assertTrue(
+                CrowdRelief.isOver(126, 126, CrowdRelief.UNSTACK_MAX_TICKS),
+                "it turns all the time");
     }
 
     @Test

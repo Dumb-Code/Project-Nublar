@@ -287,8 +287,9 @@ public final class TurnGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, () -> turner.goStraightTo(20, 14.5))
+                // Up to two tries to back, and 54 ticks for its half turn.
                 .thenExecuteAfter(
-                        60,
+                        70,
                         () -> {
                             turner.assertFaces(EAST, "with a wall behind it");
                             helper.assertTrue(
@@ -375,24 +376,32 @@ public final class TurnGameTests {
     public static void noSpeciesTurnsWithStillLegs(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
-        addStillLegsCheck(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 3);
-        addStillLegsCheck(helper, sequence, EntityInit.GALLIMIMUS.get(), 3);
-        addStillLegsCheck(helper, sequence, EntityInit.DILOPHOSAURUS.get(), 5);
-        addStillLegsCheck(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 5);
-        addStillLegsCheck(helper, sequence, EntityInit.TRICERATOPS.get(), 5);
-        addStillLegsCheck(helper, sequence, EntityInit.BRACHIOSAURUS.get(), 7);
+        addStillLegsCheck(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 3, 60);
+        addStillLegsCheck(helper, sequence, EntityInit.GALLIMIMUS.get(), 3, 60);
+        addStillLegsCheck(helper, sequence, EntityInit.DILOPHOSAURUS.get(), 5, 75);
+        addStillLegsCheck(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 5, 90);
+        addStillLegsCheck(helper, sequence, EntityInit.TRICERATOPS.get(), 5, 90);
+        addStillLegsCheck(helper, sequence, EntityInit.BRACHIOSAURUS.get(), 7, 90);
         ChunkLoadWatch.guard(helper);
         sequence.thenSucceed();
     }
 
+    /**
+     * Adds the checks of one species.
+     *
+     * @param laneBlocks how wide its lane is
+     * @param turnTicks the time of each turn. The longest animal needs 79 ticks for a half turn on
+     *     the spot, and its body lags some more. A small one would be past its point by then, and
+     *     on its way back
+     */
     private static void addStillLegsCheck(
             GameTestHelper helper,
             GameTestSequence sequence,
             EntityType<? extends Dinosaur> type,
-            int laneBlocks) {
+            int laneBlocks,
+            int turnTicks) {
         // A heavy animal needs up to 30 ticks to stand after a walk.
         int restTicks = 40;
-        int turnTicks = 60;
         double middle = LandPathGameTests.MIDDLE_ROW + 0.5;
         Vec3 start = new Vec3(middle, FLOOR_Y, middle);
         Turner[] turner = new Turner[1];
@@ -564,44 +573,70 @@ public final class TurnGameTests {
                 });
     }
 
-    /** At a walk, 2.2 blocks per second for both, neither has a circle: 10 degrees per tick. */
-    public static void atWalkingPaceBothTurnAtTheirTopRates(GameTestHelper helper) {
+    /**
+     * An animal that walks gets a point far behind it. It walks a curve there: in no tick does it
+     * turn far, or stand. The width is that of a half circle at its walk, with some room for the
+     * start and the end of the turn. Then it gets points right beside and behind it, nearer than
+     * its circle. It comes to each, and walks round none of them. The Brachiosaurus has a wide
+     * curve of its own in its species file, which it keeps when it hurries after its herd, and the
+     * two small ones have a tight one.
+     */
+    public static void atWalkingPaceNoSpeciesSpinsOnTheSpot(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
-        for (EntityType<? extends Dinosaur> type :
-                List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityInit.VELOCIRAPTOR.get())) {
-            Turner[] turner = new Turner[1];
-            sequence.thenExecute(
-                            () -> {
-                                turner[0] = new Turner(helper, type, 1);
-                                turner[0].place(new Vec3(3.5, FLOOR_Y, 4.5), EAST);
-                                turner[0].makeFresh();
-                            })
-                    .thenIdle(STAND_TICKS)
-                    .thenExecute(() -> turner[0].goStraightTo(20, 4.5))
-                    .thenWaitUntil(() -> turner[0].assertCameTo(9))
-                    .thenExecute(() -> {
-                        helper.assertTrue(
-                                turner[0].speed > 0.1,
-                                type + " walks at only " + turner[0].speed + " blocks per tick");
-                        turner[0].goStraightTo(turner[0].relative().x, 18);
-                        turner[0].fastestTurn = 0;
-                    })
-                    .thenExecuteAfter(
-                            30,
-                            () -> {
-                                turner[0].assertFaces(0, "after its turn");
-                                GrowthGameTests.assertNear(
-                                        helper,
-                                        turner[0].fastestTurn,
-                                        10,
-                                        0.05,
-                                        type + ": the most that it turned in a tick");
-                                turner[0].animal.discard();
-                            });
-        }
+        addCurveCheck(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 1, 10.1, 0.9);
+        addCurveCheck(helper, sequence, EntityInit.GALLIMIMUS.get(), 1, 7.5, 1.6);
+        addCurveCheck(helper, sequence, EntityInit.DILOPHOSAURUS.get(), 1, 4.5, 2.8);
+        addCurveCheck(helper, sequence, EntityInit.TRICERATOPS.get(), 1, 4.5, 1.6);
+        addCurveCheck(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 1, 3, 3.9);
+        addCurveCheck(helper, sequence, EntityInit.BRACHIOSAURUS.get(), 1, 2.5, 4.8);
+        // The pace at which a follower catches up with its herd.
+        addCurveCheck(helper, sequence, EntityInit.BRACHIOSAURUS.get(), 1.2, 2.5, 4.8);
         ChunkLoadWatch.guard(helper);
         sequence.thenSucceed();
+    }
+
+    private static void addCurveCheck(
+            GameTestHelper helper,
+            GameTestSequence sequence,
+            EntityType<? extends Dinosaur> type,
+            double modifier,
+            double mostDegrees,
+            double leastWidth) {
+        // A heavy animal needs up to 30 ticks to stand after a walk.
+        int restTicks = 40;
+        double row = LandPathGameTests.MIDDLE_ROW + 0.5;
+        Vec3 start = new Vec3(14, FLOOR_Y, row);
+        Turner[] turner = new Turner[1];
+        sequence.thenExecute(
+                        () -> {
+                            turner[0] = new Turner(helper, type, 1);
+                            turner[0].place(start, WEST);
+                        })
+                .thenExecuteAfter(STAND_TICKS, () -> turner[0].goTo(2, row, modifier))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(turner[0].relative().x < 10, type + " does not walk"))
+                .thenExecute(() -> {
+                    turner[0].beginTurn();
+                    turner[0].goTo(20, row, modifier);
+                })
+                .thenWaitUntil(() -> turner[0].assertCameTo(16))
+                .thenExecute(() -> {
+                    turner[0].assertWalkedCurve(mostDegrees, leastWidth);
+                    turner[0].stand();
+                });
+        for (Vec3 near : List.of(new Vec3(0.8, 0, 0), new Vec3(0.6, 0, -1), new Vec3(0, 0, -2.5))) {
+            sequence.thenExecuteAfter(
+                            restTicks,
+                            () -> {
+                                turner[0].moveTo(new Vec3(12, FLOOR_Y, row));
+                                turner[0].beginTurn();
+                                turner[0].goBeside(near);
+                            })
+                    .thenWaitUntil(() -> turner[0].assertAtPointWithNoCircle(near))
+                    .thenExecute(() -> turner[0].stand());
+        }
+        sequence.thenExecute(() -> turner[0].animal.discard());
     }
 
     // The scene.
@@ -729,6 +764,15 @@ public final class TurnGameTests {
         private int reverseStarts;
         private boolean wasReversing;
 
+        /** Since {@link #beginTurn}: the way of its yaw, its fastest turn and its slowest step. */
+        private Vec3 turnStart = Vec3.ZERO;
+
+        private double turnedDegrees;
+        private double fastestDrawnTurn;
+        private double slowestInTurn;
+        private double turnWidth;
+        private Vec3 nearPoint = Vec3.ZERO;
+
         private float circleYaw;
         private double circleWay;
         private double circleTurn;
@@ -763,6 +807,25 @@ public final class TurnGameTests {
             this.animal.snapTo(place);
             this.lastPlace = place;
             this.steppedDegrees = 0;
+        }
+
+        /** Begins to measure a turn that starts now. */
+        void beginTurn() {
+            this.turnStart = this.animal.position();
+            this.turnedDegrees = 0;
+            this.fastestDrawnTurn = 0;
+            this.slowestInTurn = Double.POSITIVE_INFINITY;
+            this.turnWidth = 0;
+        }
+
+        /** Walks to a point beside it: x to its left and z ahead, in blocks. */
+        void goBeside(Vec3 way) {
+            Vec3 ahead = Vec3.directionFromRotation(0, this.animal.getYRot());
+            Vec3 left = new Vec3(ahead.z, 0, -ahead.x);
+            this.nearPoint = this.animal.position().add(left.scale(way.x)).add(ahead.scale(way.z));
+            Vec3 goal = this.nearPoint;
+            this.errand =
+                    () -> this.animal.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, 1);
         }
 
         /** Fails the test in the first tick in which the animal turns with still legs. */
@@ -902,12 +965,22 @@ public final class TurnGameTests {
             if (this.isLegWatched) {
                 this.assertNoStillLegs();
             }
+            this.measureTurn(place, yaw, yawTurn);
             this.followTurn(place, yaw);
             this.measureCircle(yaw, yawTurn);
             this.lastPlace = place;
             this.lastYaw = yaw;
             this.lastBodyYaw = this.animal.yBodyRot;
             this.errand.run();
+        }
+
+        private void measureTurn(Vec3 place, float yaw, double yawTurn) {
+            this.turnedDegrees += yawTurn;
+            this.fastestDrawnTurn = Math.max(this.fastestDrawnTurn, this.turn);
+            this.turnWidth = Math.max(this.turnWidth, Math.abs(place.z - this.turnStart.z));
+            if (Mth.degreesDifferenceAbs(yaw, EAST) > TURNED_DEGREES) {
+                this.slowestInTurn = Math.min(this.slowestInTurn, this.speed);
+            }
         }
 
         private void followTurn(Vec3 place, float yaw) {
@@ -962,6 +1035,35 @@ public final class TurnGameTests {
                     Mth.degreesDifferenceAbs(now, yaw) < 20
                             && Mth.degreesDifferenceAbs(body, yaw) < 20,
                     this.name() + " has yaw " + now + " and body yaw " + body + " " + where);
+        }
+
+        /**
+         * Whether it walked its turn on a curve.
+         *
+         * @param mostDegrees the most that its yaw or its drawn body may turn in one tick
+         * @param leastWidth how far its curve goes to the side at least, in blocks
+         */
+        void assertWalkedCurve(double mostDegrees, double leastWidth) {
+            this.assertBodyTurned();
+            this.helper.assertTrue(
+                    this.fastestDrawnTurn <= mostDegrees,
+                    this.name() + " turned " + this.fastestDrawnTurn + " degrees in a tick");
+            this.helper.assertTrue(
+                    this.slowestInTurn >= WALK_FLOOR,
+                    this.name() + " slowed down to " + this.slowestInTurn + " in its turn");
+            this.helper.assertTrue(
+                    this.turnWidth >= leastWidth,
+                    this.name() + " walked a curve only " + this.turnWidth + " wide");
+        }
+
+        /** Whether it is at its near point, and turned less than once and a half on the way. */
+        void assertAtPointWithNoCircle(Vec3 way) {
+            this.helper.assertTrue(
+                    this.turnedDegrees <= 540,
+                    this.name() + " walks round and round a point at " + way);
+            double blocks = this.nearPoint.subtract(this.animal.position()).horizontalDistance();
+            this.helper.assertTrue(
+                    blocks < 0.5, this.name() + " is " + blocks + " from its point at " + way);
         }
 
         /** Whether the legs stepped for a real part of the turn, so that the test saw one. */

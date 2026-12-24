@@ -533,6 +533,7 @@ final class RoomScenes {
                         movement.hatchlingTurnRateDegPerTick(),
                         movement.twoBlockJump(),
                         movement.turnRadiusBlocks(),
+                        movement.walkTurnRadiusBlocks(),
                         Optional.of(adultStepBlocks),
                         movement.pathNodeCap(),
                         movement.leaves(),

@@ -936,6 +936,7 @@ public final class LeafGameTests {
                         movement.hatchlingTurnRateDegPerTick(),
                         movement.twoBlockJump(),
                         movement.turnRadiusBlocks(),
+                        movement.walkTurnRadiusBlocks(),
                         movement.adultStepHeightBlocks(),
                         movement.pathNodeCap(),
                         leaves,

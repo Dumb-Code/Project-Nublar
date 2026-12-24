@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>It looks along the path as far as the animal needs to brake from its run. At each place the
  * limit is the highest speed whose turning circle ({@link TurnCircle}) fits the bend. In tight
- * ground an animal turns on the spot ({@link TurnGate}), so there the limit at a bend is the
+ * ground an animal turns slowly on the spot ({@link TurnGate}), so there the limit at a bend is the
  * slowest walk. At the goal it is the slowest walk too, so the roll-out ({@link SpeedStep}) is
  * short. The limit now is the speed from which the animal still brakes to that limit before the
  * place. It never stops an animal and never speeds it up. All speeds are ground speeds, in blocks
@@ -42,7 +42,9 @@ public final class BendBrake {
      */
     private static final int BEND_PLACES = 2;
 
-    /** Halvings of the speed range between walk and run: exact to a millionth of the range. */
+    /**
+     * Halvings of the speed range up to the walk, or up to the run: to a millionth of the range.
+     */
     private static final int SEARCH_STEPS = 20;
 
     private static final double SLOWEST = GroundSpeed.MIN_WALK_BLOCKS_PER_TICK;
@@ -66,6 +68,7 @@ public final class BendBrake {
      * @param angleDegrees the angle between the heading and the way to the point that the animal
      *     walks to now, -180 to 180
      * @param distance the horizontal distance to that point, in blocks
+     * @param reach how near the animal has to come to that point, in blocks
      * @param wantedModifier the wanted speed modifier
      * @return the limit, at least that of the slowest walk; infinite when the animal needs none for
      *     its wanted speed. So a slow walk keeps the floor that the move control gives it
@@ -76,23 +79,18 @@ public final class BendBrake {
             @Nullable Vec3 wayFrom,
             double angleDegrees,
             double distance,
+            double reach,
             double wantedModifier) {
         double attribute = animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
         double wanted = GroundSpeed.groundSpeed(wantedModifier, attribute);
         if (wanted <= SLOWEST) {
             return NO_LIMIT;
         }
-        double walk = animal.walkBlocksPerTick();
-        double run = animal.runBlocksPerTick();
-        double radiusAtRun = animal.turnRadiusBlocks();
-        double topRate = animal.maxTurnDegrees();
-        DoubleUnaryOperator radiusAtSpeed =
-                speed ->
-                        TurnCircle.radiusBlocks(
-                                speed,
-                                TurnCircle.allowedTurnDegrees(
-                                        speed, walk, run, radiusAtRun, topRate));
-        double limit = speedToPlace(angleDegrees, distance, radiusAtSpeed, walk, run);
+        TurnCircle circle = animal.turnCircle();
+        double walk = circle.walkSpeed();
+        double run = circle.runSpeed();
+        DoubleUnaryOperator radiusAtSpeed = circle::radiusBlocks;
+        double limit = speedToPlace(angleDegrees, distance, reach, radiusAtSpeed, walk, run);
         if (animal.waterMode() != Mode.SWIM) {
             double braking = brakingBlocks(run, BodyMass.brakingTicks(animal));
             Vec3 glide = glideOnNodes(animal, path);
@@ -118,6 +116,27 @@ public final class BendBrake {
     public static double slowestModifier(Dinosaur animal) {
         return GroundSpeed.modifierFor(
                 SLOWEST, animal.getAttributeValue(Attributes.MOVEMENT_SPEED));
+    }
+
+    /**
+     * Returns the highest ground speed at which an animal that turns to a point does not walk in a
+     * circle round it, in blocks per tick. With a reach of 0 the angle to the point then falls in
+     * each tick by half of the turn or more, wherever the point is.
+     *
+     * @param circle how far the animal turns at each speed
+     * @param angleDegrees the angle between its heading and the way to the point, -180 to 180
+     * @param distance the horizontal distance to the point, in blocks, above 0
+     * @param reach how near the animal has to come to the point, in blocks
+     * @return the limit, 0 or more; below the slowest walk the animal has to turn where it stands.
+     *     Infinite when it needs none
+     */
+    static double speedForTurn(
+            TurnCircle circle, double angleDegrees, double distance, double reach) {
+        return speedOnCircle(
+                radiusToPlace(angleDegrees, distance, reach),
+                circle::radiusBlocks,
+                circle.walkSpeed(),
+                circle.runSpeed());
     }
 
     /**
@@ -193,7 +212,7 @@ public final class BendBrake {
      * @param brakingDistance the way in which the animal comes from its run to rest: its run × its
      *     braking ticks ÷ 2, in blocks, above 0. It looks no farther than this
      * @param radiusAtSpeed the radius of the turning circle at a speed; it does not fall with the
-     *     speed, and up to the walk it rises in line with it
+     *     speed, and it is 0 for an animal that stands
      * @param walkSpeed the walk of the animal, above 0
      * @param runSpeed the run of the animal, above 0
      * @return the limit, at least the slowest walk; infinite when nothing in reach asks for one
@@ -317,12 +336,9 @@ public final class BendBrake {
     /**
      * Returns the highest speed at which the body turns tightly enough to reach a place.
      *
-     * <p>One circle touches the heading at the body and leads through the place; its radius is half
-     * the distance, divided by the sine of the angle between them. For a place beside or behind the
-     * body it is half the distance.
-     *
      * @param angleDegrees the angle between the heading and the way to the place, -180 to 180
      * @param distance the horizontal distance to the place, in blocks
+     * @param reach how near the body has to come to the place, in blocks
      * @param radiusAtSpeed the radius of the turning circle at a speed, as in {@code speedLimit}
      * @param walkSpeed the walk of the animal, above 0
      * @param runSpeed the run of the animal, above 0
@@ -332,29 +348,44 @@ public final class BendBrake {
     static double speedToPlace(
             double angleDegrees,
             double distance,
+            double reach,
             DoubleUnaryOperator radiusAtSpeed,
             double walkSpeed,
             double runSpeed) {
         if (distance == 0) {
             return NO_LIMIT;
         }
-        double angle = Math.toRadians(Math.min(Math.abs(angleDegrees), 90));
-        double radius = distance / (2 * Math.sin(angle));
+        double radius = radiusToPlace(angleDegrees, distance, reach);
         return Math.max(speedOnCircle(radius, radiusAtSpeed, walkSpeed, runSpeed), SLOWEST);
     }
 
-    /** The highest speed whose turning circle is not larger than a radius. */
+    /**
+     * Returns the radius of the widest circle that touches the heading at the body and comes within
+     * the reach of a place; infinite when the straight way does so. With a reach of 0 it leads
+     * through the place, and is half the distance divided by the sine of the angle. A place behind
+     * the body counts as one beside it.
+     */
+    private static double radiusToPlace(double angleDegrees, double distance, double reach) {
+        double angle = Math.toRadians(Math.min(Math.abs(angleDegrees), 90));
+        double aside = distance * Math.sin(angle);
+        return aside <= reach
+                ? Double.POSITIVE_INFINITY
+                : (distance * distance - reach * reach) / (2 * (aside - reach));
+    }
+
+    /**
+     * The highest speed whose turning circle is not larger than a radius. A species with no circle
+     * at the run can turn tighter there than at its walk, so both have to fit.
+     */
     private static double speedOnCircle(
             double radius, DoubleUnaryOperator radiusAtSpeed, double walkSpeed, double runSpeed) {
-        if (radius >= radiusAtSpeed.applyAsDouble(runSpeed)) {
+        double atWalk = radiusAtSpeed.applyAsDouble(walkSpeed);
+        if (radius >= atWalk && radius >= radiusAtSpeed.applyAsDouble(runSpeed)) {
             return NO_LIMIT;
         }
-        double radiusAtWalk = radiusAtSpeed.applyAsDouble(walkSpeed);
-        if (radius <= radiusAtWalk) {
-            return walkSpeed * radius / radiusAtWalk;
-        }
-        double low = walkSpeed;
-        double high = runSpeed;
+        boolean isSlow = radius <= atWalk;
+        double low = isSlow ? 0 : walkSpeed;
+        double high = isSlow ? walkSpeed : runSpeed;
         for (int i = 0; i < SEARCH_STEPS; i++) {
             double middle = (low + high) / 2;
             if (radiusAtSpeed.applyAsDouble(middle) <= radius) {

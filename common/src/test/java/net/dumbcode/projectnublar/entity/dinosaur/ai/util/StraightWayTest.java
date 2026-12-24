@@ -72,6 +72,35 @@ class StraightWayTest {
         return StraightWay.isFree(BODY, way, spare, 16, box -> !box.intersects(block));
     }
 
+    /**
+     * The places of a Triceratops in two ticks, on its slant way past the end of a wall. The box of
+     * its first step meets the corner of the wall in the second one, but its body passes with a
+     * quarter of a block to spare. It dropped the way there and planned a new path.
+     */
+    @Test
+    void aWayInUseStaysFreeWhereOnlyTheBoxOfAWholeStepMeetsACorner() {
+        AABB wall = new AABB(12, 0, 12, 13, 4, 22);
+        Vec3 goal = new Vec3(18, 0, 15);
+        Vec3 before = new Vec3(13.369, 0, 10.776);
+        Vec3 now = new Vec3(13.514, 0, 10.827);
+        AABB body = new AABB(-0.725, 0, -0.725, 0.725, 3, 0.725);
+        Vec3 way = goal.subtract(now);
+        assertTrue(
+                StraightWay.isFree(
+                        body.move(before),
+                        goal.subtract(before),
+                        0.15,
+                        16,
+                        box -> !box.intersects(wall)),
+                "the choice of the way");
+        assertFalse(StraightWay.isFree(body.move(now), way, 0, 16, box -> !box.intersects(wall)));
+        assertTrue(StraightWay.isFreeInUse(body.move(now), way, 16, box -> !box.intersects(wall)));
+        AABB nearer = wall.expandTowards(0.4, 0, 0);
+        assertFalse(
+                StraightWay.isFreeInUse(body.move(now), way, 16, box -> !box.intersects(nearer)),
+                "the body itself meets this one");
+    }
+
     /** Else an animal that turns on the spot beside a post drops its way in each look. */
     @Test
     void theNearPartOfAFreeWayIsFree() {

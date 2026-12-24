@@ -617,8 +617,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         controllers.add(new RestartableAnimationController<>("dino_controller", DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)
                 .setSoundKeyframeHandler(event -> {}));
         controllers.add(new AnimationController<>("dino_secondary_Controller", 0, this::animationPredicateAmbient));
-        // Last: it adds the turn pose to what the others play.
+        // Last: they add the turn pose and the stance to what the others play.
         controllers.add(this.animator.newTurnPoseController());
+        controllers.add(this.animator.newStanceController());
     }
     private PlayState animationPredicateAmbient(AnimationTest<Dinosaur> test) {
 
@@ -2504,9 +2505,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Eased turning (playtest 4 fix P12b, motion cause 3): on the server every yaw change ramps in and out
-     * ({@link TurnEasing#yawStep}), at most {@link #maxTurnDegrees} per tick, instead of a constant 10
-     * degrees per tick that started and stopped hard. Above its walk the animal turns less per tick, so that it
-     * swings wide at a run ({@link TurnCircle}). Several calls in one tick all start from the yaw and the
+     * ({@link TurnEasing#yawStep}), instead of a constant 10 degrees per tick that started and stopped hard. How far
+     * the animal turns per tick follows from its length and its speed ({@link TurnCircle}): it walks its turns, and on
+     * the spot it turns slowly. Several calls in one tick all start from the yaw and the
      * rate the tick began with, so they do not add up. The client takes the yaw as given: it only lerps toward
      * the server's eased yaw, and a clamp there cut merged lerp steps (motion report, section 7). Before the
      * first tick (spawn, load from disk) the yaw is set as given.
@@ -2547,12 +2548,44 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * no turning circle: it turns at its top rate.
      */
     private double allowedTurnDegrees() {
-        double topRate = this.maxTurnDegrees();
         if (this.waterMode() == WaterMotion.Mode.SWIM) {
-            return topRate;
+            return this.maxTurnDegrees();
         }
-        return TurnCircle.allowedTurnDegrees(this.getKnownSpeed().horizontalDistance(), this.walkBlocksPerTick(),
-                this.runBlocksPerTick(), this.turnRadiusBlocks(), topRate);
+        return this.turnCircle().turnDegrees(this.getKnownSpeed().horizontalDistance());
+    }
+
+    /** Whether this animal has a part of its turn to its next point left, on a curve or on the spot. The server's only. */
+    public boolean isInTurn() {
+        return this.moveControl instanceof HerdMoveControl control && control.isInTurn();
+    }
+
+    /**
+     * Whether this animal would go on over an edge or into a hazard, such as water, before it comes to rest. The
+     * server's only.
+     */
+    public boolean rollsOffLand() {
+        return this.navigation instanceof FenceAwareNavigation own && own.rollsOffLand();
+    }
+
+    /**
+     * Returns how far this animal turns in one tick at each speed: with its species, its size, its genes and its
+     * effects, and the speed that its walk asks for now ({@link TurnCircle#withEffort}). A swimmer has no legs on the
+     * ground, so only the circle of its run limits it. The server's only.
+     */
+    public TurnCircle turnCircle() {
+        double topRate = this.maxTurnDegrees();
+        double ratio = BodyMass.sizeRatio(this);
+        BodySpine spine = this.bodySpine();
+        double bodyBlocks = (spine.noseReach() + spine.tailReach()) * (Double.isNaN(ratio) ? 1 : ratio);
+        boolean swims = this.waterMode() == WaterMotion.Mode.SWIM;
+        double slowRate = swims ? topRate : TurnCircle.slowTurnDegrees(topRate, bodyBlocks);
+        double walk = this.walkBlocksPerTick();
+        double run = this.runBlocksPerTick();
+        double walkRadius = swims
+                ? 0 : this.getSpeciesData().movement().walkTurnRadiusBlocks() * (Double.isNaN(ratio) ? 1 : ratio);
+        TurnCircle calm = new TurnCircle(walk, run, this.turnRadiusBlocks(), walkRadius, topRate, slowRate, 0);
+        return this.moveControl instanceof HerdMoveControl control
+                ? calm.withEffort(control.wantedPace(), this.getTarget() != null) : calm;
     }
 
     /**

@@ -142,6 +142,12 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     private double bendModifier = NO_BEND;
     /** Of the wanted position: the animal would go on over an edge or into a hazard while it turns to it. */
     private boolean isDangerAhead;
+    /** A wall stands on the curve of the turn ({@link #closeCurve}). */
+    private boolean isCurveClosed;
+    /** The place for which the animal turns to the wanted position ({@link #aimFor}). */
+    private double goalX;
+    private double goalZ;
+    private double goalReach;
     /** For how many ticks in a row the animal has been swimming. */
     private int swimTicks;
     /** The last speed modifier above 0 that a walk asked for, before a turn or a bend lowered it. */
@@ -601,6 +607,19 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         return verdict == TurnGate.Verdict.STEP_TURN || verdict == TurnGate.Verdict.REVERSE;
     }
 
+    /** Whether the animal has a part of its turn to its point left, on a curve or on the spot. */
+    public boolean isInTurn() {
+        return turnVerdict() != TurnGate.Verdict.WALK;
+    }
+
+    /**
+     * Whether the animal is in a turn that still has its time, on a curve or on the spot ({@link TurnGate#isTurning}).
+     * A clock for an animal that gets no further must not count this time.
+     */
+    public boolean isTurning() {
+        return this.turnGate.isTurning();
+    }
+
     /**
      * Returns what the animal does to get free of the blocks that hold it, {@code NONE} while they do not. Public
      * for GameTests.
@@ -615,7 +634,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     }
 
     /** Returns the ground speed that {@link #wantedModifier} gives this animal, in blocks per tick. */
-    double wantedPace() {
+    public double wantedPace() {
         return GroundSpeed.groundSpeed(
                 this.wantedModifier, this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
     }
@@ -757,7 +776,12 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         }
         double dx = this.wantedX - this.mob.getX();
         double dz = this.wantedZ - this.mob.getZ();
-        TurnGate.Verdict verdict = this.turnGate.pass(level, dx, dz, this.isDangerAhead);
+        Vec3 goal = new Vec3(this.goalX - this.mob.getX(), 0, this.goalZ - this.mob.getZ());
+        double speed = GroundSpeed.groundSpeed(
+                this.speedModifier, this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        boolean isDanger = this.isDangerAhead || leavesLandInTurn(dx, dz);
+        TurnGate.Verdict verdict = this.turnGate.pass(
+                level, dx, dz, goal, this.goalReach, speed, isDanger, this.isCurveClosed);
         if (verdict == TurnGate.Verdict.REVERSE) {
             return verdict;
         }
@@ -774,6 +798,18 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
                 this.speedModifier * factor, this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
         this.speedModifier = Math.min(this.speedModifier, Math.min(slower, this.bendModifier));
         return verdict;
+    }
+
+    /**
+     * Whether an animal that walks with no path, such as a follower, would go on over an edge or into a hazard in its
+     * turn: at a shore it turns where it stands. On a path the navigation has told it ({@link #walkOnPath}).
+     */
+    private boolean leavesLandInTurn(double dx, double dz) {
+        if (this.mob.getNavigation().isInProgress() || TurnGate.isAtPoint(dx, dz)) {
+            return false;
+        }
+        float wantedYaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90F;
+        return TurnGate.degreesLeft(this.mob.getYRot(), wantedYaw) > TURN_DEGREES && this.dinosaur.rollsOffLand();
     }
 
     /**
@@ -815,6 +851,22 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.wantedModifier = modifier > 0D ? modifier : this.wantedModifier;
         this.bendModifier = NO_BEND;
         this.isDangerAhead = false;
+        this.isCurveClosed = false;
+        aimFor(x, z, 0);
+    }
+
+    /**
+     * Sets the place for which the animal turns to its wanted position, and how near it has to come. The wanted
+     * position of a steered animal only gives a direction, and a place of a path counts from some way off. The animal
+     * walks so slowly through its turn that it does not circle round this place. Call it after
+     * {@link #setWantedPosition}, which sets the wanted position itself with a reach of 0.
+     *
+     * @param reach how near the animal has to come to the place, in blocks
+     */
+    public void aimFor(double x, double z, double reach) {
+        this.goalX = x;
+        this.goalZ = z;
+        this.goalReach = reach;
     }
 
     /**
@@ -832,6 +884,15 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         setWantedPosition(x, y, z, speedModifier);
         this.bendModifier = bendModifier;
         this.isDangerAhead = isDangerAhead;
+    }
+
+    /**
+     * Tells that the curve of the turn to the wanted position would lead into a wall: the animal turns where it
+     * stands. That is no danger: beside a long wall a walk backward gives it no room. Call it after
+     * {@link #walkOnPath}, which opens the curve again.
+     */
+    public void closeCurve() {
+        this.isCurveClosed = true;
     }
 
     /** Drops the walk of a lone lab hatchling that would leave its home, and gives it no move in this tick. */

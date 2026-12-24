@@ -829,7 +829,7 @@ public final class HerdLeading {
         } else {
             group.endJourney(leader.getX(), leader.getY(), leader.getZ());
         }
-        group.journey().noteLate(late);
+        group.journey().noteLate(late, leader.level().getGameTime());
     }
 
     private static List<UUID> lateMembers(ServerLevel level, Dinosaur leader, DinoGroup group) {

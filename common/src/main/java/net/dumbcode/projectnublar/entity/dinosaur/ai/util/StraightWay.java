@@ -67,6 +67,14 @@ final class StraightWay {
     private static final double LEAST_STEP = 0.5;
 
     /**
+     * A way in use that is not free in these steps is tested once more in steps so many times
+     * shorter. The box of a whole step on a slant way also covers its corners beside the body. The
+     * boxes move on with the walk, and then such a corner can lie on a wall that the body passes
+     * with room to spare.
+     */
+    private static final int SHORT_STEPS = 4;
+
+    /**
      * What is at most this much higher than the feet does not stop a body on its way: grass beside
      * a dirt path, a carpet, one layer of snow. In blocks.
      */
@@ -170,7 +178,7 @@ final class StraightWay {
         if (!this.isNearFree(way)) {
             this.drop(path);
             this.planAgain(now);
-        } else if (!this.isOnLevel(way) || (isWholeDue && !this.isWayFree(way, 0))) {
+        } else if (!this.isOnLevel(way) || (isWholeDue && !this.isStillFree(way))) {
             this.drop(path);
             this.navigation.recomputePath();
         }
@@ -294,7 +302,7 @@ final class StraightWay {
      */
     private boolean isNearFree(Vec3 way) {
         AABB body = this.animal.getBoundingBox();
-        return isFree(body, way, 0, this.nearBlocks(), box -> this.isBoxFree(box, true));
+        return isFreeInUse(body, way, this.nearBlocks(), box -> this.isBoxFree(box, true));
     }
 
     /** The way that the body needs to come to rest when it brakes in the next tick, in blocks. */
@@ -401,6 +409,22 @@ final class StraightWay {
                 && this.holdsNoSolidEntity(body, way);
     }
 
+    /** Whether the whole of a way in use is free for the body itself. */
+    private boolean isStillFree(Vec3 way) {
+        AABB body = this.animal.getBoundingBox();
+        return isFreeInUse(body, way, MOST_BLOCKS, box -> this.isBoxFree(box, false))
+                && this.holdsNoSolidEntity(body, way);
+    }
+
+    /**
+     * Returns whether a body can go on along a way that it took, with no room to spare ({@link
+     * #SHORT_STEPS}). The parameters are those of {@link #isFree}.
+     */
+    static boolean isFreeInUse(AABB body, Vec3 way, double nearBlocks, Predicate<AABB> isBoxFree) {
+        return isFree(body, way, 0, nearBlocks, 1, isBoxFree)
+                || isFree(body, way, 0, nearBlocks, SHORT_STEPS, isBoxFree);
+    }
+
     /**
      * Returns whether a body can go along a way. Its box goes along in steps of half its width;
      * each step asks for the box round all of that step, so it misses no post between two.
@@ -416,9 +440,23 @@ final class StraightWay {
      */
     static boolean isFree(
             AABB body, Vec3 way, double spare, double nearBlocks, Predicate<AABB> isBoxFree) {
+        return isFree(body, way, spare, nearBlocks, 1, isBoxFree);
+    }
+
+    /**
+     * Returns whether a body can go along a way, with each step cut into parts. The boxes of the
+     * parts lie in the box of the whole step.
+     */
+    private static boolean isFree(
+            AABB body,
+            Vec3 way,
+            double spare,
+            double nearBlocks,
+            int parts,
+            Predicate<AABB> isBoxFree) {
         double stepBlocks = Math.max(body.getXsize() / 2, LEAST_STEP);
         double blocks = way.horizontalDistance();
-        int steps = Math.max(1, Mth.ceil(blocks / stepBlocks));
+        int steps = parts * Math.max(1, Mth.ceil(blocks / stepBlocks));
         Vec3 step = new Vec3(way.x / steps, 0, way.z / steps);
         for (int i = 0; i < steps && i * blocks / steps < nearBlocks; i++) {
             AABB box = body.move(step.scale(i)).expandTowards(step);
