@@ -825,14 +825,62 @@ class EditPreviewTest {
         assertSame(now, rig.made());
     }
 
+    /** The player zoomed and turned one dinosaur: the view of the next one starts anew. */
+    @Test
+    void anotherDinosaurStartsWithNoZoomAndTheStartTurn() {
+        EditPreview preview = zoomedPreview();
+        preview.follow(modelOf(0xB34D4D, EntityTypes.COW), DriveData.EMPTY, 0);
+        assertViewIsNew(preview);
+
+        EditPreview swapped = zoomedPreview();
+        swapped.letGoOfDrive();
+        swapped.follow(modelOf(0xB34D4D, EntityTypes.COW), DriveData.EMPTY, 0);
+        assertViewIsNew(swapped);
+    }
+
+    /** The empty box has its ring and no zoom chip, also when the drive before was zoomed. */
+    @Test
+    void aDriveWithNoDinosaurLeavesNoZoom() {
+        EditPreview preview = zoomedPreview();
+        preview.letGoOfDrive();
+        preview.follow(modelOf(0xB34D4D, null), DriveData.EMPTY, 0);
+        assertViewIsNew(preview);
+
+        // The dinosaur of the first drive comes back: it is a new one to the view too.
+        preview.view().drag(70);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        assertViewIsNew(preview);
+    }
+
+    /** A preview of the rig's dinosaur that the player zoomed and turned. */
+    private static EditPreview zoomedPreview() {
+        EditPreview preview = editPreview(new PreviewRig());
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        zoomAt(preview.view(), 4, 150, 50, EditLayout.previewBox(false));
+        preview.view().drag(70);
+        assertEquals(2, preview.view().zoom(), "the player's zoom");
+        return preview;
+    }
+
+    private static void assertViewIsNew(EditPreview preview) {
+        assertEquals(PreviewView.MIN_ZOOM, preview.view().zoom(), "zoom");
+        assertEquals(CardModel.START_DEGREES, preview.view().degrees(), TOLERANCE, "turn");
+    }
+
     private static @Nullable Identifier askPatched(BakerRig bakes, Dinosaur animal, int colour) {
         return bakes.ask(animal.drawnSkin(), BakerRig.piebald("herd", colour), Room.PREVIEW);
     }
 
     /** The page's model of a genome whose base layer has a colour. */
     private static EditModel modelOf(int baseColour) {
+        return modelOf(baseColour, PreviewRig.DINOSAUR);
+    }
+
+    private static EditModel modelOf(int baseColour, @Nullable EntityType<?> base) {
         DinoData genome = basePainted(baseColour);
-        genome.setBaseDino(PreviewRig.DINOSAUR);
+        if (base != null) {
+            genome.setBaseDino(base);
+        }
         return EditModel.of(genome, sources("base"));
     }
 

@@ -150,7 +150,7 @@ final class EditPreview {
 
     private final PreviewSubject<Dinosaur> subject;
 
-    /** The base dinosaur that the zoom and the turn are for; null for none. */
+    /** The base dinosaur that the zoom, the turn and the name are for; null for none. */
     private @Nullable EntityType<?> viewedBase;
 
     private boolean censored;
@@ -354,7 +354,7 @@ final class EditPreview {
      * Shows the animal of a model from this frame on: the base dinosaur with the candidate genome,
      * censored below the DNA that the drive allows. A new model, drive or censor value shows again;
      * a new gene table (a {@code /reload}) rebuilds the animal's size, which no tick of this animal
-     * would do. A new base starts a new view. Allocates nothing while nothing changes.
+     * would do. A new base, or none, starts a new view. Allocates nothing while nothing changes.
      *
      * @param model the page's model of the candidate
      * @param drive the drive in the slot
@@ -376,12 +376,12 @@ final class EditPreview {
         double dna = base == null ? 0 : drive.speciesHundredths(base) / HUNDREDTHS_PER_PERCENT;
         this.censored = isCensored(dna, censorBelow);
         this.dnaPercent = (int) Math.floor(dna);
-        if (this.subject.makesNewAnimal(base)) {
+        this.subject.makesNewAnimal(base);
+        // Not only with a new animal: another drive took the animal away before this.
+        if (base != this.viewedBase) {
+            this.viewedBase = base;
             this.species = base == null ? Component.empty() : base.getDescription();
-            if (base != this.viewedBase) {
-                this.view.reset();
-                this.viewedBase = base;
-            }
+            this.view.reset();
         }
         this.subject.showGenome(genome, model.sources());
         refitTexts();
