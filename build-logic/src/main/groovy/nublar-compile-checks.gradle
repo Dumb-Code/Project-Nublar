@@ -8,9 +8,8 @@
 // cannot make only some categories errors, and today's code has raw type, unchecked and
 // deprecation warnings.
 //
-// Error Prone: its default ERROR checks stay errors. The checks listed in promotedToError had no
-// finding on the 2026-12-02 code and catch real faults, so they are errors too. All other warning
-// checks are off: today's code gives several hundred findings per compile, most of them style.
+// Error Prone keeps its default ERROR checks and treats the checks in promotedToError as errors.
+// Other warnings are off because they give hundreds of findings per compile, mostly about style.
 // The three default errors that today's code breaks are warnings until the code is fixed.
 plugins {
     id 'net.ltgt.errorprone'
@@ -37,6 +36,7 @@ def promotedToError = [
         'NarrowingCompoundAssignment', // int += long silently narrows
         'NonOverridingEquals',         // equals(Foo) that does not override equals(Object)
         'StreamResourceLeak',          // Files.lines/list/walk outside try-with-resources
+        'StringCaseLocaleUsage',       // String case conversion with the default locale
         'SystemOut',                   // System.out, System.err, printStackTrace()
         'ThreadPriorityCheck',         // Thread.yield or thread priorities
         'UnnecessaryDefaultInEnumSwitch', // default on a switch that covers every constant
