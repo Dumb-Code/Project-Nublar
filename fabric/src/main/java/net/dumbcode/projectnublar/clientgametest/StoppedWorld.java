@@ -207,7 +207,7 @@ final class StoppedWorld implements AutoCloseable {
     }
 
     /** Runs one tick and waits until the game has drawn a frame of it. */
-    private void step() {
+    void step() {
         var server = this.world.getServer();
         long target = server.computeOnServer(s -> s.overworld().getGameTime()) + 1;
         server.runCommand("tick step 1");

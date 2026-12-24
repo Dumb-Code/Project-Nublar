@@ -60,7 +60,7 @@ final class OtherModsAnimals {
         return List.copyOf(herd);
     }
 
-    private static Mob add(ServerLevel level, EntityType<?> type, Vec3 feet) {
+    static Mob add(ServerLevel level, EntityType<?> type, Vec3 feet) {
         Entity entity = type.create(level, EntitySpawnReason.EVENT);
         require(entity instanceof Mob, "No mob of " + type);
         Mob mob = (Mob) entity;
