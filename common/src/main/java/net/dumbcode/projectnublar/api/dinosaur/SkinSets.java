@@ -35,6 +35,17 @@ public final class SkinSets {
     }
 
     /**
+     * Returns the skin sets of a species on a client: the same list that the server has. It makes a
+     * new list, so a caller in each frame or tick keeps the answer.
+     *
+     * @param skins the skin data of the species, as the server sent it
+     * @return the sets, at least one; unmodifiable
+     */
+    public static List<SkinSet> of(SkinData skins) {
+        return skins.sets().stream().map(SkinData.Entry::set).toList();
+    }
+
+    /**
      * Returns the skin set of an animal. An id that is not in the list, such as one of a data pack
      * that is gone, gives the base set.
      *

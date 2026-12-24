@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
+import net.dumbcode.projectnublar.api.dinosaur.SkinData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -301,9 +302,9 @@ public final class SpeciesRegistry {
      * {@link NublarFeatures#breeding()} at this call, and the projection of each record of the
      * current load, with its base height, its growth, turn and mass values, its fossil period, the
      * median of each colour layer that names one (the recolour of a clone's layers reads it, F1.5
-     * Task 8c) and the painted colour of each colour layer ({@link SpeciesProjection#paintedOf}).
-     * Server side: the loaders call it when a player joins and after {@code /reload}, and send
-     * every payload, in this order.
+     * Task 8c), the painted colour of each colour layer ({@link SpeciesProjection#paintedOf}), and
+     * the skin sets with the eyeshine ({@link SkinData}). Server side: the loaders call it when a
+     * player joins and after {@code /reload}, and send every payload, in this order.
      *
      * <p>The records and the generation are those of one load, also when a reload runs at the same
      * time. Each payload is one chunk of whole projections and takes at most
@@ -315,7 +316,8 @@ public final class SpeciesRegistry {
      * @return new payloads, at least one; the list cannot be changed
      * @throws IllegalStateException if the switch needs the common file before the loader loads it
      * @throws io.netty.handler.codec.EncoderException if a record has a text over its bound in
-     *     {@link SpeciesProjection}; the load refuses such a species file
+     *     {@link SpeciesProjection}; the load refuses such a species file, or drops the skin set
+     *     that has the text
      */
     public static List<SpeciesSyncPayload> syncPayloads() {
         return current.payloads(NublarFeatures.breeding());
@@ -364,7 +366,7 @@ public final class SpeciesRegistry {
                 data.breeding().labHatchSuccess(), data.growth().growthDays(),
                 (float) data.movement().turnRateDegPerTick(),
                 (float) data.movement().hatchlingTurnRateDegPerTick(),
-                (float) data.bodyProfile().adultMassKg());
+                (float) data.bodyProfile().adultMassKg(), SkinData.of(data));
     }
 
     /** Projects every palette in file order, even when its median does not fit. */

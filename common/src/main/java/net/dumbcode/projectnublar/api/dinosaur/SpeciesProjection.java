@@ -15,8 +15,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The part of one species record that a client needs (engineering backlog M0.B00 "Species data"),
  * sent by the server in {@code SpeciesSyncPayload}. The species name does not travel: the client
- * takes it from the entity type's translation key. Variants join the projection when F2.2 fills
- * them; the variant list of every species file is empty today.
+ * takes it from the entity type's translation key.
  *
  * <p>The medians are the {@code median} of each {@code look.palettes} entry that names one: the
  * recolour of a hatched clone's layers (F1.5 Task 8c, D587) moves each texel by the rolled colour
@@ -26,6 +25,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The growth days, the two turn rates and the adult mass are what a client needs for the growth
  * fraction, the body turn and the push share of an animal (F2.1).
+ *
+ * <p>The skin sets give a client the look, the height, the speeds and the turn rates of an animal
+ * of each set, and the colour of the eyes in the dark ({@link SkinData}).
  *
  * <p>Every text has a bound in UTF-8 bytes ({@link #MAX_TYPE_BYTES} and the constants beside it).
  * The codec refuses a longer one on both sides.
@@ -46,12 +48,13 @@ import org.jetbrains.annotations.Nullable;
  * @param turnRateDegPerTick the top turn rate of an adult, in degrees per tick
  * @param hatchlingTurnRateDegPerTick the top turn rate at hatch, in degrees per tick
  * @param adultMassKg      the mass of an adult of the base height, in kilograms
+ * @param skins            the skin sets, the base set first, and the eyeshine
  */
 public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                                 List<LayerMedian> layers, Optional<Identifier> eggModel,
                                 int eggTint, double labHatchSuccess, int growthDays,
                                 float turnRateDegPerTick, float hatchlingTurnRateDegPerTick,
-                                float adultMassKg) {
+                                float adultMassKg, SkinData skins) {
     /** The most UTF-8 bytes of the entity type id. */
     public static final int MAX_TYPE_BYTES = 64;
 
@@ -67,7 +70,7 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     /** The most UTF-8 bytes of the egg model's id. */
     public static final int MAX_EGG_MODEL_BYTES = 64;
 
-    /** The most variants of one species. No projection sends variants yet; F2.2 adds them. */
+    /** The most skin sets that a species file may list; the base set comes on top of them. */
     public static final int MAX_VARIANTS = SpeciesData.Look.MAX_VARIANTS;
 
     /** The most medians of one projection: the most {@code look.palettes} entries of a species. */
@@ -75,9 +78,9 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
 
     /**
      * The entity type id, the height as a 4-byte float, the period, then the layers, optional egg
-     * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, and the
-     * two turn rates and the adult mass as 4-byte floats. The decode refuses more than
-     * {@link #MAX_MEDIANS} layers and a text over its byte bound before it reads them.
+     * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, the two
+     * turn rates and the adult mass as 4-byte floats, and the {@link SkinData}. The decode refuses
+     * more than {@link #MAX_MEDIANS} layers and a text over its byte bound before it reads them.
      */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
             StreamCodec.composite(
@@ -93,6 +96,7 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                     ByteBufCodecs.FLOAT, SpeciesProjection::turnRateDegPerTick,
                     ByteBufCodecs.FLOAT, SpeciesProjection::hatchlingTurnRateDegPerTick,
                     ByteBufCodecs.FLOAT, SpeciesProjection::adultMassKg,
+                    SkinData.STREAM_CODEC, SpeciesProjection::skins,
                     SpeciesProjection::new);
 
     /**
@@ -106,10 +110,25 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
         Objects.requireNonNull(entityType, "entityType");
         Objects.requireNonNull(period, "period");
         Objects.requireNonNull(eggModel, "eggModel");
+        Objects.requireNonNull(skins, "skins");
         if (layers.size() > MAX_MEDIANS) {
             throw new IllegalArgumentException(
                     "At most " + MAX_MEDIANS + " layers, not " + layers.size());
         }
+    }
+
+    /**
+     * A projection of a species of which no skin set is known: it has the base set alone, with the
+     * height and the turn rates of the projection, with no speed and no eyeshine.
+     */
+    public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
+                             List<LayerMedian> layers, Optional<Identifier> eggModel, int eggTint,
+                             double labHatchSuccess, int growthDays, float turnRateDegPerTick,
+                             float hatchlingTurnRateDegPerTick, float adultMassKg) {
+        this(entityType, baseHeightBlocks, period, layers, eggModel, eggTint, labHatchSuccess,
+                growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick, adultMassKg,
+                SkinData.baseOnly(new SkinNumbers(baseHeightBlocks, 0, 0, turnRateDegPerTick,
+                        hatchlingTurnRateDegPerTick)));
     }
 
     /**
@@ -156,19 +175,35 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     }
 
     /**
-     * Returns the median of one layer of the animal's own set for one sex: the entry of that sex,
-     * else the entry for both sexes. The renderer calls it each frame for each coloured layer, so
-     * it walks the list by index and allocates nothing.
+     * Returns the median of one layer of one skin set for one sex: the entry of that sex, else the
+     * entry for both sexes. It walks the list by index and allocates nothing.
+     *
+     * @param layer the skin set and the layer name, {@code base} for the base pass
+     * @param sex   the animal's gender
+     * @return the median, or null when the species names none for that layer of that set and sex
+     */
+    public Palette.@Nullable Median medianOf(VariantLayer layer, Gender sex) {
+        return medianOf(layer.variant(), layer.layer(), sex);
+    }
+
+    /**
+     * Returns the median of one layer of the base set for one sex, as
+     * {@link #medianOf(VariantLayer, Gender)} does. The renderer calls it each frame for each
+     * coloured layer, so it makes no {@link VariantLayer}.
      *
      * @param layer the layer name, {@code base} for the base pass
      * @param sex   the animal's gender
      * @return the median, or null when the species names none for that layer and sex
      */
     public @Nullable Palette.Median medianOf(String layer, Gender sex) {
+        return medianOf(VariantLayer.OWN_SET, layer, sex);
+    }
+
+    private Palette.@Nullable Median medianOf(String set, String layer, Gender sex) {
         Palette.Median forBothSexes = null;
         for (int i = 0; i < layers.size(); i++) {
             LayerMedian entry = layers.get(i);
-            if (entry.median() == null || !entry.layer().variant().equals(VariantLayer.OWN_SET)
+            if (entry.median() == null || !entry.layer().variant().equals(set)
                     || !entry.layer().layer().equals(layer)) {
                 continue;
             }
