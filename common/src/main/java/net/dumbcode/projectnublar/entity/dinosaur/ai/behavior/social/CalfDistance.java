@@ -4,9 +4,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 
 /**
- * How near a young animal walks to its parent (F2.1). The distances come from the widths of the two
- * bodies ({@code Dinosaur.spacingWidth}), so that the bodies do not stand in each other. All values
- * are start values. Pure.
+ * How near a young animal walks to its parent (F2.1) and to its companion (F2.2). The distances
+ * come from the widths of the two bodies ({@code Dinosaur.spacingWidth}), so that the bodies do not
+ * stand in each other. All values are start values. Pure.
  */
 public final class CalfDistance {
     /** The least and the most distance at which a calf stops, in blocks. */
@@ -19,6 +19,9 @@ public final class CalfDistance {
 
     /** The room that a calf leaves between the two bodies when it stops, in blocks. */
     private static final double CALF_GAP = 0.5;
+
+    /** What a young adds to the hard minimum at the side of its companion, in blocks. */
+    private static final double COMPANION_GAP = 0.5;
 
     private CalfDistance() {
         throw new AssertionError("No CalfDistance instances");
@@ -58,6 +61,19 @@ public final class CalfDistance {
      */
     public static int search(double parentWidth, double calfWidth) {
         return Math.max(MIN_SEARCH, start(parentWidth, calfWidth) + 2);
+    }
+
+    /**
+     * Returns the distance of the two middles at which a young walks or lies beside its companion:
+     * the hard minimum of two bodies side by side, and half a block.
+     *
+     * @param width the width of the one body in blocks
+     * @param otherWidth the width of the other body in blocks
+     * @param isForRest whether it is the place where the young lies down
+     * @return the distance in blocks
+     */
+    public static double beside(double width, double otherWidth, boolean isForRest) {
+        return HerdSpacing.hardMinimum(width, otherWidth, isForRest, false) + COMPANION_GAP;
     }
 
     /**

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Companion;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -20,6 +21,9 @@ import java.util.Set;
  * eat or drink; a tired one ({@link DinoNeedsUtils#isTired}) first rests until it is no longer
  * tired. An animal that is tired from a swim ({@link Dinosaur#isWaterTired}) counts as tired until it may swim again,
  * also a starving one: its food can lie behind the water. An animal that swims does not rest (F2.1).
+ *
+ * <p>A young with a companion first walks to the side of the companion when it wants to rest in its sleep window
+ * ({@link Companion#isReadyToRest}), so the two lie side by side (F2.2).
  *
  * @param <E> the dinosaur that rests
  */
@@ -41,7 +45,10 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         if (BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_DEHYDRATED.get()) || BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_STARVING.get())){
             return waterTired || tired && BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_EXHAUSTED.get());
         }
-        return (tired || HerdNeeds.sleepsNow(dinosaur)) && !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
+        boolean sleeps = HerdNeeds.sleepsNow(dinosaur);
+        return (tired || sleeps) && !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get())
+                // Last, because it starts the walk to the companion. One that may not swim rests at once.
+                && (!sleeps || waterTired || dinosaur.companion().isReadyToRest());
     }
 
     @Override

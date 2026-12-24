@@ -67,6 +67,7 @@ final class RestFollow implements FollowFormation.Follower {
             }
             if (distance > FollowFormation.FALLBACK_MIN_DISTANCE) {
                 BlockPos goal = BlockPos.containing(spot.x(), this.restY, spot.z());
+                LeaderJourney.limitOwnPath(animal, goal);
                 this.headway.ask(animal, control, goal, GrazeFollow.GRAZE_SPEED, now);
                 return;
             }
