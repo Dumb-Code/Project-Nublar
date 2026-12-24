@@ -622,7 +622,7 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
     }
 
     /** Reads the texels of a texture back from the graphics card, as ARGB. */
-    private static int[] texels(StillAnimalScene scene, Identifier texture) {
+    static int[] texels(StillAnimalScene scene, Identifier texture) {
         AtomicReference<int[]> read = new AtomicReference<>();
         scene.eggs.context.runOnClient(client ->
                 readBack(client.getTextureManager().getTexture(texture).getTexture(), read::set));

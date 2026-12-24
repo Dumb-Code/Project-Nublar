@@ -1,0 +1,138 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SkinData;
+import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Skin sets that no species file has, for the client alone. The client gets another projection of a
+ * species, as after a {@code /reload} of the server; the server keeps its record, so there an
+ * animal of such a set is one of the base set.
+ */
+final class TestSpecies {
+    private TestSpecies() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * Gives the client another projection of one species, until the restore.
+     *
+     * @param change makes the new projection from the present one
+     */
+    static Restore change(
+            ClientGameTestContext context, Body body, UnaryOperator<SpeciesProjection> change) {
+        List<SpeciesProjection> before =
+                context.computeOnClient(
+                        client -> List.copyOf(SpeciesRegistry.projections().values()));
+        context.runOnClient(client -> {
+            SpeciesProjection old = SpeciesRegistry.projections().get(body.type());
+            require(old != null, "The server sent no " + body);
+            List<SpeciesProjection> now = new ArrayList<>(before);
+            require(now.remove(old), "The client has no projection of " + body);
+            now.add(change.apply(old));
+            SpeciesRegistry.acceptProjections(now);
+        });
+        return () -> context.runOnClient(client -> SpeciesRegistry.acceptProjections(before));
+    }
+
+    /** Returns a projection with one more skin set, in place of the one that has its id. */
+    static SpeciesProjection withSet(SpeciesProjection species, SkinSet set) {
+        List<SkinData.Entry> sets = new ArrayList<>(species.skins().sets());
+        sets.removeIf(entry -> entry.set().id().equals(set.id()));
+        sets.add(new SkinData.Entry(set));
+        return withSkins(species, new SkinData(sets, species.skins().eyeshine()));
+    }
+
+    /** Returns a projection whose eyes shine in another colour. */
+    static SpeciesProjection withEyeshine(SpeciesProjection species, int colour) {
+        double pupil = species.skins().eyeshine().orElseThrow().pupil();
+        return withSkins(
+                species,
+                new SkinData(
+                        species.skins().sets(),
+                        Optional.of(new SpeciesData.Eyeshine(colour, pupil))));
+    }
+
+    private static SpeciesProjection withSkins(SpeciesProjection species, SkinData skins) {
+        return new SpeciesProjection(
+                species.entityType(),
+                species.baseHeightBlocks(),
+                species.period(),
+                species.layers(),
+                species.eggModel(),
+                species.eggTint(),
+                species.labHatchSuccess(),
+                species.growthDays(),
+                species.turnRateDegPerTick(),
+                species.hatchlingTurnRateDegPerTick(),
+                species.adultMassKg(),
+                skins,
+                species.genderSizeWeights());
+    }
+
+    /**
+     * Makes a skin set with the numbers of the base set.
+     *
+     * @param textureSet its texture folder; empty for the files of the base set
+     * @param model its own model, or null for that of the species
+     * @param heightFactor its height against the one of the base set
+     */
+    static SkinSet set(
+            SpeciesProjection species,
+            String id,
+            String textureSet,
+            @Nullable SkinModel model,
+            double heightFactor) {
+        SkinNumbers base = species.skins().sets().getFirst().set().numbers();
+        SkinNumbers numbers =
+                new SkinNumbers(
+                        base.adultHeightBlocks() * heightFactor,
+                        base.walkSpeed(),
+                        base.runSpeed(),
+                        base.turnRateDegrees(),
+                        base.hatchlingTurnRateDegrees());
+        return new SkinSet(
+                id,
+                textureSet,
+                List.of(),
+                Optional.ofNullable(model),
+                numbers,
+                SkinSet.FULL_COLOUR_STRENGTH);
+    }
+
+    /** Returns a genome with a picked skin set. */
+    static DinoData ofSet(DinoData genome, String id) {
+        return ofSet(genome, id, null);
+    }
+
+    /**
+     * Returns a genome with a picked skin set and picked layers.
+     *
+     * @param layers the layers, or null for those of the set
+     */
+    static DinoData ofSet(DinoData genome, String id, @Nullable LayerPicks layers) {
+        LookChoices look = genome.lookChoices();
+        return genome.withLookChoices(
+                look.withPhenotype(
+                        new Phenotype(
+                                Optional.of(id), Optional.empty(), Optional.ofNullable(layers))));
+    }
+}

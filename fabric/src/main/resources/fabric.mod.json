@@ -146,7 +146,8 @@
             "net.dumbcode.projectnublar.clientgametest.SwimEdgeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ColourReferenceClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.LightAndGlowClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.HerdCountsClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.HerdCountsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.BakeCacheClientGameTest"
         ]
     },
     "depends": {
