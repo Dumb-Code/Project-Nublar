@@ -27,7 +27,9 @@ import org.jetbrains.annotations.Nullable;
  *   <li>the turn to that point ({@link TurnGate}): slower, on the spot, or backward out of a lane;</li>
  *   <li>the brake before a bend, and the step to the speed of this tick ({@link SpeedStep});</li>
  *   <li>vanilla turns the body and sets the forward input;</li>
- *   <li>the guard ({@link BodyGuard}), which can only lower the speed.</li>
+ *   <li>the guard ({@link BodyGuard}), which can only lower the speed;</li>
+ *   <li>the look whether blocks hold the animal, and what it does to get free ({@link StuckLadder}). One of its
+ *       rungs gives the point of step 3 instead of the path.</li>
  * </ol>
  * What the herd layer adds:
  * <ul>
@@ -134,6 +136,22 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     private boolean isDangerAhead;
     /** For how many ticks in a row the animal has been swimming. */
     private int swimTicks;
+    /** The last speed modifier above 0 that a walk asked for, before a turn or a bend lowered it. */
+    private double wantedModifier = 1D;
+    /** What the animal does when blocks hold it. */
+    private final StuckLadder stuckLadder;
+
+    /** How far a stuck animal has come in its tries to get free ({@link StuckLadder}). */
+    public enum StuckRung {
+        /** It is not stuck. */
+        NONE,
+        /** It has asked a new path round the place that held it. */
+        NEW_PATH,
+        /** It walks in the direction with the longest free way, or it did. */
+        FREE_WAY,
+        /** It was set on the nearest free spot, or found none, and waits. */
+        SNAP
+    }
 
     /** What the herd layer is doing with the body this tick, for the debug visuals ({@link #debugState}). */
     enum DebugState {
@@ -160,6 +178,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.crowdRelief = new CrowdRelief(
                 dinosaur, this, this.herdSteering, this.bodyGuard, this.tightGround);
         this.turnGate = new TurnGate(dinosaur, this);
+        this.stuckLadder = new StuckLadder(dinosaur, this, this.herdSteering, this.bodyGuard);
     }
 
     /**
@@ -295,7 +314,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
      */
     public boolean isSelfPropelled() {
         boolean intends = this.mob.getNavigation().isInProgress() || hasWanted() || isSteering()
-                || this.speedStep.runsBesidePrey();
+                || this.speedStep.runsBesidePrey() || this.stuckLadder.leadsWalk();
         Vec3 velocity = this.mob.getDeltaMovement();
         // zza is last tick's forward input after the guard: 0 for a held body, so a shove while held is no drain.
         return intends && this.mob.zza > 0F && GroundSpeed.moving(velocity.x, velocity.z);
@@ -306,6 +325,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
      * ({@link BodyGuard#fallbackRequested}).
      */
     void fallbackRequested(BlockPos goal) {
+        StuckLadder.logEpisode(this.dinosaur, "gets a herd path to " + goal);
         this.bodyGuard.fallbackRequested(goal);
     }
 
@@ -394,7 +414,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
 
     /** {@code true} while something means to move the body ({@link HerdSteering#wantsToMove}). */
     boolean wantsToMove() {
-        return this.herdSteering.wantsToMove();
+        return this.herdSteering.wantsToMove() || this.stuckLadder.leadsWalk();
     }
 
     /**
@@ -507,6 +527,35 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     }
 
     /**
+     * Returns what the animal does to get free of the blocks that hold it, {@code NONE} while they do not. Public
+     * for GameTests.
+     */
+    public StuckRung stuckRung() {
+        return this.stuckLadder.rung();
+    }
+
+    /** Returns the last speed modifier above 0 that a walk asked for; a turn and a bend do not lower it. */
+    double wantedModifier() {
+        return this.wantedModifier;
+    }
+
+    /** Returns the ground speed that {@link #wantedModifier} gives this animal, in blocks per tick. */
+    double wantedPace() {
+        return GroundSpeed.groundSpeed(
+                this.wantedModifier, this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+    }
+
+    /**
+     * Sets the animal down at a place, where it stands still at first. Only for the last rung of the
+     * {@link StuckLadder}: nothing else moves an animal that it does not walk.
+     */
+    void setDown(Vec3 feet) {
+        this.mob.setPos(feet);
+        this.mob.setDeltaMovement(Vec3.ZERO);
+        holdInput();
+    }
+
+    /**
      * Moves the animal for one tick, in the order of the class comment. A move operation that runs has the
      * tick for itself ({@link #request}). Else first the one check of a lone lab hatchling's home
      * ({@link LabHatchling#blocksMove}): every walk of a dinosaur sets a wanted position of this control, so here a
@@ -539,10 +588,13 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         HerdTimings.record(level.getGameTime(), System.nanoTime() - start);
     }
 
-    /** Steps 3 to 7 of the tick: the intent, the turn, the speed, vanilla's move and the guard. */
+    /** Steps 3 to 8 of the tick: the intent, the turn, the speed, vanilla's move, the guard, the stuck look. */
     private void walk(ServerLevel level) {
         this.herdSteering.startTick();
-        if (this.mob.getNavigation().isInProgress()) {
+        // The walk of a stuck animal out of the place that holds it wins over all others.
+        boolean isLedOut = this.stuckLadder.leadsWalk();
+        boolean onPath = !isLedOut && this.mob.getNavigation().isInProgress();
+        if (isLedOut || onPath) {
             // A path wins over steering, unstacking and side steps alike.
             this.herdSteering.yieldToPath();
             this.crowdRelief.cancelOverrides();
@@ -560,10 +612,14 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         if (self >= 0) {
             this.crowdRelief.updateUnstack(level, bodies, self);
             // Lying down: no steering either (FollowFormation has stopped; the hold below covers anything else).
-            if (!lying && !this.crowdRelief.continueOverride(level, group, bodies, self)
+            if (!lying && !isLedOut && !this.crowdRelief.continueOverride(level, group, bodies, self)
                     && this.herdSteering.isRequested()) {
                 this.herdSteering.steerToTarget(level, group, bodies, self);
             }
+        }
+        if (isLedOut) {
+            // After the navigation: it has set the next place of a path in use, and that path stays.
+            this.stuckLadder.leadToRunEnd();
         }
         if (lying) {
             // Holds speed 0 whatever set a wanted position (a need walk's path included): vanilla WAIT sets no input.
@@ -581,14 +637,20 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         double moveZ = this.wantedZ - this.mob.getZ();
         moveAtStepSpeed(lying);
         if (self >= 0) {
-            this.bodyGuard.updateGhosting(level.getGameTime());
+            if (isLedOut) {
+                // Off its herd path, so it does not pass through mates.
+                this.bodyGuard.clear();
+            } else {
+                this.bodyGuard.updateGhosting(level.getGameTime());
+            }
             this.bodyGuard.guardDirection(moves, moveX, moveZ);
             boolean facesNextNode = moves && ContextSteering.facesDirection(
                     this.mob.getYRot(), moveX, moveZ, BodyGuard.GUARD_PATH_TRUST_DEGREES);
-            this.bodyGuard.guard(level, group, bodies, self,
-                    this.mob.getNavigation().isInProgress(), facesNextNode);
+            this.bodyGuard.guard(level, group, bodies, self, onPath, facesNextNode);
             this.crowdRelief.makeWay(level, group, bodies, self);
-            this.bodyGuard.holdPath(level, group);
+            if (!isLedOut) {
+                this.bodyGuard.holdPath(level, group);
+            }
         } else {
             this.bodyGuard.clear();
             this.crowdRelief.clearMakeWay();
@@ -602,6 +664,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
             // Progress on a path: the body moves (a held body coasts under the threshold within a tick).
             markProgress(level.getGameTime());
         }
+        this.stuckLadder.tick(level);
     }
 
     /**
@@ -669,7 +732,9 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     @Override
     public void setWantedPosition(double x, double y, double z, double speedModifier) {
         double attribute = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        super.setWantedPosition(x, y, z, GroundSpeed.pathModifier(speedModifier, attribute));
+        double modifier = GroundSpeed.pathModifier(speedModifier, attribute);
+        super.setWantedPosition(x, y, z, modifier);
+        this.wantedModifier = modifier > 0D ? modifier : this.wantedModifier;
         this.bendModifier = NO_BEND;
         this.isDangerAhead = false;
     }
