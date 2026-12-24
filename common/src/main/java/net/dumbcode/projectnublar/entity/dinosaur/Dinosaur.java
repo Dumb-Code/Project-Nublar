@@ -2297,6 +2297,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return new DinoBodyRotationControl(this);
     }
 
+    /**
+     * Returns the target of the head packet while the client turns the head, or {@link Float#NaN}
+     * between packets. At spawn the game sets the head directly and the target can still be zero.
+     */
+    float clientHeadTarget() {
+        return this.lerpHeadSteps > 0 ? (float) this.lerpYHeadRot : Float.NaN;
+    }
+
     //BRAIN
 
     /**
