@@ -39,8 +39,8 @@ import net.minecraft.world.item.Items;
  * donor {@code embryo_donor} of the animal's type and no DNA data; the animal keeps its health, has
  * no attacker and is still in love. On the client: the tooltip's name is "Embryo Syringe (Chicken)"
  * or "Embryo Syringe (Turtle)", the icon draws only {@code item/syringe_embryo}, and the open
- * inventory draws that name at the mouse. The game loaded the embryo sprite from the asset
- * repository's file (its SHA-256 is {@value #EMBRYO_SHA256}) and the atlas holds it at 16 x 16
+ * inventory draws that name at the mouse. The game loaded the asset repository's embryo sprite as
+ * F1.4d turned it (its SHA-256 is {@value #EMBRYO_SHA256}) and the atlas holds it at 16 x 16
  * pixels, the size of the syringe set. The empty syringe draws only {@code item/syringe} and the
  * cow's syringe only {@code item/syringe_blood}.
  *
@@ -66,8 +66,14 @@ public final class EmbryoSyringeClientGameTest implements FabricClientGameTest {
 
     private static final int SEEDS_SLOT = 7;
     private static final int SEAGRASS_SLOT = 8;
+
+    /**
+     * The asset repository's sprite, a quarter turn clockwise, so the needle points up left: commit
+     * 6555943c (F1.4d task A4, "Needle").
+     */
     private static final String EMBRYO_SHA256 =
-            "5becc92ca8b44eefc75ea9a0485fa47eb598d3369323a309da0fbfd6053d58ad";
+            "fb78b534b3c58c632f02aa4022ed7485487a7581bca572f6fc392466029b119b";
+
     private static final int SPRITE_PIXELS = 16;
 
     @Override
@@ -177,7 +183,7 @@ public final class EmbryoSyringeClientGameTest implements FabricClientGameTest {
         syringes.showTooltip(slot, List.of(name), picture);
     }
 
-    /** Requires that the game loaded the asset repository's embryo sprite at 16 x 16 pixels. */
+    /** Requires that the game loaded the turned embryo sprite of F1.4d at 16 x 16 pixels. */
     private static void checkEmbryoSprite(Minecraft client) {
         Identifier sprite = Constants.modLoc("item/syringe_embryo");
         Identifier file = sprite.withPath(path -> "textures/" + path + ".png");
