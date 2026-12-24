@@ -16,6 +16,7 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.OtherModsRig.Panel;
 import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
@@ -23,12 +24,15 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.fabricmc.fabric.mixin.client.gametest.input.MouseHandlerAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -59,6 +63,11 @@ final class OtherModsInventoryPart {
     private static final int STORAGE = 9;
 
     private static final int SLOT_PIXELS = 16;
+
+    /** The tabs of the Sequencer's screen in the order of its own index. */
+    private static final List<String> TABS = List.of("Sequence", "Edit", "Synthesis");
+
+    private static final int SYNTHESIS_TAB = 2;
 
     /** Two half stacks of one item with others between: a sort makes one stack of them. */
     private static final Map<Integer, ItemStack> SCATTERED =
@@ -94,13 +103,23 @@ final class OtherModsInventoryPart {
         List<String> profiles = List.of("inventoryprofilesnext");
         this.rig.part(profiles, "chest_sort", () -> inWindow(this::sortChest));
         this.rig.part(
-                profiles, "chest_buttons", () -> inWindow(() -> buttons(OtherModsThing.CHEST)));
+                profiles,
+                "chest_buttons",
+                () -> inWindow(() -> buttons(OtherModsThing.CHEST, "chest", true)));
         for (OtherModsThing thing : OtherModsThing.MACHINES) {
             this.rig.part(
-                    profiles, thing.label() + "_buttons", () -> inWindow(() -> buttons(thing)));
+                    profiles,
+                    thing.label() + "_buttons",
+                    () -> inWindow(() -> buttons(thing, thing.label(), true)));
             this.rig.part(
                     profiles, thing.label() + "_sort_key", () -> inWindow(() -> sortKey(thing)));
         }
+        // The same with the pop-up closed: the page has the buttons but no inventory slot.
+        String page = "sequencer_page";
+        this.rig.part(
+                profiles,
+                page + "_buttons",
+                () -> inWindow(() -> buttons(OtherModsThing.SEQUENCER, page, false)));
         this.rig.part(
                 TOOLTIP_MODS, "tooltips_chest", () -> inWindow(() -> tips(OtherModsThing.CHEST)));
         for (OtherModsThing thing : OtherModsThing.MACHINES) {
@@ -418,40 +437,116 @@ final class OtherModsInventoryPart {
             // The top frame: on the screen, but on no slot.
             this.rig.input.pointAtGui(panel.left() + panel.width() / 2, panel.top() + 4);
             pressSort();
-            compareWithSameMachine(
-                    "sort key over the frame of the " + thing.label(), sorted, state(thing));
+            State held = state(thing);
+            String action = "sort key over the frame of the " + thing.label();
+            compareWithSameMachine(action, sorted, held);
+            this.rig.picture("sort_" + thing.label());
+            followCarried(action, thing, sorted, held);
         }
-        this.rig.picture("sort_" + thing.label());
     }
 
     private void stage(OtherModsThing thing) {
+        stage(thing, true);
+    }
+
+    private void stage(OtherModsThing thing, boolean hasInventory) {
         this.rig.closeScreens();
         this.rig.place(thing, SPOT, true);
         this.rig.input.give(SCATTERED);
-        openInventoryPart(thing);
+        if (hasInventory) {
+            openInventoryPart(thing);
+        } else {
+            this.rig.open(thing, SPOT);
+        }
+    }
+
+    /** Closes the screen when an action left a stack at the mouse, and logs where that stack is. */
+    private void followCarried(String action, OtherModsThing thing, State before, State held) {
+        if (held.carried().isEmpty()) {
+            return;
+        }
+        this.rig.closeScreens();
+        State closed = state(thing);
+        Map<String, Integer> loose = this.rig.loose();
+        note("the close after {} moved {}", action, held.changesTo(closed));
+        String place = "nowhere";
+        if (!loose.isEmpty()) {
+            place = "on the floor";
+        } else if (!held.machine().equals(before.machine())
+                && closed.machine().equals(before.machine())) {
+            place = "back in the machine";
+        } else if (!closed.inventory().equals(held.inventory())) {
+            place = "in the inventory";
+        }
+        this.rig.finding(
+                action + " leaves " + held.carried() + " at the mouse; after the close: " + place);
+        Map<String, Integer> all = new TreeMap<>(closed.all());
+        loose.forEach((item, count) -> all.merge(item, count, Integer::sum));
+        this.rig.check(
+                before.all().equals(all),
+                "the close after " + action + " changed " + before.all() + " to " + all);
+        // The next button must not find this drop.
+        this.rig.runOnServer(
+                level -> level.getEntities(EntityTypes.ITEM, _ -> true).forEach(Entity::discard));
     }
 
     /** Opens the screen, and for the Sequencer the pop-up that has the inventory. */
     private void openInventoryPart(OtherModsThing thing) {
         this.rig.open(thing, SPOT);
         if (thing == OtherModsThing.SEQUENCER) {
-            new SequencerPlayer(this.rig.input).openPopup(menu -> menu.sugarInputDisplaySlot);
+            // The screen opens on the Sequence tab, and the sugar is on the Synthesis tab.
+            var player = new SequencerPlayer(this.rig.input);
+            player.click(freeTabPoint());
+            this.rig.context.waitFor(client ->
+                    SequencerPlayer.screen(client).getMenu().sugarInputDisplaySlot.isActive());
+            player.openPopup(menu -> menu.sugarInputDisplaySlot);
             this.rig.context.waitTicks(ANSWER_TICKS);
         }
     }
 
-    /** Clicks each button of the mod, each time on a new machine with the same items. */
-    private void buttons(OtherModsThing thing) {
-        stage(thing);
+    /** Returns a place on the Synthesis tab that no button of the other mod covers. */
+    private GuiPoint freeTabPoint() {
+        Panel tab = synthesisTab();
+        List<Panel> buttons =
+                OtherModsRig.isLoaded("inventoryprofilesnext") ? buttonPlaces() : List.of();
+        int y = tab.top() + tab.height() / 2;
+        for (int x = tab.left() + 1; x < tab.left() + tab.width() - 1; x++) {
+            Panel around = new Panel(x - 1, y - 1, 3, 3);
+            if (buttons.stream().noneMatch(around::meets)) {
+                return new GuiPoint(x, y);
+            }
+        }
+        throw new IllegalStateException("Buttons cover the whole Synthesis tab: " + buttons);
+    }
+
+    /** Returns the click box of the Synthesis tab. */
+    private Panel synthesisTab() {
+        return this.rig.context.computeOnClient(client -> {
+            var tabs =
+                    (AbstractWidget[])
+                            OtherModsApi.read(SequencerPlayer.screen(client), "tabButtons");
+            AbstractWidget tab = tabs[SYNTHESIS_TAB];
+            return new Panel(tab.getX(), tab.getY(), tab.getWidth(), tab.getHeight());
+        });
+    }
+
+    /**
+     * Clicks each button of the mod, each time on a new machine with the same items.
+     *
+     * @param label the name in the log and in the picture names
+     * @param hasInventory false for the Sequencer's page without its pop-up
+     */
+    private void buttons(OtherModsThing thing, String label, boolean hasInventory) {
+        stage(thing, hasInventory);
         List<Panel> buttons = buttonPlaces();
-        note("{} buttons of IPN on the {}: {}", buttons.size(), thing.label(), buttons);
+        note("{} buttons of IPN on the {}: {}", buttons.size(), label, buttons);
         this.rig.check(
                 thing != OtherModsThing.CHEST || !buttons.isEmpty(),
                 "the control has no button: a chest");
         checkPlaces(thing, buttons);
-        this.rig.picture("buttons_" + thing.label());
+        this.rig.picture("buttons_" + label);
         for (int i = 0; i < buttons.size(); i++) {
-            stage(thing);
+            stage(thing, hasInventory);
             List<Panel> places = buttonPlaces();
             if (i >= places.size()) {
                 this.rig.check(false, "button " + i + " is not there on a new screen");
@@ -460,10 +555,6 @@ final class OtherModsInventoryPart {
             Panel place = places.get(i);
             try (Restore _ = this.rig.scene.frozenTicks()) {
                 State before = state(thing);
-                this.rig.click(
-                        new GuiPoint(
-                                place.left() + place.width() / 2,
-                                place.top() + place.height() / 2));
                 String action =
                         "button "
                                 + i
@@ -472,14 +563,51 @@ final class OtherModsInventoryPart {
                                 + ","
                                 + place.top()
                                 + " on the "
-                                + thing.label();
+                                + label;
+                if (hasInventory) {
+                    this.rig.click(place.middle());
+                } else {
+                    clickOnPage(action, place);
+                }
                 if (!isContainerOpen()) {
                     note("{} opened {}", action, this.rig.screenName());
                 }
-                compare(action, before, state(thing));
-                this.rig.picture("button_" + thing.label() + "_" + i);
+                State after = state(thing);
+                compare(action, before, after);
+                this.rig.picture("button_" + label + "_" + i);
+                followCarried(action, thing, before, after);
             }
         }
+    }
+
+    /** Clicks a button, on the Synthesis tab when it lies there, and logs what the tab does. */
+    private void clickOnPage(String action, Panel button) {
+        Panel tab = synthesisTab();
+        boolean isOnTab = button.meets(tab);
+        GuiPoint point = isOnTab ? button.shared(tab).middle() : button.middle();
+        String before = openTab();
+        this.rig.click(point);
+        String after = openTab();
+        note(
+                "{}: a click at {},{}, {} the Synthesis tab {}, left the tab {} for {}",
+                action,
+                point.x(),
+                point.y(),
+                isOnTab ? "on" : "beside",
+                tab,
+                before,
+                after);
+        if (isOnTab && !after.equals(TABS.get(SYNTHESIS_TAB))) {
+            this.rig.finding(action + " takes the click on the Synthesis tab under it");
+        }
+    }
+
+    /** Returns the tab that the Sequencer shows, or the screen that took its place. */
+    private String openTab() {
+        return this.rig.context.computeOnClient(client ->
+                client.gui.screen() instanceof SequencerScreen screen
+                        ? TABS.get((int) OtherModsApi.read(screen, "currentTab"))
+                        : String.valueOf(client.gui.screen()));
     }
 
     private List<Panel> buttonPlaces() {

@@ -608,6 +608,21 @@ final class OtherModsRig {
                     && point.y() < this.top + this.height;
         }
 
+        GuiPoint middle() {
+            return new GuiPoint(this.left + this.width / 2, this.top + this.height / 2);
+        }
+
+        /** Returns the part that the two share; only for two that meet. */
+        Panel shared(Panel other) {
+            int x = Math.max(this.left, other.left);
+            int y = Math.max(this.top, other.top);
+            return new Panel(
+                    x,
+                    y,
+                    Math.min(this.left + this.width, other.left + other.width) - x,
+                    Math.min(this.top + this.height, other.top + other.height) - y);
+        }
+
         /** Returns true when the two share a pixel. */
         boolean meets(Panel other) {
             return this.left < other.left + other.width
