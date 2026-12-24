@@ -230,7 +230,8 @@ final class PreviewSubject<A> {
     /**
      * Returns a genome from before the hatch with the size that an average clone of its sex gets:
      * the size roll of the hatch at its middle. A species whose two sexes have one size keeps the
-     * genome as it is.
+     * genome as it is. It is not held to the height range of the species, which a client does not
+     * know.
      *
      * @param genome the genome, whose {@link DinoData#gender()} is the sex to show
      * @param species what the server sent of the species, or null for none
