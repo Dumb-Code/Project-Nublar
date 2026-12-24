@@ -157,7 +157,7 @@ public final class LargeGeneratorRenderer
             double now = ClientClock.now(level, partialTick);
             view.seconds = now / SharedConstants.TICKS_PER_SECOND;
             view.draws.lighting.sample(
-                    blocks, generator.getBlockPos(), generator.getBlockState(), (long) now);
+                    blocks, generator.getBlockPos(), generator.getBlockState(), now);
             state.addGeckolibData(VIEW, view);
         }
     }
@@ -188,6 +188,8 @@ public final class LargeGeneratorRenderer
             pose = newPose(pass.model());
             view.pose = pose;
             view.draws.bind(pose.snapshots);
+            view.draws.lighting.keepLightWhileTurned(
+                    pose.pump == null ? null : pose.pump.getBone());
         }
         pose.update(view.reading, view.seconds);
     }

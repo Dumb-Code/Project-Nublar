@@ -38,8 +38,8 @@ import org.jetbrains.annotations.Nullable;
  * builds a line again and measures the panel only when the line's percent or the top issue
  * changes. It draws its sprites as quads from the PNG files
  * ({@code MachineSprites.*_TEXTURE}), because the GUI sprite atlas is not bound in the world
- * (T14). At full size there are 40 panel pixels to a block. The panel shrinks about its bottom
- * centre near the camera and fades over the last quarter of its range.
+ * (T14). Between two and ten blocks the text keeps its size on screen. The panel scales
+ * about its bottom centre and fades over the last quarter of its range.
  * <p>
  * The panel draws at full brightness, so it reads at night, and in layers a small depth step
  * apart (frame, track, fill, then the dot and the text) so that no two layers fight.
@@ -52,6 +52,14 @@ public final class StatusDisplay {
 
     /** The size of one panel pixel at full size, in blocks: vanilla's name tag scale. */
     private static final float BLOCKS_PER_PIXEL = 0.025F;
+    private static final double READABLE_FROM = 2;
+    private static final double READABLE_TO = 10;
+    private static final int REFERENCE_HEIGHT = 480;
+    private static final int SMALL_LETTER_HEIGHT = 5;
+    /** Start value. The height of a small letter in an 854 by 480 window, in pixels. */
+    private static final int LETTER_PIXELS = 6;
+    /** Guess for the culling box with a wide field of view and an offset panel anchor. */
+    private static final double MAX_BLOCKS_PER_PIXEL = 0.125;
     /** The fraction of the display range at which the panel starts to fade (G5). */
     private static final double FADE_START_FRACTION = 0.75;
     /** The distance from the camera, in blocks, at which the panel reaches full size (G5). */
@@ -165,13 +173,21 @@ public final class StatusDisplay {
         return (float) Math.clamp((rangeBlocks - distanceBlocks) / fadeBlocks, 0.0, 1.0);
     }
 
-    /** Returns the panel's world scale relative to full size, with a floor near the camera. */
-    static float sizeFactor(double distanceBlocks) {
-        if (distanceBlocks >= FULL_SIZE_DISTANCE_BLOCKS) {
-            return 1.0F;
+    /** Converts font pixels to blocks at the depth of the panel, facing the camera. */
+    static float scale(double distanceBlocks, double depth, double projectionY) {
+        // Compare at render precision. The eye position can round just outside an endpoint.
+        float distanceInView = (float) distanceBlocks;
+        if (distanceInView > READABLE_TO) {
+            return BLOCKS_PER_PIXEL;
         }
-        double distance = Math.max(distanceBlocks, MIN_SIZE_DISTANCE_BLOCKS);
-        return (float) Math.pow(distance / FULL_SIZE_DISTANCE_BLOCKS, SIZE_EXPONENT);
+        if (distanceInView >= READABLE_FROM && depth > 0 && projectionY > 0) {
+            double pixelsPerBlock = REFERENCE_HEIGHT * projectionY / (2 * depth);
+            return (float) (LETTER_PIXELS / (SMALL_LETTER_HEIGHT * pixelsPerBlock));
+        }
+        double distance = Math.clamp(distanceBlocks, MIN_SIZE_DISTANCE_BLOCKS,
+                FULL_SIZE_DISTANCE_BLOCKS);
+        return BLOCKS_PER_PIXEL * (float) Math.pow(distance / FULL_SIZE_DISTANCE_BLOCKS,
+                SIZE_EXPONENT);
     }
 
     /**
@@ -267,12 +283,12 @@ public final class StatusDisplay {
      * @return a new box in world coordinates
      */
     AABB bounds(BlockPos master) {
-        double reach = (this.width / 2.0 + this.height) * BLOCKS_PER_PIXEL;
+        double reach = (this.width / 2.0 + this.height) * MAX_BLOCKS_PER_PIXEL;
         double x = master.getX() + this.anchorX;
         double y = master.getY() + this.anchorY;
         double z = master.getZ() + this.anchorZ;
         return new AABB(x - reach, y, z - reach, x + reach,
-                y + this.height * BLOCKS_PER_PIXEL, z + reach);
+                y + this.height * MAX_BLOCKS_PER_PIXEL, z + reach);
     }
 
     /** Returns a task's name, which it makes at the first call. */
@@ -314,9 +330,15 @@ public final class StatusDisplay {
             return;
         }
         this.panelColour = ARGB.white(alpha);
-        float scale = BLOCKS_PER_PIXEL * sizeFactor(distanceBlocks);
         poseStack.pushPose();
         poseStack.translate(this.anchorX, this.anchorY, this.anchorZ);
+        // LevelRenderer has already subtracted the camera position. The billboard's
+        // vertices all have the depth of this anchor, even when the player looks up.
+        var anchor = poseStack.last().pose();
+        var view = camera.viewRotationMatrix;
+        double depth = -(view.m02() * anchor.m30() + view.m12() * anchor.m31()
+                + view.m22() * anchor.m32());
+        float scale = scale(distanceBlocks, depth, Math.abs(camera.projectionMatrix.m11()));
         poseStack.mulPose(camera.orientation);
         // As vanilla's name tags: x to the right and y down, in panel pixels.
         poseStack.scale(scale, -scale, scale);

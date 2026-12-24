@@ -10,6 +10,87 @@ class ScreenStateTest {
     private static final double TOLERANCE = 1e-6;
 
     @Test
+    void aPowerReturnInTheMiddleOfTheClosingOpensFromTheShownPicture() {
+        for (int ticks : new int[] {1, 5, 6, 9, 12, 13}) {
+            var state = new ScreenState();
+            state.step(0, true, true, -1);
+            state.step(1, true, true, -1);
+            state.step(1, false, false, 0);
+            double now = 1 + ticks / 20.0;
+            state.step(now, false, false, ticks);
+            double width = state.width();
+            double height = state.height();
+            double light = state.pictureLight();
+            double housing = state.housingLight();
+            assertTrue(light > 0);
+            state.step(now, false, true, 0);
+            assertEquals(width, state.width(), TOLERANCE);
+            assertEquals(height, state.height(), TOLERANCE);
+            assertEquals(light, state.pictureLight(), TOLERANCE);
+            assertEquals(housing, state.housingLight(), TOLERANCE);
+            state.step(now + .05, false, true, 1);
+            assertTrue(state.width() >= width && state.height() >= height);
+            assertTrue(state.pictureLight() > 0);
+            state.step(now + .75, false, true, 15);
+            assertEquals(1, state.width(), TOLERANCE);
+            assertEquals(1, state.height(), TOLERANCE);
+            assertEquals(1, state.pictureLight(), TOLERANCE);
+        }
+    }
+
+    @Test
+    void aCutAndReturnBetweenFramesNeverBlanksThePicture() {
+        var state = new ScreenState(1);
+        // The last frame was only a quarter of a tick before the new edge.
+        state.step(10.0875, true, true, -1);
+        state.progress(0, 0, .5, true);
+        state.step(10.1, true, true, 0);
+        state.progress(0, 0, .5, true);
+        assertEquals(1, state.width(), TOLERANCE);
+        assertEquals(1, state.height(), TOLERANCE);
+        assertEquals(1, state.pictureLight(), TOLERANCE);
+        assertEquals(.5, state.fill(0), TOLERANCE);
+    }
+
+    @Test
+    void aPowerReturnKeepsTheMeters() {
+        for (int age : new int[] {27, 40}) {
+            var state = new ScreenState(2);
+            state.step(2, true, true, age);
+            state.progress(0, 0, .7, true);
+            state.level(1, .4);
+            double share = age == 27 ? Easing.STANDARD.apply(.5) : 1;
+            state.step(2.25, false, false, 5);
+            state.progress(0, 0, .8, false);
+            state.level(1, .3);
+            state.step(2.25, true, true, 0);
+            state.progress(0, 0, .8, true);
+            state.level(1, .3);
+            assertEquals(.7 * share, state.fill(0), TOLERANCE);
+            assertEquals(.4 * share, state.fill(1), TOLERANCE);
+            state.step(3, true, true, 15);
+            state.progress(0, 0, .8, true);
+            state.level(1, .3);
+            assertEquals(.8, state.fill(0), TOLERANCE);
+            assertEquals(.3, state.fill(1), TOLERANCE);
+        }
+    }
+
+    @Test
+    void aFullClosingLetsTheNextPictureAndMetersStartDarkEvenWithSkippedFrames() {
+        var state = new ScreenState(1);
+        state.step(0, true, true, -1);
+        state.progress(0, 0, .7, true);
+        state.step(.25, false, false, 5);
+        state.step(.7, true, true, 0);
+        state.progress(0, 0, .7, true);
+        assertEquals(0, state.width(), TOLERANCE);
+        assertEquals(0, state.height(), TOLERANCE);
+        assertEquals(0, state.pictureLight(), TOLERANCE);
+        assertEquals(0, state.fill(0), TOLERANCE);
+    }
+
+    @Test
     void aFullMeterHoldsThenDrainsAfterTheClockResets() {
         ScreenState state = new ScreenState(1);
         state.step(0, true, true, -1);
@@ -137,8 +218,11 @@ class ScreenStateTest {
 
     @Test
     void bothPowerEdgesFadeOverTenTicksFromTheirSyncedAge() {
-        ScreenState state = new ScreenState();
         for (boolean powered : new boolean[] {false, true}) {
+            ScreenState state = new ScreenState();
+            if (powered) {
+                state.step(0, false, false, 14);
+            }
             state.step(0, false, powered, 0);
             assertEquals(powered ? 0 : 1, state.housingLight(), TOLERANCE);
             state.step(.25, false, powered, 5);

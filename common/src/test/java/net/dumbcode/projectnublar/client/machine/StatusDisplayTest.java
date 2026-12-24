@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.machine.FaultSmoke;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -61,22 +62,59 @@ class StatusDisplayTest {
     }
 
     @Test
-    void thePanelHasFullSizeFromSixBlocks() {
-        assertEquals(1.0, StatusDisplay.sizeFactor(6.0), EPSILON);
-        assertEquals(1.0, StatusDisplay.sizeFactor(12.0), EPSILON);
+    void thePanelKeepsItsOldScaleBeyondTenBlocks() {
+        assertEquals(.025, StatusDisplay.scale(10.01, 11, 1), EPSILON);
+        assertEquals(.025, StatusDisplay.scale(12, 12, 1), EPSILON);
     }
 
     @Test
-    void thePanelIsSmallerOnTheScreenAtThreeBlocksThanAtSix() {
-        double atThree = StatusDisplay.sizeFactor(3.0) / 3.0;
-        double atSix = StatusDisplay.sizeFactor(6.0) / 6.0;
-        assertEquals(Math.sqrt(0.5), atThree / atSix, EPSILON);
+    void thePanelTextIsAtLeastSixPixelsFromTwoToTenBlocks() {
+        for (int fov : new int[] {70, 90, 110}) {
+            double projection = 1 / Math.tan(Math.toRadians(fov / 2.0));
+            for (int distance = 2; distance <= 10; distance++) {
+                double depth = processorDepth(distance);
+                double scale = StatusDisplay.scale(distance, depth, projection);
+                double pixels = 5 * scale * 480 * projection / (2 * depth);
+                assertTrue(pixels >= 6 - EPSILON);
+                assertEquals(6, pixels, EPSILON);
+            }
+        }
+    }
+
+    // The Processor master is the front corner. Look at the bottom of the panel.
+    private static double processorDepth(int distance) {
+        double across = Math.sqrt(distance * distance - 1.12 * 1.12);
+        return Math.hypot(Math.hypot(across + .5, .5), 3.5 - 1.62);
+    }
+
+    @Test
+    void noSmokeStartsInsideTheBarOfThePanel() {
+        double projection = 1 / Math.tan(Math.toRadians(35));
+        for (int distance : new int[] {2, 6, 10}) {
+            double depth = processorDepth(distance);
+            double across = Math.sqrt(depth * depth - 1.88 * 1.88);
+            double scale = StatusDisplay.scale(distance, depth, projection);
+            // The lowest bar is six panel pixels above the anchor, even without a fault.
+            double barBottom = 6 * scale * 240 * projection / depth;
+            for (int angle = 0; angle < 360; angle += 45) {
+                double x = Math.sin(Math.toRadians(angle)) * across;
+                double z = Math.cos(Math.toRadians(angle)) * across;
+                double dx = FaultSmoke.sideOffset(z, across);
+                double dz = -FaultSmoke.sideOffset(x, across);
+                assertEquals(.75, Math.hypot(dx, dz), EPSILON);
+                double along = (dx * x + dz * z) / across;
+                double rise = FaultSmoke.HEIGHT_ABOVE_TOP - .5;
+                double smokeDepth = depth + (along * across + rise * 1.88) / depth;
+                double smokeY = (rise * across - along * 1.88) / depth;
+                assertTrue(smokeY * 240 * projection / smokeDepth < barBottom);
+            }
+        }
     }
 
     @Test
     void theSizeFactorStopsAtItsFloor() {
-        assertEquals(0.125, StatusDisplay.sizeFactor(1.5), EPSILON);
-        assertEquals(0.125, StatusDisplay.sizeFactor(1.0), EPSILON);
-        assertEquals(0.125, StatusDisplay.sizeFactor(0.0), EPSILON);
+        assertEquals(.003125, StatusDisplay.scale(1.5, 2, 1), EPSILON);
+        assertEquals(.003125, StatusDisplay.scale(1.0, 2, 1), EPSILON);
+        assertEquals(.003125, StatusDisplay.scale(0.0, 2, 1), EPSILON);
     }
 }

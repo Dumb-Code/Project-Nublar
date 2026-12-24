@@ -176,13 +176,18 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
         float progress = this.menu.data(ProcessorMenu.DATA_FIRST_TASK) / PER_MILLE;
         this.gauge.update(
                 this.menu.waterMb(), this.menu.tankMb(), this.menu.waterPerRunMb(), progress, now);
-        extractArrow(graphics, working, progress, now);
         extractStatus(graphics, working, now);
+        extractArrow(graphics, showsArrowGlow(working, this.shownKind), progress, now);
+    }
+
+    /** The last paid tick can already show Done. Only the output glows then. */
+    public static boolean showsArrowGlow(boolean working, @Nullable Kind status) {
+        return working && status != Kind.DONE;
     }
 
     private void extractArrow(
-            GuiGraphicsExtractor graphics, boolean working, float progress, double now) {
-        if (working) {
+            GuiGraphicsExtractor graphics, boolean glow, float progress, double now) {
+        if (glow) {
             this.arrowGlow.extract(graphics, now);
         }
         int rows = Mth.ceil(ProcessorScreenPlaces.ARROW_HEIGHT * progress);

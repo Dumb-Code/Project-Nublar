@@ -121,10 +121,7 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
         return IncubatorLooks.glowMask(machine.lampTier(), machine.dye().body());
     }
 
-    /**
-     * Takes whether the leaves of the nest show. GeckoLib calls this for each frame that draws the
-     * model, also far away, where {@link #addPoseData} is not called.
-     */
+    /** Records whether the leaves of the nest show, even when the arm and lid rest. */
     @Override
     public void setMolangQueryValues(
             IncubatorBlockEntity machine,
@@ -149,6 +146,11 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
     }
 
     @Override
+    protected boolean keepsDistantContents() {
+        return true;
+    }
+
+    @Override
     protected void addPoseData(
             IncubatorBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         IncubatorView view = (IncubatorView) renderState.getGeckolibData(SCREEN_STATE);
@@ -156,7 +158,8 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
         double now = level == null ? partialTick : ClientClock.now(level, partialTick);
         long gameTime = (long) now;
         float part = ClientClock.part(now);
-        view.nest.sample(machine, gameTime, part);
+        boolean moving = Boolean.TRUE.equals(renderState.getGeckolibData(POSED));
+        view.nest.sample(machine, gameTime, part, moving);
         view.screen.sample(machine, view.housingLight(), gameTime, part);
     }
 
@@ -176,6 +179,10 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
     protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
         IncubatorView view = (IncubatorView) pass.getGeckolibData(SCREEN_STATE);
         view.nest.poseBones(snapshots);
+        var arm = pass.model().boneLookup().get().get("RoboticHand1");
+        if (arm != null) {
+            keepLightWhileTurned(pass, arm);
+        }
     }
 
     /** Draws the eggs in the nest. They stay on the tray while the lid moves. */

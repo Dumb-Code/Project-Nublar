@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.machine;
 
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.GeckoLibResources;
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.ModelProperties;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.GeoModel;
@@ -50,7 +51,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 
 /**
  * The base of every framework machine's block entity renderer. A machine package extends it once,
@@ -63,9 +63,9 @@ import org.joml.Matrix4f;
  * turns true, the renderer starts at once. The old mesh can still show the same solid and
  * cutout faces. Only the renderer draws translucent contents, even at rest.
  * Within {@code NublarConfig.machineRendererViewDistance()} blocks of the camera the model moves
- * ({@link #addPoseData}, {@link #poseBones}); farther away it draws in its rest pose, with no pose
- * data and no bone moves, so a far machine stays in view and costs little. The texture follows
- * the dark state at any distance.
+ * ({@link #addPoseData}, {@link #poseBones}). Farther away the bones rest. A machine with
+ * {@link #keepsDistantContents} still samples its screen and contents.
+ * The texture follows the dark state at any distance.
  * <p>
  * <b>Face lighting.</b> Each face gets the level's block face shade (in the Overworld 1.0 up,
  * 0.8 north and south, 0.6 east and west, 0.5 down). The entity shader's own directional light
@@ -89,8 +89,8 @@ import org.joml.Matrix4f;
  * {@link #addHiddenBones} adds for upgrade looks. The hidden set of each machine is built again
  * only when the master's block state or a synced upgrade tier changes; the renderer keeps the
  * last state and tiers beside the set. The texture is the look's dark texture, when it has one,
- * while the machine is dark ({@code MachineBlockEntity.isDark()}) or has all its parts and no
- * power ({@code isPowered()} false), as the idle block model's unlit look; else its texture
+ * while the machine is unfinished, dark or without power, as the idle block model's unlit
+ * look. Otherwise the machine shows its painted texture
  * ({@link #showsDarkTexture}). No machine clip exists: a subclass moves bones in code from synced
  * values such as {@code MachineBlockEntity.progressFraction}, through {@link #addPoseData} and
  * {@link #poseBones}.
@@ -127,8 +127,8 @@ import org.joml.Matrix4f;
  * also takes the frame's face lights and selects the textures and colours, and then
  * {@link #adjustModelBonesForRender}, which hides the bones; {@link #submitRenderTasks} draws the
  * model through the face lighting. {@link #applyRenderLayers} draws the other passes.
- * Within the view distance the renderer also calls
- * {@link #addPoseData} after {@code addRenderData}, and {@code adjustModelBonesForRender} calls
+ * Models with moving parts or distant contents get {@link #addPoseData} after
+ * {@code addRenderData}. Within the view distance, {@code adjustModelBonesForRender} calls
  * {@link #poseBones} after it hides the bones. A rebuild of the hidden set calls
  * {@link #addHiddenBones}.
  * <p>
@@ -148,10 +148,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     private static final DataTicket<Boolean> DRAW_MODEL =
             DataTicket.create("projectnublar_machine_draw_model", Boolean.class);
     /**
-     * Set in a frame whose machine is within the view distance, so its bones move; a frame
-     * without it draws the model in its rest pose.
+     * True to move the bones. False keeps the screen and contents on a still model.
+     * A frame without this ticket skips both hooks.
      */
-    private static final DataTicket<Boolean> POSED =
+    protected static final DataTicket<Boolean> POSED =
             DataTicket.create("projectnublar_machine_posed", Boolean.class);
     /** The view for the model passes, including a frame that draws only cracks. */
     private static final DataTicket<MachineView> LIT_VIEW =
@@ -300,14 +300,19 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * Stores in the render state what {@link #poseBones} needs from the machine in this frame,
      * such as the share of a run that is done
      * ({@code machine.progressFraction(task, gameTime, partialTick)}). The renderer calls it for
-     * each frame that draws the machine within the view distance; a farther machine draws in its
-     * rest pose. The base stores nothing.
+     * a moving model and for a still model with {@link #keepsDistantContents}. The base
+     * stores nothing.
      *
      * @param machine     the machine
      * @param renderState the render state of this frame
      * @param partialTick the part of the next tick that has passed, 0 to 1
      */
     protected void addPoseData(T machine, BlockEntityRenderState renderState, float partialTick) {
+    }
+
+    /** Returns true to sample and draw contents and screens even on a distant model. */
+    protected boolean keepsDistantContents() {
+        return false;
     }
 
     /**
@@ -322,26 +327,23 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Keeps the light of a bone that {@link #poseBones} turns about y, such as a swinging door:
-     * each of its faces is lit from the cell that it has unturned, so its brightness does not jump
-     * on the way. The model must draw the bone last, since every vertex after it counts as turned
-     * too.
+     * Keeps the resting light of this bone and its children through all their turns.
      *
      * @param pass the render pass that {@link #poseBones} got
      * @param bone the snapshot of the turned bone, with its turn set
      */
     protected static void keepLightWhileTurned(RenderPassInfo<BlockEntityRenderState> pass,
             BoneSnapshot bone) {
+        keepLightWhileTurned(pass, bone.getBone());
+    }
+
+    /** Keeps a branch lit even when the arm is at rest and has no snapshot. */
+    protected static void keepLightWhileTurned(RenderPassInfo<BlockEntityRenderState> pass,
+            GeoBone bone) {
         MachineView view = pass.getGeckolibData(LIT_VIEW);
-        if (view == null) {
-            return;
+        if (view != null) {
+            view.lighting.keepLightWhileTurned(bone);
         }
-        float angle = bone.getRotY();
-        // GeckoLib calls this at the bone's pivot, just before it draws the bone.
-        pass.addBonePositionListener(bone.getBone(), (_, _, _) -> {
-            Matrix4f pivot = pass.poseStack().last().pose();
-            view.lighting.turned(pivot.m30(), pivot.m32(), angle);
-        });
     }
 
     /**
@@ -392,7 +394,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Submits screen pictures starting at {@link #SCREEN_ORDER} within the pose view distance.
+     * Submits screen pictures starting at {@link #SCREEN_ORDER} for a model with contents.
      * A {@link ScreenLayer.Picture} takes the face shade of its glass, as the glow mask under it
      * does, so a screen keeps its colours when the block model and the renderer take turns. The
      * base draws no pictures.
@@ -406,8 +408,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Submits items inside the machine after any screen pictures. Each posed frame calls this
-     * hook, even without screens. Items use the plain collector and the game's own draw order: a
+     * Submits items inside the machine after any screen pictures. Models with contents call
+     * this hook even without screens. Items use the plain collector and the game's draw order. A
      * see-through item draws over the glass colour. See-through geometry that belongs behind the
      * glass goes to {@link #INSIDE_ORDER}.
      * Read only the data from the pass. The base submits nothing.
@@ -555,9 +557,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Returns true when a machine's model shows the look's dark texture: while it is dark, and
-     * while it has all its parts and no power, as the idle block model's unlit look does. An
-     * unfinished machine keeps its texture.
+     * Returns true for an unfinished machine and for a dark or unpowered finished machine.
      *
      * @param assembled whether the machine has all its parts
      * @param powered   the machine's powered flag ({@code MachineBlockEntity.isPowered()})
@@ -565,7 +565,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * @return true for the dark texture
      */
     static boolean showsDarkTexture(boolean assembled, boolean powered, boolean dark) {
-        return dark || (assembled && !powered);
+        return !assembled || dark || !powered;
     }
 
     /**
@@ -671,8 +671,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             view.handoverEnd = handoverEnd(gameTime);
         }
         if (level instanceof BlockAndTintGetter blocks) {
-            view.light(renderState, blocks, machine.getBlockPos(), machine.getBlockState(),
-                    gameTime);
+            view.light(renderState, blocks, machine.getBlockPos(), machine.getBlockState(), now);
         }
     }
 
@@ -740,8 +739,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * glass as the machine's own see-through texture. It writes no depth so translucent items that
      * draw later stay visible through the pane. Cracks draw last, or alone on the idle model.
      *
-     * @implSpec In a posed frame, calls {@link #submitScreenLayer} if the screens show, then
-     * {@link #submitInside} with the plain collector.
+     * @implSpec On a moving model or a still model with contents, calls
+     * {@link #submitScreenLayer} if the screens show, then {@link #submitInside} with the
+     * plain collector.
      */
     @Override
     public final void applyRenderLayers(RenderPassInfo<BlockEntityRenderState> pass,
@@ -801,7 +801,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         if (drawsGlass(view.glintTexture, view.glint)) {
             RenderType glints = this.glassTypes.computeIfAbsent(view.glintTexture,
                     RenderTypes::bannerPattern);
-            view.submitLit(pass, tasks.order(GLINT_ORDER), glints, view.glint);
+            view.submitLit(pass, tasks.order(GLINT_ORDER), glints, view.glint, null, true);
         }
     }
 
@@ -812,6 +812,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     @Override
     public final void adjustModelBonesForRender(RenderPassInfo<BlockEntityRenderState> pass,
             BoneSnapshots snapshots) {
+        MachineView view = pass.getGeckolibData(LIT_VIEW);
+        if (view != null) {
+            view.lighting.keepLightWhileTurned(null);
+        }
         for (String bone : pass.getOrDefaultGeckolibData(HIDDEN_BONES, NO_BONES)) {
             // GeckoLib's own lookup returns an Optional; a bone the model lacks has no snapshot.
             BoneSnapshot snapshot = snapshots.get(bone).orElse(null);
@@ -819,7 +823,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
                 snapshot.skipRender(true).skipChildrenRender(true);
             }
         }
-        if (pass.getGeckolibData(POSED) != null) {
+        if (Boolean.TRUE.equals(pass.getGeckolibData(POSED))) {
             poseBones(pass, snapshots);
         }
     }
@@ -870,8 +874,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Takes the model and crack data for this frame. Only a full model within the view
-     * distance gets pose data. The status panel updates independently.
+     * Takes model and crack data. Only nearby models move. The status panel updates independently.
      */
     @Override
     public final void extractRenderState(T machine, BlockEntityRenderState renderState,
@@ -892,9 +895,11 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             BlockEntityRenderState.extractBase(machine, renderState, breakProgress);
         }
         RestDraw draw = restDraw(machine);
-        switch (insidePass(fullModel, distanceSqr, getViewDistance(), draw != null)) {
-            case MODEL -> {
-                renderState.addGeckolibData(POSED, Boolean.TRUE);
+        InsidePass inside = contentsPass(fullModel, distanceSqr, getViewDistance(), draw != null);
+        switch (inside) {
+            case MODEL, STILL_MODEL -> {
+                renderState.addGeckolibData(POSED,
+                        inside == InsidePass.MODEL ? Boolean.TRUE : Boolean.FALSE);
                 addPoseData(machine, renderState, partialTick);
             }
             case REST -> {
@@ -968,7 +973,14 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /** The posed model and the independent draw must never submit the same contents. */
     enum InsidePass {
-        MODEL, REST, NONE
+        MODEL, STILL_MODEL, REST, NONE
+    }
+
+    final InsidePass contentsPass(boolean fullModel, double distanceSqr, int viewDistance,
+            boolean hasRestDraw) {
+        InsidePass pass = insidePass(fullModel, distanceSqr, viewDistance, hasRestDraw);
+        return fullModel && pass == InsidePass.NONE && keepsDistantContents()
+                ? InsidePass.STILL_MODEL : pass;
     }
 
     static InsidePass insidePass(boolean fullModel, double distanceSqr, int viewDistance,
@@ -1123,7 +1135,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
         /** Samples the face lighting and hands this view to the frame's model and pictures. */
         void light(GeoRenderState frame, BlockAndTintGetter level, BlockPos master,
-                BlockState masterState, long gameTime) {
+                BlockState masterState, double gameTime) {
             this.lighting.sample(level, master, masterState, gameTime);
             frame.addGeckolibData(LIT_VIEW, this);
         }
@@ -1137,6 +1149,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         void submitLit(RenderPassInfo<BlockEntityRenderState> pass,
                 OrderedSubmitNodeCollector tasks, RenderType type, int colour,
                 PoseStack.@Nullable Pose masterPose) {
+            submitLit(pass, tasks, type, colour, masterPose, false);
+        }
+
+        void submitLit(RenderPassInfo<BlockEntityRenderState> pass,
+                OrderedSubmitNodeCollector tasks, RenderType type, int colour,
+                PoseStack.@Nullable Pose masterPose, boolean glint) {
             LitGeometry draw = this.available;
             if (draw == null) {
                 draw = new LitGeometry(this);
@@ -1147,6 +1165,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             draw.pass = pass;
             draw.colour = colour;
             draw.masterPose = masterPose;
+            draw.glint = glint;
             tasks.submitCustomGeometry(pass.poseStack(), type, draw);
         }
 
@@ -1179,6 +1198,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private PoseStack.@Nullable Pose masterPose;
         private @Nullable VertexConsumer vertices;
         private int colour;
+        private boolean glint;
 
         LitGeometry(MachineView view) {
             this.view = view;
@@ -1192,7 +1212,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             try {
                 stack.last().set(pose);
                 this.vertices = this.masterPose == null
-                        ? this.view.lighting.wrap(buffer, frame.getPreRenderMatrixState())
+                        ? this.view.lighting.wrap(buffer, frame.getPreRenderMatrixState(),
+                                this.glint)
                         : MiningCracks.decal(buffer, this.masterPose);
                 frame.renderPosed(this);
             } finally {
@@ -1208,8 +1229,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         @Override
         public void run() {
             RenderPassInfo<BlockEntityRenderState> frame = Objects.requireNonNull(this.pass);
-            frame.model().render(frame, Objects.requireNonNull(this.vertices), frame.packedLight(),
-                    frame.packedOverlay(), this.colour);
+            PosedDraw.renderModel(frame, Objects.requireNonNull(this.vertices), this.colour);
         }
     }
 

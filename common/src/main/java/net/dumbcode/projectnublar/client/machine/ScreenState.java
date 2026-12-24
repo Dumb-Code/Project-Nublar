@@ -20,6 +20,12 @@ public class ScreenState {
     private double width;
     private double height;
     private double pictureLight;
+    private double cutAt = Double.NEGATIVE_INFINITY;
+    private boolean reopening;
+    private double returnWidth;
+    private double returnHeight;
+    private double returnLight;
+    private float returnHousing;
     private double cutBrightness = 1;
     private boolean working;
     private double workEdgeSeconds;
@@ -50,8 +56,8 @@ public class ScreenState {
     }
 
     /**
-     * Samples one frame. Work edges ease from the share already visible. The power fade uses only
-     * the synced age, including when the first frame falls in the middle of a fade.
+     * Samples one frame. A short cut reverses from the last picture on the screen. A new view
+     * and a fully closed screen take the normal power motion from the synced age.
      *
      * @param frameSeconds the level's game time including the partial tick, in seconds
      * @param working whether the machine is working
@@ -60,20 +66,29 @@ public class ScreenState {
      *     machine with no flip
      */
     public final void step(double frameSeconds, boolean working, boolean powered, double flipAge) {
+        double previousFrame = this.frameSeconds;
         this.frameSeconds = frameSeconds;
         this.flipSeconds =
                 flipAge < 0 ? Double.POSITIVE_INFINITY : flipAge / ScreenTimes.TICKS_PER_SECOND;
+        double edge = frameSeconds - this.flipSeconds;
+        if (!powered) {
+            this.cutAt = edge;
+            this.reopening = false;
+            if (this.powered) {
+                this.cutBrightness = this.glowBrightness;
+            }
+        } else if (!this.powered) {
+            powerBack(edge, this.cutAt);
+        } else if (Math.round(edge * ScreenTimes.TICKS_PER_SECOND)
+                / (double) ScreenTimes.TICKS_PER_SECOND > previousFrame) {
+            // The whole cut was between frames. Only the flip is a whole tick.
+            powerBack(edge, previousFrame);
+        }
         this.width = ScreenSqueeze.width(powered, this.flipSeconds);
         this.height = ScreenSqueeze.height(powered, this.flipSeconds);
-        if (this.powered && !powered) {
-            this.cutBrightness = this.glowBrightness;
-        }
-        if (powered && !this.powered) {
-            for (Meter meter : this.meters) {
-                meter.reset();
-            }
-            this.working = false;
-            this.shareAtEdge = 0;
+        if (this.reopening) {
+            this.width += this.returnWidth * (1 - this.width);
+            this.height += this.returnHeight * (1 - this.height);
         }
         this.powered = powered;
         this.active = working;
@@ -81,9 +96,43 @@ public class ScreenState {
         // A closing picture starts at the last pulse and reaches full brightness at the line.
         double brightness =
                 powered ? this.glowBrightness : 1 + (this.cutBrightness - 1) * this.height;
-        this.pictureLight = brightness * ScreenSqueeze.light(powered, this.flipSeconds);
+        double light = ScreenSqueeze.light(powered, this.flipSeconds);
+        this.pictureLight = brightness * light;
         double fade = flipAge < 0 ? 1 : Easing.STANDARD.apply(flipAge / ScreenTimes.HOUSING_FADE);
+        if (this.reopening) {
+            this.pictureLight += this.returnLight * (1 - light);
+            fade += this.returnHousing * (1 - fade);
+            if (ScreenSqueeze.meterShare(this.flipSeconds) == 1) {
+                this.reopening = false;
+            }
+        }
         this.housingLight = (float) (powered ? fade : 1 - fade);
+    }
+
+    private void powerBack(double edge, double loss) {
+        // Power flips are whole game ticks. The closing may have ended out of view.
+        long offTicks = Math.round((edge - loss) * ScreenTimes.TICKS_PER_SECOND);
+        this.reopening =
+                this.pictureLight > 0
+                        && Double.isFinite(edge)
+                        && offTicks >= 0
+                        && offTicks < ScreenTimes.TURN_OFF;
+        if (this.reopening) {
+            this.returnWidth = this.width;
+            this.returnHeight = this.height;
+            this.returnLight = this.pictureLight;
+            this.returnHousing = this.housingLight;
+            for (Meter meter : this.meters) {
+                meter.value = meter.fill;
+                meter.startChange(edge, false);
+            }
+        } else {
+            for (Meter meter : this.meters) {
+                meter.reset();
+            }
+            this.working = false;
+            this.shareAtEdge = 0;
+        }
     }
 
     private void pulse(boolean working) {
@@ -123,7 +172,7 @@ public class ScreenState {
 
     /** Returns whether work lights may move after the meter load. */
     protected final boolean loaded() {
-        return this.powered && ScreenSqueeze.meterShare(this.flipSeconds) == 1;
+        return this.powered && (this.reopening || ScreenSqueeze.meterShare(this.flipSeconds) == 1);
     }
 
     /** Returns the width share from a dot to the whole line. */
@@ -199,9 +248,10 @@ public class ScreenState {
 
     private void display(Meter meter, double target) {
         // First seen midway through a cut, only the synced target is available.
+        double age = this.reopening ? Double.POSITIVE_INFINITY : this.flipSeconds;
         meter.fill =
                 meter.sampled
-                        ? meter.look.displayedFill(this.powered, this.flipSeconds, meter.value)
+                        ? meter.look.displayedFill(this.powered, age, meter.value)
                         : target;
     }
 

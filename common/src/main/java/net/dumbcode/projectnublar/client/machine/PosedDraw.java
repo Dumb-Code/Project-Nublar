@@ -100,17 +100,21 @@ final class PosedDraw implements SubmitNodeCollector.CustomGeometryRenderer, Run
             bone.apply();
         }
         try {
-            frame.model()
-                    .render(
-                            frame,
-                            Objects.requireNonNull(vertices),
-                            frame.packedLight(),
-                            frame.packedOverlay(),
-                            colour);
+            renderModel(frame, Objects.requireNonNull(vertices), colour);
         } finally {
             for (BoneSnapshot bone : pose) {
                 bone.cleanup();
             }
+        }
+    }
+
+    /** Draws a lit model or the same pose through the unmodified crack decal. */
+    static void renderModel(RenderPassInfo<?> frame, VertexConsumer vertices, int colour) {
+        if (vertices instanceof BlockFaceLighting lighting) {
+            lighting.render(frame, colour);
+        } else {
+            frame.model()
+                    .render(frame, vertices, frame.packedLight(), frame.packedOverlay(), colour);
         }
     }
 }

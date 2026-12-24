@@ -76,9 +76,11 @@ final class EggsInNest {
     }
 
     /** Works out the lid, the arm and the eggs of this frame from the synced values. */
-    void sample(IncubatorBlockEntity machine, long gameTime, float partialTick) {
+    void sample(IncubatorBlockEntity machine, long gameTime, float partialTick, boolean moving) {
         ArmEvent event = machine.armEvent();
-        samplePose(event, machine.lid(), gameTime, partialTick);
+        if (moving) {
+            samplePose(event, machine.lid(), gameTime, partialTick);
+        }
 
         boolean assembled = machine.isAssembled();
         for (int place = 0; place < EGG_PLACES; place++) {
@@ -89,15 +91,17 @@ final class EggsInNest {
                 continue;
             }
             var type = machine.eggSpecies(place);
-            boolean clockRuns = machine.clock(place).running();
-            long seed = seed(machine.getBlockPos(), place);
-            eggs[place].lean.set(spot, event, place, gameTime, partialTick);
             eggs[place].show(
-                    drawing,
-                    spot,
-                    type == null ? null : Dinosaur.speciesProjection(type),
-                    spin(event, place, machine.eggSpin(place), gameTime, partialTick),
-                    wobble(event, place, spot, clockRuns, seed, gameTime, partialTick));
+                    drawing, spot, type == null ? null : Dinosaur.speciesProjection(type));
+            eggs[place].pose(
+                    event,
+                    place,
+                    machine.eggSpin(place),
+                    moving && machine.clock(place).running(),
+                    seed(machine.getBlockPos(), place),
+                    gameTime,
+                    partialTick,
+                    moving);
         }
     }
 
@@ -300,7 +304,7 @@ final class EggsInNest {
         private final Function<EggLook, ItemStack> stacks;
         private final ItemStackRenderState item = new ItemStackRenderState();
         private final Quaternionf turn = new Quaternionf();
-        final ArmTimeline.EggLean lean = new ArmTimeline.EggLean();
+        private final ArmTimeline.EggLean lean = new ArmTimeline.EggLean();
 
         /** Null for a place that draws nothing. */
         private @Nullable EggSpot spot;
@@ -323,17 +327,30 @@ final class EggsInNest {
             spot = null;
         }
 
-        void show(
-                Drawing newDrawing,
-                EggSpot newSpot,
-                @Nullable SpeciesProjection newSpecies,
-                float spinDegrees,
-                float wobbleDegrees) {
+        void show(Drawing newDrawing, EggSpot newSpot, @Nullable SpeciesProjection newSpecies) {
             drawing = newDrawing;
             spot = newSpot;
             species = newSpecies;
-            spin = spinDegrees;
-            wobble = wobbleDegrees;
+        }
+
+        void pose(
+                ArmEvent event,
+                int place,
+                float storedSpin,
+                boolean clockRuns,
+                long seed,
+                long gameTime,
+                float partialTick,
+                boolean moving) {
+            if (spot == null) {
+                return;
+            }
+            ArmEvent shown = moving ? event : ArmEvent.AT_REST;
+            lean.set(spot, shown, place, gameTime, partialTick);
+            spin = spin(shown, place, storedSpin, gameTime, partialTick);
+            wobble = moving
+                    ? wobble(event, place, spot, clockRuns, seed, gameTime, partialTick)
+                    : 0;
         }
 
         void submit(
@@ -350,6 +367,8 @@ final class EggsInNest {
                         -(bounds.minX + bounds.maxX) / 2,
                         -bounds.minY,
                         -(bounds.minZ + bounds.maxZ) / 2);
+                // The shell, stamp and cracks all use cutout sprites. The solid item pass
+                // draws them before the glass, independent of the collector's order.
                 item.submit(poses, tasks, light, OverlayTexture.NO_OVERLAY, 0);
             } finally {
                 poses.popPose();

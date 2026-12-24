@@ -17,22 +17,19 @@ import net.minecraft.server.level.ServerLevel;
  * <p>
  * Server only. Game-thread only.
  */
-final class FaultSmoke {
+public final class FaultSmoke {
     /**
      * The large smoke particles of one puff. A start value from vanilla's lava fizz (level event
      * 1501), to look at in game.
      */
     private static final int PARTICLES_PER_PUFF = 8;
-    /**
-     * The spread of a puff's particles around its centre, in blocks, across the two horizontal
-     * axes. A start value: vanilla's lava fizz scatters its smoke over one block.
-     */
-    private static final double PUFF_SPREAD_BLOCKS = 0.25;
+    /** Start value. Horizontal distance from the panel to the puff, in blocks. */
+    private static final double SIDE_BLOCKS = 0.75;
     /**
      * How far above the top of the machine a puff starts, in blocks. A start value: vanilla's
      * lava fizz starts its smoke 0.2 above the block.
      */
-    private static final double PUFF_HEIGHT_BLOCKS = 0.2;
+    public static final double HEIGHT_ABOVE_TOP = 0.2;
     /** The particles' speed: none, as in vanilla's lava fizz; large smoke rises on its own. */
     private static final double PUFF_SPEED = 0.0;
     /** The game time of no pending power loss. */
@@ -44,6 +41,8 @@ final class FaultSmoke {
     private int lossPuffsDone;
     /** True when the puff of the power back has not gone out yet. */
     private boolean backPuffDue;
+
+    FaultSmoke() {}
 
     /**
      * Starts the puffs of a power loss: the first is due now.
@@ -89,10 +88,14 @@ final class FaultSmoke {
         return due;
     }
 
+    /** Returns one component of the offset across the player's view of the machine. */
+    public static double sideOffset(double component, double across) {
+        return across == 0 ? 0 : SIDE_BLOCKS * component / across;
+    }
+
     /**
-     * Sends one puff to the players who see it: one {@code sendParticles} of
-     * {@code minecraft:large_smoke}, centred over the machine's footprint, just above its top
-     * row.
+     * Sends one puff beside the panel to each player who can see it. The client scatters a
+     * nonzero spread on a Gaussian curve with no limit. Start every particle at the vent.
      *
      * @param level   the machine's level
      * @param machine the master's block
@@ -104,8 +107,17 @@ final class FaultSmoke {
         BlockPos far = machine.cellPos(master, facing, machine.definition().cellCount() - 1);
         double x = (master.getX() + far.getX() + 1) / 2.0;
         double z = (master.getZ() + far.getZ() + 1) / 2.0;
-        double y = Math.max(master.getY(), far.getY()) + 1 + PUFF_HEIGHT_BLOCKS;
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y, z, PARTICLES_PER_PUFF,
-                PUFF_SPREAD_BLOCKS, 0.0, PUFF_SPREAD_BLOCKS, PUFF_SPEED);
+        double y = Math.max(master.getY(), far.getY()) + 1 + HEIGHT_ABOVE_TOP;
+        var players = level.players();
+        for (int i = 0; i < players.size(); i++) {
+            var player = players.get(i);
+            double dx = x - player.getX();
+            double dz = z - player.getZ();
+            double across = Math.hypot(dx, dz);
+            double sideX = across == 0 ? SIDE_BLOCKS : sideOffset(dz, across);
+            double sideZ = -sideOffset(dx, across);
+            level.sendParticles(player, ParticleTypes.LARGE_SMOKE, false, false,
+                    x + sideX, y, z + sideZ, PARTICLES_PER_PUFF, 0, 0, 0, PUFF_SPEED);
+        }
     }
 }
