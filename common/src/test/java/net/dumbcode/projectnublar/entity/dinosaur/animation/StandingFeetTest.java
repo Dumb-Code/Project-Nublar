@@ -64,10 +64,10 @@ import org.junit.jupiter.api.Test;
  * and the bones as the game draws them.
  */
 class StandingFeetTest {
-    /** The adults: render scale, walk in blocks per tick, and the ticks from rest to it. */
     /** The ticks after which something cuts the blend of a start. */
     private static final int[] CUTS = {1, 4, 8, 12};
 
+    /** The adults: render scale, walk in blocks per tick, and the ticks from rest to it. */
     private static final List<Adult> ADULTS =
             List.of(
                     new Adult("velociraptor", 0.6, 0.11, 6),
@@ -438,14 +438,14 @@ class StandingFeetTest {
         }
     }
 
-    /** An attack that begins inside the soft start. */
+    /** A drink that begins inside the soft start. It bends the legs of all six species. */
     @Test
     void noFootJumpsWhenAnActionBeginsInTheBlend() {
         for (Adult adult : ADULTS) {
             for (int ticks : CUTS) {
                 for (boolean isFromDefault : new boolean[] {true, false}) {
                     Walk walk = startedWalk(adult, isFromDefault, ticks);
-                    walk.act("attack1");
+                    walk.act("drink");
                     walk.actsOnTheWay = true;
                     walk.play(adult.pace, 1);
                     String numbers = adult.species + " after " + ticks + ": " + walk.farthestStep;
