@@ -95,6 +95,7 @@ public final class VehicleMover {
         Surroundings around = SURROUNDINGS.get();
         around.setBoxes(vehicle, yaw, newYaw);
         if (!collectForMove(vehicle, step, swingX, swingZ, around)) {
+            out.waits = true;
             out.cutX = step.x != 0.0;
             out.cutZ = step.z != 0.0;
             out.stands = vehicle.onGround();
@@ -309,42 +310,54 @@ public final class VehicleMover {
     }
 
     /**
-     * Returns whether the cable of a winch lifts a vehicle that something has just stopped. It
-     * lifts a vehicle over blocks only, and not over an animal or another vehicle.
+     * Returns whether a block is close before a vehicle that something has stopped on its cable. An
+     * animal and another vehicle are no blocks.
      *
      * @param vehicle the vehicle
      * @param winch its winch
-     * @param hookIsHigher whether the hook is above the winch; else only a low bank lifts it
      * @param stopped the step that something has stopped
      */
-    static boolean isLiftedByItsCable(
-            VehicleEntity vehicle, WinchRule.State winch, boolean hookIsHigher, Result stopped) {
-        double x = vehicle.getX();
-        double y = vehicle.getY();
-        double z = vehicle.getZ();
+    static boolean isStoppedByBlocks(VehicleEntity vehicle, WinchRule.State winch, Result stopped) {
+        // A bank also stops a vehicle that is lower than its top by a hair, so look a bit deeper.
+        double y = winch.isLifted() ? vehicle.getY() - CarSpace.EDGE : vehicle.getY();
         Surroundings around = SURROUNDINGS.get();
-        around.setBoxes(vehicle, vehicle.getYRot(), vehicle.getYRot());
-        around.startRegion();
-        around.cover(around.after, x, z);
-        around.cover(around.after, x + 1.0, z + 1.0);
-        around.cover(around.after, x - 1.0, z - 1.0);
-        double low = WinchRule.lastGround(winch) + WinchRule.LOW_BANK;
-        AABB region = around.region(Math.min(y, low), Math.max(y, low) + around.highest());
-        return around.collectBlocks(vehicle.level(), vehicle, region)
+        return collectAhead(vehicle, y, around)
                 && !WinchRule.isWayFree(
-                        around.space.at(x, y, z),
+                        around.space.at(vehicle.getX(), y, vehicle.getZ()),
                         around.after,
                         stopped.wantedRearX,
-                        stopped.wantedRearZ)
-                && (hookIsHigher
-                        || WinchRule.isBankLow(
-                                winch,
-                                around.space,
-                                around.after,
-                                x,
-                                z,
-                                stopped.wantedRearX,
-                                stopped.wantedRearZ));
+                        stopped.wantedRearZ);
+    }
+
+    /**
+     * Returns whether the bank that has stopped a vehicle is so low that the cable lifts it also
+     * toward a hook that is lower than the winch ({@link WinchRule#isBankLow}).
+     *
+     * @param vehicle the vehicle
+     * @param winch its winch
+     * @param stopped the step that the bank has stopped
+     */
+    static boolean isBankLow(VehicleEntity vehicle, WinchRule.State winch, Result stopped) {
+        Surroundings around = SURROUNDINGS.get();
+        return collectAhead(vehicle, WinchRule.lastGround(winch) + WinchRule.LOW_BANK, around)
+                && WinchRule.isBankLow(
+                        winch,
+                        around.space,
+                        around.after,
+                        vehicle.getX(),
+                        vehicle.getZ(),
+                        stopped.wantedRearX,
+                        stopped.wantedRearZ);
+    }
+
+    /** Collects the blocks up to one block around a vehicle, as if it were at another height. */
+    private static boolean collectAhead(VehicleEntity vehicle, double y, Surroundings around) {
+        around.setBoxes(vehicle, vehicle.getYRot(), vehicle.getYRot());
+        around.startRegion();
+        around.cover(around.after, vehicle.getX() + 1.0, vehicle.getZ() + 1.0);
+        around.cover(around.after, vehicle.getX() - 1.0, vehicle.getZ() - 1.0);
+        AABB region = around.region(y, y + around.highest());
+        return around.collectBlocks(vehicle.level(), vehicle, region);
     }
 
     /**
@@ -692,6 +705,9 @@ public final class VehicleMover {
         /** Whether the vehicle stands on something now. */
         public boolean stands;
 
+        /** Whether a part of the world around the vehicle is not loaded, so it did not move. */
+        public boolean waits;
+
         private void startAnew() {
             x = 0.0;
             y = 0.0;
@@ -706,6 +722,7 @@ public final class VehicleMover {
             stepped = false;
             turned = false;
             stands = false;
+            waits = false;
         }
 
         private void take(CarSpace.Way way) {

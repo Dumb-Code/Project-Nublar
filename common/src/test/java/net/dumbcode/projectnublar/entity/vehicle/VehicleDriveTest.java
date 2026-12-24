@@ -24,6 +24,14 @@ class VehicleDriveTest {
         assertFalse(VehicleDrive.goesOnFrom(SEEN, SEEN.add(6.7, 0.0, 0.0)));
     }
 
+    /** Else a parked car would turn by up to 0.83 degrees when somebody gets in at once. */
+    @Test
+    void theYawOfTheServerCountsForACarThatStands() {
+        assertFalse(VehicleDrive.goesOnFrom(SEEN, SEEN));
+        assertFalse(VehicleDrive.goesOnFrom(SEEN, SEEN.add(0.005, 0.0, 0.005)));
+        assertTrue(VehicleDrive.goesOnFrom(SEEN, SEEN.add(0.02, 0.0, 0.0)));
+    }
+
     /** Else the car would start inside the ledge that it has just climbed. */
     @Test
     void atAnotherHeightThePlaceOfTheServerCounts() {

@@ -80,6 +80,25 @@ class WheelGroundTest {
     }
 
     /** The car stands on the ground, and what is higher beside it is not under its wheels. */
+    /** The picture rolls its wheels over the real blocks. */
+    @Test
+    void eachWheelKnowsTheRealTopOfItsOwnBlockColumn() {
+        // Half a block higher per block to the south, and one more on the left side.
+        WheelGround.Columns steps =
+                (x, z) -> z >= 14 ? Double.NaN : (z >= 10 ? 0.5 : 0.0) + (x >= 5 ? 1.0 : 0.0);
+        Car jeep = jeep();
+        jeep.at(steps, 5.0, 1.5, 10.0, 0.0F);
+        // Left front, left rear, right front, right rear, above the car's place of 1.5.
+        assertEquals(0.0, jeep.ground.top(0), 1.0E-9);
+        assertEquals(-0.5, jeep.ground.top(1), 1.0E-9);
+        assertEquals(-1.0, jeep.ground.top(2), 1.0E-9);
+        assertEquals(-1.5, jeep.ground.top(3), 1.0E-9);
+
+        jeep.at(steps, 5.0, 1.5, 13.0, 0.0F);
+        assertTrue(Double.isNaN(jeep.ground.top(0)), "no ground in reach");
+        assertEquals(0.0, jeep.ground.top(1), 1.0E-9);
+    }
+
     @Test
     void aKerbOrAWallBesideTheCarDoesNotLiftIt() {
         for (Car car : cars()) {

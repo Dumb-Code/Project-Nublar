@@ -31,8 +31,8 @@ public final class EdgeSlide {
     private static final double LEAST_DOWN = 0.3;
 
     /**
-     * After so many ticks the own way of the car works against its slide. Its body rubs on the
-     * blocks from then on.
+     * After so many ticks the body of a car rubs on the blocks. Of a car that rolls back, away from
+     * its free side, it does so at once.
      */
     private static final int TICKS_WITHOUT_RUB = 12;
 
@@ -53,10 +53,10 @@ public final class EdgeSlide {
 
     /**
      * Lets a car slide on for one tick toward the side where it is free after the shortest way. It
-     * keeps to that side for as long as it is free there.
+     * keeps to that side for as long as it can get free there, also when it rolls back and another
+     * side is nearer by then. Its own speed fades then, else it would shake to and fro.
      *
-     * @param car the car, which has no wheel on the ground; its slide changes, and after a long
-     *     slide its speed
+     * @param car the car, which has no wheel on the ground; its slide changes, and its speed can
      * @param space the solid things around the car, with the car at its place. They must reach
      *     {@link #MOST_WAY} to each side and {@code down} below it
      * @param boxes the boxes of the car
@@ -67,16 +67,15 @@ public final class EdgeSlide {
      */
     public static boolean push(
             CarState car, CarSpace space, CarSpace.Boxes boxes, float yawDegrees, double down) {
-        boolean goesOn =
-                car.slides
-                        && isFree(
-                                space, boxes, car.slideWay, yawDegrees, car.slideLeft, LEAST_DOWN);
+        double wayLeft = car.slideLeft;
+        boolean goesOn = car.slides && isStillFree(car, space, boxes, yawDegrees);
         if (!goesOn && !findWayOut(car, space, boxes, yawDegrees, down)) {
             car.slideX = 0.0;
             car.slideZ = 0.0;
             return false;
         }
 
+        boolean rollsBack = car.slides && car.slideLeft > wayLeft;
         double eastward = wayX(car.slideWay, yawDegrees);
         double southward = wayZ(car.slideWay, yawDegrees);
         double before = car.slideX * eastward + car.slideZ * southward;
@@ -90,10 +89,29 @@ public final class EdgeSlide {
         car.slideZ = speed * southward;
         car.slideLeft = Math.max(0.0, car.slideLeft - speed);
         car.slideTicks++;
-        if (car.slideTicks > TICKS_WITHOUT_RUB) {
+        if (rollsBack || car.slideTicks > TICKS_WITHOUT_RUB) {
             car.speed = Math.abs(car.speed) < STANDS ? 0.0 : RUB * car.speed;
         }
         return true;
+    }
+
+    /**
+     * Returns whether a sliding car can still get free at the side that it has chosen, and notes
+     * how far that is. It is farther in each tick for a car that rolls back to the high ground.
+     */
+    private static boolean isStillFree(
+            CarState car, CarSpace space, CarSpace.Boxes boxes, float yawDegrees) {
+        int way = car.slideWay;
+        if (isFree(space, boxes, way, yawDegrees, car.slideLeft, LEAST_DOWN)) {
+            return true;
+        }
+        for (double far = ROUND; far <= MOST_WAY; far += ROUND) {
+            if (isFree(space, boxes, way, yawDegrees, far, LEAST_DOWN)) {
+                car.slideLeft = far;
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

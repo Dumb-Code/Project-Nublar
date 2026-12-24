@@ -38,6 +38,12 @@ public final class VehicleTerrain {
     /** A car that slides off an edge looks for its ground at most this far below, in blocks. */
     private static final double MOST_SLIDE_DOWN = 4.0;
 
+    /**
+     * A car whose body is carried farther than this from its middle, in blocks, on all four sides
+     * lies firmly. On a pillar one block wide it does not.
+     */
+    private static final double CARRIED_FROM = 0.51;
+
     /** The place of a vehicle can be this far above or below its ground, in blocks. */
     private static final double ROUNDING = 1.0E-3;
 
@@ -179,12 +185,15 @@ public final class VehicleTerrain {
     }
 
     /**
-     * Returns the height of the ground under the front wheels above the place of a vehicle, in
-     * blocks: that of the lower one. It is NaN when a wheel has none in reach.
+     * Returns the height of the ground under the two wheels of an axle above the place of a
+     * vehicle, in blocks: that of the lower one. It is NaN when a wheel has none in reach.
+     *
+     * @param vehicle the vehicle
+     * @param axle the index of the axle; 0 = the front one
      */
-    static double groundUnderFrontWheels(VehicleEntity vehicle) {
+    static double groundUnderAxle(VehicleEntity vehicle, int axle) {
         VehicleSpec spec = vehicle.spec();
-        double forward = spec.wheelForward()[0];
+        double forward = spec.wheelForward()[axle];
         double left = spec.track() / 2.0;
         State state = vehicle.terrain;
         state.lookAt(vehicle);
@@ -243,26 +252,22 @@ public final class VehicleTerrain {
 
     /**
      * Lets a car that has no wheel on the ground, and lies on an edge with its body only, slide on
-     * toward its free side by one tick ({@link EdgeSlide}). It asks the wheels of the last {@link
-     * #poseOfTheCar}.
-     *
-     * <p>A car whose cable pulls it does not slide: the cable holds it. An unfinished vehicle does
-     * not either; it stays where it is built.
+     * toward its free side by one tick ({@link EdgeSlide}). A car whose cable pulls it does not
+     * slide: the cable holds it.
      *
      * @param vehicle the vehicle
      * @param car the state of the car; its slide changes
      * @return whether it slides; false also when no side is free
      */
     static boolean slidesOff(VehicleEntity vehicle, CarState car) {
-        WheelGround wheels = lastWheels(vehicle);
-        if (!wheels.isHanging() || !vehicle.isComplete() || car.winch.isPulling()) {
+        if (car.winch.isPulling() || !hangsOnAnEdge(vehicle)) {
             return false;
         }
         VehicleMover.Surroundings around = VehicleMover.surroundings();
         double x = vehicle.getX();
         double y = vehicle.getY();
         double z = vehicle.getZ();
-        double under = wheels.highestUnderWheels();
+        double under = lastWheels(vehicle).highestUnderWheels();
         double down =
                 under > y - MOST_SLIDE_DOWN
                         ? y - under - VehicleSpec.STEP_HEIGHT
@@ -278,6 +283,38 @@ public final class VehicleTerrain {
         around.collectStoppers(vehicle, region);
         around.space.at(x, y, z);
         return EdgeSlide.push(car, around.space, around.after, vehicle.getYRot(), down);
+    }
+
+    /**
+     * Returns whether a vehicle that stands has no wheel on the ground and lies on an edge with its
+     * body only, so that it slides off. On a bridge with gaps it lies firmly, and on the deck of a
+     * truck or on a big animal it is carried. An unfinished vehicle stays where it is built.
+     *
+     * @param vehicle the vehicle
+     */
+    static boolean hangsOnAnEdge(VehicleEntity vehicle) {
+        return vehicle.isComplete() && wheels(vehicle).isHanging() && !isCarried(vehicle);
+    }
+
+    private static boolean isCarried(VehicleEntity vehicle) {
+        VehicleMover.Surroundings around = VehicleMover.surroundings();
+        double x = vehicle.getX();
+        double y = vehicle.getY();
+        double z = vehicle.getZ();
+        around.setBoxes(vehicle, vehicle.getYRot(), vehicle.getYRot());
+        around.startRegion();
+        around.cover(around.after, x, z);
+        AABB region = around.region(y - CarSpace.GROUND_REACH, y + CarSpace.EDGE_FALL);
+        if (!around.collectBlocks(vehicle.level(), vehicle, region)) {
+            return true;
+        }
+        around.space.at(x, y, z);
+        if (around.space.isCarriedAround(around.after, CARRIED_FROM)) {
+            return true;
+        }
+        around.space.clear();
+        around.collectStoppers(vehicle, region);
+        return around.space.isAtEdge(around.after);
     }
 
     private static double reach(VehicleSpec spec) {

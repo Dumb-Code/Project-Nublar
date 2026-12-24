@@ -159,6 +159,31 @@ class EdgeSlideTest {
         assertEquals(2.45, x, EXACT);
     }
 
+    /** The blocks end as a staircase, and the truck rolls back to them at 1 block per second. */
+    @Test
+    void aTruckThatRollsBackAtADiagonalSideKeepsToOneSideAndIsSoonFree() {
+        for (int x = -20; x < 20; x++) {
+            box(x, 0.0, -50.0, x + 1.0, 2.0, -x);
+        }
+        double x = 3.2;
+        double z = 6.94;
+        car.speed = -1.0;
+        int way = -1;
+        int changes = 0;
+        int ticks = 1;
+        while (set(TRUCK, -6.0F, x, z)) {
+            ticks++;
+            assertTrue(ticks <= 18, "it still hangs at " + x + ", " + z);
+            assertTrue(push(-6.0F, 1.4));
+            assertTrue(ticks < 5 || car.speed > -0.9, "its own speed does not fade");
+            changes += way >= 0 && car.slideWay != way ? 1 : 0;
+            way = car.slideWay;
+            x += car.slideX + 0.05 * car.speed * Math.sin(Math.toRadians(6.0));
+            z += car.slideZ + 0.05 * car.speed * Math.cos(Math.toRadians(6.0));
+        }
+        assertTrue(changes <= 1, "it changed its side " + changes + " times");
+    }
+
     /** Else it would tremble between its own way and its slide for as long as the pit is. */
     @Test
     void aCarThatStillHangsAfterTwelveTicksLosesItsOwnSpeed() {
@@ -167,6 +192,8 @@ class EdgeSlideTest {
         set(JEEP, 0.0F, 0.8, 0.5);
         for (int tick = 0; tick < 12; tick++) {
             assertTrue(push(0.0F, DEEP));
+            // The pillar goes along with the car: it is as far from its free side as before.
+            car.slideLeft = 1.75;
         }
         assertEquals(-5.0, car.speed, 0.0);
         push(0.0F, DEEP);
@@ -205,6 +232,47 @@ class EdgeSlideTest {
         assertEquals(0.05, car.slideX, EXACT);
     }
 
+    /** Whatever the place on the bridge is, and also across it at a slant. */
+    @Test
+    void aBridgeWithGapsCarriesACarOnAllSidesOfItsMiddle() {
+        for (int gap = 1; gap <= 2; gap++) {
+            space.clear();
+            for (int z = -60; z < 60; z += gap + 1) {
+                box(-1.0, 1.0, z, 2.0, 2.0, z + 1.0);
+            }
+            for (Car kind : new Car[] {JEEP, TRUCK}) {
+                for (double z = 0.0; z < 3.0; z += 0.05) {
+                    for (float yaw : new float[] {0.0F, 20.0F, 180.0F}) {
+                        set(kind, yaw, 0.5 - middleX(kind, yaw), z);
+                        assertTrue(
+                                space.isCarriedAround(boxes, 0.51),
+                                kind + ", gap " + gap + ", at " + z + ", yaw " + yaw);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void neitherAnEdgeNorANarrowPillarCarriesACarOnAllSides() {
+        box(-50.0, 0.0, -50.0, 0.0, 2.0, 50.0);
+        for (Car kind : new Car[] {JEEP, TRUCK}) {
+            for (int yaw = 0; yaw < 360; yaw += 3) {
+                assertTrue(set(kind, yaw, -mostWestern(kind, yaw), 0.0));
+                assertFalse(space.isCarriedAround(boxes, 0.51), kind + " at " + yaw);
+            }
+        }
+
+        space.clear();
+        box(0.0, 0.0, -1.0, 1.0, 2.0, 1.0);
+        set(JEEP, 0.0F, 0.5, 0.145);
+        assertFalse(space.isCarriedAround(boxes, 0.51));
+        // It is far below the car, or it is a wall beside it.
+        box(-9.0, 0.0, -9.0, 9.0, 1.9, 9.0);
+        box(1.9, 0.0, -9.0, 9.0, 3.0, 9.0);
+        assertFalse(space.isCarriedAround(boxes, 0.51));
+    }
+
     @Test
     void aSlideRunsOutInAFewTicks() {
         car.slideX = 0.1;
@@ -234,6 +302,11 @@ class EdgeSlideTest {
     private boolean push(float yaw, double down) {
         CarModel.slide(car, EdgeSlide.push(car, space, boxes, yaw, down));
         return car.slides;
+    }
+
+    /** Returns how far to the east the middle of the body is from the place of the car. */
+    private static double middleX(Car kind, double yaw) {
+        return -(kind.nose - kind.length / 2.0) * Math.sin(Math.toRadians(yaw));
     }
 
     /** Returns how far to the east the most western wheel is from the place of the car. */

@@ -575,6 +575,45 @@ public final class CarSpace {
         return stands(boxes) || (isAtEdge(boxes) && !isBesideSomethingHigher(boxes));
     }
 
+    /**
+     * Returns whether something carries the car on all four sides of its middle: ahead, behind,
+     * left and right. So it is on a bridge with gaps, also when each wheel is over one of them, but
+     * not on the edge of a ledge and not on a pillar one block wide.
+     *
+     * @param boxes the boxes of the car
+     * @param from how far from its middle the car must be carried to each side, in blocks
+     */
+    public boolean isCarriedAround(Boxes boxes, double from) {
+        double ahead = 0.0;
+        double behind = 0.0;
+        double left = 0.0;
+        double right = 0.0;
+        for (int solid = 0; solid < solids; solid++) {
+            double gap = at[Y] - max[Y][solid];
+            if (gap < -EDGE || gap > GROUND_REACH || !isUnderCar(boxes, solid)) {
+                continue;
+            }
+            for (int box = 0; box < boxes.count; box++) {
+                if (isAimed(boxes, box)) {
+                    double x = nearest(solid, X, boxes.middle[X][box]);
+                    double z = nearest(solid, Z, boxes.middle[Z][box]);
+                    double forward = z * boxes.cos - x * boxes.sin - boxes.middleAhead;
+                    double toTheLeft = x * boxes.cos + z * boxes.sin;
+                    ahead = Math.max(ahead, forward);
+                    behind = Math.max(behind, -forward);
+                    left = Math.max(left, toTheLeft);
+                    right = Math.max(right, -toTheLeft);
+                }
+            }
+        }
+        return Math.min(Math.min(ahead, behind), Math.min(left, right)) > from;
+    }
+
+    /** Returns the place on a solid thing that is nearest to one from the car's place. */
+    private double nearest(int solid, int axis, double place) {
+        return Math.clamp(place, min[axis][solid] - at[axis], max[axis][solid] - at[axis]);
+    }
+
     private boolean isBesideSomethingHigher(Boxes boxes) {
         for (int solid = 0; solid < solids; solid++) {
             if (max[Y][solid] > at[Y] + EDGE_FALL

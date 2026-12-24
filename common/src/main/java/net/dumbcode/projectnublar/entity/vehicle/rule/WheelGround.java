@@ -346,6 +346,16 @@ public final class WheelGround implements GroundPose.Heights {
     }
 
     /**
+     * Returns the top of the block column under a wheel above the car's place, or NaN when it has
+     * no ground in reach. The car does not drive on it, but on the smooth ground of {@link #at}.
+     *
+     * @param wheel the index of the wheel: the left side from the front to the rear, then the right
+     */
+    public double top(int wheel) {
+        return topUnder(wheel / axles.length, wheel % axles.length) - placeY;
+    }
+
+    /**
      * Returns the height of the ground under the middle of the car, in the world, or NaN when a
      * wheel of the first or the last axle has no ground.
      */
