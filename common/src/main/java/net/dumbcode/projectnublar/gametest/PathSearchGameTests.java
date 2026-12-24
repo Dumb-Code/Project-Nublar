@@ -655,11 +655,15 @@ public final class PathSearchGameTests {
     }
 
     /**
-     * No ledge is in reach, so it looks for a way to one of the banks 25 blocks away. A refused
-     * search that closed them would end the run, and the next one comes 200 ticks later.
+     * No ledge is in reach, so it looks for a way to the bank 18 blocks away. A refused search that
+     * closed the bank would end the run, and the next one comes 200 ticks later.
+     *
+     * <p>Its environment sets {@code water.bank_search_radius} to 18. The search looks through
+     * walls, and with the 32 blocks of a normal world it found the floor of the arenas beside this
+     * one: a second bank, for which it asks once more.
      */
     public static void aRefusedBankSearchClosesNoBank(GameTestHelper helper) {
-        SwimLake lake = SwimLake.pit(helper, 1, 50, 1, 22, LAKE_DEPTH);
+        SwimLake lake = SwimLake.pit(helper, 1, 42, 1, 22, LAKE_DEPTH);
         TestSwimmer swimmer = lake.add(TestSwimmer.onlySeeking(helper), 1, 25, 12);
         lake.setStamina(swimmer, TIRED_SHARE);
         WalkTarget old = sendTo(swimmer, helper.absolutePos(new BlockPos(30, FLOOR_Y - 1, 12)));
@@ -692,7 +696,7 @@ public final class PathSearchGameTests {
                             helper.assertTrue(
                                     TestSwimmer.walksTo(swimmer, bank), "not to the bank");
                             double way = Math.abs(bank.getX() + 0.5 - swimmer.getX());
-                            helper.assertTrue(way > 20, "the bank is only " + way + " blocks away");
+                            helper.assertTrue(way > 15, "the bank is only " + way + " blocks away");
                             lake.end(swimmer);
                             endCount(swimmer);
                         })
@@ -725,7 +729,7 @@ public final class PathSearchGameTests {
                         1,
                         () -> {
                             takePlaces(helper, PLACES);
-                            animal.getNavigation().recomputePath();
+                            SearchControl.of(animal).requestReplacement();
                             assertKeepsPath(helper, animal, first[0]);
                         })
                 .thenExecuteAfter(

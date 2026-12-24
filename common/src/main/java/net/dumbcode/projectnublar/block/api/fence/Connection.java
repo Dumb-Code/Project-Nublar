@@ -3,8 +3,10 @@ package net.dumbcode.projectnublar.block.api.fence;
 import net.dumbcode.projectnublar.block.api.geometry.RotatedRayBox;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFenceBase;
 import net.dumbcode.projectnublar.util.LineUtils;
+import net.dumbcode.projectnublar.world.FenceReports;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -15,6 +17,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -68,7 +71,8 @@ public class Connection {
     private static final double BROKEN_WIRE_MIN_BEND = 0.25D;
     private static final double BROKEN_WIRE_SIDE_BEND = 0.9D;
 
-    private final Runnable reRenderCallback;
+    /** The block entity that holds this wire, or for which it was made. */
+    private final BlockEntity owner;
     private final ConnectionType type;
 
     private final double offset;
@@ -107,21 +111,8 @@ public class Connection {
 
     private final VoxelShape collisionShape;
 
-    public Connection(BlockEntity internalBlockEntity, ConnectionType type, double offset, BlockPos from, BlockPos to, BlockPos previous, BlockPos next, BlockPos position) {
-        this(() -> {
-            if (internalBlockEntity instanceof BlockEntityElectricFenceBase fence) {
-                fence.onConnectionChanged();
-            } else {
-                Level level = internalBlockEntity.getLevel();
-                if (level != null) {
-                    level.sendBlockUpdated(position, Blocks.AIR.defaultBlockState(), internalBlockEntity.getBlockState(), 3);
-                }
-            }
-        }, type, offset, from, to, previous, next, position);
-    }
-
-    private Connection(Runnable reRenderCallback, ConnectionType type, double offset, BlockPos from, BlockPos to, BlockPos previous, BlockPos next, BlockPos position) {
-        this.reRenderCallback = reRenderCallback;
+    public Connection(BlockEntity owner, ConnectionType type, double offset, BlockPos from, BlockPos to, BlockPos previous, BlockPos next, BlockPos position) {
+        this.owner = owner;
         this.type = type;
         this.offset = offset;
         this.position = position;
@@ -178,22 +169,60 @@ public class Connection {
         if (!this.setBrokenSilently(broken)) {
             return this;
         }
-        this.reRenderCallback.run();
+        this.refreshOwner();
         return this;
     }
 
+    private void refreshOwner() {
+        if (this.owner instanceof BlockEntityElectricFenceBase fence) {
+            fence.onConnectionChanged();
+            return;
+        }
+        Level level = this.owner.getLevel();
+        if (level != null) {
+            level.sendBlockUpdated(this.position, Blocks.AIR.defaultBlockState(), this.owner.getBlockState(), 3);
+        }
+    }
+
+    /** Sets the saved state of a wire that is loaded or copied. That is no change, so nobody hears of it. */
     private Connection silentlySetBroken(boolean broken) {
-        this.setBrokenSilently(broken);
+        this.broken = broken;
+        this.invalidateRenderData();
         return this;
     }
 
+    /**
+     * Cuts or repairs this wire. It redraws nothing and sends no block update: the caller does that for
+     * all wires of the block at once. A change of a wire that hangs in its block is reported
+     * ({@link #reportRun}); a wire that is not strung yet is reported when the block takes it.
+     *
+     * @return whether the wire changed
+     */
     public boolean setBrokenSilently(boolean broken) {
         if (this.broken == broken) {
             return false;
         }
         this.broken = broken;
         this.invalidateRenderData();
+        if (this.owner instanceof ConnectableBlockEntity holder && holder.getConnections().contains(this)) {
+            this.reportRun(this.owner.getLevel());
+        }
         return true;
+    }
+
+    /**
+     * Reports each block of this wire's run to {@link FenceReports}, because the wire or its power
+     * changed: a wire has power only when its whole run is complete, so one cut takes the power from all
+     * of it. Does nothing on a client.
+     *
+     * @param level the level of the wire, or null before its block has one
+     */
+    public void reportRun(@Nullable Level level) {
+        if (level instanceof ServerLevel server) {
+            for (BlockPos pos : LineUtils.getBlocksInbetween(this.from, this.to, this.offset)) {
+                FenceReports.report(server, pos);
+            }
+        }
     }
 
     private Connection silentlySetSign(boolean sign) {
@@ -215,7 +244,7 @@ public class Connection {
     }
 
     public Connection copy() {
-        return new Connection(this.reRenderCallback, this.type, this.offset, this.from, this.to, this.previous, this.next, this.position)
+        return new Connection(this.owner, this.type, this.offset, this.from, this.to, this.previous, this.next, this.position)
             .silentlySetBroken(this.broken)
             .silentlySetSign(this.sign);
     }
@@ -695,10 +724,6 @@ public class Connection {
         return value * value;
     }
 
-    public Runnable getReRenderCallback() {
-        return reRenderCallback;
-    }
-
     public ConnectionType getType() {
         return type;
     }
@@ -737,7 +762,7 @@ public class Connection {
         }
         this.sign = sign;
         this.invalidateRenderData();
-        this.reRenderCallback.run();
+        this.refreshOwner();
         return this;
     }
 

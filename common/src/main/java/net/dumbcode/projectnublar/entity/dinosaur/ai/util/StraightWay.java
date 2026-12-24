@@ -12,6 +12,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -35,7 +37,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li><b>Check</b> ({@link #check}): the way that the body needs to come to rest is read anew in
  *       each tick, the rest of it now and then, both with the exact box. A way that is no longer
  *       free is dropped at once: the animal goes on to the nearest place that it left out. When the
- *       block is right before the body, it plans a new path in the same tick.
+ *       block is right before the body, it gives its path up. On a path in doubt ({@link
+ *       FenceAwareNavigation#isInDoubt}) it does that at any place, also where no straight way is.
  * </ul>
  *
  * <p>Cost: each block column of a way is read once in {@value #COLUMN_TICKS} ticks, but for those
@@ -97,6 +100,9 @@ final class StraightWay {
     /** Game time from which the animal may plan again at once for a block right before it. */
     private long nextPlanTime;
 
+    /** Whether the animal gave its path up and has no other one yet. */
+    private boolean waitsForPath;
+
     /** What the columns in {@link #columns} were read for. */
     private double feetY = Double.NaN;
 
@@ -114,8 +120,19 @@ final class StraightWay {
         this.animal = animal;
     }
 
-    /** Forgets the way: the animal has another path, or none. */
-    void forget() {
+    /**
+     * Begins with another path, or with none. After a path that was given up the animal walks for
+     * some ticks before it gives up the next one, however long it waited.
+     */
+    void begin() {
+        if (this.waitsForPath) {
+            this.waitsForPath = false;
+            this.nextPlanTime = this.level().getGameTime() + LOOK_TICKS;
+        }
+        this.forget();
+    }
+
+    private void forget() {
         this.place = NO_PLACE;
         this.wayFrom = null;
     }
@@ -134,10 +151,16 @@ final class StraightWay {
      * navigation can have another path afterwards, or none.
      */
     void check(Path path) {
+        long now = this.level().getGameTime();
+        if (now >= this.nextPlanTime
+                && this.navigation.isInDoubt()
+                && this.isStoppedOn(path)) {
+            this.planAgain(now);
+            return;
+        }
         if (path.getNextNodeIndex() != this.place) {
             return;
         }
-        long now = this.level().getGameTime();
         boolean isWholeDue = now >= this.nextCheckTime;
         if (isWholeDue) {
             this.nextCheckTime = this.nextTime(now);
@@ -149,22 +172,120 @@ final class StraightWay {
             this.planAgain(now);
         } else if (!this.isOnLevel(way) || (isWholeDue && !this.isWayFree(way, 0))) {
             this.drop(path);
-            this.navigation.recomputePathLater();
+            this.navigation.recomputePath();
         }
     }
 
     /**
+     * Whether something stops the body on its path, as far as it goes before it can come to rest.
+     * So the animal stops before a gate that closed, and does not run against it. It looks from
+     * place to place, and no farther than to the next step, jump or water. A body that is in a
+     * block or in lava already goes on: it must get out.
+     */
+    private boolean isStoppedOn(Path path) {
+        if (this.animal.isInWater()) {
+            return false;
+        }
+        this.standHere();
+        double near = this.nearBlocks();
+        AABB start = this.animal.getBoundingBox();
+        AABB body = start;
+        Vec3 from = this.animal.position();
+        for (int i = path.getNextNodeIndex(); near > 0 && i < path.getNodeCount(); i++) {
+            Vec3 place = path.getEntityPosAtNode(this.animal, i);
+            Vec3 way = place.subtract(from);
+            if (Math.abs(place.y - this.feetY) > LOW_BLOCKS
+                    || path.getNode(i) instanceof JumpEdge.Landing) {
+                return false;
+            }
+            if (!this.isAtOpenDoor(path, i) && !isFree(body, way, 0, near, this::isPassable)) {
+                return this.isPassable(start);
+            }
+            near -= way.horizontalDistance();
+            body = body.move(way.x, 0, way.z);
+            from = place;
+            if (near >= 0 && !this.hasGround(body)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a place of the path, or the one before it, lies in an open door: the body fits. */
+    private boolean isAtOpenDoor(Path path, int index) {
+        float width = this.animal.getBbWidth();
+        return DoorAim.isOpenAt(this.level(), path, index, width)
+                || (index > 0 && DoorAim.isOpenAt(this.level(), path, index - 1, width));
+    }
+
+    /**
+     * Whether a body at a place of its path has ground at most one step under it, or water, in one
+     * block column or more: a wide body stands on a rim too.
+     */
+    private boolean hasGround(AABB body) {
+        int under = Mth.floor(this.feetY) - 1;
+        int lastX = Mth.floor(body.maxX - TOUCH_BLOCKS);
+        int lastZ = Mth.floor(body.maxZ - TOUCH_BLOCKS);
+        for (int x = Mth.floor(body.minX + TOUCH_BLOCKS); x <= lastX; x++) {
+            for (int z = Mth.floor(body.minZ + TOUCH_BLOCKS); z <= lastZ; z++) {
+                AABB column = new AABB(x, this.feetY, z, x + 1, this.feetY + 1, z + 1);
+                if (!this.isLoaded(x, z)
+                        || !this.level().getFluidState(this.cell.set(x, under, z)).isEmpty()
+                        || BlockReads.fullSupport(this.level(), column, this.filter)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a body on its path can be in a box: no block is in it, no lava and no fire. That is
+     * less than a straight way asks ({@link #isBoxFree}). An open gate, a stream and honey do not
+     * stop a path.
+     */
+    private boolean isPassable(AABB box) {
+        Level level = this.level();
+        boolean isPartly = false;
+        int lastX = Mth.floor(box.maxX - TOUCH_BLOCKS);
+        int lastZ = Mth.floor(box.maxZ - TOUCH_BLOCKS);
+        int head = Mth.floor(box.maxY + LOW_BLOCKS - TOUCH_BLOCKS);
+        for (int x = Mth.floor(box.minX + TOUCH_BLOCKS); x <= lastX; x++) {
+            for (int z = Mth.floor(box.minZ + TOUCH_BLOCKS); z <= lastZ; z++) {
+                if (!this.isLoaded(x, z)) {
+                    return true;
+                }
+                for (int y = Mth.floor(this.feetY) - 1; y <= head; y++) {
+                    BlockState state = level.getBlockState(this.cell.set(x, y, z));
+                    if (state.isAir()) {
+                        continue;
+                    }
+                    if (state.is(BlockTags.FIRE) || state.getFluidState().is(FluidTags.LAVA)) {
+                        return false;
+                    }
+                    VoxelShape shape = BlockReads.shape(level, this.cell, state, this.filter);
+                    isPartly |=
+                            !shape.isEmpty()
+                                    && y + shape.max(Direction.Axis.Y) > this.feetY + LOW_BLOCKS;
+                }
+            }
+        }
+        return !isPartly || this.isFreeOfBlocks(box);
+    }
+
+    /**
      * Asks for a new path, because the old one can lead through the block right before the body.
-     * Vanilla would plan it up to a second later, and a runner is in the lava by then. The animal
-     * plans at once every {@value #LOOK_TICKS} ticks at most.
+     * A path that is only marked gets its new plan up to a second later, and a runner is in the
+     * lava by then. So the animal gives it up, every {@value #LOOK_TICKS} ticks at most.
      */
     private void planAgain(long now) {
         if (now < this.nextPlanTime) {
-            this.navigation.recomputePathLater();
+            this.navigation.recomputePath();
             return;
         }
         this.nextPlanTime = now + LOOK_TICKS;
-        this.navigation.recomputePathNow();
+        this.waitsForPath = true;
+        this.navigation.giveUpPath();
     }
 
     /**
@@ -172,10 +293,14 @@ final class StraightWay {
      * the next tick. It reads each block anew: lava flows, and doors close.
      */
     private boolean isNearFree(Vec3 way) {
-        double roll = BendBrake.rollBlocks(this.animal) + BendBrake.speedOf(this.animal);
-        double near = Math.max(roll, LEAST_STEP);
         AABB body = this.animal.getBoundingBox();
-        return isFree(body, way, 0, near, box -> this.isBoxFree(box, true));
+        return isFree(body, way, 0, this.nearBlocks(), box -> this.isBoxFree(box, true));
+    }
+
+    /** The way that the body needs to come to rest when it brakes in the next tick, in blocks. */
+    private double nearBlocks() {
+        double roll = BendBrake.rollBlocks(this.animal) + BendBrake.speedOf(this.animal);
+        return Math.max(roll, LEAST_STEP);
     }
 
     /**
@@ -339,13 +464,17 @@ final class StraightWay {
                 isPartly |= column == Column.PARTLY;
             }
         }
-        return !isPartly
-                || BlockReads.isFreeFor(
-                        this.level(),
-                        this.animal,
-                        box.move(0, LOW_BLOCKS, 0).deflate(TOUCH_BLOCKS),
-                        ThinCover.readAsAir(this.animal),
-                        this.filter);
+        return !isPartly || this.isFreeOfBlocks(box);
+    }
+
+    /** Whether no block is in a box, but for what lies low on the ground. */
+    private boolean isFreeOfBlocks(AABB box) {
+        return BlockReads.isFreeFor(
+                this.level(),
+                this.animal,
+                box.move(0, LOW_BLOCKS, 0).deflate(TOUCH_BLOCKS),
+                ThinCover.readAsAir(this.animal),
+                this.filter);
     }
 
     // The block columns.
@@ -412,9 +541,7 @@ final class StraightWay {
 
     private Column readColumn(int x, int z) {
         Level level = this.level();
-        int chunkX = SectionPos.blockToSectionCoord(x);
-        int chunkZ = SectionPos.blockToSectionCoord(z);
-        if (level.getChunkForCollisions(chunkX, chunkZ) == null) {
+        if (!this.isLoaded(x, z)) {
             return Column.CLOSED;
         }
         AABB all = new AABB(x, this.feetY, z, x + 1, this.feetY + this.height, z + 1);
@@ -438,6 +565,12 @@ final class StraightWay {
             column = Column.PARTLY;
         }
         return column;
+    }
+
+    private boolean isLoaded(int x, int z) {
+        int chunkX = SectionPos.blockToSectionCoord(x);
+        int chunkZ = SectionPos.blockToSectionCoord(z);
+        return this.level().getChunkForCollisions(chunkX, chunkZ) != null;
     }
 
     private Level level() {

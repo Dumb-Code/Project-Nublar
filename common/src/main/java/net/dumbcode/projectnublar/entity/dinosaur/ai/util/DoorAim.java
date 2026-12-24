@@ -140,6 +140,15 @@ record DoorAim(Direction way, double doorCentre, double line) {
         return null;
     }
 
+    /** Whether an open door, and no gate, is at a path node, and the body fits through it. */
+    static boolean isOpenAt(BlockGetter level, Path path, int door, float width) {
+        Node node = path.getNode(door);
+        return node instanceof DoorNode
+                && !(node instanceof GateNode)
+                && of(level, path.getNodePos(door), travelAt(path, door), width, Gates.NONE)
+                        != null;
+    }
+
     private static boolean isNear(Vec3 centre, Vec3 feet, double reach) {
         return Math.abs(centre.x - feet.x) <= reach && Math.abs(centre.z - feet.z) <= reach;
     }

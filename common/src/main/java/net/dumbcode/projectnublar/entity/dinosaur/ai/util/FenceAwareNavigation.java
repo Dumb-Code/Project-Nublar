@@ -25,9 +25,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The dinosaurs' navigation: vanilla's ground navigation with the mod's path search
  * ({@link FenceAwareNodeEvaluator}) and changes of its own. {@link PathSearch} holds those of the
- * search, {@link PathFollow} those of the walk along the path. This class keeps what only a
- * subclass of vanilla's navigation can do: it takes vanilla's calls and passes them on, and it
- * gives the two classes vanilla's search and vanilla's protected fields.
+ * search, {@link PathReplan} those of a new path to the same goal, {@link PathFollow} those of the
+ * walk along the path. This class keeps what only a subclass of vanilla's navigation can do: it
+ * takes vanilla's calls and passes them on, and it gives the other classes vanilla's search and
+ * vanilla's protected fields.
  *
  * <p>While the body climbs out of the water or jumps ({@link #isInAir}) the path waits for the end
  * of it.
@@ -35,20 +36,19 @@ import org.jetbrains.annotations.Nullable;
 public class FenceAwareNavigation extends GroundPathNavigation
         implements NeedWalkNavigation, SearchControl {
 
-    /** Vanilla plans a path again only so long after the last time. In ticks. */
-    private static final int PLAN_GAP_TICKS = 20;
-
     /** The path finder. Vanilla's constructor makes it, before the fields of this class: so it has no value here. */
     private TollPathFinder tollFinder;
     /** The prices of water and fire for this animal. */
     private final PathCosts.Cache pathCosts = new PathCosts.Cache();
     private final PathSearch search;
+    private final PathReplan replan;
     private final PathFollow follow;
 
     public FenceAwareNavigation(Mob mob, Level level) {
         super(mob, level);
         FenceAwareNodeEvaluator evaluator = (FenceAwareNodeEvaluator) this.nodeEvaluator;
         this.search = new PathSearch(this, mob, level, this.tollFinder, evaluator);
+        this.replan = new PathReplan(this, this.search, mob, level);
         this.follow = new PathFollow(this, mob, level, evaluator);
     }
 
@@ -111,18 +111,8 @@ public class FenceAwareNavigation extends GroundPathNavigation
             this.search.avoid(null);
         }
         boolean isOldBetter = found != null && !found.canReach() && inUse != null && !inUse.isDone()
-                && inUse.getTarget().distChessboard(found.getTarget()) <= 1;
+                && !this.waitsForNewPath() && inUse.getTarget().distChessboard(found.getTarget()) <= 1;
         return isOldBetter ? inUse : found;
-    }
-
-    /**
-     * Vanilla takes the path in use away when it gets no new one. A lead asks for a way in each tick, so an animal on
-     * a lead stood still whenever its search was refused. After a refusal it keeps its path.
-     */
-    @Override
-    public boolean moveTo(@Nullable Path newPath, double speedModifier) {
-        boolean isRefused = newPath == null && this.lastResult() == SearchResult.REFUSED;
-        return !isRefused && super.moveTo(newPath, speedModifier);
     }
 
     @Override
@@ -208,41 +198,92 @@ public class FenceAwareNavigation extends GroundPathNavigation
         return this.canUpdatePath();
     }
 
+    // A new path to the same goal.
+
     /**
-     * Vanilla plans the path again after a block change near it, and takes the old path away first. While the body
-     * climbs out of the water or jumps the path waits, so the new plan waits too. It also waits for a search to
-     * another goal that stands in the line.
-     *
-     * <p>A plan that is refused is still owed: the animal keeps the path that it had, or its walk would end, and it
-     * asks again in the next tick.
+     * Hears of each block of the level whose shape changed. A change beside the way marks the path ({@link
+     * PathReplan}). The answer is always no: on a yes the game would search at once, outside the gates of the
+     * searches.
      */
     @Override
+    public boolean shouldRecomputePath(BlockPos pos) {
+        this.replan.noteChange(pos);
+        return false;
+    }
+
+    /** Marks the path in use. It runs no search: the animal asks one new path at its next tick. */
+    @Override
     public void recomputePath() {
-        if (this.isInAir() || this.search.isWaitingForOtherThan(this.getTargetPos())) {
-            this.recomputePathLater();
-            return;
-        }
-        boolean plansNow = this.level.getGameTime() - this.timeLastRecompute > PLAN_GAP_TICKS
-                && this.canUpdatePath() && this.getTargetPos() != null;
-        Path before = this.path;
-        long lastPlan = this.timeLastRecompute;
-        super.recomputePath();
-        if (plansNow && this.lastResult() == SearchResult.REFUSED) {
-            this.path = before;
-            this.timeLastRecompute = lastPlan;
-            this.recomputePathLater();
+        this.replan.mark();
+    }
+
+    @Override
+    public boolean requestReplacement() {
+        return this.replan.request();
+    }
+
+    /**
+     * Gives the path in use up and asks a new one now: the animal cannot make its jump, or the path leads into a
+     * danger right before the body. While the search is refused the animal stands.
+     */
+    void giveUpPath() {
+        this.replan.giveUp();
+    }
+
+    /** Whether a change can have closed the path in use, and the animal has no other one yet. */
+    boolean isInDoubt() {
+        return this.replan.isInDoubt();
+    }
+
+    /** Whether the animal gave its path up and stands until it gets a new one. */
+    boolean waitsForNewPath() {
+        return this.replan.isWaiting();
+    }
+
+    /**
+     * Searches a new path to the goal of the path in use, which stays and is no answer. It is vanilla's new plan, so it
+     * comes as near to the goal as the old path had to. But vanilla plans to the goal of its last search, and the
+     * animal can have looked for a way to another place since then. Call it only when the animal can plan now ({@link
+     * #canPlanNow}).
+     *
+     * @return the path, or null when there is none now; {@link #lastResult} says why
+     */
+    @Nullable Path planAgain() {
+        Path inUse = this.path;
+        // Vanilla waits 20 ticks after its last plan. The waits of a dinosaur are those of PathReplan.
+        this.timeLastRecompute = PathReplan.NEVER;
+        this.search.setReplan(true);
+        try {
+            if (inUse.getTarget().equals(this.getTargetPos())) {
+                super.recomputePath();
+            } else {
+                this.path = null;
+                this.path = this.createPath(inUse.getTarget(), 0);
+            }
+            return this.path;
+        } finally {
+            this.search.setReplan(false);
+            this.path = inUse;
         }
     }
 
-    /** Plans the path to the same goal again at the next tick for which vanilla allows it. */
-    void recomputePathLater() {
-        this.hasDelayedRecomputation = true;
+    /** Puts a path in the place of the one in use; null for none. The walk goes on at its speed. */
+    void takePath(@Nullable Path next) {
+        this.path = next;
     }
 
-    /** Plans the path to the same goal again in this tick, however new the last plan is. */
-    void recomputePathNow() {
-        this.timeLastRecompute = this.level.getGameTime() - PLAN_GAP_TICKS - 1;
-        this.recomputePath();
+    /**
+     * Vanilla takes the path in use away when it gets no new one. A lead asks for a way in each tick, so an animal on
+     * a lead stood still whenever its search was refused. After a refusal it keeps its path.
+     */
+    @Override
+    public boolean moveTo(@Nullable Path newPath, double speedModifier) {
+        if (newPath == null && this.lastResult() == SearchResult.REFUSED) {
+            return false;
+        }
+        boolean goes = super.moveTo(newPath, speedModifier);
+        this.replan.noteWalk(goes ? this.path : null);
+        return goes;
     }
 
     // The walk.
@@ -250,11 +291,16 @@ public class FenceAwareNavigation extends GroundPathNavigation
     /**
      * Vanilla walks to the next path node, and {@link PathFollow#steer} corrects that. While the
      * body climbs out of the water or jumps the path waits: no place is reached, and no walk is
-     * stuck.
+     * stuck. An animal that gave its path up stands until it has a new one.
      */
     @Override
     public void tick() {
+        this.search.tick();
         if (this.isInAir()) {
+            return;
+        }
+        this.replan.tick();
+        if (this.replan.isWaiting()) {
             return;
         }
         if (this.follow.isFallingToTakeOff()) {
@@ -262,20 +308,27 @@ public class FenceAwareNavigation extends GroundPathNavigation
             return;
         }
         super.tick();
-        if (this.isDone() || this.isInAir()) {
+        this.replan.keepGivenUp();
+        if (this.isDone() || this.isInAir() || this.replan.isWaiting()) {
             return;
         }
         this.follow.steer();
     }
 
     /**
-     * Ends the path. Vanilla keeps a new plan that it still owes; here that plan belongs to the hunt that ends, and
-     * the animal would walk to the old place of its prey.
+     * Returns whether the animal goes along a path now. One that gave its path up stands and waits, so it does not,
+     * but its walk is not over: {@link #isDone} says no too.
      */
+    @Override
+    public boolean isInProgress() {
+        return super.isInProgress() && !this.replan.isWaiting();
+    }
+
+    /** Ends the path, and the new plan that it still owes: that one belongs to the walk that ends. */
     @Override
     public void stop() {
         super.stop();
-        this.hasDelayedRecomputation = false;
+        this.replan.stop();
         this.follow.stop();
     }
 

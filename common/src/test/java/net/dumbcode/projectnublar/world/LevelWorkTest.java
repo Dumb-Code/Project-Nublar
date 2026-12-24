@@ -34,6 +34,9 @@ class LevelWorkTest {
     }
 
     private void appear(BlockPos place, ItemStack stack) {
+        if (stack.is(Items.TNT)) {
+            throw new IllegalStateException("a stack that fails, for the test");
+        }
         String item = stack.getItem().toString().replace("minecraft:", "");
         this.world.add(stack.getCount() + " " + item + " at " + place.getX());
     }
@@ -79,6 +82,19 @@ class LevelWorkTest {
         assertEquals(0, this.work.waiting());
     }
 
+    /** As when an entity listener of another mod fails. */
+    @Test
+    void aStackThatFailsAtTheStopDoesNotStopTheOthers() {
+        this.work.add(drops -> {
+            drops.add(HERE, new ItemStack(Items.TNT));
+            drops.add(HERE, new ItemStack(Items.APPLE));
+        });
+
+        this.work.finish();
+
+        assertEquals(List.of("1 apple at 3"), this.world);
+    }
+
     @Test
     void aUnitAddedDuringTheStopStepRunsToo() {
         this.addNumbers(1, 9);
@@ -100,11 +116,14 @@ class LevelWorkTest {
     @Test
     void onlyOneUnitWaitsForABlock() {
         assertTrue(this.work.addOnce(HERE, drops -> this.ran.add(1)));
+        assertTrue(this.work.isWaitingFor(HERE));
         assertFalse(this.work.addOnce(new BlockPos(HERE), drops -> this.ran.add(2)));
+        assertFalse(this.work.isWaitingFor(HERE.above()));
         assertTrue(this.work.addOnce(HERE.above(), drops -> this.ran.add(3)));
 
         this.work.runTick();
         assertEquals(List.of(1, 3), this.ran);
+        assertFalse(this.work.isWaitingFor(HERE));
 
         assertTrue(this.work.addOnce(HERE, drops -> this.ran.add(4)));
     }

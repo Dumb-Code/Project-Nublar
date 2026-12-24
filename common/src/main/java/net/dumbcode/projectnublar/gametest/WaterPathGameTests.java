@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfFollow;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
@@ -594,7 +595,7 @@ public final class WaterPathGameTests {
                 .thenExecuteAfter(
                         RETRY_TICKS + 1,
                         () -> {
-                            raptor.getNavigation().recomputePath();
+                            SearchControl.of(raptor).requestReplacement();
                             helper.assertValueEqual(raptor.retries(), 2, "after its new plan");
                             walk.doStop(level, raptor, level.getGameTime());
                         })

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import java.util.Arrays;
 import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
@@ -9,6 +10,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.FallbackBudget;
 import net.dumbcode.projectnublar.world.SearchAdmission;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -131,6 +133,18 @@ final class PathSearch {
 
     /** The game time at which it asked last. */
     private long waitingAskTime;
+
+    /** The gates that refused it. Its herd can have others for it by the time it leaves the line. */
+    private SearchAdmission[] waitingGates = NO_GATES;
+
+    /** Whether it belongs to a walk target. Then it ends when the animal has none any more. */
+    private boolean waitsForWalk;
+
+    /** Whether it is one for a new path to the same goal ({@link PathReplan}). */
+    private boolean waitsForReplan;
+
+    /** Whether the request that runs now is such a one. */
+    private boolean isReplan;
 
     /** The limits of the way to one goal, or null for none. */
     private @Nullable JourneyLimits limits;
@@ -320,7 +334,11 @@ final class PathSearch {
         double toll = PathCosts.bankToll();
         this.finder.setToll(toll);
         // A kept second search and a way round a cell are new ways to the goal of the path in use.
-        boolean mayGiveBack = this.request.kept == null && this.avoided == null;
+        // A path that was given up is no answer.
+        boolean mayGiveBack =
+                this.request.kept == null
+                        && this.avoided == null
+                        && !this.navigation.waitsForNewPath();
         return this.navigation.searchAsVanilla(
                 targets,
                 radiusOffset,
@@ -360,8 +378,19 @@ final class PathSearch {
 
     private void leaveLine() {
         if (this.waiting != null) {
-            SearchAdmission.withdraw(this.mob.getUUID(), this.gates());
+            SearchAdmission.withdraw(this.mob.getUUID(), this.waitingGates);
             this.waiting = null;
+            this.waitingGates = NO_GATES;
+        }
+    }
+
+    /**
+     * Gives up the open request of a walk whose walk target is gone. Else it would hold back others
+     * for 20 ticks: a herd of a large species has one place in a tick. Call it in each tick.
+     */
+    void tick() {
+        if (this.waiting != null && this.waitsForWalk && this.walkTarget() == null) {
+            this.withdrawRequest();
         }
     }
 
@@ -371,6 +400,21 @@ final class PathSearch {
         this.keptRetry = null;
         if (this.lastResult == SearchResult.REFUSED) {
             this.lastResult = SearchResult.FAILED;
+        }
+    }
+
+    /** Tells whether the requests from now on are for a new path to the same goal. */
+    void setReplan(boolean isReplan) {
+        this.isReplan = isReplan;
+    }
+
+    /** Gives up the open request of the animal ({@link #withdrawRequest}) if it goes to a place. */
+    void withdrawRequestTo(BlockPos place) {
+        Goal goal = this.goalOf(Set.of(place));
+        boolean isForOther = this.waiting != null && !this.waiting.isSameAs(goal);
+        boolean isKeptForOther = this.keptRetry != null && !this.keptRetry.goal().isSameAs(goal);
+        if (!isForOther && !isKeptForOther) {
+            this.withdrawRequest();
         }
     }
 
@@ -405,14 +449,29 @@ final class PathSearch {
             return false;
         }
         this.dropOpenRequestsForOthers(now.goal);
-        if (!SearchAdmission.admitAll(this.mob.getUUID(), gameTime, this.gates())) {
+        SearchAdmission[] gates = this.gates(now.goal);
+        this.leaveOtherLines(gates);
+        if (!SearchAdmission.admitAll(this.mob.getUUID(), gameTime, gates)) {
             this.waiting = now.goal;
             this.waitingAskTime = gameTime;
+            this.waitingGates = gates;
+            this.waitsForWalk = this.walkTarget() != null;
+            this.waitsForReplan = this.isReplan;
             this.refuse(now, gameTime);
             return false;
         }
         this.waiting = null;
+        this.waitingGates = NO_GATES;
         return true;
+    }
+
+    /** Leaves the line of each gate that refused the request before and that it does not pass now. */
+    private void leaveOtherLines(SearchAdmission[] gates) {
+        for (SearchAdmission old : this.waitingGates) {
+            if (!Arrays.asList(gates).contains(old)) {
+                SearchAdmission.withdraw(this.mob.getUUID(), old);
+            }
+        }
     }
 
     private void refuse(Request now, long gameTime) {
@@ -433,19 +492,28 @@ final class PathSearch {
     /**
      * Whether the animal asked for a way to another goal in this tick already, and waits for it.
      * Two behaviours can each ask in every tick. If the second one took the place of the first, the
-     * animal would start at the end of the line each time, and it would never get a way.
+     * animal would start at the end of the line each time, and it would never get a way. A new path
+     * to the old goal gives its place up: the animal wants to go elsewhere now.
      */
     private boolean waitsForOther(Goal goal, long gameTime) {
         return this.waiting != null
+                && !this.waitsForReplan
                 && this.waitingAskTime == gameTime
                 && !this.waiting.isSameAs(goal);
     }
 
-    /** The gates that a search of this animal passes, in the order of asking. */
-    private SearchAdmission[] gates() {
-        return this.level instanceof ServerLevel server
-                ? new SearchAdmission[] {SearchAdmission.of(server, TravelKeys.pathBudgetPerTick())}
-                : NO_GATES;
+    /** The gates that a search passes, in the order of asking: those of the herd, then the level. */
+    private SearchAdmission[] gates(Goal goal) {
+        if (!(this.level instanceof ServerLevel server)) {
+            return NO_GATES;
+        }
+        SearchAdmission[] ofHerd =
+                this.mob instanceof Dinosaur dinosaur
+                        ? FallbackBudget.gatesOf(dinosaur, goal.places().iterator().next())
+                        : NO_GATES;
+        SearchAdmission[] all = Arrays.copyOf(ofHerd, ofHerd.length + 1);
+        all[ofHerd.length] = SearchAdmission.of(server, TravelKeys.pathBudgetPerTick());
+        return all;
     }
 
     // The search.

@@ -207,10 +207,10 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
 
     private void syncPoweredBlockstates(BlockState state) {
         boolean powered = this.getEnergyStorage().getEnergy() > 0;
-        if (state.getBlock() instanceof ElectricFencePostBlock
+        if (state.getBlock() instanceof ElectricFencePostBlock post
             && state.getValue(ElectricFencePostBlock.POWERED_PROPERTY) != powered) {
             updatePoweredBlockstates(state, powered);
-            invalidateConnectedPowerCaches();
+            announcePowerChange(post.getType().getHeight());
         }
     }
 
@@ -291,19 +291,48 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
         this.updateBlock();
     }
 
-    private void invalidateConnectedPowerCaches() {
+    /**
+     * The power of this pole went on or off. Each wire of the runs that it feeds forgets its power, and
+     * a run whose power changed with it is reported. Each column block holds the wires of its own row, so
+     * this goes through every row.
+     */
+    private void announcePowerChange(int columnHeight) {
         this.invalidatePowerCache();
         if (this.level == null) {
             return;
         }
-        for (Connection connection : this.getConnections()) {
-            for (BlockPos pos : LineUtils.getBlocksInbetween(connection.getFrom(), connection.getTo(), connection.getOffset())) {
-                BlockEntity blockEntity = this.level.getBlockEntity(pos);
-                if (blockEntity instanceof BlockEntityElectricFenceBase fence) {
-                    fence.invalidatePowerCache();
-                }
+        BlockPos.MutableBlockPos columnPos = this.getBlockPos().mutable();
+        for (int row = 0; row < columnHeight; row++) {
+            if (this.level.getBlockEntity(columnPos)
+                    instanceof BlockEntityElectricFencePole columnBlock) {
+                columnBlock.getConnections().forEach(this::announcePowerChange);
+            }
+            columnPos.move(Direction.UP);
+        }
+    }
+
+    private void announcePowerChange(Connection connection) {
+        for (BlockPos pos : LineUtils.getBlocksInbetween(connection.getFrom(), connection.getTo(), connection.getOffset())) {
+            if (this.level.isLoaded(pos)
+                    && this.level.getBlockEntity(pos) instanceof BlockEntityElectricFenceBase fence) {
+                fence.invalidatePowerCache();
             }
         }
+        if (!this.isFedByOtherEnd(connection)) {
+            connection.reportRun(this.level);
+        }
+    }
+
+    /**
+     * Whether the pole at the other end of a run has energy, so the run has power with this pole or
+     * without it. In a long fence some poles run empty for a moment and fill again all the time. A pole
+     * in land that is not loaded counts as empty.
+     */
+    private boolean isFedByOtherEnd(Connection connection) {
+        BlockEntityElectricFencePole from = FencePowerService.getBasePole(this.level, connection.getFrom());
+        BlockEntityElectricFencePole to = FencePowerService.getBasePole(this.level, connection.getTo());
+        BlockEntityElectricFencePole other = from == this ? to : from;
+        return other != null && other != this && other.getEnergyStorage().getEnergy() > 0;
     }
 
     @Override

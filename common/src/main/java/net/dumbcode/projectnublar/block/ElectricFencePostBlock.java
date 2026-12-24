@@ -10,8 +10,10 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.util.LineUtils;
+import net.dumbcode.projectnublar.world.FenceReports;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -134,7 +136,7 @@ public class ElectricFencePostBlock extends BlockConnectableBase implements Enti
             for (int i = 1; i < this.type.getHeight(); i++) {
                 world.setBlock(pos.above(i), this.defaultBlockState().setValue(indexProperty, i), 3);
             }
-
+            this.reportColumn(world, pos);
         }
         super.onPlace(state, world, pos, old, p_220082_5_);
     }
@@ -352,6 +354,16 @@ public class ElectricFencePostBlock extends BlockConnectableBase implements Enti
             BlockPos base = pos.below(state.getValue(this.indexProperty));
             breakRunsForRemovedColumn(level, base);
             removeColumnBlocks(level, pos, state);
+            this.reportColumn(level, base);
+        }
+    }
+
+    /** Reports the blocks of a post that was placed or removed. Its cut wires report themselves. */
+    private void reportColumn(Level level, BlockPos base) {
+        if (level instanceof ServerLevel server) {
+            for (int y = 0; y < this.type.getHeight(); y++) {
+                FenceReports.report(server, base.above(y));
+            }
         }
     }
 
@@ -390,8 +402,12 @@ public class ElectricFencePostBlock extends BlockConnectableBase implements Enti
         }
     }
 
+    /** Cuts the run. The wires of it that lie in land that is not loaded stay: this loads no chunk. */
     private static void breakRunForRemovedEndpoint(Level level, Connection removedConnection) {
         for (BlockPos blockPos : LineUtils.getBlocksInbetween(removedConnection.getFrom(), removedConnection.getTo(), removedConnection.getOffset())) {
+            if (!level.isLoaded(blockPos)) {
+                continue;
+            }
             BlockEntity blockEntity = level.getBlockEntity(blockPos);
             if (!(blockEntity instanceof ConnectableBlockEntity connectableBlockEntity)) {
                 continue;

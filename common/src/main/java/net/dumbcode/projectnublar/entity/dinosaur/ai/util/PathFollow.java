@@ -289,7 +289,7 @@ final class PathFollow {
      * after the last start. A flight that is still not free in the middle of the place, or after
      * {@value #TAKE_OFF_TICKS} ticks, is given up: the animal plans again and leaves out the jumps
      * from this place for {@value #REFUSED_JUMP_TICKS} ticks. While another operation has the body,
-     * vanilla's next plan decides.
+     * the next plan of the path decides.
      */
     private void walkToTakeOff(Path path) {
         Vec3 place = path.getNextEntityPos(this.mob);
@@ -358,7 +358,7 @@ final class PathFollow {
         this.evaluator.refuseJumpsFrom(
                 path.getNodePos(Math.max(takeOff, 0)),
                 this.level.getGameTime() + REFUSED_JUMP_TICKS);
-        this.navigation.recomputePathNow();
+        this.navigation.giveUpPath();
     }
 
     // Swimmers and turns.
@@ -494,7 +494,7 @@ final class PathFollow {
         this.gates = DoorAim.Gates.NONE;
         this.isLinedUp = false;
         if (this.straightWay != null) {
-            this.straightWay.forget();
+            this.straightWay.begin();
         }
     }
 

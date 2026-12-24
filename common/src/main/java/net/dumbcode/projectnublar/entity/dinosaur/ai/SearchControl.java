@@ -65,6 +65,17 @@ public interface SearchControl {
     Path searchAvoiding(BlockPos target, BlockPos blocked);
 
     /**
+     * Asks one new path to the goal of the path in use, as after a block that changed on its way.
+     * The animal walks on along the old path until it has the new one, and it keeps the old one
+     * when there is no way now. The search goes through all gates. When it is refused, when the
+     * animal is in the air, or right after another new plan, the ask stays open, and the animal
+     * asks again itself in each tick.
+     *
+     * @return whether the animal goes along a new path now
+     */
+    boolean requestReplacement();
+
+    /**
      * Returns whether the newest request of an animal was refused: no search ran, and the animal
      * asks again in the next tick.
      */
