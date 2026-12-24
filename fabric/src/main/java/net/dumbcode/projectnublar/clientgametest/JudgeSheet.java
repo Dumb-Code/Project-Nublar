@@ -70,8 +70,8 @@ final class JudgeSheet {
         scene.check(empty.isEmpty(), this.name + " lacks the pictures " + empty);
         for (String cell : empty) {
             CompletableFuture<Void> picture =
-                    scene.context.computeOnClient(client ->
-                            VehicleScene.shoot(client, VehicleRun.END_OF_TICK, cell(cell)));
+                    scene.context.computeOnClient(
+                            client -> VehicleRun.shoot(client, VehicleRun.END_OF_TICK, cell(cell)));
             scene.finish(List.of(picture));
         }
         this.frames.save(this.name);

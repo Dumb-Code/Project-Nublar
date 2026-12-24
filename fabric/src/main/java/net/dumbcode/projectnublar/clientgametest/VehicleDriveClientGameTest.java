@@ -52,7 +52,12 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>Each file is a sheet of cells with a white gap between them. Where the camera stands beside
  * the vehicle the driver's seat is empty, because the game never draws the tested player in a view
- * that is not his own. That is no fault.
+ * that is not his own. That is no fault. Under each vehicle lies one round shadow, with no second,
+ * smaller one in it. A person far away on the grass is another player of the test.
+ *
+ * <p>Known from the model of the Jeep, and no fault of a picture: single light pixels at the edge
+ * of the inner mirror, a short edge with stripes at the beige inner side beside the front
+ * passenger, and the far aerial, a thin line that is broken.
  *
  * <ul>
  *   <li>{@code f43_drive_steer}: two cells, a parked Jeep from the front, a little from above, on
@@ -61,9 +66,10 @@ import org.lwjgl.glfw.GLFW;
  *       exactly as in the left one. The wheels do not reach through the wheel arches or the bumper.
  *   <li>{@code f43_drive_turn}: four cells, the Jeep above and the truck below in a left turn at
  *       top speed. Left: the player's view from outside. The whole vehicle is in the cell, seen
- *       from behind and a little from above, a little of its side shows, and the player sits at the
- *       wheel on the left. The body leans to the outside of the turn (to the right), and all wheels
- *       stand on the stone. Right: the same moment, mirrored: the whole vehicle from the front.
+ *       from behind and a little from above, and a little of its side shows. In the Jeep the player
+ *       sits at the wheel on the left; the cab of the truck hides him. The body leans to the
+ *       outside of the turn (to the right), and all wheels stand on the stone. Right: the same
+ *       moment, mirrored: the whole vehicle from the front.
  *   <li>{@code f43_drive_wall}: four cells, the Jeep above and the truck below beside a wall of
  *       bricks. Left: from the free side. The whole vehicle is in the cell, and the wall is behind
  *       it. Right: the camera would stand behind the wall, so it stands in front of the wall and
@@ -96,6 +102,24 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
 
     /** The body is at its lowest in a full brake after this many ticks. */
     private static final int DEEPEST_DIP_TICKS = 8;
+
+    /**
+     * In this time the view has turned the whole slide after the nose. A car that starts again from
+     * rest is fast enough for a new drift after 20 ticks, and turns by 9 degrees in a tick then.
+     */
+    private static final int AFTER_THE_WALL_TICKS = 15;
+
+    /** A teleport over more blocks than this ends where the client has no ground yet. */
+    private static final double OUT_OF_VIEW_BLOCKS = 80;
+
+    /**
+     * The client has a teleported vehicle again so many ticks after it has the ground there. The
+     * server sends it when the player moves, and a player who stands still tells his place every 20
+     * ticks.
+     */
+    private static final int BACK_TICKS = 30;
+
+    private static final int BACK_LIMIT_TICKS = 200;
 
     /** The view of the driver turns by no more than this in a tick, in degrees. */
     private static final double MOST_VIEW_TURN = 8;
@@ -592,8 +616,9 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             run.check(
                     swing.widestSlide > 25,
                     "it hit the wall with a slide of only " + swing.widestSlide + " degrees");
+            // With the keys held it drives along the wall after this, and drifts anew.
             run.ticks(
-                    25,
+                    AFTER_THE_WALL_TICKS,
                     now -> {
                         swing.look(run, now);
                         if (isJeep && (now.tick() == hit + 5 || now.tick() == hit + 10)) {
@@ -701,7 +726,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
     private static void aPassengerTakesTheWheelWithNoJump(VehicleScene scene) {
         double speed = 17;
         UUID jeep = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
-        VehicleGuest driver = scene.guest("Driver", onField(0, 6));
+        VehicleGuest driver = VehicleRun.guest(scene, "Driver", onField(0, 6));
         scene.seat(jeep, 0, driver);
         // From the last seat the next free one is the driver's.
         scene.seat(jeep, 3);
@@ -750,9 +775,30 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         leave(scene, jeep);
     }
 
+    /**
+     * Beyond the view distance the driver's client loses the vehicle, as it loses a vanilla boat,
+     * until it has the ground there. On the server the driver keeps his seat all the time.
+     */
+    private static void awaitTheRider(VehicleScene scene, UUID jeep, String name) {
+        scene.context.waitTicks(5);
+        scene.settle();
+        int ticks =
+                scene.until(
+                        name + ": the client has the jeep with its driver again",
+                        BACK_LIMIT_TICKS,
+                        client ->
+                                client.level.getEntity(jeep) instanceof VehicleEntity car
+                                        && client.player.getVehicle() == car);
+        scene.check(
+                ticks <= BACK_TICKS,
+                name + ": its driver sits in it again only after " + ticks + " ticks");
+        int riders = scene.onServer(jeep, car -> car.getPassengers().size());
+        scene.check(riders == 1, name + ": the server has " + riders + " riders in it");
+    }
+
     private static void aTeleportedCarStaysAndDrivesOn(VehicleScene scene) {
         UUID jeep = parked(scene, VehicleKind.JEEP, 0, 0);
-        // Vanilla draws the first one as a movement, and the second one as a jump.
+        // Vanilla draws the first one as a movement. The second one goes out of the client's view.
         for (double x : new double[] {24, 190}) {
             String name = "jeep that is teleported to x " + x;
             scene.hold(VehicleKeys.GAS);
@@ -763,6 +809,9 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                 Vec3 target = onField(x, 14);
                 scene.input.command(
                         "tp " + jeep + " " + target.x + " " + target.y + " " + target.z);
+                if (x > OUT_OF_VIEW_BLOCKS) {
+                    awaitTheRider(scene, jeep, name);
+                }
                 run.ticks(20, now -> {});
                 run.ticks(
                         10,

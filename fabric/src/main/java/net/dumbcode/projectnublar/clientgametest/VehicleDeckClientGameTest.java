@@ -16,6 +16,7 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
@@ -117,10 +118,11 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             return;
         }
         try (TestSingleplayerContext world = VehicleScene.createWorld(context);
-                VehicleScene scene = new VehicleScene(context, world)) {
+                VehicleScene scene = new VehicleScene(context, world);
+                Restore _ = VehicleRun.smallWindow(context)) {
             scene.floor(Blocks.STONE, -24, -40, 240, 40);
             buildRoad(scene);
-            VehicleGuest driver = scene.guest("Driver", onField(-20, 20));
+            VehicleGuest driver = VehicleRun.guest(scene, "Driver", onField(-20, 20));
             JudgeSheet ride =
                     new JudgeSheet(
                                     "f43_deck_ride",
@@ -143,7 +145,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             part(scene, "a low gate", () -> aLowGateTakesHimOffTheRoof(scene, driver));
             scene.gameMode(GameType.CREATIVE);
 
-            VehicleGuest standing = scene.guest("Standing", onField(-20, 24));
+            VehicleGuest standing = VehicleRun.guest(scene, "Standing", onField(-20, 24));
             JudgeSheet guest =
                     new JudgeSheet(
                             "f43_deck_guest",
@@ -543,6 +545,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             scene.stand(onField(50, 14), onField(50, 0));
             scene.settle();
         }
+        comeAboard(scene, id, standing);
         String view = isDriver ? "driver_" : "beside_";
         try (VehicleRun run =
                 new VehicleRun(
@@ -573,6 +576,23 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             passenger.report();
         }
         keys(scene, id, isDriver, 0);
+    }
+
+    /**
+     * Puts the guest on the deck. The client draws a player who jumps to another place as one who
+     * slides there, and he comes from far away, so the drive waits until he has arrived.
+     */
+    private static void comeAboard(VehicleScene scene, UUID id, VehicleGuest guest) {
+        Vec3 place = scene.point(id, GUEST_FORWARD, GUEST_LEFT, DECK);
+        scene.change(level -> guest.setPos(place));
+        UUID name = guest.getUUID();
+        scene.until(
+                "the guest is on the deck",
+                60,
+                client -> {
+                    Player drawn = client.level.getPlayerByUUID(name);
+                    return drawn != null && drawn.position().closerThan(place, 0.02);
+                });
     }
 
     private static void keys(VehicleScene scene, UUID id, boolean isDriver, int bits) {

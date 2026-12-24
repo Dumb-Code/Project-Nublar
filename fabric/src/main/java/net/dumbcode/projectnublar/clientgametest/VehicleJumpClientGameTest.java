@@ -50,7 +50,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Each file but one is a sheet of cells with a white gap between them. Where the camera stands
  * beside the vehicle the player's seat is empty, because the game never draws the tested player in
- * a view that is not his own. That is no fault.
+ * a view that is not his own. That is no fault. Under each vehicle on the ground lies one round
+ * shadow, with no second, smaller one in it. Known from the model of the Jeep, and no fault of a
+ * picture: its far aerial is a thin line that is broken.
  *
  * <ul>
  *   <li>{@code f43_jump_jeep}, {@code f43_jump_truck}: six cells.
@@ -136,7 +138,8 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
             return;
         }
         try (TestSingleplayerContext world = VehicleScene.createWorld(context);
-                VehicleScene scene = new VehicleScene(context, world)) {
+                VehicleScene scene = new VehicleScene(context, world);
+                Restore _ = VehicleRun.smallWindow(context)) {
             scene.floor(Blocks.STONE, -16, -32, 200, 32);
             Sheets sheets = new Sheets();
             Ramp.SLABS.build(scene, RAMP_WEST, LOW_RAMP, RAMP_WEST, RAMP_NORTH, RAMP_SOUTH);
@@ -384,11 +387,12 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
     }
 
     private static void anotherPlayerLands(VehicleScene scene) {
-        VehicleGuest driver = scene.guest("Jumper", onField(0, 20));
+        VehicleGuest driver = VehicleRun.guest(scene, "Jumper", onField(0, 20));
         UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(RAMP_WEST - 20, 0), EAST, 1);
         scene.seat(id, 0, driver);
-        // From the higher ramp it comes down about 54 blocks behind it.
-        scene.stand(onField(RAMP_WEST + 60, 13), onField(RAMP_WEST + 60, 0));
+        // From the higher ramp it comes down about 54 blocks behind it. The start must be less than
+        // 80 blocks away, or the client does not have the jeep.
+        scene.stand(onField(RAMP_WEST + 52, 13), onField(RAMP_WEST + 55, 0));
         scene.settle();
         double top = VehicleRun.topSpeed(VehicleKind.JEEP);
         scene.guestKeys(id, CarInput.GAS);
@@ -552,7 +556,7 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
 
     /** With a guest at the wheel, on each of the other three seats of the Jeep. */
     private static void aPassengerStaysAtHisSeat(VehicleScene scene) {
-        VehicleGuest driver = scene.guest("Climber", onField(0, 20));
+        VehicleGuest driver = VehicleRun.guest(scene, "Climber", onField(0, 20));
         for (int seat = 1; seat <= 3; seat++) {
             UUID id =
                     VehicleRun.placed(scene, VehicleKind.JEEP, onField(RAMP_WEST - 6, 0), EAST, 1);

@@ -1,5 +1,9 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import net.dumbcode.projectnublar.client.renderer.IrisHook;
+import net.dumbcode.projectnublar.client.renderer.RecolourMode;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.DrawnLight.Lie;
 import net.dumbcode.projectnublar.clientgametest.DrawnLight.Spot;
@@ -112,12 +116,22 @@ import java.util.function.Consumer;
  * flickers, swims over the road or lags behind. Over the kerb it may only bend with the step. A
  * judge names the sheets with the fault: the real light is off in {@code _speed_soft}.
  *
+ * <p><b>With a shader pack.</b> {@code NUBLAR_IRIS_DIR} runs this scene with Iris, as {@link
+ * DinosaurRecolourIrisClientGameTest} says. The light on the road is then about as strong against
+ * its road as in the plain game: its edges are soft and the stone shows through it. Only that run
+ * also has {@code f43_night_jeep_noon_shadow}: the vehicle at noon from the side and above, with
+ * its lights on by hand. Only the vehicle throws a shadow. A fault: a dark or coloured plate on the
+ * road ahead of it, behind it or at its lamps.
+ *
  * <p>The code checks the lamps, the place and the strength of the soft light, in every view at
  * speed too, the halos and the beam.
  */
 public final class VehicleNightClientGameTest implements FabricClientGameTest {
     /** The light is this wide at least on a view at speed, in pixels: else nobody can judge it. */
     private static final int LEAST_LIGHT_PIXELS = 200;
+
+    /** Iris compiles the pack when the world first draws: up to a minute. */
+    private static final int PACK_LOAD_TICKS = 1200;
 
     private static final int FRAMES_PER_TICK = 3;
     private static final int SPEED_VIEWS = 20;
@@ -146,6 +160,9 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                     SPEED_KERB_Z,
                     SPEED_KERB_Z + 40);
             scene.input.command("time set midnight");
+            if (NightVehicle.hasPack()) {
+                awaitPack(context);
+            }
             for (VehicleKind kind : VehicleKind.values()) {
                 Looks looks = new Looks(scene, kind);
                 looks.part("the flat road", looks::flatRoad);
@@ -157,12 +174,22 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                 looks.part("the outline", looks::outline);
                 looks.part("at speed", () -> looks.atSpeed(true));
                 looks.part("at speed with the soft light alone", () -> looks.atSpeed(false));
+                if (NightVehicle.hasPack()) {
+                    looks.part("the shadow at noon", looks::shadowAtNoon);
+                }
             }
             Looks jeep = new Looks(scene, VehicleKind.JEEP);
             jeep.part("the light from far away", jeep::fromFar);
             jeep.part("water and smoke", jeep::behindWaterAndSmoke);
             scene.report();
         }
+    }
+
+    /** Else the first pictures could show the plain game, and pass. */
+    private static void awaitPack(ClientGameTestContext context) {
+        context.waitFor(client -> IrisHook.mode() != RecolourMode.RECOLOUR, PACK_LOAD_TICKS);
+        RecolourMode mode = context.computeOnClient(client -> IrisHook.mode());
+        require(mode == RecolourMode.PACK_TINT, "The shader pack is not in use: " + mode);
     }
 
     /** Reads in each frame how the soft light lies on the road. */
@@ -320,7 +347,8 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             }
             // The opacity of a corner is a whole number of 255.
             scene.check(
-                    most <= 0.06 + 1 / 255.0 && alphas.stream().allMatch(alpha -> alpha > 0),
+                    most <= 0.06 * NightVehicle.ROAD_SHARE + 1 / 255.0
+                            && alphas.stream().allMatch(alpha -> alpha > 0),
                     name + ": over the kerb the light jumps by " + most + " in " + alphas);
         }
 
@@ -339,7 +367,7 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             Pass pool = car.checkedPool("climb");
             double reach = 0;
             for (int corner = 0; corner < pool.size(); corner++) {
-                if (ARGB.alpha(pool.colour(corner)) > 25) {
+                if (ARGB.alpha(pool.colour(corner)) > 25 * NightVehicle.ROAD_SHARE) {
                     reach = Math.max(reach, pool.forward(corner) - car.lampAhead());
                 }
             }
@@ -487,7 +515,7 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             scene.check(
                     lights.lamp() > 0.4
                             && lights.halo() > 0.1
-                            && lights.shine() > 0.03
+                            && lights.shine() > 0.03 * NightVehicle.ROAD_SHARE
                             && braking.lamp() > 1.5 * lights.lamp()
                             && braking.halo() > 1.4 * lights.halo()
                             && braking.shine() > 1.4 * lights.shine(),
@@ -584,12 +612,17 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                         changedPixels(
                                 client -> client.hitResult = aimed,
                                 client -> client.hitResult = null);
-                scene.check(outline >= 200, name + ": the outline has " + outline + " pixels");
+                // A pack blends each frame with the one before, so many other pixels change too.
+                scene.check(
+                        NightVehicle.hasPack() || outline >= 200,
+                        name + ": the outline has " + outline + " pixels");
                 int cracks =
                         changedPixels(
                                 client -> crack(client, aimed.getBlockPos(), 6),
                                 client -> crack(client, aimed.getBlockPos(), -1));
-                scene.check(cracks >= 200, name + ": the cracks have " + cracks + " pixels");
+                scene.check(
+                        NightVehicle.hasPack() || cracks >= 200,
+                        name + ": the cracks have " + cracks + " pixels");
                 scene.picture(car.file("outline"));
             } finally {
                 scene.context.getInput().resizeWindow(854, 480);
@@ -618,6 +651,24 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                 changed += seen[0][i] == seen[1][i] ? 0 : 1;
             }
             return changed;
+        }
+
+        /** The sun throws the clearest shadows. The light of the lamps must not throw one. */
+        void shadowAtNoon() {
+            NightVehicle car = lit(NightRoads.FLAT_X);
+            // Lights that the driver switches by hand stay on by day.
+            scene.context.getInput().pressKey(VehicleKeys.LIGHTS);
+            NightRoads.awaitLights(scene, car.id, false);
+            scene.context.getInput().pressKey(VehicleKeys.LIGHTS);
+            NightRoads.awaitLights(scene, car.id, true);
+            scene.input.command("time set noon");
+            try {
+                scene.context.waitTicks(30);
+                scene.check(car.light().pool() != null, name + " has no light on the road at noon");
+                car.picture(car.point(3, 16, 14), car.point(3, 0, 0), "noon_shadow");
+            } finally {
+                scene.input.command("time set midnight");
+            }
         }
 
         // ---- At speed ----
@@ -740,7 +791,8 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                             + " above or below the road");
             // Full light is 0.30; a kerb takes 0.02 of it.
             scene.check(
-                    read.weakest > 0.25 && read.strongest <= NightVehicle.MOST_ALPHA,
+                    read.weakest > 0.25 * NightVehicle.ROAD_SHARE
+                            && read.strongest <= NightVehicle.MOST_ALPHA,
                     who + ": its opacity goes from " + read.weakest + " to " + read.strongest);
         }
     }

@@ -55,8 +55,14 @@ import net.minecraft.world.phys.Vec3;
  *       length, on both sides; they are straight, and none crosses the body or stands across the
  *       way. Above right, the same from the driver's seat: the tail of the leader is right ahead,
  *       and some thin white lines run toward the point to which he drives. Below, from outside with
- *       the three switches off: the same two vehicles and no white line.
+ *       the three switches off: the same two vehicles, a little nearer to one another but apart,
+ *       and no white line. Under each vehicle lies one round shadow, with no second, smaller one in
+ *       it.
  * </ul>
+ *
+ * <p>Known from the model of the Jeep, and no fault of a picture: single light pixels at the edge
+ * of the inner mirror, a short edge with stripes at the beige inner side beside the front
+ * passenger, and the far aerial, a thin line that is broken.
  */
 public final class VehicleSlipstreamClientGameTest implements FabricClientGameTest {
     /** The option "FOV" of a new game, in degrees. */
@@ -77,7 +83,17 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
 
     private static final int ENGINE_LOOPS = 2;
     private static final String WIND_LINE = "WindLineParticle";
-    private static final double NEAR_GAP = 3.5;
+
+    /**
+     * The gap at the start, in blocks. The Jeep gains about 3 on its leader in the whole drive, and
+     * a car that touches its leader is no faster than he is.
+     */
+    private static final double START_GAP = 5;
+
+    /** Nearer than this, in blocks, a car can touch its leader; farther away nothing pulls it. */
+    private static final double LEAST_GAP = 0.5;
+
+    private static final double MOST_GAP = 6;
     private static final double FAST = 28;
 
     /** The speed for circles on a small field, above the least speed of a drift. */
@@ -92,8 +108,8 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
                 VehicleScene scene = new VehicleScene(context, world)) {
             requireSoundEngine(scene);
             scene.floor(Blocks.STONE, -24, -28, 296, 28);
-            VehicleGuest leader = scene.guest("Leader", onField(0, 12));
-            VehicleGuest driver = scene.guest("Driver", onField(2, 12));
+            VehicleGuest leader = VehicleRun.guest(scene, "Leader", onField(0, 12));
+            VehicleGuest driver = VehicleRun.guest(scene, "Driver", onField(2, 12));
             for (VehicleKind kind : VehicleKind.values()) {
                 part(
                         scene,
@@ -147,7 +163,7 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
                 JudgeSheet.whole("f43_slip_" + word, 2, List.of("outside", "driver", "off"));
         try (VehicleRun run = new VehicleRun(scene, id, word + " behind a leader")) {
             // The client sees the leader some ticks late, so the player starts by what he sees.
-            run.until("the leader is ahead", 20, now -> gap(now, leader) > NEAR_GAP);
+            run.until("the leader is ahead", 20, now -> gap(now, leader) > START_GAP);
             scene.hold(VehicleKeys.GAS);
             scene.rollAt(id, top);
             run.atMost(top);
@@ -239,7 +255,7 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
                 now -> {
                     double gap = gap(now, leader);
                     require(
-                            gap >= 0 && gap <= 6,
+                            gap >= LEAST_GAP && gap <= MOST_GAP,
                             run.name
                                     + ", tick "
                                     + now.tick()

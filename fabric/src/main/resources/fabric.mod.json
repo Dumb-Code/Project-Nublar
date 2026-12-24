@@ -150,6 +150,7 @@
             "net.dumbcode.projectnublar.clientgametest.VehicleLightCostClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleDriveClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleSeatClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleSeatItemsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleSlipstreamClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleEffectsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleJumpClientGameTest",

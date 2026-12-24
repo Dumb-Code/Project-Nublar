@@ -52,33 +52,39 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Each file but the last one is a sheet of cells with a white gap between them. Where the camera
  * stands beside the vehicle the driver's seat is empty, because the game never draws the tested
- * player in a view that is not his own. That is no fault.
+ * player in a view that is not his own. That is no fault. A puff that reaches into the ground or
+ * into a wheel ends there in a straight line, as every particle of the game does. That is no fault
+ * either. Under each vehicle lies one round shadow, with no second, smaller one in it. Known from
+ * the model of the Jeep, and no fault of a picture: its far aerial is a thin line that is broken.
  *
  * <ul>
  *   <li>{@code f43_effects_truck_exhaust}: six cells, the exhaust stack behind the truck's cab from
  *       its left side. From left to right at idle, on the gas and at top speed; above in the tick
  *       in which a new puff comes out, below 4 ticks later. The stack has a black opening near its
- *       top on the side that looks to the camera. In each upper cell the smallest puff of dark
- *       smoke covers that opening or a part of it, and the larger ones are up and to the side of
- *       it. No smoke begins above the stack, beside it, behind it or on the cab. On the gas the
- *       smoke is thicker and darker than at idle. At top speed the puffs trail to the rear, over
- *       the deck, and none is ahead of the stack or inside the cab.
+ *       top on the side that looks to the camera. In each upper cell dark smoke covers that opening
+ *       or a part of it, and the larger puffs are up and to the side of it. No smoke begins above
+ *       the stack, beside it, behind it or on the cab. On the gas the smoke is thicker and darker
+ *       than at idle. At top speed the truck drives away from its smoke: the newest puff is in the
+ *       opening, and at most one older one is in the cell, to the rear of the stack.
  *   <li>{@code f43_effects_truck_exhaust_outside}: four cells, the truck in the player's own
  *       outside view, from behind and from the left. Left at idle, right on the gas; above in the
  *       tick of a new puff, below 4 ticks later. The smoke comes out of the side of the stack
  *       behind the cab, and there is more of it on the gas. It does not come out of its top.
  *   <li>{@code f43_effects_jeep_exhaust}: six cells in the same order, the rear left corner of the
  *       Jeep near the ground. The light smoke begins at the rear end of the left frame beam, under
- *       the bumper and beside the spare wheel, and drifts to the rear. No puff begins in the air
+ *       the bumper and beside the spare wheel. At idle it mostly rises, on the gas it drifts to the
+ *       rear, and at top speed only the newest puff is in the cell. No puff begins in the air
  *       behind the car, under its middle or in the body.
  *   <li>{@code f43_effects_drift}: three lines: the Jeep on stone, the Jeep on dirt, the truck on
- *       stone. Left: a drift to the left from behind and above. Two dark curved marks with a tread
- *       run from the rear wheels back over the ground, and none comes from the front wheels. Smoke
- *       rises at the rear wheels and lies on the outside of the turn: grey on stone, brown on dirt.
- *       Small bright sparks fly at the rear wheels. Middle: the same moment in the player's outside
- *       view: he sits at the wheel, and the smoke begins at the rear tyres and not ahead of them.
- *       Right: the same place as on the left almost two seconds later, with no vehicle and no
- *       smoke: the two marks are whole, with no gap, and nothing in them flickers or is cut out.
+ *       stone. Left: a drift to the left from behind and above. One dark curved mark with a tread
+ *       runs back over the ground from each rear wheel: two for the Jeep, four for the truck, which
+ *       has two rear axles. None comes from a front wheel. Smoke rises at the rear wheels: grey on
+ *       stone, brown on dirt. Small bright sparks fly behind them. Middle: the same moment in the
+ *       player's outside view: the smoke begins at the rear tyres and not ahead of them, and it
+ *       lies on the outside of the turn, on the right. In the Jeep he sits at the wheel; the cab of
+ *       the truck hides its driver at this angle. Right: the same place as on the left almost two
+ *       seconds later, with no vehicle and no smoke: the same two or four marks are whole, with no
+ *       gap and no torn edge.
  *   <li>{@code f43_effects_backfire}: two cells, the Jeep and the truck, with a flame that has just
  *       come out of the exhaust, with its thick end in the opening: on the Jeep it points to the
  *       rear, on the truck to the left side, away from the cab.
@@ -86,8 +92,8 @@ import org.jetbrains.annotations.Nullable;
  *       speed, from above. A straight dark mark with a tread lies behind every wheel up to the
  *       wheel itself, with no gap. The marks of the front and the rear wheels of a side lie on one
  *       another, so there is one long line on each side, and nothing in it is cut out.
- *   <li>{@code f43_effects_crowd}: four cars whose rear wheels spin. Each one has smoke at its rear
- *       wheels, and through the smoke the cars are still to be seen.
+ *   <li>{@code f43_effects_crowd}: four parked cars that burn their tyres. Each one has faint grey
+ *       smoke at its rear wheels, and through the smoke the cars are still to be seen.
  * </ul>
  */
 public final class VehicleEffectsClientGameTest implements FabricClientGameTest {
@@ -799,7 +805,7 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
         for (int i = 0; i < 3; i++) {
             VehicleKind kind = i == 1 ? VehicleKind.JEEP : VehicleKind.TRUCK;
             UUID car = VehicleRun.placed(scene, kind, onField(0, 7.0 * (i + 1)), EAST, 1);
-            scene.seat(car, 0, scene.guest("Burner" + i, onField(-20, 7.0 * i)));
+            scene.seat(car, 0, VehicleRun.guest(scene, "Burner" + i, onField(-20, 7.0 * i)));
             scene.guestKeys(car, CarInput.GAS | CarInput.BRAKE);
             cars.add(car);
         }
@@ -895,7 +901,7 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
     private static void aCarThatComesIntoViewPopsNoFlame(VehicleScene scene) {
         scene.stand(onField(0, 8), onField(0, 0));
         UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
-        VehicleGuest driver = scene.guest("Boosted", onField(0, 5));
+        VehicleGuest driver = VehicleRun.guest(scene, "Boosted", onField(0, 5));
         scene.seat(id, 0, driver);
         scene.stand(onField(180, 8), onField(190, 0));
         scene.until("the jeep is out of view", 100, client -> client.level.getEntity(id) == null);

@@ -18,8 +18,17 @@ import java.util.UUID;
  * measures of its light that the night scenes share.
  */
 final class NightVehicle {
+    /** The local run with Iris sets this property to the name of the shader pack. */
+    private static final String PACK_PROPERTY = "nublar.clientgametest.iris";
+
+    /**
+     * The part of its opacity that light on the road has. A shader pack shows it far brighter, so
+     * the mod draws it weaker then; the halos stay as they are.
+     */
+    static final double ROAD_SHARE = hasPack() ? 0.27 : 1;
+
     /** The largest opacity of a corner of the soft light, with half a step of rounding. */
-    static final double MOST_ALPHA = 0.30 + 0.5 / 255;
+    static final double MOST_ALPHA = 0.30 * ROAD_SHARE + 0.5 / 255;
 
     final VehicleKind kind;
     final VehicleSpec spec;
@@ -36,6 +45,11 @@ final class NightVehicle {
         this.spec = kind.spec();
         this.id = id;
         this.name = name(kind);
+    }
+
+    /** Returns whether this is the local run with Iris and a shader pack. */
+    static boolean hasPack() {
+        return !System.getProperty(PACK_PROPERTY, "").isBlank();
     }
 
     static String name(VehicleKind kind) {
@@ -108,7 +122,7 @@ final class NightVehicle {
         Pass pool = light().requirePool();
         double strongest = DrawnLight.strongest(pool);
         this.scene.check(
-                strongest > 0.1 && strongest <= MOST_ALPHA,
+                strongest > 0.1 * ROAD_SHARE && strongest <= MOST_ALPHA,
                 this.name + ", " + where + ": the soft light has the opacity " + strongest);
         return pool;
     }
@@ -129,7 +143,7 @@ final class NightVehicle {
     void checkSpot(Pass pool, double forward, double left, double up, String where) {
         Spot spot = spot(pool, forward, left);
         this.scene.check(
-                spot != null && spot.alpha() > 0.1 && Math.abs(spot.up() - up) < 0.02,
+                spot != null && spot.alpha() > 0.1 * ROAD_SHARE && Math.abs(spot.up() - up) < 0.02,
                 this.name + ": the light " + where + " is " + spot + ", not " + up + " up");
     }
 }

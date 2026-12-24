@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,14 +12,17 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.mixin.client.gametest.screenshot.DeltaTrackerDefaultValueAccessor;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
@@ -49,6 +53,12 @@ final class VehicleRun implements AutoCloseable {
     /** Shows a moment as the game does at the end of a tick. */
     static final float END_OF_TICK = 1;
 
+    /** So many frames in a row need no new piece of ground before a picture is taken. */
+    private static final int QUIET_FRAMES = 3;
+
+    private static final int MOST_WARM_FRAMES = 40;
+    private static final int WARM_PAUSE_MILLIS = 5;
+
     /** With software drawing one tick can take half a second. */
     private static final long LIMIT_SECONDS = 600;
 
@@ -57,6 +67,11 @@ final class VehicleRun implements AutoCloseable {
 
     /** From here the client surely sees a vehicle; its view ends after 80 blocks. */
     private static final double IN_VIEW_BLOCKS = 40;
+
+    /** A window with the shape of the pictures. */
+    private static final int SMALL_WIDTH = 320;
+
+    private static final int SMALL_HEIGHT = 180;
 
     /** The numbers in a fault differ from tick to tick, and it is still the same fault. */
     private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?(E-?\\d+)?");
@@ -268,6 +283,21 @@ final class VehicleRun implements AutoCloseable {
      * vehicle that is out of its view.
      */
     static UUID placed(VehicleScene scene, VehicleKind kind, Vec3 at, float yaw, int variation) {
+        comeNear(scene, at);
+        return scene.place(kind, at, yaw, variation);
+    }
+
+    /**
+     * Lets a second player join, as {@link VehicleScene#guest}. When the drive before has ended far
+     * away, the tested player comes back first, because his client would never see the guest.
+     */
+    static VehicleGuest guest(VehicleScene scene, String name, Vec3 at) {
+        comeNear(scene, at);
+        return scene.guest(name, at);
+    }
+
+    /** Brings a player who is on foot and far away near to a place. */
+    private static void comeNear(VehicleScene scene, Vec3 at) {
         boolean isFar =
                 scene.context.computeOnClient(client ->
                         !client.player.isPassenger()
@@ -278,7 +308,18 @@ final class VehicleRun implements AutoCloseable {
             scene.stand(ground.add(0, 0, 8), ground);
             scene.settle();
         }
-        return scene.place(kind, at, yaw, variation);
+    }
+
+    /**
+     * Makes the window small until the restore, because a tick with a smaller window is drawn
+     * faster. The pictures keep their size. Not for a part that looks at the HUD or a screen.
+     */
+    static Restore smallWindow(ClientGameTestContext context) {
+        int[] before =
+                context.computeOnClient(client ->
+                        new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+        context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
+        return () -> context.getInput().resizeWindow(before[0], before[1]);
     }
 
     /** Puts a vehicle on the field that looks to higher x, with the player at its wheel. */
@@ -336,7 +377,37 @@ final class VehicleRun implements AutoCloseable {
     /** Hands on what the player sees at a part of the running tick. Client thread. */
     void picture(Minecraft client, Consumer<NativeImage> reader, float partialTick) {
         client.gui.hud.getChat().clearMessages(false);
-        this.pictures.add(VehicleScene.shoot(client, partialTick, reader));
+        this.pictures.add(shoot(client, partialTick, reader));
+    }
+
+    /** As {@link VehicleScene#shoot}, with the whole ground in the picture. Client thread. */
+    static CompletableFuture<Void> shoot(
+            Minecraft client, float partialTick, Consumer<NativeImage> reader) {
+        drawFarGround(client, partialTick);
+        return VehicleScene.shoot(client, partialTick, reader);
+    }
+
+    /**
+     * Draws frames that nobody sees until the ground is there as far as the client has it. When the
+     * camera jumps to another place, the game builds the pieces of ground that come into view in
+     * the background, and until then the sky shows in their place. No tick passes.
+     */
+    private static void drawFarGround(Minecraft client, float partialTick) {
+        var time = DeltaTrackerDefaultValueAccessor.create(partialTick);
+        var ground = client.gameRenderer.gameRenderState().levelRenderState;
+        int quietFrames = 0;
+        for (int frame = 0; frame < MOST_WARM_FRAMES && quietFrames < QUIET_FRAMES; frame++) {
+            client.gameRenderer.update(time);
+            client.gameRenderer.extract(time, true);
+            client.gameRenderer.render(time, true);
+            RenderSystem.getDevice().createCommandEncoder().submit();
+            boolean isQuiet =
+                    client.levelRenderer.hasRenderedAllSections()
+                            && ground.sectionUpdateRenderStates.isEmpty();
+            quietFrames = isQuiet ? quietFrames + 1 : 0;
+            // A piece that is being built is in no list, so the builders get some time.
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(WARM_PAUSE_MILLIS));
+        }
     }
 
     private static Consumer<NativeImage> toFile(String file) {

@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -30,6 +31,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -51,20 +53,26 @@ import org.lwjgl.glfw.GLFW;
  * key that was changed to N, goes away while the vehicle drives and comes back when it stands; a
  * passenger reads only the keys that work for him. The winch key hooks the cable to a log. After he
  * got out, the player has one dot on his locator bar, and his outside view is as far away as before
- * the ride. A Jeep with two riders goes through a portal: both sit in it on the other side, and the
- * driver drives on at once.
+ * the ride. A Jeep with two riders goes through a portal: both sit in it on the other side. A
+ * player who has left the game at the wheel sits there again after he has opened his world. Both
+ * times the driver drives on at once, and no flight, landing, dust or spark shows from the first
+ * tick on, also while the ground is still on its way to the client.
  *
  * <p>Three files are sheets of cells with a white gap between them, the others single pictures.
+ * Under each vehicle lies one round shadow, with no second, smaller one in it. Known from the model
+ * of the Jeep, and no fault of a picture: its far aerial is a thin line that is broken, and single
+ * pixels of what is inside show along the edges of the closed canvas.
  *
  * <ul>
  *   <li>{@code f43_riders_jeep}: six cells with four players in a parked Jeep. Two sit in front and
  *       two side by side behind them. All sit on their seats: nobody floats or is sunk into a
  *       cushion, no arm goes through a door or the side of the car, and the two rear players do not
  *       grow into each other. Above, a Jeep with roll bars from ahead, from the side and from
- *       behind; the front left player has both hands at the steering wheel. Below, a Jeep with a
- *       canvas roof: left open after the key (its driver's seat is empty, because the game does not
- *       draw the tested player in this view), middle and right closed, from the side and from
- *       behind: no head and no hair comes out through the canvas.
+ *       behind. All four sit in the game's own pose for a rider, the driver too: from outside his
+ *       hands need not be on the steering wheel. Below, a Jeep with a canvas roof: left open after
+ *       the key (its driver's seat is empty, because the game does not draw the tested player in
+ *       this view), middle and right closed, from the side and from behind: no head and no hair
+ *       comes out through the canvas.
  *   <li>{@code f43_riders_truck}: two players in the cab of the truck, seen through the windshield,
  *       side by side.
  *   <li>{@code f43_riders_keys}: two cells, the lower right corner of the screen in a parked Jeep.
@@ -72,17 +80,19 @@ import org.lwjgl.glfw.GLFW;
  *       it does not touch. Right, a passenger: a list of three lines with no handbrake and no horn,
  *       and no speed disc. No line is cut by the edge.
  *   <li>{@code f43_riders_narrow_list}: the driver's list in a small window, just after getting in.
- *       The game's own line "Press ... to Dismount" may lie on the list for the first seconds: note
- *       it, it is no fault. After that ({@code f43_riders_narrow_list_later}) nothing lies on it.
+ *       The game's own line "Press ... to Dismount" stands below the list and does not touch it.
+ *       Later ({@code f43_riders_narrow_list_later}) the list stands lower, right above the disc.
  *   <li>{@code f43_riders_inventory}: two cells, the inventory of a driver, left on flat ground and
  *       right on a slope. In the small dark window sits his figure. It is in the frame in both,
  *       upright and as large in one as in the other.
  *   <li>{@code f43_riders_winch}: a thin grey cable goes in a straight line from the middle of the
  *       Jeep's front bumper to a log that stands ahead of it.
  *   <li>{@code f43_riders_dot}: the player stands beside the parked Jeep with the HUD. On the bar
- *       above the hotbar is one dot, in the middle, where the Jeep is.
+ *       above the hotbar is one dot, in the middle, where the Jeep is. The line "Press ... to
+ *       Dismount" may still fade after he got out: that is no fault.
  *   <li>{@code f43_riders_nether}: in the Nether, from outside: the Jeep has come out of a portal
- *       with the player at its wheel and another player beside him.
+ *       and stands or rolls slowly, with the player at its wheel and another player beside him. No
+ *       spark flies, and no dust lies at its wheels.
  * </ul>
  */
 public final class VehicleRidersClientGameTest implements FabricClientGameTest {
@@ -103,6 +113,9 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
 
     private static final int SCREEN_LIMIT_TICKS = 20;
 
+    /** A vehicle that falls to its ground is down after some ticks, and its dust comes then. */
+    private static final int ARRIVAL_TICKS = 30;
+
     private static final int PORTAL_X = 40;
     private static final int NETHER_Y = 70;
 
@@ -119,25 +132,30 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
         }
         // The HUD takes its layout from the real size of the window.
         context.getInput().resizeWindow(VehicleScene.PICTURE_WIDTH, VehicleScene.PICTURE_HEIGHT);
-        try (TestSingleplayerContext world = VehicleScene.createWorld(context);
+        Saved saved = leaveTheGameAtTheWheel(context);
+        ArrivalWatch login = new ArrivalWatch(context, Level.OVERWORLD, saved.jeep);
+        try (TestSingleplayerContext world = saved.world.open();
                 VehicleScene scene = new VehicleScene(context, world)) {
-            scene.floor(Blocks.STONE, -24, -24, 80, 24);
+            part(scene, "a login at the wheel", () -> aLoginIsNoLanding(scene, saved.jeep, login));
             List<VehicleGuest> guests = new ArrayList<>();
             JudgeSheet jeep =
                     new JudgeSheet(
                             "f43_riders_jeep",
                             3,
                             List.of("front", "side", "back", "open", "top_side", "top_back"));
-            for (int i = 1; i <= 4; i++) {
-                guests.add(scene.guest("Rider" + i, onField(-10, 10 + i)));
+            // No HUD in these parts.
+            try (Restore _ = VehicleRun.smallWindow(context)) {
+                for (int i = 1; i <= 4; i++) {
+                    guests.add(VehicleRun.guest(scene, "Rider" + i, onField(-10, 10 + i)));
+                }
+                part(scene, "four in the jeep", () -> fourSitInTheJeep(scene, guests, jeep));
+                part(
+                        scene,
+                        "four under the soft top",
+                        () -> fourSitUnderTheSoftTop(scene, guests, jeep));
+                scene.part("the sheet of the jeep", () -> jeep.save(scene));
+                part(scene, "two in the truck", () -> twoSitInTheTruck(scene, guests));
             }
-            part(scene, "four in the jeep", () -> fourSitInTheJeep(scene, guests, jeep));
-            part(
-                    scene,
-                    "four under the soft top",
-                    () -> fourSitUnderTheSoftTop(scene, guests, jeep));
-            scene.part("the sheet of the jeep", () -> jeep.save(scene));
-            part(scene, "two in the truck", () -> twoSitInTheTruck(scene, guests));
             guests.subList(1, 4).forEach(scene::sendHome);
 
             part(scene, "the inventory key", () -> theInventoryKeyOpensTheRightScreen(scene));
@@ -153,6 +171,52 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
         } finally {
             context.getInput().resizeWindow(854, 480);
         }
+    }
+
+    // ---- A login ----
+
+    /** A saved world whose player sits at the wheel of a Jeep. */
+    private record Saved(TestWorldSave world, UUID jeep) {}
+
+    private static Saved leaveTheGameAtTheWheel(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = VehicleScene.createWorld(context);
+                VehicleScene scene = new VehicleScene(context, world)) {
+            scene.floor(Blocks.STONE, -24, -24, 80, 24);
+            return new Saved(world.getWorldSave(), parked(scene, VehicleKind.JEEP, 0, 0));
+        }
+    }
+
+    private static void aLoginIsNoLanding(VehicleScene scene, UUID jeep, ArrivalWatch login) {
+        scene.until(
+                "the player sits in his jeep after the login",
+                100,
+                client -> {
+                    Entity vehicle = client.player.getVehicle();
+                    return vehicle != null && vehicle.getUUID().equals(jeep);
+                });
+        scene.hold(VehicleKeys.GAS);
+        try (VehicleRun run = new VehicleRun(scene, jeep, "a jeep after a login")) {
+            drivesOnWithNoLanding(run, login);
+        } finally {
+            scene.releaseAll();
+        }
+    }
+
+    /** With the gas held, the driver drives on at once, and nothing looks like a landing. */
+    private static void drivesOnWithNoLanding(VehicleRun run, ArrivalWatch arrival) {
+        // Slow, or it leaves the room in the Nether.
+        run.atMost(4);
+        Vec3 start = run.scene.onClient(run.id, VehicleEntity::position);
+        run.ticks(
+                1,
+                now ->
+                        run.check(
+                                now.car().seatOf(now.client().player) == 0,
+                                "the player is not at the wheel"));
+        run.until("the driver drives on", 20, now -> now.car().position().distanceTo(start) > 1);
+        run.scene.release(VehicleKeys.GAS);
+        run.ticks(ARRIVAL_TICKS, now -> {});
+        arrival.end(run, ARRIVAL_TICKS);
     }
 
     // ---- How they sit ----
@@ -405,7 +469,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
                 scene.input.parkMouse();
                 var picture =
                         scene.context.computeOnClient(client ->
-                                VehicleScene.shoot(
+                                VehicleRun.shoot(
                                         client,
                                         END_OF_TICK,
                                         sheet.cell(isSlope ? "slope" : "flat")));
@@ -670,6 +734,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
                 });
         UUID id = parked(scene, VehicleKind.JEEP, PORTAL_X - 16, 0);
         scene.seat(id, 1, guest);
+        ArrivalWatch arrival = new ArrivalWatch(scene.context, Level.NETHER, id);
         scene.hold(VehicleKeys.GAS);
         scene.until(
                 "the jeep takes the player to the Nether",
@@ -680,34 +745,30 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
                                 && client.level.getEntity(id) instanceof VehicleEntity
                                 && client.player.getVehicle() != null);
         try (VehicleRun run = new VehicleRun(scene, id, "a jeep that came through a portal")) {
-            Vec3[] start = {null};
             run.ticks(
                     1,
                     now -> {
-                        start[0] = now.car().position();
                         List<Integer> seats =
                                 now.car().getPassengers().stream().map(now.car()::seatOf).toList();
                         run.check(
                                 seats.size() == 2 && seats.contains(0) && seats.contains(1),
                                 "on the other side the taken seats are " + seats);
-                        run.check(
-                                now.car().seatOf(now.client().player) == 0,
-                                "the player is no longer at the wheel");
                     });
             // The gas key is still down.
-            run.until(
-                    "the driver drives on",
-                    20,
-                    now -> now.car().position().distanceTo(start[0]) > 1);
-            scene.release(VehicleKeys.GAS);
+            drivesOnWithNoLanding(run, arrival);
+            // The game draws no vehicle before the ground round it.
+            scene.settle();
             run.ticks(
                     1,
-                    now ->
-                            run.pictureOutside(
-                                    now.client(),
-                                    "f43_riders_nether",
-                                    now.car().getYRot() + 30,
-                                    20));
+                    now -> {
+                        run.pictureOutside(
+                                now.client(), "f43_riders_nether", now.car().getYRot() + 30, 20);
+                        run.check(
+                                now.client()
+                                        .levelRenderer
+                                        .isSectionCompiledAndVisible(now.car().blockPosition()),
+                                "the picture of the Nether has no jeep in it");
+                    });
         } finally {
             scene.releaseAll();
             scene.travel(Level.OVERWORLD, onField(0, 10), onField(0, 0));

@@ -48,7 +48,8 @@ import java.util.UUID;
  *   <li>{@code f43_night_jeep_wall_above}, {@code _wall_driver}: a stone wall 8 blocks ahead, seen
  *       from above and from the driver's seat. The road before it and the wall itself are lit.
  *       Behind the wall the road is as dark as beside the light: no soft light and no steps of the
- *       game's own light. (From above, the wall hides the first 7 blocks behind it.)
+ *       game's own light. (From above, the wall hides the first 7 blocks behind it.) A weaker light
+ *       on the top of the wall is right.
  *   <li>{@code f43_night_jeep_half_wall_above}: only the left half of the wall stands, and the real
  *       light is off. At the right the soft light runs on past the wall; behind the wall, on the
  *       left, the road is dark.

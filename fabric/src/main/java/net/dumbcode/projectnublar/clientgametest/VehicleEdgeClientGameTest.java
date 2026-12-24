@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.EAST;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.END_OF_TICK;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.parked;
@@ -37,8 +38,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li>from one frame to the next, with three frames in a tick, the drawn roll and the drawn pitch
- *       change by at most 6 degrees with the springs and by at most 2 without them, and the height
- *       of the drawn middle by at most 0.35 block;
+ *       change by at most 6 degrees with the springs, and the height of the drawn middle by at most
+ *       0.35 block; without the springs the roll changes by at most 2 degrees, and the pitch by
+ *       what a ramp needs at that speed: at top speed 5.6 for the Jeep and 2.1 for the truck;
  *   <li>no jerk: a turn or a rise of the drawn body in one tick that goes back in the next one is
  *       at most 1.27 degrees of pitch, 1.16 degrees of roll and 0.15 block; the height of the
  *       driver's own view goes back by at most 0.15 block too;
@@ -49,6 +51,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>in each tick it goes at least 0.4 of the way that its speed gives, so nothing sticks: also
  *       not the tail of the truck, which hangs far behind its last axle; it never jumps aside, and
  *       it does not twist;
+ *   <li>on the ramp no tyre is drawn deeper than 0.25 in the even slope of its steps for more than
+ *       one tick in a row;
  *   <li>it is down at most 25 ticks after its last wheel is over the edge, and beside the ramp no
  *       tyre is drawn deeper than 0.2 in the ground;
  *   <li>20 ticks after its last wheel is down it stands level, and then the brake stops it.
@@ -56,12 +60,13 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>In every third tick the roll is also read from the drawn corners of the body. The log has one
  * line per drive with the largest value of each limit, how far the nose and the tail move in a
- * frame, and how deep and for how many ticks a tyre is drawn in the ground on the ramp. There is no
+ * frame, and how deep and for how many ticks a tyre is drawn in the blocks of the ramp. There is no
  * limit for the last three: a round wheel has to cut the corner of a step.
  *
  * <p>Each file is a sheet of cells with a white gap between them. In every cell the driver's seat
  * is empty, because the game never draws the tested player in a view that is not his own. That is
- * no fault.
+ * no fault. Known from the model of the Jeep, and no fault of a picture either: its far aerial is a
+ * thin line that is broken.
  *
  * <ul>
  *   <li>{@code f43_edge_<vehicle>_over}: six cells. From left to right a third, two thirds and all
@@ -100,8 +105,17 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
     private static final double MOST_HEIGHT_PER_FRAME = 0.35;
 
-    /** The model itself turns by at most 4.9 degrees in a tick, so by 1.63 in a frame. */
+    /** The roll of the model itself goes by at most 4.9 degrees in a tick, so by 1.63 a frame. */
     private static final double MOST_TURN_PER_FRAME = 2;
+
+    /**
+     * The pitch of the model goes by this many degrees in a tick or, in a fast car, by a share of
+     * the ramp that it climbs in the tick; else its tyres would sink into the ramp.
+     */
+    private static final double SLOW_PITCH = 4.9;
+
+    private static final double PITCH_SHARE = 0.7;
+    private static final double PITCH_ROOM = 0.05;
 
     /** The largest moves that go back in the next tick, as in the unit test of the body. */
     private static final double PITCH_JERK = 1.27;
@@ -134,6 +148,13 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
     private static final int MOST_HANG_TICKS = 25;
 
     private static final double DEEP_IN_GROUND = 0.2;
+
+    /**
+     * Before every wheel is over the edge, a tyre is deeper than this in the slope only shortly.
+     */
+    private static final double DEEP_IN_SLOPE = 0.25;
+
+    private static final int DEEP_TICKS = 1;
     private static final double TWIST = 0.05;
     private static final int SETTLE_TICKS = 20;
     private static final double LEVEL = 1.5;
@@ -412,6 +433,17 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         private String deepestAt = "no wheel";
         private double deepestShown = Double.NEGATIVE_INFINITY;
         private int ticksInGround;
+        private double deepestInSlope;
+
+        /** The ticks in a row up to now, and the most of them, with a tyre deep in the blocks. */
+        private int deepInBlocks;
+
+        private int mostDeepInBlocks;
+
+        /** The same for the slope. */
+        private int deepInSlope;
+
+        private int mostDeepInSlope;
 
         Crossing(VehicleRun run, Case drive, Sheets sheets, DrawnVehicle level, float yaw) {
             this.run = run;
@@ -541,11 +573,22 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
             }
             Pose last = this.move;
             this.move = this.pose.minus(before);
-            double turned = Math.max(Math.abs(this.move.pitch), Math.abs(this.move.roll)) / FRAMES;
+            double turned = Math.abs(this.move.roll) / FRAMES;
             this.run.check(
                     turned <= MOST_TURN_PER_FRAME,
                     now.tick(),
-                    "the model turns by " + turned + " degrees in a frame, to " + this.pose);
+                    "the model rolls by " + turned + " degrees in a frame, to " + this.pose);
+            double nodded = Math.abs(this.move.pitch) / FRAMES;
+            double most = mostPitchPerFrame(now.car());
+            this.run.check(
+                    nodded <= most,
+                    now.tick(),
+                    "the model pitches by "
+                            + nodded
+                            + " degrees in a frame, and not by "
+                            + most
+                            + " at most, to "
+                            + this.pose);
 
             double pitch = back(last.pitch, this.move.pitch);
             double rolled = back(last.roll, this.move.roll);
@@ -569,6 +612,14 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                             + " and then by "
                             + this.viewMove);
             this.viewJerk = Math.max(this.viewJerk, viewed);
+        }
+
+        /** Returns how far the model may pitch in a frame after the way of this tick. */
+        private double mostPitchPerFrame(VehicleEntity car) {
+            require(this.place != null, "The way of the tick is not known");
+            double way = car.position().subtract(this.place).horizontalDistance();
+            double climb = PITCH_SHARE * Math.toDegrees(way / car.spec().wheelbase());
+            return Math.max(SLOW_PITCH, climb) / FRAMES + PITCH_ROOM;
         }
 
         /** Returns how much of a move goes back in the next one. */
@@ -637,8 +688,10 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
             VehicleEntity car = now.car();
             int worst = 0;
             double depth = Double.NEGATIVE_INFINITY;
+            double inSlope = Double.NEGATIVE_INFINITY;
             for (int wheel = 0; wheel < car.spec().wheelCount(); wheel++) {
                 Vec3 low = VehicleRun.contact(car, wheel, END_OF_TICK);
+                inSlope = Math.max(inSlope, slopeUnder(car, wheel) - low.y);
                 double inGround = Ramp.groundUnder(car.level(), low.x, low.y, low.z) - low.y;
                 if (inGround > depth) {
                     depth = inGround;
@@ -650,6 +703,9 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                 this.deepest = depth;
                 this.deepestAt =
                         "wheel " + worst + " in tick " + now.tick() + ", at " + car.position();
+            }
+            if (!isOver && car.car().airTicks == 0) {
+                countDeepTicks(now.tick(), depth, inSlope);
             }
             this.run.check(
                     !isOver || depth <= DEEP_IN_GROUND,
@@ -669,6 +725,35 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                         VehicleRun.beside(car, ahead + 1.5, 5 * side, 1),
                         VehicleRun.contact(car, worst, END_OF_TICK).add(0, 0.5, 0));
             }
+        }
+
+        /** Returns the height of the even ground on which the game drives a wheel. */
+        private static double slopeUnder(VehicleEntity car, int wheel) {
+            return (double)
+                    VehicleProbe.call(
+                            BodyMotion.class,
+                            VehicleClientState.of(car).body,
+                            "groundOfWheel",
+                            new Class<?>[] {int.class},
+                            wheel);
+        }
+
+        /** The blocks have corners that a tyre cuts, so only the slope between them has a limit. */
+        private void countDeepTicks(int tick, double inBlocks, double inSlope) {
+            this.deepInBlocks = inBlocks > DEEP_IN_SLOPE ? this.deepInBlocks + 1 : 0;
+            this.mostDeepInBlocks = Math.max(this.mostDeepInBlocks, this.deepInBlocks);
+            this.deepInSlope = inSlope > DEEP_IN_SLOPE ? this.deepInSlope + 1 : 0;
+            this.mostDeepInSlope = Math.max(this.mostDeepInSlope, this.deepInSlope);
+            this.deepestInSlope = Math.max(this.deepestInSlope, inSlope);
+            int most = DEEP_TICKS;
+            this.run.check(
+                    this.deepInSlope <= most,
+                    tick,
+                    "on the ramp a tyre is drawn "
+                            + inSlope
+                            + " in the slope, for "
+                            + this.deepInSlope
+                            + " ticks in a row");
         }
 
         /** One picture in two ticks, from the edge on, through the fall and the landing. */
@@ -755,7 +840,8 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     "Playtest edge {}: per frame roll {}, pitch {}, middle {}, nose {}, tail {};"
                         + " jerks pitch {}, roll {}, height {}, view {}; {} turns; way {} of its"
                         + " speed at least, {} more at most; down after {} ticks; tyres {} deep"
-                        + " ({}), {} ticks deeper than 0.1",
+                        + " ({}), {} ticks deeper than 0.1; on the ramp deeper than 0.25 for {}"
+                        + " ticks in a row in the blocks and {} in the slope, there {} at most",
                     this.drive.name(),
                     this.mostRoll,
                     this.mostPitch,
@@ -772,7 +858,10 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     this.hangTicks,
                     this.deepest,
                     this.deepestAt,
-                    this.ticksInGround);
+                    this.ticksInGround,
+                    this.mostDeepInBlocks,
+                    this.mostDeepInSlope,
+                    this.deepestInSlope);
         }
     }
 }

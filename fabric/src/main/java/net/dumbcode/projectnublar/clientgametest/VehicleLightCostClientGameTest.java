@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -16,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -23,10 +25,14 @@ import java.util.concurrent.CompletableFuture;
  * F4.3, scene 3, third of three: how many chunk sections the moving real light makes the game
  * build, and the wipers in the rain. No picture has a HUD.
  *
- * <p><b>The reading.</b> The Jeep drives the same 280 blocks at 28 blocks per second four times.
- * The first drive only loads the land. Then it drives without the real light, with it, and without
- * it again. The counts are the result, in the log line {@code HEADLIGHT READING}: whoever reads
- * them decides. The two drives without the light show how much a count can be off.
+ * <p><b>The reading</b> has three cases, each with a log line that begins with {@code HEADLIGHT
+ * READING}: one Jeep on a bare flat road; one Jeep on a road through a wood, on land whose surface
+ * is at the border of two chunk sections; and four Jeeps there, the player's behind the three
+ * others. The bare road is the cheapest land. The player drives the same 112 blocks at 28 blocks
+ * per second, about 80 ticks, without the real light, with it and without it again. One drive over
+ * each road before that only loads the land. The counts are the result: whoever reads them decides.
+ * The two drives without the light show how much a count can be off. The soft light is on in every
+ * drive, as a player has it.
  *
  * <p><b>The pictures</b> of the rain:
  *
@@ -45,10 +51,21 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class VehicleLightCostClientGameTest implements FabricClientGameTest {
     private static final double TOP_SPEED = 28;
-    private static final double ROUTE_BLOCKS = 280;
 
-    /** The route takes 200 ticks. */
-    private static final int ROUTE_LIMIT_TICKS = 300;
+    /** Seven chunks, so each drive begins and ends at the same place in a chunk. */
+    private static final double ROUTE_BLOCKS = 112;
+
+    /** The route takes 80 ticks. */
+    private static final int ROUTE_LIMIT_TICKS = 160;
+
+    /** All light blocks of the cars are in this many blocks ahead of the player's car. */
+    private static final int LIT_BLOCKS = 60;
+
+    /**
+     * Where the other three cars drive: blocks to the left of the player's car and ahead of it. No
+     * car is in the slipstream of another one, which would make it faster.
+     */
+    private static final double[][] OTHER_CARS = {{-5, 10}, {5, 10}, {0, 24}};
 
     private static final int IDLE_LIMIT_TICKS = 400;
 
@@ -56,7 +73,9 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
     private static final int STROKE_TICKS = 22;
 
     private static final int GROUND = VehicleScene.GROUND_Y;
-    private static final Vec3 START = new Vec3(NightRoads.FLAT_X, GROUND, NightRoads.START_Z);
+    private static final Land FLAT = new Land(NightRoads.FLAT_X, GROUND);
+    private static final Land WOOD = new Land(NightRoads.WOOD_X, NightRoads.WOOD_GROUND);
+    private static final Vec3 START = FLAT.at(0, 0);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -69,8 +88,15 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
                 Restore _ = scene.setting("headlight_soft_light", true)) {
             scene.stand(new Vec3(-8, GROUND, 0), new Vec3(0, -60, 0));
             NightRoads.flat(scene);
+            NightRoads.wood(scene);
             scene.input.command("time set midnight");
-            NightRoads.part(scene, "the cost of the real light", () -> cost(scene));
+            CompileCount.on = true;
+            try {
+                NightRoads.part(scene, "the cost on a flat road", () -> flatCost(scene));
+                NightRoads.part(scene, "the cost in a wood", () -> woodCost(scene));
+            } finally {
+                CompileCount.on = false;
+            }
             scene.input.command("time set noon");
             // The body rests, so only the wipers move.
             try (Restore _ = scene.setting("body_movement", BodySprings.Setting.OFF)) {
@@ -86,40 +112,78 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
     // ---- The cost ----
 
     /**
+     * A road, and the height of what stands on it.
+     *
+     * @param x the middle of the road
+     * @param ground the y of a vehicle on it
+     */
+    private record Land(double x, int ground) {
+        /** Returns a place on the road, from the place where the player's car starts. */
+        Vec3 at(double left, double ahead) {
+            return new Vec3(x + left, ground, NightRoads.START_Z + ahead);
+        }
+    }
+
+    /**
      * What one drive cost.
      *
      * @param sections the chunk sections that the client built
      * @param ticks the ticks of the drive
      */
-    private record Drive(int sections, int ticks) {}
-
-    private static void cost(VehicleScene scene) {
-        CompileCount.on = true;
-        try {
-            checkCounter(scene);
-            drive(scene, false);
-            Drive before = drive(scene, false);
-            Drive with = drive(scene, true);
-            Drive after = drive(scene, false);
-            double without = (before.sections + after.sections) / 2.0;
-            Constants.LOG.info(
-                    "HEADLIGHT READING: over {} blocks the client built {} chunk sections without"
-                            + " the real light ({} ticks), {} with it ({} ticks) and {} without it"
-                            + " again ({} ticks): {} more per tick with it",
-                    ROUTE_BLOCKS,
-                    before.sections,
-                    before.ticks,
-                    with.sections,
-                    with.ticks,
-                    after.sections,
-                    after.ticks,
-                    (with.sections - without) / with.ticks);
-            scene.check(
-                    before.sections > 0 && after.sections > 0,
-                    "A drive built no section, so the counts say nothing");
-        } finally {
-            CompileCount.on = false;
+    private record Drive(int sections, int ticks) {
+        double perTick() {
+            return (double) sections / ticks;
         }
+    }
+
+    private static void flatCost(VehicleScene scene) {
+        checkCounter(scene);
+        // Not counted: it loads the land.
+        drive(scene, FLAT, List.of(), false);
+        read(scene, "flat, one car", FLAT, List.of());
+    }
+
+    private static void woodCost(VehicleScene scene) {
+        drive(scene, WOOD, List.of(), false);
+        read(scene, "trees, one car", WOOD, List.of());
+
+        scene.stand(WOOD.at(6, 0), WOOD.at(0, 0));
+        scene.settle();
+        List<VehicleGuest> drivers = new ArrayList<>();
+        for (int i = 0; i < OTHER_CARS.length; i++) {
+            drivers.add(scene.guest("Nightdriver" + i, WOOD.at(8 + i, 0)));
+        }
+        read(scene, "trees, four cars", WOOD, drivers);
+    }
+
+    /** Drives without the real light, with it and without it again, and logs what each cost. */
+    private static void read(
+            VehicleScene scene, String what, Land land, List<VehicleGuest> drivers) {
+        Drive before = drive(scene, land, drivers, false);
+        Drive with = drive(scene, land, drivers, true);
+        Drive after = drive(scene, land, drivers, false);
+        double without = (before.perTick() + after.perTick()) / 2;
+        Constants.LOG.info(
+                "HEADLIGHT READING, {}: {} chunk sections per tick with the real light, {} without"
+                        + " it, so {} more. Counted: {} in {} ticks with it, {} in {} ticks and {}"
+                        + " in {} ticks without it.",
+                what,
+                rounded(with.perTick()),
+                rounded(without),
+                rounded(with.perTick() - without),
+                with.sections,
+                with.ticks,
+                before.sections,
+                before.ticks,
+                after.sections,
+                after.ticks);
+        scene.check(
+                before.sections > 0 && after.sections > 0,
+                what + ": a drive built no section, so the counts say nothing");
+    }
+
+    private static String rounded(double value) {
+        return String.format(Locale.ROOT, "%.2f", value);
     }
 
     /** A block that the test sets makes the client build its section. */
@@ -138,52 +202,107 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
 
     /**
      * Drives the Jeep over the whole route and counts the sections that the client builds for it.
-     * The count goes from a standing car with an empty queue to a standing car with an empty queue.
+     * The count goes from standing cars with an empty queue to standing cars with an empty queue.
      * So it needs no moment on the way in which the client has nothing to build.
+     *
+     * @param drivers the drivers of the other cars, which keep their places to the player's car
      */
-    private static Drive drive(VehicleScene scene, boolean realLight) {
+    private static Drive drive(
+            VehicleScene scene, Land land, List<VehicleGuest> drivers, boolean realLight) {
         try (Restore _ = scene.setting("headlight_real_light", realLight)) {
-            NightVehicle car = NightVehicle.lit(scene, VehicleKind.JEEP, START);
+            NightVehicle car = NightVehicle.lit(scene, VehicleKind.JEEP, land.at(0, 0));
+            List<UUID> others = placeOthers(scene, land, drivers);
             scene.ownView(CameraType.FIRST_PERSON);
             scene.turnView(0, 5);
             scene.settle();
             awaitIdle(scene, "before a drive");
             int before = CompileCount.done.get();
-            checkCells(scene, car.id, realLight, "at the start");
+            checkCars(scene, land, car.id, others, realLight, "at the start");
+
             scene.hold(VehicleKeys.GAS);
             scene.rollAt(car.id, TOP_SPEED);
+            for (UUID other : others) {
+                scene.guestKeys(other, CarInput.GAS);
+                scene.rollAt(other, TOP_SPEED);
+            }
             int ticks =
                     scene.until(
                             "the Jeep has driven " + ROUTE_BLOCKS + " blocks",
                             ROUTE_LIMIT_TICKS,
                             client ->
                                     VehicleScene.vehicle(client.level, car.id).getZ()
-                                            >= START.z + ROUTE_BLOCKS);
+                                            >= NightRoads.START_Z + ROUTE_BLOCKS);
             // Light that is lost on the way would make the cost look small.
-            checkCells(scene, car.id, realLight, "at the end");
-            // It stops at once, so no new part of the road comes into view.
+            checkCars(scene, land, car.id, others, realLight, "at the end");
+
+            // They stop at once, so no new part of the road comes into view.
             scene.releaseAll();
             scene.rollAt(car.id, 0);
+            for (UUID other : others) {
+                scene.guestKeys(other, 0);
+                scene.rollAt(other, 0);
+            }
             scene.settle();
             awaitIdle(scene, "after a drive");
             int built = CompileCount.done.get() - before;
             scene.getOut();
             scene.discard(car.id);
+            others.forEach(scene::discard);
             return new Drive(built, ticks);
         }
     }
 
-    private static void checkCells(VehicleScene scene, UUID id, boolean realLight, String when) {
-        double z = scene.onClient(id, VehicleEntity::getZ);
-        int cells = NightRoads.lightBlocks(scene, (int) z, (int) z + 40).size();
+    private static List<UUID> placeOthers(
+            VehicleScene scene, Land land, List<VehicleGuest> drivers) {
+        List<UUID> others = new ArrayList<>();
+        for (int i = 0; i < drivers.size(); i++) {
+            Vec3 at = land.at(OTHER_CARS[i][0], OTHER_CARS[i][1]);
+            UUID other = scene.place(VehicleKind.JEEP, at, 0, 1);
+            scene.seat(other, 0, drivers.get(i));
+            others.add(other);
+        }
+        if (!others.isEmpty()) {
+            NightRoads.awaitLights(scene, others.getLast(), true);
+        }
+        return others;
+    }
+
+    /** Each car has its three light blocks, or none, and the others are where they belong. */
+    private static void checkCars(
+            VehicleScene scene,
+            Land land,
+            UUID car,
+            List<UUID> others,
+            boolean realLight,
+            String when) {
+        double z = scene.onClient(car, VehicleEntity::getZ);
+        int from = (int) z;
+        int cells = NightRoads.lightBlocks(scene, land.ground, from, from + LIT_BLOCKS).size();
+        int wanted = realLight ? 3 * (1 + others.size()) : 0;
         scene.check(
-                cells == (realLight ? 3 : 0),
-                "The Jeep has "
-                        + cells
-                        + " light blocks "
+                cells == wanted,
+                cells
+                        + " light blocks and not "
+                        + wanted
+                        + " for "
+                        + (1 + others.size())
+                        + " cars "
                         + when
-                        + " of a drive, real light "
-                        + realLight);
+                        + " of a drive");
+        for (int i = 0; i < others.size(); i++) {
+            double ahead = scene.onClient(others.get(i), VehicleEntity::getZ) - z;
+            // The client shows the cars of others a few ticks late, 1.4 blocks for each.
+            scene.check(
+                    Math.abs(ahead - OTHER_CARS[i][1]) < 14,
+                    "Car "
+                            + (i + 2)
+                            + " is "
+                            + ahead
+                            + " blocks ahead "
+                            + when
+                            + " of a drive, not "
+                            + OTHER_CARS[i][1]);
+        }
     }
 
     /** Waits for the empty queue. When it does not come, that is a fault, and the count goes on. */

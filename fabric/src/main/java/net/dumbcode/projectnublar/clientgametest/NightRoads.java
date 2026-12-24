@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,13 +29,17 @@ import java.util.UUID;
  * higher x is at their left. Each road has its own x and is made by its own method.
  */
 final class NightRoads {
-    /** The middles of the five roads. */
+    /** The middles of the six roads. */
     static final double FLAT_X = 0.5;
 
     static final double UNEVEN_X = 40.5;
     static final double CLIMB_X = 80.5;
     static final double WALL_X = 120.5;
     static final double BANK_X = 160.5;
+
+    /** As the flat road, the wood road has its middle at the border of two chunk sections. */
+    static final double WOOD_X = 192.5;
+
     static final double START_Z = 0.5;
 
     /** The flat road goes from here to {@link #ROAD_END}. */
@@ -61,6 +66,17 @@ final class NightRoads {
     static final int BANK_Z = 12;
 
     private static final int[] BANK_HEIGHTS = {1, 2, 3, 4, 5, 5, 4, 3, 2, 1};
+
+    /** The land of the wood is 12 blocks higher: its surface is at the border of two sections. */
+    static final int WOOD_GROUND = -48;
+
+    private static final int WOOD_HALF_WIDTH = 26;
+    private static final int WOOD_END = 220;
+
+    /** How far the trees stand to the sides of the road, and from one to the next. */
+    private static final int[] TREES_LEFT = {-20, -12, 12, 20};
+
+    private static final int TREE_STEP = 8;
 
     private static final int HALF_WIDTH = 12;
     private static final int LANE_END = 72;
@@ -135,6 +151,29 @@ final class NightRoads {
         for (int row = 0; row < BANK_HEIGHTS.length; row++) {
             int z = BANK_Z + row;
             scene.box(stone, x - 8, GROUND, z, x + 8, GROUND + BANK_HEIGHTS[row] - 1, z);
+        }
+    }
+
+    /** A level road through a wood. No tree is on the road or grows over it. */
+    static void wood(VehicleScene scene) {
+        int x = (int) WOOD_X;
+        int land = WOOD_GROUND - 1;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        // This also loads the chunks.
+        scene.floor(Blocks.STONE, x - WOOD_HALF_WIDTH, ROAD_START, x + WOOD_HALF_WIDTH, WOOD_END);
+        scene.box(
+                stone, x - WOOD_HALF_WIDTH, land, ROAD_START, x + WOOD_HALF_WIDTH, land, WOOD_END);
+        // Leaves that wither would make the game build sections during a count.
+        BlockState leaves =
+                Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        for (int z = ROAD_START + TREE_STEP / 2; z < WOOD_END; z += TREE_STEP) {
+            for (int left : TREES_LEFT) {
+                int tree = x + left;
+                int crown = WOOD_GROUND + 3;
+                scene.box(leaves, tree - 2, crown, z - 2, tree + 2, crown + 2, z + 2);
+                scene.box(log, tree, WOOD_GROUND, z, tree, crown + 1, z);
+            }
         }
     }
 
@@ -234,11 +273,16 @@ final class NightRoads {
 
     /** Returns the light blocks of the client's level round the player's x, between two rows. */
     static List<BlockPos> lightBlocks(VehicleScene scene, int fromZ, int toZ) {
+        return lightBlocks(scene, GROUND, fromZ, toZ);
+    }
+
+    /** As {@link #lightBlocks(VehicleScene, int, int)}, for a road at another height. */
+    static List<BlockPos> lightBlocks(VehicleScene scene, int ground, int fromZ, int toZ) {
         return scene.context.computeOnClient(client -> {
             List<BlockPos> found = new ArrayList<>();
             int x = client.player.getBlockX();
             for (BlockPos pos :
-                    BlockPos.betweenClosed(x - 20, GROUND - 1, fromZ, x + 20, GROUND + 6, toZ)) {
+                    BlockPos.betweenClosed(x - 20, ground - 1, fromZ, x + 20, ground + 6, toZ)) {
                 if (client.level.getBlockState(pos).is(Blocks.LIGHT)) {
                     found.add(pos.immutable());
                 }
