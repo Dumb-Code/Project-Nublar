@@ -92,6 +92,7 @@ class VehicleSpecTest {
         assertEquals(1.75, jeep.topAt(-2.0, false), EXACT, "the open rear");
         assertEquals(1.14, jeep.seatUp(0, 1), EXACT);
         assertEquals(1.12, jeep.seatUp(0, 2), EXACT);
+        assertEquals(1.12, jeep.seatUp(1, 2), EXACT);
     }
 
     @Test
@@ -148,7 +149,7 @@ class VehicleSpecTest {
         for (int seat = 2; seat < 4; seat++) {
             assertEquals(-1.67, seats.get(seat).forward(), EXACT, "seat " + seat);
             assertEquals(1.38, VehicleSpec.JEEP.seatUp(seat, 1), EXACT, "seat " + seat);
-            assertEquals(1.36, VehicleSpec.JEEP.seatUp(seat, 2), EXACT, "seat " + seat);
+            assertEquals(1.32, VehicleSpec.JEEP.seatUp(seat, 2), EXACT, "seat " + seat);
         }
     }
 

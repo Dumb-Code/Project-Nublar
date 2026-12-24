@@ -151,7 +151,8 @@ public final class VehicleSpec {
     private record Exhaust(Point outlet, Point direction) {}
 
     /**
-     * Where lamps, smoke and cable come out, the tyre tread, and what the outside view looks at.
+     * Where lamps, smoke and cable come out, the tyre tread, what the outside view looks at, and
+     * how much lower each seat is under the closed roof.
      */
     private record Fittings(
             Point headlight,
@@ -161,7 +162,7 @@ public final class VehicleSpec {
             double tyreWidth,
             double treadLength,
             Point viewTarget,
-            double closedSeatDrop) {}
+            List<Double> closedSeatDrops) {}
 
     private static VehicleSpec jeep() {
         return new VehicleSpec(
@@ -192,7 +193,8 @@ public final class VehicleSpec {
                         0.467,
                         0.919,
                         new Point(0.0, 0.0, 1.57),
-                        0.02));
+                        // Higher up, the hair of the two rear riders would lie on the canvas.
+                        List.of(0.02, 0.02, 0.06, 0.06)));
     }
 
     private static VehicleSpec truck() {
@@ -230,7 +232,7 @@ public final class VehicleSpec {
                         0.5625,
                         0.5625,
                         new Point(-4.16, 0.0, 2.35),
-                        0.0));
+                        List.of(0.0, 0.0)));
     }
 
     /**
@@ -388,14 +390,17 @@ public final class VehicleSpec {
     }
 
     /**
-     * Returns the top of a seat cushion; under the soft top the Jeep's seats are a little lower.
+     * Returns the top of a seat cushion. Under the soft top the riders of the Jeep sit a little
+     * lower, those in the rear the most.
      *
      * @param seat the seat, from 0
      * @param variation the variation, from 1
      */
     public double seatUp(int seat, int variation) {
         double up = seats.get(seat).up();
-        return variation == assembly.closedVariation() ? up - fittings.closedSeatDrop() : up;
+        return variation == assembly.closedVariation()
+                ? up - fittings.closedSeatDrops().get(seat)
+                : up;
     }
 
     /** Returns the solid boxes from the nose to the tail, in pairs: first left, then right. */
