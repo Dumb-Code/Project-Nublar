@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.minecraft.core.BlockPos;
@@ -43,6 +44,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -57,8 +59,10 @@ public final class VehicleBaseGameTests {
     /** The truck's place: its tail is 10 blocks to the north of it. */
     private static final BlockPos TRUCK_PLACE = new BlockPos(12, 1, 14);
 
-    /** Chunks west of the test to the chunk border of the unload test; 704 to 832 are taken. */
+    /** Chunks west of the test to the two unload tests; other tests use 640 to 832. */
     private static final int FAR_CHUNKS_WEST = 896;
+
+    private static final int FARTHER_CHUNKS_WEST = 960;
 
     private static final double EXACT = 1.0E-6;
 
@@ -109,56 +113,118 @@ public final class VehicleBaseGameTests {
     /** A real unload: the front of the truck is in one chunk and its tail in the next one. */
     public static void aTruckAcrossTwoChunksLosesAndGetsBackItsSectionsThroughAnUnloadAndAReload(
             GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos origin = helper.absolutePos(MIDDLE);
-        ChunkPos front = new ChunkPos((origin.getX() >> 4) - FAR_CHUNKS_WEST, origin.getZ() >> 4);
-        ChunkPos rear = new ChunkPos(front.x(), front.z() - 1);
-        BlockPos place = new BlockPos(front.getBlockX(8), origin.getY(), front.getBlockZ(4));
-        List<ChunkPos> chunks = List.of(front, rear);
-        VehicleEntity[] truck = new VehicleEntity[1];
-        List<VehicleSectionEntity> firstSections = new ArrayList<>();
-        force(level, chunks, true);
+        unloadAndReload(new FarTruck(helper, FAR_CHUNKS_WEST), List.of());
+    }
+
+    /** The chunk under the tail stays loaded, so only the truck itself can take the tail away. */
+    public static void theTailGoesTooWhenOnlyTheChunkOfTheVehicleUnloads(GameTestHelper helper) {
+        FarTruck far = new FarTruck(helper, FARTHER_CHUNKS_WEST);
+        // A forced chunk keeps the two chunks around it loaded. The third one is the truck's.
+        ChunkPos behindTheTail = new ChunkPos(far.front.x(), far.front.z() - 3);
+        unloadAndReload(far, List.of(behindTheTail));
+    }
+
+    /**
+     * Builds the truck, unloads its two chunks and loads them again.
+     *
+     * @param far the truck and its chunks
+     * @param stays chunks that stay forced for the whole test
+     */
+    private static void unloadAndReload(FarTruck far, List<ChunkPos> stays) {
+        GameTestHelper helper = far.helper;
+        List<VehicleSectionEntity> sections = new ArrayList<>();
+        far.force(stays, true);
+        far.force(far.chunks, true);
         helper.startSequence()
-                .thenWaitUntil(() -> assertTicking(helper, chunks))
-                .thenExecute(() -> {
-                    layFloor(level, place, true);
-                    truck[0] =
-                            VehicleTestRig.builtAt(
-                                    helper, VehicleKind.TRUCK, Vec3.atBottomCenterOf(place), 0.0F);
+                .thenWaitUntil(() -> {
+                    assertTicking(helper, far.chunks);
+                    assertTicking(helper, stays);
                 })
+                .thenExecute(far::build)
                 .thenExecuteAfter(
                         3,
                         () -> {
-                            assertSectionsOnce(helper, truck[0], 14);
-                            firstSections.addAll(sectionsOf(truck[0]));
-                            assertStandInEach(helper, firstSections, chunks);
-                            force(level, chunks, false);
+                            assertSectionsOnce(helper, far.truck(), 14);
+                            sections.addAll(sectionsOf(far.truck()));
+                            assertStandInEach(helper, sections, far.chunks);
+                            far.force(far.chunks, false);
                         })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(truck[0].isRemoved(), "the truck is still loaded");
+                    helper.assertTrue(far.truck().isRemoved(), "the truck is still loaded");
                     helper.assertTrue(
-                            firstSections.stream().allMatch(Entity::isRemoved),
+                            sections.stream().allMatch(Entity::isRemoved),
                             "a section stayed without its truck");
                 })
-                .thenExecute(() -> force(level, chunks, true))
-                .thenWaitUntil(() -> {
-                    assertTicking(helper, chunks);
+                .thenExecute(() -> {
                     helper.assertTrue(
-                            level.getEntity(truck[0].getUUID()) instanceof TruckEntity back
-                                    && back.tickCount > 1,
-                            "the truck did not come back");
+                            stays.isEmpty() || helper.getLevel().areEntitiesLoaded(far.rear.pack()),
+                            "the chunk of the tail went too, so this test shows nothing");
+                    far.force(far.chunks, true);
+                })
+                .thenWaitUntil(() -> {
+                    assertTicking(helper, far.chunks);
+                    helper.assertTrue(far.isBack(), "the truck did not come back");
                 })
                 .thenExecute(() -> {
-                    VehicleEntity back = (VehicleEntity) level.getEntity(truck[0].getUUID());
                     try {
-                        assertSectionsOnce(helper, back, 14);
+                        assertSectionsOnce(helper, far.truck(), 14);
                     } finally {
-                        back.discard();
-                        layFloor(level, place, false);
-                        force(level, chunks, false);
+                        far.clear();
+                        far.force(stays, false);
                     }
                 })
                 .thenSucceed();
+    }
+
+    /** No packet moves a section on a client, so the one that adds it must have the right place. */
+    public static void aPlayerWhoComesAfterADriveGetsEachSectionAtItsPlaceNow(
+            GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 6), 0.0F);
+        Vec3 first = jeep.position();
+        VehicleTestRig.Connected[] player = new VehicleTestRig.Connected[1];
+        helper.startSequence()
+                .thenExecuteFor(
+                        12,
+                        () -> {
+                            jeep.setPos(jeep.getX(), jeep.getY(), jeep.getZ() + 0.5);
+                            jeep.placeSections();
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            double way = jeep.getZ() - first.z;
+                            helper.assertTrue(way > 5.0, "the Jeep is only " + way + " away");
+                            player[0] =
+                                    VehicleTestRig.connectedPlayer(helper, new BlockPos(4, 1, 4));
+                        })
+                .thenWaitUntil(() ->
+                        sectionsOf(jeep)
+                                .forEach(section -> assertAdded(helper, player[0], section)))
+                .thenExecute(() -> {
+                    List<VehicleSectionEntity> sections = sectionsOf(jeep);
+                    helper.assertValueEqual(sections.size(), 8, "sections of the Jeep");
+                    sections.forEach(section -> assertAddedAtItsPlace(helper, player[0], section));
+                })
+                .thenSucceed();
+    }
+
+    /** A teleported vehicle can come to a chunk that does not tick: nothing moves them later. */
+    public static void aTeleportTakesTheSectionsAlongInTheSameTick(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        List<VehicleSectionEntity> sections = sectionsOf(jeep);
+        helper.assertValueEqual(sections.size(), 8, "sections of the Jeep");
+        try {
+            jeep.teleportTo(jeep.getX() + 2000.0, jeep.getY(), jeep.getZ());
+            for (VehicleSectionEntity section : sections) {
+                double away = section.position().distanceTo(jeep.position());
+                helper.assertTrue(
+                        away < 3.5, "section " + section.index() + " is " + away + " blocks away");
+            }
+        } finally {
+            jeep.discard();
+        }
+        helper.succeed();
     }
 
     /** With no cab the two front slices are 1.9 blocks high, with it 3.81; all stand 0.4 up. */
@@ -292,6 +358,12 @@ public final class VehicleBaseGameTests {
                             helper.assertTrue(
                                     way.horizontalDistance() < EXACT, "the cow moved it by " + way);
                             helper.assertTrue(jeep.getPassengers().isEmpty(), "somebody got in");
+                            // A shove goes into the motion, which moves no vehicle by itself.
+                            helper.assertFalse(jeep.isPushable(), "a crowd can shove the Jeep");
+                            helper.assertValueEqual(
+                                    jeep.getDeltaMovement().length(),
+                                    0.0,
+                                    "the motion of the Jeep");
                         })
                 .thenSucceed();
     }
@@ -415,6 +487,26 @@ public final class VehicleBaseGameTests {
                             assertAt(helper, jeep, start.add(0.0, 0.0, 0.6));
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * The server drops the moves of a passenger with no answer. A test that drove like this would
+     * find no fault in anything, so the rig itself must fail.
+     */
+    public static void theRigFailsWhenTheServerDropsEveryMove(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        VehicleTestRig.Connected passenger =
+                VehicleTestRig.connectedPlayer(helper, new BlockPos(4, 1, 4));
+        jeep.setRider(1, passenger.player());
+        helper.assertValueEqual(
+                passenger.honestTicks(CarInput.GAS, 9), Vec3.ZERO, "the way in nine ticks");
+        try {
+            passenger.honestTicks(CarInput.GAS, 1);
+        } catch (IllegalStateException expected) {
+            helper.succeed();
+            return;
+        }
+        helper.fail("ten ticks of gas with no move and no answer count as a drive");
     }
 
     /** The guard sets a client's car from place to place, and it still acts on the blocks there. */
@@ -649,6 +741,18 @@ public final class VehicleBaseGameTests {
         helper.assertValueEqual(packets, 1L, "packets that add " + entity);
     }
 
+    private static void assertAddedAtItsPlace(
+            GameTestHelper helper, VehicleTestRig.Connected player, Entity entity) {
+        for (Packet<?> packet : player.sent()) {
+            if (packet instanceof ClientboundAddEntityPacket add && add.getId() == entity.getId()) {
+                helper.assertValueEqual(
+                        new Vec3(add.getX(), add.getY(), add.getZ()),
+                        entity.position(),
+                        "the place in the packet that adds " + entity);
+            }
+        }
+    }
+
     /** Whether a packet gives the client a new place of an entity. */
     private static Predicate<Packet<?>> moves(GameTestHelper helper, Entity entity) {
         return packet ->
@@ -656,10 +760,6 @@ public final class VehicleBaseGameTests {
                                 && move.getEntity(helper.getLevel()) == entity
                         || packet instanceof ClientboundEntityPositionSyncPacket sync
                                 && sync.id() == entity.getId();
-    }
-
-    private static void force(ServerLevel level, List<ChunkPos> chunks, boolean loaded) {
-        chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), loaded));
     }
 
     private static void assertTicking(GameTestHelper helper, List<ChunkPos> chunks) {
@@ -679,11 +779,62 @@ public final class VehicleBaseGameTests {
         }
     }
 
-    /** Lays or clears a stone floor under a truck that looks to the south. */
-    private static void layFloor(ServerLevel level, BlockPos place, boolean stone) {
-        for (BlockPos pos :
-                BlockPos.betweenClosed(place.offset(-3, -1, -11), place.offset(3, -1, 3))) {
-            level.setBlockAndUpdate(pos, (stone ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+    /** A truck far from every test that stands with its tail in the next chunk to the north. */
+    private static final class FarTruck {
+        private final GameTestHelper helper;
+        private final ChunkPos front;
+        private final ChunkPos rear;
+        private final List<ChunkPos> chunks;
+        private final BlockPos place;
+        private UUID id;
+        private VehicleEntity latest;
+
+        FarTruck(GameTestHelper helper, int chunksWest) {
+            this.helper = helper;
+            BlockPos origin = helper.absolutePos(MIDDLE);
+            front = new ChunkPos((origin.getX() >> 4) - chunksWest, origin.getZ() >> 4);
+            rear = new ChunkPos(front.x(), front.z() - 1);
+            chunks = List.of(front, rear);
+            place = new BlockPos(front.getBlockX(8), origin.getY(), front.getBlockZ(4));
+        }
+
+        void force(List<ChunkPos> which, boolean loaded) {
+            which.forEach(chunk -> helper.getLevel().setChunkForced(chunk.x(), chunk.z(), loaded));
+        }
+
+        void build() {
+            layFloor(Blocks.STONE);
+            latest =
+                    VehicleTestRig.builtAt(
+                            helper, VehicleKind.TRUCK, Vec3.atBottomCenterOf(place), 0.0F);
+            id = latest.getUUID();
+        }
+
+        /** Returns the truck that was built, or the one that came back. */
+        VehicleEntity truck() {
+            return latest;
+        }
+
+        /** Returns whether the truck is loaded again and has ticked. */
+        boolean isBack() {
+            if (helper.getLevel().getEntity(id) instanceof TruckEntity back && back.tickCount > 1) {
+                latest = back;
+                return true;
+            }
+            return false;
+        }
+
+        void clear() {
+            latest.discard();
+            layFloor(Blocks.AIR);
+            force(chunks, false);
+        }
+
+        private void layFloor(Block block) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(place.offset(-3, -1, -11), place.offset(3, -1, 3))) {
+                helper.getLevel().setBlockAndUpdate(pos, block.defaultBlockState());
+            }
         }
     }
 }

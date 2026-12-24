@@ -1,8 +1,12 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -115,6 +119,37 @@ public class VehicleSectionEntity extends Entity {
         if (orphanTicks >= ORPHAN_TICKS) {
             discard();
         }
+    }
+
+    /**
+     * True on a client: a section waits there for its vehicle, and it must find it also when the
+     * chunk that it stands in is not loaded, or not any more. Else the vehicle would have no body
+     * for that player. The server ticks a section like any entity.
+     */
+    @Override
+    public boolean isAlwaysTicking() {
+        return level().isClientSide();
+    }
+
+    /**
+     * Tells a player who comes to the vehicle where the section is now. Vanilla would tell the
+     * place where the section was made: its tracker takes a new one only when it sends a move, and
+     * a section never sends one.
+     */
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity serverEntity) {
+        return new ClientboundAddEntityPacket(
+                getId(),
+                getUUID(),
+                getX(),
+                getY(),
+                getZ(),
+                getXRot(),
+                getYRot(),
+                getType(),
+                0,
+                Vec3.ZERO,
+                getYHeadRot());
     }
 
     private @Nullable VehicleEntity findVehicle() {

@@ -164,6 +164,11 @@ public final class VehicleTestRig {
     public static final class Connected {
         private static final double SAME_PLACE_BLOCKS = 1.0E-4;
 
+        /**
+         * After so many ticks of gas with no effect at all, a test proves nothing and must fail.
+         */
+        private static final int SILENT_GAS_TICKS = 10;
+
         private final RigPlayer player;
         private final RecordingListener listener;
 
@@ -171,6 +176,11 @@ public final class VehicleTestRig {
         private final CarState clientCar = new CarState();
 
         private @Nullable VehicleEntity clientCarOf;
+
+        /** Whether the server has moved this car for him, or answered him, at least once. */
+        private boolean serverReacts;
+
+        private int silentGasTicks;
 
         private Connected(RigPlayer player, RecordingListener listener) {
             this.player = player;
@@ -242,17 +252,28 @@ public final class VehicleTestRig {
          * a client whose packets come late and together. When the server refuses a move, he stops
          * and goes on from the server's place, as a real client does.
          *
+         * <p>A test that he is never set back must also check the way: a car that the server never
+         * moves is never set back either.
+         *
          * @param heldBits the keys that he holds, as bits of {@link CarInput}
          * @param ticks the number of client ticks
+         * @return the way that the server let the vehicle go in this call, from its place before to
+         *     its place now
+         * @throws IllegalStateException if he drives no vehicle, or if he has held the gas for ten
+         *     ticks, with no brake and no handbrake, and since he got in the server has neither
+         *     moved the vehicle nor answered him
          */
-        public void honestTicks(int heldBits, int ticks) {
+        public Vec3 honestTicks(int heldBits, int ticks) {
             if (!(player.getVehicle() instanceof VehicleEntity vehicle)) {
                 throw new IllegalStateException("The player drives no vehicle");
             }
             if (clientCarOf != vehicle) {
                 clientCarOf = vehicle;
+                serverReacts = false;
+                silentGasTicks = 0;
                 stopClientCar(vehicle);
             }
+            Vec3 start = vehicle.position();
 
             CarInput input = CarInput.ofBits(heldBits);
             VehicleDrive.Pose server = new VehicleDrive.Pose();
@@ -268,11 +289,32 @@ public final class VehicleTestRig {
                 vehicle.removeLatestMovementRecording();
                 vehicle.placeSections();
 
+                Vec3 before = vehicle.position();
+                int packetsBefore = listener.sent.size();
                 move(client.x, client.y, client.z, client.yaw, client.pitch, client.stands);
                 Vec3 wanted = new Vec3(client.x, client.y, client.z);
                 if (!vehicle.position().closerThan(wanted, SAME_PLACE_BLOCKS)) {
                     stopClientCar(vehicle);
                 }
+                serverReacts |=
+                        !vehicle.position().equals(before) || listener.sent.size() > packetsBefore;
+                failIfNothingHappens(heldBits);
+            }
+            return vehicle.position().subtract(start);
+        }
+
+        /** Fails for a car that does not drive at all, and for packets that the server drops. */
+        private void failIfNothingHappens(int heldBits) {
+            int drivingKeys = heldBits & (CarInput.GAS | CarInput.BRAKE | CarInput.HANDBRAKE);
+            if (serverReacts || drivingKeys != CarInput.GAS) {
+                return;
+            }
+            silentGasTicks++;
+            if (silentGasTicks >= SILENT_GAS_TICKS) {
+                throw new IllegalStateException(
+                        "He held the gas for "
+                                + silentGasTicks
+                                + " ticks, and the server neither moved the vehicle nor answered");
             }
         }
 
