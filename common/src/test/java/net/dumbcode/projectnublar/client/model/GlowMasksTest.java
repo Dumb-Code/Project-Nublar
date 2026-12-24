@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.client.model.GlowMasks.Pass;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
@@ -125,22 +126,39 @@ class GlowMasksTest {
         return GlowRig.id("textures/entity/%s/glow/%s_male_glowmask.png".formatted(species, model));
     }
 
+    // One question in a frame of its own.
+
+    private @Nullable Pass eyeshine(GlowMasks.Skin skin) {
+        FrameCount.next();
+        return this.rig.masks.eyeshine(skin);
+    }
+
+    private @Nullable Pass glowMarks(GlowMasks.Skin skin) {
+        FrameCount.next();
+        return this.rig.masks.glowMarks(skin);
+    }
+
+    private @Nullable Pass eyelids(GlowMasks.Skin skin) {
+        FrameCount.next();
+        return this.rig.masks.eyelids(skin);
+    }
+
     // The eyeshine.
 
     @Test
     void aSpeciesWithNoEyeshineBlockHasNoEyeshineMask() {
-        assertNull(this.rig.masks.eyeshine(male(RAPTOR, BASE, null)));
+        assertNull(eyeshine(male(RAPTOR, BASE, null)));
         assertTrue(this.rig.uploads.isEmpty());
 
-        Pass amber = this.rig.masks.eyeshine(male(RAPTOR, BASE, AMBER));
+        Pass amber = eyeshine(male(RAPTOR, BASE, AMBER));
         assertNotNull(amber, "the same files, with the block");
         assertArrayEquals(GlowRig.texel(9, 1, AMBER_IRIS), this.rig.textures.get(amber.texture()));
     }
 
     @Test
     void theMaskOfAModelComesFromThatModelsOwnEyesFile() {
-        Pass own = this.rig.masks.eyeshine(male(RAPTOR, BASE, AMBER));
-        Pass sorna = this.rig.masks.eyeshine(male(RAPTOR, SORNA, AMBER));
+        Pass own = eyeshine(male(RAPTOR, BASE, AMBER));
+        Pass sorna = eyeshine(male(RAPTOR, SORNA, AMBER));
 
         assertArrayEquals(GlowRig.texel(9, 1, AMBER_IRIS), this.rig.textures.get(own.texture()));
         assertArrayEquals(GlowRig.texel(9, 5, AMBER_IRIS), this.rig.textures.get(sorna.texture()));
@@ -161,17 +179,17 @@ class GlowMasksTest {
     @Test
     void theMaskIsTheSameForABakedAndALayeredSkin() {
         GlowMasks.Skin layered = male(RAPTOR, BASE, AMBER);
-        Pass before = this.rig.masks.eyeshine(this.rig.masks.add(layered));
+        Pass before = eyeshine(this.rig.masks.add(layered));
         int[] texelsBefore = this.rig.textures.get(before.texture());
 
         BakerRig baker = new BakerRig().withFilesOf(RAPTOR);
         Identifier baked =
                 baker.bake(new DrawnSkin(), BakerRig.key(RAPTOR, 0x3355AA), Room.PRIORITY);
         assertTrue(baker.textures.contains(baked));
-        assertSame(before, this.rig.masks.eyeshine(layered), "the animal keeps its pass");
+        assertSame(before, eyeshine(layered), "the animal keeps its pass");
 
         this.rig.masks.forgetSpecies(GlowRig.id(RAPTOR));
-        Pass after = this.rig.masks.eyeshine(male(RAPTOR, BASE, AMBER));
+        Pass after = eyeshine(male(RAPTOR, BASE, AMBER));
         assertEquals(before.texture(), after.texture());
         assertArrayEquals(texelsBefore, this.rig.textures.get(after.texture()));
         // It read the artist's files and nothing else.
@@ -189,12 +207,12 @@ class GlowMasksTest {
         this.rig.layers.clear();
         GlowMasks.Skin skin = male(RAPTOR, SORNA, AMBER);
 
-        assertNull(this.rig.masks.eyeshine(skin));
-        assertNull(this.rig.masks.eyelids(skin));
+        assertNull(eyeshine(skin));
+        assertNull(eyelids(skin));
 
         this.rig.layers.putAll(files);
-        assertNotNull(this.rig.masks.eyeshine(skin));
-        assertNotNull(this.rig.masks.eyelids(skin));
+        assertNotNull(eyeshine(skin));
+        assertNotNull(eyelids(skin));
     }
 
     /** A layer that both sexes share can fit the base of one sex and not that of the other. */
@@ -205,11 +223,11 @@ class GlowMasksTest {
                 SparseLayer.of(new int[4 * 4], 4, 4));
         GlowMasks.Skin skin = male(RAPTOR, BASE, AMBER);
 
-        List<String> lines = BakerRig.linesOf(() -> assertNull(this.rig.masks.eyeshine(skin)));
+        List<String> lines = BakerRig.linesOf(() -> assertNull(eyeshine(skin)));
 
         assertEquals(1, lines.size(), lines::toString);
         assertTrue(lines.getFirst().contains("raptor/male/base.png"), lines::toString);
-        assertNull(this.rig.masks.eyeshine(skin));
+        assertNull(eyeshine(skin));
         assertTrue(this.rig.uploads.isEmpty());
     }
 
@@ -219,13 +237,13 @@ class GlowMasksTest {
     void withNoGlowFileThereIsNoGlowMask() {
         GlowMasks.Skin bare = male(RAPTOR, BASE, AMBER);
 
-        assertNull(this.rig.masks.glowMarks(bare));
-        assertNull(this.rig.masks.glowMarks(bare));
+        assertNull(glowMarks(bare));
+        assertNull(glowMarks(bare));
         assertEquals(List.of(glowFile(RAPTOR, RAPTOR)), this.rig.askedFiles, "one look");
 
         Identifier file = glowFile(RAPTOR, SORNA_MODEL);
         this.rig.glowFiles.put(file, GlowRig.texel(1, 3, 0x01FFFFFF));
-        Pass marks = this.rig.masks.glowMarks(male(RAPTOR, SORNA, AMBER));
+        Pass marks = glowMarks(male(RAPTOR, SORNA, AMBER));
         assertEquals(file, marks.texture(), "the file itself is the texture");
         assertTrue(this.rig.uploads.isEmpty());
         assertTrue(marks.bones().draws("tail"), "a texel with an alpha of 1 draws");
@@ -245,10 +263,10 @@ class GlowMasksTest {
 
         List<String> lines =
                 BakerRig.linesOf(() -> {
-                    Pass pass = this.rig.masks.glowMarks(skin);
+                    Pass pass = glowMarks(skin);
                     assertEquals(file, pass.texture());
                     assertTrue(pass.bones().isBad(), "the pass draws the whole model");
-                    assertSame(pass, this.rig.masks.glowMarks(skin));
+                    assertSame(pass, glowMarks(skin));
                 });
 
         assertArrayEquals(marks, this.rig.textures.get(file), "only the black texel is clear");
@@ -263,13 +281,63 @@ class GlowMasksTest {
     void aSetWithNoEyelidRowHasNoEyelidPass() {
         this.rig.layer("raptor/male/eyelids", GlowRig.texel(8, 1, 0xFF705030));
 
-        assertNull(this.rig.masks.eyelids(male(RAPTOR, BASE, null)));
+        assertNull(eyelids(male(RAPTOR, BASE, null)));
 
-        Pass lids = this.rig.masks.eyelids(male(RAPTOR, SORNA, null));
+        Pass lids = eyelids(male(RAPTOR, SORNA, null));
         assertEquals(GlowRig.id("textures/entity/raptor/sorna/male/eyelids.png"), lids.texture());
         assertTrue(lids.bones().draws("eye"));
         assertFalse(lids.bones().draws("head"));
         assertTrue(this.rig.uploads.isEmpty(), "the file itself is the texture");
+    }
+
+    // A herd.
+
+    /** After a join the files of every species are there in one frame. */
+    @Test
+    void aHerdThatComesIntoViewMakesOneMaskInEachFrame() {
+        this.rig.glowFiles.put(glowFile(REX, REX), GlowRig.texel(1, 1, 0xFFFFFFFF));
+        GlowMasks masks = this.rig.masks;
+        GlowMasks.Skin raptor = male(RAPTOR, BASE, AMBER);
+        GlowMasks.Skin sorna = male(RAPTOR, SORNA, AMBER);
+        GlowMasks.Skin rex = male(REX, BASE, AMBER);
+
+        // The frame makes the first mask; the other animals draw with none until theirs is there.
+        FrameCount.next();
+        Pass eyes = masks.eyeshine(raptor);
+        assertNotNull(eyes);
+        assertNull(masks.eyeshine(sorna));
+        assertNull(masks.eyelids(sorna));
+        assertNull(masks.glowMarks(rex));
+        assertSame(eyes, masks.eyeshine(raptor), "a mask that is there is no new one");
+        assertEquals(1, this.rig.uploads.size());
+
+        FrameCount.next();
+        Pass lids = masks.eyelids(sorna);
+        assertNotNull(lids);
+        assertNull(masks.eyeshine(sorna), "one limit for every kind of mask");
+
+        FrameCount.next();
+        Pass marks = masks.glowMarks(rex);
+        assertNotNull(marks);
+        assertNull(masks.eyeshine(sorna));
+
+        FrameCount.next();
+        assertNotNull(masks.eyeshine(sorna));
+        assertSame(eyes, masks.eyeshine(raptor));
+        assertSame(lids, masks.eyelids(sorna));
+        assertSame(marks, masks.glowMarks(rex));
+    }
+
+    /** An animal with no mask of a kind takes no place of the frame from the others. */
+    @Test
+    void anAnswerOfNoMaskDoesNotCountAsTheMaskOfTheFrame() {
+        GlowMasks masks = this.rig.masks;
+
+        FrameCount.next();
+        assertNull(masks.eyeshine(male(RAPTOR, BASE, null)));
+        assertNull(masks.glowMarks(male(RAPTOR, BASE, null)));
+        assertNull(masks.eyelids(male(RAPTOR, BASE, null)));
+        assertNotNull(masks.eyeshine(male(RAPTOR, SORNA, AMBER)));
     }
 
     // A changed species.
@@ -286,9 +354,9 @@ class GlowMasksTest {
         Identifier rexName = GlowRig.id(REX);
         GlowMasks.Skin rex =
                 masks.add(new GlowMasks.Skin(rexName, Gender.MALE, filesOfRex, rexName, AMBER));
-        Pass eyesBefore = masks.eyeshine(before);
-        masks.glowMarks(before);
-        Pass eyesOfRex = masks.eyeshine(rex);
+        Pass eyesBefore = eyeshine(before);
+        glowMarks(before);
+        Pass eyesOfRex = eyeshine(rex);
 
         masks.forgetSpecies(raptor);
 
@@ -297,12 +365,11 @@ class GlowMasksTest {
                 new HashSet<>(this.rig.released));
         assertNull(masks.find(files));
         assertSame(rex, masks.find(filesOfRex));
-        assertSame(eyesOfRex, masks.eyeshine(rex));
+        assertSame(eyesOfRex, eyeshine(rex));
 
         // The species has another eyeshine now, and the same animal is still in view.
         Pass eyesAfter =
-                masks.eyeshine(
-                        masks.add(new GlowMasks.Skin(raptor, Gender.MALE, files, raptor, GREEN)));
+                eyeshine(masks.add(new GlowMasks.Skin(raptor, Gender.MALE, files, raptor, GREEN)));
         assertNotSame(eyesBefore, eyesAfter);
         assertEquals(eyesBefore.texture(), eyesAfter.texture(), "no new name for each reload");
         assertArrayEquals(
@@ -312,5 +379,6 @@ class GlowMasksTest {
 
         masks.forgetAll();
         assertTrue(this.rig.textures.isEmpty(), "a reload frees every texture");
+        assertNull(masks.find(filesOfRex), "and forgets every skin");
     }
 }

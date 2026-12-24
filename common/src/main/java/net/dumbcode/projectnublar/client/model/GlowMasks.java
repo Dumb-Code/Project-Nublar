@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
 import net.dumbcode.projectnublar.client.renderer.mask.EyeshineMask;
@@ -48,7 +49,9 @@ import org.jetbrains.annotations.Nullable;
  * </ul>
  *
  * <p>A pass is made when an animal first asks for it, and kept. So an animal that asks in each
- * frame makes no object and looks for no file. Render thread only.
+ * frame makes no object and looks for no file. At most one mask is made in a frame, because each
+ * takes some milliseconds: when a herd comes into view, the others draw with none until their turn.
+ * Render thread only.
  */
 public final class GlowMasks {
     private static final String EYES = "eyes";
@@ -62,12 +65,17 @@ public final class GlowMasks {
     /** What a texel of a glow mask must not be: it draws as black in full light. */
     private static final int OPAQUE_BLACK = 0xFF000000;
 
+    private static final long NEVER = Long.MIN_VALUE;
+
     private static final GlowMasks INSTANCE = new GlowMasks(new RunningGame());
 
     private final Game game;
 
     /** The passes of each skin that asked, by its checked files. */
     private final Map<SkinFiles.Resolved, Skin> skins = new IdentityHashMap<>();
+
+    /** The frame that made the last mask, of any kind. */
+    private long lastMadeFrame = NEVER;
 
     /**
      * Creates the masks, with none made.
@@ -163,7 +171,7 @@ public final class GlowMasks {
      *
      * @param animal an animal of the world or of a screen
      * @return the pass, the same object each time; null when the eyes of the species never shine,
-     *     and until its layer files are read
+     *     and until its layer files are read and its mask is made
      */
     public static @Nullable Pass eyeshine(Dinosaur animal) {
         return INSTANCE.eyeshine(INSTANCE.skinOf(animal));
@@ -173,7 +181,8 @@ public final class GlowMasks {
      * Returns the pass of the marks that glow on the body of an animal, by day and by night.
      *
      * @param animal an animal of the world or of a screen
-     * @return the pass, the same object each time; null when its model has no glow mask file
+     * @return the pass, the same object each time; null when its model has no glow mask file, and
+     *     until its mask is made
      */
     public static @Nullable Pass glowMarks(Dinosaur animal) {
         return INSTANCE.glowMarks(INSTANCE.skinOf(animal));
@@ -186,7 +195,7 @@ public final class GlowMasks {
      *
      * @param animal an animal of the world or of a screen
      * @return the pass, the same object each time; null when its skin set has no eyelid row, and
-     *     until its layer files are read
+     *     until its layer files are read and its mask is made
      */
     public static @Nullable Pass eyelids(Dinosaur animal) {
         return INSTANCE.eyelids(INSTANCE.skinOf(animal));
@@ -256,7 +265,7 @@ public final class GlowMasks {
     /** Does the work of {@link #glowMarks(Dinosaur)}. */
     @Nullable
     Pass glowMarks(Skin skin) {
-        if (skin.glowMarks.isOpen) {
+        if (skin.glowMarks.isOpen && !isMaskMadeInThisFrame()) {
             skin.glowMarks.close(glowMarksOf(skin));
         }
         return skin.glowMarks.pass;
@@ -289,7 +298,16 @@ public final class GlowMasks {
         this.skins.clear();
     }
 
-    /** Makes the eyeshine, or leaves it open while a layer is not read. */
+    private boolean isMaskMadeInThisFrame() {
+        return this.lastMadeFrame == FrameCount.now();
+    }
+
+    /** Notes that this frame makes a mask, so that every other one waits for the next frame. */
+    private void startMask() {
+        this.lastMadeFrame = FrameCount.now();
+    }
+
+    /** Makes the eyeshine, or leaves it open while a layer is not read or it is not its turn. */
     private void makeEyeshine(Skin skin) {
         Identifier eyesFile = skin.file(EYES);
         if (skin.shine == null || eyesFile == null) {
@@ -311,6 +329,10 @@ public final class GlowMasks {
             skin.eyeshine.close(null);
             return;
         }
+        if (isMaskMadeInThisFrame()) {
+            return;
+        }
+        startMask();
         ModelSurface surface = this.game.surface(skin.model, size);
         EyeshineMask mask =
                 EyeshineMask.eyeshine(eyes, surface, skin.shine.colour(), skin.shine.pupil());
@@ -340,6 +362,7 @@ public final class GlowMasks {
             return null;
         }
 
+        startMask();
         skin.textures.add(file);
         ModelSurface surface = this.game.surface(skin.model, ModelSurfaces.SKIN_SIZE);
         if (picture.clearBlack()) {
@@ -362,7 +385,9 @@ public final class GlowMasks {
                                 PICTURE));
     }
 
-    /** Makes the eyelids, or leaves them open while their file is not read. */
+    /**
+     * Makes the eyelids, or leaves them open while their file is not read or it is not their turn.
+     */
     private void makeEyelids(Skin skin) {
         Identifier file = skin.file(EYELIDS);
         if (file == null) {
@@ -370,7 +395,8 @@ public final class GlowMasks {
             return;
         }
         SparseLayer lids = this.game.layer(file);
-        if (lids != null) {
+        if (lids != null && !isMaskMadeInThisFrame()) {
+            startMask();
             // The pass has the cutout type, so a texel that is too faint for the layer never shows.
             ModelSurface surface = this.game.surface(skin.model, ModelSurfaces.SKIN_SIZE);
             Occupancy texels = Picture.of(lids).occupancy();

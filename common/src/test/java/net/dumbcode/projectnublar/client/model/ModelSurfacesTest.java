@@ -1,13 +1,18 @@
 package net.dumbcode.projectnublar.client.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.geckolib.cache.model.BakedGeoModel;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** How the cube faces of a GeckoLib model become plain numbers. */
@@ -40,6 +45,11 @@ class ModelSurfacesTest {
     };
 
     private static final float[] MIDDLE_OF_CUBE = {-3, 3, 4};
+
+    @AfterEach
+    void forgetTheSurfaces() {
+        ModelSurfaces.reload();
+    }
 
     private static ModelSurface surface(int skinSize) {
         JsonObject file = JsonParser.parseString(MODEL).getAsJsonObject();
@@ -113,6 +123,26 @@ class ModelSurfacesTest {
         assertEquals(6, Math.abs(corners[4] - corners[1]), 1e-4F, "across the box");
         assertEquals(2, Math.abs(corners[9] - corners[0]), 1e-4F, "down the box");
         assertTrue(outwards(corners, 2) < 0, "clockwise, seen from the front");
+    }
+
+    /** GeckoLib makes other models when the resource packs load again. */
+    @Test
+    void aModelThatIsLoadedAgainHasASurfaceOfItsOwn() {
+        BakedGeoModel first = new GlowRig().model("again", "body - 0 0");
+        BakedGeoModel second = new GlowRig().model("again", "body - 0 0", "tail body 0 2");
+        Identifier name = GlowRig.id("again");
+        ModelSurface before = ModelSurfaces.of(name, first, 1024);
+
+        assertSame(before, ModelSurfaces.of(name, first, 1024), "one surface for each model");
+        assertEquals(6, before.faces().size());
+        assertNotSame(before, ModelSurfaces.of(name, first, 2048), "and for each size");
+
+        ModelSurface after = ModelSurfaces.of(name, second, 1024);
+        assertEquals(12, after.faces().size());
+        assertSame(after, ModelSurfaces.of(name, second, 1024));
+
+        ModelSurfaces.reload();
+        assertNotSame(after, ModelSurfaces.of(name, second, 1024));
     }
 
     private static List<Integer> box(ModelSurface.Face face) {

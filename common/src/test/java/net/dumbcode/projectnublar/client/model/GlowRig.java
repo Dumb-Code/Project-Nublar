@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
@@ -201,10 +202,11 @@ public final class GlowRig implements GlowMasks.Game {
         return new GlowMasks.Skin(id(species), sex, files, id(model), shine);
     }
 
-    /** The eyeshine pass of a shipped animal. */
+    /** The eyeshine pass of a shipped animal, asked for in a frame of its own. */
     public GlowMasks.@Nullable Pass shippedEyeshine(
             String species, String model, Gender sex, SpeciesData.@Nullable Eyeshine shine)
             throws IOException {
+        FrameCount.next();
         return this.masks.eyeshine(shippedAnimal(species, model, sex, shine));
     }
 

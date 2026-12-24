@@ -74,7 +74,17 @@ public final class ModelSurfaces {
      * @return the surface: the same object until the resource packs load again
      */
     public static ModelSurface of(Identifier model, int skinSize) {
-        BakedGeoModel baked = GeckoLibResources.getBakedModels().getModel(fileOf(model));
+        return of(model, GeckoLibResources.getBakedModels().getModel(fileOf(model)), skinSize);
+    }
+
+    /**
+     * Returns the surface of a model: the kept one while GeckoLib has the same model loaded.
+     *
+     * @param model the name of the model
+     * @param baked the model that GeckoLib has under this name now
+     * @param skinSize the width and the height of the skin in texels
+     */
+    static ModelSurface of(Identifier model, BakedGeoModel baked, int skinSize) {
         Key key = new Key(model, skinSize);
         Made made = surfaces.get(key);
         if (made == null || made.from != baked) {

@@ -32,6 +32,7 @@ import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
 import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -46,6 +47,10 @@ class MaskedPassTest {
     private static final int VERTICES_PER_CUBE = 24;
     private static final Identifier MASK = GlowRig.id("textures/entity/raptor/glow/test.png");
     private static final int LIGHT = 0x00F000F0;
+
+    /** The red of a hurt animal. */
+    private static final int OVERLAY = OverlayTexture.pack(0, true);
+
     private static final int COLOUR = 0xFF123456;
 
     private final GlowRig rig = new GlowRig();
@@ -185,7 +190,8 @@ class MaskedPassTest {
     }
 
     /** One vertex that was drawn. */
-    private record Vertex(float x, float y, float z, int colour, float u, float v, int light) {}
+    private record Vertex(
+            float x, float y, float z, int colour, float u, float v, int overlay, int light) {}
 
     /** A draw that was submitted and waits for the end of the frame. */
     private record Waiting(
@@ -228,7 +234,7 @@ class MaskedPassTest {
             List<Waiting> submitted = new ArrayList<>();
             inPlace(() ->
                     MaskedPass.submit(
-                            this.pass, collector(submitted), null, mask, LIGHT, 0, COLOUR));
+                            this.pass, collector(submitted), null, mask, LIGHT, OVERLAY, COLOUR));
             assertEquals(1, submitted.size());
             return submitted.getFirst();
         }
@@ -241,8 +247,8 @@ class MaskedPassTest {
         private List<Vertex> whole() {
             Vertices vertices = new Vertices();
             inPlace(() ->
-                    this.pass.renderPosed(
-                            () -> this.pass.model().render(this.pass, vertices, LIGHT, 0, COLOUR)));
+                    this.pass.renderPosed(() ->
+                            this.pass.model().render(this.pass, vertices, LIGHT, OVERLAY, COLOUR)));
             return vertices.drawn;
         }
 
@@ -266,7 +272,7 @@ class MaskedPassTest {
                 RenderUtil.prepMatrixForBone(poses, above);
             }
             vertices.isRecording = wanted.contains(bone.name());
-            bone.render(this.pass, poses, vertices, LIGHT, 0, COLOUR);
+            bone.render(this.pass, poses, vertices, LIGHT, OVERLAY, COLOUR);
             for (GeoBone child : bone.children()) {
                 draw(child, wanted, vertices);
             }
@@ -317,7 +323,7 @@ class MaskedPassTest {
                 float ny,
                 float nz) {
             if (this.isRecording) {
-                this.drawn.add(new Vertex(x, y, z, color, u, v, lightCoords));
+                this.drawn.add(new Vertex(x, y, z, color, u, v, overlayCoords, lightCoords));
             }
         }
 
