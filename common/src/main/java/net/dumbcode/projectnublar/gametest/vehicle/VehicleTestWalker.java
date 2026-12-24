@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDeck;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
@@ -34,6 +35,10 @@ final class VehicleTestWalker {
     private final VehicleEntity vehicle;
     private final Order order;
     private final Player player;
+
+    /** Vanilla gives each new player another view of up to 6 degrees. */
+    private final float startYaw;
+
     private boolean isOn;
     private int tick;
 
@@ -55,6 +60,7 @@ final class VehicleTestWalker {
         player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setPos(VehicleDeckGameTests.on(vehicle, point));
         player.setOnGround(true);
+        startYaw = player.getYRot();
         tick = vehicle.tickCount;
         highest = up();
     }
@@ -70,6 +76,11 @@ final class VehicleTestWalker {
 
     int jumps() {
         return jumps;
+    }
+
+    /** Returns by how many degrees his view has turned, from -180 to 180. */
+    float turned() {
+        return Mth.wrapDegrees(player.getYRot() - startYaw);
     }
 
     /** Returns how high his feet are above the ground of the vehicle. */

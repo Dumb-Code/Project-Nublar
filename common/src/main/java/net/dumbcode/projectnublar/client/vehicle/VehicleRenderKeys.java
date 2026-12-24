@@ -46,15 +46,13 @@ final class VehicleRenderKeys {
     /** Whether the local driver looks over the wheel with his hands on it. */
     static final DataTicket<Boolean> WHEEL_MODE = ticket("wheel_mode", Boolean.class);
 
-    // Nothing writes the next three yet: they are for the wipers, the doors and the speed needle.
-
     /** The stroke of the wipers. */
     static final DataTicket<Float> WIPER = ticket("wiper", Float.class);
 
     /** How far the doors stand open, in degrees: x the left one, y the right one. */
     static final DataTicket<Vector2fc> DOORS = ticket("doors", Vector2fc.class);
 
-    /** The speed for the needle, in blocks per second. */
+    /** The speed for the needle, in blocks per second; only the local driver's own car has one. */
     static final DataTicket<Float> SPEED = ticket("speed", Float.class);
 
     private VehicleRenderKeys() {

@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -47,6 +48,7 @@ public final class VehicleClientInit {
         VehicleClientHooks.localHeld = VehicleKeys::held;
         VehicleClientHooks.body = RiderPose::bodyPoint;
         VehicleCorrectionPayload.setHandler(VehicleClientInit::corrected);
+        DeckRiderPayload.setHandler(DeckPlaces::take);
     }
 
     /** Registers the renderers. A section is never drawn: its vehicle is. */
@@ -61,11 +63,16 @@ public final class VehicleClientInit {
     }
 
     /**
-     * Registers the particles. None has its class yet.
+     * Registers the smoke, the sparks, the wind lines and the tyre marks.
      *
      * @param registrar the loader's way to register one
      */
-    public static void registerParticles(ParticleRegistrar registrar) {}
+    public static void registerParticles(ParticleRegistrar registrar) {
+        registrar.register(VehicleInit.SMOKE.get(), SmokeParticle.Provider::new);
+        registrar.register(VehicleInit.SPARK.get(), SparkParticle.Provider::new);
+        registrar.register(VehicleInit.WIND_LINE.get(), WindLineParticle.Provider::new);
+        registrar.register(VehicleInit.TYRE_MARK.get(), TyreMarkParticle.Provider::new);
+    }
 
     /** Runs at the end of each client tick. */
     public static void clientTick() {

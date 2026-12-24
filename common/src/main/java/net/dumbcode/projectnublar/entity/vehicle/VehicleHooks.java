@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.InteractionEvent;
+import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,9 +11,10 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The way in from outside: what the loader entry points and the two packets of a rider call. A
- * packet comes from a client that can be changed, so this class checks who sent it before any
- * vehicle rule runs. Server thread, but for {@link #install}.
+ * The way in from outside: what the loader entry points and the three packets of a player call. A
+ * packet comes from a client that can be changed, so its sender is checked before any vehicle rule
+ * runs: here for the two packets of a rider, in {@link VehicleDeck#takePlace} for that of a player
+ * on the deck. Server thread, but for {@link #install}.
  */
 public final class VehicleHooks {
     private VehicleHooks() {
@@ -20,12 +22,13 @@ public final class VehicleHooks {
     }
 
     /**
-     * Gives the two payloads their handlers and listens for a dye that a rider uses from his seat.
-     * Each loader entry point calls it once.
+     * Gives the three payloads their handlers and listens for a dye that a rider uses from his
+     * seat. Each loader entry point calls it once.
      */
     public static void install() {
         VehicleStatePayload.setHandler(VehicleHooks::takeState);
         VehicleActionPayload.setHandler(VehicleHooks::takeAction);
+        DeckPlacePayload.setHandler(VehicleDeck::takePlace);
         // A rider's dye or wet sponge is for the seats, when nothing under his crosshair takes it.
         InteractionEvent.RIGHT_CLICK_ITEM.register((player, hand) ->
                 VehiclePaint.useFromSeat(player, hand)

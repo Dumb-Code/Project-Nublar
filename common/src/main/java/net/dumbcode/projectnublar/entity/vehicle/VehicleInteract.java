@@ -56,8 +56,16 @@ public final class VehicleInteract {
         if (DyeUse.isTool(held)) {
             return useDye(vehicle, player, held);
         }
+        if (VehicleRadio.takes(held)) {
+            if (!vehicle.level().isClientSide()) {
+                VehicleRadio.insert(vehicle, player, held);
+            }
+            return InteractionResult.SUCCESS;
+        }
         if (player.isSecondaryUseActive()) {
-            return openGoods(vehicle, player);
+            return takesDiscOut(vehicle, player, hand)
+                    ? InteractionResult.SUCCESS
+                    : openGoods(vehicle, player);
         }
         if (!vehicle.level().isClientSide()) {
             VehicleSeats.board(vehicle, player);
@@ -228,6 +236,20 @@ public final class VehicleInteract {
             VehiclePaint.use(vehicle, player, held, zone);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** An empty main hand takes the disc out of the radio, before it opens the goods. */
+    private static boolean takesDiscOut(
+            VehicleEntity vehicle, Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND
+                || !player.getItemInHand(hand).isEmpty()
+                || vehicle.disc().isEmpty()) {
+            return false;
+        }
+        if (!vehicle.level().isClientSide()) {
+            VehicleRadio.takeOut(vehicle, player, hand);
+        }
+        return true;
     }
 
     /** Opens the goods of a truck. A Jeep has none, so the item in the hand gets its turn. */

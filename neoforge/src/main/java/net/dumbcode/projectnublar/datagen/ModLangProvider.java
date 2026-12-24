@@ -423,6 +423,8 @@ public class ModLangProvider extends LanguageProvider {
         add(key + "lights", "Lights");
         add(key + "winch", "Winch");
         add(key + "roof", "Soft Top");
+        // The last line of the key list of a parked vehicle, beside vanilla's own sneak key.
+        add("gui.projectnublar.vehicle.get_out", "Get Out");
     }
 
     /** One subtitle for each of the 27 vehicle sounds. */

@@ -79,6 +79,14 @@ public final class VehicleDeck {
     /** A player's word for his place on the vehicle fits his moves within this, in blocks. */
     private static final double WORD_WITHIN_BLOCKS = 2.0;
 
+    /** On a vehicle that stands both are the same place, but for a hair. */
+    private static final double WORD_AT_REST_WITHIN_BLOCKS = 0.5;
+
+    /**
+     * For so long other clients draw him on the vehicle after the last word ({@code DeckPlace}).
+     */
+    private static final int SHOWN_TICKS = 40;
+
     /** So far his feet can be beside the outline while he still stands on it, in blocks. */
     private static final double BESIDE_OUTLINE_BLOCKS = 0.6;
 
@@ -112,10 +120,13 @@ public final class VehicleDeck {
      * moment ago. Server side.
      */
     static boolean isOnBoard(VehicleEntity vehicle, ServerPlayer player) {
-        return standsOn(player, vehicle)
-                || (ridesOnTop(vehicle, player)
-                        && canBeOnTop(player, vehicle)
-                        && vehicle.deck.isOrWasUnder(player, vehicle, SUNK_BLOCKS, JUMP_BLOCKS));
+        return standsOn(player, vehicle) || jumpsOn(vehicle, player);
+    }
+
+    private static boolean jumpsOn(VehicleEntity vehicle, ServerPlayer player) {
+        return ridesOnTop(vehicle, player)
+                && canBeOnTop(player, vehicle)
+                && vehicle.deck.isOrWasUnder(player, vehicle, SUNK_BLOCKS, JUMP_BLOCKS);
     }
 
     private static boolean canBeOnTop(Entity entity, VehicleEntity vehicle) {
@@ -296,12 +307,13 @@ public final class VehicleDeck {
             if (player.isSpectator() || player.getAbilities().flying) {
                 continue;
             }
-            if (standsOn(player, vehicle)) {
+            boolean stands = standsOn(player, vehicle);
+            if (stands) {
                 state.guestFor(player.getId()).stoodAt = now;
                 player.connection.resetFlyingTicks();
                 anybody = true;
             }
-            if (isOnBoard(vehicle, player)) {
+            if (stands || jumpsOn(vehicle, player)) {
                 // Vanilla would add up the whole way down of the vehicle as his own fall, when his
                 // client says that he is in the air: in a jump, or when he moves after the vehicle.
                 player.resetFallDistance();
@@ -310,34 +322,42 @@ public final class VehicleDeck {
         if (anybody && tilt(vehicle, now) > THROW_OFF_DEGREES) {
             throwOff(vehicle, players, now);
         }
-        passPlacesOn(vehicle, level);
+        passPlacesOn(vehicle, level, now);
         state.forgetOldGuests(now);
     }
 
     /**
-     * Takes where a player's client has him on a vehicle. Whoever sees him gets it in the next tick
-     * of the vehicle, and only the last place of a tick. It is dropped when it cannot be true: he
-     * is not on that vehicle, or the place is not where his own moves have brought him.
+     * Takes where a player's client has him on a vehicle. In the next tick of the vehicle the last
+     * word is checked and goes on to whoever sees him; the words before it cost nothing.
      *
      * @param place the place, as it came from a client that can be changed
      * @param sender the player who sent it
      */
     public static void takePlace(DeckPlacePayload place, ServerPlayer sender) {
-        if (!(sender.level().getEntity(place.vehicleId()) instanceof VehicleEntity vehicle)) {
-            return;
+        if (sender.level().getEntity(place.vehicleId()) instanceof VehicleEntity vehicle) {
+            vehicle.deck.guestFor(sender.getId()).word = place;
         }
-        State state = vehicle.deck;
-        if (!place.rides()) {
-            Guest guest = state.guest(sender.getId());
-            if (guest != null) {
-                guest.word = place;
-            }
-        } else if (isOnBoard(vehicle, sender) && isOnTheOutline(vehicle.spec(), place)) {
-            Vec3 point = new Vec3(place.forward(), place.up(), place.left());
-            if (state.wasAt(vehicle, point, sender.position())) {
-                state.guestFor(sender.getId()).word = place;
-            }
+    }
+
+    /**
+     * Whether a word can be true: he is on that vehicle, and the place is where his own moves have
+     * brought him. That he has left it counts only when others see him on it.
+     */
+    private static boolean isTrue(
+            DeckPlacePayload word,
+            VehicleEntity vehicle,
+            Guest guest,
+            ServerPlayer player,
+            long now) {
+        if (!word.rides()) {
+            return guest.isShown(now);
         }
+        return isOnBoard(vehicle, player)
+                && isOnTheOutline(vehicle.spec(), word)
+                && vehicle.deck.wasAt(
+                        vehicle,
+                        new Vec3(word.forward(), word.up(), word.left()),
+                        player.position());
     }
 
     /** Whether a place is over a vehicle, seen from above. No place with a NaN is. */
@@ -347,13 +367,16 @@ public final class VehicleDeck {
                 && Math.abs(place.left()) <= spec.width() / 2.0 + BESIDE_OUTLINE_BLOCKS;
     }
 
-    private static void passPlacesOn(VehicleEntity vehicle, ServerLevel level) {
+    private static void passPlacesOn(VehicleEntity vehicle, ServerLevel level, long now) {
         List<Guest> guests = vehicle.deck.guests;
         for (int i = 0; i < guests.size(); i++) {
             Guest guest = guests.get(i);
             DeckPlacePayload word = guest.word;
             guest.word = null;
-            if (word != null && level.getEntity(guest.id) instanceof ServerPlayer player) {
+            if (word != null
+                    && level.getEntity(guest.id) instanceof ServerPlayer player
+                    && isTrue(word, vehicle, guest, player, now)) {
+                guest.shownUntil = word.rides() ? now + SHOWN_TICKS : now;
                 DeckRiderPayload told =
                         new DeckRiderPayload(
                                 guest.id,
@@ -431,6 +454,9 @@ public final class VehicleDeck {
         private long stoodAt = Long.MIN_VALUE;
         private long sparedUntil = Long.MIN_VALUE;
 
+        /** Until then other clients draw him on the vehicle. */
+        private long shownUntil = Long.MIN_VALUE;
+
         /** What his client has told about his place since the last tick; null = nothing. */
         private @Nullable DeckPlacePayload word;
 
@@ -444,6 +470,10 @@ public final class VehicleDeck {
 
         private boolean isSpared(long now) {
             return now < sparedUntil;
+        }
+
+        private boolean isShown(long now) {
+            return now < shownUntil;
         }
     }
 
@@ -517,23 +547,26 @@ public final class VehicleDeck {
 
         /**
          * Returns whether a point on the vehicle is, or was at one of its last places, where
-         * somebody is. His client has him on a vehicle that it draws between two such places.
+         * somebody is. His client has him on a vehicle that it draws between two such places; one
+         * that has stood for a second is drawn where it is.
          *
          * @param point blocks ahead of the vehicle's place (x), above it (y) and to the left (z)
          */
         private boolean wasAt(VehicleEntity vehicle, Vec3 point, Vec3 somebody) {
+            double within = places == 1 ? WORD_AT_REST_WITHIN_BLOCKS : WORD_WITHIN_BLOCKS;
             if (isAt(
                     vehicle.getX(),
                     vehicle.getY(),
                     vehicle.getZ(),
                     vehicle.getYRot(),
                     point,
-                    somebody)) {
+                    somebody,
+                    within)) {
                 return true;
             }
             for (int back = 0; back < places; back++) {
                 int i = Math.floorMod(newest - back, MEMORY_TICKS);
-                if (isAt(x[i], y[i], z[i], yaw[i], point, somebody)) {
+                if (isAt(x[i], y[i], z[i], yaw[i], point, somebody, within)) {
                     return true;
                 }
             }
@@ -541,12 +574,11 @@ public final class VehicleDeck {
         }
 
         private static boolean isAt(
-                double x, double y, double z, float yaw, Vec3 point, Vec3 somebody) {
+                double x, double y, double z, float yaw, Vec3 point, Vec3 somebody, double within) {
             double east = x + VehicleSpec.offsetX(point.x, point.z, yaw) - somebody.x;
             double up = y + point.y - somebody.y;
             double south = z + VehicleSpec.offsetZ(point.x, point.z, yaw) - somebody.z;
-            return east * east + up * up + south * south
-                    <= WORD_WITHIN_BLOCKS * WORD_WITHIN_BLOCKS;
+            return east * east + up * up + south * south <= within * within;
         }
 
         private @Nullable Guest guest(int entityId) {
@@ -575,7 +607,7 @@ public final class VehicleDeck {
         private void forgetOldGuests(long now) {
             for (int i = guests.size() - 1; i >= 0; i--) {
                 Guest guest = guests.get(i);
-                if (!guest.stoodLately(now) && !guest.isSpared(now)) {
+                if (!guest.stoodLately(now) && !guest.isSpared(now) && !guest.isShown(now)) {
                     guests.remove(i);
                 }
             }

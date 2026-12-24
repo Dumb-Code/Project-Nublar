@@ -59,7 +59,7 @@ public final class VehicleStateGameTests {
                         () -> {
                             List<Object> values = syncedValues(observer, jeep);
                             helper.assertTrue(
-                                    values.contains(DRIFTING), "he got no bits: " + values);
+                                    hasDriverBits(values, DRIFTING), "he got no bits: " + values);
                             helper.assertTrue(values.contains(12.5F), "he got no roll: " + values);
                             // The state stays until the driver tells a new one.
                             helper.assertValueEqual(driverBits(jeep), DRIFTING, "the bits later");
@@ -120,7 +120,7 @@ public final class VehicleStateGameTests {
                             helper.assertValueEqual(packets, 1L, "data packets of the Jeep");
                             List<Object> values = syncedValues(observer, jeep);
                             helper.assertTrue(
-                                    values.contains(DRIFTING) && values.contains(9.0F),
+                                    hasDriverBits(values, DRIFTING) && values.contains(9.0F),
                                     "he got " + values);
                         })
                 .thenSucceed();
@@ -198,6 +198,29 @@ public final class VehicleStateGameTests {
                     assertEvents(helper, observer, jeep, List.of(left, left, right, left));
                 })
                 .thenSucceed();
+    }
+
+    /** Also under the soft top, where the rear seats are lower. The Jeep looks to the south. */
+    public static void eachRearRiderOfAJeepGetsOutOnHisOwnSide(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        for (int variation = 1; variation <= 2; variation++) {
+            jeep.setVariation(variation);
+            assertGetsOutAt(helper, jeep, 2, new Vec3(1.985, 0.0, -1.67));
+            assertGetsOutAt(helper, jeep, 3, new Vec3(-1.985, 0.0, -1.67));
+        }
+        helper.succeed();
+    }
+
+    private static void assertGetsOutAt(
+            GameTestHelper helper, VehicleEntity jeep, int seat, Vec3 expected) {
+        Player rider = helper.makeMockPlayer(GameType.SURVIVAL);
+        jeep.setRider(seat, rider);
+        helper.assertValueEqual(jeep.seatOf(rider), seat, "his seat");
+        rider.stopRiding();
+        Vec3 found = rider.position().subtract(jeep.position());
+        helper.assertTrue(
+                found.closerThan(expected, 1.0E-4),
+                "from seat " + seat + " he gets out at " + found + ", not at " + expected);
     }
 
     /** The lights belong to the server: a driver's packet switches them neither on nor off. */
@@ -296,6 +319,15 @@ public final class VehicleStateGameTests {
 
     private static int driverBits(VehicleEntity vehicle) {
         return vehicle.flags() & VehicleEntity.DRIVER_BITS;
+    }
+
+    /** Tells if a player got these driver bits; the lights and the winch have bits of their own. */
+    private static boolean hasDriverBits(List<Object> values, int bits) {
+        return values.stream()
+                .anyMatch(
+                        value ->
+                                value instanceof Integer flags
+                                        && (flags & VehicleEntity.DRIVER_BITS) == bits);
     }
 
     private static void assertSees(

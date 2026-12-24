@@ -747,6 +747,15 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         exactPose.watched();
     }
 
+    /** Drops the disc when the vehicle is destroyed, also by a command; not when it unloads. */
+    @Override
+    public void remove(RemovalReason reason) {
+        if (level() instanceof ServerLevel level && reason.shouldDestroy()) {
+            VehicleBuild.dropDisc(this, level, this);
+        }
+        super.remove(reason);
+    }
+
     /** Takes the sections along, also when the chunk of the vehicle unloads. */
     @Override
     public void onRemoval(RemovalReason reason) {
@@ -828,9 +837,14 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     private void tickWorldAround() {
         VehicleContacts.tick(this);
         VehicleFoliage.tick(this);
+        Vec3 before = position();
         VehiclePortal.tick(this);
         if (isRemoved()) {
             return;
+        }
+        if (!position().equals(before)) {
+            // An End gateway has put the same vehicle to another place in its level.
+            VehicleExtras.wentThroughPortal(this);
         }
         VehicleNoise.tick(this);
         if (getControllingPassenger() != null) {
@@ -1053,6 +1067,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
             output.store("Disc", ItemStack.CODEC, disc());
         }
         output.putBoolean("ManualLights", manualLights);
+        output.putBoolean("Lights", flag(LIGHTS));
     }
 
     /**
@@ -1076,6 +1091,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         dotOwner = input.read("DotOwner", UUIDUtil.CODEC).orElse(null);
         setDisc(input.read("Disc", ItemStack.CODEC).orElse(ItemStack.EMPTY));
         manualLights = input.getBooleanOr("ManualLights", false);
+        setFlag(LIGHTS, input.getBooleanOr("Lights", false));
         relocated();
     }
 

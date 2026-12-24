@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_waterbreaksthefallofbothkindsofdrivers",
+  "function": "projectnublar:vehicle_waterbreaksthefallofbothkindsofdrivers",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

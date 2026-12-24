@@ -74,12 +74,11 @@ final class LightWorld implements HeadlightField.World, LightChunkGetter {
         chunks.remove(ChunkPos.pack(chunkX, chunkZ));
         unloaded.remove(ChunkPos.pack(chunkX, chunkZ));
         blocks.keySet().removeIf(pos -> isIn(pos, chunkX, chunkZ));
-        server.blocks.forEach(
-                (pos, block) -> {
-                    if (isIn(pos, chunkX, chunkZ)) {
-                        blocks.put(pos, block);
-                    }
-                });
+        server.blocks.forEach((pos, block) -> {
+            if (isIn(pos, chunkX, chunkZ)) {
+                blocks.put(pos, block);
+            }
+        });
         for (int y = LOWEST >> 4; y < LOWEST + HEIGHT >> 4; y++) {
             long section = SectionPos.asLong(chunkX, y, chunkZ);
             blocksOfSection.put(section, server.blocksOfSection.getOrDefault(section, 0));
@@ -122,12 +121,11 @@ final class LightWorld implements HeadlightField.World, LightChunkGetter {
     /** Returns the places of all light blocks. */
     Set<BlockPos> lightBlocks() {
         Set<BlockPos> places = new HashSet<>();
-        blocks.forEach(
-                (pos, block) -> {
-                    if (block.is(Blocks.LIGHT)) {
-                        places.add(pos);
-                    }
-                });
+        blocks.forEach((pos, block) -> {
+            if (block.is(Blocks.LIGHT)) {
+                places.add(pos);
+            }
+        });
         return places;
     }
 

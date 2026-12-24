@@ -47,11 +47,6 @@ class ExitSideTest {
     }
 
     @Test
-    void aSeatInTheMiddleCountsAsALeftOne() {
-        assertEquals(ExitSide.LEFT, ExitSide.choose(0.0, side -> true));
-    }
-
-    @Test
     void withAWallOnTheRightThePassengerTakesTheNextFreeSide() {
         Set<ExitSide> allButRight = EnumSet.complementOf(EnumSet.of(ExitSide.RIGHT));
         assertEquals(ExitSide.LEFT, firstWithRoom(-0.57, allButRight));

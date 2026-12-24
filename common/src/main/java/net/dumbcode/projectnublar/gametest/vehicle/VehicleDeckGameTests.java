@@ -170,7 +170,6 @@ public final class VehicleDeckGameTests {
         VehicleTestRig.hold(jeep, CarInput.GAS);
         List<VehicleTestWalker> walkers = inBothOrders(helper, jeep, new Vec3(-1.5, SOFT_TOP, 0.2));
         Vec3 startOfJeep = jeep.position();
-        float startYaw = walkers.getFirst().player().getYRot();
         helper.onEachTick(() -> walkers.forEach(VehicleTestWalker::tick));
         helper.startSequence()
                 .thenExecuteAfter(
@@ -186,8 +185,7 @@ public final class VehicleDeckGameTests {
                             helper.assertTrue(turned < -10.0F, "the Jeep turned by " + turned);
                             for (VehicleTestWalker walker : walkers) {
                                 walker.assertStandsAt(-1.5, SOFT_TOP, 0.2);
-                                float himself =
-                                        Mth.wrapDegrees(walker.player().getYRot() - startYaw);
+                                float himself = walker.turned();
                                 helper.assertTrue(
                                         Math.abs(himself - turned) < 0.1F,
                                         "his view turned by "

@@ -488,6 +488,7 @@
   "gui.projectnublar.status_bar.running": "Running",
   "gui.projectnublar.status_display.task": "%s %s %%",
   "gui.projectnublar.tab_bar.too_far": "Too far",
+  "gui.projectnublar.vehicle.get_out": "Get Out",
   "gui_tab.projectnublar.edit": "Edit",
   "gui_tab.projectnublar.sequence": "Sequence",
   "gui_tab.projectnublar.synthesis": "Synthesis",

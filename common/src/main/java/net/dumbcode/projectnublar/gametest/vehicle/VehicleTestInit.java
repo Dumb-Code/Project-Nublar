@@ -1,3 +1,4 @@
+// Data table: no file length reminder.
 package net.dumbcode.projectnublar.gametest.vehicle;
 
 import com.mojang.serialization.MapCodec;
@@ -494,6 +495,9 @@ public final class VehicleTestInit {
         test(
                 "gettingInAndOutMovesTheDoorOfTheSeatsSide",
                 VehicleStateGameTests::gettingInAndOutMovesTheDoorOfTheSeatsSide);
+        test(
+                "eachRearRiderOfAJeepGetsOutOnHisOwnSide",
+                VehicleStateGameTests::eachRearRiderOfAJeepGetsOutOnHisOwnSide);
         test(
                 "theStateDoesNotChangeTheLightsBit",
                 VehicleStateGameTests::theStateDoesNotChangeTheLightsBit);
@@ -1073,6 +1077,137 @@ public final class VehicleTestInit {
         test(
                 "aDeckRiderIsNotHurtByTheWayDownOfTheTruck",
                 VehicleDeckGameTests::aDeckRiderIsNotHurtByTheWayDownOfTheTruck);
+        test(
+                "aWatcherGetsThePlaceOfADeckRiderAndThatHeHasLeftIt",
+                VehicleDeckPlaceGameTests::aWatcherGetsThePlaceOfADeckRiderAndThatHeHasLeftIt);
+        test(
+                "ofManyPlacesInOneTickOnlyTheLastGoesOn",
+                VehicleDeckPlaceGameTests::ofManyPlacesInOneTickOnlyTheLastGoesOn);
+        test(
+                "aFalsePlaceOnTheDeckIsDropped",
+                VehicleDeckPlaceGameTests::aFalsePlaceOnTheDeckIsDropped);
+        // The lights (Task 14).
+        test(
+                "theLightsGoOnAtNightWithADriverAndOffWithNone",
+                VehicleLightGameTests::theLightsGoOnAtNightWithADriverAndOffWithNone);
+        test(
+                "theKeyHoldsTheLightsOffUntilTheDriverGetsOut",
+                VehicleLightGameTests::theKeyHoldsTheLightsOffUntilTheDriverGetsOut);
+        test("brakingSetsTheBrakeBit", VehicleLightGameTests::brakingSetsTheBrakeBit);
+        test(
+                "noLightBlockEverExistsOnTheServer",
+                VehicleLightGameTests::noLightBlockEverExistsOnTheServer);
+        test(
+                "aSavedVehicleKeepsItsLightsAndTheHandOnTheSwitch",
+                VehicleLightGameTests::aSavedVehicleKeepsItsLightsAndTheHandOnTheSwitch);
+
+        // Leaves, lily pads, water and cars with no wheel on the ground (Task 10, round 1).
+        test(
+                "aConnectedTruckAtSixBlocksPerSecondOnGrassGetsThroughThirtyBlocksOfLeaves",
+                VehicleNatureGameTests
+                        ::aConnectedTruckAtSixBlocksPerSecondOnGrassGetsThroughThirtyBlocksOfLeaves);
+        test(
+                "aConnectedJeepBreaksThirtyTwoLeavesInATickAndTheyDropWhatLeavesDrop",
+                VehicleNatureGameTests
+                        ::aConnectedJeepBreaksThirtyTwoLeavesInATickAndTheyDropWhatLeavesDrop);
+        test(
+                "aConnectedJeepSinksThroughLilyPadsAndBreaksThoseThatItGoesThrough",
+                VehicleNatureGameTests
+                        ::aConnectedJeepSinksThroughLilyPadsAndBreaksThoseThatItGoesThrough);
+        test(
+                "aConnectedJeepSinksThroughLilyPadsThatItsDriverMayNotBreak",
+                VehicleNatureGameTests::aConnectedJeepSinksThroughLilyPadsThatItsDriverMayNotBreak);
+        test(
+                "waterBreaksTheFallOfBothKindsOfDrivers",
+                VehicleNatureGameTests::waterBreaksTheFallOfBothKindsOfDrivers);
+        test(
+                "aChangeOfSeatsInAFallDoesNotSaveTheDriver",
+                VehicleNatureGameTests::aChangeOfSeatsInAFallDoesNotSaveTheDriver);
+        test(
+                "aJeepOverATrenchStaysThereAndDrivesOutWithTheGas",
+                VehicleEdgeGameTests::aJeepOverATrenchStaysThereAndDrivesOutWithTheGas);
+        test(
+                "nobodyCanStopACarThatHasNoWheelOnTheGround",
+                VehicleEdgeGameTests::nobodyCanStopACarThatHasNoWheelOnTheGround);
+        test(
+                "aParkedJeepOnAPillarUnderItsBellySlidesOffIt",
+                VehicleEdgeGameTests::aParkedJeepOnAPillarUnderItsBellySlidesOffIt);
+        test(
+                "aConnectedTruckThatBrakesWithItsLastAxleOverTheEdgeIsDownInFortyTicks",
+                VehicleEdgeGameTests
+                        ::aConnectedTruckThatBrakesWithItsLastAxleOverTheEdgeIsDownInFortyTicks);
+
+        // The winch, the car radio and the soft top key (Task 16).
+        test(
+                "theWinchHooksTheNearestLogAheadAndNotOneBehind",
+                VehicleExtrasGameTests::theWinchHooksTheNearestLogAheadAndNotOneBehind);
+        test("noAnchorBeyondSixteenBlocks", VehicleExtrasGameTests::noAnchorBeyondSixteenBlocks);
+        test("theHookDoesNotGoThroughAWall", VehicleExtrasGameTests::theHookDoesNotGoThroughAWall);
+        test("theTruckHasNoWinch", VehicleExtrasGameTests::theTruckHasNoWinch);
+        test("onlyTheDriverCanHook", VehicleExtrasGameTests::onlyTheDriverCanHook);
+        test(
+                "theCableLetsGoWhenTheLogIsBroken",
+                VehicleExtrasGameTests::theCableLetsGoWhenTheLogIsBroken);
+        test(
+                "aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved",
+                VehicleExtrasGameTests::aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved);
+        test(
+                "theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas",
+                VehicleExtrasGameTests::theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas);
+        test(
+                "theWinchPullsAJeepToALogAndStopsBeforeIt",
+                VehicleExtrasGameTests::theWinchPullsAJeepToALogAndStopsBeforeIt);
+        test(
+                "theWinchPullsAJeepOutOfATwoBlockHoleToAPost",
+                VehicleExtrasGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToAPost);
+        test(
+                "theWinchPullsAJeepOutOfATwoBlockHoleToALowTreeTrunk",
+                VehicleExtrasGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToALowTreeTrunk);
+        test(
+                "aConnectedHonestWinchLiftIsNeverSetBackAndARiseWithNoWinchIs",
+                VehicleExtrasGameTests
+                        ::aConnectedHonestWinchLiftIsNeverSetBackAndARiseWithNoWinchIs);
+        test(
+                "anHonestDriverWhoseAnchorBreaksInTheLiftIsNotSetBack",
+                VehicleExtrasGameTests::anHonestDriverWhoseAnchorBreaksInTheLiftIsNotSetBack);
+        test(
+                "anHonestDriverWhoLetsTheGasGoInTheLiftIsNotSetBack",
+                VehicleExtrasGameTests::anHonestDriverWhoLetsTheGasGoInTheLiftIsNotSetBack);
+        test(
+                "aChangedClientOnACableNeitherFliesNorHoversAway",
+                VehicleExtrasGameTests::aChangedClientOnACableNeitherFliesNorHoversAway);
+        test(
+                "aDiscGoesInAndASecondDiscOfTheSameKindStartsTheSongAgain",
+                VehicleExtrasGameTests::aDiscGoesInAndASecondDiscOfTheSameKindStartsTheSongAgain);
+        test(
+                "atTheEndOfTheSongTheRadioBitGoesOffAndTheDiscStays",
+                VehicleExtrasGameTests::atTheEndOfTheSongTheRadioBitGoesOffAndTheDiscStays);
+        test(
+                "aPlayerWhoStartsToTrackDuringTheSongGetsTheBitOn",
+                VehicleExtrasGameTests::aPlayerWhoStartsToTrackDuringTheSongGetsTheBitOn);
+        test(
+                "aPlayerWhoStartsToTrackAfterTheEndGetsTheBitOff",
+                VehicleExtrasGameTests::aPlayerWhoStartsToTrackAfterTheEndGetsTheBitOff);
+        test(
+                "sneakAndAnEmptyHandTakeTheDiscOutBeforeTheGoodsOpen",
+                VehicleExtrasGameTests::sneakAndAnEmptyHandTakeTheDiscOutBeforeTheGoodsOpen);
+        test("aBrokenJeepDropsItsDisc", VehicleExtrasGameTests::aBrokenJeepDropsItsDisc);
+        test(
+                "afterAReloadTheDiscIsInAndTheRadioIsOff",
+                VehicleExtrasGameTests::afterAReloadTheDiscIsInAndTheRadioIsOff);
+        test(
+                "aPortalInsideOneLevelStopsTheMusicAndLetsTheHookGo",
+                VehicleExtrasGameTests::aPortalInsideOneLevelStopsTheMusicAndLetsTheHookGo);
+        test(
+                "theRoofKeyClosesAnOpenJeepAndOpensItToTheOpenFormAgain",
+                VehicleExtrasGameTests::theRoofKeyClosesAnOpenJeepAndOpensItToTheOpenFormAgain);
+        test(
+                "theRoofStaysOpenUnderALowCeiling",
+                VehicleExtrasGameTests::theRoofStaysOpenUnderALowCeiling);
+        test(
+                "theRoofKeyDoesNothingOnATruck",
+                VehicleExtrasGameTests::theRoofKeyDoesNothingOnATruck);
+        test("aClosedSoftTopStopsABite", VehicleExtrasGameTests::aClosedSoftTopStopsABite);
     }
 
     private VehicleTestInit() {

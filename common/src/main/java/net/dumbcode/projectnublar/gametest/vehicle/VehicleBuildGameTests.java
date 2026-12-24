@@ -753,7 +753,7 @@ public final class VehicleBuildGameTests {
     }
 
     /** Saves a vehicle and makes a new one of the save; the new one does not go into the level. */
-    private static VehicleEntity reload(GameTestHelper helper, VehicleEntity vehicle) {
+    static VehicleEntity reload(GameTestHelper helper, VehicleEntity vehicle) {
         VehicleEntity loaded =
                 vehicle.kind().entityType().create(helper.getLevel(), EntitySpawnReason.LOAD);
         load(helper, loaded, save(helper, vehicle));
@@ -911,7 +911,7 @@ public final class VehicleBuildGameTests {
                 .getEntitiesOfClass(ItemEntity.class, helper.getBounds(), Entity::isAlive);
     }
 
-    private static int dropped(GameTestHelper helper, Item item) {
+    static int dropped(GameTestHelper helper, Item item) {
         int count = 0;
         for (ItemEntity entity : items(helper)) {
             count += entity.getItem().is(item) ? entity.getItem().getCount() : 0;
