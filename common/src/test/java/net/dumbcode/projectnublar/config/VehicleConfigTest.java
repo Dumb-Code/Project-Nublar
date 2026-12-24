@@ -272,7 +272,7 @@ class VehicleConfigTest {
         file.set("vehicles.server_check.budget_ticks", Double.NaN);
         loadServer(writtenAndRead(file));
 
-        assertEquals(4, NublarConfig.vehicles().serverCheckBudgetTicks());
+        assertEquals(10, NublarConfig.vehicles().serverCheckBudgetTicks());
     }
 
     /** The ranges stand in the keys and in the record: a key that lets more through fails here. */
@@ -328,7 +328,7 @@ class VehicleConfigTest {
 
         assertEquals(0.95, vehicles.pushFullResistance(), TOLERANCE);
         assertEquals(0.9, vehicles.pushNudgeMinWidth(), TOLERANCE);
-        assertEquals(4, vehicles.serverCheckBudgetTicks());
+        assertEquals(10, vehicles.serverCheckBudgetTicks());
         assertEquals(7, vehicles.headlightDarkLevel());
         assertRange(NublarConfig.SERVER_SPEC, "vehicles.push.full_resistance", 0, 1);
         assertRange(NublarConfig.SERVER_SPEC, "vehicles.push.nudge_min_width", 0, 8);
@@ -363,15 +363,36 @@ class VehicleConfigTest {
         assertTrue(looks.viewRecentre());
         assertTrue(looks.fovChange());
         assertTrue(looks.headlightBeam());
+        assertTrue(looks.headlightSoftLight());
         assertTrue(looks.headlightRealLight());
         assertEquals(4, looks.headlightCars());
+        assertTrue(looks.tailLightGlow());
         assertEquals(1.0, looks.driftSmoke(), TOLERANCE);
         assertTrue(looks.tyreMarks());
         assertTrue(looks.slipstreamLines());
+        assertTrue(looks.slipstreamSound());
+        assertTrue(looks.slipstreamView());
         assertTrue(looks.keyList());
         assertTrue(looks.speedDisplay());
         assertRange(NublarConfig.CLIENT_SPEC, "vehicles.headlight_cars", 0, 16);
         assertRange(NublarConfig.CLIENT_SPEC, "vehicles.drift_smoke", 0, 1);
+    }
+
+    /** No player switch may touch the speed, so the client file holds no key for it. */
+    @Test
+    void theSlipstreamHasThreePlayerSwitchesAndAllAreOnAtTheStart() {
+        Set<String> keys = new TreeSet<>();
+        collectKeys(NublarConfig.CLIENT_SPEC.getSpec(), "", keys);
+        keys.removeIf(key -> !key.contains("slipstream"));
+
+        assertEquals(
+                Set.of(
+                        "vehicles.slipstream_lines",
+                        "vehicles.slipstream_sound",
+                        "vehicles.slipstream_view"),
+                keys);
+        CommentedConfig file = defaults(NublarConfig.CLIENT_SPEC);
+        keys.forEach(key -> assertEquals(true, file.get(key), key));
     }
 
     /** One switch at a time is off, so a getter that reads another key fails. */
@@ -385,9 +406,13 @@ class VehicleConfigTest {
                         Map.entry("view_recentre", VehicleConfig.Looks::viewRecentre),
                         Map.entry("fov_change", VehicleConfig.Looks::fovChange),
                         Map.entry("headlight_beam", VehicleConfig.Looks::headlightBeam),
+                        Map.entry("headlight_soft_light", VehicleConfig.Looks::headlightSoftLight),
                         Map.entry("headlight_real_light", VehicleConfig.Looks::headlightRealLight),
+                        Map.entry("tail_light_glow", VehicleConfig.Looks::tailLightGlow),
                         Map.entry("tyre_marks", VehicleConfig.Looks::tyreMarks),
                         Map.entry("slipstream_lines", VehicleConfig.Looks::slipstreamLines),
+                        Map.entry("slipstream_sound", VehicleConfig.Looks::slipstreamSound),
+                        Map.entry("slipstream_view", VehicleConfig.Looks::slipstreamView),
                         Map.entry("key_list", VehicleConfig.Looks::keyList),
                         Map.entry("speed_display", VehicleConfig.Looks::speedDisplay));
         for (String off : switches.keySet()) {

@@ -12,7 +12,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * NublarConfig#SERVER_FILE}) holds how each vehicle drives, {@link #handling}, and what holds for
  * all of them; the server sends it to each client, so the client that drives uses the server's
  * values. {@link NublarConfig#vehicles()} gives the one instance. The client file ({@link
- * NublarConfig#CLIENT_FILE}) holds what each player sees in his own game, {@link #looks()}.
+ * NublarConfig#CLIENT_FILE}) holds what each player sees and hears in his own game, {@link
+ * #looks()}.
  *
  * <p>Each getter reads the loaded value, so a reload reaches the next call. While its file is not
  * loaded, it returns the default of its key. The defaults of the handling are the start records of
@@ -68,11 +69,11 @@ public final class VehicleConfig {
         serverCheckBudgetTicks =
                 builder.comment(
                                 "The ticks of driving that the server saves up for a driver",
-                                "whose packets come late. A driver with a bad connection is",
-                                "set back less often with a higher value; a changed client",
-                                "can jump farther with it.",
+                                "whose packets come late. The default is the highest value.",
+                                "With a lower value a changed client can jump less far, but a",
+                                "driver with a bad connection is set back more often.",
                                 TUNED)
-                        .defineInRange("server_check.budget_ticks", 4, 1, 10);
+                        .defineInRange("server_check.budget_ticks", 10, 1, 10);
         headlightDarkLevel =
                 builder.comment(
                                 "The headlights go on by themselves when the light level at",
@@ -752,9 +753,10 @@ public final class VehicleConfig {
     }
 
     /**
-     * What each player sees of the vehicles in his own game ({@code vehicles} in the client file).
-     * No server reads or sends it. The getters are cheap enough for each frame. Call them on the
-     * client only: a dedicated server has no client file, and they give the defaults there.
+     * What each player sees and hears of the vehicles in his own game ({@code vehicles} in the
+     * client file). No server reads or sends it. The getters are cheap enough for each frame. Call
+     * them on the client only: a dedicated server has no client file, and they give the defaults
+     * there.
      */
     public static final class Looks {
         private final ModConfigSpec.EnumValue<BodySprings.Setting> bodyMovement;
@@ -764,11 +766,15 @@ public final class VehicleConfig {
         private final ModConfigSpec.BooleanValue viewRecentre;
         private final ModConfigSpec.BooleanValue fovChange;
         private final ModConfigSpec.BooleanValue headlightBeam;
+        private final ModConfigSpec.BooleanValue headlightSoftLight;
         private final ModConfigSpec.BooleanValue headlightRealLight;
         private final ModConfigSpec.IntValue headlightCars;
+        private final ModConfigSpec.BooleanValue tailLightGlow;
         private final ModConfigSpec.DoubleValue driftSmoke;
         private final ModConfigSpec.BooleanValue tyreMarks;
         private final ModConfigSpec.BooleanValue slipstreamLines;
+        private final ModConfigSpec.BooleanValue slipstreamSound;
+        private final ModConfigSpec.BooleanValue slipstreamView;
         private final ModConfigSpec.BooleanValue keyList;
         private final ModConfigSpec.BooleanValue speedDisplay;
 
@@ -809,16 +815,28 @@ public final class VehicleConfig {
             headlightBeam =
                     builder.comment("Show a beam in the air in front of headlights that are on.")
                             .define("headlight_beam", true);
+            headlightSoftLight =
+                    builder.comment(
+                                    "Show a soft, even light on the ground in front of headlights",
+                                    "that are on.")
+                            .define("headlight_soft_light", true);
             headlightRealLight =
                     builder.comment(
-                                    "Light up the ground in front of headlights that are on. Turn",
-                                    "it off when the game stutters at night near vehicles.")
+                                    "Headlights that are on give real light on walls and animals,",
+                                    "and on the ground. It moves in steps of 2 blocks. Turn it off",
+                                    "when the game stutters at night near vehicles.")
                             .define("headlight_real_light", true);
             headlightCars =
                     builder.comment(
                                     "How many vehicles near you light up the ground, the nearest",
-                                    "ones first. A lower value costs less frame time.")
+                                    "ones first. It counts for the soft light and for the real",
+                                    "light. A lower value costs less frame time.")
                             .defineInRange("headlight_cars", 4, 0, 16);
+            tailLightGlow =
+                    builder.comment(
+                                    "Show a red glow at the rear lights and on the ground behind",
+                                    "them. It is stronger while the driver brakes.")
+                            .define("tail_light_glow", true);
             driftSmoke =
                     builder.comment(
                                     "How much smoke comes from tires and exhausts, 0 to 1. At 0",
@@ -830,6 +848,17 @@ public final class VehicleConfig {
             slipstreamLines =
                     builder.comment("Show lines of wind around a vehicle in a slipstream.")
                             .define("slipstream_lines", true);
+            slipstreamSound =
+                    builder.comment(
+                                    "Play the sound of wind while you ride in a vehicle that is in",
+                                    "a slipstream. You do not hear the wind of other vehicles.")
+                            .define("slipstream_sound", true);
+            slipstreamView =
+                    builder.comment(
+                                    "Widen your view while a slipstream pulls your vehicle. A",
+                                    "boost after a drift or a burnout still widens it. The extra",
+                                    "speed is the same with this on and off.")
+                            .define("slipstream_view", true);
             keyList =
                     builder.comment("Show the list of the vehicle keys while your vehicle stands.")
                             .define("key_list", true);
@@ -876,17 +905,31 @@ public final class VehicleConfig {
             return isOn(headlightBeam);
         }
 
-        /** Returns whether headlights light up the ground ({@code headlight_real_light}). */
+        /** Returns whether headlights light the road softly ({@code headlight_soft_light}). */
+        public boolean headlightSoftLight() {
+            return isOn(headlightSoftLight);
+        }
+
+        /**
+         * Returns whether headlights give real light on walls, animals and the ground ({@code
+         * headlight_real_light}).
+         */
         public boolean headlightRealLight() {
             return isOn(headlightRealLight);
         }
 
         /**
-         * Returns how many of the nearest vehicles light up the ground ({@code headlight_cars}), 0
-         * to 16. The value {@code nan} in the file counts as 0.
+         * Returns how many of the nearest vehicles light up the ground, with the soft and with the
+         * real light ({@code headlight_cars}), 0 to 16. The value {@code nan} in the file counts as
+         * 0.
          */
         public int headlightCars() {
             return read(NublarConfig.CLIENT_SPEC, headlightCars);
+        }
+
+        /** Returns whether the rear lights glow red ({@code tail_light_glow}). */
+        public boolean tailLightGlow() {
+            return isOn(tailLightGlow);
         }
 
         /** Returns the share of the smoke that shows ({@code drift_smoke}), 0 to 1. */
@@ -902,6 +945,19 @@ public final class VehicleConfig {
         /** Returns whether a slipstream shows lines of wind ({@code slipstream_lines}). */
         public boolean slipstreamLines() {
             return isOn(slipstreamLines);
+        }
+
+        /** Returns whether a rider hears the wind of a slipstream ({@code slipstream_sound}). */
+        public boolean slipstreamSound() {
+            return isOn(slipstreamSound);
+        }
+
+        /**
+         * Returns whether the pull of a slipstream widens the view ({@code slipstream_view}). A
+         * fired boost widens it with this off too.
+         */
+        public boolean slipstreamView() {
+            return isOn(slipstreamView);
         }
 
         /** Returns whether a standing vehicle shows the list of its keys ({@code key_list}). */

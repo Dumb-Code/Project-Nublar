@@ -910,9 +910,10 @@ class NublarConfigTest {
                 "screen.reduced_motion", "screen.contrast", "vehicles.body_movement",
                 "vehicles.driver_hands", "vehicles.driver_view_tilt", "vehicles.view_shake",
                 "vehicles.view_recentre", "vehicles.fov_change", "vehicles.headlight_beam",
-                "vehicles.headlight_real_light", "vehicles.headlight_cars", "vehicles.drift_smoke",
-                "vehicles.tyre_marks", "vehicles.slipstream_lines", "vehicles.key_list",
-                "vehicles.speed_display"),
+                "vehicles.headlight_soft_light", "vehicles.headlight_real_light",
+                "vehicles.headlight_cars", "vehicles.tail_light_glow", "vehicles.drift_smoke",
+                "vehicles.tyre_marks", "vehicles.slipstream_lines", "vehicles.slipstream_sound",
+                "vehicles.slipstream_view", "vehicles.key_list", "vehicles.speed_display"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
