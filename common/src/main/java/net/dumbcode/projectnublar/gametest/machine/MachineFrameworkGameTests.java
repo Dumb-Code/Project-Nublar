@@ -657,6 +657,10 @@ public final class MachineFrameworkGameTests {
         }
         actual.remove("task_run_ticks");
         actual.remove("task_share");
+        helper.assertTrue(actual.getIntOr("parts", 0) > 0, name + " parts");
+        helper.assertValueEqual(actual.getStringOr("power_line", ""), "none", name + " line");
+        helper.assertFalse(actual.getBooleanOr("outside_fed", true), name + " outside feed");
+        List.of("parts", "power_line", "outside_fed").forEach(actual::remove);
         if (registration == BlockInit.INCUBATOR) {
             expected.remove("drain");
             expected.putInt("drain_milli", 740_000);

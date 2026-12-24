@@ -56,6 +56,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
@@ -1206,9 +1207,15 @@ public final class EditCheckGameTests {
         sequencer.setItem(SequencerMachine.SLOT_STORAGE, stack);
     }
 
+    /**
+     * A player in reach of the Sequencer. {@code GameTestHelper.relativePos} cannot give the cell:
+     * in an unturned test it returns the position turned by 180 degrees.
+     */
     private static ServerPlayer playerAt(GameTestHelper helper, SequencerBlockEntity sequencer) {
-        return MachineFrameworkGameTests.makeMenuPlayer(
-                helper, helper.relativePos(sequencer.getBlockPos()));
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        Vec3 spot = Vec3.atBottomCenterOf(sequencer.getBlockPos().south(2));
+        player.snapTo(spot.x, spot.y, spot.z);
+        return player;
     }
 
     /** A player opens the Sequencer's screen on the server, as a use on the machine does. */

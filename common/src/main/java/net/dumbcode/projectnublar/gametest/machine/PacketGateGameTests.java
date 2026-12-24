@@ -6,10 +6,12 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.RIGH
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.standAt;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -20,11 +22,14 @@ import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
+import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
 import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
+import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -47,6 +52,8 @@ public final class PacketGateGameTests {
     private static final BlockPos MASTER = new BlockPos(5, 1, 5);
     private static final BlockPos LINKED = MASTER.east(4);
     private static final BlockPos OTHER = MASTER.south(4);
+    private static final Set<Type<?>> WITHOUT_A_MENU =
+            Set.of(VehicleStatePayload.TYPE, VehicleActionPayload.TYPE, DeckPlacePayload.TYPE);
     private final Map<Type<?>, BiConsumer<?, ServerPlayer>> handlers;
     private final Consumer<SequencerBlockEntity> insertDrive;
     private final BiFunction<BlockPos, Integer, UpdateEditInfoPacket> edit;
@@ -67,7 +74,10 @@ public final class PacketGateGameTests {
         this.preset = Objects.requireNonNull(preset);
     }
 
-    /** Checks that each registered payload has a test with a successful request. */
+    /**
+     * Checks that each registered payload has a test with a successful request. The vehicle and
+     * deck messages use no menu; the vehicle tests check their senders.
+     */
     public void everyClientPacketHasAnEntry(GameTestHelper helper) {
         Map<Type<?>, Consumer<GameTestHelper>> tests =
                 Map.of(
@@ -77,7 +87,9 @@ public final class PacketGateGameTests {
                         PlaceIncubatorEggPacket.TYPE, this::onlyAnOpenIncubatorTakesAnEgg,
                         MoveIncubatorEggPacket.TYPE, this::onlyAnOpenIncubatorMovesAnEgg,
                         SwitchMachineTabPayload.TYPE, this::onlyAValidMenuCanSwitchMachines);
-        helper.assertValueEqual(tests.keySet(), handlers.keySet(), "tested client packets");
+        var tested = new HashSet<Type<?>>(tests.keySet());
+        tested.addAll(WITHOUT_A_MENU);
+        helper.assertValueEqual(tested, handlers.keySet(), "tested client packets");
         helper.succeed();
     }
 

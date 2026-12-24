@@ -84,7 +84,7 @@ public final class IncubatorScreenGameTests {
     private static final Surface CAP = new Surface(new Vec3(-0.5, 1.9375, 0.5), Direction.UP);
     private static final Surface PEDESTAL =
             new Surface(new Vec3(-0.5, 0.5, 0.0625), Direction.NORTH);
-    private static final Surface TOWER = new Surface(new Vec3(0.6, 0.7, 0.3125), Direction.NORTH);
+    private static final Surface TOWER = new Surface(new Vec3(0.6, 0.4, 0.3125), Direction.NORTH);
 
     private IncubatorScreenGameTests() {
         throw new AssertionError("No instances");
