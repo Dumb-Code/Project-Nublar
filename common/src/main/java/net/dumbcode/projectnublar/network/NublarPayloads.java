@@ -14,6 +14,8 @@ import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
+import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
@@ -22,6 +24,7 @@ import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.GrowthClockPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
+import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -77,7 +80,11 @@ public final class NublarPayloads {
             new Entry<>(SaveColourPresetPacket.TYPE, SaveColourPresetPacket.STREAM_CODEC,
                     (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
             new Entry<>(BasePickPayload.TYPE, BasePickPayload.STREAM_CODEC,
-                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)));
+                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
+            new Entry<>(VehicleStatePayload.TYPE, VehicleStatePayload.STREAM_CODEC,
+                    VehicleStatePayload::handle),
+            new Entry<>(VehicleActionPayload.TYPE, VehicleActionPayload.STREAM_CODEC,
+                    VehicleActionPayload::handle));
 
     /** The server-to-client payloads. */
     public static final List<ClientboundEntry<?>> CLIENTBOUND = List.of(
@@ -96,7 +103,9 @@ public final class NublarPayloads {
             new ClientboundEntry<>(EditViewPayload.TYPE, EditViewPayload.STREAM_CODEC,
                     NublarPayloads::acceptEditView),
             new ClientboundEntry<>(GrowthClockPayload.TYPE, GrowthClockPayload.STREAM_CODEC,
-                    GrowthClockPayload::handle));
+                    GrowthClockPayload::handle),
+            new ClientboundEntry<>(VehicleCorrectionPayload.TYPE,
+                    VehicleCorrectionPayload.STREAM_CODEC, VehicleCorrectionPayload::handle));
 
     static {
         // Both loaders load this class to register the payloads, before a server starts.

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "H": "minecraft:leather"
+  },
+  "pattern": [
+    "H H",
+    "HHH"
+  ],
+  "result": {
+    "id": "projectnublar:vehicle_seats"
+  }
+}

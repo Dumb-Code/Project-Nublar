@@ -17,10 +17,12 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.client.config.NeoForgeClientConfig;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.conditions.ConditionalOps;
 import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
@@ -169,5 +171,13 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     @Override
     public boolean blendsSlopedFaceShade() {
         return NeoForgeClientConfig.INSTANCE.enhancedLighting.getAsBoolean();
+    }
+
+    /** Posts {@code BreakBlockEvent}; a refusal also shows the player's client the block again. */
+    @Override
+    public boolean firePlayerBlockBreak(
+            ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state) {
+        return !CommonHooks.fireBlockBreak(
+                level, player.gameMode.getGameModeForPlayer(), player, pos, state).isCanceled();
     }
 }

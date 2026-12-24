@@ -12,6 +12,8 @@ import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
+import net.dumbcode.projectnublar.gametest.vehicle.SlowVehiclesEnvironment;
+import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
@@ -38,10 +40,11 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Generates the vanilla GameTest data of the mod: one test instance per test function of
- * {@link GameTestInit}, {@link GeneTestInit} and {@link PowerTestInit}
+ * {@link GameTestInit}, {@link GeneTestInit}, {@link PowerTestInit} and {@link VehicleTestInit}
  * ({@code data/projectnublar/test_instance/<id>.json}) and the mod's test environments
  * ({@code data/projectnublar/test_environment/<name>.json}).
  *
@@ -66,6 +69,9 @@ import java.util.stream.Collectors;
  * too ({@link #CLOCK_ENVIRONMENTS}). The growth and knockback tests share {@link #GROWTH}, except
  * those that replace the species records or need a value of the server file
  * ({@link #SERVER_CONFIG_ENVIRONMENTS}).
+ *
+ * <p>The vehicle tests have a list of their own ({@link #VEHICLE_TESTS}). Those that drive have one
+ * environment each, and those whose run must fit the arena get the slow top speeds.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -2388,6 +2394,65 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("ahatchlingatthefootofastepstopsthereverse", 200),
             ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100));
 
+    /** The shared environment of the vehicle tests that drive nowhere and change no config. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =
+            environment("vehicles");
+
+    /** What the name of each environment with slow vehicles starts with; the test id follows. */
+    private static final String SLOW_VEHICLES = "slow_";
+
+    /**
+     * The tests of the vehicles (F4.3). To add one, write one line here with the method name as it
+     * stands in the code, and one line in {@link VehicleTestInit}: {@link #vehicleTest} for a test
+     * that drives nowhere, {@link #drivingTest} for one that drives, {@link #slowDrivingTest} for
+     * one that needs {@link SlowVehiclesEnvironment}. The three make the id, with its prefix.
+     */
+    private static final List<TestEntry> VEHICLE_TESTS = List.of(
+            // The types, the sections, the save and the rig (Task 4).
+            vehicleTest("aSummonedJeepHasEightSectionsAndATruckFourteenEachIndexOnce", 100),
+            vehicleTest("theSectionsGoWhenTheVehicleIsRemoved", 20),
+            drivingTest("aTruckAcrossTwoChunksLosesAndGetsBackItsSectionsThroughAnUnloadAndAReload",
+                    HerdGameTests.ARENA, 1200),
+            vehicleTest("aHalfBuiltTruckKeepsItsSectionsToo", 100),
+            vehicleTest("aVehicleKeepsPartsPartOrderVariationAndDyeThroughASave", 20),
+            vehicleTest("aVehicleWithABrokenSaveLoadsWithStartValues", 20),
+            vehicleTest("aVehicleNeverLeavesWithItsOnlyRider", 20),
+            vehicleTest("aRiderWithNoSeatGetsHisSavedSeatElseTheFirstFreeOne", 20),
+            vehicleTest("aCowDoesNotBoardAndDoesNotShoveAVehicle", 100),
+            vehicleTest("aTruckKilledByCommandDropsEachStackOnce", 20),
+            vehicleTest("fireCactusAndAnArrowDoNotHarmAVehicle", 100),
+            vehicleTest("anArrowFliesThroughAVehicleAndItsSections", 100),
+            vehicleTest("aBlockCannotBePlacedInsideTheCabOrTheTailButAboveTheOpenDeck", 20),
+            vehicleTest("aWarmedHandlingCacheFollowsTheSlowEnvironmentAndIsBackAfterIt", 20),
+            drivingTest("theRigsConnectedDriverGetsAMoveAccepted", HerdGameTests.ARENA, 100),
+            drivingTest("aConnectedDriverPressesThePlateThatHeDrivesOver",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aPlayerNearAVehicleGetsItWithItsSections", HerdGameTests.ARENA, 400),
+            drivingTest("anActionOfASpectatorOrOfAPlayerOutsideDoesNothing",
+                    HerdGameTests.ARENA, 100));
+
+    /** Every test of the mod. */
+    private static final List<TestEntry> ALL_TESTS =
+            Stream.concat(TESTS.stream(), VEHICLE_TESTS.stream()).toList();
+
+    /** A vehicle test in the herd arena that shares its environment, under an open sky. */
+    private static TestEntry vehicleTest(String methodName, int maxTicks) {
+        return new TestEntry(VehicleTestInit.id(methodName), HerdGameTests.ARENA, maxTicks,
+                VEHICLES, true, true);
+    }
+
+    /** A vehicle test in an environment of its own, named after the test, under an open sky. */
+    private static TestEntry drivingTest(String methodName, String template, int maxTicks) {
+        String id = VehicleTestInit.id(methodName);
+        return new TestEntry(id, template, maxTicks, environment(id), true, true);
+    }
+
+    /** A {@link #drivingTest} whose vehicles are slow enough for the template. */
+    private static TestEntry slowDrivingTest(String methodName, String template, int maxTicks) {
+        String id = VehicleTestInit.id(methodName);
+        return new TestEntry(id, template, maxTicks, environment(SLOW_VEHICLES + id), true, true);
+    }
+
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
     }
@@ -2457,11 +2522,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * {@link #CONFIG_SWITCH_ENVIRONMENTS}, which get their switch environment
      * ({@code projectnublar:common_config_switch}), the {@link #CLOCK_ENVIRONMENTS}, which get
      * the growth clock environment ({@code projectnublar:growth_clock}), {@link #PEACEFUL}, which
-     * gets vanilla's {@code minecraft:difficulty} and the growth clock environment, and the
-     * {@link #NO_GRIEFING_ENVIRONMENTS}, which get vanilla's {@code minecraft:game_rules}.
+     * gets vanilla's {@code minecraft:difficulty} and the growth clock environment, the
+     * {@link #NO_GRIEFING_ENVIRONMENTS}, which get vanilla's {@code minecraft:game_rules}, and
+     * those of each {@link #slowDrivingTest}, which get the slow vehicles
+     * ({@code projectnublar:slow_vehicles}).
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
-        TESTS.stream()
+        ALL_TESTS.stream()
                 .map(TestEntry::environment)
                 .filter(key -> key.identifier().getNamespace().equals(Constants.MODID))
                 .distinct()
@@ -2478,6 +2545,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         }
         if (CLOCK_ENVIRONMENTS.contains(key)) {
             return new GrowthClockTestEnvironment();
+        }
+        if (key.identifier().getPath().startsWith(SLOW_VEHICLES + VehicleTestInit.ID_PREFIX)) {
+            return new SlowVehiclesEnvironment();
         }
         if (PEACEFUL.equals(key)) {
             return new TestEnvironmentDefinition.AllOf(
@@ -2508,14 +2578,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * Registers one function test instance per entry.
      *
      * @throws IllegalStateException if the entries and the functions of {@link GameTestInit},
-     *                               {@link GeneTestInit} and {@link PowerTestInit} differ, so a
-     *                               test added in one place only stops the data run
+     *                               {@link GeneTestInit}, {@link PowerTestInit} and {@link
+     *                               VehicleTestInit} differ, so a test added in one place only
+     *                               stops the data run
      */
     private static void instances(BootstrapContext<GameTestInstance> context) {
         checkEveryFunctionHasAnEntry();
         HolderGetter<TestEnvironmentDefinition<?>> environments =
                 context.lookup(Registries.TEST_ENVIRONMENT);
-        for (TestEntry test : TESTS) {
+        for (TestEntry test : ALL_TESTS) {
             ResourceKey<Consumer<GameTestHelper>> function =
                     ResourceKey.create(Registries.TEST_FUNCTION, Constants.modLoc(test.id()));
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
@@ -2543,12 +2614,21 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         for (RegistrySupplier<Consumer<GameTestHelper>> function : PowerTestInit.TEST_FUNCTIONS) {
             functions.add(function.getId().getPath());
         }
-        Set<String> entries = TESTS.stream()
+        for (RegistrySupplier<Consumer<GameTestHelper>> function : VehicleTestInit.TEST_FUNCTIONS) {
+            String id = function.getId().getPath();
+            if (!id.startsWith(VehicleTestInit.ID_PREFIX)) {
+                throw new IllegalStateException("The vehicle test " + id
+                        + " does not start with " + VehicleTestInit.ID_PREFIX);
+            }
+            functions.add(id);
+        }
+        Set<String> entries = ALL_TESTS.stream()
                 .map(TestEntry::id)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (!functions.equals(entries)) {
-            throw new IllegalStateException("GameTestInit, GeneTestInit and PowerTestInit register "
-                    + functions + " but ModGameTestProvider lists " + entries);
+            throw new IllegalStateException("GameTestInit, GeneTestInit, PowerTestInit and "
+                    + "VehicleTestInit register " + functions + " but ModGameTestProvider lists "
+                    + entries);
         }
     }
 

@@ -1,0 +1,193 @@
+package net.dumbcode.projectnublar.entity.vehicle;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
+import org.junit.jupiter.api.Test;
+
+/** The measures of the Jeep and the truck against the exported models and against each other. */
+class VehicleSpecTest {
+    /** The table gives two decimals, and the models were measured to three. */
+    private static final double MEASURE = 0.02;
+
+    private static final double EXACT = 1.0E-9;
+
+    @Test
+    void theJeepHasSixPartsAndTheTruckTen() {
+        VehicleSpec jeep = VehicleSpec.JEEP;
+        assertEquals(6, jeep.partCount());
+        assertEquals(4, jeep.wheelCount());
+        assertEquals(1, jeep.wheelBit(0));
+        assertEquals(4, jeep.wheelBit(3));
+        assertEquals(5, jeep.seatsBit());
+        assertEquals(-1, jeep.cabBit());
+        assertEquals(-1, jeep.deckBit());
+
+        VehicleSpec truck = VehicleSpec.TRUCK;
+        assertEquals(10, truck.partCount());
+        assertEquals(6, truck.wheelCount());
+        assertEquals(6, truck.wheelBit(5));
+        assertEquals(7, truck.cabBit());
+        assertEquals(8, truck.deckBit());
+        assertEquals(9, truck.seatsBit());
+
+        assertTrue(jeep.isComplete(0b11_1111));
+        assertFalse(jeep.isComplete(0b01_1111), "a Jeep with no seats is not finished");
+        assertFalse(truck.isComplete(0b11_1111), "a truck needs more parts than a Jeep");
+    }
+
+    @Test
+    void theFrontSlicesOfATruckWithNoCabAreOnePointNineHigh() {
+        VehicleSpec truck = VehicleSpec.TRUCK;
+        int chassis = 0b00_0111_1111;
+        int withCab = 0b00_1111_1111;
+        assertFalse(truck.closedRoof(1, chassis));
+        assertTrue(truck.closedRoof(1, withCab));
+        for (int index = 0; index < 14; index++) {
+            VehicleSpec.Section section = truck.sections().get(index);
+            boolean cab = index < 4;
+            assertEquals(cab ? 1.9 : 1.94, section.top(false), EXACT, "section " + index);
+            assertEquals(cab ? 3.81 : 1.94, section.top(true), EXACT, "section " + index);
+            assertEquals(cab ? 0.4 : 0.9, section.bottom(), EXACT, "section " + index);
+        }
+        assertEquals(1.9, truck.topAt(0.0, false), EXACT);
+        assertEquals(3.81, truck.topAt(0.0, true), EXACT);
+        assertEquals(1.94, truck.topAt(-9.0, true), EXACT);
+    }
+
+    @Test
+    void onlyTheSoftTopClosesTheJeepAndRaisesItsRearSlices() {
+        VehicleSpec jeep = VehicleSpec.JEEP;
+        assertFalse(jeep.closedRoof(1, 0b11_1111));
+        assertTrue(jeep.closedRoof(2, 0b11_1111));
+        assertFalse(jeep.closedRoof(3, 0b11_1111));
+        assertEquals(1.75, jeep.topAt(2.0, true), EXACT, "the hood");
+        assertEquals(2.66, jeep.topAt(-2.0, true), EXACT, "the closed roof");
+        assertEquals(1.75, jeep.topAt(-2.0, false), EXACT, "the open rear");
+        assertEquals(1.14, jeep.seatUp(0, 1), EXACT);
+        assertEquals(1.12, jeep.seatUp(0, 2), EXACT);
+    }
+
+    @Test
+    void theSectionsOfEachVehicleCoverItsLengthAndWidthWithNoGap() {
+        assertCovers(VehicleSpec.JEEP, 8);
+        assertCovers(VehicleSpec.TRUCK, 14);
+    }
+
+    @Test
+    void theWheelbaseIsTheDistanceOfItsAxles() {
+        VehicleSpec jeep = VehicleSpec.JEEP;
+        assertEquals(1.69 + 1.69, jeep.wheelbase(), MEASURE);
+        assertEquals(-1.69, jeep.rearPoint(), EXACT);
+        assertEquals(1.69 + 1.69, jeep.baseline(), MEASURE);
+
+        // The truck turns about the middle of its two rear axles, at -6.00 and -7.82.
+        VehicleSpec truck = VehicleSpec.TRUCK;
+        assertEquals(-6.91, truck.rearPoint(), EXACT);
+        assertEquals(-0.50 + 6.91, truck.wheelbase(), EXACT);
+        assertEquals(-0.50 + 7.82, truck.baseline(), EXACT);
+    }
+
+    @Test
+    void theWheelsStandInTheOrderOfTheirBonesAndOnlyTheFrontOnesSteer() {
+        double[] forward = VehicleSpec.TRUCK.wheelForward();
+        double[] left = VehicleSpec.TRUCK.wheelLeft();
+        double[] expectedForward = {-0.50, -6.00, -7.82, -0.50, -6.00, -7.82};
+        boolean[] steers = {true, false, false, true, false, false};
+        for (int wheel = 0; wheel < 6; wheel++) {
+            assertEquals(expectedForward[wheel], forward[wheel], EXACT, "wheel " + wheel);
+            assertEquals(wheel < 3 ? 1.37 : -1.37, left[wheel], EXACT, "wheel " + wheel);
+            assertEquals(steers[wheel], VehicleSpec.TRUCK.steers(wheel), "wheel " + wheel);
+        }
+        assertTrue(VehicleSpec.JEEP.steers(0));
+        assertFalse(VehicleSpec.JEEP.steers(1));
+        assertTrue(VehicleSpec.JEEP.steers(2));
+        assertFalse(VehicleSpec.JEEP.steers(3));
+    }
+
+    @Test
+    void everySeatIsInsideTheBody() {
+        assertEquals(3, VehicleSpec.JEEP.seats().size());
+        assertEquals(2, VehicleSpec.TRUCK.seats().size());
+        for (VehicleSpec spec : List.of(VehicleSpec.JEEP, VehicleSpec.TRUCK)) {
+            for (VehicleSpec.Point seat : spec.seats()) {
+                assertTrue(seat.forward() < spec.nose() && seat.forward() > spec.tail());
+                assertTrue(Math.abs(seat.left()) < spec.bodyWidth() / 2.0);
+                assertTrue(seat.up() > spec.wheelRadius() && seat.up() < spec.height(1));
+            }
+            assertTrue(spec.seats().getFirst().left() > 0.0, "the driver sits on the left");
+        }
+    }
+
+    @Test
+    void theTruckHasNoWinch() {
+        assertNull(VehicleSpec.TRUCK.winchPoint());
+        assertEquals(0.0, VehicleHandling.TRUCK_START.extras().winchRange(), EXACT);
+        assertNotNull(VehicleSpec.JEEP.winchPoint());
+        assertEquals(VehicleSpec.JEEP.nose(), VehicleSpec.JEEP.winchPoint().forward(), EXACT);
+    }
+
+    /** Yaw 0 looks to the south, where east is to the left; yaw 90 looks to the west. */
+    @Test
+    void aPlaceOnTheVehicleTurnsWithItsYaw() {
+        assertEquals(0.5, VehicleSpec.offsetX(2.0, 0.5, 0.0F), EXACT);
+        assertEquals(2.0, VehicleSpec.offsetZ(2.0, 0.5, 0.0F), EXACT);
+        assertEquals(-2.0, VehicleSpec.offsetX(2.0, 0.5, 90.0F), EXACT);
+        assertEquals(0.5, VehicleSpec.offsetZ(2.0, 0.5, 90.0F), EXACT);
+    }
+
+    /** {@code ClientPacketListener.handleEntityEvent} keeps 21, 35 and 63 for vanilla entities. */
+    @Test
+    void noEntityEventIdIsOneThatTheVanillaClientKeeps() {
+        List<Byte> ids =
+                List.of(
+                        VehicleEntity.EVENT_DOOR_LEFT,
+                        VehicleEntity.EVENT_DOOR_RIGHT,
+                        VehicleEntity.EVENT_LANDING,
+                        VehicleEntity.EVENT_BAD_LANDING);
+        assertEquals(4, ids.stream().distinct().count());
+        for (byte kept : new byte[] {21, 35, 63}) {
+            assertFalse(ids.contains(kept), "the client keeps the event " + kept);
+        }
+    }
+
+    @Test
+    void theServersOwnBitsAreNoDriverBits() {
+        assertEquals(2 * CarModel.AIR - 1, VehicleEntity.DRIVER_BITS);
+        int serverBits = VehicleEntity.LIGHTS | VehicleEntity.WINCH_PULL | VehicleEntity.RADIO_ON;
+        assertEquals(3, Integer.bitCount(serverBits));
+        assertEquals(0, serverBits & VehicleEntity.DRIVER_BITS);
+    }
+
+    /** Checks the outer edges, and that neither the slices nor the two sides leave a gap. */
+    private static void assertCovers(VehicleSpec spec, int count) {
+        List<VehicleSpec.Section> sections = spec.sections();
+        assertEquals(count, sections.size());
+        for (int index = 0; index < count; index += 2) {
+            VehicleSpec.Section left = sections.get(index);
+            VehicleSpec.Section right = sections.get(index + 1);
+            double half = left.size() / 2.0;
+            assertEquals(left.forward(), right.forward(), EXACT, "slice " + index / 2);
+            assertTrue(left.left() - half < right.left() + half, "a gap between the sides");
+            assertTrue(left.left() + half >= spec.bodyWidth() / 2.0 - MEASURE, "the left edge");
+            assertTrue(right.left() - half <= -spec.bodyWidth() / 2.0 + MEASURE, "the right edge");
+            if (index + 2 < count) {
+                VehicleSpec.Section next = sections.get(index + 2);
+                assertTrue(
+                        next.forward() + half > left.forward() - half,
+                        "a gap behind slice " + index / 2);
+            }
+        }
+        VehicleSpec.Section first = sections.getFirst();
+        VehicleSpec.Section last = sections.getLast();
+        assertEquals(spec.nose(), first.forward() + first.size() / 2.0, MEASURE, "the nose");
+        assertEquals(spec.tail(), last.forward() - last.size() / 2.0, MEASURE, "the tail");
+        assertEquals(spec.length(), spec.nose() - spec.tail(), MEASURE, "the length");
+    }
+}

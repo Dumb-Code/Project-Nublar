@@ -1,0 +1,31 @@
+package net.dumbcode.projectnublar.entity.vehicle;
+
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import java.util.function.Predicate;
+
+/**
+ * What the vehicles ask the game client. {@code VehicleClientInit} sets the fields when the client
+ * starts, so this package names no client class. On a dedicated server they keep the answers here,
+ * which do nothing.
+ *
+ * <p>Set once at the start, then used on the client thread only.
+ */
+public final class VehicleClientHooks {
+    /** The driving keys that the local player holds now, as the bits of {@code CarInput}. */
+    public static IntSupplier localHeld = () -> 0;
+
+    /** Whether the local player rides this vehicle. */
+    public static Predicate<VehicleEntity> localRides = vehicle -> false;
+
+    /** Runs at the end of each tick of a vehicle on the client: its looks and sounds. */
+    public static Consumer<VehicleEntity> tick = vehicle -> {};
+
+    /** Takes a door or a landing event of a vehicle ({@link VehicleEntity#EVENT_LANDING}). */
+    public static BiConsumer<VehicleEntity, Byte> entityEvent = (vehicle, id) -> {};
+
+    private VehicleClientHooks() {
+        throw new AssertionError("No instances");
+    }
+}

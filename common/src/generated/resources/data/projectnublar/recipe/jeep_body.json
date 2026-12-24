@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "Q": "#c:glass_panes/colorless",
+    "T": "minecraft:iron_trapdoor"
+  },
+  "pattern": [
+    "IQI",
+    "ITI",
+    "I I"
+  ],
+  "result": {
+    "id": "projectnublar:jeep_body"
+  }
+}

@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
+import net.dumbcode.projectnublar.client.vehicle.VehicleClientInit;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
@@ -95,6 +96,17 @@ public final class NeoForgeClientGameEvents {
     @SubscribeEvent
     public static void tickMachineKeys(ClientTickEvent.Post event) {
         MachineKeys.clientTick();
+    }
+
+    /**
+     * Runs the vehicle keys, the deck ride and the headlights ({@link
+     * VehicleClientInit#clientTick}), at the end of each client tick.
+     *
+     * @param event the end of a client tick
+     */
+    @SubscribeEvent
+    public static void tickVehicles(ClientTickEvent.Post event) {
+        VehicleClientInit.clientTick();
     }
 
     /**
