@@ -1,0 +1,504 @@
+package net.dumbcode.projectnublar.client.renderer.bake;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Job;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Slot;
+import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices.Reason;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.Test;
+
+/** Which skins are kept and which one bakes next, with frames that are plain numbers. */
+class BakeCacheTest {
+    private static final int SIZE = 32;
+    private static final int CEILING = 128;
+    private static final int UNCOLOURED = 16;
+
+    private final List<Reason> notices = new ArrayList<>();
+    private final BakeCache cache = new BakeCache(SIZE, CEILING, UNCOLOURED, this.notices::add);
+
+    /** The number of the last frame that {@link #frame} ran. */
+    private long frame;
+
+    private static BakeKey key(String species, int colour) {
+        Identifier model = Identifier.fromNamespaceAndPath("projectnublar", species);
+        return BakeKey.of(
+                model,
+                List.of(new BakeLayer(model.withSuffix("/base.png"), colour, 1, BakeLayer.NO_MOVE)),
+                LookPart.PLAIN,
+                0);
+    }
+
+    private static List<BakeKey> keys(String species, int count) {
+        List<BakeKey> keys = new ArrayList<>();
+        for (int colour = 0; colour < count; colour++) {
+            keys.add(key(species, colour));
+        }
+        return keys;
+    }
+
+    /** One frame in which every key is asked for in a room, with its job. */
+    private Job frame(Room room, List<BakeKey> keys) {
+        this.frame++;
+        keys.forEach(key -> this.cache.slotOf(key, room, this.frame));
+        return this.cache.nextJob(this.frame);
+    }
+
+    private void frames(int count, Room room, List<BakeKey> keys) {
+        for (int i = 0; i < count; i++) {
+            frame(room, keys);
+        }
+    }
+
+    /** Asks for keys until each has its skin: one frame per key. */
+    private void bakeAll(Room room, List<BakeKey> keys) {
+        frames(keys.size(), room, keys);
+        assertEquals(keys.size(), baked(room, keys));
+    }
+
+    private Slot bake(Room room, BakeKey key) {
+        Job job = frame(room, List.of(key));
+        assertNotNull(job);
+        assertEquals(key, job.key());
+        return job.slot();
+    }
+
+    private int baked(Room room, List<BakeKey> keys) {
+        int baked = 0;
+        for (BakeKey key : keys) {
+            if (this.cache.slotOf(key, room, this.frame) != null) {
+                baked++;
+            }
+        }
+        return baked;
+    }
+
+    @Test
+    void atMostOneJobPerFrameOverAllRooms() {
+        this.cache.slotOf(key("plain", 0), Room.PLAIN, 1);
+        this.cache.slotOf(key("priority", 0), Room.PRIORITY, 1);
+        this.cache.slotOf(key("mixed", 0), Room.UNCOLOURED, 1);
+        this.cache.slotOf(key("set", 0), Room.WHOLE_SET, 1);
+        this.cache.slotOf(key("preview", 0), Room.PREVIEW, 1);
+
+        List<Room> order = new ArrayList<>();
+        for (long now = 1; now <= 5; now++) {
+            Job job = this.cache.nextJob(now);
+            assertNotNull(job);
+            order.add(job.room());
+            assertNull(this.cache.nextJob(now), "a second job in frame " + now);
+        }
+
+        assertEquals(
+                List.of(Room.PREVIEW, Room.WHOLE_SET, Room.UNCOLOURED, Room.PRIORITY, Room.PLAIN),
+                order);
+        assertNull(this.cache.nextJob(6), "a frame with nothing to do");
+    }
+
+    @Test
+    void aPreviewKeyGoesFirst() {
+        this.cache.slotOf(key("a", 1), Room.WHOLE_SET, 1);
+        this.cache.slotOf(key("a", 2), Room.PRIORITY, 1);
+        this.cache.slotOf(key("a", 3), Room.PREVIEW, 1);
+
+        assertEquals(key("a", 3), this.cache.nextJob(1).key());
+    }
+
+    @Test
+    void aSlotThatGotAnotherKeyNoLongerHoldsTheOldOne() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        one.slotOf(key("a", 1), Room.PLAIN, 1);
+        Slot first = one.nextJob(1).slot();
+        assertTrue(one.holds(first, key("a", 1)));
+
+        one.slotOf(key("a", 2), Room.PLAIN, 30);
+        Slot second = one.nextJob(30).slot();
+
+        assertEquals(first.index(), second.index());
+        assertTrue(second.generation() > first.generation());
+        assertFalse(one.holds(first, key("a", 1)));
+        assertFalse(one.holds(first, key("a", 2)));
+        assertFalse(one.holds(second, key("a", 1)));
+        assertTrue(one.holds(second, key("a", 2)));
+        assertFalse(one.stamp(first, key("a", 1), 31));
+        assertEquals(key("a", 2), one.keyAt(first.index()));
+        assertEquals(1, one.evictions());
+    }
+
+    @Test
+    void anAnimalThatReturnsAfterItsSlotWasReusedGetsNoSlotUntilItsKeyIsBakedAgain() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        BakeKey away = key("a", 1);
+        one.slotOf(away, Room.PLAIN, 1);
+        Slot old = one.nextJob(1).slot();
+        one.slotOf(key("a", 2), Room.PLAIN, 30);
+        one.nextJob(30);
+
+        assertFalse(one.holds(old, away));
+        assertNull(one.slotOf(away, Room.PLAIN, 60));
+        Slot again = one.nextJob(60).slot();
+
+        assertEquals(again, one.slotOf(away, Room.PLAIN, 61));
+        assertTrue(one.holds(again, away));
+        assertFalse(one.holds(old, away), "the old generation of the same slot and key");
+    }
+
+    @Test
+    void aForgottenSlotHoldsNothing() {
+        Slot forgotten = bake(Room.PLAIN, key("a", 1));
+        this.cache.forget(key("a", 1)::equals);
+        assertFalse(this.cache.holds(forgotten, key("a", 1)));
+        assertNull(this.cache.keyAt(forgotten.index()));
+
+        Slot cleared = bake(Room.PLAIN, key("a", 1));
+        assertEquals(forgotten.index(), cleared.index());
+        assertNotEquals(forgotten.generation(), cleared.generation());
+        this.cache.clear();
+        assertFalse(this.cache.holds(cleared, key("a", 1)));
+        assertNull(this.cache.slotOf(key("a", 1), Room.PLAIN, this.frame));
+    }
+
+    @Test
+    void withThirtyTwoLiveEntriesAnUncolouredSkinStillGetsItsSlot() {
+        List<BakeKey> herd = keys("herd", 33);
+        frames(33, Room.PLAIN, herd);
+        assertEquals(32, baked(Room.PLAIN, herd));
+
+        this.cache.slotOf(key("fallback", 0), Room.UNCOLOURED, this.frame + 1);
+        Job job = frame(Room.PLAIN, herd);
+
+        assertEquals(key("fallback", 0), job.key());
+        assertNotNull(this.cache.slotOf(key("fallback", 0), Room.UNCOLOURED, this.frame));
+        assertEquals(32, baked(Room.PLAIN, herd));
+    }
+
+    @Test
+    void theUncolouredRoomNeverTakesASlotOfTheOthers() {
+        List<BakeKey> gone = keys("gone", 3);
+        bakeAll(Room.PLAIN, gone);
+        bakeAll(Room.WHOLE_SET, keys("set", 2));
+        this.frame += 100;
+
+        frames(17, Room.UNCOLOURED, keys("mixed", 17));
+
+        assertEquals(16, this.cache.bakedIn(Room.UNCOLOURED));
+        assertEquals(3, baked(Room.PLAIN, gone), "skins out of view that no plain key replaced");
+        assertEquals(2, this.cache.bakedIn(Room.WHOLE_SET));
+        assertEquals(0, this.cache.evictions());
+    }
+
+    @Test
+    void aSeventeenthMixedUncolouredKeyWaitsWithOneNotice() {
+        List<BakeKey> mixed = keys("mixed", 17);
+        frames(40, Room.UNCOLOURED, mixed);
+
+        assertNull(this.cache.slotOf(mixed.get(16), Room.UNCOLOURED, this.frame));
+        assertEquals(16, baked(Room.UNCOLOURED, mixed));
+        assertEquals(List.of(Reason.UNCOLOURED_SLOTS), this.notices);
+    }
+
+    @Test
+    void withAllMixedSlotsInUseAWholeSetStillGetsItsSlot() {
+        List<BakeKey> mixed = keys("mixed", 17);
+        frames(17, Room.UNCOLOURED, mixed);
+
+        this.cache.slotOf(key("set", 0), Room.WHOLE_SET, this.frame + 1);
+        Job job = frame(Room.UNCOLOURED, mixed);
+
+        assertEquals(key("set", 0), job.key());
+        assertEquals(16, baked(Room.UNCOLOURED, mixed));
+    }
+
+    @Test
+    void sixtySixWholeSetsInViewEachGetASlot() {
+        List<BakeKey> sets = keys("set", 66);
+        bakeAll(Room.WHOLE_SET, sets);
+
+        Set<Integer> indices = new HashSet<>();
+        for (BakeKey key : sets) {
+            Slot slot = this.cache.slotOf(key, Room.WHOLE_SET, this.frame);
+            assertTrue(this.cache.holds(slot, key));
+            indices.add(slot.index());
+        }
+        assertEquals(66, indices.size());
+        assertEquals(List.of(), this.notices);
+
+        this.frame += 100;
+        Slot later = bake(Room.WHOLE_SET, key("set", 66));
+        assertTrue(indices.contains(later.index()), "a skin out of view gives its slot");
+    }
+
+    @Test
+    void aRequestSpendsNoJobBeforeTheFrameIsAsked() {
+        for (BakeKey key : keys("herd", 100)) {
+            assertNull(this.cache.slotOf(key, Room.PLAIN, 1));
+            assertNull(this.cache.slotOf(key, Room.PLAIN, 1), "a second request of one frame");
+        }
+        assertEquals(0, this.cache.bakedIn(Room.PLAIN));
+
+        assertEquals(key("herd", 0), this.cache.nextJob(1).key());
+    }
+
+    @Test
+    void aPreviewKeyAskedAfterAWorldKeyStillGetsTheJobOfTheFrame() {
+        List<BakeKey> herd = keys("herd", 40);
+        frames(3, Room.PLAIN, herd);
+
+        this.frame++;
+        herd.forEach(key -> this.cache.slotOf(key, Room.PLAIN, this.frame));
+        this.cache.slotOf(key("preview", 0), Room.PREVIEW, this.frame);
+        Job job = this.cache.nextJob(this.frame);
+
+        assertEquals(key("preview", 0), job.key());
+        assertEquals(this.cache.previewIndex(), job.slot().index());
+        assertNull(this.cache.nextJob(this.frame));
+    }
+
+    @Test
+    void thePreviewSlotIsReplacedInEachOfTwoHundredFrames() {
+        Slot before = null;
+        for (int colour = 0; colour < 200; colour++) {
+            Slot slot = bake(Room.PREVIEW, key("preview", colour));
+            assertEquals(144, slot.index());
+            assertTrue(this.cache.holds(slot, key("preview", colour)));
+            if (before != null) {
+                assertFalse(this.cache.holds(before, key("preview", colour - 1)));
+            }
+            before = slot;
+        }
+        assertEquals(1, this.cache.bakedIn(Room.PREVIEW));
+    }
+
+    @Test
+    void anOlderWaitingPreviewKeyIsDropped() {
+        this.cache.slotOf(key("preview", 1), Room.PREVIEW, 1);
+        this.cache.slotOf(key("preview", 2), Room.PREVIEW, 1);
+
+        assertEquals(key("preview", 2), this.cache.nextJob(1).key());
+        assertNull(this.cache.nextJob(2));
+
+        this.cache.slotOf(key("preview", 3), Room.PREVIEW, 3);
+        assertNotNull(this.cache.slotOf(key("preview", 2), Room.PREVIEW, 3));
+        assertNull(this.cache.nextJob(3), "the newest preview has its skin already");
+    }
+
+    @Test
+    void anEntryDrawnInTheLastTwentyFramesIsNeverEvicted() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        one.slotOf(key("a", 1), Room.PLAIN, 1);
+        Slot slot = one.nextJob(1).slot();
+        assertTrue(one.stamp(slot, key("a", 1), 100));
+
+        for (long now = 101; now < 120; now++) {
+            one.slotOf(key("a", 2), Room.PLAIN, now);
+            assertNull(one.nextJob(now), "frame " + now);
+        }
+        one.slotOf(key("a", 2), Room.PLAIN, 120);
+        assertEquals(key("a", 2), one.nextJob(120).key());
+    }
+
+    @Test
+    void theEntryOutOfViewLongestGoesFirst() {
+        List<BakeKey> gone = keys("gone", 32);
+        bakeAll(Room.PLAIN, gone);
+        this.frame += 5;
+        this.cache.slotOf(gone.get(0), Room.PLAIN, this.frame);
+        this.frame += 25;
+
+        bake(Room.PLAIN, key("new", 0));
+
+        assertEquals(1, this.cache.evictions());
+        assertNotNull(this.cache.slotOf(gone.get(0), Room.PLAIN, this.frame));
+    }
+
+    @Test
+    void aPriorityKeyBakesFirst() {
+        this.cache.slotOf(key("plain", 0), Room.PLAIN, 1);
+        this.cache.slotOf(key("plain", 1), Room.PLAIN, 1);
+        this.cache.slotOf(key("edited", 0), Room.PRIORITY, 1);
+
+        assertEquals(key("edited", 0), this.cache.nextJob(1).key());
+
+        this.cache.slotOf(key("plain", 1), Room.PRIORITY, 2);
+        assertEquals(key("plain", 1), this.cache.nextJob(2).key(), "plain, then also edited");
+    }
+
+    @Test
+    void onePriorityKeyMoreThanTheCacheSizeGrowsTheCache() {
+        List<BakeKey> edited = keys("edited", 33);
+        bakeAll(Room.PRIORITY, edited);
+
+        assertEquals(33, this.cache.bakedIn(Room.PRIORITY));
+        assertEquals(0, this.cache.evictions());
+        assertEquals(List.of(), this.notices);
+    }
+
+    @Test
+    void aPriorityKeyTakesAPlainSkinOutOfViewBeforeTheCacheGrows() {
+        bakeAll(Room.PLAIN, keys("gone", 32));
+        this.frame += 100;
+
+        bakeAll(Room.PRIORITY, keys("edited", 5));
+
+        assertEquals(32, this.cache.bakedIn(Room.PRIORITY));
+        assertEquals(5, this.cache.evictions());
+    }
+
+    @Test
+    void aPlainSkinOutOfViewGoesBeforeAnOlderPrioritySkin() {
+        List<BakeKey> edited = keys("edited", 10);
+        bakeAll(Room.PRIORITY, edited);
+        bakeAll(Room.PLAIN, keys("gone", 22));
+        this.frame += 100;
+
+        bake(Room.PLAIN, key("new", 0));
+        bake(Room.PRIORITY, key("new", 1));
+
+        assertEquals(2, this.cache.evictions());
+        assertEquals(10, baked(Room.PRIORITY, edited));
+    }
+
+    @Test
+    void atTheCeilingOneNoticeAndTheKeyWaits() {
+        List<BakeKey> edited = keys("edited", 140);
+        frames(200, Room.PRIORITY, edited);
+
+        assertEquals(128, baked(Room.PRIORITY, edited));
+        assertNull(this.cache.slotOf(edited.get(139), Room.PRIORITY, this.frame));
+        assertEquals(List.of(Reason.BAKE_CEILING), this.notices);
+
+        this.frame += 100;
+        bake(Room.PRIORITY, key("later", 0));
+        assertEquals(128, this.cache.bakedIn(Room.PRIORITY));
+    }
+
+    @Test
+    void aPriorityEntryInUseIsNeverEvictedForAPlainKey() {
+        List<BakeKey> edited = keys("edited", 100);
+        bakeAll(Room.PRIORITY, edited);
+        List<BakeKey> walkIns = keys("plain", 50);
+
+        for (int i = 0; i < 100; i++) {
+            walkIns.forEach(key -> this.cache.slotOf(key, Room.PLAIN, this.frame + 1));
+            assertNull(frame(Room.PRIORITY, edited));
+        }
+
+        assertEquals(100, baked(Room.PRIORITY, edited));
+        assertEquals(0, this.cache.evictions());
+    }
+
+    @Test
+    void afterAGrownHerdLeftTogetherPlainKeysHoldOnlyTheCacheSize() {
+        bakeAll(Room.PRIORITY, keys("edited", 128));
+        this.frame += 100;
+        List<BakeKey> herd = keys("plain", 100);
+
+        frames(150, Room.PLAIN, herd);
+
+        assertEquals(32, this.cache.bakedIn(Room.PLAIN));
+        assertEquals(32, baked(Room.PLAIN, herd));
+        assertNewEditedAnimalsEachGetTheirSkin(herd);
+    }
+
+    @Test
+    void whileAGrownHerdLeavesOneByOnePlainKeysHoldOnlyTheCacheSize() {
+        List<BakeKey> edited = keys("edited", 128);
+        bakeAll(Room.PRIORITY, edited);
+        List<BakeKey> herd = keys("plain", 100);
+
+        for (int left = 1; left <= 128; left++) {
+            herd.forEach(key -> this.cache.slotOf(key, Room.PLAIN, this.frame + 1));
+            List<BakeKey> inView = edited.subList(left, 128);
+            frame(Room.PRIORITY, inView);
+            assertEquals(inView.size(), baked(Room.PRIORITY, inView));
+            // A plain skin only comes while the skins in view leave it a place in the size.
+            int plain = this.cache.bakedIn(Room.PLAIN) > 32 ? 0 : 32;
+            assertTrue(baked(Room.PLAIN, herd) <= plain, left + " animals have left");
+        }
+        frames(150, Room.PLAIN, herd);
+
+        assertEquals(32, this.cache.bakedIn(Room.PLAIN));
+        assertEquals(32, baked(Room.PLAIN, herd));
+        assertNewEditedAnimalsEachGetTheirSkin(herd);
+    }
+
+    private void assertNewEditedAnimalsEachGetTheirSkin(List<BakeKey> herd) {
+        List<BakeKey> edited = keys("new", 40);
+        for (int i = 0; i < 40; i++) {
+            herd.forEach(key -> this.cache.slotOf(key, Room.PLAIN, this.frame + 1));
+            frame(Room.PRIORITY, edited);
+        }
+        assertEquals(40, baked(Room.PRIORITY, edited));
+        assertEquals(32, baked(Room.PLAIN, herd));
+        assertEquals(List.of(), this.notices);
+    }
+
+    @Test
+    void aPlainKeyThatMustWaitEvictsNothing() {
+        List<BakeKey> edited = keys("edited", 50);
+        bakeAll(Room.PRIORITY, edited);
+        List<BakeKey> inView = edited.subList(0, 32);
+        frames(30, Room.PRIORITY, inView);
+
+        this.cache.slotOf(key("plain", 0), Room.PLAIN, this.frame + 1);
+        assertNull(frame(Room.PRIORITY, inView));
+        assertEquals(50, this.cache.bakedIn(Room.PRIORITY));
+
+        this.frame += 19;
+        frames(1, Room.PRIORITY, inView.subList(0, 31));
+        this.cache.slotOf(key("plain", 0), Room.PLAIN, this.frame + 1);
+        assertNotNull(frame(Room.PRIORITY, inView.subList(0, 31)));
+        assertEquals(32, this.cache.bakedIn(Room.PRIORITY));
+        assertEquals(31, baked(Room.PRIORITY, inView.subList(0, 31)));
+    }
+
+    @Test
+    void aQueuedKeyNotAskedForInTwentyFramesLeaves() {
+        this.cache.slotOf(key("a", 1), Room.PLAIN, 1);
+        this.cache.slotOf(key("a", 2), Room.PLAIN, 2);
+
+        assertEquals(key("a", 2), this.cache.nextJob(21).key());
+        assertNull(this.cache.nextJob(22));
+    }
+
+    @Test
+    void oneHundredPlainKeysStayAtTheCacheSize() {
+        List<BakeKey> herd = keys("herd", 100);
+        frames(300, Room.PLAIN, herd);
+
+        assertEquals(32, this.cache.bakedIn(Room.PLAIN));
+        assertEquals(32, baked(Room.PLAIN, herd));
+        assertEquals(0, this.cache.evictions(), "no skin in view gives way");
+        assertEquals(List.of(), this.notices);
+    }
+
+    @Test
+    void forgetDropsOnlyTheKeysOfOneSpecies() {
+        Identifier changed = key("changed", 0).model();
+        Slot gone = bake(Room.PLAIN, key("changed", 0));
+        Slot goneSet = bake(Room.WHOLE_SET, key("changed", 1));
+        Slot kept = bake(Room.PLAIN, key("other", 0));
+        this.cache.slotOf(key("changed", 2), Room.PLAIN, this.frame);
+        this.cache.slotOf(key("other", 2), Room.PLAIN, this.frame);
+
+        this.cache.forget(key -> key.model().equals(changed));
+
+        assertFalse(this.cache.holds(gone, key("changed", 0)));
+        assertFalse(this.cache.holds(goneSet, key("changed", 1)));
+        assertTrue(this.cache.holds(kept, key("other", 0)));
+        this.frame++;
+        assertEquals(key("other", 2), this.cache.nextJob(this.frame).key());
+        this.frame++;
+        assertNull(this.cache.nextJob(this.frame));
+    }
+}
