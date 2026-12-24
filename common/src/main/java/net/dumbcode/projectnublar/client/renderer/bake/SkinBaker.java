@@ -93,8 +93,9 @@ public final class SkinBaker {
      *
      * <p>In the room PREVIEW a changed skin is ready in the same frame, because it is the job of
      * that frame. A look that is laid on another thread is the exception: until it is ready, the
-     * answer is the last skin of this animal, and null when there is none. While a colour is
-     * dragged, that is each look that was finished on the way, one after the other.
+     * answer is the last skin of this animal, and null when there is none or when that is a
+     * stand-in: the stand-in of another look must not stay in view. While a colour is dragged, that
+     * is each look that was finished on the way, one after the other.
      *
      * <p>It never touches {@link DrawnSkin#waitsFor}: only the caller knows whether the key is the
      * animal's own look or a stand-in.
@@ -129,9 +130,10 @@ public final class SkinBaker {
             return null;
         }
         this.previewed = state;
-        return BakeCache.isSlow(key)
-                ? skinBefore(state, key.model())
-                : this.slots.name(this.cache.previewIndex());
+        if (!BakeCache.isSlow(key)) {
+            return this.slots.name(this.cache.previewIndex());
+        }
+        return state.isStandIn() ? null : skinBefore(state, key.model());
     }
 
     /**
@@ -198,6 +200,7 @@ public final class SkinBaker {
         this.bakesMade++;
         if (job.room() == BakeCache.Room.PREVIEW && preview != null) {
             preview.draws(key, job.slot(), FrameCount.now());
+            preview.drawsStandIn(false);
         }
     }
 

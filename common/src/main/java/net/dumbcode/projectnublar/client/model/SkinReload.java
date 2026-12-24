@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.model;
 
+import com.geckolib.cache.GeckoLibResources;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerSources;
@@ -34,9 +36,12 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li>The resource packs load (at the start, with F3 + T, or with another pack): every layer file
- *       is read again and every finished skin goes.
+ *       and every pigment table is read again, and every finished skin and glow mask goes.
  *   <li>The server sends the species (at a join, or after {@code /reload}): only the species whose
- *       look changed lose their finished skins, and only files that are not here yet are read.
+ *       look changed lose their finished skins and their glow masks, and only files that are not
+ *       here yet are read.
+ *   <li>GeckoLib loads its models, before or after this listener: the skins and the masks that were
+ *       made on the old models go.
  * </ul>
  *
  * <p>The files are read off the render thread. Until those of a species are there, its animals draw
@@ -67,6 +72,15 @@ public final class SkinReload implements PreparableReloadListener {
      */
     private @Nullable CompletableFuture<LayerSources.Decoded> reading;
 
+    /** The species whose glow masks go as soon as their new files are read. */
+    private final Set<Identifier> outdatedMasks = new HashSet<>();
+
+    /** The models that the skins and the masks are made on; null before the first frame. */
+    private @Nullable Object models;
+
+    /** Whether the check of the layer files waits for its turn ({@link LayerAudit}). */
+    private boolean isAuditDue;
+
     private Object loads = new Object();
 
     /**
@@ -92,6 +106,18 @@ public final class SkinReload implements PreparableReloadListener {
 
         /** Returns the layer files of the resource packs that are loaded now. */
         LayerFiles files();
+
+        /** Returns the models that GeckoLib loaded: another object after each load. */
+        Object models();
+
+        /** Forgets the glow masks of one species. */
+        void forgetMasks(Identifier species);
+
+        /** Forgets the glow masks of every species. */
+        void forgetAllMasks();
+
+        /** Checks the layer files of the species on their models ({@link LayerAudit#logIfOn}). */
+        void audit(Collection<SpeciesProjection> species, LayerSources layers);
 
         /** Runs a task on the render thread, at once or after the tasks that wait there. */
         void onRenderThread(Runnable task);
@@ -151,8 +177,9 @@ public final class SkinReload implements PreparableReloadListener {
         this.game.onRenderThread(this.baker::clear);
     }
 
-    /** Does the work of {@link #beforeFrame}: one comparison in most frames. */
+    /** Does the work of {@link #beforeFrame}: a few comparisons in most frames. */
     void startFrame() {
+        followModels();
         Map<EntityType<?>, SpeciesProjection> now = this.game.species();
         if (now != this.seen) {
             follow(now);
@@ -161,7 +188,35 @@ public final class SkinReload implements PreparableReloadListener {
             this.baker.sources().add(this.reading.join());
             this.reading = null;
             this.loads = new Object();
+            forgetOutdatedMasks();
         }
+        if (this.isAuditDue && this.reading == null && !this.seen.isEmpty()) {
+            this.isAuditDue = false;
+            this.game.audit(this.seen.values(), this.baker.sources());
+        }
+    }
+
+    /**
+     * Drops what was made on models that GeckoLib replaced. No loader tells whether its reload
+     * comes before this one, and a frame can lie between the two.
+     */
+    private void followModels() {
+        Object now = this.game.models();
+        if (now == this.models) {
+            return;
+        }
+        if (this.models != null) {
+            this.game.forgetAllMasks();
+            this.baker.clear();
+            this.loads = new Object();
+            this.isAuditDue = true;
+        }
+        this.models = now;
+    }
+
+    private void forgetOutdatedMasks() {
+        this.outdatedMasks.forEach(this.game::forgetMasks);
+        this.outdatedMasks.clear();
     }
 
     /** Brings the files, the skins and the layers in line with a new species snapshot. */
@@ -195,6 +250,11 @@ public final class SkinReload implements PreparableReloadListener {
         this.reading =
                 sources.hasAll(skins) ? null : sources.decodeMissing(skins, files, this.background);
         this.loads = new Object();
+        // A mask that is made before the files are there would stay as it is.
+        this.outdatedMasks.addAll(changed);
+        if (this.reading == null) {
+            forgetOutdatedMasks();
+        }
     }
 
     /** Whether the skin sets and the palettes of a species are those that its files are for. */
@@ -231,6 +291,8 @@ public final class SkinReload implements PreparableReloadListener {
         SkinFiles.install(Map.of());
         this.baker.clear();
         this.baker.sources().clear();
+        this.outdatedMasks.clear();
+        this.game.forgetAllMasks();
         this.loads = new Object();
     }
 
@@ -244,11 +306,17 @@ public final class SkinReload implements PreparableReloadListener {
         this.reading = null;
         RenderNotices.clear();
         Map<EntityType<?>, SpeciesProjection> species = this.game.species();
-        LayerFiles files = this.game.filesOf(currentReload.resourceManager());
+        ResourceManager packs = currentReload.resourceManager();
+        LayerFiles files = this.game.filesOf(packs);
+        CompletableFuture<Map<Identifier, PigmentTable>> tables =
+                CompletableFuture.supplyAsync(() -> PigmentTables.read(packs), taskExecutor);
         return CompletableFuture.supplyAsync(() -> checkAll(species, files), taskExecutor)
                 .thenCompose(checked ->
                         LayerSources.decode(skinsOf(checked.values()), files, taskExecutor)
-                                .thenApply(layers -> new Loaded(species, checked, layers)))
+                                .thenCombine(
+                                        tables,
+                                        (layers, read) ->
+                                                new Loaded(species, checked, layers, read)))
                 .thenCompose(preparationBarrier::wait)
                 .thenAcceptAsync(this::install, reloadExecutor);
     }
@@ -269,8 +337,12 @@ public final class SkinReload implements PreparableReloadListener {
         this.seen = loaded.species();
         this.reading = null;
         SkinFiles.install(loaded.files());
+        PigmentTables.install(loaded.tables());
         this.baker.clear();
         this.baker.sources().replace(loaded.layers());
+        this.outdatedMasks.clear();
+        this.game.forgetAllMasks();
+        this.isAuditDue = true;
         this.loads = new Object();
     }
 
@@ -280,11 +352,13 @@ public final class SkinReload implements PreparableReloadListener {
      * @param species the species snapshot that the files are for
      * @param files the checked files
      * @param layers their layers
+     * @param tables the pigment tables of the packs
      */
     private record Loaded(
             Map<EntityType<?>, SpeciesProjection> species,
             Map<Identifier, SkinFiles.OfSpecies> files,
-            LayerSources.Decoded layers) {}
+            LayerSources.Decoded layers,
+            Map<Identifier, PigmentTable> tables) {}
 
     /** The running client. */
     private static final class RunningGame implements Game {
@@ -301,6 +375,26 @@ public final class SkinReload implements PreparableReloadListener {
         @Override
         public LayerFiles files() {
             return new PackFiles(Minecraft.getInstance().getResourceManager());
+        }
+
+        @Override
+        public Object models() {
+            return GeckoLibResources.getBakedModels();
+        }
+
+        @Override
+        public void forgetMasks(Identifier species) {
+            GlowMasks.forget(species);
+        }
+
+        @Override
+        public void forgetAllMasks() {
+            GlowMasks.reload();
+        }
+
+        @Override
+        public void audit(Collection<SpeciesProjection> species, LayerSources layers) {
+            LayerAudit.logIfOn(species, layers, files(), ModelSurfaces::of);
         }
 
         @Override

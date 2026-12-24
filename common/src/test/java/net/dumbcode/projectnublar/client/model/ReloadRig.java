@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.model;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.renderer.bake.HandExecutor;
+import net.dumbcode.projectnublar.client.renderer.bake.LayerSources;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
@@ -31,6 +33,18 @@ public final class ReloadRig implements SkinReload.Game {
 
     /** The thread that reads the files after a snapshot. */
     public final HandExecutor background = new HandExecutor();
+
+    /** The species whose glow masks were forgotten, in order; {@link #ALL_MASKS} for every one. */
+    public final List<String> forgottenMasks = new ArrayList<>();
+
+    /** What {@link #forgottenMasks} holds when the masks of every species were forgotten. */
+    public static final String ALL_MASKS = "all";
+
+    /** The species of each check of the layer files, in order. */
+    public final List<List<String>> audits = new ArrayList<>();
+
+    /** The models that GeckoLib loaded; the test puts another object here for a reload. */
+    public Object loadedModels = new Object();
 
     /** What waits for the render thread. */
     public final HandExecutor renderThread = new HandExecutor();
@@ -148,6 +162,26 @@ public final class ReloadRig implements SkinReload.Game {
                 return BakerRig.painted(ReloadRig.this.packColour, BakerRig.SIDE);
             }
         };
+    }
+
+    @Override
+    public Object models() {
+        return this.loadedModels;
+    }
+
+    @Override
+    public void forgetMasks(Identifier species) {
+        this.forgottenMasks.add(species.getPath());
+    }
+
+    @Override
+    public void forgetAllMasks() {
+        this.forgottenMasks.add(ALL_MASKS);
+    }
+
+    @Override
+    public void audit(Collection<SpeciesProjection> species, LayerSources layers) {
+        this.audits.add(species.stream().map(one -> one.entityType().getPath()).toList());
     }
 
     @Override

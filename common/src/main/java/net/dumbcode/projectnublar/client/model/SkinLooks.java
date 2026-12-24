@@ -16,23 +16,27 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
-import net.dumbcode.projectnublar.api.dinosaur.PigmentTint;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.model.LookSources.Row;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
-import net.dumbcode.projectnublar.client.renderer.bake.LayerCompositor;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerSources;
 import net.dumbcode.projectnublar.client.renderer.bake.LookPart;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
+import net.dumbcode.projectnublar.client.renderer.mask.PatchKind;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
@@ -43,6 +47,10 @@ import org.jetbrains.annotations.Nullable;
  * whole skin set wears the layers of that set in the order of the artist. An animal with layer
  * picks wears exactly the layers that the player or its parents gave it, in the saved order, each
  * from its own set.
+ *
+ * <p>An animal that shows a pigment condition, such as an albino, wears the same layers in the
+ * colours of that look, with its own white patches when it is piebald ({@link LookSources}). It
+ * always gets a skin of its own, also in a crowd. While it rests, its closed eyes are in its skin.
  *
  * <p>While its skin is not ready, an animal wears the skin that it had before; else its look with
  * no colours; else the whole skin set of its body with no colours; and only before the first of
@@ -57,7 +65,9 @@ public final class SkinLooks {
                     SpeciesLayers.OfSpecies::new,
                     SkinFiles::of,
                     SkinBaker.get().sources(),
-                    SkinReload::loads);
+                    SkinReload::loads,
+                    PigmentTables::of,
+                    ModelSurfaces::of);
 
     /** The animal that asks now. An object for each animal in each frame would be garbage. */
     private static final Animal ASKING = new Animal();
@@ -97,13 +107,14 @@ public final class SkinLooks {
 
     private static DrawnSkin.Look lookOf(Dinosaur animal) {
         ASKING.set(
-                EntityType.getKey(animal.getType()),
-                animal.getDinoData(),
-                animal.getUUID(),
-                animal.skinSet(),
-                animal.modelOfSpecies(),
-                Dinosaur.speciesProjection(animal.getType()),
-                animal.displayTintStep());
+                        EntityType.getKey(animal.getType()),
+                        animal.getDinoData(),
+                        animal.getUUID(),
+                        animal.skinSet(),
+                        animal.modelOfSpecies(),
+                        Dinosaur.speciesProjection(animal.getType()),
+                        animal.displayTintStep())
+                .rests(animal.isResting());
         return lookOf(animal.drawnSkin(), ASKING, GAME);
     }
 
@@ -212,38 +223,24 @@ public final class SkinLooks {
         return null;
     }
 
-    /** Returns the same layers with no colour. The first one, the base, is laid once. */
-    private static List<BakeLayer> withNoColours(List<BakeLayer> layers) {
-        List<BakeLayer> bare = new ArrayList<>(layers.size());
-        for (BakeLayer layer : layers) {
+    /**
+     * Returns the same layers with no colour. The first one, the base, is laid once. A detail keeps
+     * the colour that it takes from another skin set.
+     */
+    private static List<Row> withNoColours(List<Row> rows) {
+        List<Row> bare = new ArrayList<>(rows.size());
+        for (Row row : rows) {
             // A layer that has a colour is no detail layer.
+            BakeLayer layer = row.layer();
             boolean isBare = layer.packedColour() == LayerTint.NONE;
             int passes = bare.isEmpty() ? 1 : passes(false, LayerTint.NONE);
-            bare.add(isBare ? layer : painted(layer.texture(), passes));
+            bare.add(isBare ? row : row.with(painted(layer.texture(), passes)));
         }
         return bare;
     }
 
     private static BakeLayer painted(Identifier texture, int passes) {
         return new BakeLayer(texture, LayerTint.NONE, passes, BakeLayer.NO_MOVE);
-    }
-
-    /** The texels of each layer of a key, with its recolour. A layer that cannot be read is out. */
-    private static List<LayerCompositor.Source> sourcesOf(BakeKey key, LayerSources texels) {
-        List<LayerCompositor.Source> sources = new ArrayList<>(key.layers().size());
-        for (BakeLayer layer : key.layers()) {
-            SparseLayer painted = texels.get(layer.texture());
-            if (painted != null) {
-                LayerCompositor.Half whole =
-                        new LayerCompositor.Half(
-                                painted,
-                                PigmentTint.plain(layer.packedColour()),
-                                layer.passes(),
-                                null);
-                sources.add(new LayerCompositor.Source(whole, null, null));
-            }
-        }
-        return sources;
     }
 
     /** Finds the checked files of a skin set. */
@@ -259,17 +256,30 @@ public final class SkinLooks {
      * @param rows the layers that each skin set of a species has for a model
      * @param files the checked files
      * @param texels the painted texels of the files
-     * @param loads gives another object after each change of the files or the texels
+     * @param loads gives another object after each change of the files, the texels or the tables
+     * @param tables the pigment table of each species, or null for a species with none
+     * @param surfaces the cube faces of the models
      */
     record Source(
             Function<Identifier, LookRows.Fitted> rows,
             Files files,
             LayerSources texels,
-            Supplier<Object> loads) {}
+            Supplier<Object> loads,
+            Function<Identifier, @Nullable PigmentTable> tables,
+            LookSources.Surfaces surfaces) {
+        /** Creates a source in which no species has a pigment table. */
+        Source(
+                Function<Identifier, LookRows.Fitted> rows,
+                Files files,
+                LayerSources texels,
+                Supplier<Object> loads) {
+            this(rows, files, texels, loads, _ -> null, ModelSurfaces::of);
+        }
+    }
 
     /** The values of one animal that its look is made from. The renderer fills one object again. */
     static final class Animal {
-        private static final int STAMPS = 9;
+        private static final int STAMPS = 11;
 
         private final @Nullable Object[] stamps = new Object[STAMPS];
         private Identifier species;
@@ -279,9 +289,10 @@ public final class SkinLooks {
         private Identifier speciesModel;
         private @Nullable SpeciesProjection projection;
         private int carcassStep;
+        private boolean rests;
 
         /**
-         * Takes the values of an animal.
+         * Takes the values of an animal that is awake.
          *
          * @param species the species' entity type id
          * @param genome its genome
@@ -307,7 +318,28 @@ public final class SkinLooks {
             this.speciesModel = speciesModel;
             this.projection = projection;
             this.carcassStep = carcassStep;
+            this.rests = false;
             return this;
+        }
+
+        /**
+         * Takes whether the animal rests: its eyes are closed then. Call it after {@link #set}.
+         *
+         * @return this object
+         */
+        Animal rests(boolean rests) {
+            this.rests = rests;
+            return this;
+        }
+
+        /** Whether the animal shows a pigment condition, such as albino. A carrier does not. */
+        private boolean showsCondition() {
+            return !this.genome.pigment().shown().isEmpty();
+        }
+
+        /** Whether the skin has closed eyes. Those of a normal animal are a pass of their own. */
+        private boolean hasClosedEyes() {
+            return this.rests && showsCondition();
         }
 
         /** The values that change the look. The species and its model for a sex never change. */
@@ -323,6 +355,8 @@ public final class SkinLooks {
             // Java keeps one object for each small number.
             this.stamps[7] = this.carcassStep;
             this.stamps[8] = loads;
+            this.stamps[9] = this.genome.pigment();
+            this.stamps[10] = hasClosedEyes();
             return this.stamps;
         }
     }
@@ -351,6 +385,9 @@ public final class SkinLooks {
         /** The model of that set; null for the model of the species. */
         private final @Nullable Identifier model;
 
+        /** The pigment looks of the species, or null when it has none. */
+        private final @Nullable PigmentTable table;
+
         private Body(Animal animal, Source source) {
             this.animal = animal;
             this.source = source;
@@ -362,6 +399,7 @@ public final class SkinLooks {
                             : SkinSets.of(animal.projection.skins());
             this.set = wornFor(animal.set);
             this.model = modelOf(this.set);
+            this.table = source.tables().apply(animal.species);
         }
 
         private static @Nullable Identifier modelOf(SkinSet set) {
@@ -390,13 +428,13 @@ public final class SkinLooks {
             DinoData genome = this.animal.genome;
             LayerPicks picks = genome.lookChoices().phenotype().layers().orElse(null);
             boolean hasYellowTips = HornLook.yellowTips(genome);
-            List<BakeLayer> layers =
+            List<Row> layers =
                     picks == null ? wholeSet(hasYellowTips) : picked(picks, hasYellowTips);
 
-            BakeKey own = keyOf(layers);
-            BakeKey bare = keyOf(withNoColours(layers));
-            BakeKey bareSet = keyOf(withNoColours(wholeSet(false)));
-            boolean isWholeSet = bare.equals(bareSet);
+            LookSources own = ownSkin(layers, picks);
+            LookSources bare = bareSkin(layers);
+            LookSources bareSet = bareSkin(wholeSet(false));
+            boolean isWholeSet = bare.key().equals(bareSet.key());
             DrawnSkin.Request bareRequest =
                     request(
                             bare,
@@ -404,65 +442,204 @@ public final class SkinLooks {
 
             List<DrawnSkin.Request> standIns = new ArrayList<>(2);
             DrawnSkin.Request ownRequest = bareRequest;
-            if (!own.equals(bare)) {
+            if (!own.key().equals(bare.key())) {
+                boolean goesFirst = genome.coloursEdited() || CarcassEntity.darkensInSkin(genome);
                 ownRequest =
-                        request(
-                                own,
-                                genome.coloursEdited()
-                                        ? BakeCache.Room.PRIORITY
-                                        : BakeCache.Room.PLAIN);
+                        request(own, goesFirst ? BakeCache.Room.PRIORITY : BakeCache.Room.PLAIN);
                 standIns.add(bareRequest);
             }
             if (!isWholeSet) {
                 standIns.add(request(bareSet, BakeCache.Room.WHOLE_SET));
             }
-            return new DrawnSkin.Look(ownRequest, standIns, layers.getFirst().texture());
+            return new DrawnSkin.Look(ownRequest, standIns, layers.getFirst().layer().texture());
+        }
+
+        private static DrawnSkin.Request request(LookSources skin, BakeCache.Room room) {
+            return new DrawnSkin.Request(skin.key(), room, skin);
+        }
+
+        private LookSources skin(List<Row> layers, LookPart look) {
+            List<BakeLayer> parts = layers.stream().map(Row::layer).toList();
+            BakeKey key = BakeKey.of(drawnModel(), parts, look, this.animal.carcassStep);
+            return new LookSources(key, layers, this.source.texels(), this.source.surfaces());
         }
 
         private Identifier drawnModel() {
             return this.model == null ? this.animal.speciesModel : this.model;
         }
 
-        private BakeKey keyOf(List<BakeLayer> layers) {
-            return BakeKey.of(drawnModel(), layers, LookPart.PLAIN, this.animal.carcassStep);
+        /** The skin of a look with no colours and no pigment look. */
+        private LookSources bareSkin(List<Row> layers) {
+            return skin(
+                    withNoColours(layers),
+                    new LookPart(
+                            chromaFactor(),
+                            tableEntry(layers),
+                            false,
+                            LookPart.HalfPart.NONE,
+                            null));
         }
 
-        private DrawnSkin.Request request(BakeKey key, BakeCache.Room room) {
-            LayerSources texels = this.source.texels();
-            return new DrawnSkin.Request(key, room, () -> sourcesOf(key, texels));
+        /** The skin of the animal itself, with its colours and its pigment look. */
+        private LookSources ownSkin(List<Row> layers, @Nullable LayerPicks picks) {
+            List<Row> own = new ArrayList<>(layers);
+            boolean hasClosedEyes =
+                    this.animal.hasClosedEyes() && addPainted(own, EYELIDS, detailSetsOf(picks));
+            if (this.animal.showsCondition()) {
+                own.replaceAll(Body::inColoursOfItsEntry);
+            }
+            return skin(
+                    own,
+                    new LookPart(
+                            chromaFactor(),
+                            tableEntry(own),
+                            hasClosedEyes,
+                            pigmentLook(own),
+                            null,
+                            CarcassEntity.darkensInSkin(this.animal.genome)));
+        }
+
+        /** The same row with the table entry of its colours in the key, if it has one. */
+        private static Row inColoursOfItsEntry(Row row) {
+            BakeLayer layer = row.layer();
+            if (row.skin() == null || row.isMoved()) {
+                return row;
+            }
+            return row.with(
+                    new BakeLayer(
+                            layer.texture(),
+                            layer.packedColour(),
+                            layer.passes(),
+                            layer.movesTo(),
+                            row.skin().set()));
+        }
+
+        /** How strong the colours of the animal are: a male can be paler than a female. */
+        private double chromaFactor() {
+            return this.sex == Gender.MALE
+                    ? this.set.maleColourStrength()
+                    : SkinSet.FULL_COLOUR_STRENGTH;
+        }
+
+        /** The entry of the skin that the animal wears, when a recolour of a row reads it. */
+        private LookPart.@Nullable TableEntry tableEntry(List<Row> layers) {
+            PigmentTable.Skin worn = skinOf(this.set);
+            boolean isRead =
+                    layers.stream()
+                            .anyMatch(row -> row.isMoved() || row.layer().coloursOf() != null);
+            return worn == null || !isRead
+                    ? null
+                    : new LookPart.TableEntry(
+                            this.animal.species, worn.set(), this.sex == Gender.MALE);
+        }
+
+        /**
+         * The pigment look as the key has it. The conditions are always in it. A value that changes
+         * no texel is left out, so two albinos of one strength share a skin.
+         */
+        private LookPart.HalfPart pigmentLook(List<Row> layers) {
+            List<PigmentCondition> shown = this.animal.genome.pigment().shown();
+            if (shown.isEmpty()) {
+                return LookPart.HalfPart.NONE;
+            }
+            PigmentLook.HalfLook rolled = this.animal.genome.variation().pigmentLook().main();
+            boolean hasEntry = layers.stream().anyMatch(row -> row.skin() != null);
+            LookPart.Growth growth = null;
+            if (shown.contains(PigmentCondition.ABUNDANT)
+                    && rolled.abundantGrowth() > 0
+                    && layers.stream().anyMatch(Row::isAbundant)) {
+                growth = new LookPart.Growth(rolled.abundantGrowth(), rolled.patchSeed());
+            }
+            LookPart.Patch patch = null;
+            if (shown.contains(PigmentCondition.PIEBALD)
+                    && layers.stream().anyMatch(Row::takesPatches)) {
+                patch = rolled.piebald().map(of -> patchOf(of, rolled.patchSeed())).orElse(null);
+            }
+            return new LookPart.HalfPart(
+                    shown.stream().map(PigmentCondition::getSerializedName).toList(),
+                    hasEntry ? LookPart.strengthStep(rolled.strength()) : 0,
+                    patch,
+                    growth);
+        }
+
+        /** The white patches of a piebald animal, or null for a saved look that draws none. */
+        private static LookPart.@Nullable Patch patchOf(PigmentLook.Piebald piebald, long seed) {
+            if (piebald.seeds() == 0 || piebald.coverage() == 0) {
+                return null;
+            }
+            PatchKind kind =
+                    switch (piebald.pattern()) {
+                        case EXTREMITIES -> PatchKind.EXTREMITIES;
+                        case SPLASHES -> PatchKind.SPLASHES;
+                        case ROUNDED_SPOTS -> PatchKind.ROUNDED_SPOTS;
+                        case MOTTLED -> PatchKind.MOTTLED;
+                    };
+            return new LookPart.Patch(
+                    kind, seed, piebald.seeds(), piebald.coverage(), LookPart.Patch.FULL);
+        }
+
+        /**
+         * The pigment table entry of a skin set for the sex of the animal, or null for none. With
+         * none a rare animal draws as a normal one, so the log gets a line.
+         */
+        private PigmentTable.@Nullable Skin skinOf(SkinSet of) {
+            PigmentTable.Skin skin =
+                    this.table == null ? null : this.table.skin(of.id(), this.sex).orElse(null);
+            if (skin == null && this.animal.showsCondition()) {
+                Identifier species = this.animal.species;
+                RenderNotices.once(
+                        RenderNotices.Reason.MISSING_PIGMENT_TABLE,
+                        this.table == null
+                                ? species.toString()
+                                : "%s, %s set, %s"
+                                        .formatted(
+                                                species, nameOf(of), this.sex.getSerializedName()));
+            }
+            return skin;
+        }
+
+        private static String nameOf(SkinSet set) {
+            return set.id().isEmpty() ? "base" : set.id();
         }
 
         /** The layers of the whole skin set, from the bottom to the top. */
-        private List<BakeLayer> wholeSet(boolean hasYellowTips) {
-            List<BakeLayer> layers = new ArrayList<>();
+        private List<Row> wholeSet(boolean hasYellowTips) {
+            List<Row> layers = new ArrayList<>();
             layers.add(base(this.set));
             for (SpeciesLayers.Layer row : inDrawingOrder(ownRows(this.set))) {
                 if (row.kind() == SpeciesLayers.Kind.DETAIL) {
-                    addDetail(layers, row, hasYellowTips);
+                    addDetail(layers, row, Map.of(), hasYellowTips);
                 } else if (row.kind() != SpeciesLayers.Kind.BASE) {
                     // A base row lies on the base with the same colour, so it changes no texel.
-                    addColourLayer(layers, new VariantLayer(this.set.id(), row.name()), this.set);
+                    VariantLayer saved = new VariantLayer(this.set.id(), row.name());
+                    layers.add(colourLayer(saved, this.set, row));
                 }
             }
             return layers;
         }
 
         /** The layers of a look with layer picks: exactly these, in the saved order. */
-        private List<BakeLayer> picked(LayerPicks picks, boolean hasYellowTips) {
-            List<BakeLayer> layers = new ArrayList<>();
+        private List<Row> picked(LayerPicks picks, boolean hasYellowTips) {
+            List<Row> layers = new ArrayList<>();
             layers.add(base(baseSetOf(picks)));
             for (VariantLayer entry : picks.order()) {
                 SkinSet from = wornFor(SkinSets.resolve(this.sets, entry.variant()));
-                if (hasFile(from, entry.layer())) {
-                    addColourLayer(layers, entry, from);
+                SpeciesLayers.Layer row = drawableRow(from, entry.layer());
+                if (row != null) {
+                    layers.add(colourLayer(entry, from, row));
                 }
             }
             for (SpeciesLayers.Layer row : inDrawingOrder(ownRows(this.set))) {
                 if (row.kind() == SpeciesLayers.Kind.DETAIL) {
-                    addDetail(layers, row, hasYellowTips);
+                    addDetail(layers, row, detailSetsOf(picks), hasYellowTips);
                 }
             }
             return layers;
+        }
+
+        /** The id of the skin set that each detail layer has its colour from, by layer name. */
+        private static Map<String, String> detailSetsOf(@Nullable LayerPicks picks) {
+            return picks == null ? Map.of() : picks.fixedLayers();
         }
 
         /** The set whose base a look has. A base with no file for the drawn model cannot be it. */
@@ -481,70 +658,73 @@ public final class SkinLooks {
         }
 
         /**
-         * Whether a picked layer can be drawn. A layer of the other sex cannot: a female can
-         * inherit the quills of the males. For a layer that no artist fitted to the model of the
-         * animal the log gets a line.
+         * The row of a picked layer, or null when it cannot be drawn. A layer of the other sex
+         * cannot: a female can inherit the quills of the males. For a layer that no artist fitted
+         * to the model of the animal the log gets a line.
          */
-        private boolean hasFile(SkinSet from, String layer) {
-            if (rowNamed(this.rows.rows(from, this.model, this.sex), layer) != null) {
+        private SpeciesLayers.@Nullable Layer drawableRow(SkinSet from, String layer) {
+            SpeciesLayers.Layer row = rowNamed(this.rows.rows(from, this.model, this.sex), layer);
+            if (row != null) {
                 // A missing file of such a row is in the log since the check of the files.
-                return fileOf(from, layer) != null;
+                return fileOf(from, layer) == null ? null : row;
             }
             if (rowNamed(ownRows(from), layer) != null) {
                 reportNoFile(from, layer);
             }
-            return false;
+            return null;
         }
 
         private void reportNoFile(SkinSet from, String layer) {
-            String set = from.id().isEmpty() ? "base" : from.id();
             RenderNotices.once(
                     RenderNotices.Reason.MISSING_LAYER,
                     "%s, %s set, layer %s for %s"
-                            .formatted(this.animal.species, set, layer, drawnModel()));
+                            .formatted(this.animal.species, nameOf(from), layer, drawnModel()));
         }
 
-        private BakeLayer base(SkinSet of) {
+        private Row base(SkinSet of) {
             VariantLayer saved = new VariantLayer(of.id(), BaseSpecies.BASE_LAYER);
-            return new BakeLayer(
-                    fileOf(of, BaseSpecies.BASE_LAYER),
-                    packedColourOf(saved, of),
-                    1,
-                    BakeLayer.NO_MOVE);
+            return colourLayer(saved, of, 1, List.of());
         }
 
-        private void addColourLayer(List<BakeLayer> layers, VariantLayer saved, SkinSet of) {
-            int packed = packedColourOf(saved, of);
-            layers.add(
+        private Row colourLayer(VariantLayer saved, SkinSet of, SpeciesLayers.Layer row) {
+            return colourLayer(saved, of, passes(false, packedColourOf(saved, of)), row.hides());
+        }
+
+        private Row colourLayer(VariantLayer saved, SkinSet of, int passes, List<String> hides) {
+            BakeLayer layer =
                     new BakeLayer(
                             fileOf(of, saved.layer()),
-                            packed,
-                            passes(false, packed),
-                            BakeLayer.NO_MOVE));
+                            packedColourOf(saved, of),
+                            passes,
+                            BakeLayer.NO_MOVE);
+            return new Row(layer, saved.layer(), false, skinOf(of), null, hides);
         }
 
         /**
          * Adds a detail layer of the drawn model in the colour of the artist. The closed eyes are
-         * no part of the skin. Of the horns an animal has one set in one colour, and the yellow
-         * tips lie on them.
+         * not among them: only a rare animal that rests has them in its skin. Of the horns an
+         * animal has one set in one colour, and the yellow tips lie on them.
          */
         private void addDetail(
-                List<BakeLayer> layers, SpeciesLayers.Layer row, boolean hasYellowTips) {
+                List<Row> layers,
+                SpeciesLayers.Layer row,
+                Map<String, String> detailSets,
+                boolean hasYellowTips) {
             String name = row.name();
             if (EYELIDS.equals(name)) {
                 return;
             }
             if (!isHornRow(name)) {
-                addPainted(layers, name);
+                addPainted(layers, name, detailSets);
                 return;
             }
             DinoData genome = this.animal.genome;
             String hornSet = HornLook.SETS.get(HornLook.set(genome, this.animal.id) - 1);
             String colour = HORN_COLOURS.get(HornLook.colour(genome, this.animal.id));
             if (name.equals(hornSet + colour)) {
-                addPainted(layers, name);
+                addPainted(layers, name, detailSets);
                 if (hasYellowTips) {
-                    addPainted(layers, hornSet + YELLOW_TIPS);
+                    addPainted(layers, hornSet + YELLOW_TIPS, detailSets);
                 }
             }
         }
@@ -558,11 +738,48 @@ public final class SkinLooks {
             return false;
         }
 
-        private void addPainted(List<BakeLayer> layers, String name) {
+        /**
+         * Adds a layer that keeps the colour of the artist, or the one that the same layer has in
+         * another skin set.
+         *
+         * @param detailSets the id of the set of its colour, by layer name
+         * @return whether the skin set of the animal has a file of the layer
+         */
+        private boolean addPainted(List<Row> layers, String name, Map<String, String> detailSets) {
             Identifier file = fileOf(this.set, name);
-            if (file != null) {
-                layers.add(painted(file, passes(true, LayerTint.NONE)));
+            if (file == null) {
+                return false;
             }
+            String picked = detailSets.getOrDefault(name, this.set.id());
+            SkinSet named = wornFor(SkinSets.resolve(this.sets, picked));
+            int movesTo = middleOf(named, name, file);
+            BakeLayer layer = painted(file, passes(true, LayerTint.NONE));
+            PigmentTable.Skin skin = skinOf(this.set);
+            if (movesTo == BakeLayer.NO_MOVE) {
+                layers.add(new Row(layer, name, true, skin, null, List.of()));
+                return true;
+            }
+            PigmentTable.Skin colours = skin == null ? null : skinOf(named);
+            BakeLayer moved =
+                    new BakeLayer(
+                            file,
+                            LayerTint.NONE,
+                            layer.passes(),
+                            movesTo,
+                            colours == null ? null : colours.set());
+            layers.add(new Row(moved, name, true, skin, colours, List.of()));
+            return true;
+        }
+
+        /**
+         * The middle colour that a detail has in another skin set. None when that set has no such
+         * file, or the same one, or before the file is read: the look is made again after that.
+         */
+        private int middleOf(SkinSet named, String layer, Identifier drawn) {
+            Identifier file = filesOf(named).file(layer, modelOf(named));
+            SparseLayer painted =
+                    file == null || file.equals(drawn) ? null : this.source.texels().get(file);
+            return painted == null ? BakeLayer.NO_MOVE : LookSources.middleOf(painted);
         }
 
         /**

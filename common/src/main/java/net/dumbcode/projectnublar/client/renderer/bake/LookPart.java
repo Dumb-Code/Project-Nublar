@@ -13,18 +13,24 @@ import org.jetbrains.annotations.Nullable;
  * skin whatever their patch seeds are. Immutable.
  *
  * @param chromaFactor how strong the colours are against the painted ones; 1 for no change
- * @param table the pigment table entry that the recolour reads, or null when it reads none
+ * @param table the pigment table entry of the skin that the animal wears, or null when the recolour
+ *     reads no table. A layer of another skin set names its own entry ({@link BakeLayer#coloursOf})
  * @param eyesClosed true for closed eyes that the bake draws: only an animal that shows a condition
  *     has them in its skin
  * @param main the pigment look of the body, or of the main half of a chimera
  * @param second the second half of a chimera, or null for any other animal
+ * @param darkensWhole which rule darkens the carcass of the animal. True: every layer gets darker
+ *     and duller, after its pigment look. False: only a layer with no saved colour gets darker,
+ *     because the genome of the carcass has darker colours. A living animal has it too, so its
+ *     carcass differs from it in the step alone
  */
 public record LookPart(
         double chromaFactor,
         @Nullable TableEntry table,
         boolean eyesClosed,
         HalfPart main,
-        @Nullable SecondPart second) {
+        @Nullable SecondPart second,
+        boolean darkensWhole) {
     /** The steps of the strength of a pigment look, from none to full. */
     public static final int STRENGTH_STEPS = 32;
 
@@ -34,6 +40,24 @@ public record LookPart(
     /** Checks that the main half is there. */
     public LookPart {
         Objects.requireNonNull(main, "main");
+    }
+
+    /**
+     * Creates the part of an animal whose carcass has darker colours in its genome.
+     *
+     * @param chromaFactor how strong the colours are against the painted ones
+     * @param table the pigment table entry, or null
+     * @param eyesClosed true for closed eyes that the bake draws
+     * @param main the pigment look of the body
+     * @param second the second half of a chimera, or null
+     */
+    public LookPart(
+            double chromaFactor,
+            @Nullable TableEntry table,
+            boolean eyesClosed,
+            HalfPart main,
+            @Nullable SecondPart second) {
+        this(chromaFactor, table, eyesClosed, main, second, false);
     }
 
     /**

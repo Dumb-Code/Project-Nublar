@@ -160,14 +160,29 @@ class SkinLooksTest {
         return rows;
     }
 
-    /** The shipped rows with the four yellow tips, which stand in front of the horns here. */
+    /**
+     * The shipped rows with the four yellow tips in front of the horns. Both sexes share the files
+     * of the tips.
+     */
     private static LookRows.Fitted withYellowTips(LookRows.Fitted shipped) {
         return (set, model, sex) -> {
             List<SpeciesLayers.Layer> rows = new ArrayList<>();
             for (String horns : HornLook.SETS) {
-                rows.add(detail(horns + "_yellow"));
+                rows.add(
+                        new SpeciesLayers.Layer(
+                                horns + "_yellow",
+                                SpeciesLayers.Kind.DETAIL,
+                                SpeciesLayers.FIXED,
+                                null,
+                                true,
+                                null,
+                                List.of()));
             }
-            rows.addAll(shipped.rows(set, model, sex));
+            for (SpeciesLayers.Layer row : shipped.rows(set, model, sex)) {
+                if (!row.name().endsWith("_yellow")) {
+                    rows.add(row);
+                }
+            }
             return rows;
         };
     }
@@ -412,10 +427,11 @@ class SkinLooksTest {
         List<String> layers = files(lookOf(TRICERATOPS, tipped).own().key());
         int horns = layers.indexOf("male/horn2_grey");
         assertTrue(horns > 0, layers.toString());
-        assertEquals("male/horn2_yellow", layers.get(horns + 1));
+        assertEquals("shared/horn2_yellow", layers.get(horns + 1));
         assertEquals(1, layers.stream().filter(file -> file.endsWith("_yellow")).count());
 
-        assertFalse(files(lookOf(TRICERATOPS, plain).own().key()).contains("male/horn2_yellow"));
+        List<String> withNoTips = files(lookOf(TRICERATOPS, plain).own().key());
+        assertFalse(withNoTips.stream().anyMatch(file -> file.endsWith("_yellow")));
     }
 
     @Test
@@ -581,6 +597,60 @@ class SkinLooksTest {
         assertEquals(
                 LayerTint.pack(ofTheBaseSet, BASE_MEDIAN, false),
                 key.layers().get(1).packedColour());
+    }
+
+    @Test
+    void aPickFromABrokenSetIsTheSameLayerOfTheBaseSet() {
+        this.exists = file -> !file.getPath().endsWith("jw/female/eyes.png");
+
+        assertEquals(
+                List.of("female/base", "female/belly", "female/back", "female/eyes"),
+                filesOf(mixed(Gender.FEMALE, "", layer("jw", "belly"), layer("", "back"))));
+    }
+
+    @Test
+    void aPickedBaseOfABrokenSetIsTheOneOfTheBaseSet() {
+        this.exists = file -> !file.getPath().endsWith("jw/female/eyes.png");
+        LayerPicks picks = new LayerPicks(Map.of("base", "jw"), List.of(layer("", "back")));
+
+        assertEquals(
+                List.of("female/base", "female/back", "female/eyes"),
+                filesOf(genome(Gender.FEMALE, look("", picks))));
+    }
+
+    @Test
+    void aPickedBaseWithNoFileForTheDrawnModelIsTheOneOfTheOwnSet() {
+        LayerPicks picks = new LayerPicks(Map.of("base", "sorna"), List.of(layer("jw", "back")));
+
+        List<String> lines =
+                BakerRig.linesOf(() ->
+                        assertEquals(
+                                List.of("jw/female/base", "jw/female/back", "jw/female/eyes"),
+                                filesOf(genome(Gender.FEMALE, look("jw", picks)))));
+
+        assertEquals(
+                List.of(
+                        "Missing skin layer for the drawn model: projectnublar:velociraptor, sorna"
+                                + " set, layer base for projectnublar:velociraptor"),
+                lines);
+    }
+
+    /** The first frames after a join: the server has not sent the species yet. */
+    @Test
+    void anAnimalOfASpeciesThatTheServerDidNotSendYetDrawsItsBaseSet() {
+        DinoData genome =
+                brownBack(mixed(Gender.MALE, "", layer("jw", "belly"), layer("", "back")));
+        SkinLooks.Animal animal =
+                new SkinLooks.Animal().set(RAPTOR, genome, ANIMAL, BASE, RAPTOR, null, 0);
+
+        BakeKey key = SkinLooks.lookOf(new DrawnSkin(), animal, source()).own().key();
+
+        // The one known set stands in for the other one.
+        assertEquals(List.of("male/base", "male/belly", "male/back", "male/eyes"), files(key));
+        assertEquals(
+                LayerTint.pack(LayerColour.of(BROWN), null, false),
+                key.layers().get(2).packedColour(),
+                "no median is known");
     }
 
     @Test
