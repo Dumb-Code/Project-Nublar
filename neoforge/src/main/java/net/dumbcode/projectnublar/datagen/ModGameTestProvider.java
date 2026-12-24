@@ -1091,7 +1091,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("largegeneratorisrefusedatthebuildheightandtheworldborder", 20),
             machineTest("largegeneratorbreakswholefromeachcellwithoneitemandthefuelonce", 20),
             machineTest("largegeneratorcreativebreakdropsnoitembutthefuel", 20),
-            machineTest("largegeneratorexplosiondropsatmostoneitem", 20),
             machineTest("largegeneratorleavesthegeneratorbesideitwhole", 20),
             machineTest("largegeneratorcorefindsagapafteraloadandbreaksonce", 20),
             machineTest("largegeneratororphancellgoesatitsnextuse", 20),

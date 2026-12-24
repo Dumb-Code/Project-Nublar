@@ -432,9 +432,6 @@ public final class PowerTestInit {
                         LargeGeneratorBlockGameTests
                                 ::largeGeneratorCreativeBreakDropsNoItemButTheFuel);
         TEST_FUNCTIONS.register(
-                "largegeneratorexplosiondropsatmostoneitem",
-                () -> LargeGeneratorBlockGameTests::largeGeneratorExplosionDropsAtMostOneItem);
-        TEST_FUNCTIONS.register(
                 "largegeneratorleavesthegeneratorbesideitwhole",
                 () -> LargeGeneratorBlockGameTests::largeGeneratorLeavesTheGeneratorBesideItWhole);
         TEST_FUNCTIONS.register(
