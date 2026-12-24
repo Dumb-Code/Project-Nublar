@@ -189,6 +189,7 @@ final class HerdBodies {
                 }
             }
         }
+        HerdCounters.bodyTests(comparedUpTo(self, this.count - 1));
         return nearest;
     }
 
@@ -196,9 +197,11 @@ final class HerdBodies {
     int blockerAt(int self, double aheadX, double aheadZ) {
         for (int i = 0; i < this.count; i++) {
             if (i != self && HerdSpacing.stepCrowds(this.xs[self], this.zs[self], aheadX, aheadZ, this.xs[i], this.zs[i], minimum(self, i))) {
+                HerdCounters.bodyTests(comparedUpTo(self, i));
                 return i;
             }
         }
+        HerdCounters.bodyTests(comparedUpTo(self, this.count - 1));
         return -1;
     }
 
@@ -220,6 +223,7 @@ final class HerdBodies {
                 nearest = i;
             }
         }
+        HerdCounters.bodyTests(comparedUpTo(self, this.count - 1));
         return nearest;
     }
 
@@ -282,9 +286,11 @@ final class HerdBodies {
             double dx = this.xs[i] - x;
             double dz = this.zs[i] - z;
             if (dx * dx + dz * dz < spacing * spacing) {
+                HerdCounters.bodyTests(comparedUpTo(self, i));
                 return true;
             }
         }
+        HerdCounters.bodyTests(comparedUpTo(self, this.count - 1));
         return false;
     }
 
@@ -302,6 +308,8 @@ final class HerdBodies {
                 best = i;
             }
         }
+        // Each other member counts: the rank test compares it too.
+        HerdCounters.bodyTests(comparedUpTo(self, this.count - 1));
         return best;
     }
 
@@ -322,7 +330,16 @@ final class HerdBodies {
                 found.add(new HerdSpacing.Neighbour(dx, dz, minimum));
             }
         }
+        HerdCounters.bodyTests(comparedUpTo(self, this.count - 1));
         return found;
+    }
+
+    /**
+     * How many other bodies a pass over the bodies 0 to {@code last} compared with {@code self}
+     * ({@link HerdCounters#bodyTests}).
+     */
+    private static int comparedUpTo(int self, int last) {
+        return self >= 0 && self <= last ? last : last + 1;
     }
 
     private void grow() {
