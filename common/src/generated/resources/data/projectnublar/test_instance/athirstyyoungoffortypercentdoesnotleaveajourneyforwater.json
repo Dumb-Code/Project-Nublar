@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:athirstyyoungoffortypercentdoesnotleaveajourneyforwater",
+  "function": "projectnublar:athirstyyoungoffortypercentdoesnotleaveajourneyforwater",
+  "max_ticks": 1200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

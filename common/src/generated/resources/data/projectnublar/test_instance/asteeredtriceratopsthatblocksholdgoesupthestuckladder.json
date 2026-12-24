@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asteeredtriceratopsthatblocksholdgoesupthestuckladder",
+  "function": "projectnublar:asteeredtriceratopsthatblocksholdgoesupthestuckladder",
+  "max_ticks": 1500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

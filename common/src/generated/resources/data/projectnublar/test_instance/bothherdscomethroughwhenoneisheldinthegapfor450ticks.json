@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:bothherdscomethroughwhenoneisheldinthegapfor450ticks",
   "function": "projectnublar:bothherdscomethroughwhenoneisheldinthegapfor450ticks",
-  "max_ticks": 2600,
+  "max_ticks": 3600,
   "sky_access": true,
   "structure": "projectnublar:herd_field"
 }

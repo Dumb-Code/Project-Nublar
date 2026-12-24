@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachspeciesuptotwowidewalksthroughacorridortwowideandthebrachiosaurusstaysout",
+  "function": "projectnublar:eachspeciesuptotwowidewalksthroughacorridortwowideandthebrachiosaurusstaysout",
+  "max_ticks": 2400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

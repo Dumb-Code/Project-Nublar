@@ -1,3 +1,13 @@
 {
-  "type": "projectnublar:growth_clock"
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "projectnublar:server_config",
+      "path": "attention.newcomer_radius",
+      "value": "16"
+    },
+    {
+      "type": "projectnublar:growth_clock"
+    }
+  ]
 }

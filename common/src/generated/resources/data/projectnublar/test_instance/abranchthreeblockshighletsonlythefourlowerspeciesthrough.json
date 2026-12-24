@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abranchthreeblockshighletsonlythefourlowerspeciesthrough",
+  "function": "projectnublar:abranchthreeblockshighletsonlythefourlowerspeciesthrough",
+  "max_ticks": 2200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

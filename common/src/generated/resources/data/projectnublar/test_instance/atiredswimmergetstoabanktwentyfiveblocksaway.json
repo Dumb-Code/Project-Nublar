@@ -3,6 +3,7 @@
   "environment": "projectnublar:atiredswimmergetstoabanktwentyfiveblocksaway",
   "function": "projectnublar:atiredswimmergetstoabanktwentyfiveblocksaway",
   "max_ticks": 3000,
+  "padding": 32,
   "sky_access": true,
   "structure": "projectnublar:herd_track"
 }
