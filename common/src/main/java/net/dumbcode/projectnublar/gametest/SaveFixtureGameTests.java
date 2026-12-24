@@ -23,14 +23,18 @@ import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
+import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
@@ -414,7 +418,20 @@ public final class SaveFixtureGameTests {
         // Only the hatch roll may differ from the saved egg. The reload must keep the roll too.
         DinoData data = baby.getDinoData();
         helper.assertTrue(!data.variation().isEmpty(), "missing hatch roll");
-        checkGenome(data.withVariation(CloneVariation.EMPTY), genome, version);
+        DinoData unrolled =
+                data.withVariation(CloneVariation.EMPTY).withPigment(PigmentGenes.NORMAL);
+        checkGenome(unrolled, genome, version);
+        // The saved egg is older than the pigment genes. It rolls them, and every other value, as
+        // each lab egg with its id and its genome does.
+        DinoData rolled =
+                EggHatch.roll(
+                                unrolled,
+                                SpeciesRegistry.get(baby.getType()),
+                                uuid(expected, "UUID"),
+                                EggOrigin.LAB)
+                        .rolled();
+        helper.assertValueEqual(data.pigment(), rolled.pigment(), "rolled pigment genes");
+        helper.assertValueEqual(data.variation(), rolled.variation(), "rolled values");
         return baby;
     }
 

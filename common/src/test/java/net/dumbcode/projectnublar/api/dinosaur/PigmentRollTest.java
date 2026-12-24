@@ -462,14 +462,15 @@ class PigmentRollTest {
     }
 
     /**
-     * Pinned: four eggs and the clone that each one hatches. A draw in another place of the roll,
-     * or one more in front of these, gives each egg in a world another animal. A new draw goes to
-     * the end of the hatch roll, and then these values stay.
+     * Pinned: five eggs and the clone that each one hatches; the last id is that of the placed egg
+     * in the save fixtures. A draw in another place of the roll, or one more in front of these,
+     * gives each egg in a world another animal. A new draw goes to the end of the hatch roll, and
+     * then these values stay.
      */
     @Test
     void anEggHatchesTheCloneThatItsIdHasAlwaysGiven() {
         assertHatches(
-                1,
+                new UUID(0, 1),
                 0xCFCB95,
                 0x806F23,
                 true,
@@ -477,7 +478,7 @@ class PigmentRollTest {
                         PigmentGene.CELLS, PigmentCondition.ABUNDANT, PigmentCondition.NORMAL),
                 new HalfLook(0.682_510_352, -2_847_150_282_193_451_565L, Optional.empty(), 0));
         assertHatches(
-                3,
+                new UUID(0, 3),
                 0xA95F31,
                 0xBCAA84,
                 false,
@@ -485,7 +486,7 @@ class PigmentRollTest {
                         PigmentGene.RED, PigmentCondition.ERYTHRISTIC, PigmentCondition.NORMAL),
                 new HalfLook(0.770_239_699, 6_774_757_655_380_021_000L, Optional.empty(), 0));
         assertHatches(
-                147,
+                new UUID(0, 147),
                 0xD7A079,
                 0xA8813C,
                 false,
@@ -500,7 +501,7 @@ class PigmentRollTest {
                         Optional.empty(),
                         0.341_855_586));
         assertHatches(
-                1_018,
+                new UUID(0, 1_018),
                 0x714D36,
                 0xC3C27D,
                 false,
@@ -514,10 +515,21 @@ class PigmentRollTest {
                         -5_608_947_344_791_781_503L,
                         Optional.of(new Piebald(PiebaldPattern.ROUNDED_SPOTS, 25, 0.659_693_229)),
                         0));
+        assertHatches(
+                UUID.fromString("c362a91d-5e72-4719-92e7-665645474f31"),
+                0x906345,
+                0xBFB349,
+                false,
+                showing(PigmentCondition.HYPOMELANISTIC)
+                        .with(
+                                PigmentGene.RED,
+                                PigmentCondition.ERYTHRISTIC,
+                                PigmentCondition.NORMAL),
+                new HalfLook(0.963_400_340, -4_572_767_928_550_726_868L, Optional.empty(), 0));
     }
 
     private static void assertHatches(
-            int egg, int belly, int back, boolean tips, PigmentGenes genes, HalfLook look) {
+            UUID egg, int belly, int back, boolean tips, PigmentGenes genes, HalfLook look) {
         JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
         json.addProperty("entity_type", "projectnublar:triceratops");
         VariantLayer bellyLayer = VariantLayer.ownSet("belly");
@@ -532,7 +544,7 @@ class PigmentRollTest {
                                         List.of(brown(bellyLayer), brown(backLayer))));
         DinoData female = egg().withGenderChoice(GenderChoice.FEMALE, true);
 
-        EggHatch.Result baby = EggHatch.roll(female, triceratops, new UUID(0, egg), EggOrigin.LAB);
+        EggHatch.Result baby = EggHatch.roll(female, triceratops, egg, EggOrigin.LAB);
 
         String what = "egg " + egg;
         assertTrue(baby.hatched(), what);
