@@ -155,6 +155,19 @@ def mask(name):
     return BLOCK / f"egg_printer_{name}.png", f"{ID}_{name}"
 
 
+def rear_handles(parts):
+    # The terrain sampler blends the outer texels with their neighbours. These
+    # rectangles have the original handle pixels and one grey texel on every side.
+    # Pixel coordinates on the 128 x 128 sheet, before the right handle mirrors X.
+    samples = {"north": (36, 10, 34, 7), "south": (34, 10, 36, 7),
+               "east": (37, 5, 38, 2), "west": (37, 10, 38, 7),
+               "up": (34, 10, 36, 9), "down": (34, 5, 36, 6)}
+    for side, (u, v, end_u, end_v) in samples.items():
+        other = {"west": "east", "east": "west"}.get(side, side)
+        parts["Body 16"]["faces"][side]["uv"] = [u / 8, v / 8, end_u / 8, end_v / 8]
+        parts["Body 17"]["faces"][other]["uv"] = [end_u / 8, v / 8, u / 8, end_v / 8]
+
+
 def idle_models():
     # The atlas can mix a clear strip with its neighbours at a lower mip level. Keep only
     # the painted faces of the three windows, the rail and the two thin side handles.
@@ -171,14 +184,10 @@ def idle_models():
             part = parts[name]
             part["faces"] = {side: part["faces"][side] for side in sides}
 
-        # Each pair has matching pixels. Share the same atlas samples on both sides, so
-        # the greys still match when the game reduces the texture.
+        # The thin side handles share their painted strip.
         for side in ("west", "east"):
             parts["Body 3"]["faces"][side]["uv"] = parts["Body 2"]["faces"][side]["uv"]
-        for side, face in parts["Body 16"]["faces"].items():
-            other = {"west": "east", "east": "west"}.get(side, side)
-            u, v, end_u, end_v = face["uv"]
-            parts["Body 17"]["faces"][other]["uv"] = [end_u, v, u, end_v]
+        rear_handles(parts)
         write_json(ASSETS / f"models/block/egg_printer_idle{suffix}.json", model)
 
 

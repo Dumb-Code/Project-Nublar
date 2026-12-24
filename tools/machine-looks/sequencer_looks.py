@@ -244,6 +244,25 @@ def dye_mask(texture, lit_map):
     return mask
 
 
+def split_roof_top(elements, parts):
+    """Keep all top pixels inside the blue 16 x 16 area through mip 4."""
+    # The original top runs from row 67 at the door to row 46 at the back.
+    # Rows 67..64 match 48..51. Rows 47..46 match the side band turned by 90 degrees.
+    # Outside rows 48..63, the larger mip levels mix grey into the blue.
+    del parts["mainBody 2"]["up"]
+    band = {"uv": [2, 6, 2.25, 8], "texture": "#texture", "rotation": 90}
+    parts["Door 0"]["up"] = band
+    tops = []
+    for name, start, end, face in (
+            ("front", 6, 10, {"uv": [4, 6, 2, 6.5], "texture": "#texture"}),
+            ("middle", 10, 26, {"uv": [4, 8, 2, 6], "texture": "#texture"}),
+            ("back", 26, 28, band)):
+        tops.append({"name": "mainBody 2 top " + name, "from": [-16, 27, start],
+                     "to": [0, 27, end], "faces": {"up": face}})
+    after = next(i + 1 for i, part in enumerate(elements) if part["name"] == "mainBody 2")
+    elements[after:after] = tops
+
+
 def idle_models():
     """Build the plain shell and powered glow. The renderer draws all painted machines."""
     sys.path.insert(0, str(ROOT / "tools/dcm2bb"))
@@ -263,9 +282,7 @@ def idle_models():
         del parts["mainBody 2"]["north"]
         for wall in ("mainBody 0", "mainBody 1", "mainBody 4"):
             del parts[wall]["up"]
-        # The blue top of the door is identical to the 16 x 2 strip on the roof.
-        # Its original UV starts on odd row 67, so mipmaps mix it with the grey above.
-        parts["Door 0"]["up"]["uv"] = [4, 6, 2, 5.75]
+        split_roof_top(model["elements"], parts)
         output = BLOCK.parents[1] / f"models/block/sequencer_idle{suffix}.json"
         output.write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
 

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.minecraft.resources.Identifier;
@@ -81,11 +83,11 @@ class SequencerIdleModelTest {
 
     /**
      * GeckoLib mirrors a geo cube's x ({@code GeometryCube.bake}: x becomes -(x + width)), so the
-     * base element of each geo cube spans x from 8 - (x + width) to 8 - x, with one element per
-     * cube.
+     * base element of each geo cube spans x from 8 - (x + width) to 8 - x. Only the roof has
+     * separate faces. They must cover its top once, with no gap.
      */
     @Test
-    void theIdleModelHasOneElementPerCubeOfTheGeoModel() throws IOException {
+    void theIdleModelKeepsEveryGeoBoxAndSplitsOnlyTheRoofTop() throws IOException {
         List<double[]> geoBoxes = new ArrayList<>();
         JsonObject geometry =
                 read(GEO_MODEL).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
@@ -110,9 +112,26 @@ class SequencerIdleModelTest {
         }
 
         List<double[]> idleBoxes = new ArrayList<>(geoBoxes.size());
+        int nextZ = 6;
         for (JsonObject element : elementsWithSlot(read(IDLE_MODEL), TEXTURE_SLOT)) {
-            idleBoxes.add(box(element));
+            String name = element.get("name").getAsString();
+            var faces = element.getAsJsonObject("faces");
+            if (name.equals("mainBody 2")) {
+                assertEquals(Set.of("east", "west", "south", "down"), faces.keySet());
+            }
+            if (!name.startsWith("mainBody 2 top ")) {
+                idleBoxes.add(box(element));
+                continue;
+            }
+            assertEquals(Set.of("up"), faces.keySet());
+            assertFalse(element.has("rotation"));
+            double[] bounds = box(element);
+            int endZ = (int) bounds[5];
+            assertTrue(endZ > nextZ);
+            assertArrayEquals(new double[] {-16, 27, nextZ, 0, 27, endZ}, bounds, EPSILON);
+            nextZ = endZ;
         }
+        assertEquals(28, nextZ, "end of roof");
         // The idle model keeps the original file order. The chip bones now follow the last rack.
         geoBoxes.sort(java.util.Arrays::compare);
         idleBoxes.sort(java.util.Arrays::compare);
