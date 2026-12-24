@@ -124,6 +124,15 @@ public final class CarState {
     /** The speed of that slide to the south, in blocks per tick. */
     public double slideZ;
 
+    /** The ticks for which that slide has gone on. */
+    int slideTicks;
+
+    /** The side to which that slide goes, as {@link EdgeSlide} counts them. */
+    int slideWay;
+
+    /** How far it still is to where the car is free, in blocks. */
+    double slideLeft;
+
     /** The ticks for which nothing has held the car, in a flight or before one. */
     public int unheldTicks;
 
@@ -225,6 +234,9 @@ public final class CarState {
         slides = other.slides;
         slideX = other.slideX;
         slideZ = other.slideZ;
+        slideTicks = other.slideTicks;
+        slideWay = other.slideWay;
+        slideLeft = other.slideLeft;
         unheldTicks = other.unheldTicks;
         landingSpeed = other.landingSpeed;
         deepWater = other.deepWater;

@@ -30,6 +30,18 @@ public final class EdgeSlide {
     /** A car that can come down by this much is no longer on the thing that carried it. */
     private static final double LEAST_DOWN = 0.3;
 
+    /**
+     * After so many ticks the own way of the car works against its slide. Its body rubs on the
+     * blocks from then on.
+     */
+    private static final int TICKS_WITHOUT_RUB = 12;
+
+    /** A car that rubs on the blocks keeps this share of its own speed in each tick. */
+    private static final double RUB = 0.8;
+
+    /** Below this speed it stands, in blocks per second. */
+    private static final double STANDS = 0.05;
+
     private static final int SIDES = 4;
 
     /** The four ways along the blocks, then the four ahead, back and to the sides of the car. */
@@ -40,33 +52,47 @@ public final class EdgeSlide {
     }
 
     /**
-     * Lets a car slide on for one tick toward the side where it is free after the shortest way.
+     * Lets a car slide on for one tick toward the side where it is free after the shortest way. It
+     * keeps to that side for as long as it is free there.
      *
-     * @param car the car, which has no wheel on the ground; its slide changes
+     * @param car the car, which has no wheel on the ground; its slide changes, and after a long
+     *     slide its speed
      * @param space the solid things around the car, with the car at its place. They must reach
      *     {@link #MOST_WAY} to each side and {@code down} below it
      * @param boxes the boxes of the car
      * @param yawDegrees its yaw
-     * @param down how deep the ground under the wheels is, in blocks. It takes the side where it
-     *     comes down onto it. With no such side any lower place will do.
+     * @param down how far the car must come down at the side, in blocks: onto the ground that is
+     *     under its wheels. With no such side any lower place will do.
      * @return whether there is a free side; without one the slide has ended
      */
     public static boolean push(
             CarState car, CarSpace space, CarSpace.Boxes boxes, float yawDegrees, double down) {
-        double x = space.x();
-        double y = space.y();
-        double z = space.z();
-        int way = nearestWayOut(space, boxes, yawDegrees, down);
-        space.at(x, y, z);
-        if (way < 0) {
+        boolean goesOn =
+                car.slides
+                        && isFree(
+                                space, boxes, car.slideWay, yawDegrees, car.slideLeft, LEAST_DOWN);
+        if (!goesOn && !findWayOut(car, space, boxes, yawDegrees, down)) {
             car.slideX = 0.0;
             car.slideZ = 0.0;
             return false;
         }
-        double speed = Math.sqrt(car.slideX * car.slideX + car.slideZ * car.slideZ);
-        speed = speed == 0.0 ? START : speed + GAIN;
-        car.slideX = speed * wayX(way, yawDegrees);
-        car.slideZ = speed * wayZ(way, yawDegrees);
+
+        double eastward = wayX(car.slideWay, yawDegrees);
+        double southward = wayZ(car.slideWay, yawDegrees);
+        double before = car.slideX * eastward + car.slideZ * southward;
+        double speed = before > 0.0 ? before + GAIN : START;
+        if (speed > car.slideLeft
+                && !isFree(space, boxes, car.slideWay, yawDegrees, speed, LEAST_DOWN)) {
+            // Between two walls the free place is a narrow one.
+            speed = car.slideLeft;
+        }
+        car.slideX = speed * eastward;
+        car.slideZ = speed * southward;
+        car.slideLeft = Math.max(0.0, car.slideLeft - speed);
+        car.slideTicks++;
+        if (car.slideTicks > TICKS_WITHOUT_RUB) {
+            car.speed = Math.abs(car.speed) < STANDS ? 0.0 : RUB * car.speed;
+        }
         return true;
     }
 
@@ -85,39 +111,51 @@ public final class EdgeSlide {
         return Math.abs(slower) < ENDED ? 0.0 : slower;
     }
 
-    /** Returns the shortest way out, or -1 when no side is free. */
-    private static int nearestWayOut(
-            CarSpace space, CarSpace.Boxes boxes, float yawDegrees, double down) {
+    /** Notes the shortest way out in the car, and returns whether there is one. */
+    private static boolean findWayOut(
+            CarState car, CarSpace space, CarSpace.Boxes boxes, float yawDegrees, double down) {
+        boolean finds = false;
+        for (double far = ROUND; far <= MOST_WAY; far += ROUND) {
+            for (int way = 0; way < WAYS; way++) {
+                if (!isFree(space, boxes, way, yawDegrees, far, LEAST_DOWN)) {
+                    continue;
+                }
+                boolean reachesTheGround = isFree(space, boxes, way, yawDegrees, far, down);
+                if (!finds || reachesTheGround) {
+                    car.slideWay = way;
+                    car.slideLeft = far;
+                    finds = true;
+                }
+                if (reachesTheGround) {
+                    return true;
+                }
+            }
+        }
+        return finds;
+    }
+
+    /**
+     * Returns whether a car gets so far to one side, has nothing under it there that carries it,
+     * and can come down.
+     */
+    private static boolean isFree(
+            CarSpace space,
+            CarSpace.Boxes boxes,
+            int way,
+            float yawDegrees,
+            double far,
+            double down) {
         double x = space.x();
         double y = space.y();
         double z = space.z();
-        int blocked = 0;
-        int lower = -1;
-        for (double far = ROUND; far <= MOST_WAY; far += ROUND) {
-            for (int way = 0; way < WAYS; way++) {
-                double stepX = far * wayX(way, yawDegrees);
-                double stepZ = far * wayZ(way, yawDegrees);
-                space.at(x, y, z);
-                if ((blocked & 1 << way) != 0
-                        || !space.isWayFree(boxes, stepX, 0.0, stepZ, CarSpace.EDGE)) {
-                    blocked |= 1 << way;
-                    continue;
-                }
-                space.at(x + stepX, y, z + stepZ);
-                if (!comesDown(space, boxes, LEAST_DOWN)) {
-                    continue;
-                }
-                if (comesDown(space, boxes, down)) {
-                    return way;
-                }
-                lower = lower < 0 ? way : lower;
-            }
-        }
-        return lower;
-    }
-
-    private static boolean comesDown(CarSpace space, CarSpace.Boxes boxes, double down) {
-        return space.isWayFree(boxes, 0.0, -down, 0.0, CarSpace.EDGE);
+        double stepX = far * wayX(way, yawDegrees);
+        double stepZ = far * wayZ(way, yawDegrees);
+        boolean free =
+                space.isWayFree(boxes, stepX, 0.0, stepZ, CarSpace.EDGE)
+                        && !space.at(x + stepX, y, z + stepZ).isAtEdge(boxes)
+                        && space.isWayFree(boxes, 0.0, -down, 0.0, CarSpace.EDGE);
+        space.at(x, y, z);
+        return free;
     }
 
     /** Returns how far a way of one block goes to the east. */

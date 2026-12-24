@@ -63,6 +63,23 @@ class EdgeSlideTest {
         }
     }
 
+    /** The side of its outline is a saw blade. Between two teeth a post still holds the car. */
+    @Test
+    void theEndOfTheWayIsClearOfAThinPostAtEveryAngle() {
+        box(0.0, 0.0, 0.0, 0.25, 2.0, 0.25);
+        for (int yaw = 0; yaw < 360; yaw += 7) {
+            for (double x = -2.0; x < 2.0; x += 0.13) {
+                car.clear();
+                if (set(JEEP, yaw, x, 0.0) && push(yaw, DEEP)) {
+                    double way = Math.hypot(car.slideX, car.slideZ);
+                    double whole = (way + car.slideLeft) / way;
+                    boolean holds = set(JEEP, yaw, x + whole * car.slideX, whole * car.slideZ);
+                    assertFalse(holds, "at " + yaw + " from " + x);
+                }
+            }
+        }
+    }
+
     /** It lies on a pillar with its belly, or with its nose and its tail on two blocks. */
     @Test
     void aCarThatIsCarriedInTheMiddleTakesTheShorterWay() {
@@ -127,6 +144,44 @@ class EdgeSlideTest {
         assertFalse(push(45.0F, DEEP));
     }
 
+    /** The place between the pillar and the wall is as wide as the Jeep and 0.02 more. */
+    @Test
+    void aCarKeepsToItsSideAndStopsInANarrowPlace() {
+        box(0.0, 0.0, 0.0, 1.0, 2.0, 1.0);
+        box(3.82, 0.0, -50.0, 9.0, 6.0, 50.0);
+        double x = 0.95;
+        while (set(JEEP, 0.0F, x, 0.5)) {
+            assertTrue(push(0.0F, DEEP));
+            assertTrue(car.slideX > 0.0, "it goes back at " + x);
+            assertEquals(0.0, car.slideZ, 0.0);
+            x += car.slideX;
+        }
+        assertEquals(2.45, x, EXACT);
+    }
+
+    /** Else it would tremble between its own way and its slide for as long as the pit is. */
+    @Test
+    void aCarThatStillHangsAfterTwelveTicksLosesItsOwnSpeed() {
+        box(0.0, 0.0, 0.0, 1.0, 2.0, 1.0);
+        car.speed = -5.0;
+        set(JEEP, 0.0F, 0.8, 0.5);
+        for (int tick = 0; tick < 12; tick++) {
+            assertTrue(push(0.0F, DEEP));
+        }
+        assertEquals(-5.0, car.speed, 0.0);
+        push(0.0F, DEEP);
+        assertEquals(-4.0, car.speed, EXACT);
+        for (int tick = 0; tick < 25; tick++) {
+            push(0.0F, DEEP);
+        }
+        assertEquals(0.0, car.speed, 0.0);
+
+        CarModel.slide(car, false);
+        car.speed = 5.0;
+        push(0.0F, DEEP);
+        assertEquals(5.0, car.speed, 0.0);
+    }
+
     /** Its nose is on the high end. The slab before it is lower, but that is no way out. */
     @Test
     void aCarOnARampLeavesItAcrossItsSideAndNotDownTheSlope() {
@@ -177,7 +232,8 @@ class EdgeSlideTest {
     }
 
     private boolean push(float yaw, double down) {
-        return EdgeSlide.push(car, space, boxes, yaw, down);
+        CarModel.slide(car, EdgeSlide.push(car, space, boxes, yaw, down));
+        return car.slides;
     }
 
     /** Returns how far to the east the most western wheel is from the place of the car. */

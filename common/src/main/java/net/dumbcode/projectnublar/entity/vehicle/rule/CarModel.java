@@ -415,6 +415,7 @@ public final class CarModel {
      */
     public static void slide(CarState state, boolean slides) {
         state.slides = slides;
+        state.slideTicks = slides ? state.slideTicks : 0;
     }
 
     private static void startFlight(CarState state) {
