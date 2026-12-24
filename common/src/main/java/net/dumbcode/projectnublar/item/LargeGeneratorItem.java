@@ -3,8 +3,11 @@ package net.dumbcode.projectnublar.item;
 import java.util.List;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.LargeGeneratorParts;
 import net.dumbcode.projectnublar.machine.rule.PlacementCells;
 import net.dumbcode.projectnublar.machine.rule.PlacementCells.Cell;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
@@ -34,6 +37,10 @@ public final class LargeGeneratorItem extends BlockItem {
 
     @Override
     public InteractionResult place(BlockPlaceContext context) {
+        return placeGenerator(context);
+    }
+
+    static InteractionResult placeGenerator(BlockPlaceContext context) {
         if (context.getClickedFace() != Direction.UP) {
             return InteractionResult.FAIL;
         }
@@ -55,15 +62,24 @@ public final class LargeGeneratorItem extends BlockItem {
         return InteractionResult.SUCCESS;
     }
 
-    /** Returns the cells a click on this top face would use, with the core first. */
-    public List<Cell> placementCells(BlockPlaceContext context) {
+    /** Returns whether a click can start a new footprint with this stack. */
+    public static boolean placesGenerator(ItemStack stack) {
+        return stack.getItem() instanceof LargeGeneratorItem
+                || stack.is(ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
+    }
+
+    /** Returns the cells the Chassis or assembled item would use, with the core first. */
+    public static List<Cell> placementCells(BlockPlaceContext context) {
         return placementCells(context, baseState(context));
     }
 
-    private BlockState baseState(BlockPlaceContext context) {
-        return getBlock()
+    private static BlockState baseState(BlockPlaceContext context) {
+        BlockState base = BlockInit.LARGE_GENERATOR.get()
                 .defaultBlockState()
                 .setValue(LargeGeneratorBlock.FACING, context.getHorizontalDirection());
+        return context.getItemInHand().is(ItemInit.ADVANCED_GENERATOR_CHASSIS.get())
+                ? base.setValue(LargeGeneratorBlock.PARTS, 1 << LargeGeneratorParts.CHASSIS)
+                : base;
     }
 
     private static List<Cell> placementCells(BlockPlaceContext context, BlockState base) {
@@ -100,11 +116,19 @@ public final class LargeGeneratorItem extends BlockItem {
             BlockState state,
             @Nullable Player player,
             ItemStack stack) {
-        var entity = level.getBlockEntity(core);
-        if (entity != null) {
-            entity.applyComponentsFromItemStack(stack);
-            entity.setChanged();
+        if (!LargeGeneratorBlock.isComplete(state)) {
+            var entity = level.getBlockEntity(core);
+            if (entity != null) {
+                entity.applyComponentsFromItemStack(stack);
+                entity.setChanged();
+            }
         }
+        playPlaceSound(level, core, state);
+        level.gameEvent(GameEvent.BLOCK_PLACE, core, GameEvent.Context.of(player, state));
+        stack.consume(1, player);
+    }
+
+    static void playPlaceSound(Level level, BlockPos core, BlockState state) {
         SoundType sound = state.getSoundType();
         level.playSound(
                 null,
@@ -113,7 +137,5 @@ public final class LargeGeneratorItem extends BlockItem {
                 SoundSource.BLOCKS,
                 (sound.getVolume() + 1.0F) / 2.0F,
                 sound.getPitch() * 0.8F);
-        level.gameEvent(GameEvent.BLOCK_PLACE, core, GameEvent.Context.of(player, state));
-        stack.consume(1, player);
     }
 }

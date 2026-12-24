@@ -93,7 +93,8 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     /** Measures reach from the whole footprint's centre and requires the same loaded core. */
     @Override
     public boolean stillValid(Player player) {
-        return level == player.level()
+        return LargeGeneratorBlock.isComplete(getBlockState())
+                && level == player.level()
                 && centre.distanceToSqr(player.getX(), player.getEyeY(), player.getZ())
                         <= MachineMenu.TAB_REACH_BLOCKS * MachineMenu.TAB_REACH_BLOCKS
                 && LargeGeneratorBlock.findCore(level, worldPosition, getBlockState()) == this;
@@ -146,6 +147,10 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
             if (isRemoved()) {
                 return;
             }
+        }
+        // Even an unfinished footprint needs the handover and missing-cell checks above.
+        if (!LargeGeneratorBlock.isComplete(state)) {
+            return;
         }
         long now = level.getGameTime();
         // A chunk save can be newer than the restored world clock.
@@ -244,12 +249,16 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return !isHandoverPending() && super.canPlaceItem(slot, stack);
+        return LargeGeneratorBlock.isComplete(getBlockState())
+                && !isHandoverPending()
+                && super.canPlaceItem(slot, stack);
     }
 
     @Override
     public boolean canOpen(Player player) {
-        return !isHandoverPending() && super.canOpen(player);
+        return LargeGeneratorBlock.isComplete(getBlockState())
+                && !isHandoverPending()
+                && super.canOpen(player);
     }
 
     // A missing chunk defers the check. A known gap breaks the machine even if another chunk waits.
@@ -308,6 +317,9 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     public void toggleSwitch() {
         if (level == null || level.isClientSide()) {
             throw new IllegalStateException("No server for generator switch at " + worldPosition);
+        }
+        if (!LargeGeneratorBlock.isComplete(getBlockState())) {
+            return;
         }
         long now = level.getGameTime();
         switch (BreakerRule.onClick(breakerState(), now - stateGameTime)) {
@@ -377,8 +389,15 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     }
 
     @Override
+    public boolean hasFuel() {
+        return LargeGeneratorBlock.isComplete(getBlockState()) && super.hasFuel();
+    }
+
+    @Override
     public int energyOnOfferFe() {
-        return held ? 0 : super.energyOnOfferFe();
+        return held || !LargeGeneratorBlock.isComplete(getBlockState())
+                ? 0
+                : super.energyOnOfferFe();
     }
 
     @Override

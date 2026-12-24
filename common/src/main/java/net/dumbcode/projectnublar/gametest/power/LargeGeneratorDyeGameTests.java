@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.place;
 
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
@@ -13,6 +14,7 @@ import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,6 +29,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.LockCode;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -197,25 +200,60 @@ public final class LargeGeneratorDyeGameTests {
         helper.succeed();
     }
 
-    /** Each of the sixteen cells gives the same named, painted item for the next placement. */
-    public static void aLargeGeneratorKeepsItsDyeAndItsNameFromAnyCell(GameTestHelper helper) {
+    /** A Chassis carries both components even before the player fits the Housing. */
+    public static void theChassisCarriesTheDyeAndTheName(GameTestHelper helper) {
         var player = makeMenuPlayer(helper, CORE);
         player.setYRot(Direction.NORTH.toYRot());
         var name = Component.literal("South Fence");
-        var named = new ItemStack(BlockInit.LARGE_GENERATOR.get());
+        var named = new ItemStack(ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
         named.set(DataComponents.CUSTOM_NAME, name);
+        named.set(DataComponentInit.BODY_DYE.get(), DyeColor.LIME);
+        var expected = named.copy();
         var machine = placeItem(helper, player, named);
+        assertColour(machine, DyeColor.LIME);
         helper.assertTrue(name.equals(machine.core().getCustomName()), "name before mining");
+        var last = LargeGeneratorCells.cellPos(machine.core().getBlockPos(), Direction.NORTH, 15);
+        helper.assertTrue(player.gameMode.destroyBlock(last), "break unfinished generator");
+        helper.assertTrue(ItemStack.matches(takeChassis(helper, DyeColor.LIME), expected),
+                "Chassis lost its name or paint");
+        helper.assertTrue(helper.getEntities(EntityTypes.ITEM).isEmpty(), "extra part");
+        helper.succeed();
+    }
+
+    /** Each of the sixteen cells gives the five parts for the next placement. */
+    public static void aGeneratorBuiltAgainFromItsOwnPartsHasItsDyeAndItsName(
+            GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        player.setYRot(Direction.NORTH.toYRot());
+        var name = Component.literal("South Fence");
+        var chassis = new ItemStack(ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
+        chassis.set(DataComponents.CUSTOM_NAME, name);
+        var machine = placeItem(helper, player, chassis);
+        var otherParts = LargeGeneratorFixtures.parts(31).subList(1, 5);
+        for (Item part : otherParts) {
+            DyedItemGameTests.useItem(helper, player, CORE, new ItemStack(part));
+        }
         dye(machine, PUMP, DyeColor.BLUE, 1);
         for (int cell = 0; cell < 16; cell++) {
             var target =
                     LargeGeneratorCells.cellPos(
                             machine.core().getBlockPos(), Direction.NORTH, cell);
             helper.assertTrue(player.gameMode.destroyBlock(target), "break at cell " + cell);
-            var drop = takeGenerator(helper, DyeColor.BLUE);
+            var drop = takeChassis(helper, DyeColor.BLUE);
             helper.assertTrue(
                     name.equals(drop.get(DataComponents.CUSTOM_NAME)), "name at cell " + cell);
             machine = placeItem(helper, player, drop);
+            for (Item part : otherParts) {
+                var stack = DyedItemGameTests.takeDrop(helper, part);
+                helper.assertTrue(ItemStack.matches(stack, new ItemStack(part)),
+                        "unexpected data on " + part);
+                DyedItemGameTests.useItem(helper, player, CORE, stack);
+            }
+            helper.assertTrue(helper.getEntities(EntityTypes.ITEM).isEmpty(), "extra loot");
+            helper.assertValueEqual(
+                    machine.core().getBlockState().getValue(LargeGeneratorBlock.PARTS),
+                    31,
+                    "rebuilt parts");
             assertColour(machine, DyeColor.BLUE);
             helper.assertTrue(
                     name.equals(machine.core().getCustomName()), "name after cell " + cell);
@@ -235,7 +273,7 @@ public final class LargeGeneratorDyeGameTests {
             rules.set(GameRules.BLOCK_EXPLOSION_DROP_DECAY, true, level.getServer());
             DyedItemGameTests.explodeCell(
                     helper, LargeGeneratorCells.cellPos(CORE, Direction.NORTH, PUMP));
-            var drop = takeGenerator(helper, DyeColor.RED);
+            var drop = takeChassis(helper, DyeColor.RED);
             assertColour(placeItem(helper, machine.player(), drop), DyeColor.RED);
         } finally {
             rules.set(GameRules.BLOCK_EXPLOSION_DROP_DECAY, previous, level.getServer());
@@ -250,9 +288,9 @@ public final class LargeGeneratorDyeGameTests {
                 helper, player, helper.getBlockEntity(CORE, LargeGeneratorBlockEntity.class));
     }
 
-    private static ItemStack takeGenerator(GameTestHelper helper, DyeColor colour) {
+    private static ItemStack takeChassis(GameTestHelper helper, DyeColor colour) {
         helper.assertBlockPresent(Blocks.AIR, CORE);
-        var drop = DyedItemGameTests.takeDrop(helper, BlockInit.LARGE_GENERATOR.get().asItem());
+        var drop = DyedItemGameTests.takeDrop(helper, ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
         helper.assertTrue(drop.get(DataComponentInit.BODY_DYE.get()) == colour, "generator paint");
         return drop;
     }

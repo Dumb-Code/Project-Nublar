@@ -782,7 +782,8 @@ public final class TurnedLabGameTests {
         BlockPos pos = copy.at(original);
         helper.assertTrue(helper.getLevel().destroyBlock(pos, true), "failed to destroy " + pos);
         checkGeneratorRemoved(helper, copy);
-        var drop = DyedItemGameTests.takeDrop(helper, BlockInit.LARGE_GENERATOR.get().asItem());
+        var drop = DyedItemGameTests.takeDrop(
+                helper, ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
         helper.assertTrue(drop.get(DataComponentInit.BODY_DYE.get()) == DyeColor.BLUE, "core dye");
         helper.assertTrue(
                 Component.literal(GENERATOR_NAME).equals(drop.get(DataComponents.CUSTOM_NAME)),
@@ -869,7 +870,10 @@ public final class TurnedLabGameTests {
             helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(), "left " + pos);
         }
         checkDrops(helper, Items.COAL, 5);
-        checkDrops(helper, BlockInit.LARGE_GENERATOR.get().asItem(), 1);
+        checkDrops(helper, BlockInit.LARGE_GENERATOR.get().asItem(), 0);
+        for (Item part : LargeGeneratorFixtures.parts(31)) {
+            checkDrops(helper, part, 1);
+        }
     }
 
     private static void breakCell(GameTestHelper helper, BlockPos pos) {

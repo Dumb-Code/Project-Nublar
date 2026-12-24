@@ -1,0 +1,70 @@
+package net.dumbcode.projectnublar.item;
+
+import java.util.Objects;
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorParts;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+
+/** A Chassis starts the footprint. Each other part fits onto any cell of that footprint. */
+public final class GeneratorPartItem extends Item {
+    private final int part;
+
+    /**
+     * Creates one of the five items in block state bit order.
+     *
+     * @throws IndexOutOfBoundsException if the part index is outside the five parts
+     */
+    public GeneratorPartItem(Properties properties, int part) {
+        super(properties);
+        this.part = Objects.checkIndex(part, LargeGeneratorParts.COUNT);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        var level = context.getLevel();
+        var pos = context.getClickedPos();
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof LargeGeneratorBlock)) {
+            return part == LargeGeneratorParts.CHASSIS
+                    ? LargeGeneratorItem.placeGenerator(new BlockPlaceContext(context))
+                    : InteractionResult.PASS;
+        }
+
+        var core = LargeGeneratorBlock.corePos(pos, state);
+        var base = state.setValue(LargeGeneratorBlock.CELL, 0);
+        int placed = base.getValue(LargeGeneratorBlock.PARTS);
+        var player = context.getPlayer();
+        if (!LargeGeneratorBlock.tryAddPart(level, core, base, part)) {
+            int missing =
+                    MachineAssembly.firstMissing(placed, LargeGeneratorParts.requiresMask(part));
+            if (missing >= 0 && player != null && !level.isClientSide()) {
+                var needed = ItemInit.ADVANCED_GENERATOR_PARTS.get(missing).get();
+                player.sendOverlayMessage(
+                        Component.translatable(
+                                MachineBlock.PART_FIRST_KEY,
+                                Component.translatable(needed.getDescriptionId())));
+            }
+            return InteractionResult.FAIL;
+        }
+
+        if (!level.isClientSide()) {
+            LargeGeneratorItem.playPlaceSound(level, core, base);
+            context.getItemInHand().consume(1, player);
+            int updated = placed | (1 << part);
+            if (player instanceof ServerPlayer server
+                    && server.connection != null
+                    && MachineAssembly.isComplete(updated, LargeGeneratorParts.COUNT)) {
+                server.sendOverlayMessage(Component.empty());
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

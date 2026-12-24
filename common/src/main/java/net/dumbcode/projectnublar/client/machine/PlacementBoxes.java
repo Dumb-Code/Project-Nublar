@@ -57,10 +57,11 @@ public final class PlacementBoxes {
 
     private static boolean showHeld(Player player, InteractionHand hand, BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!(stack.getItem() instanceof LargeGeneratorItem item)) {
+        if (!LargeGeneratorItem.placesGenerator(stack)) {
             return false;
         }
-        showPreview(item.placementCells(new BlockPlaceContext(player, hand, stack, hit)));
+        var context = new BlockPlaceContext(player, hand, stack, hit);
+        showPreview(LargeGeneratorItem.placementCells(context));
         return true;
     }
 

@@ -1,0 +1,429 @@
+package net.dumbcode.projectnublar.gametest.power;
+
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.build;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.parts;
+
+import java.util.List;
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
+import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
+import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.phys.Vec3;
+
+/** Assembly, chunk boundaries and the first burn of an Advanced Generator. */
+public final class GeneratorAssemblyGameTests {
+    private static final BlockPos LAST = CORE.offset(1, 1, -3);
+    private static final int EDGE_REGION = 16;
+    private static final int RELOAD_REGION = 17;
+    private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private GeneratorAssemblyGameTests() {
+        throw new AssertionError("No instances");
+    }
+
+    /** Only the Chassis starts a generator. The three parts above the Housing have six orders. */
+    public static void theHousingNeedsTheChassisAndTheOtherThreeGoOnInAnyOrder(
+            GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var all = parts(31);
+        var pos = helper.absolutePos(CORE);
+        for (var order :
+                List.of(
+                        List.of(2, 3, 4),
+                        List.of(2, 4, 3),
+                        List.of(3, 2, 4),
+                        List.of(3, 4, 2),
+                        List.of(4, 2, 3),
+                        List.of(4, 3, 2))) {
+            var placed = build(helper, player, CORE, 1);
+            checkCells(placed, 1);
+            placed.addPart(pos, all.get(1));
+            int mask = 3;
+            checkCells(placed, mask);
+            for (int index : order) {
+                placed.addPart(pos, all.get(index));
+                mask |= 1 << index;
+                checkCells(placed, mask);
+            }
+            helper.getLevel().removeBlock(pos, false);
+        }
+
+        for (var part : all.subList(1, 5)) {
+            var result = LargeGeneratorFixtures.tryPlace(player, pos, Direction.NORTH, part);
+            helper.assertFalse(result.consumesAction(), "placed " + part + " on the floor");
+            assertHeld(helper, player, part, 2);
+            helper.assertBlockPresent(Blocks.AIR, CORE);
+        }
+        helper.succeed();
+    }
+
+    /** The hit can be on any cell, including the far upper corner. */
+    public static void aPartGoesOnFromEachOfThe16Cells(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var otherParts = parts(31).subList(1, 5);
+        for (int i = 0; i < 16; i++) {
+            var placed = build(helper, player, CORE, 1);
+            for (Item part : otherParts) {
+                placed.addPart(cell(placed, i), part);
+            }
+            checkCells(placed, 31);
+            helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
+        }
+        helper.succeed();
+    }
+
+    /** The actual overlay packet names the missing Housing, and the rejected stack stays put. */
+    public static void aWrongPartGivesTheMessageAndStaysInTheHand(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var all = parts(31);
+        var packets = ((RecordingPacketListener) player.connection).sent();
+        var expected =
+                Component.translatable(
+                        "message.projectnublar.machine.part_first",
+                        Component.translatable(all.get(1).getDescriptionId()));
+        for (Item part : all.subList(2, 5)) {
+            var placed = build(helper, player, CORE, 1);
+            int before = packets.size();
+            refuse(placed, part);
+            helper.assertTrue(
+                    packets.subList(before, packets.size()).stream()
+                            .anyMatch(packet -> packet instanceof ClientboundSystemChatPacket chat
+                                    && chat.overlay() && expected.equals(chat.content())),
+                    "missing Housing message for " + part);
+            checkCells(placed, 1);
+            placed.addPart(cell(placed, 0), all.get(1));
+            placed.addPart(cell(placed, 0), part);
+            refuse(placed, part);
+            helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
+        }
+        helper.succeed();
+    }
+
+    private static void refuse(LargeGeneratorFixtures placed, Item part) {
+        var result =
+                placed.useAtWorldPosition(cell(placed, 0), Direction.UP, new ItemStack(part, 2));
+        var helper = placed.helper();
+        helper.assertFalse(result.consumesAction(), "accepted " + part);
+        assertHeld(helper, placed.player(), part, 2);
+        helper.assertTrue(
+                placed.player().containerMenu == placed.player().inventoryMenu, "part opened menu");
+    }
+
+    private static void assertHeld(
+            GameTestHelper helper, ServerPlayer player, Item item, int count) {
+        helper.assertTrue(
+                ItemStack.matches(player.getMainHandItem(), new ItemStack(item, count)),
+                "expected " + count + " of " + item + " in hand");
+    }
+
+    /** One missing column must stop the click without bringing its chunk back. */
+    public static void aPartIsRefusedAndNotUsedWhileACellIsNotLoaded(GameTestHelper helper) {
+        var run = SplitRun.forceLoad(helper, EDGE_REGION, GridMemoryFixtures.UNLOADED_CHUNKS_APART);
+        var pos = run.away.getBlockAt(0, run.runStart.getY() + 5, 8).west();
+        var rack = ItemInit.ADVANCED_GENERATOR_POWER_RACK.get();
+        var placed = new LargeGeneratorFixtures[1];
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
+                .thenExecute(() -> {
+                    try {
+                        placed[0] = placeAcrossBorder(helper, pos);
+                    } finally {
+                        run.setAwayForced(false);
+                        if (placed[0] == null) {
+                            run.level.setChunkForced(run.home.x(), run.home.z(), false);
+                        }
+                    }
+                })
+                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
+                .thenExecute(() -> checkUnloadedColumn(run, placed[0], rack))
+                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
+                .thenExecute(() -> {
+                    try {
+                        checkCells(placed[0], 3);
+                        placed[0].addPart(pos, rack);
+                        checkCells(placed[0], 7);
+                    } finally {
+                        run.level.removeBlock(pos, false);
+                        run.setAwayForced(false);
+                        run.level.setChunkForced(run.home.x(), run.home.z(), false);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void checkUnloadedColumn(
+            SplitRun run, LargeGeneratorFixtures placed, Item rack) {
+        boolean checked = false;
+        try {
+            refuse(placed, rack);
+            run.assertAwayNotLoaded();
+            for (int i = 0; i < 16; i += 2) {
+                checkCell(placed, i, 3);
+            }
+            checked = true;
+        } finally {
+            if (checked) {
+                run.setAwayForced(true);
+            } else {
+                run.level.setChunkForced(run.home.x(), run.home.z(), false);
+            }
+        }
+    }
+
+    private static LargeGeneratorFixtures placeAcrossBorder(GameTestHelper helper, BlockPos pos) {
+        var player = makeMenuPlayer(helper, CORE);
+        player.setPos(Vec3.atBottomCenterOf(pos.south(2)));
+        var chassis = ItemInit.ADVANCED_GENERATOR_CHASSIS.get();
+        var result = LargeGeneratorFixtures.tryPlace(player, pos, Direction.NORTH, chassis);
+        helper.assertTrue(result.consumesAction(), "Chassis at chunk border");
+        assertHeld(helper, player, chassis, 1);
+        var core = GridMemoryFixtures.blockEntityAt(helper, pos, LargeGeneratorBlockEntity.class);
+        var placed = new LargeGeneratorFixtures(helper, player, core);
+        placed.addPart(pos, ItemInit.ADVANCED_GENERATOR_HOUSING.get());
+        checkCells(placed, 3);
+        return placed;
+    }
+
+    /** A wrong last cell prevents all writes. The repaired generator survives delayed checks. */
+    public static void noCellIsLostWhileAPartGoesOn(GameTestHelper helper) {
+        var placed = build(helper, makeMenuPlayer(helper, CORE), CORE, 3);
+        var level = helper.getLevel();
+        var last = cell(placed, 15);
+        var state = level.getBlockState(last);
+        var rack = ItemInit.ADVANCED_GENERATOR_POWER_RACK.get();
+        var wrong = state.setValue(LargeGeneratorBlock.CELL, 14);
+        level.setBlock(last, wrong, SILENT);
+        refuse(placed, rack);
+        helper.assertValueEqual(level.getBlockState(last), wrong, "overwrote a foreign cell");
+        level.setBlock(last, state, SILENT);
+        checkCells(placed, 3);
+        placed.addPart(last, rack);
+        checkCells(placed, 7);
+        helper.startSequence().thenExecuteAfter(3, () -> checkCells(placed, 7)).thenSucceed();
+    }
+
+    /** Both chunks leave memory. The new core still accepts the remaining parts. */
+    public static void aGeneratorKeepsItsPartsAfterAReloadOfItsChunks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var west = GridMemoryFixtures.regionChunk(helper, RELOAD_REGION);
+        var east = new ChunkPos(west.x() + 1, west.z());
+        var pos = west.getBlockAt(15, helper.absolutePos(CORE).getY() + 5, 8);
+        var before = new LargeGeneratorFixtures[1];
+        Runnable ready =
+                chunkWait(helper, () -> helper.assertTrue(
+                        isLoaded(level, west) && isLoaded(level, east)
+                                && level.isPositionTickingWithEntitiesLoaded(west.pack()),
+                        "waiting for generator chunks"));
+        level.setChunkForced(west.x(), west.z(), true);
+        helper.startSequence()
+                .thenWaitUntil(ready)
+                .thenExecute(() -> {
+                    try {
+                        before[0] = placeAcrossBorder(helper, pos);
+                        before[0].addPart(
+                                pos.east(), ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get());
+                        checkCells(before[0], 19);
+                    } finally {
+                        level.setChunkForced(west.x(), west.z(), false);
+                    }
+                })
+                .thenWaitUntil(chunkWait(helper, () -> helper.assertTrue(
+                        before[0].core().isRemoved()
+                                && !isLoaded(level, west) && !isLoaded(level, east),
+                        "waiting for both chunks to unload")))
+                .thenExecute(() -> level.setChunkForced(west.x(), west.z(), true))
+                .thenWaitUntil(ready)
+                .thenExecute(() -> {
+                    try {
+                        checkReloaded(before[0], pos);
+                    } finally {
+                        level.removeBlock(pos, false);
+                        level.setChunkForced(west.x(), west.z(), false);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void checkReloaded(LargeGeneratorFixtures before, BlockPos pos) {
+        var helper = before.helper();
+        var core = GridMemoryFixtures.blockEntityAt(helper, pos, LargeGeneratorBlockEntity.class);
+        helper.assertTrue(core != before.core(), "same core after reload");
+        var placed = new LargeGeneratorFixtures(helper, before.player(), core);
+        checkCells(placed, 19);
+        placed.addPart(pos, ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT.get());
+        placed.addPart(pos.east(), ItemInit.ADVANCED_GENERATOR_POWER_RACK.get());
+        checkCells(placed, 31);
+    }
+
+    /** Exercise player use, automated insertion and a loaded fuel slot in every unfinished set. */
+    public static void anUnfinishedGeneratorTakesNoFuelMakesNoEnergyAndOpensNoScreen(
+            GameTestHelper helper) {
+        var working = LargeGeneratorFixtures.place(helper);
+        checkMenuAndFuel(working);
+        working.player().closeContainer();
+        working.running(0);
+        tick(working);
+        working.assertStored(800);
+        helper.getLevel().removeBlock(working.core().getBlockPos(), false);
+
+        for (int mask : LargeGeneratorFixtures.PART_SETS) {
+            if (mask == 31) {
+                continue;
+            }
+            var placed = build(helper, working.player(), CORE, mask);
+            var player = placed.player();
+            placed.useAtWorldPosition(cell(placed, 15), Direction.UP, new ItemStack(Items.COAL, 2));
+            assertHeld(helper, player, Items.COAL, 2);
+            placed.useAt(CORE, Direction.UP);
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, "menu for " + mask);
+            placed.pump();
+            placed.assertState(State.OFF);
+            checkRefusedFuel(placed);
+            // A saved running core with a full fuel slot must not get even one burn tick.
+            placed.running(0);
+            tick(placed);
+            placed.assertStored(0);
+            helper.assertValueEqual(placed.core().burnTicksLeft(), 0, "burn for " + mask);
+            helper.assertValueEqual(placed.core().countItem(Items.COAL), 1, "fuel for " + mask);
+            helper.assertFalse(placed.core().hasFuel(), "offered fuel for " + mask);
+            placed.fill();
+            helper.assertValueEqual(placed.core().energyOnOfferFe(), 0, "offered FE for " + mask);
+            placed.core().clearContent();
+            helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
+        }
+        helper.succeed();
+    }
+
+    private static void tick(LargeGeneratorFixtures placed) {
+        var core = placed.core();
+        core.tick(placed.helper().getLevel(), core.getBlockPos(), core.getBlockState(), core);
+    }
+
+    private static void checkRefusedFuel(LargeGeneratorFixtures placed) {
+        var helper = placed.helper();
+        var part = helper.getBlockEntity(LAST, LargeGeneratorPartBlockEntity.class);
+        var fuel = new ItemStack(Items.COAL);
+        for (Direction side : Direction.values()) {
+            var left = HopperBlockEntity.addItem(null, part.getContainer(), fuel.copy(), side);
+            helper.assertTrue(ItemStack.matches(left, fuel), "hopper lost fuel at " + side);
+        }
+        var left = HopperBlockEntity.addItem(null, placed.core(), fuel.copy(), null);
+        helper.assertTrue(ItemStack.matches(left, fuel), "unsided insertion took fuel");
+        helper.assertTrue(placed.core().isEmpty(), "fuel in unfinished generator");
+    }
+
+    /** The last part enables ordinary menu use, fuel insertion and the 63-tick start. */
+    public static void theLastPartStartsTheGenerator(GameTestHelper helper) {
+        var placed = build(helper, makeMenuPlayer(helper, CORE), CORE, 27);
+        checkRefusedFuel(placed);
+        placed.addPart(cell(placed, 15), ItemInit.ADVANCED_GENERATOR_POWER_RACK.get());
+        checkCells(placed, 31);
+        checkMenuAndFuel(placed);
+        placed.player().closeContainer();
+        placed.startAndRun()
+                .thenExecute(() -> {
+                    placed.assertState(State.ON);
+                    placed.assertStored(800);
+                    helper.assertTrue(placed.core().isEmpty(), "coal not burned");
+                })
+                .thenSucceed();
+    }
+
+    private static void checkMenuAndFuel(LargeGeneratorFixtures placed) {
+        var helper = placed.helper();
+        placed.useAt(CORE, Direction.UP);
+        helper.assertTrue(placed.player().containerMenu instanceof LargeGeneratorMenu, "no menu");
+        var part = helper.getBlockEntity(LAST, LargeGeneratorPartBlockEntity.class);
+        var left =
+                HopperBlockEntity.addItem(
+                        null, part.getContainer(), new ItemStack(Items.COAL), Direction.UP);
+        helper.assertTrue(left.isEmpty(), "hopper kept coal");
+        helper.assertValueEqual(placed.core().countItem(Items.COAL), 1, "coal in core");
+    }
+
+    /** The registered block item skips all four assembly clicks. */
+    public static void theAssembledItemPlacesACompleteGenerator(GameTestHelper helper) {
+        checkCells(LargeGeneratorFixtures.place(helper), 31);
+        helper.succeed();
+    }
+
+    /** A saved cell without the parts property keeps its cell and loads as complete. */
+    public static void aStateWithNoPartsValueIsComplete(GameTestHelper helper) {
+        var block = BlockInit.LARGE_GENERATOR.get();
+        helper.assertValueEqual(
+                block.getStateDefinition().getPossibleStates().size(), 1984, "states");
+        var blocks = helper.getLevel().registryAccess().lookupOrThrow(Registries.BLOCK);
+        for (int i = 0; i < 16; i++) {
+            var state = block.defaultBlockState().setValue(LargeGeneratorBlock.CELL, i);
+            var tag = NbtUtils.writeBlockState(state.setValue(LargeGeneratorBlock.PARTS, 1));
+            tag.getCompoundOrEmpty("Properties").remove("parts");
+            var loaded = NbtUtils.readBlockState(blocks, tag);
+            helper.assertValueEqual(loaded, state, "default state at cell " + i);
+            helper.assertValueEqual(loaded.getValue(LargeGeneratorBlock.PARTS), 31, "default mask");
+        }
+        helper.succeed();
+    }
+
+    /** The real kit command gives each part once, including overflow at the player's feet. */
+    public static void theKitHoldsTheFiveParts(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var server = helper.getLevel().getServer();
+        var source = server.createCommandSourceStack().withEntity(player).withSuppressedOutput();
+        server.getCommands().performPrefixedCommand(source, "projectnublar machine kit");
+        for (Item part : parts(31)) {
+            int given = player.getInventory().countItem(part);
+            given += LargeGeneratorBlockGameTests.count(helper, part);
+            helper.assertValueEqual(given, 1, "kit count for " + part);
+        }
+        helper.succeed();
+    }
+
+    private static BlockPos cell(LargeGeneratorFixtures placed, int index) {
+        return LargeGeneratorCells.cellPos(placed.core().getBlockPos(), Direction.NORTH, index);
+    }
+
+    private static void checkCells(LargeGeneratorFixtures placed, int mask) {
+        for (int i = 0; i < 16; i++) {
+            checkCell(placed, i, mask);
+        }
+    }
+
+    private static void checkCell(LargeGeneratorFixtures placed, int index, int mask) {
+        var helper = placed.helper();
+        var level = helper.getLevel();
+        var pos = cell(placed, index);
+        var state = level.getBlockState(pos);
+        helper.assertTrue(state.is(BlockInit.LARGE_GENERATOR.get()), "missing cell " + index);
+        helper.assertValueEqual(state.getValue(LargeGeneratorBlock.CELL), index, "cell at " + pos);
+        helper.assertValueEqual(state.getValue(LargeGeneratorBlock.PARTS), mask, "parts at " + pos);
+        helper.assertValueEqual(LargeGeneratorBlock.isComplete(state), mask == 31, "complete");
+        helper.assertTrue(
+                LargeGeneratorBlock.findCore(level, pos, state) == placed.core(),
+                "changed owner at " + pos);
+    }
+}

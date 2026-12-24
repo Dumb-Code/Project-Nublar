@@ -422,16 +422,6 @@ public final class PowerTestInit {
                         LargeGeneratorBlockGameTests
                                 ::largeGeneratorIsRefusedAtTheBuildHeightAndTheWorldBorder);
         TEST_FUNCTIONS.register(
-                "largegeneratorbreakswholefromeachcellwithoneitemandthefuelonce",
-                () ->
-                        LargeGeneratorBlockGameTests
-                                ::largeGeneratorBreaksWholeFromEachCellWithOneItemAndTheFuelOnce);
-        TEST_FUNCTIONS.register(
-                "largegeneratorcreativebreakdropsnoitembutthefuel",
-                () ->
-                        LargeGeneratorBlockGameTests
-                                ::largeGeneratorCreativeBreakDropsNoItemButTheFuel);
-        TEST_FUNCTIONS.register(
                 "largegeneratorleavesthegeneratorbesideitwhole",
                 () -> LargeGeneratorBlockGameTests::largeGeneratorLeavesTheGeneratorBesideItWhole);
         TEST_FUNCTIONS.register(
@@ -752,26 +742,8 @@ public final class PowerTestInit {
                 "waterandlavaleaveeverylabblockstanding",
                 () -> SolidBlockReloadGameTests::waterAndLavaLeaveEveryLabBlockStanding);
         TEST_FUNCTIONS.register(
-                "largegeneratorexplosionwithdropdecaydropsexactlyoneitem",
-                () ->
-                        LargeGeneratorBlockGameTests
-                                ::largeGeneratorExplosionWithDropDecayDropsExactlyOneItem);
-        TEST_FUNCTIONS.register(
-                "largegeneratorquerythenremovaldropsoneitemandthefuelonce",
-                () ->
-                        LargeGeneratorBlockGameTests
-                                ::largeGeneratorQueryThenRemovalDropsOneItemAndTheFuelOnce);
-        TEST_FUNCTIONS.register(
                 "largegeneratordropqueryalonechangesnothing",
-                () -> LargeGeneratorBlockGameTests::largeGeneratorDropQueryAloneChangesNothing);
-        TEST_FUNCTIONS.register(
-                "largegeneratoracrossachunkborderdropsoneitemandthefuelonce",
-                () ->
-                        LargeGeneratorBlockGameTests
-                                ::largeGeneratorAcrossAChunkBorderDropsOneItemAndTheFuelOnce);
-        TEST_FUNCTIONS.register(
-                "alargegeneratorkeepsitsdyeanditsnamefromanycell",
-                () -> LargeGeneratorDyeGameTests::aLargeGeneratorKeepsItsDyeAndItsNameFromAnyCell);
+                () -> LargeGeneratorBlockGameTests::aQuestionForTheDropsAloneChangesNothing);
         TEST_FUNCTIONS.register(
                 "adyedlargegeneratorinanexplosionstilldropsexactlyoneitemwithitsdye",
                 () ->
@@ -927,6 +899,46 @@ public final class PowerTestInit {
                 () -> TurnedLabGameTests::earlyGeneratorLootAtTheSourceKeepsDyeAndName);
         TEST_FUNCTIONS.register("earlygeneratorlootatanothercellkeepsdyeandname",
                 () -> TurnedLabGameTests::earlyGeneratorLootAtAnotherCellKeepsDyeAndName);
+        TEST_FUNCTIONS.register("ageneratorkeepsitspartsafterareloadofitschunks",
+                () -> GeneratorAssemblyGameTests::aGeneratorKeepsItsPartsAfterAReloadOfItsChunks);
+        TEST_FUNCTIONS.register("anunfinishedgeneratortakesnofuelmakesnoenergyandopensnoscreen",
+                () -> GeneratorAssemblyGameTests::anUnfinishedGeneratorTakesNoFuelMakesNoEnergyAndOpensNoScreen);
+        TEST_FUNCTIONS.register("apartgoesonfromeachofthe16cells",
+                () -> GeneratorAssemblyGameTests::aPartGoesOnFromEachOfThe16Cells);
+        TEST_FUNCTIONS.register("apartisrefusedandnotusedwhileacellisnotloaded",
+                () -> GeneratorAssemblyGameTests::aPartIsRefusedAndNotUsedWhileACellIsNotLoaded);
+        TEST_FUNCTIONS.register("astatewithnopartsvalueiscomplete",
+                () -> GeneratorAssemblyGameTests::aStateWithNoPartsValueIsComplete);
+        TEST_FUNCTIONS.register("awrongpartgivesthemessageandstaysinthehand",
+                () -> GeneratorAssemblyGameTests::aWrongPartGivesTheMessageAndStaysInTheHand);
+        TEST_FUNCTIONS.register("nocellislostwhileapartgoeson",
+                () -> GeneratorAssemblyGameTests::noCellIsLostWhileAPartGoesOn);
+        TEST_FUNCTIONS.register("theassembleditemplacesacompletegenerator",
+                () -> GeneratorAssemblyGameTests::theAssembledItemPlacesACompleteGenerator);
+        TEST_FUNCTIONS.register("thehousingneedsthechassisandtheotherthreegooninanyorder",
+                () -> GeneratorAssemblyGameTests::theHousingNeedsTheChassisAndTheOtherThreeGoOnInAnyOrder);
+        TEST_FUNCTIONS.register("thekitholdsthefiveparts",
+                () -> GeneratorAssemblyGameTests::theKitHoldsTheFiveParts);
+        TEST_FUNCTIONS.register("thelastpartstartsthegenerator",
+                () -> GeneratorAssemblyGameTests::theLastPartStartsTheGenerator);
+        TEST_FUNCTIONS.register("acompletegeneratorgivesnoassembleditem",
+                () -> LargeGeneratorBlockGameTests::aCompleteGeneratorGivesNoAssembledItem);
+        TEST_FUNCTIONS.register("acreativebreakgivesnopart",
+                () -> LargeGeneratorBlockGameTests::aCreativeBreakGivesNoPart);
+        TEST_FUNCTIONS.register("ageneratoracrossachunkbordergiveseachplacedpartonce",
+                () -> LargeGeneratorBlockGameTests::aGeneratorAcrossAChunkBorderGivesEachPlacedPartOnce);
+        TEST_FUNCTIONS.register("anexplosionwithdropdecaygiveseachplacedpartonce",
+                () -> LargeGeneratorBlockGameTests::anExplosionWithDropDecayGivesEachPlacedPartOnce);
+        TEST_FUNCTIONS.register("aplayerbreakgiveseachplacedpartonce",
+                () -> LargeGeneratorBlockGameTests::aPlayerBreakGivesEachPlacedPartOnce);
+        TEST_FUNCTIONS.register("aquestionthenaremovalgiveseachplacedpartonce",
+                () -> LargeGeneratorBlockGameTests::aQuestionThenARemovalGivesEachPlacedPartOnce);
+        TEST_FUNCTIONS.register("thefueldropsoncebesidetheparts",
+                () -> LargeGeneratorBlockGameTests::theFuelDropsOnceBesideTheParts);
+        TEST_FUNCTIONS.register("ageneratorbuiltagainfromitsownpartshasitsdyeanditsname",
+                () -> LargeGeneratorDyeGameTests::aGeneratorBuiltAgainFromItsOwnPartsHasItsDyeAndItsName);
+        TEST_FUNCTIONS.register("thechassiscarriesthedyeandthename",
+                () -> LargeGeneratorDyeGameTests::theChassisCarriesTheDyeAndTheName);
     }
 
     private PowerTestInit() {

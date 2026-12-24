@@ -225,6 +225,11 @@ public class ModLangProvider extends LanguageProvider {
         addItem(incubator.maxUpgradedItem(), "Incubator (Max Upgraded)");
         addItem(ItemInit.SMALL_CONTAINER_UPGRADE, "Small Container");
         addItem(ItemInit.LARGE_CONTAINER_UPGRADE, "Large Container");
+        addItem(ItemInit.ADVANCED_GENERATOR_CHASSIS, "Advanced Generator Chassis");
+        addItem(ItemInit.ADVANCED_GENERATOR_HOUSING, "Advanced Generator Housing");
+        addItem(ItemInit.ADVANCED_GENERATOR_POWER_RACK, "Advanced Generator Power Rack");
+        addItem(ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT, "Advanced Generator Breaker Unit");
+        addItem(ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE, "Advanced Generator Control Console");
         add("tooltip.projectnublar.warm_bulb",
                 "Incubator bulb: eggs are ready in 25 minutes. Light 11");
         add("tooltip.projectnublar.warmer_bulb",

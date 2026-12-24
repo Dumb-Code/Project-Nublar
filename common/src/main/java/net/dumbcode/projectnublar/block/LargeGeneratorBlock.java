@@ -1,15 +1,22 @@
 package net.dumbcode.projectnublar.block;
 
 import com.mojang.serialization.MapCodec;
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -40,6 +47,10 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     public static final IntegerProperty CELL =
             IntegerProperty.create("cell", 0, LargeGeneratorCells.CELLS - 1);
 
+    /** One bit per fitted part. Every cell holds the same mask. */
+    public static final IntegerProperty PARTS =
+            IntegerProperty.create("parts", 1, LargeGeneratorParts.FULL_MASK);
+
     private static final MapCodec<LargeGeneratorBlock> LARGE_CODEC =
             simpleCodec(LargeGeneratorBlock::new);
     private static final int SILENT_REMOVAL_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -47,8 +58,11 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     /** Creates a generator whose plain front points along the placer's facing. */
     public LargeGeneratorBlock(Properties properties) {
         super(properties, Kind.LARGE);
-        registerDefaultState(
-                stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(CELL, 0));
+        // Saved cells with no parts property belong to complete generators.
+        registerDefaultState(stateDefinition.any()
+                .setValue(FACING, Direction.NORTH)
+                .setValue(CELL, 0)
+                .setValue(PARTS, LargeGeneratorParts.FULL_MASK));
     }
 
     @Override
@@ -58,7 +72,12 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, CELL);
+        builder.add(FACING, CELL, PARTS);
+    }
+
+    /** Returns whether this generator cell has all five parts. */
+    public static boolean isComplete(BlockState state) {
+        return MachineAssembly.isComplete(state.getValue(PARTS), LargeGeneratorParts.COUNT);
     }
 
     @Override
@@ -110,7 +129,8 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
                 (world, pos, current, core) -> core.tick(world, pos, current, core));
     }
 
-    private static BlockPos corePos(BlockPos pos, BlockState state) {
+    /** Returns the core position for this generator cell without reading another chunk. */
+    public static BlockPos corePos(BlockPos pos, BlockState state) {
         return LargeGeneratorCells.corePos(pos, state.getValue(FACING), state.getValue(CELL));
     }
 
@@ -125,7 +145,7 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
         return level;
     }
 
-    // Both properties must match. A nearby generator can occupy a missing cell.
+    // All properties must match. A nearby generator can occupy a missing cell.
     private static @Nullable BlockGetter matchingCore(
             BlockGetter level, BlockPos core, BlockState state) {
         BlockGetter blocks = loadedAt(level, core);
@@ -188,6 +208,66 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
         }
     }
 
+    @Override
+    protected InteractionResult useItemOn(
+            ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
+        if (ItemInit.isGeneratorPart(stack.getItem())) {
+            return InteractionResult.PASS;
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    /**
+     * Checks the whole footprint without loading chunks. On the server, fits one part before
+     * notifying neighbours. The caller handles the held stack and the sound.
+     */
+    public static boolean tryAddPart(Level level, BlockPos core, BlockState base, int part) {
+        var cells = new BlockPos[LargeGeneratorCells.CELLS];
+        Direction facing = base.getValue(FACING);
+        for (int i = 0; i < cells.length; i++) {
+            BlockPos pos = LargeGeneratorCells.cellPos(core, facing, i);
+            var blocks = loadedAt(level, pos);
+            if (blocks == null || blocks.getBlockState(pos) != base.setValue(CELL, i)) {
+                return false;
+            }
+            cells[i] = pos;
+        }
+
+        int placed = base.getValue(PARTS);
+        if (!MachineAssembly.canPlace(placed, part, LargeGeneratorParts.requiresMask(part))) {
+            return false;
+        }
+        if (level.isClientSide()) {
+            return true;
+        }
+        var owner = findCore(level, core, base);
+        if (owner == null || !owner.takeHandover()) {
+            return false;
+        }
+        return updateParts(level, cells, base, base.setValue(PARTS, placed | (1 << part)));
+    }
+
+    private static boolean updateParts(
+            Level level, BlockPos[] cells, BlockState before, BlockState after) {
+        // A shape update while the masks differ would see an orphan.
+        for (int i = 0; i < cells.length; i++) {
+            if (!level.setBlock(cells[i], after.setValue(CELL, i), SILENT_REMOVAL_FLAGS)) {
+                for (int j = 0; j < i; j++) {
+                    level.setBlock(cells[j], before.setValue(CELL, j), SILENT_REMOVAL_FLAGS);
+                }
+                return false;
+            }
+        }
+        for (int i = 0; i < cells.length; i++) {
+            BlockPos pos = cells[i];
+            level.updateNeighborsAt(pos, after.getBlock());
+            after.setValue(CELL, i).updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
+            PowerHooks.memberChanged(level, pos);
+        }
+        return true;
+    }
+
     /** Resolves the painted hull from any of the sixteen cells without loading a chunk. */
     @Override
     protected @Nullable LargeGeneratorBlockEntity dyeOwner(
@@ -209,7 +289,7 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
             }
             return InteractionResult.SUCCESS;
         }
-        if (owner.isHandoverPending()) {
+        if (!isComplete(state) || owner.isHandoverPending()) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide()) {
@@ -228,15 +308,31 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         var owner = ownerForDrops(state, params);
-        if (owner == null) {
-            return isSource(state) ? super.getDrops(state, params) : List.of();
-        }
-        // The loot table copies the core's name and paint before removal in an explosion.
-        if (!owner.takeHandover()) {
+        if (owner == null && !isSource(state)) {
             return List.of();
         }
-        return super.getDrops(state.setValue(CELL, 0),
-                params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner));
+        if (owner != null) {
+            // A blast can ask before the mirrored core has had its first tick.
+            if (!owner.takeHandover()) {
+                return List.of();
+            }
+            params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner);
+        }
+
+        int placed = state.getValue(PARTS);
+        List<ItemStack> drops = new ArrayList<>(LargeGeneratorParts.COUNT);
+        for (int part = 0; part < LargeGeneratorParts.COUNT; part++) {
+            if ((placed & (1 << part)) == 0) {
+                continue;
+            }
+            var stack = new ItemStack(ItemInit.ADVANCED_GENERATOR_PARTS.get(part).get());
+            if (part == LargeGeneratorParts.CHASSIS && owner != null) {
+                stack.set(DataComponentInit.BODY_DYE.get(), owner.dye().body());
+                stack.set(DataComponents.CUSTOM_NAME, owner.getCustomName());
+            }
+            drops.add(stack);
+        }
+        return drops;
     }
 
     private static @Nullable LargeGeneratorBlockEntity ownerForDrops(

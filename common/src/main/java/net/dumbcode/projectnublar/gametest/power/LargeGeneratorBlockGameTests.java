@@ -1,6 +1,9 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.PART_SETS;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.build;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.parts;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 
 import java.util.ArrayList;
@@ -184,22 +187,24 @@ public final class LargeGeneratorBlockGameTests {
         }
     }
 
-    /** Mining any cell in survival drops one machine and exactly the contents of the core. */
-    public static void largeGeneratorBreaksWholeFromEachCellWithOneItemAndTheFuelOnce(
-            GameTestHelper helper) {
+    /** Mining any cell in survival drops only the fitted parts and the contents of the core. */
+    public static void aPlayerBreakGivesEachPlacedPartOnce(GameTestHelper helper) {
         checkEachCell(helper, CORE, Action.SURVIVAL);
         helper.succeed();
     }
 
     /** A creative break suppresses the block loot and still empties the fuel slots. */
-    public static void largeGeneratorCreativeBreakDropsNoItemButTheFuel(GameTestHelper helper) {
+    public static void aCreativeBreakGivesNoPart(GameTestHelper helper) {
         var creative = (ServerPlayer) helper.makeMockServerPlayer(GameType.CREATIVE);
-        for (BlockPos pos : List.of(CORE, LAST)) {
-            place(helper).fuel(FUEL);
-            mine(helper, creative, pos);
-            checkGone(helper, Direction.NORTH);
-            checkDrops(helper, 0, FUEL);
-            helper.getEntities(EntityTypes.ITEM).forEach(ItemEntity::discard);
+        var builder = makeMenuPlayer(helper, CORE);
+        for (int mask : PART_SETS) {
+            for (int i = 0; i < 16; i++) {
+                build(helper, builder, CORE, mask).fuel(FUEL);
+                mine(helper, creative, cell(CORE, Direction.NORTH, i));
+                checkGone(helper, Direction.NORTH);
+                checkDrops(helper, 0, FUEL);
+                helper.getEntities(EntityTypes.ITEM).forEach(ItemEntity::discard);
+            }
         }
         helper.succeed();
     }
@@ -263,17 +268,21 @@ public final class LargeGeneratorBlockGameTests {
         return total;
     }
 
-    private static void checkDrops(GameTestHelper helper, int machines, int coal) {
+    private static void checkDrops(GameTestHelper helper, int mask, int coal) {
         helper.assertValueEqual(
                 count(helper, BlockInit.LARGE_GENERATOR.get().asItem()),
-                machines,
+                0,
                 "generator items");
+        var expected = parts(mask);
+        for (Item part : parts(31)) {
+            helper.assertValueEqual(count(helper, part), expected.contains(part) ? 1 : 0,
+                    "drops of " + part);
+        }
         helper.assertValueEqual(count(helper, Items.COAL), coal, "coal dropped");
     }
 
-    /** A blast gives exactly one generator and all its fuel even with block drop decay. */
-    public static void largeGeneratorExplosionWithDropDecayDropsExactlyOneItem(
-            GameTestHelper helper) {
+    /** A blast gives all the parts and fuel even with block drop decay. */
+    public static void anExplosionWithDropDecayGivesEachPlacedPartOnce(GameTestHelper helper) {
         var level = helper.getLevel();
         var rules = level.getGameRules();
         boolean previous = rules.get(GameRules.BLOCK_EXPLOSION_DROP_DECAY);
@@ -286,23 +295,21 @@ public final class LargeGeneratorBlockGameTests {
         helper.succeed();
     }
 
-    /** A breaker collects one generator and the contents of each fuel slot. */
-    public static void largeGeneratorQueryThenRemovalDropsOneItemAndTheFuelOnce(
-            GameTestHelper helper) {
+    /** A breaker collects the parts and the contents of each fuel slot. */
+    public static void aQuestionThenARemovalGivesEachPlacedPartOnce(GameTestHelper helper) {
         checkEachCell(helper, CORE, Action.QUERY_AND_REMOVE);
         checkEachCell(helper, CORE, Action.BREAK_HOOK_AND_QUERY);
         helper.succeed();
     }
 
-    /** Every cell previews one generator without spending fuel or changing the world. */
-    public static void largeGeneratorDropQueryAloneChangesNothing(GameTestHelper helper) {
+    /** Every cell previews the same parts without spending fuel or changing the world. */
+    public static void aQuestionForTheDropsAloneChangesNothing(GameTestHelper helper) {
         checkEachCell(helper, CORE, Action.QUERY_ONLY);
         helper.succeed();
     }
 
-    /** A generator with its two columns in different chunks gives one item and all its fuel. */
-    public static void largeGeneratorAcrossAChunkBorderDropsOneItemAndTheFuelOnce(
-            GameTestHelper helper) {
+    /** Both columns give the same loot when the generator spans two chunks. */
+    public static void aGeneratorAcrossAChunkBorderGivesEachPlacedPartOnce(GameTestHelper helper) {
         checkEachCell(
                 helper, MachineDropGameTests.eastOfChunkBorder(helper).west(), Action.SURVIVAL);
         helper.succeed();
@@ -320,17 +327,61 @@ public final class LargeGeneratorBlockGameTests {
                         new ItemStack(Items.STICK, 3),
                         new ItemStack(Items.BLAZE_ROD, 4),
                         new ItemStack(Items.CHARCOAL, 2));
-        for (BlockPos target : cells) {
-            LargeGeneratorFixtures.place(helper, player, core, Direction.NORTH);
-            MachineDropGameTests.checkCell(
-                    helper,
-                    action,
-                    cells,
-                    target,
-                    List.of(BlockInit.LARGE_GENERATOR.get().asItem()),
-                    fuel,
-                    () -> mine(helper, player, target));
+        for (int mask : PART_SETS) {
+            for (BlockPos target : cells) {
+                build(helper, player, core, mask);
+                MachineDropGameTests.checkCell(
+                        helper,
+                        action,
+                        cells,
+                        target,
+                        parts(mask),
+                        fuel,
+                        () -> mine(helper, player, target));
+            }
         }
+    }
+
+    /** Pick block gives the assembled item, but even a complete generator drops only parts. */
+    public static void aCompleteGeneratorGivesNoAssembledItem(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var assembled = new ItemStack(BlockInit.LARGE_GENERATOR.get());
+        var level = helper.getLevel();
+        for (int mask : PART_SETS) {
+            build(helper, player, CORE, mask);
+            for (int i = 0; i < 16; i++) {
+                var pos = helper.absolutePos(cell(CORE, Direction.NORTH, i));
+                var state = level.getBlockState(pos);
+                var picked = state.getCloneItemStack(level, pos, false);
+                helper.assertTrue(ItemStack.matches(picked, assembled), "pick at " + pos);
+                var drops = Block.getDrops(state, level, pos, level.getBlockEntity(pos));
+                helper.assertFalse(drops.isEmpty(), "empty loot at " + pos);
+                for (ItemStack drop : drops) {
+                    helper.assertFalse(drop.is(assembled.getItem()), "assembled drop at " + pos);
+                }
+            }
+            level.removeBlock(helper.absolutePos(CORE), false);
+        }
+        helper.succeed();
+    }
+
+    /** World destruction spills two stacks of the same fuel once, beside the part loot. */
+    public static void theFuelDropsOnceBesideTheParts(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var level = helper.getLevel();
+        for (int mask : PART_SETS) {
+            for (int i = 0; i < 16; i++) {
+                var placed = build(helper, player, CORE, mask);
+                placed.fuel(7);
+                placed.core().setItem(3, new ItemStack(Items.COAL, 11));
+                var pos = helper.absolutePos(cell(CORE, Direction.NORTH, i));
+                helper.assertTrue(level.destroyBlock(pos, true), "destroy at " + pos);
+                checkGone(helper, Direction.NORTH);
+                checkDrops(helper, mask, 18);
+                helper.getEntities(EntityTypes.ITEM).forEach(ItemEntity::discard);
+            }
+        }
+        helper.succeed();
     }
 
     /** A second generator occupying two gaps in the first keeps every cell and its fuel. */
@@ -355,7 +406,7 @@ public final class LargeGeneratorBlockGameTests {
         }
         checkCells(helper, beside, Direction.NORTH, second.core());
         helper.assertValueEqual(second.core().getItem(0).getCount(), FUEL, "neighbour's fuel");
-        checkDrops(helper, 1, 0);
+        checkDrops(helper, 31, 0);
         helper.succeed();
     }
 
@@ -377,7 +428,7 @@ public final class LargeGeneratorBlockGameTests {
         level.setBlockEntity(loaded);
         helper.startSequence()
                 .thenExecuteAfter(1, () -> checkGone(helper, Direction.NORTH))
-                .thenExecuteAfter(2, () -> checkDrops(helper, 1, FUEL))
+                .thenExecuteAfter(2, () -> checkDrops(helper, 31, FUEL))
                 .thenSucceed();
     }
 
@@ -549,7 +600,7 @@ public final class LargeGeneratorBlockGameTests {
                             checkNetwork(helper);
                             mine(helper, placed.player(), LAST);
                             checkGone(helper, Direction.NORTH);
-                            checkDrops(helper, 1, 0);
+                            checkDrops(helper, 31, 0);
                         })
                 .thenExecuteAfter(1, () -> checkDetachedConduits(helper))
                 .thenSucceed();

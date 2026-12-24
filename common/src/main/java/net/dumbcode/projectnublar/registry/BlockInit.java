@@ -101,10 +101,10 @@ public class BlockInit {
     public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
             properties -> new GeneratorBlock(
                     LabBlockProperties.machine(properties), GeneratorBlock.Kind.CREATIVE));
-    /** One block and one item for the entire Large Generator. */
+    /** The assembled item owns pick block. The block gives the placed parts in code. */
     public static final DeferredSupplier<Block> LARGE_GENERATOR = registerBlock("large_generator",
             properties -> new LargeGeneratorBlock(
-                    LabBlockProperties.machine(properties).noOcclusion()),
+                    LabBlockProperties.machine(properties).noOcclusion().noLootTable()),
             block -> () -> new LargeGeneratorItem(block.get(),
                     ItemInit.getItemProperties("large_generator").useBlockDescriptionPrefix()));
 

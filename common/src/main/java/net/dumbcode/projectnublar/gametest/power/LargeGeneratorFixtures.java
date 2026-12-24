@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -33,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 public record LargeGeneratorFixtures(
         GameTestHelper helper, ServerPlayer player, LargeGeneratorBlockEntity core) {
     static final BlockPos CORE = new BlockPos(6, 1, 6);
+    static final List<Integer> PART_SETS = List.of(1, 3, 7, 11, 15, 19, 23, 27, 31);
 
     static LargeGeneratorFixtures place(GameTestHelper helper) {
         return place(helper, makeMenuPlayer(helper, CORE), CORE, Direction.NORTH);
@@ -59,9 +62,24 @@ public record LargeGeneratorFixtures(
     /** Places with the registered item and checks the result and the player's stack. */
     public static LargeGeneratorFixtures place(
             GameTestHelper helper, ServerPlayer player, BlockPos core, Direction facing) {
+        var assembled = BlockInit.LARGE_GENERATOR.get().asItem();
+        var placed = placeItem(helper, player, core, facing, assembled);
+        helper.assertValueEqual(
+                placed.core.getBlockState().getValue(LargeGeneratorBlock.PARTS),
+                31,
+                "assembled item");
+        return placed;
+    }
+
+    private static LargeGeneratorFixtures placeItem(
+            GameTestHelper helper,
+            ServerPlayer player,
+            BlockPos core,
+            Direction facing,
+            Item item) {
         BlockPos pos = helper.absolutePos(core);
         player.setPos(Vec3.atBottomCenterOf(pos.relative(facing.getOpposite(), 2)));
-        InteractionResult result = tryPlace(player, pos, facing);
+        InteractionResult result = tryPlace(player, pos, facing, item);
         helper.assertTrue(result.consumesAction(), "placement failed at " + core);
         helper.assertValueEqual(
                 player.getMainHandItem().getCount(),
@@ -73,13 +91,54 @@ public record LargeGeneratorFixtures(
 
     /** Uses two stacked items at an absolute target, leaving the player where the test put them. */
     static InteractionResult tryPlace(ServerPlayer player, BlockPos pos, Direction facing) {
+        return tryPlace(player, pos, facing, BlockInit.LARGE_GENERATOR.get().asItem());
+    }
+
+    static InteractionResult tryPlace(
+            ServerPlayer player, BlockPos pos, Direction facing, Item item) {
         player.setYRot(facing.toYRot());
-        ItemStack stack = new ItemStack(BlockInit.LARGE_GENERATOR.get(), 2);
+        ItemStack stack = new ItemStack(item, 2);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockPos clicked =
                 player.level().getBlockState(pos.below()).canBeReplaced() ? pos : pos.below();
         return stack.useOn(
                 new UseOnContext(player, InteractionHand.MAIN_HAND, hit(clicked, Direction.UP)));
+    }
+
+    // Keep the expected bit order independent of the list used to give loot.
+    static List<Item> parts(int mask) {
+        var items = List.of(
+                ItemInit.ADVANCED_GENERATOR_CHASSIS.get(),
+                ItemInit.ADVANCED_GENERATOR_HOUSING.get(),
+                ItemInit.ADVANCED_GENERATOR_POWER_RACK.get(),
+                ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT.get(),
+                ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get());
+        List<Item> placed = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            if ((mask & (1 << i)) != 0) {
+                placed.add(items.get(i));
+            }
+        }
+        return List.copyOf(placed);
+    }
+
+    static LargeGeneratorFixtures build(
+            GameTestHelper helper, ServerPlayer player, BlockPos core, int mask) {
+        var items = parts(mask);
+        var placed = placeItem(helper, player, core, Direction.NORTH, items.getFirst());
+        for (int i = 1; i < items.size(); i++) {
+            placed.addPart(placed.core.getBlockPos(), items.get(i));
+        }
+        helper.assertValueEqual(placed.core.getBlockState().getValue(LargeGeneratorBlock.PARTS),
+                mask, "parts after assembly");
+        return placed;
+    }
+
+    void addPart(BlockPos worldPos, Item item) {
+        var result = useAtWorldPosition(worldPos, Direction.UP, new ItemStack(item, 2));
+        helper.assertTrue(result.consumesAction(), "could not add " + item + " at " + worldPos);
+        helper.assertTrue(ItemStack.matches(player.getMainHandItem(), new ItemStack(item)),
+                "wrong stack after adding " + item);
     }
 
     /** Puts coal in the first fuel slot. */

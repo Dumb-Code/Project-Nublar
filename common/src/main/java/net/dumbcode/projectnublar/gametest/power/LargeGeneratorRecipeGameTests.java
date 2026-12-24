@@ -1,7 +1,11 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import java.util.List;
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -27,6 +31,12 @@ public final class LargeGeneratorRecipeGameTests {
         helper.assertValueEqual(
                 result.getItem(), BlockInit.LARGE_GENERATOR.get().asItem(), "crafted item");
         helper.assertValueEqual(result.getCount(), 1, "Large Generator count");
+        var core = LargeGeneratorFixtures.CORE;
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, core);
+        player.setYRot(Direction.NORTH.toYRot());
+        DyedItemGameTests.useItem(helper, player, core.below(), result);
+        helper.assertValueEqual(helper.getBlockState(core).getValue(LargeGeneratorBlock.PARTS),
+                31, "parts from the recipe");
 
         CraftingInput missingGold = grid(ItemStack.EMPTY);
         helper.assertTrue(

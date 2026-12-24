@@ -269,6 +269,9 @@ public final class MachineCommand {
                 kit.add(part.get());
             }
         }
+        for (var part : ItemInit.ADVANCED_GENERATOR_PARTS) {
+            kit.add(part.get());
+        }
         kit.add(ItemInit.IRON_COMPUTER_CHIP.get());
         kit.add(ItemInit.GOLD_COMPUTER_CHIP.get());
         kit.add(ItemInit.DIAMOND_COMPUTER_CHIP.get());

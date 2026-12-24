@@ -99,6 +99,9 @@ public class CreativeTabInit {
                                 }
                                 output.accept(BlockInit.BASIC_GENERATOR.get());
                                 output.accept(BlockInit.LARGE_GENERATOR.get());
+                                for (var part : ItemInit.ADVANCED_GENERATOR_PARTS) {
+                                    output.accept(part.get());
+                                }
                                 output.accept(BlockInit.CARNIVORE_FEEDER_ONE.get());
                                 output.accept(BlockInit.CREATIVE_GENERATOR.get());
                                 output.accept(BlockInit.POWER_CONDUIT.get());

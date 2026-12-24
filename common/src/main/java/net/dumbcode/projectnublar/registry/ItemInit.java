@@ -5,12 +5,14 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TooltipFamily;
+import net.dumbcode.projectnublar.block.LargeGeneratorParts;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.FilterItem;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.item.GeneratorPartItem;
 import net.dumbcode.projectnublar.item.IncubatedEggItem;
 import net.dumbcode.projectnublar.item.RemainsItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
@@ -48,6 +50,23 @@ public class ItemInit {
                     () -> new FossilPouchItem(getItemProperties("fossil_pouch")));
     public static final DeferredSupplier<Item> AMBER_ITEM =
             ITEMS.register("amber", () -> new AmberItem(getItemProperties("amber")));
+
+    public static final DeferredSupplier<Item> ADVANCED_GENERATOR_CHASSIS =
+            generatorPart("advanced_generator_chassis", LargeGeneratorParts.CHASSIS);
+    public static final DeferredSupplier<Item> ADVANCED_GENERATOR_HOUSING =
+            generatorPart("advanced_generator_housing", LargeGeneratorParts.HOUSING);
+    public static final DeferredSupplier<Item> ADVANCED_GENERATOR_POWER_RACK =
+            generatorPart("advanced_generator_power_rack", LargeGeneratorParts.POWER_RACK);
+    public static final DeferredSupplier<Item> ADVANCED_GENERATOR_BREAKER_UNIT =
+            generatorPart("advanced_generator_breaker_unit", LargeGeneratorParts.BREAKER_UNIT);
+    public static final DeferredSupplier<Item> ADVANCED_GENERATOR_CONTROL_CONSOLE =
+            generatorPart("advanced_generator_control_console",
+                    LargeGeneratorParts.CONTROL_CONSOLE);
+
+    /** The five items in the bit order of the generator block state. */
+    public static final List<DeferredSupplier<Item>> ADVANCED_GENERATOR_PARTS = List.of(
+            ADVANCED_GENERATOR_CHASSIS, ADVANCED_GENERATOR_HOUSING, ADVANCED_GENERATOR_POWER_RACK,
+            ADVANCED_GENERATOR_BREAKER_UNIT, ADVANCED_GENERATOR_CONTROL_CONSOLE);
 
     public static final DeferredSupplier<Item> DEV_STICK =
             ITEMS.register("dev_stick", () -> new DebugStick(getItemProperties("dev_stick")));
@@ -200,6 +219,15 @@ public class ItemInit {
         TooltipFamily.effectLineOfItemId(name).ifPresent(line ->
                 properties.component(DataComponents.LORE, line));
         return properties;
+    }
+
+    private static DeferredSupplier<Item> generatorPart(String name, int part) {
+        return ITEMS.register(name, () -> new GeneratorPartItem(getItemProperties(name), part));
+    }
+
+    /** Returns whether the generator must leave this click to a part item. */
+    public static boolean isGeneratorPart(Item item) {
+        return item instanceof GeneratorPartItem;
     }
 
     public static void loadClass() {
