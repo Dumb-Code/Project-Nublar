@@ -18,13 +18,13 @@ An adult with no gene for size, speed or strength. The test `SpeciesPagesTest` c
 | --- | --- | --- |
 | Health | 155 (77.5 hearts) | `stats.max_health` |
 | Attack damage | 16 (8 hearts) | `stats.attack_damage` |
-| Hitbox (width × height) | 1.56 × 4 blocks | `TyrannosaurusRexEntity.correctedBaseBox` |
+| Hitbox (width × height) | 1.56 × 4 blocks | `TyrannosaurusRexEntity`: `BOX_WIDTH`, `BOX_HEIGHT` |
 | Walk speed | 2.2 blocks per second | `movement.walk_speed` |
 | Run speed | 6.5 blocks per second | `movement.run_speed` |
 | Group size | 1 to 2 animals | `group.group_size_min`, `group.group_size_max` |
 | Growth | 45 in-game days | `growth.growth_days` |
 | Adult mass | 3,820 kg | `body.adult_mass_kg` |
-| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of the hitbox height |
+| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of `MOVEMENT_BOX_HEIGHT`, or `movement.adult_step_height_blocks` when the file has it |
 | Fence height that its jump needs | no jump | `movement.two_block_jump` |
 | Unpowered fences that it breaks | Low Security and High Security | D536 |
 

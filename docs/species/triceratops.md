@@ -17,13 +17,13 @@ An adult with no gene for size, speed or strength. The test `SpeciesPagesTest` c
 | --- | --- | --- |
 | Health | 140 (70 hearts) | `stats.max_health` |
 | Attack damage | 13 (6.5 hearts) | `stats.attack_damage` |
-| Hitbox (width × height) | 1.45 × 3 blocks | `TriceratopsEntity.correctedBaseBox` |
+| Hitbox (width × height) | 1.45 × 3 blocks | `TriceratopsEntity`: `BOX_WIDTH`, `BOX_HEIGHT` |
 | Walk speed | 1.4 blocks per second | `movement.walk_speed` |
 | Run speed | 4 blocks per second | `movement.run_speed` |
 | Group size | 4 to 6 animals | `group.group_size_min`, `group.group_size_max` |
 | Growth | 47 in-game days | `growth.growth_days` |
 | Adult mass | 6,940 kg | `body.adult_mass_kg` |
-| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of the hitbox height |
+| Fence height that its body needs | above 1 block | `MassRules.stepHeight` of `MOVEMENT_BOX_HEIGHT`, or `movement.adult_step_height_blocks` when the file has it |
 | Fence height that its jump needs | no jump | `movement.two_block_jump` |
 | Unpowered fences that it breaks | Low Security and High Security | D536 |
 

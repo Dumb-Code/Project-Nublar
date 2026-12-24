@@ -154,6 +154,9 @@ public record SpeciesData(
      */
     static final Map<String, MapCodec<?>> NESTED_CODECS = Map.ofEntries(
             Map.entry(GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC),
+            Map.entry(BODY_KEY + ".spine", BodySpine.MAP_CODEC),
+            Map.entry(BODY_KEY + ".spine.trunk", BodySpine.TrunkBox.MAP_CODEC),
+            Map.entry(MOVEMENT_KEY + ".leaves", LeafRule.MAP_CODEC),
             Map.entry(GROWTH_KEY + ".young_size_ratios", YoungSizeRatios.MAP_CODEC),
             Map.entry(GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
@@ -350,13 +353,43 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code group} block: herd or pack size and who leads it.
+     * The {@code group} block: herd or pack size, who leads it, and how it walks. A herd above its
+     * {@code bandLimit} walks in bands of {@code bandSize} animals; a species with no limit never
+     * makes bands, and nobody reads the band size and the band gap then.
      *
      * @param groupSizeMin     {@code group_size_min}: the smallest group, in animals
      * @param groupSizeMax     {@code group_size_max}: the largest group, in animals
      * @param dominanceWeights {@code dominance_weights}
+     * @param bandLimit        {@code band_limit}: the largest herd that walks as one band; empty
+     *                         for a species that never makes bands
+     * @param bandSize         {@code band_size}: the most animals of one band; the limit when the
+     *                         key is absent
+     * @param bandGapBlocks    {@code band_gap_blocks}: the free ground between two bands on a
+     *                         relaxed journey in open ground, in blocks
+     * @param roamsFreely      {@code roams_freely}: whether the group makes roaming journeys at any
+     *                         time; {@code false} for one that makes them only when its home area
+     *                         lacks food or water
+     * @param pitchOpenBlocks  {@code pitch_open_blocks}: the distance between two rows of a herd in
+     *                         open ground; empty for the distance that the bodies give
+     * @param pitchTightBlocks {@code pitch_tight_blocks}: the same in tight ground and on an urgent
+     *                         trip
      */
-    public record Group(int groupSizeMin, int groupSizeMax, DominanceWeights dominanceWeights) {
+    public record Group(
+            int groupSizeMin,
+            int groupSizeMax,
+            DominanceWeights dominanceWeights,
+            Optional<Integer> bandLimit,
+            int bandSize,
+            double bandGapBlocks,
+            boolean roamsFreely,
+            Optional<Double> pitchOpenBlocks,
+            Optional<Double> pitchTightBlocks) {
+        /** The fewest animals of a band, and the smallest limit. */
+        static final int MIN_BAND_SIZE = 2;
+
+        /** The band gap of a file that names none, in blocks. */
+        public static final double DEFAULT_BAND_GAP_BLOCKS = 12;
+
         /** The keys of the {@code group} block. */
         public static final MapCodec<Group> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -365,15 +398,58 @@ public record SpeciesData(
                         WholeNumber.CODEC.fieldOf("group_size_max")
                                 .forGetter(Group::groupSizeMax),
                         DominanceWeights.CODEC.fieldOf("dominance_weights")
-                                .forGetter(Group::dominanceWeights)
-                ).apply(instance, Group::new));
+                                .forGetter(Group::dominanceWeights),
+                        WholeNumber.CODEC.optionalFieldOf("band_limit")
+                                .forGetter(Group::bandLimit),
+                        WholeNumber.CODEC.optionalFieldOf("band_size")
+                                .forGetter(Group::ownBandSize),
+                        Codec.DOUBLE.optionalFieldOf("band_gap_blocks", DEFAULT_BAND_GAP_BLOCKS)
+                                .forGetter(Group::bandGapBlocks),
+                        Codec.BOOL.optionalFieldOf("roams_freely", true)
+                                .forGetter(Group::roamsFreely),
+                        Codec.DOUBLE.optionalFieldOf("pitch_open_blocks")
+                                .forGetter(Group::pitchOpenBlocks),
+                        Codec.DOUBLE.optionalFieldOf("pitch_tight_blocks")
+                                .forGetter(Group::pitchTightBlocks)
+                ).apply(instance, Group::fromFile));
 
         /** The {@code group} block as a JSON object. */
         public static final Codec<Group> CODEC = MAP_CODEC.codec();
 
-        /** Checks the weights. */
+        /** Checks the weights and the optional keys. */
         public Group {
             Objects.requireNonNull(dominanceWeights, "dominanceWeights");
+            Objects.requireNonNull(bandLimit, "bandLimit");
+            Objects.requireNonNull(pitchOpenBlocks, "pitchOpenBlocks");
+            Objects.requireNonNull(pitchTightBlocks, "pitchTightBlocks");
+        }
+
+        /** A block that names none of the optional keys: no bands, and it roams freely. */
+        public Group(int groupSizeMin, int groupSizeMax, DominanceWeights dominanceWeights) {
+            this(groupSizeMin, groupSizeMax, dominanceWeights, Optional.empty(), MIN_BAND_SIZE,
+                    DEFAULT_BAND_GAP_BLOCKS, true, Optional.empty(), Optional.empty());
+        }
+
+        private static Group fromFile(int groupSizeMin, int groupSizeMax,
+                                      DominanceWeights dominanceWeights,
+                                      Optional<Integer> bandLimit, Optional<Integer> bandSize,
+                                      double bandGapBlocks, boolean roamsFreely,
+                                      Optional<Double> pitchOpenBlocks,
+                                      Optional<Double> pitchTightBlocks) {
+            return new Group(groupSizeMin, groupSizeMax, dominanceWeights, bandLimit,
+                    bandSize.orElseGet(() -> bandSizeWithNoKey(bandLimit)), bandGapBlocks,
+                    roamsFreely, pitchOpenBlocks, pitchTightBlocks);
+        }
+
+        private static int bandSizeWithNoKey(Optional<Integer> bandLimit) {
+            return bandLimit.orElse(MIN_BAND_SIZE);
+        }
+
+        /** Returns the band size, or empty when a file needs no key for it. */
+        Optional<Integer> ownBandSize() {
+            return bandSize == bandSizeWithNoKey(bandLimit)
+                    ? Optional.empty()
+                    : Optional.of(bandSize);
         }
     }
 
@@ -683,8 +759,8 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code movement} block, optional: gait speeds in blocks per second, turn rates and the
-     * two-block jump.
+     * The {@code movement} block, optional: gait speeds in blocks per second, turns, steps, jumps,
+     * and what the animal does at leaves and logs.
      *
      * @param walkSpeed            {@code walk_speed}: the normal pace of an adult, its ground speed
      *                             at the speed modifier 1.0; a file has both speeds or neither
@@ -700,6 +776,14 @@ public record SpeciesData(
      *                             is absent
      * @param twoBlockJump         {@code two_block_jump}: whether the species jumps a rise of two
      *                             blocks; only the Velociraptor and the Gallimimus may have it
+     * @param turnRadiusBlocks     {@code turn_radius_blocks}: the radius of the tightest circle of
+     *                             an adult at its run speed; 0 for no limit
+     * @param adultStepHeightBlocks {@code adult_step_height_blocks}: the highest step of an adult;
+     *                             empty for the step that the height of the movement box gives
+     * @param pathNodeCap          {@code path_node_cap}: the most nodes that one path search of the
+     *                             animal looks at
+     * @param leaves               {@code leaves}: what the animal does at leaves
+     * @param breaksLogsOnCharge   {@code breaks_logs_on_charge}: whether a charge breaks logs
      */
     public record Movement(
             Optional<Double> walkSpeed,
@@ -707,9 +791,20 @@ public record SpeciesData(
             Optional<Double> walkToRunSwitchSpeed,
             double turnRateDegPerTick,
             double hatchlingTurnRateDegPerTick,
-            boolean twoBlockJump) {
+            boolean twoBlockJump,
+            double turnRadiusBlocks,
+            Optional<Double> adultStepHeightBlocks,
+            int pathNodeCap,
+            LeafRule leaves,
+            boolean breaksLogsOnCharge) {
         /** The adult's top turn rate in a file that names none, in degrees per tick. */
         public static final double DEFAULT_TURN_RATE = 10;
+
+        /** The turning circle of a file that names none: no limit. */
+        public static final double DEFAULT_TURN_RADIUS_BLOCKS = 0;
+
+        /** The node cap of a path search in a file that names none. */
+        public static final int DEFAULT_PATH_NODE_CAP = 200;
 
         /** A file with no {@code movement} block: every speed absent, no jump. */
         public static final Movement NONE = new Movement(Optional.empty(), Optional.empty(),
@@ -727,26 +822,55 @@ public record SpeciesData(
                         Codec.DOUBLE.optionalFieldOf("hatchling_turn_rate_deg_per_tick")
                                 .forGetter(Movement::ownHatchlingTurnRate),
                         Codec.BOOL.optionalFieldOf("two_block_jump", false)
-                                .forGetter(Movement::twoBlockJump)
+                                .forGetter(Movement::twoBlockJump),
+                        Codec.DOUBLE
+                                .optionalFieldOf("turn_radius_blocks", DEFAULT_TURN_RADIUS_BLOCKS)
+                                .forGetter(Movement::turnRadiusBlocks),
+                        Codec.DOUBLE.optionalFieldOf("adult_step_height_blocks")
+                                .forGetter(Movement::adultStepHeightBlocks),
+                        WholeNumber.CODEC.optionalFieldOf("path_node_cap", DEFAULT_PATH_NODE_CAP)
+                                .forGetter(Movement::pathNodeCap),
+                        LeafRule.CODEC.optionalFieldOf("leaves", LeafRule.DEFAULT)
+                                .forGetter(Movement::leaves),
+                        Codec.BOOL.optionalFieldOf("breaks_logs_on_charge", false)
+                                .forGetter(Movement::breaksLogsOnCharge)
                 ).apply(instance, Movement::fromFile));
 
         /** The {@code movement} block as a JSON object. */
         public static final Codec<Movement> CODEC = MAP_CODEC.codec();
 
-        /** Checks every speed. */
+        /** Checks every reference component. */
         public Movement {
             Objects.requireNonNull(walkSpeed, "walkSpeed");
             Objects.requireNonNull(runSpeed, "runSpeed");
             Objects.requireNonNull(walkToRunSwitchSpeed, "walkToRunSwitchSpeed");
+            Objects.requireNonNull(adultStepHeightBlocks, "adultStepHeightBlocks");
+            Objects.requireNonNull(leaves, "leaves");
+        }
+
+        /**
+         * A block that names no turning circle, no step height, no node cap and nothing about
+         * leaves and logs.
+         */
+        public Movement(Optional<Double> walkSpeed, Optional<Double> runSpeed,
+                        Optional<Double> walkToRunSwitchSpeed, double turnRateDegPerTick,
+                        double hatchlingTurnRateDegPerTick, boolean twoBlockJump) {
+            this(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
+                    hatchlingTurnRateDegPerTick, twoBlockJump, DEFAULT_TURN_RADIUS_BLOCKS,
+                    Optional.empty(), DEFAULT_PATH_NODE_CAP, LeafRule.DEFAULT, false);
         }
 
         private static Movement fromFile(Optional<Double> walkSpeed, Optional<Double> runSpeed,
                                          Optional<Double> walkToRunSwitchSpeed,
                                          double turnRateDegPerTick,
                                          Optional<Double> hatchlingTurnRate,
-                                         boolean twoBlockJump) {
+                                         boolean twoBlockJump, double turnRadiusBlocks,
+                                         Optional<Double> adultStepHeightBlocks,
+                                         int pathNodeCap, LeafRule leaves,
+                                         boolean breaksLogsOnCharge) {
             return new Movement(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
-                    hatchlingTurnRate.orElse(turnRateDegPerTick), twoBlockJump);
+                    hatchlingTurnRate.orElse(turnRateDegPerTick), twoBlockJump, turnRadiusBlocks,
+                    adultStepHeightBlocks, pathNodeCap, leaves, breaksLogsOnCharge);
         }
 
         /** Returns the hatchling rate, or empty when it is the adult rate: a file needs no key. */
@@ -1130,8 +1254,9 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code body} block, optional: the weight class of the species, and the values of the
-     * class that the species replaces with its own. {@link BodyProfile#of} joins the two.
+     * The {@code body} block, optional: the weight class of the species, the values of the class
+     * that the species replaces with its own ({@link BodyProfile#of} joins the two), and the
+     * measures of its body.
      *
      * @param weightClass       {@code weight_class}: a class name of the weight class file
      * @param adultMassKg       {@code adult_mass_kg}: the adult mass; absent for the class value
@@ -1141,13 +1266,16 @@ public record SpeciesData(
      *                          when the animal starts to swim; absent for the class value
      * @param waterline         {@code waterline}: the share of the body height under water while
      *                          the animal floats; absent for the class value
+     * @param spine             {@code spine}: the reaches and the trunk of an adult; absent when
+     *                          the species has only its box ({@link BodySpine#ofBox})
      */
     public record Body(
             String weightClass,
             Optional<Double> adultMassKg,
             Optional<Integer> accelerationTicks,
             Optional<Double> wadeShare,
-            Optional<Double> waterline) {
+            Optional<Double> waterline,
+            Optional<BodySpine> spine) {
         /** The keys of the {@code body} block. */
         public static final MapCodec<Body> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -1156,7 +1284,8 @@ public record SpeciesData(
                         WholeNumber.CODEC.optionalFieldOf("acceleration_ticks")
                                 .forGetter(Body::accelerationTicks),
                         Codec.DOUBLE.optionalFieldOf("wade_share").forGetter(Body::wadeShare),
-                        Codec.DOUBLE.optionalFieldOf("waterline").forGetter(Body::waterline)
+                        Codec.DOUBLE.optionalFieldOf("waterline").forGetter(Body::waterline),
+                        BodySpine.CODEC.optionalFieldOf("spine").forGetter(Body::spine)
                 ).apply(instance, Body::new));
 
         /** The {@code body} block as a JSON object. */
@@ -1169,6 +1298,15 @@ public record SpeciesData(
             Objects.requireNonNull(accelerationTicks, "accelerationTicks");
             Objects.requireNonNull(wadeShare, "wadeShare");
             Objects.requireNonNull(waterline, "waterline");
+            Objects.requireNonNull(spine, "spine");
+        }
+
+        /** A block that names no {@code spine}. */
+        public Body(String weightClass, Optional<Double> adultMassKg,
+                    Optional<Integer> accelerationTicks, Optional<Double> wadeShare,
+                    Optional<Double> waterline) {
+            this(weightClass, adultMassKg, accelerationTicks, wadeShare, waterline,
+                    Optional.empty());
         }
     }
 

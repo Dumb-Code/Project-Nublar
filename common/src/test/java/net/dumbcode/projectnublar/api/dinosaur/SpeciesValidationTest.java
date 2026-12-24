@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
 import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -492,6 +493,94 @@ class SpeciesValidationTest {
             json.getAsJsonObject("group").addProperty("group_size_min", 7);
             json.getAsJsonObject("group").addProperty("group_size_max", 3);
         }), "group.group_size_min", "7");
+    }
+
+    /** The first and the last allowed value load; the next one breaks one rule. */
+    @Test
+    void theTravelKeysKeepTheirRanges() {
+        assertRange("group", "band_gap_blocks", 0, 24, -0.5, 24.5);
+        assertRange("group", "pitch_open_blocks", 0.1, 32, 0, 32.5);
+        assertRange("group", "pitch_tight_blocks", 0.1, 32, 0, 32.5);
+        assertRange("movement", "turn_radius_blocks", 0, 32, -0.5, 32.5);
+        assertRange("movement", "adult_step_height_blocks", 0.5, 4, 0.25, 4.5);
+        for (int allowed : new int[] {50, 2000}) {
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                    with("movement", "path_node_cap", allowed)), "" + allowed);
+        }
+        assertOneBreak(with("movement", "path_node_cap", 49), "movement.path_node_cap", "49");
+        assertOneBreak(with("movement", "path_node_cap", 2001), "movement.path_node_cap", "2001");
+        assertRange("movement.leaves", "break_from_growth", 0, 1, -0.5, 1.5);
+    }
+
+    @Test
+    void theSpineKeepsItsRanges() {
+        for (String key : List.of("nose_reach", "chest_reach", "hip_reach", "tail_reach",
+                "half_width")) {
+            assertRange("body.spine", key, 0, 32, -0.5, 32.5);
+        }
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withRearBox("ahead", -16)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withRearBox("ahead", 16)));
+        assertOneBreak(withRearBox("ahead", -16.5), "body.spine.trunk[1].ahead", "-16.5");
+        assertOneBreak(withRearBox("ahead", 16.5), "body.spine.trunk[1].ahead", "16.5");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withRearBox("side", 16)));
+        assertOneBreak(withRearBox("side", 0), "body.spine.trunk[1].side", "0.0");
+        assertOneBreak(withRearBox("side", 16.5), "body.spine.trunk[1].side", "16.5");
+        // The top of this box is 3.82.
+        assertOneBreak(withRearBox("bottom", 3.82), "body.spine.trunk[1].bottom", "3.82");
+        assertOneBreak(withRearBox("bottom", 4), "body.spine.trunk[1].bottom", "4.0");
+    }
+
+    @Test
+    void aBandHasTwoAnimalsOrMoreAndIsNotAboveTheLimit() {
+        assertOneBreak(withBands(1, 1), "group.band_limit", "1");
+        assertOneBreak(withBands(6, 1), "group.band_size", "1");
+        assertOneBreak(withBands(null, 0), "group.band_size", "0");
+        assertOneBreak(withBands(6, 7), "group.band_size", "7");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withBands(2, 2)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withBands(6, null)));
+    }
+
+    /** {@code full()} with these band keys; null for no key. */
+    private static SpeciesData withBands(@Nullable Integer limit, @Nullable Integer size) {
+        return edited(json -> {
+            JsonObject group = json.getAsJsonObject("group");
+            group.remove("band_limit");
+            group.remove("band_size");
+            if (limit != null) {
+                group.addProperty("band_limit", limit);
+            }
+            if (size != null) {
+                group.addProperty("band_size", size);
+            }
+        });
+    }
+
+    private static SpeciesData withRearBox(String key, double value) {
+        return edited(json -> json.getAsJsonObject("body").getAsJsonObject("spine")
+                .getAsJsonArray("trunk").get(1).getAsJsonObject().addProperty(key, value));
+    }
+
+    /** {@code path} is a block, or an object in a block. */
+    private static void assertRange(String path, String key, double first, double last,
+                                    double below, double above) {
+        for (double allowed : new double[] {first, last}) {
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(withNumber(path, key, allowed)),
+                    key + " " + allowed);
+        }
+        for (double refused : new double[] {below, above}) {
+            assertOneBreak(withNumber(path, key, refused), path + "." + key,
+                    String.valueOf(refused));
+        }
+    }
+
+    private static SpeciesData withNumber(String path, String key, double value) {
+        return edited(json -> {
+            JsonObject object = json;
+            for (String part : path.split("\\.")) {
+                object = object.getAsJsonObject(part);
+            }
+            object.addProperty(key, value);
+        });
     }
 
     /** Clutch, height range, depth and intelligence rating: the other four pairs. */
