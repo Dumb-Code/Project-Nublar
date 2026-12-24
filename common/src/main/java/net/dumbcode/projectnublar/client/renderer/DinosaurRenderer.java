@@ -356,7 +356,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         }
         LivingEntityRenderState state = renderPassInfo.renderState();
         AnimatableManager<?> manager = state.getGeckolibData(DataTickets.ANIMATABLE_MANAGER);
-        double seconds = (state.getAnimatableAge() - manager.getFirstRenderTick()) / AnimationChoice.TICKS_PER_SECOND;
+        // getAnimatableAge gives the same number, but makes an object for it in each frame.
+        double seconds = (state.ageInTicks - manager.getFirstRenderTick()) / AnimationChoice.TICKS_PER_SECOND;
         bones.throats().sway(snapshots, seconds, strength);
     }
 
