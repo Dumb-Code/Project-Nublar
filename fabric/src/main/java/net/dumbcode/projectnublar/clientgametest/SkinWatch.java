@@ -9,9 +9,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
+import net.dumbcode.projectnublar.api.dinosaur.LookRows;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
@@ -31,10 +35,12 @@ import org.jetbrains.annotations.Nullable;
  * Looks at the skin of every dinosaur that a frame draws: whose skin it is, by the colours of the
  * animal's own genome, and how many skins came. It takes the texture from what the game extracted
  * for the frame, asks the baker after the skin job of the frame what that texture shows, and never
- * asks what the animal remembers. Client thread only, once per presented frame.
+ * asks what the animal remembers. A finished skin counts only when it is whole: each file of the
+ * animal, in its order ({@link #filesOf}). Client thread only, once per presented frame.
  */
 final class SkinWatch {
     private static final String BASE = "base";
+    private static final String HORN = "horn";
 
     /** The ends of the names of the horn files, in the order of {@link HornLook#COLOURS}. */
     static final List<String> HORN_COLOURS = List.of("", "_grey", "_black");
@@ -53,11 +59,11 @@ final class SkinWatch {
     enum Skin {
         /** The finished skin with the colours of the animal. */
         OWN,
-        /** A finished skin of its sex and species with no colours. */
+        /** A finished skin with all files of its sex and species, and with no colours. */
         BARE,
         /** The base layer file alone. */
         FILE,
-        /** The skin of another animal, or no picture at all. */
+        /** The skin of another animal, one with other files than its own, or no picture at all. */
         FOREIGN
     }
 
@@ -162,10 +168,7 @@ final class SkinWatch {
                             && client.getResourceManager().getResource(texture).isPresent();
             return isBaseFile ? Skin.FILE : Skin.FOREIGN;
         }
-        if (!key.layers().getFirst().texture().equals(fileOf(animal, BASE))) {
-            return Skin.FOREIGN;
-        }
-        if (!hasItsHorns(animal, key)) {
+        if (!BakedSkins.filesOf(key).equals(filesOf(animal, SkinSets.BASE))) {
             return Skin.FOREIGN;
         }
         Map<VariantLayer, LayerColour> colours = animal.getDinoData().layerColours();
@@ -180,19 +183,6 @@ final class SkinWatch {
             }
         }
         return Skin.OWN;
-    }
-
-    /** Tells whether the horns of a skin, if it has any, are those of the animal. */
-    private static boolean hasItsHorns(Dinosaur animal, BakeKey key) {
-        DinoData genome = animal.getDinoData();
-        String horns =
-                "horn"
-                        + HornLook.set(genome, animal.getUUID())
-                        + HORN_COLOURS.get(HornLook.colour(genome, animal.getUUID()));
-        return key.layers().stream()
-                .map(SkinWatch::nameOf)
-                .filter(name -> name.startsWith("horn") && !name.endsWith("_yellow"))
-                .allMatch(horns::equals);
     }
 
     private static boolean isPainted(BakeLayer layer) {
@@ -219,10 +209,51 @@ final class SkinWatch {
 
     /** Returns the file of a layer of the base set that the two sexes do not share. */
     static Identifier fileOf(Dinosaur animal, String layer) {
+        return fileOf(animal, SkinSets.BASE, folderOf(animal.getDinoData().gender()), layer);
+    }
+
+    /**
+     * Returns the files of the whole skin of an animal with no picked layers, from the lowest to
+     * the highest: the base, each row of its sex, its one pair of horns, and the tips on them. The
+     * closed eyes are a pass of their own.
+     *
+     * @param set the id of its skin set, which has the rows of the base set or its own ones; its
+     *     files lie in a folder with this name
+     */
+    static List<Identifier> filesOf(Dinosaur animal, String set) {
+        DinoData genome = animal.getDinoData();
+        String hornSet = HORN + HornLook.set(genome, animal.getUUID());
+        String horns = hornSet + HORN_COLOURS.get(HornLook.colour(genome, animal.getUUID()));
+        String tips = HornLook.yellowTips(genome) ? hornSet + "_yellow" : horns;
+        String sex = folderOf(genome.gender());
+
+        List<Identifier> files = new ArrayList<>();
+        files.add(fileOf(animal, set, sex, BASE));
+        for (SpeciesLayers.Layer row :
+                LookRows.inDrawingOrder(
+                        SpeciesLayers.of(
+                                EntityType.getKey(animal.getType()), set, genome.gender()))) {
+            String name = row.name();
+            boolean isDrawn =
+                    name.startsWith(HORN)
+                            ? name.equals(horns) || name.equals(tips)
+                            : !name.equals(BASE) && !name.equals("eyelids");
+            if (isDrawn) {
+                files.add(fileOf(animal, set, row.sharedByGenders() ? "shared" : sex, name));
+            }
+        }
+        return files;
+    }
+
+    private static String folderOf(Gender sex) {
+        return sex.getSerializedName();
+    }
+
+    private static Identifier fileOf(Dinosaur animal, String set, String folder, String layer) {
         Identifier species = EntityType.getKey(animal.getType());
-        String sex = animal.isMale() ? "male" : "female";
+        String ofSet = set.isEmpty() ? folder : set + "/" + folder;
         return species.withPath(
-                "textures/entity/%s/%s/%s.png".formatted(species.getPath(), sex, layer));
+                "textures/entity/%s/%s/%s.png".formatted(species.getPath(), ofSet, layer));
     }
 
     private static String describe(Dinosaur animal, Identifier texture) {

@@ -11,7 +11,9 @@ import net.dumbcode.projectnublar.gui.widget.BrightnessStrip;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.resources.Identifier;
 
 /**
  * F1.5 P7. Reopening Edit and changing the wheel's brightness keep the texture count stable.
@@ -34,8 +36,7 @@ public final class ColourWheelTextureClientGameTest implements FabricClientGameT
                 EditColourTryClientGameTest.rig(test);
                 // Warm the preview and the shipped sprites before measuring like-for-like frames.
                 EditColourTryClientGameTest.openColour(test);
-                int before =
-                        context.computeOnClient(ColourWheelTextureClientGameTest::textureCount);
+                int before = context.computeOnClient(client -> textures(client).size());
                 require(before > 0, "The texture manager was empty with the colour window open");
                 for (int pass = 1; pass <= REOPENS; pass++) {
                     test.scene.close();
@@ -75,19 +76,23 @@ public final class ColourWheelTextureClientGameTest implements FabricClientGameT
     }
 
     private static void checkCount(Minecraft client, int before, String action) {
-        int after = textureCount(client);
+        int after = textures(client).size();
         require(before == after, "Textures after " + action + ": " + after + " vs " + before);
     }
 
-    // 26.2 exposes no texture count. Read the live map only on the client thread in this test.
-    private static int textureCount(Minecraft client) {
+    /**
+     * Returns the live map of every registered texture. 26.2 has no public way to it, and {@link
+     * TextureManager#getTexture} registers a name that it does not know. Client thread only.
+     */
+    @SuppressWarnings("unchecked") // The type of the field.
+    static Map<Identifier, AbstractTexture> textures(Minecraft client) {
         try {
             var lookup =
                     MethodHandles.privateLookupIn(TextureManager.class, MethodHandles.lookup());
             var textures = lookup.findVarHandle(TextureManager.class, "byPath", Map.class);
-            return ((Map<?, ?>) textures.get(client.getTextureManager())).size();
+            return (Map<Identifier, AbstractTexture>) textures.get(client.getTextureManager());
         } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Cannot count TextureManager.byPath", exception);
+            throw new IllegalStateException("Cannot read TextureManager.byPath", exception);
         }
     }
 }

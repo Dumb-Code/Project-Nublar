@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
@@ -14,8 +15,8 @@ import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.clientgametest.SkinWatch.Seen;
 import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 
@@ -26,13 +27,14 @@ import net.minecraft.world.entity.EntityType;
  *
  * <ul>
  *   <li><b>skin job</b>: the time that the render thread spends in a frame to make one skin: it
- *       lays the layers over each other and uploads the picture. The test runs this job itself, at
- *       the end of the extraction and just before the mod does, and the mod then finds nothing to
- *       do in that frame. These skins have no patches, so no other thread lays them.
+ *       lays the layers over each other and uploads the picture. Only the mod runs this job; the
+ *       test looks on. These skins have no patches, so no other thread lays them.
  *   <li><b>skins</b>: how many skins the stage made, and how long after the spawn the last one was
  *       there.
- *   <li><b>textures</b>: the skins that have a place at the end of the stage, and their bytes: 4
- *       for each texel.
+ *   <li><b>textures</b>: every texture of a skin that is on the graphics card at the end of the
+ *       stage, and their bytes, 4 for each texel. Those that show no skin now and wait for the next
+ *       one are among them, because they take the same memory. How many show a skin is a number of
+ *       its own.
  * </ul>
  */
 final class SkinCosts {
@@ -48,8 +50,8 @@ final class SkinCosts {
     private static final int TIMED_FRAMES = 300;
     private static final int SKIN_FRAMES = 600;
 
-    /** More places than a cache ever has: the ceiling and the rooms for skins with no colours. */
-    private static final int MOST_PLACES = 512;
+    /** The start of the names of the textures of skins. */
+    private static final String TEXTURES = "dino_bake/slot_";
 
     private static final int BYTES_PER_TEXEL = 4;
     private static final double BYTES_PER_MB = 1 << 20;
@@ -76,7 +78,7 @@ final class SkinCosts {
         FramePerformance.logSettings(this.context, "the crowds of the bake cache");
         List<EntityType<?>> animals = List.of(Body.GALLIMIMUS.type(), Body.TRICERATOPS.type());
         try (FramePerformance frames = FramePerformance.start(this.context, animals)) {
-            frames.timeInFrames(SkinBaker.get()::runJob, false);
+            frames.timeCalls(SkinBaker.class, "runJob");
             settled(frames, "empty floor", 0);
 
             arrive(
@@ -144,9 +146,9 @@ final class SkinCosts {
     }
 
     /**
-     * Times the Edit page while the mouse drags the colour, one step in each frame, with a herd
-     * behind the page that has no skins. Checks each frame: the preview has the colour of the step
-     * before, and takes the one skin of the frame.
+     * Times the Edit page while the mouse drags the colour, one step at the end of each frame, with
+     * a herd behind the page that has no skins. Checks the frame after each step, the first one
+     * too: the preview has the colour of the step, and takes the one skin of the frame.
      *
      * @param mouse the mouse, not pressed yet
      * @param steps how many colours it drags
@@ -157,15 +159,7 @@ final class SkinCosts {
         Set<String> wrong = new TreeSet<>();
         try (FramePerformance frames =
                 FramePerformance.start(this.context, List.of(Body.GALLIMIMUS.type()))) {
-            // The page asks for the skin of its preview after the level is extracted.
-            frames.timeInFrames(SkinBaker.get()::runJob, true);
-            this.context.runOnClient(client -> {
-                require(client.gui.screen() != null, "The Edit page is not open");
-                ScreenEvents.afterExtract(client.gui.screen())
-                        .register((_, _, _, _, _) -> frames.runJob());
-                forget(Body.GALLIMIMUS);
-                mouse.move(client);
-            });
+            frames.timeCalls(SkinBaker.class, "runJob");
             frames.begin("a colour dragged on the Edit page, " + herd + " Gallimimus behind it");
             frames.until((client, count) -> {
                 Seen seen = this.watch.look(client, FrameCount.now());
@@ -178,32 +172,43 @@ final class SkinCosts {
                 if (count > 1 && (seen.drawn() != herd || !seen.own().isEmpty())) {
                     wrong.add("the herd has " + seen);
                 }
+                if (count == 1) {
+                    forget(Body.GALLIMIMUS);
+                }
                 if (count <= steps) {
                     mouse.move(client);
                 }
                 return count > steps;
             });
             frames.end(this::textures);
-            frames.timeInFrames(null, false);
         }
         return wrong;
     }
 
-    /** Describes the finished skins that have a place now. Client thread only. */
+    /** Describes the textures of skins that the game has now. Client thread only. */
     private String textures() {
-        var textures = Minecraft.getInstance().getTextureManager();
-        int skins = 0;
+        Map<Identifier, AbstractTexture> registered =
+                ColourWheelTextureClientGameTest.textures(Minecraft.getInstance());
+        int textures = 0;
+        int used = 0;
         long bytes = 0;
-        for (int place = 0; place < MOST_PLACES; place++) {
-            Identifier name = Constants.modLoc("dino_bake/slot_" + place);
-            if (SkinBaker.get().keyOf(name) != null) {
-                var texture = textures.getTexture(name).getTexture();
-                skins++;
-                bytes += (long) BYTES_PER_TEXEL * texture.getWidth(0) * texture.getHeight(0);
+        for (Map.Entry<Identifier, AbstractTexture> one : registered.entrySet()) {
+            Identifier name = one.getKey();
+            if (!name.getNamespace().equals(Constants.MODID)
+                    || !name.getPath().startsWith(TEXTURES)) {
+                continue;
             }
+            var texture = one.getValue().getTexture();
+            textures++;
+            used += SkinBaker.get().keyOf(name) != null ? 1 : 0;
+            bytes += (long) BYTES_PER_TEXEL * texture.getWidth(0) * texture.getHeight(0);
         }
         return String.format(
-                Locale.ROOT, "%d skins kept, %.0f MB of textures", skins, bytes / BYTES_PER_MB);
+                Locale.ROOT,
+                "%d textures of skins with %.0f MB, and %d of them show a skin",
+                textures,
+                bytes / BYTES_PER_MB,
+                used);
     }
 
     /** When the skins of a crowd came. */

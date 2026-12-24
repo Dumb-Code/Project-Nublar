@@ -41,8 +41,8 @@ final class ColourDrag {
     }
 
     /**
-     * Reads which animal the page shows. Ask in a frame before the first step, which is taken
-     * between two frames, where {@link #previewKey} has no answer.
+     * Reads which animal the page shows. Ask in a frame before the first step, which needs the sex
+     * of the animal for the colour that the preview must show.
      *
      * @return false while the preview has no finished skin
      */

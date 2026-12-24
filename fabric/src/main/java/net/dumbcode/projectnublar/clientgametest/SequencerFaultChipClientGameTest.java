@@ -55,10 +55,11 @@ import net.minecraft.world.phys.Vec3;
  *   <li>The drive taken out, a cow's filled syringe in as the sample: the panel says "No input".
  *       {@code f14c_p10_sequencer_sample_no_drive}: the panel with the red line "No input".
  *   <li>The sample taken out, a sequenced drive in, the synthesis inputs (water, bone meal, sugar,
- *       leaves, a chicken Embryo Syringe) put in and Begin clicked once it is on: synthesis runs on
- *       the server and the panel has no issue line. {@code f14c_p10_sequencer_synthesis}: the panel
- *       of the running synthesis with no red issue line. Begin picks the Tyrannosaurus from the
- *       drive.
+ *       leaves, a chicken Embryo Syringe) put in, another screen laid over the Sequencer for a
+ *       second, and Begin clicked once it is on: synthesis runs on the server, so the Sequencer
+ *       still knew the drive that it showed, and the panel has no issue line. {@code
+ *       f14c_p10_sequencer_synthesis}: the panel of the running synthesis with no red issue line.
+ *       Begin picks the Tyrannosaurus from the drive.
  * </ul>
  */
 public final class SequencerFaultChipClientGameTest implements FabricClientGameTest {
@@ -173,8 +174,8 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
     }
 
     /**
-     * Takes the sample out, puts in a sequenced drive and the inputs through their pop-ups and
-     * clicks Begin. Closes the screen once synthesis runs.
+     * Takes the sample out, puts in a sequenced drive and the inputs through their pop-ups, goes to
+     * another screen and back, and clicks Begin. Closes the screen once synthesis runs.
      */
     private static void runSynthesis(
             TestSingleplayerContext world, PlayerInput input, SequencerPlayer player) {
@@ -188,13 +189,20 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
         player.insert(menu -> menu.sugarInputDisplaySlot, SUGAR_INDEX);
         player.insert(menu -> menu.plantMatterInputDisplaySlot, LEAVES_INDEX);
         player.insert(menu -> menu.embryoInputDisplaySlot, TUBE_INDEX);
+        player.coverAndReturn();
         player.begin();
-        world.getServer()
-                .waitFor(
-                        server ->
-                                ((SequencerBlockEntity) server.overworld().getBlockEntity(MASTER))
-                                        .isSynthesizing(),
-                        TIMEOUT_TICKS);
+        try {
+            world.getServer()
+                    .waitFor(
+                            server ->
+                                    ((SequencerBlockEntity)
+                                                    server.overworld().getBlockEntity(MASTER))
+                                            .isSynthesizing(),
+                            TIMEOUT_TICKS);
+        } catch (AssertionError timeout) {
+            throw new IllegalStateException(
+                    "Begin started nothing after another screen lay over the Sequencer", timeout);
+        }
         input.closeScreen();
     }
 

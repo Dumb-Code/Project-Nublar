@@ -17,13 +17,13 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
-import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
@@ -123,6 +123,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                 run.hornsShowInAFullCache();
                 run.noAnimalWearsTheSkinThatTookItsPlace();
                 run.editedAnimalsAlwaysGetTheirOwnSkin();
+                run.editedAnimalsTakePlacesFromTheNaturalOnesBeforeThem();
                 run.growingTakesOneSkin();
                 run.aSetThatLacksAFileWearsTheBaseSet();
                 run.aNewModelAndANewEyeshineShowOnAnAnimalInView();
@@ -400,6 +401,36 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
             this.scene.eggs.clear();
         }
 
+        /**
+         * The other order: the natural animals are there first and fill the cache, and then 100
+         * edited ones come. All are in view, 4 more than the ceiling, so 4 natural ones give their
+         * skins away. Then nobody asks for one back.
+         */
+        void editedAnimalsTakePlacesFromTheNaturalOnesBeforeThem() {
+            forget(Body.GALLIMIMUS);
+            spawn(Crowd.rows(0, KEPT, false));
+            until(
+                    SKIN_FRAMES,
+                    "its own skin on each of " + KEPT + " natural animals",
+                    seen -> seen.own().size() == KEPT);
+            Set<UUID> edited = spawn(Crowd.rows(KEPT, CROWD, true));
+            int all = KEPT + CROWD;
+            until(SKIN_FRAMES, all + " animals in view", seen -> seen.drawn() == all);
+            int frames =
+                    until(
+                            EDITED_FRAMES,
+                            "its own skin on each of " + CROWD + " edited animals after them",
+                            seen -> hasOwn(seen, edited));
+            Constants.LOG.info("Playtest: {} later edited skins in {} frames", CROWD, frames);
+            requireStill(
+                    "Edited animals after natural ones",
+                    seen ->
+                            hasOwn(seen, edited)
+                                    && seen.own().size() == CEILING
+                                    && seen.bare().size() == all - CEILING);
+            this.scene.eggs.clear();
+        }
+
         private static boolean hasOwn(Seen seen, Set<UUID> ids) {
             return seen.own().stream().filter(animal -> ids.contains(animal.getUUID())).count()
                     == ids.size();
@@ -533,7 +564,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                     this.log.clear();
                     try (Restore _ = lastOne.select(this.context)) {
                         settledSlots(ids, "after the complete pack");
-                        checkWholeSet(tested, files.keySet());
+                        checkRepairedSet(tested, missing);
                     }
                 }
             }
@@ -633,31 +664,33 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         }
 
         private void checkBrokenSet(UUID id, Identifier missing) {
-            List<Identifier> drawn = files(id);
-            this.scene.check(
-                    drawn.stream().noneMatch(file -> file.getPath().contains(TEST_SET)),
-                    "An animal of a set that lacks a file draws " + drawn);
+            checkFiles(id, SkinSets.BASE, "of a set that lacks a file");
             List<String> notices = this.log.with(BROKEN_NOTICE);
             this.scene.check(
                     notices.size() == 1 && notices.getFirst().contains(missing.toString()),
                     "The notices of a set that lacks " + missing + ": " + notices);
         }
 
-        private void checkWholeSet(UUID id, Set<Identifier> files) {
-            List<Identifier> drawn = files(id);
+        private void checkRepairedSet(UUID id, Identifier repaired) {
+            List<Identifier> drawn = checkFiles(id, TEST_SET, "of the complete set");
             this.scene.check(
-                    drawn.size() > 1 && files.containsAll(drawn),
-                    "An animal of the complete set draws " + drawn);
+                    drawn.contains(repaired),
+                    "An animal of the complete set does not draw the new file " + repaired);
             this.scene.check(
                     this.log.with(BROKEN_NOTICE).isEmpty(),
                     "The complete set has the notices " + this.log.with(BROKEN_NOTICE));
         }
 
-        private List<Identifier> files(UUID id) {
-            return this.scene.onClient(
-                    id,
-                    (client, animal) ->
-                            keyOf(animal).layers().stream().map(BakeLayer::texture).toList());
+        /** Checks that an animal draws each file of a whole skin set in its order; returns them. */
+        private List<Identifier> checkFiles(UUID id, String set, String whose) {
+            List<Identifier> drawn =
+                    this.scene.onClient(id, (client, animal) -> BakedSkins.filesOf(keyOf(animal)));
+            List<Identifier> whole =
+                    this.scene.onClient(id, (client, animal) -> SkinWatch.filesOf(animal, set));
+            this.scene.check(
+                    drawn.equals(whole),
+                    "An animal " + whose + " draws " + drawn + ", and the set has " + whole);
+            return drawn;
         }
 
         void aNewModelAndANewEyeshineShowOnAnAnimalInView() {

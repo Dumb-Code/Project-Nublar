@@ -10,11 +10,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import jdk.jfr.Recording;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
@@ -98,10 +100,13 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
     /** What midnight takes from the light of the sky, of 15. */
     private static final int MIDNIGHT_DARK = 11;
 
-    // At 60 blocks a Gallimimus takes a new pose in one frame of three.
+    /** At 60 blocks a Gallimimus takes a new pose in one frame of so many. */
+    private static final int FAR_TURNS = 3;
+
     private static final int FAR_FRAMES = 90;
+
+    // The clip can stand still for a moment, so not each new pose shows.
     private static final double FEWEST_NEW_POSES = 0.27;
-    private static final double MOST_NEW_POSES = 0.4;
     private static final double FEWEST_NEW_POSES_NEAR = 0.95;
     private static final double SAME_POSE = 1e-6;
 
@@ -282,44 +287,92 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
         // The far herd.
 
         void aFarHerdTakesNewPosesLessOften() {
-            double near = newPoses(WATCHED_FRAMES);
+            double near = shareOf(newPoses(WATCHED_FRAMES));
             this.scene.check(
                     near >= FEWEST_NEW_POSES_NEAR,
                     "Near the camera only " + near + " of the Gallimimus take a new pose");
             stand(FAR_EYE, NEAR_TARGET);
-            double far = newPoses(FAR_FRAMES);
+            Map<Long, Set<Integer>> moved = newPoses(FAR_FRAMES);
+            double far = shareOf(moved);
             Constants.LOG.info(
                     "Playtest: {} of the Gallimimus take a new pose in a frame, near {}",
                     far,
                     near);
             this.scene.check(
-                    far >= FEWEST_NEW_POSES && far <= MOST_NEW_POSES,
+                    far >= FEWEST_NEW_POSES,
                     "At 60 blocks "
                             + far
                             + " of the Gallimimus take a new pose in a frame, not a third");
+            checkTurns(moved);
             stand(NEAR_EYE, NEAR_TARGET);
         }
 
-        /** Returns the share of the Gallimimus whose model moved from one frame to the next. */
-        private double newPoses(int frames) {
+        /**
+         * Checks each frame of the far herd: only those animals take a new pose whose turn it is by
+         * their entity ids, so the work of the herd is spread over the frames. And each animal has
+         * its turn.
+         */
+        private void checkTurns(Map<Long, Set<Integer>> moved) {
+            Set<Integer> herd =
+                    this.context.computeOnClient(client ->
+                            dinosaurs(client, Body.GALLIMIMUS).stream()
+                                    .map(Entity::getId)
+                                    .collect(Collectors.toSet()));
+            long turns = herd.stream().map(id -> id % FAR_TURNS).distinct().count();
+            require(turns == FAR_TURNS, "The ids of the herd have only " + turns + " turns");
+
+            Map<Long, List<Integer>> outOfTurn = new LinkedHashMap<>();
+            Set<Integer> still = new HashSet<>(herd);
+            moved.forEach((number, animals) -> {
+                still.removeAll(animals);
+                List<Integer> wrong =
+                        animals.stream().filter(id -> (number + id) % FAR_TURNS != 0).toList();
+                if (!wrong.isEmpty()) {
+                    outOfTurn.put(number, wrong);
+                }
+            });
+            this.scene.check(
+                    outOfTurn.isEmpty(),
+                    "At 60 blocks animals take a new pose out of their turn, by frame: "
+                            + outOfTurn);
+            this.scene.check(still.isEmpty(), "At 60 blocks these animals never move: " + still);
+        }
+
+        /** Returns the share of the Gallimimus that take a new pose in a frame. */
+        private static double shareOf(Map<Long, Set<Integer>> moved) {
+            int poses = moved.values().stream().mapToInt(Set::size).sum();
+            return (double) poses / (moved.size() * HerdCostCases.GALLIMIMUS);
+        }
+
+        /**
+         * Returns the entity ids of the Gallimimus whose model moved since the frame before, by the
+         * number of the frame.
+         */
+        private Map<Long, Set<Integer>> newPoses(int frames) {
             Map<Integer, DrawnAnimal> last = new HashMap<>();
-            int moved = 0;
-            int pairs = 0;
+            Map<Long, Set<Integer>> moved = new LinkedHashMap<>();
             for (List<Frame> frame :
                     GameDraws.ofSpecies(this.context, one(Body.GALLIMIMUS), frames + 1)) {
                 require(
                         frame.size() == HerdCostCases.GALLIMIMUS,
                         "A frame draws " + frame.size() + " Gallimimus");
+                boolean isFirst = last.isEmpty();
+                Set<Integer> inFrame = new HashSet<>();
                 for (Frame animal : frame) {
                     DrawnAnimal before = last.put(animal.entityId(), animal.drawn());
-                    if (before != null) {
-                        pairs++;
-                        moved += animal.drawn().farthest(before) > SAME_POSE ? 1 : 0;
+                    if (before != null && animal.drawn().farthest(before) > SAME_POSE) {
+                        inFrame.add(animal.entityId());
                     }
                 }
+                require(
+                        last.size() == HerdCostCases.GALLIMIMUS,
+                        "The frames draw " + last.size() + " different Gallimimus");
+                if (!isFirst) {
+                    moved.put(frame.getFirst().number(), inFrame);
+                }
             }
-            require(pairs == frames * HerdCostCases.GALLIMIMUS, "Only " + pairs + " poses");
-            return (double) moved / pairs;
+            require(moved.size() == frames, "Only " + moved.size() + " frames");
+            return moved;
         }
 
         private void stand(Vec3 eye, Vec3 target) {

@@ -3,25 +3,31 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import jdk.jfr.Recording;
+import jdk.jfr.consumer.RecordedEvent;
+import jdk.jfr.consumer.RecordingFile;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.InactivityFpsLimit;
@@ -73,7 +79,8 @@ import org.jetbrains.annotations.Nullable;
  *       write its vertices. What the graphics card or its driver does with them is not in it.
  *       Without a graphics card that work runs on other threads of the processor, and shows only in
  *       the frame. The clock itself adds less than 1 microsecond per pass.
- *   <li><b>skin job</b>: what the test gives as {@link #timeInFrames}.
+ *   <li><b>skin job</b>: the calls of the method that the test gives to {@link #timeCalls}, one in
+ *       each frame. The game makes them; the recorder of the JDK only takes their times.
  *   <li><b>animals, passes and vertices</b>: what one frame draws of the animals. The passes are
  *       the median of the frames, the vertices those at the end of the stage.
  *   <li><b>heap</b>: the Java heap in use after a full collection at the end of the stage, of the
@@ -87,6 +94,11 @@ final class FramePerformance implements AutoCloseable {
     private static final int DISTANCE_CHUNKS = 12;
     private static final long LONGEST_STAGE_MINUTES = 40;
     private static final int BYTES_PER_MB = 1 << 20;
+
+    /** The event of the JDK's Flight Recorder for one call of a method. */
+    private static final String CALL = "jdk.MethodTrace";
+
+    private static final String RECORDING = "f24_frame_calls.jfr";
 
     /** The events have no way to leave them, so they are entered once. Client thread only. */
     private static boolean isRegistered;
@@ -105,7 +117,6 @@ final class FramePerformance implements AutoCloseable {
     private long extractNanos;
     private long submitNanos;
     private long drawNanos;
-    private long jobNanos;
     private int passes;
     private int drawnAnimals;
     private long kinds;
@@ -115,8 +126,7 @@ final class FramePerformance implements AutoCloseable {
 
     private long kindsBefore;
     private int sameFrames;
-    private @Nullable Runnable job;
-    private boolean isJobAfterScreen;
+    private @Nullable Recording calls;
     private @Nullable Stage stage;
     private @Nullable Check check;
     private @Nullable Throwable failure;
@@ -172,7 +182,6 @@ final class FramePerformance implements AutoCloseable {
                 LevelRenderEvents.END_MAIN.register(_ -> onFrame(Minecraft.getInstance()));
                 ClientTickEvents.START_CLIENT_TICK.register(_ -> onTick());
                 ClientTickEvents.END_CLIENT_TICK.register(_ -> onTicked());
-                LevelExtractionEvents.END_EXTRACTION.register(_ -> onExtracted());
             }
             running = new FramePerformance(context, client, animals);
             return running;
@@ -184,6 +193,9 @@ final class FramePerformance implements AutoCloseable {
         this.context.runOnClient(_ -> {
             running = null;
             Renderers.set(this.dispatcher, this.renderersBefore);
+            if (this.calls != null) {
+                this.calls.close();
+            }
         });
     }
 
@@ -334,25 +346,42 @@ final class FramePerformance implements AutoCloseable {
     // The stages.
 
     /**
-     * Times a piece of work in each frame of the next stages, right after the level is extracted.
-     * With a screen open the caller runs it with {@link #runJob} when the screen is extracted.
+     * Times each call that the game itself makes of a method, in every stage until the end. The
+     * Flight Recorder puts its clock into the method, so the test calls nothing and the mod needs
+     * no code for it.
      *
-     * @param work the work, or null for none
-     * @param isAfterScreen whether the caller runs it
+     * @param owner the class of the method
+     * @param method its name; the game calls it once in each frame
      */
-    void timeInFrames(@Nullable Runnable work, boolean isAfterScreen) {
+    void timeCalls(Class<?> owner, String method) {
         this.context.runOnClient(_ -> {
-            this.job = work;
-            this.isJobAfterScreen = isAfterScreen;
+            require(this.calls == null, "The calls of a method are timed already");
+            this.calls = new Recording();
+            this.calls
+                    .enable(CALL)
+                    .with("filter", owner.getName() + "::" + method)
+                    .withoutThreshold()
+                    .withoutStackTrace();
+            this.calls.start();
         });
     }
 
-    /** Runs the work of {@link #timeInFrames} now, once per frame. Client thread only. */
-    void runJob() {
-        if (this.job != null) {
-            long start = System.nanoTime();
-            this.job.run();
-            this.jobNanos += System.nanoTime() - start;
+    /**
+     * Returns the times of the last calls, one for each frame of a stage that ends now; fewer when
+     * the recorder did not see them all.
+     */
+    private static long[] lastCalls(Recording calls, Path file, int frames) {
+        try {
+            calls.dump(file);
+            long[] nanos =
+                    RecordingFile.readAllEvents(file).stream()
+                            .filter(event -> event.getEventType().getName().equals(CALL))
+                            .sorted(Comparator.comparing(RecordedEvent::getStartTime))
+                            .mapToLong(event -> event.getDuration().toNanos())
+                            .toArray();
+            return Arrays.copyOfRange(nanos, Math.max(0, nanos.length - frames), nanos.length);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Cannot record the calls in " + file, exception);
         }
     }
 
@@ -399,7 +428,14 @@ final class FramePerformance implements AutoCloseable {
             long vertices = verticesOf(client);
             System.gc();
             long heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
-            ended.log(vertices, heap, more.get());
+            long[] jobs =
+                    this.calls == null
+                            ? null
+                            : lastCalls(
+                                    this.calls,
+                                    client.gameDirectory.toPath().resolve(RECORDING),
+                                    ended.frames);
+            ended.log(vertices, heap, jobs, more.get());
         });
     }
 
@@ -473,7 +509,6 @@ final class FramePerformance implements AutoCloseable {
                 now - this.resumedNanos - wait,
                 wait,
                 new long[] {this.extractNanos, this.submitNanos, this.drawNanos},
-                this.jobNanos,
                 this.passes,
                 this.drawnAnimals,
                 client.getFramerateLimitTracker().getFramerateLimit());
@@ -494,7 +529,6 @@ final class FramePerformance implements AutoCloseable {
         this.extractNanos = 0;
         this.submitNanos = 0;
         this.drawNanos = 0;
-        this.jobNanos = 0;
         this.passes = 0;
         this.drawnAnimals = 0;
         this.kinds = 0;
@@ -519,12 +553,6 @@ final class FramePerformance implements AutoCloseable {
         }
     }
 
-    private static void onExtracted() {
-        if (running != null && !running.isJobAfterScreen) {
-            running.runJob();
-        }
-    }
-
     /** The frames of one stage. Client thread only. */
     private static final class Stage {
         private static final int FIRST_ROOM = 1024;
@@ -536,7 +564,6 @@ final class FramePerformance implements AutoCloseable {
         private long[] waits = new long[FIRST_ROOM];
         private long[] ticks = new long[FIRST_ROOM];
         private long[] animals = new long[FIRST_ROOM];
-        private long[] jobs = new long[FIRST_ROOM];
         private long[] passes = new long[FIRST_ROOM];
         private final long[] parts = new long[3];
         private int frames;
@@ -566,7 +593,6 @@ final class FramePerformance implements AutoCloseable {
                 long frame,
                 long wait,
                 long[] ofAnimals,
-                long job,
                 int passCount,
                 int animalCount,
                 int limit) {
@@ -575,7 +601,6 @@ final class FramePerformance implements AutoCloseable {
                 this.whole = Arrays.copyOf(this.whole, room);
                 this.waits = Arrays.copyOf(this.waits, room);
                 this.animals = Arrays.copyOf(this.animals, room);
-                this.jobs = Arrays.copyOf(this.jobs, room);
                 this.passes = Arrays.copyOf(this.passes, room);
             }
             this.whole[this.frames] = frame;
@@ -584,7 +609,6 @@ final class FramePerformance implements AutoCloseable {
                 this.animals[this.frames] += ofAnimals[part];
                 this.parts[part] += ofAnimals[part];
             }
-            this.jobs[this.frames] = job;
             this.passes[this.frames] = passCount;
             this.fewestAnimals = Math.min(this.fewestAnimals, animalCount);
             this.mostAnimals = Math.max(this.mostAnimals, animalCount);
@@ -592,7 +616,12 @@ final class FramePerformance implements AutoCloseable {
             this.frames++;
         }
 
-        void log(long vertices, long heap, String more) {
+        /**
+         * Logs the line of the stage.
+         *
+         * @param jobs the times of the calls of {@link #timeCalls}, or null when none are timed
+         */
+        void log(long vertices, long heap, long @Nullable [] jobs, String more) {
             var line = new StringBuilder(this.name);
             line.append(": ").append(this.frames).append(" frames; ms as median / 95 % / 99 % /");
             line.append(" longest: frame ").append(times(this.whole, this.frames));
@@ -613,8 +642,12 @@ final class FramePerformance implements AutoCloseable {
                                 mean(1),
                                 mean(2)));
             }
-            if (Arrays.stream(this.jobs).anyMatch(time -> time > 0)) {
-                line.append("; skin job ").append(times(this.jobs, this.frames));
+            if (jobs != null) {
+                line.append("; skin job ");
+                line.append(jobs.length == 0 ? "not seen" : times(jobs, jobs.length));
+                if (jobs.length < this.frames) {
+                    line.append(" (seen in ").append(jobs.length).append(" frames only)");
+                }
             }
             line.append("; ").append(this.mostAnimals).append(" animals, ");
             line.append(drawn).append(" passes and ");
