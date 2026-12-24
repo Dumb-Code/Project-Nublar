@@ -27,6 +27,8 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -173,6 +175,46 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return rotateCell(state, rotation);
+    }
+
+    static BlockState rotateCell(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return mirrorCell(state, mirror, this.definition,
+                () -> registration().partBlock().get().defaultBlockState());
+    }
+
+    // Only the two ends of the first row can change block type. The parts mask comes
+    // from the old master when its saved data arrive.
+    static BlockState mirrorCell(BlockState state, Mirror mirror, MachineDefinition definition,
+            Supplier<BlockState> otherBlock) {
+        if (mirror == Mirror.NONE) {
+            return state;
+        }
+        Direction front = mirror.mirror(state.getValue(FACING));
+        int cell = state.getValueOrElse(MachinePartBlock.CELL, 0);
+        if (cell >= definition.cellCount()) {
+            // A command can place a part outside the footprint. It is still an orphan.
+            return state.setValue(FACING, front);
+        }
+        int reflected = definition.mirroredCell(cell);
+        if (reflected == cell) {
+            return state.setValue(FACING, front);
+        }
+        if (reflected == 0) {
+            return otherBlock.get().setValue(PARTS, definition.fullPartsMask())
+                    .setValue(FACING, front);
+        }
+        BlockState part = cell == 0 ? otherBlock.get() : state;
+        return part.setValue(MachinePartBlock.CELL, reflected).setValue(FACING, front);
+    }
+
+    @Override
     protected boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;
     }
@@ -263,9 +305,13 @@ public class MachineBlock extends BaseEntityBlock {
                     : InteractionResult.PASS;
         }
         if (isAssembled(masterState)) {
-            return level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine
-                    && (machine.installUpgrade(player, hand)
-                            || machine.useHeldItem(player, hand, hit))
+            if (!(level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine)) {
+                return InteractionResult.TRY_WITH_EMPTY_HAND;
+            }
+            if (machine.isHandoverPending()) {
+                return InteractionResult.PASS;
+            }
+            return machine.installUpgrade(player, hand) || machine.useHeldItem(player, hand, hit)
                     ? InteractionResult.SUCCESS
                     : InteractionResult.TRY_WITH_EMPTY_HAND;
         }
@@ -299,6 +345,9 @@ public class MachineBlock extends BaseEntityBlock {
         }
         if (player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine) {
+            if (machine.isHandoverPending()) {
+                return InteractionResult.PASS;
+            }
             MachineMenu.open(serverPlayer, machine);
         }
         return InteractionResult.SUCCESS;
@@ -402,9 +451,14 @@ public class MachineBlock extends BaseEntityBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<Supplier<MachinePartItem>> items = registration().partItems();
-        MachineDye dye = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
-                instanceof MachineBlockEntity owner ? owner.dye() : MachineDye.NONE;
+        MachineDye dye = MachineDye.NONE;
         int placed = state.getValue(PARTS);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
+                instanceof MachineBlockEntity owner) {
+            // A player's break still has the state from before preRemoveSideEffects.
+            placed = owner.partsMask();
+            dye = owner.dye();
+        }
         List<ItemStack> drops = new ArrayList<>(items.size());
         for (int part = 0; part < items.size(); part++) {
             if ((placed & (1 << part)) == 0) {
@@ -515,7 +569,7 @@ public class MachineBlock extends BaseEntityBlock {
         return true;
     }
 
-    private boolean isPartOf(BlockState cellState, BlockPos cellPos, BlockPos masterPos) {
+    boolean isPartOf(BlockState cellState, BlockPos cellPos, BlockPos masterPos) {
         return cellState.getBlock() instanceof MachinePartBlock part
                 && part.definition() == this.definition
                 && part.isInFootprint(cellState)

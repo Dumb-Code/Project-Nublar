@@ -1,0 +1,658 @@
+package net.dumbcode.projectnublar.gametest.power;
+
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
+
+import java.util.List;
+import net.dumbcode.projectnublar.block.ConduitBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
+import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
+import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** A lab saved and placed by vanilla, including the interval before its first tick. */
+public final class TurnedLabGameTests {
+    private static final BlockPos START = new BlockPos(1, 1, 1);
+    private static final BlockPos SIZE = new BlockPos(10, 3, 5);
+    private static final BlockPos CORE = START.offset(8, 0, 3);
+    private static final BlockPos COPY = new BlockPos(12, 1, 12);
+    private static final BlockPos PRINTER = START.east();
+    private static final MachineDye PAINT = new MachineDye(DyeColor.BLUE, null);
+    private static final MachineDye BOTH = new MachineDye(DyeColor.BLUE, DyeColor.RED);
+    private static final String GENERATOR_NAME = "Lab supply";
+    private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private TurnedLabGameTests() {
+        throw new AssertionError("No instances");
+    }
+
+    /** Checks the lab with NONE and NONE. */
+    public static void turnedLabPlainNoRotation(GameTestHelper helper) {
+        copyLab(helper, Mirror.NONE, Rotation.NONE);
+    }
+
+    /** Checks the lab with NONE and CLOCKWISE_90. */
+    public static void turnedLabPlainClockwise90(GameTestHelper helper) {
+        copyLab(helper, Mirror.NONE, Rotation.CLOCKWISE_90);
+    }
+
+    /** Checks the lab with NONE and CLOCKWISE_180. */
+    public static void turnedLabPlainHalfTurn(GameTestHelper helper) {
+        copyLab(helper, Mirror.NONE, Rotation.CLOCKWISE_180);
+    }
+
+    /** Checks the lab with NONE and COUNTERCLOCKWISE_90. */
+    public static void turnedLabPlainCounterclockwise90(GameTestHelper helper) {
+        copyLab(helper, Mirror.NONE, Rotation.COUNTERCLOCKWISE_90);
+    }
+
+    /** Checks the lab with LEFT_RIGHT and NONE. */
+    public static void turnedLabLeftRightNoRotation(GameTestHelper helper) {
+        copyLab(helper, Mirror.LEFT_RIGHT, Rotation.NONE);
+    }
+
+    /** Checks the lab with LEFT_RIGHT and CLOCKWISE_90. */
+    public static void turnedLabLeftRightClockwise90(GameTestHelper helper) {
+        copyLab(helper, Mirror.LEFT_RIGHT, Rotation.CLOCKWISE_90);
+    }
+
+    /** Checks the lab with LEFT_RIGHT and CLOCKWISE_180. */
+    public static void turnedLabLeftRightHalfTurn(GameTestHelper helper) {
+        copyLab(helper, Mirror.LEFT_RIGHT, Rotation.CLOCKWISE_180);
+    }
+
+    /** Checks the lab with LEFT_RIGHT and COUNTERCLOCKWISE_90. */
+    public static void turnedLabLeftRightCounterclockwise90(GameTestHelper helper) {
+        copyLab(helper, Mirror.LEFT_RIGHT, Rotation.COUNTERCLOCKWISE_90);
+    }
+
+    /** Checks the lab with FRONT_BACK and NONE. */
+    public static void turnedLabFrontBackNoRotation(GameTestHelper helper) {
+        copyLab(helper, Mirror.FRONT_BACK, Rotation.NONE);
+    }
+
+    /** Checks the lab with FRONT_BACK and CLOCKWISE_90. */
+    public static void turnedLabFrontBackClockwise90(GameTestHelper helper) {
+        copyLab(helper, Mirror.FRONT_BACK, Rotation.CLOCKWISE_90);
+    }
+
+    /** Checks the lab with FRONT_BACK and CLOCKWISE_180. */
+    public static void turnedLabFrontBackHalfTurn(GameTestHelper helper) {
+        copyLab(helper, Mirror.FRONT_BACK, Rotation.CLOCKWISE_180);
+    }
+
+    /** Checks the lab with FRONT_BACK and COUNTERCLOCKWISE_90. */
+    public static void turnedLabFrontBackCounterclockwise90(GameTestHelper helper) {
+        copyLab(helper, Mirror.FRONT_BACK, Rotation.COUNTERCLOCKWISE_90);
+    }
+
+    // The original fits in 10 by 5 blocks. Reserve a separate 10 by 10 square for all turns.
+    private record Placement(BlockPos origin, Mirror mirror, Rotation rotation) {
+        BlockPos at(BlockPos original) {
+            return origin.offset(StructureTemplate.transform(
+                    original.subtract(START), mirror, rotation, BlockPos.ZERO));
+        }
+
+        Direction facing(Direction original) {
+            return rotation.rotate(mirror.mirror(original));
+        }
+    }
+
+    private static void copyLab(GameTestHelper helper, Mirror mirror, Rotation rotation) {
+        var processor = ProcessorFixtures.place(helper, START.offset(1, 0, 3));
+        var sequencer = SequencerGameTests.placeAssembled(helper, START.offset(3, 0, 3));
+        var printer = EggPrinterFixtures.place(helper, START.offset(5, 0, 3));
+        var incubator = IncubatorFixtures.place(helper, START.offset(7, 0, 3));
+        var machines = List.of(
+                prepare(helper, processor, ProcessorBlockEntity.SLOT_FILTER,
+                        ItemInit.IRON_FILTER.get()),
+                prepare(helper, sequencer, SequencerMachine.SLOT_STORAGE,
+                        ItemInit.HARD_DRIVE.get()),
+                prepare(helper, printer, EggPrinterMachine.SLOT_SYRINGE_OUTPUT,
+                        ItemInit.SYRINGE.get()),
+                prepare(helper, incubator, IncubatorMachine.SLOT_BULB,
+                        ItemInit.WARM_BULB.get()));
+        placeGenerator(helper);
+        PowerNetworkGameTests.placeRun(helper, START.south(2), 8);
+        // The fixture sets bare blocks. Give the template the arms that a placed cable has.
+        var level = helper.getLevel();
+        for (int x = 0; x < 8; x++) {
+            var pos = helper.absolutePos(START.offset(x, 0, 2));
+            var cable = Block.updateFromNeighbourShapes(level.getBlockState(pos), level, pos);
+            level.setBlock(pos, cable, SILENT);
+        }
+
+        var template = capture(helper, START, SIZE);
+        BlockPos end = StructureTemplate.transform(
+                SIZE.offset(-1, -1, -1), mirror, rotation, BlockPos.ZERO);
+        BlockPos origin = helper.absolutePos(COPY)
+                .offset(-Math.min(0, end.getX()), 0, -Math.min(0, end.getZ()));
+        var placement = new Placement(origin, mirror, rotation);
+        place(helper, template, placement);
+        helper.startSequence()
+                .thenExecuteAfter(20, () -> {
+                    var core = checkGenerator(helper, placement);
+                    for (var machine : machines) {
+                        machine.check(helper, placement);
+                    }
+                    checkCables(helper, placement);
+                    helper.assertEntityNotPresent(EntityTypes.ITEM);
+                    helper.assertTrue(MachineTurbo.isOn(), "missing turbo environment");
+                    core.toggleSwitch();
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        generator(helper, placement).burnTicksLeft() > 0, "engine did not start"))
+                .thenExecute(() -> {
+                    for (var machine : machines) {
+                        machine.start(helper, placement);
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    for (var machine : machines) {
+                        machine.checkOutput(helper, placement);
+                    }
+                    helper.assertTrue(generator(helper, placement).countItem(Items.COAL) < 5,
+                            "no fuel used");
+                    helper.assertEntityNotPresent(EntityTypes.ITEM);
+                })
+                .thenSucceed();
+    }
+
+    private static StructureTemplate capture(GameTestHelper helper, BlockPos from, BlockPos size) {
+        var template = new StructureTemplate();
+        template.fillFromWorld(helper.getLevel(), helper.absolutePos(from), size, false, List.of());
+        return template;
+    }
+
+    private static void place(GameTestHelper helper, StructureTemplate template, Placement copy) {
+        var settings = new StructurePlaceSettings()
+                .setMirror(copy.mirror())
+                .setRotation(copy.rotation());
+        var level = helper.getLevel();
+        helper.assertTrue(template.placeInWorld(
+                level, copy.origin(), copy.origin(), settings, level.getRandom(), Block.UPDATE_ALL),
+                "template placement failed");
+    }
+
+    private static Sample prepare(
+            GameTestHelper helper, MachineBlockEntity machine, int slot, Item item) {
+        machine.setItem(slot, new ItemStack(item));
+        machine.getEnergyStorage().setEnergy(237);
+        var dye = machine instanceof EggPrinterBlockEntity ? BOTH : PAINT;
+        var name = machine.definition().name();
+        var tag = machine.saveWithoutMetadata(helper.getLevel().registryAccess());
+        tag.putString("CustomName", name);
+        if (machine.definition() == SequencerMachine.DEFINITION) {
+            tag.store(MachineDye.BODY_KEY, DyeColor.CODEC, DyeColor.BLUE);
+        } else {
+            var added = tag.getCompoundOrEmpty("projectnublar");
+            dye.save(added);
+            tag.put("projectnublar", added);
+        }
+        GridMemoryFixtures.load(helper, machine, tag);
+        helper.assertValueEqual(machine.dye(), dye, "original dye");
+        helper.assertTrue(Component.literal(name).equals(machine.getCustomName()), "original name");
+        BlockPos original = START.offset(machine.getBlockPos().subtract(helper.absolutePos(START)));
+        return new Sample(original, machine, slot, item, dye);
+    }
+
+    private record Sample(
+            BlockPos original, MachineBlockEntity source, int slot, Item item, MachineDye dye) {
+        BlockPos master(Placement copy) {
+            return copy.at(copy.mirror() == Mirror.NONE ? original : original.west());
+        }
+
+        MachineBlockEntity machine(GameTestHelper helper, Placement copy) {
+            return blockEntityAt(helper, master(copy), MachineBlockEntity.class);
+        }
+
+        void check(GameTestHelper helper, Placement copy) {
+            var machine = machine(helper, copy);
+            var definition = source.definition();
+            helper.assertTrue(machine.definition() == definition,
+                    "wrong machine at " + master(copy));
+            helper.assertValueEqual(machine.partsMask(), source.partsMask(), "placed parts");
+            helper.assertValueEqual(machine.getBlockState().getValue(MachineBlock.FACING),
+                    copy.facing(Direction.NORTH), "machine front");
+            for (int cell = 0; cell < definition.cellCount(); cell++) {
+                var offset = definition.cellOffset(cell);
+                BlockPos pos = copy.at(original.offset(
+                        -offset.getX(), offset.getY(), offset.getZ()));
+                var level = helper.getLevel();
+                helper.assertTrue(master(copy).equals(
+                        MachineBlock.findMaster(level, pos, level.getBlockState(pos))),
+                        "wrong master from " + pos);
+                if (!pos.equals(master(copy))) {
+                    var part = blockEntityAt(helper, pos, MachinePartBlockEntity.class);
+                    helper.assertTrue(part.master() == machine, "wrong part owner at " + pos);
+                    checkTaken(helper, part);
+                }
+            }
+            helper.assertTrue(ItemStack.matches(machine.getItem(slot), new ItemStack(item)),
+                    "lost stack in " + definition.name());
+            helper.assertValueEqual(machine.dye(), dye, "body and glass");
+            helper.assertValueEqual(machine.getEnergyStorage().getEnergy(), 237, "stored FE");
+            helper.assertTrue(Component.literal(definition.name()).equals(machine.getCustomName()),
+                    "lost machine name");
+            BlockPos part = copy.at(copy.mirror() == Mirror.NONE ? original.west() : original);
+            checkMenu(helper, machine, master(copy), part);
+        }
+
+        void start(GameTestHelper helper, Placement copy) {
+            var machine = machine(helper, copy);
+            machine.setItem(slot, ItemStack.EMPTY);
+            machine.definition().rig().accept(machine);
+            // The rig fills the buffer. Only the copied generator may pay for this run.
+            machine.getEnergyStorage().setEnergy(0);
+            if (machine instanceof EggPrinterBlockEntity printer) {
+                printer.queueRolls(new float[] {0.99F});
+            } else if (machine instanceof IncubatorBlockEntity incubator) {
+                incubator.queueRolls(new float[] {0.99F});
+            }
+        }
+
+        void checkOutput(GameTestHelper helper, Placement copy) {
+            var machine = machine(helper, copy);
+            if (machine instanceof ProcessorBlockEntity) {
+                helper.assertTrue(machine.getItem(ProcessorBlockEntity.OUTPUT_SLOT_START)
+                        .is(ItemInit.TEST_TUBE_ITEM.get()), "no DNA tube");
+            } else if (machine instanceof EggPrinterBlockEntity) {
+                helper.assertTrue(machine.getItem(EggPrinterMachine.SLOT_EGG_OUTPUT)
+                        .is(ItemInit.UNINCUBATED_EGG.get()), "no printed egg");
+            } else if (machine instanceof IncubatorBlockEntity) {
+                helper.assertValueEqual(machine.countItem(ItemInit.INCUBATED_EGG.get()), 1,
+                        "incubated eggs");
+            } else {
+                var vial = machine.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
+                helper.assertTrue(!vial.isEmpty()
+                                && machine.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
+                        "sample not sequenced");
+            }
+        }
+    }
+
+    private static void checkMenu(
+            GameTestHelper helper, MachineBlockEntity machine, BlockPos master, BlockPos part) {
+        var player = use(helper, part);
+        helper.assertTrue(player.containerMenu instanceof MachineMenu menu
+                        && menu.machine() == machine
+                        && menu.machine().getBlockPos().equals(master),
+                "wrong menu at " + part);
+        player.closeContainer();
+    }
+
+    private static ServerPlayer use(GameTestHelper helper, BlockPos pos) {
+        var player = makeMenuPlayer(helper, COPY);
+        player.setPos(Vec3.atCenterOf(pos.south(2)));
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        player.gameMode.useItemOn(
+                player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+        return player;
+    }
+
+    private static LargeGeneratorBlockEntity placeGenerator(GameTestHelper helper) {
+        var placed = LargeGeneratorFixtures.place(
+                helper, makeMenuPlayer(helper, CORE), CORE, Direction.NORTH);
+        var core = placed.core();
+        var tag = core.saveWithoutMetadata(helper.getLevel().registryAccess());
+        tag.putString("CustomName", GENERATOR_NAME);
+        GridMemoryFixtures.load(helper, core, tag);
+        core.setDye(PAINT);
+        var left = HopperBlockEntity.addItem(
+                null, core, new ItemStack(Items.COAL, 3), Direction.UP);
+        helper.assertTrue(left.isEmpty(), "original generator refused fuel");
+        helper.assertValueEqual(core.countItem(Items.COAL), 3, "original fuel");
+        core.setItem(3, new ItemStack(Items.COAL, 2));
+        return core;
+    }
+
+    private static LargeGeneratorBlockEntity generator(GameTestHelper helper, Placement copy) {
+        BlockPos pos = copy.at(copy.mirror() == Mirror.NONE ? CORE : CORE.east());
+        return blockEntityAt(helper, pos, LargeGeneratorBlockEntity.class);
+    }
+
+    private static LargeGeneratorBlockEntity checkGenerator(GameTestHelper helper, Placement copy) {
+        var core = generator(helper, copy);
+        var level = helper.getLevel();
+        helper.assertValueEqual(core.getBlockState().getValue(LargeGeneratorBlock.FACING),
+                copy.facing(Direction.NORTH), "generator front");
+        for (int cell = 0; cell < 16; cell++) {
+            BlockPos pos = copy.at(LargeGeneratorCells.cellPos(CORE, Direction.NORTH, cell));
+            helper.assertTrue(LargeGeneratorBlock.findCore(level, pos, level.getBlockState(pos))
+                    == core, "wrong core from " + pos);
+            if (!pos.equals(core.getBlockPos())) {
+                checkTaken(helper, blockEntityAt(helper, pos, LargeGeneratorPartBlockEntity.class));
+            }
+        }
+        helper.assertTrue(Component.literal(GENERATOR_NAME).equals(core.getCustomName()),
+                "lost name");
+        helper.assertValueEqual(core.dye(), PAINT, "generator paint");
+        helper.assertTrue(ItemStack.matches(core.getItem(0), new ItemStack(Items.COAL, 3)),
+                "lost first fuel stack");
+        helper.assertTrue(ItemStack.matches(core.getItem(3), new ItemStack(Items.COAL, 2)),
+                "lost last fuel stack");
+        var player = use(helper, copy.at(CORE.north()));
+        helper.assertTrue(player.containerMenu instanceof LargeGeneratorMenu menu
+                && menu.getSlot(0).container == core, "wrong generator menu");
+        player.closeContainer();
+        return core;
+    }
+
+    private static void checkCables(GameTestHelper helper, Placement copy) {
+        Direction towardCore = copy.facing(Direction.EAST);
+        for (int x = 0; x < 8; x++) {
+            var original = START.offset(x, 0, 2);
+            var pos = copy.at(original);
+            var state = helper.getLevel().getBlockState(pos);
+            helper.assertTrue(state.getBlock() instanceof ConduitBlock, "missing cable at " + pos);
+            // Compare with the turn alone. A shape update can repair an incorrect transform.
+            var turned = helper.getBlockState(original)
+                    .mirror(copy.mirror()).rotate(copy.rotation());
+            helper.assertTrue(state == turned, "cable needed a shape update at " + pos);
+            helper.assertTrue(state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(towardCore)),
+                    "missing arm at " + pos);
+            var socket = ConduitBlock.GENERATOR_BY_DIRECTION.get(towardCore);
+            helper.assertValueEqual(state.getValue(socket), x == 7, "socket at " + pos);
+        }
+    }
+
+    /** The two bottom cells west of the Processor master arrive first, even with no turn. */
+    public static void aTemplateWithNoTurnKeepsEveryPartCell(GameTestHelper helper) {
+        var source = ProcessorFixtures.place(helper, START.east());
+        var sample = prepare(helper, source, ProcessorBlockEntity.SLOT_FILTER,
+                ItemInit.IRON_FILTER.get());
+        var copy = new Placement(helper.absolutePos(COPY), Mirror.NONE, Rotation.NONE);
+        place(helper, capture(helper, START, new BlockPos(2, 3, 2)), copy);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    sample.check(helper, copy);
+                    helper.assertEntityNotPresent(EntityTypes.ITEM);
+                })
+                .thenSucceed();
+    }
+
+    private static StructureTemplate printerTemplate(GameTestHelper helper, int parts) {
+        var printer = EggPrinterFixtures.place(helper, PRINTER);
+        prepare(helper, printer, EggPrinterMachine.SLOT_SYRINGE_OUTPUT, ItemInit.SYRINGE.get());
+        printer.setItem(EggPrinterMachine.SLOT_EGG_OUTPUT,
+                new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get()));
+        helper.setBlock(PRINTER, printer.getBlockState().setValue(MachineBlock.PARTS, parts));
+        return capture(helper, START, new BlockPos(2, 1, 1));
+    }
+
+    private static BlockPos mirrorPrinter(GameTestHelper helper, int parts) {
+        var master = helper.absolutePos(COPY);
+        place(helper, printerTemplate(helper, parts),
+                new Placement(master, Mirror.LEFT_RIGHT, Rotation.NONE));
+        checkPending(helper, master);
+        return master;
+    }
+
+    private static void checkPending(GameTestHelper helper, BlockPos master) {
+        var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
+        var player = use(helper, master);
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "opened before handover");
+        var left = insert(printer);
+        helper.assertValueEqual(left.getCount(), 1, "refused bone meal");
+        helper.assertTrue(printer.getItem(EggPrinterMachine.SLOT_BONE_MEAL).isEmpty(),
+                "pending printer took an item");
+    }
+
+    private static ItemStack insert(EggPrinterBlockEntity printer) {
+        return HopperBlockEntity.addItem(
+                null, printer, new ItemStack(Items.BONE_MEAL), Direction.UP);
+    }
+
+    private static void checkPrinter(GameTestHelper helper, BlockPos master, int parts) {
+        var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
+        helper.assertValueEqual(printer.partsMask(), parts, "restored parts");
+        helper.assertValueEqual(printer.dye(), BOTH, "restored colours");
+        helper.assertValueEqual(printer.getEnergyStorage().getEnergy(), 237, "restored FE");
+        helper.assertValueEqual(printer.countItem(ItemInit.SYRINGE.get()), 1, "syringes");
+        helper.assertValueEqual(
+                printer.countItem(ItemInit.CRACKED_ARTIFICIAL_EGG.get()), 1, "eggs");
+        checkTaken(helper, blockEntityAt(helper, master.east(), MachinePartBlockEntity.class));
+    }
+
+    private static void checkTaken(GameTestHelper helper, BlockEntity part) {
+        var tag = part.saveWithoutMetadata(helper.getLevel().registryAccess());
+        helper.assertFalse(tag.getCompoundOrEmpty("projectnublar").contains("handover"),
+                "data still at " + part.getBlockPos());
+    }
+
+    /** A second save writes empty master keys. The source still has the original contents. */
+    public static void aMirroredMachineSavedBeforeItsFirstTickKeepsItsContents(
+            GameTestHelper helper) {
+        BlockPos master = mirrorPrinter(helper, 3);
+        var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
+        var part = blockEntityAt(helper, master.east(), MachinePartBlockEntity.class);
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag empty = printer.saveWithFullMetadata(registries);
+        CompoundTag full = part.saveWithFullMetadata(registries);
+        helper.assertTrue(empty.contains("slot_count"), "new master had no save keys");
+        helper.assertTrue(full.getCompoundOrEmpty("projectnublar").contains("handover"),
+                "no saved handover");
+        reload(helper, printer, empty);
+        reload(helper, part, full);
+        checkPending(helper, master);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    checkPrinter(helper, master, 3);
+                    helper.assertEntityNotPresent(EntityTypes.ITEM);
+                })
+                .thenSucceed();
+    }
+
+    private static void reload(GameTestHelper helper, BlockEntity entity, CompoundTag tag) {
+        var level = helper.getLevel();
+        var pos = entity.getBlockPos();
+        level.removeBlockEntity(pos);
+        var loaded = BlockEntity.loadStatic(
+                pos, entity.getBlockState(), tag, level.registryAccess());
+        helper.assertTrue(loaded != null, "could not reload " + pos);
+        level.setBlockEntity(loaded);
+    }
+
+    /** The first half of a template cannot force the chunk that holds the second half. */
+    public static void aMirroredMachineWhoseSourceCellLoadsLaterWaitsAndThenTakesItsContents(
+            GameTestHelper helper) {
+        var template = printerTemplate(helper, 15);
+        var level = helper.getLevel();
+        var chunks = level.getChunkSource();
+        var origin = helper.absolutePos(START);
+        int x = SectionPos.blockToSectionCoord(origin.getX());
+        int z = SectionPos.blockToSectionCoord(origin.getZ());
+        while (chunks.getChunkNow(x + 1, z) != null) {
+            x++;
+        }
+        var source = new BlockPos(
+                SectionPos.sectionToBlockCoord(x + 1), level.getMaxY() - 2, origin.getZ());
+        var master = source.west();
+        var old = level.getBlockState(master);
+        helper.assertTrue(old.isAir(), "occupied master position");
+        try {
+            placeHalf(helper, template, master, master);
+            var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
+            helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "source already loaded");
+            checkPending(helper, master);
+            // Give the new master a payable job. An empty idle machine would also do no work.
+            printer.definition().rig().accept(printer);
+            MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
+            helper.assertValueEqual(EggPrinterFixtures.progress(printer), 0, "work while waiting");
+            helper.assertValueEqual(printer.edgeChecks(), 0, "ran work checks");
+            helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "master loaded the source");
+            level.getChunk(x + 1, z);
+            var previous = level.getBlockState(source);
+            helper.assertTrue(previous.isAir(), "occupied source position");
+            try {
+                placeHalf(helper, template, master, source);
+                MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
+                checkPrinter(helper, master, 15);
+                printer.removeItem(EggPrinterMachine.SLOT_SYRINGE_OUTPUT, 1);
+                MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
+                helper.assertValueEqual(
+                        printer.countItem(ItemInit.SYRINGE.get()), 0, "second take");
+                helper.assertTrue(insert(printer).isEmpty(), "still refused after takeover");
+                helper.assertValueEqual(printer.countItem(Items.BONE_MEAL), 1, "accepted item");
+            } finally {
+                level.setBlock(source, previous, Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+            }
+        } finally {
+            level.setBlock(master, old, Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+        }
+        helper.succeed();
+    }
+
+    private static void placeHalf(
+            GameTestHelper helper, StructureTemplate template, BlockPos master, BlockPos cell) {
+        var settings = new StructurePlaceSettings()
+                .setMirror(Mirror.LEFT_RIGHT)
+                .setKnownShape(true)
+                .setBoundingBox(new BoundingBox(cell));
+        var level = helper.getLevel();
+        helper.assertTrue(template.placeInWorld(
+                        level, master, master, settings, level.getRandom(), SILENT),
+                "missing half " + cell);
+    }
+
+    /** Breaking the new master drops the old inventory once. */
+    public static void aMirroredMachineWhoseMasterIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
+            GameTestHelper helper) {
+        breakPrinter(helper, false);
+    }
+
+    /** Breaking the source transfers the inventory before the master drops it. */
+    public static void aMirroredMachineWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
+            GameTestHelper helper) {
+        breakPrinter(helper, true);
+    }
+
+    private static void breakPrinter(GameTestHelper helper, boolean source) {
+        BlockPos master = mirrorPrinter(helper, 3);
+        breakCell(helper, source ? master.east() : master);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertBlockPresent(Blocks.AIR, COPY);
+                    helper.assertBlockPresent(Blocks.AIR, COPY.east());
+                    checkDrops(helper, ItemInit.SYRINGE.get(), 1);
+                    checkDrops(helper, ItemInit.CRACKED_ARTIFICIAL_EGG.get(), 1);
+                    var items = BlockInit.EGG_PRINTER.partItems();
+                    for (int i = 0; i < 4; i++) {
+                        checkDrops(helper, items.get(i).get(), i < 2 ? 1 : 0);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** Breaking the new core before its first tick drops the two fuel stacks once. */
+    public static void aMirroredLargeGeneratorWhoseCoreIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
+            GameTestHelper helper) {
+        breakGenerator(helper, false);
+    }
+
+    /** Breaking the source cell before the core ticks drops the two fuel stacks once. */
+    public static void aMirroredLargeGeneratorWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce(
+            GameTestHelper helper) {
+        breakGenerator(helper, true);
+    }
+
+    private static void breakGenerator(GameTestHelper helper, boolean source) {
+        placeGenerator(helper).getEnergyStorage().setEnergy(421);
+        var copy = new Placement(helper.absolutePos(COPY), Mirror.FRONT_BACK, Rotation.NONE);
+        place(helper, capture(helper, START, SIZE), copy);
+        if (source) {
+            var registries = helper.getLevel().registryAccess();
+            var part = blockEntityAt(helper, copy.at(CORE), LargeGeneratorPartBlockEntity.class);
+            var empty = generator(helper, copy);
+            reload(helper, empty, empty.saveWithFullMetadata(registries));
+            reload(helper, part, part.saveWithFullMetadata(registries));
+        }
+        var core = generator(helper, copy);
+        var player = use(helper, copy.at(CORE));
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "opened before takeover");
+        var left = HopperBlockEntity.addItem(null, core, new ItemStack(Items.COAL), Direction.UP);
+        helper.assertValueEqual(left.getCount(), 1, "fuel taken before takeover");
+        helper.assertTrue(core.isEmpty(), "pending core holds fuel");
+        breakCell(helper, source ? copy.at(CORE) : core.getBlockPos());
+        helper.assertValueEqual(core.getEnergyStorage().getEnergy(), 421, "FE at removal");
+        helper.assertValueEqual(core.dye(), PAINT, "paint at removal");
+        helper.assertTrue(Component.literal(GENERATOR_NAME).equals(core.getCustomName()),
+                "name lost at removal");
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    for (int i = 0; i < 16; i++) {
+                        var pos = copy.at(LargeGeneratorCells.cellPos(CORE, Direction.NORTH, i));
+                        helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(),
+                                "left " + pos);
+                    }
+                    checkDrops(helper, Items.COAL, 5);
+                    checkDrops(helper, BlockInit.LARGE_GENERATOR.get().asItem(), 1);
+                })
+                .thenSucceed();
+    }
+
+    private static void breakCell(GameTestHelper helper, BlockPos pos) {
+        var player = makeMenuPlayer(helper, COPY);
+        player.setPos(Vec3.atCenterOf(pos.south(2)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        helper.assertTrue(player.gameMode.destroyBlock(pos), "break failed at " + pos);
+    }
+
+    private static void checkDrops(GameTestHelper helper, Item item, int expected) {
+        helper.assertValueEqual(
+                LargeGeneratorBlockGameTests.count(helper, item), expected, "drops of " + item);
+    }
+
+    /** An assembled item accepts a hopper transfer and a use on the part in the placement tick. */
+    public static void aMachineThatAPlayerPlacesOpensAndTakesItemsAtOnce(GameTestHelper helper) {
+        var printer = EggPrinterFixtures.place(helper, PRINTER);
+        checkMenu(helper, printer, helper.absolutePos(PRINTER), helper.absolutePos(START));
+        helper.assertTrue(insert(printer).isEmpty(), "hopper kept the bone meal");
+        helper.assertValueEqual(printer.countItem(Items.BONE_MEAL), 1, "bone meal in printer");
+        helper.succeed();
+    }
+}

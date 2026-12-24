@@ -146,6 +146,19 @@ class MachineDefinitionTest {
     }
 
     @Test
+    void mirroredCellIsItsOwnInverse() {
+        MachineDefinition wide = baseBuilder().rows(2).columns(3).depth(2).build();
+        assertEquals(4, wide.mirroredCell(0));
+        assertEquals(9, wide.mirroredCell(9));
+        assertEquals(7, wide.mirroredCell(11));
+        for (int cell = 0; cell < 12; cell++) {
+            assertEquals(cell, wide.mirroredCell(wide.mirroredCell(cell)));
+        }
+        assertEquals(0, baseBuilder().build().mirroredCell(0));
+        assertThrows(IndexOutOfBoundsException.class, () -> wide.mirroredCell(12));
+    }
+
+    @Test
     void cellZeroIsTheMaster() {
         MachineDefinition single = baseBuilder().build();
         assertEquals(1, single.cellCount());

@@ -19,6 +19,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -58,6 +59,19 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, CELL);
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return mirrorCell(state, mirror);
+    }
+
+    static BlockState mirrorCell(BlockState state, Mirror mirror) {
+        if (mirror == Mirror.NONE) {
+            return state;
+        }
+        return state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
+                .setValue(CELL, LargeGeneratorCells.mirroredCell(state.getValue(CELL)));
     }
 
     @Override
@@ -156,8 +170,9 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
                         state, level, ticks, pos, direction, neighbourPos, neighbour, random);
         if (!isSource(state)) {
             var owner = findCore(level, pos, state);
-            if (owner == null && isOrphan(level, pos, state)) {
-                return Blocks.AIR.defaultBlockState();
+            if (owner == null && !level.isClientSide() && isOrphan(level, pos, state)) {
+                // The core can come later in the same structure.
+                ticks.scheduleTick(pos, this, 1);
             }
             if (owner != null && level instanceof ServerLevel) {
                 owner.outsideNeighbourChanged();
@@ -166,11 +181,19 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
         return updated;
     }
 
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!isSource(state) && isOrphan(level, pos, state)) {
+            level.removeBlock(pos, false);
+        }
+    }
+
     /** Resolves the painted hull from any of the sixteen cells without loading a chunk. */
     @Override
     protected @Nullable LargeGeneratorBlockEntity dyeOwner(
             Level level, BlockPos pos, BlockState state) {
-        return findCore(level, pos, state);
+        var owner = findCore(level, pos, state);
+        return owner == null || owner.isHandoverPending() ? null : owner;
     }
 
     @Override
@@ -185,6 +208,9 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
                 level.removeBlock(pos, false);
             }
             return InteractionResult.SUCCESS;
+        }
+        if (owner.isHandoverPending()) {
+            return InteractionResult.PASS;
         }
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;

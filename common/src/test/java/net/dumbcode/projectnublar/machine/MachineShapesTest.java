@@ -6,10 +6,23 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -26,6 +39,78 @@ class MachineShapesTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    // Bootstrap freezes the registry. Use vanilla owners for the two state tables here.
+    private static final class Cells {
+        final BlockState master = new StateDefinition.Builder<Block, BlockState>(Blocks.STONE)
+                .add(MachineBlock.FACING, MachineBlock.PARTS)
+                .create(Block::defaultBlockState, BlockState::new).any();
+        final BlockState part = new StateDefinition.Builder<Block, BlockState>(Blocks.DIRT)
+                .add(MachineBlock.FACING, MachinePartBlock.CELL)
+                .create(Block::defaultBlockState, BlockState::new).any();
+
+        BlockState state(int cell, Direction facing) {
+            BlockState state = cell == 0 ? master.setValue(MachineBlock.PARTS, 1)
+                    : part.setValue(MachinePartBlock.CELL, cell);
+            return state.setValue(MachineBlock.FACING, facing);
+        }
+    }
+
+    private static List<MachineDefinition> machines() {
+        return List.of(ProcessorMachine.DEFINITION, SequencerMachine.DEFINITION,
+                EggPrinterMachine.DEFINITION, IncubatorMachine.DEFINITION);
+    }
+
+    @Test
+    void mirrorNoneReturnsTheSameStateForEveryCell() {
+        Cells cells = new Cells();
+        for (MachineDefinition machine : machines()) {
+            for (int cell = 0; cell < machine.cellCount(); cell++) {
+                BlockState state = cells.state(cell, Direction.WEST);
+                assertSame(state, MachineBlock.mirrorCell(state, Mirror.NONE, machine,
+                        () -> { throw new AssertionError("looked up the other block"); }));
+            }
+        }
+    }
+
+    @Test
+    void everyCellOfEachMachineLandsOnItsOwnPlaceInAll4RotationsWithEachOfThe3MirrorValues() {
+        Cells cells = new Cells();
+        for (MachineDefinition machine : machines()) {
+            MachineShapes shapes = new MachineShapes(machine);
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                for (Mirror mirror : Mirror.values()) {
+                    for (Rotation rotation : Rotation.values()) {
+                        checkCells(cells, machine, shapes, facing, mirror, rotation);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void checkCells(Cells cells, MachineDefinition machine, MachineShapes shapes,
+            Direction facing, Mirror mirror, Rotation rotation) {
+        int origin = mirror == Mirror.NONE ? 0 : machine.rows();
+        BlockPos master = StructureTemplate.transform(
+                BlockPos.ZERO.offset(shapes.turnedCellOffset(facing, origin)),
+                mirror, rotation, BlockPos.ZERO);
+        for (int cell = 0; cell < machine.cellCount(); cell++) {
+            BlockState state = cells.state(cell, facing);
+            BlockState reflected = MachineBlock.mirrorCell(state, mirror, machine,
+                    () -> state.getBlock() == Blocks.STONE ? cells.part : cells.master);
+            BlockState turned = MachineBlock.rotateCell(reflected, rotation);
+            Direction front = turned.getValue(MachineBlock.FACING);
+            assertEquals(rotation.rotate(mirror.mirror(facing)), front);
+            assertSame(cell == origin ? Blocks.STONE : Blocks.DIRT, turned.getBlock());
+            if (cell == origin && mirror != Mirror.NONE) {
+                assertEquals(machine.fullPartsMask(), turned.getValue(MachineBlock.PARTS));
+            }
+            int index = turned.getValueOrElse(MachinePartBlock.CELL, 0);
+            BlockPos pos = BlockPos.ZERO.offset(shapes.turnedCellOffset(facing, cell));
+            assertEquals(StructureTemplate.transform(pos, mirror, rotation, BlockPos.ZERO),
+                    master.offset(shapes.turnedCellOffset(front, index)), machine.name());
+        }
     }
 
     /** Two rows, one column, one deep: a base at y 0..1 and a top at y 1..2 that needs it. */

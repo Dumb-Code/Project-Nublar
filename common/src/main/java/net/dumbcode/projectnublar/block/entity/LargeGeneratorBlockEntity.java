@@ -6,6 +6,7 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.machine.MachineMenu;
@@ -23,10 +24,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -58,6 +62,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     private final Vec3 centre;
     @Nullable private LargeGeneratorSmoke smoke;
     private boolean cellsChecked;
+    private boolean handoverChecked;
     private boolean starting;
     private boolean offAfterTrip;
     private long stateGameTime = INITIAL_TIME;
@@ -134,6 +139,9 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
         if (!cellsChecked && level instanceof ServerLevel server) {
+            if (!takeHandover()) {
+                return;
+            }
             cellsChecked = checkPartCells(server, state);
             if (isRemoved()) {
                 return;
@@ -173,6 +181,68 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         ticksToWarning--;
     }
 
+    // During removal the world can already hold air. The part entity still has its old state.
+    private @Nullable LargeGeneratorPartBlockEntity handoverSource(ServerLevel server) {
+        int cell = LargeGeneratorCells.mirroredCell(0);
+        BlockPos pos = cells[cell];
+        var blocks = LargeGeneratorBlock.loadedAt(server, pos);
+        if (blocks == null) {
+            return null;
+        }
+        if (blocks.getBlockEntity(pos) instanceof LargeGeneratorPartBlockEntity part
+                && part.getBlockState() == getBlockState().setValue(LargeGeneratorBlock.CELL, cell)
+                && part.handover() != null) {
+            return part;
+        }
+        handoverChecked = true;
+        return null;
+    }
+
+    /** Returns true while the source chunk is absent or the old core's save waits there. */
+    public boolean isHandoverPending() {
+        if (!handoverChecked && level instanceof ServerLevel server) {
+            handoverSource(server);
+            return !handoverChecked;
+        }
+        return false;
+    }
+
+    /** Returns false until the core can check the source without loading a chunk. */
+    boolean takeHandover() {
+        if (handoverChecked || !(level instanceof ServerLevel server)) {
+            return true;
+        }
+        var part = handoverSource(server);
+        if (part == null) {
+            return handoverChecked;
+        }
+        try (var reporter = new ProblemReporter.ScopedCollector(problemPath(), Constants.LOG)) {
+            loadWithComponents(TagValueInput.create(
+                    reporter, server.registryAccess(), Objects.requireNonNull(part.handover())));
+        }
+        part.clearHandover();
+        handoverChecked = true;
+        setChanged();
+        markShown();
+        return true;
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        takeHandover();
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return !isHandoverPending() && super.canPlaceItem(slot, stack);
+    }
+
+    @Override
+    public boolean canOpen(Player player) {
+        return !isHandoverPending() && super.canOpen(player);
+    }
+
     // A missing chunk defers the check. A known gap breaks the machine even if another chunk waits.
     private boolean checkPartCells(ServerLevel level, BlockState state) {
         boolean complete = true;
@@ -195,6 +265,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     @Override
     public void clearRemoved() {
         super.clearRemoved();
+        handoverChecked = false;
         cellsChecked = false;
         refreshPartLookups();
     }
@@ -395,6 +466,8 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     protected void loadAdded(CompoundTag added) {
+        handoverChecked = false;
+        cellsChecked = false;
         starting = added.getBooleanOr(STARTING, false);
         offAfterTrip = added.getBooleanOr(OFF_AFTER_TRIP, false);
         stateGameTime = added.getLongOr(STATE_TIME, INITIAL_TIME);

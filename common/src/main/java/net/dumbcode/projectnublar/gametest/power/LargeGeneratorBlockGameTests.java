@@ -253,7 +253,7 @@ public final class LargeGeneratorBlockGameTests {
         }
     }
 
-    private static int count(GameTestHelper helper, Item item) {
+    static int count(GameTestHelper helper, Item item) {
         int total = 0;
         for (ItemEntity entity : helper.getEntities(EntityTypes.ITEM)) {
             if (entity.getItem().getItem() == item) {
@@ -481,9 +481,13 @@ public final class LargeGeneratorBlockGameTests {
                 .setBlock(placed.core().getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT);
         checkEmptyPart(helper, helper.absolutePos(LAST));
         helper.setBlock(LAST.east(), Blocks.STONE);
-        helper.assertBlockPresent(Blocks.AIR, LAST);
-        checkDrops(helper, 0, 0);
-        helper.succeed();
+        helper.assertBlockPresent(BlockInit.LARGE_GENERATOR.get(), LAST);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertBlockPresent(Blocks.AIR, LAST);
+                    checkDrops(helper, 0, 0);
+                })
+                .thenSucceed();
     }
 
     private static void checkEmptyPart(GameTestHelper helper, BlockPos worldPos) {

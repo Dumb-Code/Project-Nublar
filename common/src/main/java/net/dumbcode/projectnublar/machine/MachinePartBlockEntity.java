@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.machine;
 
+import com.mojang.serialization.MapCodec;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
@@ -8,18 +9,23 @@ import net.blay09.mods.balm.platform.fluid.DefaultFluidTank;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.blay09.mods.balm.world.EmptyContainer;
+import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A part cell has no ticker or save data. Its block state holds its index. It keeps a reference
+ * A part cell has no ticker. After a mirror it keeps the old master's save until the new
+ * master takes it. Its block state holds its index. It keeps a reference
  * to the master at removal so the player's break can get the parts after the master is gone.
  * <p>
  * A hopper, a pipe or a cable of another mod at a part cell reaches the master: the container,
@@ -50,6 +56,11 @@ public final class MachinePartBlockEntity extends BlockEntity
         }
     };
 
+    private static final String HANDOVER = "handover";
+    private static final MapCodec<CompoundTag> WHOLE_SAVE =
+            MapCodec.assumeMapUnsafe(CompoundTag.CODEC);
+
+    private CompoundTag added = new CompoundTag();
     private @Nullable MachineBlockEntity ownerAtRemoval;
 
     /**
@@ -88,8 +99,39 @@ public final class MachinePartBlockEntity extends BlockEntity
     }
 
     @Override
+    @SuppressWarnings("deprecation") // Only the map reader can keep unknown root keys.
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        if (input.getInt(MachineBlockEntity.SLOT_COUNT_TAG).isPresent()) {
+            // The data belong to the old master, including its own projectnublar compound.
+            this.added = new CompoundTag();
+            this.added.put(HANDOVER, input.read(WHOLE_SAVE).orElseThrow().copy());
+        } else {
+            this.added = AddedSave.load(input);
+        }
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        AddedSave.save(output, this.added);
+    }
+
+    @Nullable CompoundTag handover() {
+        return this.added.get(HANDOVER) instanceof CompoundTag data ? data : null;
+    }
+
+    void clearHandover() {
+        this.added.remove(HANDOVER);
+        setChanged();
+    }
+
+    @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         this.ownerAtRemoval = master();
+        if (this.ownerAtRemoval != null && handover() != null) {
+            this.ownerAtRemoval.takeHandover();
+        }
         super.preRemoveSideEffects(pos, state);
     }
 

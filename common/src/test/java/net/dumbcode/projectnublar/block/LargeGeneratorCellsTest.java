@@ -11,6 +11,14 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Vent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -25,6 +33,88 @@ class LargeGeneratorCellsTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void mirroredCellIsItsOwnInverse() {
+        for (int cell = 0; cell < 16; cell++) {
+            int other = LargeGeneratorCells.mirroredCell(cell);
+            assertEquals(cell % 2 == 0 ? cell + 1 : cell - 1, other);
+            assertEquals(cell, LargeGeneratorCells.mirroredCell(other));
+        }
+    }
+
+    private static BlockState generator() {
+        return new StateDefinition.Builder<Block, BlockState>(Blocks.STONE)
+                .add(LargeGeneratorBlock.FACING, LargeGeneratorBlock.CELL)
+                .create(Block::defaultBlockState, BlockState::new)
+                .any();
+    }
+
+    @Test
+    void mirrorNoneReturnsTheSameStateForEveryCell() {
+        BlockState base = generator();
+        for (int cell = 0; cell < 16; cell++) {
+            var state = base.setValue(LargeGeneratorBlock.CELL, cell);
+            assertSame(state, LargeGeneratorBlock.mirrorCell(state, Mirror.NONE));
+        }
+    }
+
+    @Test
+    void everyCellOfEachMachineLandsOnItsOwnPlaceInAll4RotationsWithEachOfThe3MirrorValues() {
+        BlockState base = generator();
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            var state = base.setValue(LargeGeneratorBlock.FACING, facing);
+            for (Mirror mirror : Mirror.values()) {
+                for (Rotation rotation : Rotation.values()) {
+                    checkCells(state, facing, mirror, rotation);
+                }
+            }
+        }
+    }
+
+    private void checkCells(BlockState state, Direction facing, Mirror mirror, Rotation rotation) {
+        BlockPos origin = mirror == Mirror.NONE ? core : core.relative(facing.getClockWise());
+        BlockPos turnedCore = StructureTemplate.transform(origin, mirror, rotation, BlockPos.ZERO);
+        for (int cell = 0; cell < 16; cell++) {
+            BlockPos pos = LargeGeneratorCells.cellPos(core, facing, cell);
+            var reflected = LargeGeneratorBlock.mirrorCell(
+                    state.setValue(LargeGeneratorBlock.CELL, cell), mirror);
+            Direction front = rotation.rotate(reflected.getValue(LargeGeneratorBlock.FACING));
+            assertEquals(rotation.rotate(mirror.mirror(facing)), front);
+            assertEquals(
+                    StructureTemplate.transform(pos, mirror, rotation, BlockPos.ZERO),
+                    LargeGeneratorCells.cellPos(
+                            turnedCore, front, reflected.getValue(LargeGeneratorBlock.CELL)));
+        }
+    }
+
+    @Test
+    void aConduitTurnsItsArmsAndItsGeneratorSides() {
+        var builder = new StateDefinition.Builder<Block, BlockState>(Blocks.STONE);
+        var arms = PipeBlock.PROPERTY_BY_DIRECTION;
+        var sockets = ConduitBlock.GENERATOR_BY_DIRECTION;
+        for (Direction side : Direction.values()) {
+            builder.add(arms.get(side), sockets.get(side));
+        }
+        BlockState state = builder.create(Block::defaultBlockState, BlockState::new).any();
+        for (Direction side : Direction.values()) {
+            state = state.setValue(arms.get(side), false).setValue(sockets.get(side), false);
+        }
+        for (Direction side : Direction.values()) {
+            var cable = state.setValue(arms.get(side), true)
+                    .setValue(sockets.get(side.getOpposite()), true);
+            for (Mirror mirror : Mirror.values()) {
+                for (Rotation rotation : Rotation.values()) {
+                    Direction arm = rotation.rotate(mirror.mirror(side));
+                    var reflected = ConduitBlock.turn(cable, mirror, Rotation.NONE);
+                    assertSame(
+                            state.setValue(arms.get(arm), true)
+                                    .setValue(sockets.get(arm.getOpposite()), true),
+                            ConduitBlock.turn(reflected, Mirror.NONE, rotation));
+                }
+            }
+        }
     }
 
     @Test

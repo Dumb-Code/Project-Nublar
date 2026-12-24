@@ -35,6 +35,8 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -248,6 +250,36 @@ public final class ConduitBlock extends Block implements EntityBlock {
     @Override
     protected boolean propagatesSkylightDown(BlockState state) {
         return false;
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return turn(state, Mirror.NONE, rotation);
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return turn(state, mirror, Rotation.NONE);
+    }
+
+    // Jigsaw pieces can omit shape updates. Move both properties from the original state.
+    static BlockState turn(BlockState state, Mirror mirror, Rotation rotation) {
+        if (mirror == Mirror.NONE && rotation == Rotation.NONE) {
+            return state;
+        }
+        BlockState turned = state;
+        for (Direction side : DIRECTIONS) {
+            Direction target = rotation.rotate(mirror.mirror(side));
+            if (target != side) {
+                turned = turned.setValue(
+                                PROPERTY_BY_DIRECTION.get(target),
+                                state.getValue(PROPERTY_BY_DIRECTION.get(side)))
+                        .setValue(
+                                GENERATOR_BY_DIRECTION.get(target),
+                                state.getValue(GENERATOR_BY_DIRECTION.get(side)));
+            }
+        }
+        return turned;
     }
 
     @Override

@@ -45,6 +45,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -68,6 +69,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -230,7 +232,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     public static final int PUFF_INTERVAL_TICKS = 10;
 
     /** The save key of the slot count, a frozen save contract. */
-    private static final String SLOT_COUNT_TAG = "slot_count";
+    static final String SLOT_COUNT_TAG = "slot_count";
+    private static final String PARTS_TAG = "parts";
     /** Items that still need to drop if the chunk saves before the first tick. */
     private static final String LOST_ITEMS_TAG = "lost_items";
     private static final Codec<List<ItemStack>> LOST_ITEMS_CODEC = ItemStack.CODEC.listOf();
@@ -354,6 +357,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * made or loaded ({@code MachineBlock.checkPartCells}).
      */
     private boolean cellsChecked;
+    private final BlockPos handoverPos;
+    private boolean handoverChecked;
     /** The tasks whose last {@code canRun} check said yes. */
     private int runningTasks;
     /**
@@ -416,6 +421,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             MachineDefinition definition) {
         super(type, pos, state);
         this.definition = Objects.requireNonNull(definition, "definition");
+        this.handoverPos = state.getBlock() instanceof MachineBlock machine
+                ? machine.cellPos(this.worldPosition, state.getValue(MachineBlock.FACING),
+                        definition.mirroredCell(0))
+                : this.worldPosition;
         int slotCount = definition.layout().slots().size();
         this.items = NonNullList.withSize(slotCount, ItemStack.EMPTY);
         this.energy = new MachineEnergyStorage(definition.energyCapacityFe());
@@ -461,9 +470,81 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.items = this.definition.layout().fit(items, this::warnResized);
     }
 
+    // Only a loaded source with no handover ends the search. A save before the first
+    // tick already has all the master's keys, even if the inventory is still on the part.
+    private @Nullable MachinePartBlockEntity handoverSource(ServerLevel server) {
+        if (!this.handoverPos.equals(this.worldPosition)) {
+            var chunk = server.getChunkSource().getChunkNow(
+                    SectionPos.blockToSectionCoord(this.handoverPos.getX()),
+                    SectionPos.blockToSectionCoord(this.handoverPos.getZ()));
+            if (chunk == null) {
+                return null;
+            }
+            if (chunk.getBlockEntity(this.handoverPos) instanceof MachinePartBlockEntity part
+                    && part.handover() != null
+                    && getBlockState().getBlock() instanceof MachineBlock machine
+                    && machine.isPartOf(part.getBlockState(), this.handoverPos,
+                            this.worldPosition)) {
+                return part;
+            }
+        }
+        this.handoverChecked = true;
+        return null;
+    }
+
+    boolean isHandoverPending() {
+        if (!this.handoverChecked && this.level instanceof ServerLevel server) {
+            handoverSource(server);
+            return !this.handoverChecked;
+        }
+        return false;
+    }
+
+    /** Returns false while the source chunk is missing. A successful transfer runs once. */
+    boolean takeHandover() {
+        if (this.handoverChecked || !(this.level instanceof ServerLevel server)) {
+            return true;
+        }
+        MachinePartBlockEntity part = handoverSource(server);
+        if (part == null) {
+            return this.handoverChecked;
+        }
+        try (var reporter = new ProblemReporter.ScopedCollector(problemPath(), Constants.LOG)) {
+            loadWithComponents(TagValueInput.create(reporter, server.registryAccess(),
+                    Objects.requireNonNull(part.handover())));
+        }
+        part.clearHandover();
+        this.handoverChecked = true;
+        restoreParts(server);
+        setChanged();
+        markSyncDirty();
+        return true;
+    }
+
+    private void restoreParts(ServerLevel server) {
+        int parts = this.added.getIntOr(PARTS_TAG, partsMask());
+        if (parts == partsMask() || parts < 1 || parts > this.definition.fullPartsMask()) {
+            return;
+        }
+        BlockState state = getBlockState();
+        BlockState restored = state.setValue(MachineBlock.PARTS, parts);
+        if (server.getBlockState(this.worldPosition) == state) {
+            server.setBlock(this.worldPosition, restored, Block.UPDATE_CLIENTS);
+        } else {
+            // During removal the world already holds the replacement. Only loot needs the mask.
+            setBlockState(restored);
+        }
+    }
+
+    @Override
+    public boolean canOpen(Player player) {
+        return !isHandoverPending() && super.canOpen(player);
+    }
+
     /** Drops the slots as usual and any items still waiting for the first tick. */
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        takeHandover();
         super.preRemoveSideEffects(pos, state);
         if (this.level instanceof ServerLevel server) {
             dropLostStacks(server);
@@ -502,7 +583,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         SlotEntry entry = entry(slot);
-        return entry != null && isAssembled() && entry.canInsert(stack);
+        return entry != null && isAssembled() && !isHandoverPending() && entry.canInsert(stack);
     }
 
     /**
@@ -614,6 +695,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     @Override
     public void clearRemoved() {
         super.clearRemoved();
+        this.handoverChecked = false;
+        this.cellsChecked = false;
         refreshPartLookups();
         tellPowerNetworks();
     }
@@ -1529,6 +1612,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private void work(Level level) {
         if (!this.cellsChecked) {
             if (level instanceof ServerLevel serverLevel) {
+                if (!takeHandover()) {
+                    return;
+                }
                 beforePartCellCheck(serverLevel);
                 if (isRemoved()) {
                     return;
@@ -2247,6 +2333,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     protected final void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putInt(SLOT_COUNT_TAG, this.items.size());
+        added().putInt(PARTS_TAG, partsMask());
         ContainerHelper.saveAllItems(output, this.items);
         output.putInt(ENERGY_TAG, this.energy.getEnergy());
         List<MachineTask> all = tasks();
@@ -2302,6 +2389,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             return;
         }
         super.loadAdditional(input);
+        this.handoverChecked = false;
+        this.cellsChecked = false;
         this.added = AddedSave.load(input);
         int savedCount = Math.clamp(input.getIntOr(SLOT_COUNT_TAG, this.items.size()), 0,
                 MAX_SAVED_SLOTS);

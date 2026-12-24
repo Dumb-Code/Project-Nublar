@@ -22,6 +22,8 @@ import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -45,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
  * A use, with an item or with an empty hand, goes to the master ({@link MachineBlock}), so it
  * also opens the master's menu. Removing this cell removes the master, and the master removes the
  * other cells. A cell whose master is gone (a command or a world edit removed it, see
- * {@link #isMasterGone}) removes itself, with no drop, at its next shape update or use. A cell
+ * {@link #isMasterGone}) goes away at use or one tick after a shape update, with no drop. A cell
  * whose master cell is in a chunk that is not loaded stays and does nothing until that chunk
  * loads. A cell with no master found, or a cell index outside its machine's footprint, has a full
  * cube shape.
@@ -170,6 +172,17 @@ public class MachinePartBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return MachineBlock.rotateCell(state, rotation);
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return MachineBlock.mirrorCell(state, mirror, this.definition,
+                () -> this.registration.get().block().get().defaultBlockState());
+    }
+
+    @Override
     protected boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;
     }
@@ -208,15 +221,22 @@ public class MachinePartBlock extends BaseEntityBlock {
                 master.getValue(MachineBlock.FACING), state.getValue(CELL));
     }
 
-    /**
-     * Turns the cell to air when its master is gone (T2); the air then drops nothing. A master
-     * cell in a chunk that is not loaded keeps the cell.
-     */
+    /** A structure can place this cell before its master. Give it one tick to arrive. */
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level,
             ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos,
             BlockState neighborState, RandomSource random) {
-        return isMasterGone(level, pos, state) ? Blocks.AIR.defaultBlockState() : state;
+        if (!level.isClientSide() && isMasterGone(level, pos, state)) {
+            ticks.scheduleTick(pos, this, 1);
+        }
+        return state;
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (isMasterGone(level, pos, state)) {
+            level.removeBlock(pos, false);
+        }
     }
 
     /**

@@ -863,6 +863,46 @@ public final class PowerTestInit {
                 () -> BlackoutGameTests::aJobPutIntoAFullDarkMachineRunsOnAnOutsideCable);
         TEST_FUNCTIONS.register("amachinebuiltfromitspartsbesideadeadcableisdarkatonce",
                 () -> BlackoutGameTests::aMachineBuiltFromItsPartsBesideADeadCableIsDarkAtOnce);
+        TEST_FUNCTIONS.register("turnedlabplainnorotation",
+                () -> TurnedLabGameTests::turnedLabPlainNoRotation);
+        TEST_FUNCTIONS.register("turnedlabplainclockwise90",
+                () -> TurnedLabGameTests::turnedLabPlainClockwise90);
+        TEST_FUNCTIONS.register("turnedlabplainhalfturn",
+                () -> TurnedLabGameTests::turnedLabPlainHalfTurn);
+        TEST_FUNCTIONS.register("turnedlabplaincounterclockwise90",
+                () -> TurnedLabGameTests::turnedLabPlainCounterclockwise90);
+        TEST_FUNCTIONS.register("turnedlableftrightnorotation",
+                () -> TurnedLabGameTests::turnedLabLeftRightNoRotation);
+        TEST_FUNCTIONS.register("turnedlableftrightclockwise90",
+                () -> TurnedLabGameTests::turnedLabLeftRightClockwise90);
+        TEST_FUNCTIONS.register("turnedlableftrighthalfturn",
+                () -> TurnedLabGameTests::turnedLabLeftRightHalfTurn);
+        TEST_FUNCTIONS.register("turnedlableftrightcounterclockwise90",
+                () -> TurnedLabGameTests::turnedLabLeftRightCounterclockwise90);
+        TEST_FUNCTIONS.register("turnedlabfrontbacknorotation",
+                () -> TurnedLabGameTests::turnedLabFrontBackNoRotation);
+        TEST_FUNCTIONS.register("turnedlabfrontbackclockwise90",
+                () -> TurnedLabGameTests::turnedLabFrontBackClockwise90);
+        TEST_FUNCTIONS.register("turnedlabfrontbackhalfturn",
+                () -> TurnedLabGameTests::turnedLabFrontBackHalfTurn);
+        TEST_FUNCTIONS.register("turnedlabfrontbackcounterclockwise90",
+                () -> TurnedLabGameTests::turnedLabFrontBackCounterclockwise90);
+        TEST_FUNCTIONS.register("atemplatewithnoturnkeepseverypartcell",
+                () -> TurnedLabGameTests::aTemplateWithNoTurnKeepsEveryPartCell);
+        TEST_FUNCTIONS.register("amirroredmachinesavedbeforeitsfirsttickkeepsitscontents",
+                () -> TurnedLabGameTests::aMirroredMachineSavedBeforeItsFirstTickKeepsItsContents);
+        TEST_FUNCTIONS.register("amirroredmachinewhosesourcecellloadslaterwaitsandthentakesitscontents",
+                () -> TurnedLabGameTests::aMirroredMachineWhoseSourceCellLoadsLaterWaitsAndThenTakesItsContents);
+        TEST_FUNCTIONS.register("amirroredmachinewhosemasterisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () -> TurnedLabGameTests::aMirroredMachineWhoseMasterIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register("amirroredmachinewhosesourcecellisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () -> TurnedLabGameTests::aMirroredMachineWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register("amirroredlargegeneratorwhosecoreisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () -> TurnedLabGameTests::aMirroredLargeGeneratorWhoseCoreIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register("amirroredlargegeneratorwhosesourcecellisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () -> TurnedLabGameTests::aMirroredLargeGeneratorWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register("amachinethataplayerplacesopensandtakesitemsatonce",
+                () -> TurnedLabGameTests::aMachineThatAPlayerPlacesOpensAndTakesItemsAtOnce);
     }
 
     private PowerTestInit() {

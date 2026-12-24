@@ -342,7 +342,7 @@ public final class MachineFrameworkGameTests {
 
     /**
      * The master cell becomes air with no neighbour update, so the upper cell is left without a
-     * master. One shape update to the upper cell removes it, and nothing drops. A part cell whose
+     * master. One tick after a shape update the cell goes away. Nothing drops. A part cell whose
      * master would stand below the world's bottom (a command can place one) has a gone master
      * too, so it removes itself in the same way.
      */
@@ -359,17 +359,18 @@ public final class MachineFrameworkGameTests {
 
         level.neighborShapeChanged(Direction.DOWN, helper.absolutePos(upper),
                 helper.absolutePos(master), air, Block.UPDATE_ALL, UPDATE_LIMIT);
-
-        helper.assertBlockPresent(Blocks.AIR, upper);
-        List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM, master, DROP_RADIUS);
-        helper.assertTrue(items.isEmpty(), "the orphan part dropped " + items);
+        helper.assertBlockPresent(TestMachineInit.MACHINE.partBlock().get(), upper);
 
         MachinePartBlock part = TestMachineInit.MACHINE.partBlock().get();
         BlockState cellAboveTheMaster = part.defaultBlockState();
         BlockPos bottom = helper.absolutePos(upper).atY(level.getMinY());
         helper.assertTrue(part.isMasterGone(level, bottom, cellAboveTheMaster),
                 "a part cell at the world's bottom has a master below the world that is not gone");
-        helper.succeed();
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            helper.assertBlockPresent(Blocks.AIR, upper);
+            List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM, master, DROP_RADIUS);
+            helper.assertTrue(items.isEmpty(), "the orphan part dropped " + items);
+        }).thenSucceed();
     }
 
     /**

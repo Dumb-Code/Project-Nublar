@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import com.mojang.serialization.MapCodec;
 import java.util.function.Consumer;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
@@ -8,13 +9,17 @@ import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.blay09.mods.balm.world.EmptyContainer;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
+import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 /** A conducting cell with no local inventory, energy or tick. Game thread only. */
@@ -28,6 +33,11 @@ public final class LargeGeneratorPartBlockEntity extends BlockEntity
                 }
             };
 
+    private static final String HANDOVER = "handover";
+    private static final MapCodec<CompoundTag> WHOLE_SAVE =
+            MapCodec.assumeMapUnsafe(CompoundTag.CODEC);
+
+    private CompoundTag added = new CompoundTag();
     private @Nullable LargeGeneratorBlockEntity ownerAtRemoval;
 
     /** Creates a part whose state identifies its core. */
@@ -42,8 +52,39 @@ public final class LargeGeneratorPartBlockEntity extends BlockEntity
     }
 
     @Override
+    @SuppressWarnings("deprecation") // Only the map reader can keep unknown root keys.
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        if (input.getInt("burn_ticks_left").isPresent()) {
+            // The data belong to the old core, including its own projectnublar compound.
+            added = new CompoundTag();
+            added.put(HANDOVER, input.read(WHOLE_SAVE).orElseThrow().copy());
+        } else {
+            added = AddedSave.load(input);
+        }
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        AddedSave.save(output, added);
+    }
+
+    @Nullable CompoundTag handover() {
+        return added.get(HANDOVER) instanceof CompoundTag data ? data : null;
+    }
+
+    void clearHandover() {
+        added.remove(HANDOVER);
+        setChanged();
+    }
+
+    @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         ownerAtRemoval = core();
+        if (ownerAtRemoval != null && handover() != null) {
+            ownerAtRemoval.takeHandover();
+        }
         super.preRemoveSideEffects(pos, state);
     }
 

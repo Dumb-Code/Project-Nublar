@@ -194,6 +194,17 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
     }
 
     /**
+     * Returns the cell in the opposite column at the same height and depth.
+     *
+     * @throws IndexOutOfBoundsException when the cell is outside the footprint
+     */
+    public int mirroredCell(int cell) {
+        Objects.checkIndex(cell, cellCount());
+        int column = cell / this.rows % this.columns;
+        return cell + (this.columns - 1 - 2 * column) * this.rows;
+    }
+
+    /**
      * Returns where a cell sits from the master, in cells, for any facing: x counts columns to
      * the counter-clockwise side of the facing, y counts rows up and z counts cells to the back.
      *

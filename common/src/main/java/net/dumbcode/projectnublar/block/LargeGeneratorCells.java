@@ -105,6 +105,11 @@ public final class LargeGeneratorCells {
 
     private record Cell(BlockPos offset, VoxelShape shape) {}
 
+    /** Returns the cell on the other side of the same two-cell row. */
+    public static int mirroredCell(int cell) {
+        return Objects.checkIndex(cell, CELLS) ^ 1;
+    }
+
     private static Cell[] buildCells() {
         Cell[] result = new Cell[FACINGS * CELLS];
         // The end at the core keeps the front 11 pixels. The far end keeps the back 11.
