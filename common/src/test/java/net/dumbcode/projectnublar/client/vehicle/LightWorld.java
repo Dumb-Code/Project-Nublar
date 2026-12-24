@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -40,6 +42,9 @@ final class LightWorld implements HeadlightField.World, LightChunkGetter {
 
     /** The sections that have to be drawn anew, in the order of the client. */
     final Set<Long> dirtySections = new HashSet<>();
+
+    /** The sections that the field lets the game draw once more, one entry for each time. */
+    final List<Long> drawnAgain = new ArrayList<>();
 
     /** What the field has written. */
     int writes;
@@ -184,6 +189,11 @@ final class LightWorld implements HeadlightField.World, LightChunkGetter {
     @Override
     public void spreadLight() {
         engine.runLightUpdates();
+    }
+
+    @Override
+    public void drawAgain(long section) {
+        drawnAgain.add(section);
     }
 
     // ---- LightChunkGetter ----

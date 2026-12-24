@@ -829,10 +829,10 @@ public final class VehicleConfig {
             headlightCars =
                     builder.comment(
                                     "How many vehicles near you light up the ground, the nearest",
-                                    "ones first. It counts for the soft light and for the real",
-                                    "light. For the real light the game builds the land around",
-                                    "each moving vehicle again and again: above 4 it can stutter",
-                                    "at night.")
+                                    "ones first. They have the soft light. The real light comes",
+                                    "from the two nearest of them only, your own one first: for",
+                                    "it the game builds the land around a moving vehicle again",
+                                    "and again. A lower value costs less frame time.")
                             .defineInRange("headlight_cars", 4, 0, 8);
             tailLightGlow =
                     builder.comment(
@@ -921,9 +921,9 @@ public final class VehicleConfig {
         }
 
         /**
-         * Returns how many of the nearest vehicles light up the ground, with the soft and with the
-         * real light ({@code headlight_cars}), 0 to 8. The value {@code nan} in the file counts as
-         * 0.
+         * Returns how many of the nearest vehicles light up the ground with the soft light ({@code
+         * headlight_cars}), 0 to 8. The nearest two of them have the real light too. The value
+         * {@code nan} in the file counts as 0.
          */
         public int headlightCars() {
             return read(NublarConfig.CLIENT_SPEC, headlightCars);

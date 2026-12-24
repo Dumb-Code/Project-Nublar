@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +15,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
@@ -46,6 +49,12 @@ public final class HeadlightField {
     private static final HeadlightField FIELD = new HeadlightField();
     private static final LevelWorld LEVEL = new LevelWorld();
 
+    /**
+     * So many vehicles have the real light at most. For each one the game builds the land around it
+     * anew while it drives; the soft light of the others costs much less.
+     */
+    private static final int REAL_LIGHT_CARS = 2;
+
     /** The light around each cell is looked at once in this many ticks. */
     private static final int LOOK_TICKS = 5;
 
@@ -56,6 +65,12 @@ public final class HeadlightField {
      */
     private static final int WATCH_TICKS = 600;
 
+    /**
+     * When the light in a section has not changed for so many ticks, the section is drawn once
+     * more. The game runs at most 10 ticks between two frames, so a frame lies in between.
+     */
+    private static final int STILL_TICKS = 20;
+
     private static final long NOWHERE = LightCells.Sight.NOWHERE;
 
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -64,6 +79,10 @@ public final class HeadlightField {
     private final List<LightCells.Car> cars = new ArrayList<>();
 
     private final List<Cell> cells = new ArrayList<>();
+
+    /** The sections in which the light has changed, each with the tick of its last change. */
+    private final Long2IntOpenHashMap changedSections = new Long2IntOpenHashMap();
+
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
     /** Made once: a walk makes no garbage for it. */
@@ -98,6 +117,9 @@ public final class HeadlightField {
 
         /** Lets the light follow all changes now. */
         void spreadLight();
+
+        /** Lets the game draw a section anew, also when it comes into view only later. */
+        void drawAgain(long section);
     }
 
     /** The client's level. It is only held while a tick uses it. */
@@ -131,6 +153,14 @@ public final class HeadlightField {
         @Override
         public void spreadLight() {
             level.getLightEngine().runLightUpdates();
+        }
+
+        @Override
+        public void drawAgain(long section) {
+            int x = SectionPos.x(section);
+            int y = SectionPos.y(section);
+            int z = SectionPos.z(section);
+            level.setSectionRangeDirty(x, y, z, x, y, z);
         }
     }
 
@@ -301,6 +331,7 @@ public final class HeadlightField {
     void leave() {
         cars.clear();
         cells.clear();
+        changedSections.clear();
         home.clear();
     }
 
@@ -309,17 +340,19 @@ public final class HeadlightField {
      *
      * @param level the client's level; for another object than before the field starts anew
      * @param world its blocks and its light
-     * @param most how many vehicles get light
+     * @param most how many vehicles get light; the nearest of them get this one
      * @param realLight whether the player wants this light
      * @param softLight whether the soft light lies on the road too
      */
     void step(Object level, World world, int most, boolean realLight, boolean softLight) {
         if (!home.refersTo(level)) {
             cells.clear();
+            changedSections.clear();
             home = new WeakReference<>(level);
         }
         dropUnseen();
         LightCells.rank(cars, most);
+        LightCells.rankRealLight(cars, REAL_LIGHT_CARS);
 
         ticks++;
         boolean looks = ticks % LOOK_TICKS == 0;
@@ -353,6 +386,50 @@ public final class HeadlightField {
             world.spreadLight();
             changed = false;
         }
+        drawStillSectionsAgain(world);
+    }
+
+    /**
+     * Lets the game draw each section once more after its last change of light. The game itself
+     * draws a section anew at each change. But when the old and the new picture of a section are
+     * ready in the same frame, it keeps one of the two by chance ({@code UberGpuBuffer}): the light
+     * of a car that is gone would then stay on the road.
+     */
+    private void drawStillSectionsAgain(World world) {
+        if (changedSections.isEmpty()) {
+            return;
+        }
+        var sections = changedSections.long2IntEntrySet().fastIterator();
+        while (sections.hasNext()) {
+            Long2IntMap.Entry section = sections.next();
+            if (ticks - section.getIntValue() >= STILL_TICKS) {
+                world.drawAgain(section.getLongKey());
+                sections.remove();
+            }
+        }
+    }
+
+    /**
+     * Notes the sections that show the light of a cell: a block shows the light of those beside it.
+     */
+    private void noteSections(BlockPos pos, int level) {
+        for (int x = pos.getX() - level >> 4; x <= pos.getX() + level >> 4; x++) {
+            int wayX = blocksOutside(pos.getX(), x);
+            for (int y = pos.getY() - level >> 4; y <= pos.getY() + level >> 4; y++) {
+                int wayXy = wayX + blocksOutside(pos.getY(), y);
+                for (int z = pos.getZ() - level >> 4; z <= pos.getZ() + level >> 4; z++) {
+                    if (wayXy + blocksOutside(pos.getZ(), z) < level) {
+                        changedSections.put(SectionPos.asLong(x, y, z), ticks);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Returns how far a block is, on one axis, from a section and the blocks beside it. */
+    private static int blocksOutside(int block, int section) {
+        int first = (section << 4) - 1;
+        return Math.max(Math.max(first - block, block - (first + 17)), 0);
     }
 
     /** Looks whether the light block of a cell is still there, or is there again. */
@@ -376,7 +453,7 @@ public final class HeadlightField {
     private void ask(World world, boolean softLight, boolean looks) {
         for (int i = 0; i < cars.size(); i++) {
             LightCells.Car car = cars.get(i);
-            for (int number = 0; car.ranked && number < LightCells.PER_CAR; number++) {
+            for (int number = 0; car.hasRealLight && number < LightCells.PER_CAR; number++) {
                 long place = findPlace(world, car, number, looks);
                 if (place == NOWHERE) {
                     continue;
@@ -484,6 +561,7 @@ public final class HeadlightField {
 
     private void lay(World world, Cell cell) {
         if (cell.wanted > 0 && cell.wanted != cell.laid) {
+            noteSections(cell.pos, Math.max(cell.laid, cell.wanted));
             if (cell.laid == 0) {
                 cell.air = world.block(cell.pos);
             } else if (leavesLight(world, cell)) {
@@ -503,6 +581,7 @@ public final class HeadlightField {
         if (leavesLight(world, cell)) {
             clearLight(world, cell);
         }
+        noteSections(cell.pos, cell.laid);
         world.put(cell.pos, cell.air);
         cell.laid = 0;
         changed = true;
@@ -601,6 +680,7 @@ public final class HeadlightField {
      * keeps its light.
      */
     private void clearLight(World world, Cell cell) {
+        noteSections(cell.pos, cell.laid);
         int reach = cell.laid - 1;
         for (BlockPos pos : BlockPos.withinManhattan(cell.pos, reach, reach, reach)) {
             int brightest = cell.laid - pos.distManhattan(cell.pos);

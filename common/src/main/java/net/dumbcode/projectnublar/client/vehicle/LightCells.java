@@ -116,7 +116,11 @@ final class LightCells {
         /** Whether it is one of the nearest vehicles, so that it lights the road. */
         boolean ranked;
 
-        private boolean wasRanked;
+        /** Whether it also has the real light: only the very nearest of the ranked ones have it. */
+        boolean hasRealLight;
+
+        /** Whether it had the light that is given out now. */
+        private boolean hadIt;
 
         /** How thick rain, snow or smoke is before its lamps, 0 to 1, now and one tick ago. */
         private float haze;
@@ -144,7 +148,7 @@ final class LightCells {
         }
 
         private double rankDistance() {
-            return wasRanked ? distance - MARGIN : distance;
+            return hadIt ? distance - MARGIN : distance;
         }
 
         /**
@@ -175,11 +179,40 @@ final class LightCells {
     static void rank(List<Car> cars, int most) {
         for (int i = 0; i < cars.size(); i++) {
             Car car = cars.get(i);
-            car.wasRanked = car.ranked;
+            car.hadIt = car.ranked;
             car.ranked = false;
         }
         for (int place = 0; place < Math.min(most, cars.size()); place++) {
             next(cars).ranked = true;
+        }
+    }
+
+    /**
+     * Finds the ranked vehicles that also have the real light, in the same way. With an order of
+     * its own it is steady too when two ranked vehicles are about equally far.
+     *
+     * @param cars the vehicles after {@link #rank}; {@link Car#hasRealLight} of each one is set
+     * @param most how many get the real light
+     */
+    static void rankRealLight(List<Car> cars, int most) {
+        for (int i = 0; i < cars.size(); i++) {
+            Car car = cars.get(i);
+            car.hadIt = car.hasRealLight;
+            car.hasRealLight = false;
+        }
+        for (int place = 0; place < most; place++) {
+            Car first = null;
+            for (int i = 0; i < cars.size(); i++) {
+                Car car = cars.get(i);
+                boolean isOpen = car.ranked && !car.hasRealLight;
+                if (isOpen && (first == null || car.comesBefore(first))) {
+                    first = car;
+                }
+            }
+            if (first == null) {
+                return;
+            }
+            first.hasRealLight = true;
         }
     }
 

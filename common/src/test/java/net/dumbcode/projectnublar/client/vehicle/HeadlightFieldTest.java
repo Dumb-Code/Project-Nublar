@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.core.BlockPos;
@@ -396,6 +397,167 @@ class HeadlightFieldTest {
     }
 
     /**
+     * A light goes on for one tick and is gone in the next one, as when the driver gets out. The
+     * game then has a lit and a dark picture of each section, and can keep the lit one by chance.
+     * One more picture, a second later, has no rival.
+     */
+    @Test
+    void everySectionThatShowedTheLightIsDrawnOnceMoreAfterItIsGone() {
+        drive(1, 0.5);
+        Set<Long> lit = sectionsThatShowLight();
+        assertTrue(lit.contains(SectionPos.asLong(NEAR)), "the section of the nearest cell");
+        assertTrue(lit.contains(SectionPos.asLong(0, 3, 1)), "the road below it");
+
+        step();
+        assertEquals(Set.of(), world.lightBlocks());
+        assertTrue(world.drawnAgain.isEmpty(), "the light has only just changed");
+        for (int tick = 0; tick < 19; tick++) {
+            step();
+        }
+        assertTrue(world.drawnAgain.isEmpty(), "not within 19 ticks: a frame can take 10");
+
+        step();
+        assertEquals(lit, Set.copyOf(world.drawnAgain), "all that have shown the light, no other");
+        assertEquals(lit.size(), world.drawnAgain.size(), "once each");
+        world.drawnAgain.clear();
+        for (int tick = 0; tick < 100; tick++) {
+            step();
+        }
+        assertTrue(world.drawnAgain.isEmpty(), "and never again");
+    }
+
+    /** Also a section that only the last level of the light reaches, wherever the car stands. */
+    @Test
+    void theSectionsThatAreDrawnOnceMoreAreThoseThatShowedTheLight() {
+        for (int x = 0; x < 16; x++) {
+            LightCellsTest.note(field, 1, VehicleSpec.JEEP, x + 0.5, 64.0, x + 0.5, 0.0F);
+            step();
+            Set<Long> lit = sectionsThatShowLight();
+            world.drawnAgain.clear();
+            for (int tick = 0; tick < 21; tick++) {
+                step();
+            }
+            assertEquals(lit, Set.copyOf(world.drawnAgain), "the car at x and z " + x);
+        }
+    }
+
+    @Test
+    void theSectionsBehindADrivingCarAreDrawnOnceMoreAlsoAfterItIsFarAway() {
+        Set<Long> lit = new HashSet<>();
+        for (int tick = 0; tick < 25; tick++) {
+            drive(1, -12.0 + 1.4 * tick);
+            lit.addAll(sectionsThatShowLight());
+        }
+        for (int tick = 0; tick < 21; tick++) {
+            step();
+        }
+        assertTrue(world.drawnAgain.containsAll(lit));
+    }
+
+    @Test
+    void theSectionsAroundACellThatTheServerTookAwayAreDrawnOnceMore() {
+        drive(1, 0.5);
+        Set<Long> lit = sectionsThatShowLight();
+        for (int tick = 0; tick < 21; tick++) {
+            drive(1, 0.5);
+        }
+        world.drawnAgain.clear();
+
+        world.serverSendsChunk(0, 0, server);
+        world.serverSendsChunkLight(0, 0, server);
+        for (int tick = 0; tick < 22; tick++) {
+            step();
+        }
+        assertTrue(world.drawnAgain.containsAll(lit));
+    }
+
+    @Test
+    void aParkedCarLetsItsSectionsBeDrawnOnceMoreAndThenNoMore() {
+        for (int tick = 0; tick < 21; tick++) {
+            drive(1, 0.5);
+        }
+        assertFalse(world.drawnAgain.isEmpty());
+        world.drawnAgain.clear();
+        for (int tick = 0; tick < 100; tick++) {
+            drive(1, 0.5);
+        }
+        assertTrue(world.drawnAgain.isEmpty(), "a parked car costs nothing");
+    }
+
+    @Test
+    void aNewLevelHasNoSectionsToDrawOnceMore() {
+        drive(1, 0.5);
+        LightWorld nether = road();
+        for (int tick = 0; tick < 30; tick++) {
+            field.step(nether, nether, 4, true, false);
+        }
+        assertTrue(nether.drawnAgain.isEmpty(), "the sections of the old level are gone with it");
+    }
+
+    /** Four cars side by side, 5 blocks between two; the player drives the third one. */
+    @Test
+    void ofFourCarsSideBySideOnlyTheNearestTwoLayCells() {
+        double[] distances = {10.0, 5.0, 0.0, 5.5};
+        for (int tick = 0; tick < 20; tick++) {
+            // The second and the fourth car change places in each tick.
+            distances[1] = 5.0 + 1.5 * (tick % 2);
+            fourCars(distances, 2, 4);
+            assertEquals(Set.of(-2, 3), columnsOfCells(), "tick " + tick);
+            assertEquals(6, world.lightBlocks().size());
+        }
+        assertEquals(6, world.writes, "each light block is laid once");
+        for (int id = 0; id < 4; id++) {
+            assertTrue(field.isRanked(id), "all four have the soft light");
+        }
+
+        // The fourth car is clearly nearer now: in the same tick its cells come and the others go.
+        distances[1] = 8.0;
+        fourCars(distances, 2, 4);
+        assertEquals(Set.of(3, 8), columnsOfCells());
+        assertEquals(12, world.writes, "three new ones, three taken out");
+
+        everythingIsDarkOnceTheCarIsGone();
+    }
+
+    @Test
+    void theOwnCarHasTheRealLightAlsoWhenItIsTheFarthest() {
+        fourCars(new double[] {3.0, 6.0, 9.0, 40.0}, 3, 4);
+        assertEquals(Set.of(-7, 8), columnsOfCells());
+    }
+
+    @Test
+    void withOneCarInTheSettingOnlyTheOwnOneLaysCells() {
+        double[] distances = {3.0, 6.0, 0.0, 9.0};
+        fourCars(distances, 2, 1);
+        assertEquals(Set.of(3), columnsOfCells());
+        fourCars(distances, 2, 0);
+        assertEquals(Set.of(), columnsOfCells());
+        everythingIsDarkOnceTheCarIsGone();
+    }
+
+    /**
+     * One tick with cars at x -6.5, -1.5, 3.5 and 8.5, their ids 0 to 3.
+     *
+     * @param distances how far each one is from the player
+     * @param own the car of the player
+     * @param most the value of {@code headlight_cars}
+     */
+    private void fourCars(double[] distances, int own, int most) {
+        for (int id = 0; id < 4; id++) {
+            LightCells.Car car =
+                    LightCellsTest.note(
+                            field, id, VehicleSpec.JEEP, -6.5 + 5.0 * id, 64.0, 0.5, 0.0F);
+            car.distance = distances[id];
+            car.own = id == own;
+        }
+        field.step(world, world, most, true, false);
+    }
+
+    private Set<Integer> columnsOfCells() {
+        return world.lightBlocks().stream().map(BlockPos::getX).collect(Collectors.toSet());
+    }
+
+    /**
      * Cars drive about in a village with walls, a tunnel and torches, while the server builds,
      * sends light and sends chunks again. When the cars are gone the client has the light of the
      * server, and no light block. Every chunk stays loaded here.
@@ -569,6 +731,17 @@ class HeadlightFieldTest {
     }
 
     // ---- Help ----
+
+    /** Returns the sections with a lit place in them or right beside them: a block shows both. */
+    private Set<Long> sectionsThatShowLight() {
+        Set<Long> sections = new HashSet<>();
+        for (BlockPos pos : BlockPos.betweenClosed(-24, 60, -24, 40, 84, 56)) {
+            if (world.light(pos) > 0) {
+                SectionPos.aroundAndAtBlockPos(pos.asLong(), sections::add);
+            }
+        }
+        return sections;
+    }
 
     /** One tick in which this car, on its way to the south, is the only one with its lights on. */
     private void drive(int id, double z) {

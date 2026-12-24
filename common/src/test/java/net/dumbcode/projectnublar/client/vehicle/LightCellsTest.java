@@ -362,6 +362,67 @@ class LightCellsTest {
     }
 
     @Test
+    void theRealLightGoesToTheTwoNearestAndTheOwnCarIsAlwaysOneOfThem() {
+        List<LightCells.Car> cars =
+                List.of(
+                        car(1, 5.0, false),
+                        car(2, 9.0, false),
+                        car(3, 13.0, false),
+                        car(4, 17.0, false),
+                        car(5, 90.0, false));
+        LightCells.rank(cars, 4);
+        LightCells.rankRealLight(cars, 2);
+        assertEquals(List.of(1, 2, 3, 4), ranked(cars));
+        assertEquals(List.of(1, 2), withRealLight(cars));
+
+        cars.get(4).own = true;
+        LightCells.rank(cars, 4);
+        LightCells.rankRealLight(cars, 2);
+        assertEquals(List.of(1, 2, 3, 5), ranked(cars));
+        assertEquals(List.of(1, 5), withRealLight(cars));
+    }
+
+    @Test
+    void withFewerCarsThanTwoTheRealLightHasFewerToo() {
+        List<LightCells.Car> cars =
+                List.of(car(1, 5.0, false), car(2, 9.0, false), car(3, 40.0, true));
+        LightCells.rank(cars, 1);
+        LightCells.rankRealLight(cars, 2);
+        assertEquals(List.of(3), withRealLight(cars), "headlight_cars 1: only the own car");
+        LightCells.rank(cars, 0);
+        LightCells.rankRealLight(cars, 2);
+        assertEquals(List.of(), withRealLight(cars), "headlight_cars 0");
+
+        List<LightCells.Car> alone = List.of(car(4, 5.0, false));
+        LightCells.rank(alone, 4);
+        LightCells.rankRealLight(alone, 2);
+        assertEquals(List.of(4), withRealLight(alone));
+    }
+
+    /** The second and the third car change places in each tick, by up to 2 blocks. */
+    @Test
+    void theRealLightDoesNotGoToAndFroBetweenTwoCars() {
+        LightCells.Car second = car(2, 20.0, false);
+        LightCells.Car third = car(3, 20.5, false);
+        List<LightCells.Car> cars = List.of(car(1, 5.0, true), second, third, car(4, 21.0, false));
+        for (int tick = 0; tick < 20; tick++) {
+            second.distance = 20.0 + 2.0 * (tick % 2);
+            LightCells.rank(cars, 4);
+            LightCells.rankRealLight(cars, 2);
+            assertEquals(List.of(1, 2), withRealLight(cars), "tick " + tick);
+        }
+        // Now the third one is nearer by more than 2 blocks, and keeps the light in its turn.
+        second.distance = 22.6;
+        LightCells.rank(cars, 4);
+        LightCells.rankRealLight(cars, 2);
+        assertEquals(List.of(1, 3), withRealLight(cars));
+        second.distance = 19.0;
+        LightCells.rank(cars, 4);
+        LightCells.rankRealLight(cars, 2);
+        assertEquals(List.of(1, 3), withRealLight(cars));
+    }
+
+    @Test
     void theHazeSwellsAndFadesWithinTenTicks() {
         LightCells.Car car = car(1, 5.0, true);
         car.thicken(false);
@@ -390,6 +451,10 @@ class LightCellsTest {
 
     private static List<Integer> ranked(List<LightCells.Car> cars) {
         return cars.stream().filter(car -> car.ranked).map(car -> car.id).toList();
+    }
+
+    private static List<Integer> withRealLight(List<LightCells.Car> cars) {
+        return cars.stream().filter(car -> car.hasRealLight).map(car -> car.id).toList();
     }
 
     private static List<BlockPos> places(
