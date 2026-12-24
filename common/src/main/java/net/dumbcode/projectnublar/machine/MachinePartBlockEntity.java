@@ -11,6 +11,7 @@ import net.blay09.mods.balm.world.EmptyContainer;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,9 +19,8 @@ import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The small block entity of a part cell. It has no ticker, no field and no save data: the cell's
- * index is in the block state, and everything else belongs to the master's
- * {@link MachineBlockEntity}, which {@link #master()} finds.
+ * A part cell has no ticker or save data. Its block state holds its index. It keeps a reference
+ * to the master at removal so the player's break can get the parts after the master is gone.
  * <p>
  * A hopper, a pipe or a cable of another mod at a part cell reaches the master: the container,
  * the energy storage and the tank that this block entity hands out are the master's objects, so
@@ -50,6 +50,8 @@ public final class MachinePartBlockEntity extends BlockEntity
         }
     };
 
+    private @Nullable MachineBlockEntity ownerAtRemoval;
+
     /**
      * Makes the block entity of one part cell.
      *
@@ -69,18 +71,32 @@ public final class MachinePartBlockEntity extends BlockEntity
      *         entity is removed
      */
     public @Nullable MachineBlockEntity master() {
-        if (this.level == null) {
-            return null;
-        }
-        BlockPos masterPos = MachineBlock.findMaster(this.level, this.worldPosition,
-                getBlockState());
+        return this.level == null
+                ? null
+                : findMaster(this.level, this.worldPosition, getBlockState());
+    }
+
+    static @Nullable MachineBlockEntity findMaster(Level level, BlockPos pos, BlockState state) {
+        BlockPos masterPos = MachineBlock.findMaster(level, pos, state);
         if (masterPos == null) {
             return null;
         }
-        return this.level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine
-                && !machine.isRemoved()
+        return level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine
+                        && !machine.isRemoved()
                 ? machine
                 : null;
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        this.ownerAtRemoval = master();
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    /** Only loot may use a removed master. Pipes and cables still need a live one. */
+    @Nullable MachineBlockEntity ownerForDrops() {
+        MachineBlockEntity owner = master();
+        return owner != null ? owner : this.ownerAtRemoval;
     }
 
     /**

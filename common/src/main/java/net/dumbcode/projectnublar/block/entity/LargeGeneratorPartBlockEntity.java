@@ -28,6 +28,8 @@ public final class LargeGeneratorPartBlockEntity extends BlockEntity
                 }
             };
 
+    private @Nullable LargeGeneratorBlockEntity ownerAtRemoval;
+
     /** Creates a part whose state identifies its core. */
     public LargeGeneratorPartBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.LARGE_GENERATOR_PART_BLOCK_ENTITY.get(), pos, state);
@@ -37,6 +39,18 @@ public final class LargeGeneratorPartBlockEntity extends BlockEntity
         return level == null
                 ? null
                 : LargeGeneratorBlock.findCore(level, worldPosition, getBlockState());
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        ownerAtRemoval = core();
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    /** Returns the live core, or the core at removal for a player's later loot query. */
+    public @Nullable LargeGeneratorBlockEntity ownerForDrops() {
+        var owner = core();
+        return owner != null ? owner : ownerAtRemoval;
     }
 
     @Override

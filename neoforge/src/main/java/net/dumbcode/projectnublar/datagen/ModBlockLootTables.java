@@ -32,7 +32,8 @@ import java.util.stream.Stream;
  */
 public class ModBlockLootTables extends BlockLootSubProvider {
     protected ModBlockLootTables(HolderLookup.Provider registries) {
-        super(Set.of(), FeatureFlags.REGISTRY.allFlags(), registries);
+        super(Set.of(BlockInit.LARGE_GENERATOR.get().asItem()),
+                FeatureFlags.REGISTRY.allFlags(), registries);
     }
 
     @Override

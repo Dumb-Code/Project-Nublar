@@ -199,42 +199,29 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
         return InteractionResult.CONSUME;
     }
 
-    // A player's loot is rolled after removal, when a part can no longer find its owner.
-    @Override
-    public BlockState playerWillDestroy(
-            Level level, BlockPos pos, BlockState state, Player player) {
-        if (!isSource(state)
-                && level instanceof ServerLevel
-                && !player.preventsBlockDrops()
-                && player.hasCorrectToolForDrops(state)) {
-            BlockPos core = corePos(pos, state);
-            BlockGetter blocks = matchingCore(level, core, state);
-            if (blocks != null) {
-                Block.dropResources(
-                        state.setValue(CELL, 0),
-                        level,
-                        core,
-                        blocks.getBlockEntity(core),
-                        player,
-                        player.getMainHandItem());
-            }
-        }
-        return super.playerWillDestroy(level, pos, state, player);
-    }
-
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         if (isSource(state)) {
             return super.getDrops(state, params);
         }
-        Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
-        if (origin == null) {
+        var owner = ownerForDrops(state, params);
+        if (owner == null) {
             return List.of();
         }
-        BlockPos core = corePos(BlockPos.containing(origin), state);
-        return matchingCore(params.getLevel(), core, state) == null
-                ? List.of()
-                : state.setValue(CELL, 0).getDrops(params);
+        return state.setValue(CELL, 0)
+                .getDrops(params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner));
+    }
+
+    private static @Nullable LargeGeneratorBlockEntity ownerForDrops(
+            BlockState state, LootParams.Builder params) {
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
+                instanceof LargeGeneratorPartBlockEntity part) {
+            return part.ownerForDrops();
+        }
+        Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
+        return origin == null
+                ? null
+                : findCore(params.getLevel(), BlockPos.containing(origin), state);
     }
 
     @Override

@@ -2444,7 +2444,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("afteralavabucketburnedthehoppertakestheemptybucket", 20),
             machineTest("apipeputscoalintobothgeneratorsthrougheachsideandtakesnoneout", 20),
             machineTest("fromalargegeneratorwithcoalandanemptybucketonlythebucketcomesout", 20),
-            machineTest("apipewithnosidefollowsthesamerule", 20));
+            machineTest("apipewithnosidefollowsthesamerule", 20),
+            machineTest("asurvivalbreakofeachcellgiveseverypartandeveryslotonce", 20),
+            machineTest("anexplosionoverseveralcellsgiveseverypartandeveryslotonce", 20),
+            machineTest("aquestionforthedropsthenaremovalgiveseverypartandeveryslotonce", 20),
+            machineTest("aquestionforthedropsalonechangesnothing", 20),
+            machineTest("amachineacrossachunkbordergiveseverypartonce", 20),
+            configuredMachineTest("largegeneratorexplosionwithdropdecaydropsexactlyoneitem", 20),
+            machineTest("largegeneratorquerythenremovaldropsoneitemandthefuelonce", 20),
+            machineTest("largegeneratordropqueryalonechangesnothing", 20),
+            machineTest("largegeneratoracrossachunkborderdropsoneitemandthefuelonce", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

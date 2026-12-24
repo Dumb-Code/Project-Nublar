@@ -283,38 +283,26 @@ public class MachinePartBlock extends BaseEntityBlock {
         BlockBreakBurst.spawn(level, player, pos, state);
     }
 
-    /**
-     * Drops the machine's placed parts through the master's {@code getDrops} when a player who
-     * gets drops breaks this cell. It must happen here: by the time vanilla asks this cell for its
-     * drops, removing the cell has already removed the master.
-     */
-    @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state,
-            Player player) {
-        if (level instanceof ServerLevel && !player.preventsBlockDrops()
-                && player.hasCorrectToolForDrops(state)) {
-            BlockState master = findMasterState(level, pos, state);
-            if (master != null) {
-                BlockPos masterPos = masterPos(state, pos);
-                Block.dropResources(master, level, masterPos, level.getBlockEntity(masterPos),
-                        player, player.getMainHandItem());
-            }
-        }
-        return super.playerWillDestroy(level, pos, state, player);
-    }
-
-    /**
-     * Returns the master's drops while the master still stands (an explosion or a
-     * {@code destroyBlock} that drops asks before it removes the cell); else nothing.
-     */
+    /** Use the master's loot and keep the origin at the broken cell. */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
-        if (origin == null) {
+        MachineBlockEntity owner = ownerForDrops(state, params);
+        if (owner == null) {
             return List.of();
         }
-        BlockState master = findMasterState(params.getLevel(), BlockPos.containing(origin), state);
-        return master == null ? List.of() : master.getDrops(params);
+        return owner.getBlockState().getDrops(
+                params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner));
+    }
+
+    private static @Nullable MachineBlockEntity ownerForDrops(BlockState state,
+            LootParams.Builder params) {
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
+                instanceof MachinePartBlockEntity part) {
+            return part.ownerForDrops();
+        }
+        Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
+        return origin == null ? null : MachinePartBlockEntity.findMaster(
+                params.getLevel(), BlockPos.containing(origin), state);
     }
 
     /**

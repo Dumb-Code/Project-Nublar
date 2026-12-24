@@ -296,7 +296,7 @@ public final class MachineFrameworkGameTests {
     /**
      * A survival player breaks one assembled machine at its upper cell and another at its master
      * cell; each holds 5 cobblestone. Each break leaves both cells air and drops exactly 5
-     * cobblestone, 1 {@code base} and 1 {@code top}.
+     * cobblestone at the master and 1 {@code base} and 1 {@code top} at the broken cell.
      */
     public static void breakingAnyPartDropsSlotsOnceAndParts(GameTestHelper helper) {
         BlockPos byUpperCell = new BlockPos(3, FLOOR_Y, 3);
@@ -310,6 +310,12 @@ public final class MachineFrameworkGameTests {
         for (BlockPos master : List.of(byUpperCell, byMasterCell)) {
             assertMachineGone(helper, master);
             assertDrops(helper, master, 5, 1, 1);
+            BlockPos broken = master.equals(byUpperCell) ? master.above() : master;
+            for (ItemEntity drop : helper.getEntities(EntityTypes.ITEM, master, DROP_RADIUS)) {
+                BlockPos expected = drop.getItem().is(Items.COBBLESTONE) ? master : broken;
+                helper.assertValueEqual(drop.blockPosition(), helper.absolutePos(expected),
+                        "drop position of " + drop.getItem());
+            }
         }
         helper.succeed();
     }

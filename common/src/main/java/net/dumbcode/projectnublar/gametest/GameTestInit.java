@@ -28,6 +28,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.gametest.machine.MachineClickGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SolidBlockGameTests;
 
 /**
@@ -2966,6 +2967,16 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::aHopperUnderABasicGeneratorWithCoalTakesNothing);
         TEST_FUNCTIONS.register("afteralavabucketburnedthehoppertakestheemptybucket",
                 () -> GeneratorGameTests::afterALavaBucketBurnedTheHopperTakesTheEmptyBucket);
+        TEST_FUNCTIONS.register("asurvivalbreakofeachcellgiveseverypartandeveryslotonce",
+                () -> MachineDropGameTests::aSurvivalBreakOfEachCellGivesEveryPartAndEverySlotOnce);
+        TEST_FUNCTIONS.register("anexplosionoverseveralcellsgiveseverypartandeveryslotonce",
+                () -> MachineDropGameTests::anExplosionOverSeveralCellsGivesEveryPartAndEverySlotOnce);
+        TEST_FUNCTIONS.register("aquestionforthedropsthenaremovalgiveseverypartandeveryslotonce",
+                () -> MachineDropGameTests::aQuestionForTheDropsThenARemovalGivesEveryPartAndEverySlotOnce);
+        TEST_FUNCTIONS.register("aquestionforthedropsalonechangesnothing",
+                () -> MachineDropGameTests::aQuestionForTheDropsAloneChangesNothing);
+        TEST_FUNCTIONS.register("amachineacrossachunkbordergiveseverypartonce",
+                () -> MachineDropGameTests::aMachineAcrossAChunkBorderGivesEveryPartOnce);
     }
 
     private GameTestInit() {
