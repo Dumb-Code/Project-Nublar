@@ -808,6 +808,9 @@ public final class MovementBoxGameTests {
                             helper.assertFalse(
                                     isOnTightGround(open), "3.0 blocks of room is tight");
                             helper.assertTrue(isOnTightGround(tight), "2.5 blocks of room is open");
+                            // The two have begun to turn to each other, as animals of a new herd.
+                            faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 3.25));
+                            faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
                             assertNear(
                                     helper,
                                     HerdSpacing.spareGapOf(open, tight),

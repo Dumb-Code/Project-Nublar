@@ -396,6 +396,8 @@ public final class HerdScaleGameTests {
                     return;
                 }
             }
+            // Before the counters start: it measures the ground of each herd at once.
+            this.herds.forEach(herd -> JourneyScenes.openGround(herd.leader));
             this.helper.setTime(MORNING);
             this.animals.forEach(Scene::fillNeeds);
             this.startedAt = this.ticks;

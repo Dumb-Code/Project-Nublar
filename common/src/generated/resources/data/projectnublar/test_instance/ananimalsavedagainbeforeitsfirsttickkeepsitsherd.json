@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ananimalsavedagainbeforeitsfirsttickkeepsitsherd",
+  "function": "projectnublar:ananimalsavedagainbeforeitsfirsttickkeepsitsherd",
+  "max_ticks": 80,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

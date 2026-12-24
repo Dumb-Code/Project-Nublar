@@ -4,5 +4,5 @@
   "function": "projectnublar:grazingmembersstayput",
   "max_ticks": 3400,
   "required": false,
-  "structure": "projectnublar:herd_track"
+  "structure": "projectnublar:herd_field"
 }

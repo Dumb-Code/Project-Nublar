@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aneartargetofanunmeasuredpenacrosswateristakenonlywhenitspathreachesit",
+  "function": "projectnublar:aneartargetofanunmeasuredpenacrosswateristakenonlywhenitspathreachesit",
+  "max_ticks": 2000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

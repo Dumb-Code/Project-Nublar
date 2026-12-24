@@ -157,11 +157,11 @@ class JourneyStateTest {
     void aLeaderThatIsHeldForGoodEndsItsJourneyAfterSixHundredTicks() {
         JourneyState journey = roaming();
         // The first end that a hold caused is at tick 200.
-        for (int now = 100; now < 800; now += 100) {
+        for (int now = 100; now < 1_400; now += 100) {
             assertTrue(journey.pathEnded(10, 0, now), "at tick " + now);
             journey.leaderIsHeld(now + 50);
         }
-        assertFalse(journey.pathEnded(10, 0, 800));
+        assertFalse(journey.pathEnded(10, 0, 1_400));
     }
 
     @Test
@@ -171,11 +171,11 @@ class JourneyStateTest {
         journey.leaderIsHeld(150);
         // At tick 200 it is as near to its target as it ever comes, and then a block back and
         // forth.
-        for (int now = 200; now < 800; now += 100) {
+        for (int now = 200; now < 1_400; now += 100) {
             assertTrue(journey.pathEnded(now % 200 == 0 ? 10 : 9, 0, now), "at tick " + now);
             journey.leaderIsHeld(now + 50);
         }
-        assertFalse(journey.pathEnded(10, 0, 800));
+        assertFalse(journey.pathEnded(10, 0, 1_400));
     }
 
     @Test

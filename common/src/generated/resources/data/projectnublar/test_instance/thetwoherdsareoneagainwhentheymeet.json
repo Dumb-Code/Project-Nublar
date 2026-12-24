@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:thetwoherdsareoneagainwhentheymeet",
+  "function": "projectnublar:thetwoherdsareoneagainwhentheymeet",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

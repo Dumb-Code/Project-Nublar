@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amemberthatwasnotloadedwhenitsherdmergedisinthemergedherdwhenitloads",
+  "function": "projectnublar:amemberthatwasnotloadedwhenitsherdmergedisinthemergedherdwhenitloads",
+  "max_ticks": 120,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

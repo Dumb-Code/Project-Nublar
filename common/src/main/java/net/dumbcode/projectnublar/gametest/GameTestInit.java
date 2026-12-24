@@ -3368,6 +3368,200 @@ public final class GameTestInit {
                 () -> HerdBudgetGameTests::twoHerdsOfBrachiosaurusRunOneSearchEachInOneTick);
         TEST_FUNCTIONS.register("inaherdofbrachiosaurusapendingsecondtryrunsinthenexttickwithnonewfirstsearch",
                 () -> HerdBudgetGameTests::inAHerdOfBrachiosaurusAPendingSecondTryRunsInTheNextTickWithNoNewFirstSearch);
+        // F2.2: the measured ground of a herd.
+        TEST_FUNCTIONS.register("afencedgallimimusherdmakesfourjourneysinsideitspenandnoneendswithnoprogress",
+                () -> RoomGameTests::aFencedGallimimusHerdMakesFourJourneysInsideItsPenAndNoneEndsWithNoProgress);
+        TEST_FUNCTIONS.register("anewherdofadultgallimimusinanoakfencepenwhosejourneyisduebeforethefirstfilltakesatargetinsideandnomemberjumpsout",
+                () -> RoomGameTests::aNewHerdOfAdultGallimimusInAnOakFencePenWhoseJourneyIsDueBeforeTheFirstFillTakesATargetInsideAndNoMemberJumpsOut);
+        TEST_FUNCTIONS.register("aherdofadultgallimimusinameasuredoakfencepenneverjumpsoutonitsroamingjourneysin2400ticks",
+                () -> RoomGameTests::aHerdOfAdultGallimimusInAMeasuredOakFencePenNeverJumpsOutOnItsRoamingJourneysIn2400Ticks);
+        TEST_FUNCTIONS.register("onanurgenttripthesameherdjumpstheoakfence",
+                () -> RoomGameTests::onAnUrgentTripTheSameHerdJumpsTheOakFence);
+        TEST_FUNCTIONS.register("araptorpackinaclosedpenwithnowatermakesonejourneyperintervalinsideitspenandnomemberleaves",
+                () -> RoomGameTests::aRaptorPackInAClosedPenWithNoWaterMakesOneJourneyPerIntervalInsideItsPenAndNoMemberLeaves);
+        TEST_FUNCTIONS.register("whenthelastgapofanoakfencepenisclosedduringaroaminglegtheleadergivesupitspathwithajumpandnomemberjumpsout",
+                () -> RoomGameTests::whenTheLastGapOfAnOakFencePenIsClosedDuringARoamingLegTheLeaderGivesUpItsPathWithAJumpAndNoMemberJumpsOut);
+        TEST_FUNCTIONS.register("afencerightbehindthemeasuredgroundisnotjumpedonaroamingjourney",
+                () -> RoomGameTests::aFenceRightBehindTheMeasuredGroundIsNotJumpedOnARoamingJourney);
+        TEST_FUNCTIONS.register("aherdthatdoesnotjumpmeasuresthegroundthatitsleaderwalksinto",
+                () -> RoomGameTests::aHerdThatDoesNotJumpMeasuresTheGroundThatItsLeaderWalksInto);
+        TEST_FUNCTIONS.register("afollowerthatwaitsforitspathgetsnojumpwhenthegroundhaschanged",
+                () -> RoomGameTests::aFollowerThatWaitsForItsPathGetsNoJumpWhenTheGroundHasChanged);
+        TEST_FUNCTIONS.register("aneartargetofanunmeasuredpenacrosswateristakenonlywhenitspathreachesit",
+                () -> RoomGameTests::aNearTargetOfAnUnmeasuredPenAcrossWaterIsTakenOnlyWhenItsPathReachesIt);
+        TEST_FUNCTIONS.register("whileapenreadsunknownitsherdtakesonlyneartargetsandjumpsnofence",
+                () -> RoomGameTests::whileAPenReadsUnknownItsHerdTakesOnlyNearTargetsAndJumpsNoFence);
+        TEST_FUNCTIONS.register("rightafteragapinthepenisclosedtheherdtakesonlyneartargetsuntiltherefill",
+                () -> RoomGameTests::rightAfterAGapInThePenIsClosedTheHerdTakesOnlyNearTargetsUntilTheRefill);
+        TEST_FUNCTIONS.register("apenhalfoutsidetheloadedareareadsunknownandnochunkloads",
+                () -> RoomGameTests::aPenHalfOutsideTheLoadedAreaReadsUnknownAndNoChunkLoads);
+        TEST_FUNCTIONS.register("whentherestloadsanewfillwaitswithintwentyticksandthepenreadsclosedwithintwohundredforty",
+                () -> RoomGameTests::whenTheRestLoadsANewFillWaitsWithinTwentyTicksAndThePenReadsClosedWithinTwoHundredForty);
+        TEST_FUNCTIONS.register("awirestrungacrossapengapmakesthepenreadclosedafteritsnextfill",
+                () -> RoomGameTests::aWireStrungAcrossAPenGapMakesThePenReadClosedAfterItsNextFill);
+        TEST_FUNCTIONS.register("anopengateisawayoutofapenandaclosedoneisnot",
+                () -> RoomGameTests::anOpenGateIsAWayOutOfAPenAndAClosedOneIsNot);
+        TEST_FUNCTIONS.register("deepwaterinapeniscrossedbutisnofloor",
+                () -> RoomGameTests::deepWaterInAPenIsCrossedButIsNoFloor);
+        TEST_FUNCTIONS.register("acloseddoorclosesapenalsoforasmallanimal",
+                () -> RoomGameTests::aClosedDoorClosesAPenAlsoForASmallAnimal);
+        TEST_FUNCTIONS.register("apenthatendsattheworldborderreadsclosed",
+                () -> RoomGameTests::aPenThatEndsAtTheWorldBorderReadsClosed);
+        TEST_FUNCTIONS.register("withthepoweroffanintactfencestillclosesthepen",
+                () -> RoomGameTests::withThePowerOffAnIntactFenceStillClosesThePen);
+        TEST_FUNCTIONS.register("apowerchangemarkstherecordstaleandtherefillreadsclosedagain",
+                () -> RoomGameTests::aPowerChangeMarksTheRecordStaleAndTheRefillReadsClosedAgain);
+        TEST_FUNCTIONS.register("ablocksetinthepenwallmarkstherecordstaleandonerefillrunspertwohundredticks",
+                () -> RoomGameTests::aBlockSetInThePenWallMarksTheRecordStaleAndOneRefillRunsPerTwoHundredTicks);
+        TEST_FUNCTIONS.register("asecondpartofapenismeasuredwhilethefirstpartwaitsforitsnewmeasure",
+                () -> RoomGameTests::aSecondPartOfAPenIsMeasuredWhileTheFirstPartWaitsForItsNewMeasure);
+        TEST_FUNCTIONS.register("ablockthatmovesallthetimecausesonemeasurepertwohundredticks",
+                () -> RoomGameTests::aBlockThatMovesAllTheTimeCausesOneMeasurePerTwoHundredTicks);
+        TEST_FUNCTIONS.register("ameasurethatrunsdoesnotreplacethegroundthatatestsets",
+                () -> RoomGameTests::aMeasureThatRunsDoesNotReplaceTheGroundThatATestSets);
+        TEST_FUNCTIONS.register("notickfillsmorethanonethousandtwentyfourcells",
+                () -> RoomGameTests::noTickFillsMoreThanOneThousandTwentyFourCells);
+        TEST_FUNCTIONS.register("everymemberofafencedherdfindsagrazespotinthepen",
+                () -> RoomGameTests::everyMemberOfAFencedHerdFindsAGrazeSpotInThePen);
+        TEST_FUNCTIONS.register("theherdareamovestoaleaderthatdoesnotgethome",
+                () -> PenPathGameTests::theHerdAreaMovesToALeaderThatDoesNotGetHome);
+        TEST_FUNCTIONS.register("aleaderwhosejourneyendsoutsidethepencomeshome",
+                () -> PenPathGameTests::aLeaderWhoseJourneyEndsOutsideThePenComesHome);
+        TEST_FUNCTIONS.register("agapinthefenceletsthemembersfollowonthesamejourney",
+                () -> PenPathGameTests::aGapInTheFenceLetsTheMembersFollowOnTheSameJourney);
+        TEST_FUNCTIONS.register("aleaderinthenextpaddockwalkstofoodtherealone",
+                () -> PenPathGameTests::aLeaderInTheNextPaddockWalksToFoodThereAlone);
+        TEST_FUNCTIONS.register("aleaderfarfromthemiddleofalargepencomeshome",
+                () -> PenPathGameTests::aLeaderFarFromTheMiddleOfALargePenComesHome);
+        TEST_FUNCTIONS.register("theherdareamovestoaleaderthathasnowayhome",
+                () -> PenPathGameTests::theHerdAreaMovesToALeaderThatHasNoWayHome);
+        TEST_FUNCTIONS.register("theherdareamovestoaleaderonalead",
+                () -> PenPathGameTests::theHerdAreaMovesToALeaderOnALead);
+        TEST_FUNCTIONS.register("aleaderoutsidethepenofitsherdcomeshome",
+                () -> PenPathGameTests::aLeaderOutsideThePenOfItsHerdComesHome);
+        TEST_FUNCTIONS.register("nomemberjumpsoutofthepenbehindaleaderthatroamsoutside",
+                () -> PenPathGameTests::noMemberJumpsOutOfThePenBehindALeaderThatRoamsOutside);
+        TEST_FUNCTIONS.register("theherdkeepsitsspotswhileitsleaderisinthenextpaddock",
+                () -> PenPathGameTests::theHerdKeepsItsSpotsWhileItsLeaderIsInTheNextPaddock);
+        TEST_FUNCTIONS.register("amemberoutsidethepenofitsherdwithnospotcomeshome",
+                () -> PenPathGameTests::aMemberOutsideThePenOfItsHerdWithNoSpotComesHome);
+        TEST_FUNCTIONS.register("agrazingmemberthatisstuckatthefenceofitspenneverleavesit",
+                () -> PenPathGameTests::aGrazingMemberThatIsStuckAtTheFenceOfItsPenNeverLeavesIt);
+        TEST_FUNCTIONS.register("amemberthatitsherdsteersatthefencegetsnonewpathoverit",
+                () -> PenPathGameTests::aMemberThatItsHerdSteersAtTheFenceGetsNoNewPathOverIt);
+        // F2.2: two herds at one gap.
+        TEST_FUNCTIONS.register("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin1200ticksandneverbothinthegap",
+                () -> GapGameTests::twoHerdsOfSixTriceratopsPassAGapTwoWideInOppositeDirectionsWithin1200TicksAndNeverBothInTheGap);
+        TEST_FUNCTIONS.register("whenthefirstherdisheldinthegapfor200tickstheorderchanges",
+                () -> GapGameTests::whenTheFirstHerdIsHeldInTheGapFor200TicksTheOrderChanges);
+        TEST_FUNCTIONS.register("atriceratopsherdgoesbeforeagallimimusherd",
+                () -> GapGameTests::aTriceratopsHerdGoesBeforeAGallimimusHerd);
+        TEST_FUNCTIONS.register("amemberofagrazingherdisnotheldbyaherdthatisgone",
+                () -> GapGameTests::aMemberOfAGrazingHerdIsNotHeldByAHerdThatIsGone);
+        TEST_FUNCTIONS.register("ananimalthatfightsdoesnotstopbeforethegapofanotherherd",
+                () -> GapGameTests::anAnimalThatFightsDoesNotStopBeforeTheGapOfAnotherHerd);
+        TEST_FUNCTIONS.register("aleaderwhosewalktoaneedendswhileitwaitsgoesonwhenitsturncomes",
+                () -> GapGameTests::aLeaderWhoseWalkToANeedEndsWhileItWaitsGoesOnWhenItsTurnComes);
+        TEST_FUNCTIONS.register("thefrontoneoftwothatbackoutofalanewaitsfortheonebehinditanddoesnotturninthelane",
+                () -> GapGameTests::theFrontOneOfTwoThatBackOutOfALaneWaitsForTheOneBehindItAndDoesNotTurnInTheLane);
+        TEST_FUNCTIONS.register("amemberwiththeturnwaitswhenanotheronestandsinthegapfor200ticks",
+                () -> GapGameTests::aMemberWithTheTurnWaitsWhenAnotherOneStandsInTheGapFor200Ticks);
+        TEST_FUNCTIONS.register("bothherdscomethroughwhenoneisheldinthegapfor450ticks",
+                () -> GapGameTests::bothHerdsComeThroughWhenOneIsHeldInTheGapFor450Ticks);
+        // F2.2: the look at a newcomer.
+        TEST_FUNCTIONS.register("agrouplessgallimimusjoinsaherdofeightandeachawakememberwithinsixteenblocksthatseesitturnstoitonce",
+                () -> NewcomerLookGameTests::aGrouplessGallimimusJoinsAHerdOfEightAndEachAwakeMemberWithinSixteenBlocksThatSeesItTurnsToItOnce);
+        TEST_FUNCTIONS.register("amemberwitheightnearermatesbetweenstilllooksatthenewcomer",
+                () -> NewcomerLookGameTests::aMemberWithEightNearerMatesBetweenStillLooksAtTheNewcomer);
+        TEST_FUNCTIONS.register("amemberthatliesawakelooksandonethatsleepsdoesnot",
+                () -> NewcomerLookGameTests::aMemberThatLiesAwakeLooksAndOneThatSleepsDoesNot);
+        TEST_FUNCTIONS.register("alookatanewcomercomesbeforethelooktargetandleavesit",
+                () -> NewcomerLookGameTests::aLookAtANewcomerComesBeforeTheLookTargetAndLeavesIt);
+        TEST_FUNCTIONS.register("amemberthatlieslooksatanewcomerandnotatitsoldlooktarget",
+                () -> NewcomerLookGameTests::aMemberThatLiesLooksAtANewcomerAndNotAtItsOldLookTarget);
+        TEST_FUNCTIONS.register("amemberbehindawalldoesnot",
+                () -> NewcomerLookGameTests::aMemberBehindAWallDoesNot);
+        TEST_FUNCTIONS.register("amemberinalanelooksandkeepsitsbody",
+                () -> NewcomerLookGameTests::aMemberInALaneLooksAndKeepsItsBody);
+        TEST_FUNCTIONS.register("amemberwithamaterightbehinditturnsonlyasfarasthereisroom",
+                () -> NewcomerLookGameTests::aMemberWithAMateRightBehindItTurnsOnlyAsFarAsThereIsRoom);
+        TEST_FUNCTIONS.register("nomemberwalksforit",
+                () -> NewcomerLookGameTests::noMemberWalksForIt);
+        // F2.2: the companion of a young animal.
+        TEST_FUNCTIONS.register("threeyounggallimimusarelinkedwithin400tickstheclosestinagefirstandthelinkssurviveareload",
+                () -> CompanionGameTests::threeYoungGallimimusAreLinkedWithin400TicksTheClosestInAgeFirstAndTheLinksSurviveAReload);
+        TEST_FUNCTIONS.register("apickreadsatmosteightentries",
+                () -> CompanionGameTests::aPickReadsAtMostEightEntries);
+        TEST_FUNCTIONS.register("ayoungwhosecompaniondiesorgrowsuplosesitandpicksanotherone",
+                () -> CompanionGameTests::aYoungWhoseCompanionDiesOrGrowsUpLosesItAndPicksAnotherOne);
+        TEST_FUNCTIONS.register("twotriceratopscalvesofonemotherwalkathersidesidebyside",
+                () -> CompanionGameTests::twoTriceratopsCalvesOfOneMotherWalkAtHerSideSideBySide);
+        TEST_FUNCTIONS.register("twoyoungofonecompanionwalkonbothitssides",
+                () -> CompanionGameTests::twoYoungOfOneCompanionWalkOnBothItsSides);
+        TEST_FUNCTIONS.register("acalfwalkstothesidethatisnearertoitsmother",
+                () -> CompanionGameTests::aCalfWalksToTheSideThatIsNearerToItsMother);
+        TEST_FUNCTIONS.register("acalfleavesacompanionthatliesdownandstayswithitsmother",
+                () -> CompanionGameTests::aCalfLeavesACompanionThatLiesDownAndStaysWithItsMother);
+        TEST_FUNCTIONS.register("acalfdoesnotgoalongwiththecompanionofanothermother",
+                () -> CompanionGameTests::aCalfDoesNotGoAlongWithTheCompanionOfAnotherMother);
+        TEST_FUNCTIONS.register("acompanionthatloadsagainisatnooldside",
+                () -> CompanionGameTests::aCompanionThatLoadsAgainIsAtNoOldSide);
+        TEST_FUNCTIONS.register("atnighttheyliesidebyside",
+                () -> CompanionGameTests::atNightTheyLieSideBySide);
+        TEST_FUNCTIONS.register("thecalfthatrestssecondgoestotheplaceofthefirstone",
+                () -> CompanionGameTests::theCalfThatRestsSecondGoesToThePlaceOfTheFirstOne);
+        TEST_FUNCTIONS.register("anemptybarendsthewalktotherest",
+                () -> CompanionGameTests::anEmptyBarEndsTheWalkToTheRest);
+        // F2.2: the saved herd, and a part that stays apart.
+        TEST_FUNCTIONS.register("aherdisthesameherdaftersaveandloadwithmembersfortyblocksapart",
+                () -> HerdSaveGameTests::aHerdIsTheSameHerdAfterSaveAndLoadWithMembersFortyBlocksApart);
+        TEST_FUNCTIONS.register("afterthemaximumwasloweredeveryoldmemberisstillinitsherdafterarestart",
+                () -> HerdSaveGameTests::afterTheMaximumWasLoweredEveryOldMemberIsStillInItsHerdAfterARestart);
+        TEST_FUNCTIONS.register("aherdhasthesamelimitafterarestart",
+                () -> HerdSaveGameTests::aHerdHasTheSameLimitAfterARestart);
+        TEST_FUNCTIONS.register("twofullherdsbesideeachotherstaytwoafterarestart",
+                () -> HerdSaveGameTests::twoFullHerdsBesideEachOtherStayTwoAfterARestart);
+        TEST_FUNCTIONS.register("anewcomerthatafullherdrefusedisrefusedafterarestarttoo",
+                () -> HerdSaveGameTests::aNewcomerThatAFullHerdRefusedIsRefusedAfterARestartToo);
+        TEST_FUNCTIONS.register("ananimalsavedagainbeforeitsfirsttickkeepsitsherd",
+                () -> HerdSaveGameTests::anAnimalSavedAgainBeforeItsFirstTickKeepsItsHerd);
+        TEST_FUNCTIONS.register("ananimalwhosesavedherdcannotbereadhasnoherdandjoinsone",
+                () -> HerdSaveGameTests::anAnimalWhoseSavedHerdCannotBeReadHasNoHerdAndJoinsOne);
+        TEST_FUNCTIONS.register("afterareloadnomemberlooksatamemberthatcameback",
+                () -> HerdSaveGameTests::afterAReloadNoMemberLooksAtAMemberThatCameBack);
+        TEST_FUNCTIONS.register("amemberthatwasnotloadedwhenitsherdmergedisinthemergedherdwhenitloads",
+                () -> HerdSaveGameTests::aMemberThatWasNotLoadedWhenItsHerdMergedIsInTheMergedHerdWhenItLoads);
+        TEST_FUNCTIONS.register("ananimalthatchangesdimensionhasleftitsherdanditsplaceisfree",
+                () -> HerdSaveGameTests::anAnimalThatChangesDimensionHasLeftItsHerdAndItsPlaceIsFree);
+        TEST_FUNCTIONS.register("whenonlythetailofaherdisloadeditsstampsstayanditsplitsafterthreedays",
+                () -> HerdSaveGameTests::whenOnlyTheTailOfAHerdIsLoadedItsStampsStayAndItSplitsAfterThreeDays);
+        TEST_FUNCTIONS.register("whentheheadloadsagainbesidethetailbeforethatthestampsgo",
+                () -> HerdSaveGameTests::whenTheHeadLoadsAgainBesideTheTailBeforeThatTheStampsGo);
+        TEST_FUNCTIONS.register("whenthetailhaselectedaleaderandtwootherpartsloadineitherorderthesamepartisthemainbodyandthetailkeepsitsstamps",
+                () -> HerdSaveGameTests::whenTheTailHasElectedALeaderAndTwoOtherPartsLoadInEitherOrderTheSamePartIsTheMainBodyAndTheTailKeepsItsStamps);
+        TEST_FUNCTIONS.register("abandheldfortyblocksawayisinitsherdafter71999ticksanditsownherdafter72000withasaveandloadbetween",
+                () -> HerdSaveGameTests::aBandHeldFortyBlocksAwayIsInItsHerdAfter71999TicksAndItsOwnHerdAfter72000WithASaveAndLoadBetween);
+        TEST_FUNCTIONS.register("thetwoherdsareoneagainwhentheymeet",
+                () -> HerdSaveGameTests::theTwoHerdsAreOneAgainWhenTheyMeet);
+        // F2.2: the Debug Stick on spacing, path and ground, and the route command.
+        TEST_FUNCTIONS.register("thespacingmessagenamesbothspacingsandtheoneinuse",
+                () -> DebugToolGameTests::theSpacingMessageNamesBothSpacingsAndTheOneInUse);
+        TEST_FUNCTIONS.register("thepathlineshowstherealendbesidetheaskedtarget",
+                () -> DebugToolGameTests::thePathLineShowsTheRealEndBesideTheAskedTarget);
+        TEST_FUNCTIONS.register("acutcornerisshownfor200ticks",
+                () -> DebugToolGameTests::aCutCornerIsShownFor200Ticks);
+        TEST_FUNCTIONS.register("theroomlinereadsenclosedwithitsfloorcells",
+                () -> DebugToolGameTests::theRoomLineReadsEnclosedWithItsFloorCells);
+        TEST_FUNCTIONS.register("beforethefirstfilltwentyclicksqueuenofill",
+                () -> DebugToolGameTests::beforeTheFirstFillTwentyClicksQueueNoFill);
+        TEST_FUNCTIONS.register("theroutecommandcomparestwoasksandchangesnopath",
+                () -> DebugToolGameTests::theRouteCommandComparesTwoAsksAndChangesNoPath);
+        TEST_FUNCTIONS.register("awideanimalthatcomesfromtheeastorthesouthdropsitspin",
+                () -> DebugToolGameTests::aWideAnimalThatComesFromTheEastOrTheSouthDropsItsPin);
+        TEST_FUNCTIONS.register("aseventeenthpindropstheoldest",
+                () -> DebugToolGameTests::aSeventeenthPinDropsTheOldest);
+        TEST_FUNCTIONS.register("withafullbudgetthecommandsayssoandqueuesnothing",
+                () -> DebugToolGameTests::withAFullBudgetTheCommandSaysSoAndQueuesNothing);
         // F2.2: the journeys of a herd.
         TEST_FUNCTIONS.register("agallimimusherdstartsnoroamingjourneyfromsunsettomorning",
                 () -> JourneyGameTests::aGallimimusHerdStartsNoRoamingJourneyFromSunsetToMorning);
@@ -3489,6 +3683,14 @@ public final class GameTestInit {
                 () -> HerdBodyGameTests::twoTriceratopsHerdsThatMeetHeadOnBothGetToTheOtherSide);
         TEST_FUNCTIONS.register("twobrachiosaurusherdswhosewayscrossbothgettotheirgoals",
                 () -> HerdBodyGameTests::twoBrachiosaurusHerdsWhoseWaysCrossBothGetToTheirGoals);
+        TEST_FUNCTIONS.register("amatethatsteppedasidestandsuntilitsleaderhaspassed",
+                () -> HerdBodyGameTests::aMateThatSteppedAsideStandsUntilItsLeaderHasPassed);
+        TEST_FUNCTIONS.register("agrazingleaderthatstepsoutofitsareastartsnojourney",
+                () -> HerdBodyGameTests::aGrazingLeaderThatStepsOutOfItsAreaStartsNoJourney);
+        TEST_FUNCTIONS.register("apathoftheladderforasteeredmemberisaherdpath",
+                () -> HerdBodyGameTests::aPathOfTheLadderForASteeredMemberIsAHerdPath);
+        TEST_FUNCTIONS.register("amemberonitswaytowatergetspastitsgrazingleader",
+                () -> HerdBodyGameTests::aMemberOnItsWayToWaterGetsPastItsGrazingLeader);
         TEST_FUNCTIONS.register("theleaderofeachoftwomixedherdsstillgathersonlyitsownmembers",
                 () -> HerdBodyGameTests::theLeaderOfEachOfTwoMixedHerdsStillGathersOnlyItsOwnMembers);
         TEST_FUNCTIONS.register("afileofbrachiosauruskeepsitstrunksapart",

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:afencedgallimimusherdmakesfourjourneysinsideitspenandnoneendswithnoprogress",
+  "function": "projectnublar:afencedgallimimusherdmakesfourjourneysinsideitspenandnoneendswithnoprogress",
+  "max_ticks": 8000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin1200ticksandneverbothinthegap",
+  "function": "projectnublar:twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin1200ticksandneverbothinthegap",
+  "max_ticks": 1500,
+  "required": false,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}
