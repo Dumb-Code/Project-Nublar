@@ -21,9 +21,10 @@ import org.jetbrains.annotations.Nullable;
  * The animal of the Edit tab's preview ({@link EditPreview}, F1.5 Task 17), and when it changes:
  * the model, the drive and the censor value of the last show, the base dinosaur and its animal, and
  * the animal's scale and size at the last fit. The preview shows again for a new model, drive or
- * censor value, gets a new animal for a new base, and fits again for a new scale, also one that a
- * new gene table gives the same genome. Hiding frees the animal, so the next show makes it again.
- * Allocates nothing while nothing changes. Client thread only.
+ * censor value and gets a new animal for a new base. It fits again for a new scale, also one that a
+ * new gene table gives the same genome, and for a look or a sex with another model, so a skin set
+ * that is taller stands taller beside the player. Hiding frees the animal, so the next show makes
+ * it again. Allocates nothing while nothing changes. Client thread only.
  *
  * @param <A> the animal: a dinosaur in the game, a stand-in in tests
  */
@@ -38,6 +39,10 @@ final class PreviewSubject<A> {
     private @Nullable EntityType<?> base;
     private @Nullable A animal;
     private float scale = Float.NaN;
+
+    /** The bounds of the animal's model at the last fit, at scale 1. */
+    private @Nullable EntityDimensions bounds;
+
     private EntityDimensions size = EntityDimensions.fixed(1, 1);
 
     /**
@@ -189,9 +194,10 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * Follows the gene table for the animal, and returns true when its scale differs from the one
-     * of the last fit, with the new size in {@link #size}: a new genome, or a new gene table (a
-     * {@code /reload}) with the same genome, which no tick of the preview's animal follows.
+     * Follows the gene table for the animal, and returns true when its scale or its model differs
+     * from that of the last fit, with the new size in {@link #size}: a new genome, or a new gene
+     * table (a {@code /reload}) with the same genome, which no tick of the preview's animal
+     * follows.
      */
     boolean followsGeneTable() {
         A shown = this.animal;
@@ -199,11 +205,13 @@ final class PreviewSubject<A> {
             return false;
         }
         float now = this.animals.followGeneTable(shown);
-        if (Float.compare(now, this.scale) == 0) {
+        EntityDimensions model = this.animals.bounds(shown);
+        if (Float.compare(now, this.scale) == 0 && model.equals(this.bounds)) {
             return false;
         }
         this.scale = now;
-        this.size = this.animals.size(shown, now);
+        this.bounds = model;
+        this.size = model.scale(now);
         return true;
     }
 
@@ -248,8 +256,11 @@ final class PreviewSubject<A> {
         /** Rebuilds the animal's gene factors when the gene table changed; returns its scale. */
         float followGeneTable(A animal);
 
-        /** Returns the animal's turning circle and height in blocks at a scale. */
-        EntityDimensions size(A animal, float scale);
+        /**
+         * Returns the turning circle and the height of the animal's model in blocks, at scale 1.
+         * Called in each frame, so it makes no object.
+         */
+        EntityDimensions bounds(A animal);
 
         /** Gives the animal a genome to show. */
         void setGenome(A animal, DinoData genome);

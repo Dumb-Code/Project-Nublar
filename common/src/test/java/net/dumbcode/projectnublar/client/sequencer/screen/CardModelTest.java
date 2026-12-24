@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -13,11 +14,16 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -25,6 +31,8 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -34,7 +42,8 @@ import org.junit.jupiter.api.Test;
  * The card's animal is drawn once while it stands still, and again in each frame while it moves
  * (F1.4b Task 16): only a still picture has a key that lets the picture renderer show its last
  * texture again, and a new animal, layout, view or sex gets a new key, so an old texture never
- * shows. The animal follows the player's hand and the sex button (F1.4d, D911).
+ * shows. The skin of a still dinosaur is a part of its picture. The animal follows the player's
+ * hand and the sex button (F1.4d, D911).
  */
 class CardModelTest {
     private static final double TOLERANCE = 1.0e-3;
@@ -192,6 +201,192 @@ class CardModelTest {
         Object panned = pictureAt(6.0);
         assertNotSame(zoomed, panned);
         assertSame(panned, pictureAt(7.0));
+    }
+
+    /** With reduced motion: the base file, the skin with no colours, and then nothing new. */
+    @Test
+    void aStillPictureIsDrawnAgainWhenItsSkinIsReady() {
+        CardScene scene = new CardScene();
+
+        GuiEntityGroupRenderState first = scene.frame();
+        assertNotNull(first.stillPicture());
+        assertEquals("base.png", nameOf(scene.rig.last().texture()));
+        GuiEntityGroupRenderState ready = scene.frame();
+        assertNotEquals(first.stillPicture(), ready.stillPicture(), "the skin does not show");
+        assertEquals("slot_0", nameOf(scene.rig.last().texture()));
+
+        for (int i = 0; i < 30; i++) {
+            GuiEntityGroupRenderState next = scene.frame();
+            assertSame(ready.stillPicture(), next.stillPicture());
+            assertSame(stateOf(ready), stateOf(next));
+        }
+        assertEquals(2, scene.rig.extractions.size(), "a still animal is not extracted again");
+    }
+
+    /**
+     * Edited animals, a new one in each frame, walk past the still card. The cache has room for 4
+     * skins, and one that no animal drew in the last 20 frames gives its slot away.
+     */
+    @Test
+    void aKeptStateStampsItsSlotEachTimeItDraws() {
+        CardScene scene = new CardScene();
+        scene.rig.looks.bakes.baker.sizes(4, 4);
+        GuiEntityGroupRenderState ready = scene.ready();
+        Identifier skin = scene.rig.last().texture();
+
+        for (int i = 0; i < 200; i++) {
+            int look = 1 + i;
+            scene.rig.looks.bakes.frame(() -> {
+                scene.rig.looks.worldAsksFor(look, 1);
+                assertSame(ready.stillPicture(), scene.draw().stillPicture());
+            });
+        }
+
+        SkinBaker baker = scene.rig.looks.bakes.baker;
+        assertTrue(baker.evictions() > 20, "the herd took no slot");
+        assertEquals(1, uploadsInto(scene, skin), "the slot of the card had another skin");
+        assertEquals(2, scene.rig.extractions.size());
+    }
+
+    /** The card is not drawn for a time, as under another page, and its row stays. */
+    @Test
+    void aCardWhoseSlotWasReusedIsDrawnAgain() {
+        CardScene scene = new CardScene();
+        scene.rig.looks.bakes.baker.sizes(4, 4);
+        GuiEntityGroupRenderState ready = scene.ready();
+        Identifier skin = scene.rig.last().texture();
+        for (int i = 0; i < 100; i++) {
+            int look = 1 + i;
+            scene.rig.looks.bakes.frame(() -> scene.rig.looks.worldAsksFor(look, 1));
+        }
+        assertTrue(uploadsInto(scene, skin) > 1, "no other animal took the slot");
+
+        GuiEntityGroupRenderState again = scene.frame();
+        assertNotEquals(ready.stillPicture(), again.stillPicture());
+        assertNotSame(stateOf(ready), stateOf(again));
+        assertEquals("base.png", nameOf(scene.rig.last().texture()));
+
+        // The herd is gone: when a slot is free, the card wears its skin again.
+        Object last = again.stillPicture();
+        for (int i = 0; i < 40; i++) {
+            last = scene.frame().stillPicture();
+        }
+        assertTrue(nameOf(scene.rig.last().texture()).startsWith("slot_"));
+        assertNotEquals(again.stillPicture(), last);
+        assertSame(last, scene.frame().stillPicture());
+    }
+
+    /** After a reload the same slot can hold the skin again, with the paint of another pack. */
+    @Test
+    void aSkinThatCameBackIntoItsSlotIsDrawnAgain() {
+        CardScene scene = new CardScene();
+        GuiEntityGroupRenderState ready = scene.ready();
+        Identifier skin = scene.rig.last().texture();
+
+        scene.rig.looks.bakes.baker.clear();
+        DrawnSkin other = new DrawnSkin();
+        other.showInScreen(BakeCache.Room.PRIORITY);
+        DinoData genome = scene.rex.getDinoData();
+        scene.rig.looks.bakes.frame(() -> scene.rig.looks.skinOf(other, genome));
+
+        GuiEntityGroupRenderState again = scene.frame();
+        assertEquals(skin, scene.rig.last().texture(), "the skin has its slot again");
+        assertNotEquals(ready.stillPicture(), again.stillPicture());
+    }
+
+    /** With full motion its clip moves, also while the hand holds it. A held cow stands still. */
+    @Test
+    void aHeldDinosaurIsDrawnInEachFrameAndAHeldCowOnce() {
+        PreviewRig rig = new PreviewRig();
+        CardModel moving =
+                new CardModel(new LegacyEntityPreview(BakeCache.Room.PRIORITY, rig), this.view);
+        moving.show(rowOf(PreviewRig.DINOSAUR), 1.0);
+        moving.turn(1.5, true);
+        assertNull(moving.picture(0));
+
+        this.card.turn(1.5, true);
+        assertNotNull(this.card.picture(0), "an animal that is no dinosaur");
+    }
+
+    @Test
+    void theClipOfTheCardsDinosaurGoesOnWithTheFrameTime() {
+        PreviewRig rig = new PreviewRig();
+        CardModel moving =
+                new CardModel(new LegacyEntityPreview(BakeCache.Room.PRIORITY, rig), this.view);
+        moving.show(rowOf(PreviewRig.DINOSAUR), 10.0);
+        Dinosaur rex = rig.made();
+        moving.turn(10.25, false);
+        moving.frame(rex, AREA.left(), AREA.top(), 0);
+        assertEquals(5, rig.last().age(), TOLERANCE);
+        moving.turn(11.0, true);
+        moving.frame(rex, AREA.left(), AREA.top(), 0);
+        assertEquals(20, rig.last().age(), TOLERANCE);
+    }
+
+    /** The male is half as large, so the card draws it at two times the scale. */
+    @Test
+    void theCardFitsTheModelOfTheShownSex() {
+        CardScene scene = new CardScene();
+        float female = scene.frame().scale();
+
+        scene.card.swapSex();
+
+        assertEquals(2 * female, scene.frame().scale(), TOLERANCE);
+    }
+
+    /** A card with a dinosaur and with reduced motion, so that it has a still picture. */
+    private static final class CardScene {
+        private final PreviewRig rig = new PreviewRig();
+        private final CardModel card =
+                new CardModel(
+                        new LegacyEntityPreview(BakeCache.Room.PRIORITY, this.rig),
+                        new PreviewView());
+        private final Dinosaur rex;
+        private double now = 1;
+
+        private CardScene() {
+            MotionSettings.setSource(new MotionSettings.Fixed(true, ContrastLevel.STANDARD));
+            this.card.show(rowOf(PreviewRig.DINOSAUR), this.now);
+            this.rex = this.rig.made();
+        }
+
+        /** Draws the card while a frame is prepared. */
+        private GuiEntityGroupRenderState draw() {
+            this.now += 1.0 / 60.0;
+            this.card.turn(this.now, false);
+            return this.card.frame(this.rex, AREA.left(), AREA.top(), 0);
+        }
+
+        /** A frame with nothing but the card; the skin that it asked for bakes after it. */
+        private GuiEntityGroupRenderState frame() {
+            List<GuiEntityGroupRenderState> drawn = new ArrayList<>();
+            this.rig.looks.bakes.frame(() -> drawn.add(draw()));
+            return drawn.getFirst();
+        }
+
+        /** Draws the card until it wears its own skin. */
+        private GuiEntityGroupRenderState ready() {
+            frame();
+            return frame();
+        }
+    }
+
+    private static SpeciesRow rowOf(EntityType<?> species) {
+        return new SpeciesRow("row", new DriveData.Entry(species, null, 10_000));
+    }
+
+    private static EntityRenderState stateOf(GuiEntityGroupRenderState group) {
+        return group.entities().getFirst().renderState();
+    }
+
+    private static String nameOf(Identifier texture) {
+        return texture.getPath().substring(texture.getPath().lastIndexOf('/') + 1);
+    }
+
+    private static long uploadsInto(CardScene scene, Identifier slot) {
+        return scene.rig.looks.bakes.uploads.stream()
+                .filter(upload -> upload.texture().equals(slot))
+                .count();
     }
 
     @Test

@@ -304,6 +304,7 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "card.facts", "%s · %s");
         add(sequencerGui + "card.hatched", "Hatched");
         add(sequencerGui + "card.failed", "Failed");
+        add(sequencerGui + "card.variants", "Variants");
         add(sequencerGui + "helix.seconds", "%ss (%s%%)");
         add(sequencerGui + "helix.minutes", "%sm %ss (%s%%)");
         String synthesisGui = sequencerGui + "synthesis.";

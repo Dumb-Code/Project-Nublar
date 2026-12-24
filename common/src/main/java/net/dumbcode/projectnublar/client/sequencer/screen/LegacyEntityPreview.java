@@ -1,9 +1,16 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.model.SkinLooks;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -19,11 +26,57 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The preview animals of the Sequencer screen, for the info card of the Sequence tab and for the
- * legacy Edit page. Client thread only.
+ * The preview animals of the Sequencer screen: one object for the info card of the Sequence tab and
+ * one for the preview of the Edit tab. A dinosaur breathes and plays its idle clip, as in the
+ * world. A vanilla animal and the player stand still, and with reduced motion a dinosaur does too.
+ *
+ * <p>No tick reaches an animal of a screen, so the screen counts the age of its dinosaur ({@link
+ * #age}). An object shows one dinosaur at a time, and each new one starts at age 0. Client thread
+ * only.
  */
 final class LegacyEntityPreview {
     private static final String PREVIEW_UUID_NAME = Constants.MODID + ":preview/";
+
+    /** The partial tick of an entity that stands still: at 1 GeckoLib moves no clip on. */
+    private static final float STILL = 1.0F;
+
+    /** The largest partial tick of an entity that moves. */
+    private static final float LAST_PARTIAL_TICK = Math.nextDown(STILL);
+
+    private final BakeCache.Room room;
+    private final Game game;
+
+    /** The age of the dinosaur that this object made last, in ticks. */
+    private double ageTicks;
+
+    /** Creates the preview animals of the info card. */
+    LegacyEntityPreview() {
+        this(BakeCache.Room.PRIORITY, new RunningGame());
+    }
+
+    /**
+     * Creates the preview animals of a part of the screen.
+     *
+     * @param room where the skins of its dinosaurs go ({@code DrawnSkin.showInScreen})
+     * @param game makes and draws the animals
+     */
+    LegacyEntityPreview(BakeCache.Room room, Game game) {
+        this.room = Objects.requireNonNull(room, "room");
+        this.game = Objects.requireNonNull(game, "game");
+    }
+
+    /** What the previews need of the game. A test gives its own. */
+    interface Game {
+        /** Makes an entity in the client level, or returns null when its type is off there. */
+        @Nullable
+        Entity make(EntityType<?> type);
+
+        /** Returns a new render state of an entity, as its renderer extracts it. */
+        EntityRenderState extract(LivingEntity entity, float partialTick);
+
+        /** Returns the texture that a dinosaur draws in this frame, and asks for its skin. */
+        Identifier skinOf(Dinosaur animal);
+    }
 
     /**
      * Creates a preview entity in the client level. Like 1.20.1 {@code EntityType.create(Level)},
@@ -41,16 +94,28 @@ final class LegacyEntityPreview {
      */
     @Nullable
     Entity createPreview(EntityType<?> type) {
-        Level level = Minecraft.getInstance().level;
-        if (!type.isEnabled(level.enabledFeatures())) {
-            return null;
-        }
-        Entity entity = type.create(level, new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
+        this.ageTicks = 0;
+        Entity entity = this.game.make(type);
         if (entity != null) {
             entity.setId(-1);
             entity.setUUID(previewUuid(EntityType.getKey(type)));
         }
+        if (entity instanceof Dinosaur dinosaur) {
+            dinosaur.drawnSkin().showInScreen(this.room);
+        }
         return entity;
+    }
+
+    /**
+     * Makes the dinosaur older by the time of a frame, so that its clip moves on. With reduced
+     * motion its age stands still. Call it once per frame, before {@link #renderState}.
+     *
+     * @param stepSeconds the time since the last frame in seconds
+     */
+    void age(double stepSeconds) {
+        if (!MotionSettings.reducedMotion()) {
+            this.ageTicks += stepSeconds * AnimationChoice.TICKS_PER_SECOND;
+        }
     }
 
     /**
@@ -80,19 +145,32 @@ final class LegacyEntityPreview {
 
     /**
      * The entity's render state as 1.20.1 drew screen entities: no shadow, no outline, full light.
-     * A fish is in water, so it stands upright.
+     * A fish is in water, so it stands upright. A dinosaur is in the pose of its age.
      */
     EntityRenderState renderState(LivingEntity entity) {
-        EntityRenderState renderState =
-                Minecraft.getInstance()
-                        .getEntityRenderDispatcher()
-                        .getRenderer(entity)
-                        .createRenderState(entity, 1.0F);
+        boolean moves = entity instanceof Dinosaur && !MotionSettings.reducedMotion();
+        EntityRenderState renderState = this.game.extract(entity, moves ? setAge(entity) : STILL);
         renderState.shadowPieces.clear();
         renderState.outlineColor = 0;
         renderState.lightCoords = LightCoordsUtil.FULL_BRIGHT;
         showAsInWater(renderState, entity instanceof AbstractFish);
         return renderState;
+    }
+
+    /** Gives an animal the whole ticks of its age, and returns the part of a tick that is left. */
+    private float setAge(LivingEntity animal) {
+        int wholeTicks = (int) this.ageTicks;
+        animal.tickCount = wholeTicks;
+        // The last part of a tick can round up to 1, which would hold the clip for this frame.
+        return Math.min((float) (this.ageTicks - wholeTicks), LAST_PARTIAL_TICK);
+    }
+
+    /**
+     * Returns the texture that a dinosaur draws in this frame. The card asks for it while it shows
+     * a picture of an earlier frame, so that the skin stays loaded and a new one is seen.
+     */
+    Identifier skinOf(Dinosaur animal) {
+        return this.game.skinOf(animal);
     }
 
     /**
@@ -105,6 +183,30 @@ final class LegacyEntityPreview {
     static void showAsInWater(EntityRenderState state, boolean fish) {
         if (fish && state instanceof LivingEntityRenderState living) {
             living.isInWater = true;
+        }
+    }
+
+    /** The running client. */
+    static final class RunningGame implements Game {
+        @Override
+        public @Nullable Entity make(EntityType<?> type) {
+            Level level = Minecraft.getInstance().level;
+            return type.isEnabled(level.enabledFeatures())
+                    ? type.create(level, new EntitySpawnRequest(EntitySpawnReason.LOAD, true))
+                    : null;
+        }
+
+        @Override
+        public EntityRenderState extract(LivingEntity entity, float partialTick) {
+            return Minecraft.getInstance()
+                    .getEntityRenderDispatcher()
+                    .getRenderer(entity)
+                    .createRenderState(entity, partialTick);
+        }
+
+        @Override
+        public Identifier skinOf(Dinosaur animal) {
+            return SkinLooks.skinOf(animal, FrameCount.now());
         }
     }
 }

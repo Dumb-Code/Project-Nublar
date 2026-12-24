@@ -21,15 +21,19 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -40,7 +44,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The rules of the Edit tab's preview (F1.5 Task 17, D811): the fit at every angle, the player's
  * scale and place, the turn, the zoom toward the pointer, the drawn depth, the censor, the room
- * left of a panel in each frame of the box's spring, and when the preview shows its animal again.
+ * left of a panel in each frame of the box's spring, when the preview shows its animal again, and
+ * the frame in which a dragged colour shows.
  */
 class EditPreviewTest {
     private static final double TOLERANCE = 1.0e-3;
@@ -720,6 +725,75 @@ class EditPreviewTest {
         assertFalse(subject.showsAgain(MODEL, DRIVE, 20));
     }
 
+    /**
+     * The player drags the colour wheel in front of a herd whose skins are not ready: each frame of
+     * the drag shows its own colour, and the herd waits.
+     */
+    @Test
+    void aDraggedColourBakesInTheSameFrame() {
+        PreviewRig rig = new PreviewRig();
+        LegacyEntityPreview previews = new LegacyEntityPreview(EditPreview.SKIN_ROOM, rig);
+        PreviewSubject<Dinosaur> subject = shownDinosaur(previews);
+        int[] wheel = {0xB34D4D, 0xB3804D, 0xB3B34D, 0x80B34D, 0x4DB34D, 0x4DB380, 0x4DB3B3};
+
+        for (int frame = 0; frame < wheel.length; frame++) {
+            DinoData candidate = basePainted(wheel[frame]);
+            int firstColour = 1 + 5 * frame;
+            rig.looks.bakes.frame(() -> {
+                rig.looks.worldAsksFor(firstColour, 5);
+                subject.showGenome(candidate, sources("base"));
+                previews.renderState(subject.animal());
+            });
+
+            assertEquals(frame + 1, rig.looks.bakes.uploads.size(), "one bake in each frame");
+            BakerRig.Upload baked = rig.looks.bakes.uploads.getLast();
+            assertEquals(rig.last().texture(), baked.texture(), "the frame draws another skin");
+            assertColour(wheel[frame], baked.colour());
+        }
+    }
+
+    @Test
+    void anUnchangedPreviewBakesNothing() {
+        PreviewRig rig = new PreviewRig();
+        LegacyEntityPreview previews = new LegacyEntityPreview(EditPreview.SKIN_ROOM, rig);
+        PreviewSubject<Dinosaur> subject = shownDinosaur(previews);
+        subject.showGenome(basePainted(0xB34D4D), sources("base"));
+        rig.looks.bakes.frame(() -> previews.renderState(subject.animal()));
+        assertEquals(1, rig.looks.bakes.uploads.size());
+        Identifier skin = rig.last().texture();
+
+        for (int frame = 0; frame < 60; frame++) {
+            rig.looks.bakes.frame(() -> {
+                previews.age(FRAME_60_FPS);
+                previews.renderState(subject.animal());
+            });
+            assertEquals(skin, rig.last().texture());
+        }
+
+        assertEquals(1, rig.looks.bakes.uploads.size());
+        assertEquals(20, rig.last().age(), 0.01, "its clip goes on");
+    }
+
+    private static PreviewSubject<Dinosaur> shownDinosaur(LegacyEntityPreview previews) {
+        PreviewSubject<Dinosaur> subject =
+                new PreviewSubject<>(new EditPreview.DinosaurAnimals(previews));
+        subject.makesNewAnimal(PreviewRig.DINOSAUR);
+        return subject;
+    }
+
+    private static DinoData basePainted(int rgb) {
+        return new DinoData()
+                .withLayerColours(Map.of(VariantLayer.ownSet("base"), LayerColour.of(rgb)));
+    }
+
+    /** The recolour keeps a colour in steps, so each channel can be a little off. */
+    private static void assertColour(int expected, int drawn) {
+        String colours = Integer.toHexString(expected) + " and " + Integer.toHexString(drawn);
+        assertEquals(ARGB.red(expected), ARGB.red(drawn), 5, colours);
+        assertEquals(ARGB.green(expected), ARGB.green(drawn), 5, colours);
+        assertEquals(ARGB.blue(expected), ARGB.blue(drawn), 5, colours);
+    }
+
     @Test
     void aNewGeneTableRefitsAnAnimalWithTheSameGenome() {
         StandInAnimals animals = new StandInAnimals();
@@ -866,8 +940,8 @@ class EditPreviewTest {
         }
 
         @Override
-        public EntityDimensions size(Object animal, float scale) {
-            return STAND_IN.scale(scale);
+        public EntityDimensions bounds(Object animal) {
+            return STAND_IN;
         }
 
         @Override
