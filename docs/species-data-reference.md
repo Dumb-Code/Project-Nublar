@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. One list is different: a mistake in an entry of `look.variants` leaves out only that skin set (see "Skin sets"). Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -11,7 +11,7 @@ How to read the table:
 - "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
 - A `carried_over` key keeps a 1.20.1 value under its old name. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
-- The blocks `movement`, `look`, `body` and `mouth` are optional. All six Beta files have `movement`, `look` and `body`, and none has `mouth` yet.
+- The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All six Beta files have `movement`, `look` and `body`, three have `eyeshine`, and none has `mouth` yet.
 
 ## Keys
 
@@ -67,7 +67,7 @@ How to read the table:
 | `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
-| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. An `id` has at least 1 character and at most 32 bytes in UTF-8. The other two texts have at most 64 characters. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.4 |
+| `variants` | `look` | list of objects (see "Skin sets") | Optional, default empty. At most 16 entries. The skin sets of the species beside its base set. A value that is no list, or a list that is too long, stops the file; a mistake in one entry leaves out only that set. No Beta file sets it | `SkinSets`, `BaseSpecies`, `SpeciesValidation`; drawn from F2.4 |
 | `named_variants` | `look` | list of objects (see "Named variants") | Optional, default empty. At most 16 entries. Variants with a name and gene values of their own, which the player picks in the Variant row of the Edit tab. No Beta file sets it | `BaseSpecies`, `SpeciesValidation` |
 | `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `colour_range` | `look` | number | Optional, default 1.0. 0 to 3. Scales how far each rolled colour lies from its layer's centre: below 1 narrows the species' colours, above 1 widens them | `CloneRoll` |
@@ -89,6 +89,8 @@ How to read the table:
 | `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
 | `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
+| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`. The eyes of a species with no block stay dark (D812) | planned: F2.4 |
+| `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | planned: F2.4 |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.12 |
@@ -236,6 +238,54 @@ No two colour layers of an animal may look the same shade. So each species needs
 
 When a layer finds no colour, the file does not load, and the log names the species, the sex and the layer. When a built-in file of the mod fails with the `colors` values of the server config, the whole game uses the default `colors.min_difference`, `colors.family_hue_span` and `colors.lightness_step` until these values change, and the log gets one line. The game tests the values at each data load and each time the server config loads or changes. At a world start the data packs load before the server config, so the files are checked with the default values first, and again when the config loads with other ones. A later change of the config checks the files at the next `/reload`.
 
+## Skin sets
+
+A skin set is one look of a species, for example the Sorna skin of the Velociraptor. Every species has a base set: the skin in its own texture folder. The list `look.variants` adds more sets. A set has its own textures. It can also have its own model, and its animals can be larger, smaller, faster or slower than the others of the species.
+
+```json
+"variants": [
+  {
+    "id": "sorna",
+    "texture_set": "sorna",
+    "biome_groups": ["badlands", "hills", "caves"],
+    "overrides": {
+      "growth": { "base_height_blocks": 2.3 }
+    }
+  }
+]
+```
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `id` | string | Required. 1 to 32 bytes in UTF-8. Once in each file |
+| `texture_set` | string | Required. The texture folder of the set, inside the folder of the species. 1 to 32 bytes: small letters, digits, `/`, `.`, `_` and `-` |
+| `biome_groups` | list of biome groups | Optional, default empty. The biome groups whose fossils give the set. The base set has every group that no entry names |
+| `biome_group` | biome group | Optional. The older key for one group. It counts as one more entry of `biome_groups` |
+| `male_colour_strength` | number | Optional, default 1. 0.1 to 1. How strong the colours of a male are. At 0.65 they have 65 % of the chroma of a female's |
+| `model` | object (see below) | Optional. The model of the set. Without the key, the set draws on the model of the species |
+| `files` | id, in `model` | Required in the object. At most 64 bytes in UTF-8. `projectnublar:velociraptor_sorna` names `geckolib/models/entity/velociraptor_sorna.geo.json` and `geckolib/animations/entity/velociraptor_sorna.animation.json` |
+| `height_blocks` | number, in `model` | Required in the object. 0.01 to 15. The height of the model at rest, as measured, in blocks |
+| `bounds_width`, `bounds_height` | numbers, in `model` | Required in the object. Above 0, at most 64. The space that the model needs, in blocks. The game draws the animal while a part of that space is on the screen |
+| `overrides` | object | Optional. The values that the animals of the set have in place of those of the species |
+
+The object `overrides` can hold only these keys. Each has the type and the range that it has in the block of the species. One key has a range only here: the `walk_to_run_switch_speed` of a set is 0.5 to 12.
+
+- `growth`: `base_height_blocks`, `height_range_min`, `height_range_max`
+- `movement`: `walk_speed`, `run_speed`, `walk_to_run_switch_speed`, `turn_rate_deg_per_tick`, `hatchling_turn_rate_deg_per_tick`
+- `body`: `acceleration_ticks`, `wade_share`, `waterline`
+
+The game lays the overrides over the blocks of the species and checks the result with the rules of those blocks. So a set that names only `walk_speed` must not walk faster than the species runs. `stats.speed` is no override, because no code reads it.
+
+A mistake costs as little as it can:
+
+| Mistake | In game | Log |
+| --- | --- | --- |
+| An entry has no `id` or no `texture_set`, an unknown key, a wrong type, a value outside its range, an unknown biome group, or the `id` of an earlier entry | That skin set is not there. A named variant that wears it is not there either. The rest of the file loads | One error with the file, the entry and those named variants |
+| `overrides` has an unknown key, a wrong type or a value that breaks a rule | The set is there with its look and its biomes. Its animals have every value of the species | One error with the file and the entry |
+| Two entries name one biome group | The first one in the file gets the fossils of that group | One warning |
+
+An animal with an `id` that its species does not have, for example after a data pack is gone, wears the base set and has the values of the species. It keeps its `id`: when the set comes back, the animal wears it again.
+
 ## Named variants
 
 A named variant is a skin set with a name and gene values of its own, for example a Velociraptor with the name `blue`. The player can pick one in the Variant row of the Edit tab at 100 % DNA of the species. A pick puts on the skin set and sets the genes. It uses no edit slot.
@@ -252,12 +302,12 @@ A named variant is a skin set with a name and gene values of its own, for exampl
 | Key | Type | Rule |
 | --- | --- | --- |
 | `id` | string | Required. 1 to 32 characters: small letters, digits and `_`. Once in each file |
-| `skin` | string | Optional. The skin set: an `id` of `look.variants`. Without the key, the variant has the species' own set. An empty text or `null` is no `id` and stops the file. Until F2.4 the animal draws its own set with every skin |
+| `skin` | string | Optional. The skin set: an `id` of `look.variants` (see "Skin sets"). Without the key, the variant has the species' own set. An empty text or `null` is no `id` and stops the file, and so does an `id` that the file never lists. Until F2.4 the animal draws its own set with every skin |
 | `genes` | object: gene name to number | Required. At least one gene. The percent of each gene, −100 to 100. Only these genes: `aggression`, `intelligence`, `social`, `tamability`, `nocturnal`, `stress_tolerance`, `agility` |
 
 The animal gets each value cut to the range of the gene sliders at 100 % DNA, `editing.slider_range.at_full` in the [server config](config-reference.md). With a range of 30, `40` gives +30 and `-45` gives −30. The log names each gene that the range cuts.
 
-A fault in one entry, or a list that is too long, stops the file from loading.
+A fault in one entry, or a list that is too long, stops the file from loading. One case is different: a named variant whose skin set has a mistake goes with that set, and the rest of the file loads.
 
 ## Fossil set files
 

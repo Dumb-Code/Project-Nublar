@@ -2385,6 +2385,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/AnimalScene.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CarcassClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ClientGameTestScreenshots.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ClientGameTestSelection.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ColourReferenceClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ColourWheelTextureClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitFarTabClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitLookClientGameTest.java
@@ -2443,6 +2444,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GeneratorScreenCl
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GeneratorSwitchClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GlowSquidSyringeClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GrowthClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/HerdCostCases.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/HotbarNameClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorBuildAndTurnClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorCraftsClientGameTest.java

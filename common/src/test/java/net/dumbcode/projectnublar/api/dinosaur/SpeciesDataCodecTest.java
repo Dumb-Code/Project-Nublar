@@ -73,9 +73,10 @@ class SpeciesDataCodecTest {
 
     /**
      * A record with every key set, the optional ones included, but for the colour groups of
-     * {@link #withColourGroups()} and the two abilities that this species may not have
-     * ({@link #withEveryNewKey()}). The numbers are test values only, mostly the Tyrannosaurus row
-     * of the M0.B00 table.
+     * {@link #withColourGroups()}, the model and the values of a skin set
+     * ({@link #withASkinSetOfItsOwn()}: the Edit tab's view sends three texts of a set only) and
+     * the two abilities that this species may not have ({@link #withEveryNewKey()}). The numbers
+     * are test values only, mostly the Tyrannosaurus row of the M0.B00 table.
      */
     static SpeciesData full() {
         return new SpeciesData(
@@ -118,7 +119,26 @@ class SpeciesDataCodecTest {
                 Optional.of(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
                         Optional.of(0.6), Optional.of(0.45))),
                 new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
-                BodyProfile.FALLBACK);
+                BodyProfile.FALLBACK,
+                Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
+    }
+
+    /** {@link #withColourGroups()} with every key of a skin set in its one skin set. */
+    private static SpeciesData withASkinSetOfItsOwn() {
+        JsonObject json = toJson(withColourGroups());
+        JsonObject set = json.getAsJsonObject("look").getAsJsonArray("variants").get(0)
+                .getAsJsonObject();
+        set.addProperty("male_colour_strength", 0.65);
+        set.add("model", JsonParser.parseString("""
+                {"files": "projectnublar:rex_plain", "height_blocks": 4.4, "bounds_width": 7,
+                 "bounds_height": 5}"""));
+        set.add("overrides", JsonParser.parseString("""
+                {"growth": {"base_height_blocks": 4.2, "height_range_min": 3.9,
+                            "height_range_max": 5.8},
+                 "movement": {"walk_speed": 2.1, "run_speed": 6.4, "walk_to_run_switch_speed": 4.1,
+                              "turn_rate_deg_per_tick": 9, "hatchling_turn_rate_deg_per_tick": 14},
+                 "body": {"acceleration_ticks": 17, "wade_share": 0.5, "waterline": 0.4}}"""));
+        return parse(json).getOrThrow();
     }
 
     /** {@link #full()} as a Gallimimus, the one species that may also have both abilities. */
@@ -156,9 +176,69 @@ class SpeciesDataCodecTest {
 
     @Test
     void roundTripKeepsEveryField() {
-        for (SpeciesData data : List.of(SpeciesData.FALLBACK, full(), withColourGroups())) {
+        for (SpeciesData data : List.of(SpeciesData.FALLBACK, full(), withColourGroups(),
+                withASkinSetOfItsOwn())) {
             assertEquals(data, parse(toJson(data)).getOrThrow());
         }
+    }
+
+    /** Each value by its own accessor, so a key that reads into another component fails. */
+    @Test
+    void aSkinSetReadsEveryKey() {
+        SpeciesData.Variant set = withASkinSetOfItsOwn().look().variants().getFirst();
+
+        assertEquals("plain", set.id());
+        assertEquals("rex_plain", set.textureSet());
+        assertEquals(List.of("desert"), set.biomeGroups());
+        assertEquals(0.65, set.maleColourStrength(), DELTA);
+        assertEquals(new SkinModel(Constants.modLoc("rex_plain"), 4.4, 7, 5),
+                set.model().orElseThrow());
+        assertEquals(new SkinProfile.GrowthValues(Optional.of(4.2), Optional.of(3.9),
+                Optional.of(5.8)), set.overrides().growth());
+        assertEquals(new SkinProfile.MovementValues(Optional.of(2.1), Optional.of(6.4),
+                Optional.of(4.1), Optional.of(9.0), Optional.of(14.0)),
+                set.overrides().movement());
+        assertEquals(new SkinProfile.BodyValues(Optional.of(17), Optional.of(0.5),
+                Optional.of(0.4)), set.overrides().body());
+    }
+
+    /** The older key {@code biome_group} still gives the set its one biome group. */
+    @Test
+    void theOlderBiomeGroupKeyIsAListOfOne() {
+        JsonObject json = toJson(full());
+        JsonObject set = json.getAsJsonObject("look").getAsJsonArray("variants").get(0)
+                .getAsJsonObject();
+        assertEquals(JsonParser.parseString("[\"desert\"]"), set.remove("biome_groups"));
+        assertFalse(set.has("biome_group"), "a record writes the list only");
+        assertEquals(List.of(), parse(json).getOrThrow().look().variants().getFirst()
+                .biomeGroups());
+
+        set.addProperty("biome_group", "forest");
+
+        SpeciesData.Variant read = parse(json).getOrThrow().look().variants().getFirst();
+        assertEquals(List.of("forest"), read.biomeGroups());
+        assertEquals("forest", read.biomeGroup());
+        assertEquals(1, read.maleColourStrength(), DELTA);
+        assertEquals(Optional.empty(), read.model());
+        assertEquals(SkinProfile.Overrides.NONE, read.overrides());
+    }
+
+    @Test
+    void theEyeshineReadsItsColourAndItsPupil() {
+        JsonObject json = toJson(full());
+        JsonObject eyeshine = json.getAsJsonObject("eyeshine");
+        assertTrue("#C8F03C".equalsIgnoreCase(eyeshine.get("colour").getAsString()));
+        eyeshine.remove("pupil");
+        assertEquals(Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.55)),
+                parse(json).getOrThrow().eyeshine());
+        assertFirstAndLastOfRange("eyeshine", "pupil", 0, 1);
+        assertRefused("eyeshine", "pupil", -0.1);
+        assertRefused("eyeshine", "pupil", 1.1);
+
+        json.remove("eyeshine");
+        assertEquals(Optional.empty(), parse(json).getOrThrow().eyeshine());
+        json.add("eyeshine", new JsonObject());
+        assertTrue(parse(json).error().orElseThrow().message().startsWith("eyeshine: "));
     }
 
     @Test
@@ -261,7 +341,7 @@ class SpeciesDataCodecTest {
     void theNestedListNamesEveryNestedRecord() {
         Set<String> freeFormMaps =
                 Set.of("fossil.biomes", "diet.prey_preferences", "look.named_variants.genes");
-        JsonObject json = toJson(withColourGroups());
+        JsonObject json = toJson(withASkinSetOfItsOwn());
         json.getAsJsonObject("look").add("named_variants", JsonParser.parseString("""
                 [{"id": "blue", "skin": "plain", "genes": {"aggression": 40}}]"""));
         Set<String> nested = new HashSet<>();
@@ -406,6 +486,15 @@ class SpeciesDataCodecTest {
             assertFirstAndLastOfRange("movement", key, 2, 30);
             assertRefused("movement", key, 1);
             assertRefused("movement", key, 31);
+        }
+    }
+
+    /** The key has no range until a clip reads it: a file with any number keeps loading. */
+    @Test
+    void anySwitchSpeedOfTheSpeciesLoads() {
+        for (double speed : new double[] {-1, 0, 0.4, 20}) {
+            assertEquals(List.of(), breaksWith("movement", "walk_to_run_switch_speed", speed),
+                    "switch speed " + speed);
         }
     }
 

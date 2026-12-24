@@ -26,6 +26,9 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
@@ -265,6 +268,40 @@ class ShippedSpeciesFilesTest {
         }
     }
 
+    /** The lead's colours of 2026-12-23; the eyes of the plant eaters stay dark. */
+    @Test
+    void threeSpeciesNameTheirEyeshineColour() throws IOException {
+        Map<String, Integer> colours = Map.of(
+                "tyrannosaurus_rex", 0xC8F03C,
+                "velociraptor", 0xFFB93C,
+                "dilophosaurus", 0xC8F03C);
+        for (String name : SPECIES) {
+            Optional<SpeciesData.Eyeshine> eyeshine = species(name).eyeshine();
+            assertEquals(Optional.ofNullable(colours.get(name)),
+                    eyeshine.map(SpeciesData.Eyeshine::colour), name);
+            assertEquals(0.55, eyeshine.map(SpeciesData.Eyeshine::pupil).orElse(0.55), DELTA,
+                    name);
+        }
+    }
+
+    /** A file with no {@code look.variants} key: its animals have the base set, in every biome. */
+    @Test
+    void aFileWithNoVariantsLoadsAsBefore() throws IOException {
+        JsonObject file = velociraptorOfAPack();
+        assertFalse(file.getAsJsonObject("look").has("variants"));
+
+        SpeciesData loaded = loaded(file, new ArrayList<>());
+
+        assertEquals(99, loaded.stats().maxHealth(), DELTA);
+        SpeciesData decoded = decode("velociraptor", file);
+        assertEquals(decoded.withBodyProfile(new BodyProfile(425, 6, 0.55, 0.61)), loaded);
+        List<SkinSet> sets = SkinSets.of(loaded);
+        assertEquals(1, sets.size());
+        assertEquals("", sets.getFirst().id());
+        assertEquals(9, sets.getFirst().biomeGroups().size());
+        assertEquals(new SkinNumbers(2.1, 2.2, 7.5, 10, 20), sets.getFirst().numbers());
+    }
+
     /** D964: the view distance of every species is 160 blocks. */
     @Test
     void everySpeciesIsTrackedFromTenChunks() throws IOException {
@@ -443,25 +480,6 @@ class ShippedSpeciesFilesTest {
         assertTrue(bytes <= most, where + " has " + bytes + " bytes: " + text);
     }
 
-    /** 17 characters with 33 bytes: the bound counts bytes. */
-    @Test
-    void aFileWithAVariantIdOf33BytesTakesTheBuiltInFile() throws IOException {
-        assertEquals(99, healthWithVariant("\u00e9".repeat(16)), DELTA, "32 bytes load");
-        assertEquals(35, healthWithVariant("\u00e9".repeat(16) + "a"), DELTA, "33 bytes");
-    }
-
-    private static double healthWithVariant(String id) throws IOException {
-        JsonObject file = velociraptorOfAPack();
-        JsonObject variant = new JsonObject();
-        variant.addProperty("id", id);
-        variant.addProperty("biome_group", "desert");
-        variant.addProperty("texture_set", "desert");
-        JsonArray variants = new JsonArray();
-        variants.add(variant);
-        file.getAsJsonObject("look").add("variants", variants);
-        return loadedHealth(file, "look.variants[0].id");
-    }
-
     @Test
     void aPaletteEntryWithAVariantOf33BytesThatIsInNoVariantListTakesTheBuiltInFile()
             throws IOException {
@@ -487,22 +505,30 @@ class ShippedSpeciesFilesTest {
 
     /**
      * The health of the record that loads for a Velociraptor file. When the file is broken, its one
-     * line names {@code field}. The cow type stands for the Velociraptor, which the unit
-     * tests do not have.
+     * line names {@code field}.
      */
     private static double loadedHealth(JsonObject file, String field) {
-        Identifier velociraptor = Constants.modLoc("velociraptor");
         List<String> errors = new ArrayList<>();
-        SpeciesData loaded = SpeciesReloadListener.decodeAll(Map.of(velociraptor, file),
-                SpeciesReloadListener::builtInFile,
-                id -> id.equals(velociraptor) ? Optional.of(EntityTypes.COW) : Optional.empty(),
-                errors::add).get(EntityTypes.COW);
-        assertNotNull(loaded, errors.toString());
+        SpeciesData loaded = loaded(file, errors);
         if (!errors.isEmpty()) {
             assertEquals(1, errors.size(), errors.toString());
             assertTrue(errors.getFirst().contains("field=" + field), errors.toString());
         }
         return loaded.stats().maxHealth();
+    }
+
+    /**
+     * The record that loads for a Velociraptor file, with the error lines in {@code errors}. The
+     * cow type stands for the Velociraptor, which the unit tests do not have.
+     */
+    private static SpeciesData loaded(JsonObject file, List<String> errors) {
+        Identifier velociraptor = Constants.modLoc("velociraptor");
+        SpeciesData loaded = SpeciesReloadListener.decodeAll(Map.of(velociraptor, file),
+                SpeciesReloadListener::builtInFile,
+                id -> id.equals(velociraptor) ? Optional.of(EntityTypes.COW) : Optional.empty(),
+                errors::add).get(EntityTypes.COW);
+        assertNotNull(loaded, errors.toString());
+        return loaded;
     }
 
     /** One species' pinned values of the M0.B00 table. */

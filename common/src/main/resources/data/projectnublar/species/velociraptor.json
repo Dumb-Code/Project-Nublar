@@ -214,5 +214,10 @@
         {"hue": [13, 35], "saturation": [21, 38], "lightness": [27, 32], "weight": 1}
       ]}
     ]
+  },
+  "eyeshine": {
+    "_basis": "colour: B2, the lead's pick of 2026-12-23. pupil: D812, 0.55 of the colour.",
+    "colour": "#FFB93C",
+    "pupil": 0.55
   }
 }

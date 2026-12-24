@@ -230,23 +230,20 @@ class SpeciesLayersTest {
                 SpeciesLayers.isDetail(triceratops, VariantLayer.OWN_SET, Gender.MALE, "belly"));
     }
 
-    /** Another variant has no rows until F2.2 brings its skin set. */
+    /** {@link SkinSetsTest} has the skin set that the table does not know. */
     @Test
-    void anUnknownSpeciesOrVariantHasNoLayers() {
-        Identifier rex = Constants.modLoc("tyrannosaurus_rex");
+    void anUnknownSpeciesHasNoLayers() {
         Identifier stegosaurus = Constants.modLoc("stegosaurus");
 
         assertEquals(List.of(), SpeciesLayers.of(stegosaurus, VariantLayer.OWN_SET, Gender.MALE));
+        assertEquals(List.of(), SpeciesLayers.of(stegosaurus, "sorna", Gender.MALE));
         assertEquals(
                 List.of(),
                 SpeciesLayers.of(
                         Identifier.fromNamespaceAndPath("minecraft", "tyrannosaurus_rex"),
                         VariantLayer.OWN_SET,
                         Gender.MALE));
-        assertEquals(List.of(), SpeciesLayers.of(rex, "sorna", Gender.MALE));
-        assertFalse(SpeciesLayers.isDetail(rex, "sorna", Gender.MALE, "eyes"));
         assertFalse(SpeciesLayers.isDetail(stegosaurus, VariantLayer.OWN_SET, Gender.MALE, "eyes"));
-        assertTrue(SpeciesLayers.isDetail(rex, VariantLayer.OWN_SET, Gender.MALE, "eyes"));
         assertEquals(List.of(), DinoLayerLists.bySex(stegosaurus).forAnimal(true));
     }
 
