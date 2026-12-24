@@ -109,7 +109,7 @@ def in_order(shown):
     return sorted(shown, key=lambda c: next(n for n, gene in enumerate(GENES) if c in gene) if c != "vitiligo" else 9)
 
 
-def recolour(skin, layer, rgb, shown, strength=1.0, rule="add"):
+def recolour(skin, layer, rgb, shown, strength=1.0):
     """The texels (n x 3, 0 to 255) of one painted layer under the shown conditions, as doubles of 0 to 255."""
     entry = skin["layers"].get(layer)
     if entry is None:
@@ -138,9 +138,6 @@ def recolour(skin, layer, rgb, shown, strength=1.0, rule="add"):
                 if axis:  # takes a pigment away: toward neutral, never past it
                     x[:, axis] *= 1 - strength
                     stacked_middle = stacked_middle * np.where(np.arange(3) == axis, 1 - strength, 1)
-                elif rule == "own":  # tried for the lead: the later condition brings its own colour
-                    move = strength * (np.array(look) - stacked_middle) * [0, 1, 1]
-                    x, stacked_middle = x + move, stacked_middle + move
                 else:  # adds its colour; the lightness is the first condition's
                     x[:, 1:] += strength * step[1:]
                     stacked_middle = stacked_middle + strength * step * [0, 1, 1]

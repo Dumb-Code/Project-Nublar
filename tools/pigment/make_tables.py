@@ -196,7 +196,7 @@ LIKE = {
 SPREAD, MOST = 0.018, 14  # a layer is split until no paint's a and b lie farther than this from its middle, or into fourteen
 
 
-def paints_in(texels, first):
+def paints_in(texels, first, spread=SPREAD, most=MOST):
     """The middle colours of the paints of a layer, the one that grew from `first` (the layer's middle) in front. Fixed start, no chance."""
     lab, count = np.unique(texels, axis=0, return_counts=True)
     lab = step.oklab(lab / 255.0)
@@ -209,8 +209,8 @@ def paints_in(texels, first):
                     centres[n] = np.average(lab[near == n], axis=0, weights=count[near == n])
         off = np.hypot(*(lab - centres[near])[:, 1:].T)
         light = np.abs((lab - centres[near])[:, 0])
-        worst = np.where(count >= 16, np.maximum(off / SPREAD, light / 0.22), 0)
-        if worst.max() <= 1 or len(centres) == MOST:
+        worst = np.where(count >= 16, np.maximum(off / spread, light / 0.22), 0)
+        if worst.max() <= 1 or len(centres) == most:
             return centres
         centres = np.vstack((centres, lab[worst.argmax()]))
 
@@ -232,6 +232,19 @@ def own_paint(key, layers):
     return {name: middle(layers[name][at][:, :3]) for name, at in seen_texels(key, layers).items()}
 
 
+def along_the_frill(name, paint, goals, his, ends, bright):
+    """The frill moves as one: each paint lies on one line from the look's dark colour to its bright one, as far along
+    as its painted lightness lies between the rim and the field. So the artist's gradient and marks stay whole."""
+    way = np.clip((paint[0] - ends[0]) / (ends[1] - ends[0]), -0.15, 1.15)
+    low, high = goals["pattern"], goals[bright]
+    if name != "hypomelanism":
+        goal = low + way * (high - low)
+        return np.array([np.clip(goal[0], 0.06, 0.97), *goal[1:]])
+    share = [(goals[r][0] - his[r][0]) / (1 - his[r][0]) for r in ("pattern", bright)]
+    lift = share[0] + min(max(way, 0), 1) * (share[1] - share[0])
+    return np.array([paint[0] + (1 - paint[0]) * lift, *paint[1:]])  # its own colours, only lighter
+
+
 def like_rex(key):
     """Every layer moves to the colour that the approved Tyrannosaurus has for the same part of the body, but not
     farther from the base than its own paint lies from the animal's base. A layer with several paints has a part for
@@ -246,12 +259,16 @@ def like_rex(key):
     seen = seen_texels(key, layers)
     tones = sorted(("pattern", "back", "base", "yellow", "belly"), key=lambda r: his[r][0])
     skin = {n: like.get(n, n) in tones or like.get(n, n) == "feet" for n in layers}
-    split = {n: paints_in(rgba[seen[n]][:, :3], own[n]) if skin[n] and n != "quills" else own[n][None] for n, rgba in layers.items() if n != "eyes"}
-    lenders = [n for n in split if skin[n] and not n.startswith("frills") and n not in ("crest", "quills")]
+    frill = [n for n in layers if n.startswith("frills") or (n == "red" and key == ("dilophosaurus", "", "male"))]  # and his crest
+    split = {n: paints_in(rgba[seen[n]][:, :3], own[n], *((0.01, 24) if n in frill else ())) if skin[n] and n != "quills" else own[n][None] for n, rgba in layers.items() if n != "eyes"}
+    lenders = [n for n in split if skin[n] and n not in (*frill, "crest", "quills")]
+    ends = {}  # the lightness of the dark rim and of the bright field; the crest has its own
+    for group in ([n for n in frill if n.startswith("frills")], [n for n in frill if not n.startswith("frills")]):
+        if group:
+            light = np.concatenate([step.oklab(layers[n][seen[n]][:, :3] / 255.0)[:, 0] for n in group])
+            ends |= dict.fromkeys(group, np.percentile(light, (8, 85)))
     for layer, paints in split.items():
         role, skin_layer = like.get(layer, layer), skin[layer]
-        # The frills and the male's crest hold a bright paint and a dark one: there each paint is placed by its own lightness.
-        two_tone = layer.startswith("frills") or (role == "yellow" and paints[0][0] < 0.4)
         parts.setdefault("middles", {})[layer] = rounded(paints[0])
         parts[layer] = [{"role": f"{layer}_{n}", "middle": rounded(c), "nearest": True} for n, c in enumerate(paints[1:], 2)]
         for name in CONDITIONS:
@@ -259,12 +276,14 @@ def like_rex(key):
                 continue
             goals = rex_looks[name]
             for n, paint in enumerate(paints):
+                look = layer if not n else f"{layer}_{n + 1}"
+                if layer in frill:
+                    looks[name][look] = along_the_frill(name, paint, goals, his, ends[layer], like.get("frills", role) if layer != "red" else role)
+                    continue
                 part_role, source = role, layer
-                if skin_layer and n and abs(paint[0] - paints[0][0]) > 0.2 and not two_tone:
+                if skin_layer and n and abs(paint[0] - paints[0][0]) > 0.2:
                     source = min(lenders, key=lambda o: np.linalg.norm(split[o][0] - paint))  # it runs over into that layer
                     part_role = like.get(source, source)
-                if two_tone:  # its rim and its back are dark, also where they are most of the layer
-                    part_role = "pattern" if paint[0] < 0.45 else role
                 goal = goals[part_role].copy()
                 if name == "hypomelanism":
                     share = (goal[0] - his[part_role][0]) / (1 - his[part_role][0])
@@ -272,12 +291,12 @@ def like_rex(key):
                     goal = np.array([paint[0] + (1 - paint[0]) * share, *(grey * paint[1:])])
                 elif skin_layer:
                     if part_role not in ("base", "feet"):
-                        far = 1 if two_tone else np.linalg.norm(own[source] - own["base"])
+                        far = np.linalg.norm(own[source] - own["base"])
                         goal = goals["base"] + min(1, far / np.linalg.norm(his[part_role] - his["base"])) * (goal - goals["base"])
-                    if n or two_tone:  # its lightness against the layer, as this look treats light and dark
+                    if n:  # its lightness against the layer, as this look treats light and dark
                         tone = lambda light: np.interp(light, [0, *(his[r][0] for r in tones), 1], [max(0.05, goals[tones[0]][0] - 0.12), *(goals[r][0] for r in tones), max(goals[r][0] for r in tones) + 0.02])  # noqa: E731
-                        goal[0] = np.clip(goal[0] + tone(paint[0]) - tone(his[part_role][0] if two_tone else split[source][0][0]), 0.06, 0.97)
-                looks[name][layer if not n else f"{layer}_{n + 1}"] = goal
+                        goal[0] = np.clip(goal[0] + tone(paint[0]) - tone(split[source][0][0]), 0.06, 0.97)
+                looks[name][look] = goal
     curves = {n: {"white": [0.084, 0.076], "black": [0.092, 0.039]} for n in CONDITIONS}
     return looks, curves, "chroma", eyes, parts, {}
 
