@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -30,7 +31,35 @@ class SteeringShiftTest {
         level.add(self);
         level.add(TrunkGapTest.gallimimus(2, 0, 3.18, 0));
         assertNotNull(level.blockerAt(self, 0, 1, HerdMoveControl.GUARD_AHEAD, false), "the guard");
-        assertNotNull(HerdSteering.crowderOn(level, self, 0, 0.05, ATTRIBUTE), "the steering");
+        HerdSteering steering = new HerdSteering(null, new HerdMoveControl(null));
+        assertNotNull(steering.crowderOn(level, self, 0, 0.05, ATTRIBUTE), "the steering");
+    }
+
+    @Test
+    void aHeadingWhoseTurnSwingsTheTrunkIntoAMateIsClosedUnlessTheAnimalMakesRoom() {
+        // The mate stands 2.2 beside the body. A half turn sweeps past it, clear at both ends.
+        Body self = TrunkGapTest.gallimimus(1, 0, 0, -10);
+        LevelBodies level = new LevelBodies();
+        level.begin(1);
+        level.add(self);
+        level.add(TrunkGapTest.gallimimus(2, 2.2, 0, 0));
+        int back = 6;
+        assertEquals(-1, ContextSteering.dirZ(back), TOLERANCE);
+        HerdMoveControl control = new HerdMoveControl(null);
+        HerdSteering steering = new HerdSteering(null, control);
+        steering.steerTo(0, -5, 1);
+        Body holder = steering.crowderOn(level, self, back, 0.05, ATTRIBUTE);
+        assertNotNull(holder);
+        assertEquals(2, holder.entityId());
+        assertNull(steering.crowderOn(level, self, 0, 0.05, ATTRIBUTE), "straight on");
+
+        steering.stepBackTo(0, -5, 1);
+        assertNull(steering.crowderOn(level, self, back, 0.05, ATTRIBUTE), "a step back");
+        steering.steerTo(0, -5, 1);
+        assertNotNull(steering.crowderOn(level, self, back, 0.05, ATTRIBUTE), "it walks again");
+
+        control.requestSideStep(0, -5);
+        assertNull(steering.crowderOn(level, self, back, 0.05, ATTRIBUTE), "a side step");
     }
 
     @Test
@@ -80,11 +109,12 @@ class SteeringShiftTest {
     }
 
     private static Steering steer(LevelBodies level, Body self) {
+        HerdSteering steering = new HerdSteering(null, new HerdMoveControl(null));
         double pace = GroundSpeed.groundSpeed(TravelOrder.CATCH_UP_SPEED, ATTRIBUTE);
         boolean[] masked = new boolean[ContextSteering.HEADINGS];
         double[] danger = new double[ContextSteering.HEADINGS];
         for (int heading = 0; heading < masked.length; heading++) {
-            masked[heading] = HerdSteering.crowderOn(level, self, heading, pace, ATTRIBUTE) != null;
+            masked[heading] = steering.crowderOn(level, self, heading, pace, ATTRIBUTE) != null;
             boolean isNearMate =
                     level.anyWithin(
                             self,

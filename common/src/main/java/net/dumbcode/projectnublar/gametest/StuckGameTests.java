@@ -25,6 +25,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.player.Player;
@@ -74,8 +75,8 @@ public final class StuckGameTests {
     // The detector.
 
     /**
-     * Each species in a cage of glass, with its goal outside. The slowest one has the same 60 ticks
-     * as the fastest.
+     * Each species in a cage of glass, with its goal outside. A slow one has a longer window
+     * ({@link Held#assertStuckInTime}).
      */
     public static void anAnimalHeldForSixtyTicksStartsTheLadder(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);
@@ -1041,8 +1042,12 @@ public final class StuckGameTests {
         /** It got the rung of this tick 60 ticks after its wish. */
         void assertStuckInTime() {
             long ticks = this.ticksSinceWish();
+            double attribute = this.animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            // A slow animal has a longer window: 79 ticks for a Triceratops, 85 for a
+            // Brachiosaurus.
+            int window = Math.max(WINDOW_TICKS, Mth.ceil(40 * Mth.square(0.25 / attribute)));
             this.helper.assertTrue(
-                    ticks >= WINDOW_TICKS - EARLY_TICKS && ticks <= WINDOW_TICKS + LATE_TICKS,
+                    ticks >= window - EARLY_TICKS && ticks <= window + LATE_TICKS,
                     "it was stuck after " + ticks + " ticks");
         }
 

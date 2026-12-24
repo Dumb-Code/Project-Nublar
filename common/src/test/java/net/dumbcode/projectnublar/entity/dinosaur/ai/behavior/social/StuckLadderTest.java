@@ -40,6 +40,61 @@ class StuckLadderTest {
         TestBootstrap.ensure();
     }
 
+    /**
+     * The widths of Velociraptor, Gallimimus, Dilophosaurus, Triceratops, Tyrannosaurus and
+     * Brachiosaurus. Each follower walks in the lane beside the middle one, on a straight way and
+     * in a bend of 45 degrees.
+     */
+    @Test
+    void aFollowerOfEachWidthTriesToGetToItsSteeringPoint() {
+        for (double width : new double[] {0.67, 0.8, 0.94, 1.45, 1.56, 2.37}) {
+            double lane = HerdSpacing.personalSpace(width, width);
+            for (double offset : new double[] {-lane, 0, lane}) {
+                assertTriesAt(trail(0), 10, offset, "straight, width " + width);
+            }
+            assertTriesAt(trail(1), 10, 0, "in the bend, width " + width);
+        }
+    }
+
+    /** Also in open ground, where it walks on slowly: it is no block that holds it back. */
+    @Test
+    void anAnimalWithAPartOfItsTurnLeftIsNotHeldByBlocks() {
+        assertTrue(StuckLadder.waitsForItsTurn(TurnGate.Verdict.WALK_SLOWER));
+        assertTrue(StuckLadder.waitsForItsTurn(TurnGate.Verdict.STEP_TURN));
+        assertTrue(StuckLadder.waitsForItsTurn(TurnGate.Verdict.REVERSE));
+        assertFalse(StuckLadder.waitsForItsTurn(TurnGate.Verdict.WALK));
+    }
+
+    @Test
+    void aFollowerAtItsSteeringPointDoesNotTry() {
+        assertFalse(StuckLadder.isSteeringOn(1.9, 0));
+        assertTrue(StuckLadder.isSteeringOn(1.5, -1.5));
+    }
+
+    /** The follower stands in its lane at this arc of the trail. */
+    private static void assertTriesAt(LeaderTrail trail, double arc, double lane, String where) {
+        TravelOrder.Target here = TravelOrder.follow(trail, arc - 3, arc + 8, lane);
+        TravelOrder.Target ahead = TravelOrder.follow(trail, arc, arc + 8, lane);
+        assertTrue(
+                StuckLadder.isSteeringOn(ahead.x() - here.x(), ahead.z() - here.z()),
+                where + ", lane " + lane + ": " + here + " to " + ahead);
+    }
+
+    /** 12 blocks along x, then 12 more with this slope of z against x. */
+    private static LeaderTrail trail(double slope) {
+        LeaderTrail trail = new LeaderTrail();
+        // A little more than a block: the trail takes no point that is nearer to the last one.
+        double step = 1.01 / Math.sqrt(1 + slope * slope);
+        double x = 0;
+        double z = 0;
+        for (int i = 0; i <= 24; i++) {
+            trail.setRoom(trail.record(x, 64, z), 6F, 6F);
+            x += i < 12 ? 1 : step;
+            z += i < 12 ? 0 : step * slope;
+        }
+        return trail;
+    }
+
     /** 3 steps east, 5 south and 4 to the north-west. */
     @Test
     void theLongestRunWins() {

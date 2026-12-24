@@ -18,7 +18,10 @@ final class StuckDetector {
     /** An animal that moves so far gets on, whatever it does. In blocks. */
     static final double PROGRESS_BLOCKS = 2;
 
-    /** The counted ticks after which an animal with no progress is judged. */
+    /**
+     * The counted ticks after which an animal with no progress is judged, at the least ({@link
+     * #windowTicks}).
+     */
     static final int WINDOW_TICKS = 60;
 
     /** The ticks between two looks at the animal; each look counts for all of them. */
@@ -73,8 +76,9 @@ final class StuckDetector {
 
     /**
      * Returns the way after which an animal has got on: {@link #PROGRESS_BLOCKS}, but at most half
-     * of what its pace gives in a window. No pace counts as less than the slowest walk, so an
-     * animal that brakes for a tick has not got on.
+     * of what its pace gives in {@link #WINDOW_TICKS}. That holds for a slow animal with a longer
+     * window too ({@link #windowTicks}), so it rather counts as getting on than as stuck. No pace
+     * counts as less than the slowest walk, so an animal that brakes for a tick has not got on.
      *
      * @param pace the ground speed that the animal wants for its walk, in blocks per tick
      */
@@ -84,19 +88,30 @@ final class StuckDetector {
     }
 
     /**
+     * Returns the counted ticks of the window of an animal: {@link #WINDOW_TICKS}, and more for one
+     * that walks as slowly as a Triceratops or a Brachiosaurus ({@link
+     * ProgressMonitor#windowTicks}). Such a one needs half of the ticks to get to its pace.
+     *
+     * @param attribute the {@code MOVEMENT_SPEED} of the animal
+     */
+    static int windowTicks(double attribute) {
+        return Math.max(WINDOW_TICKS, ProgressMonitor.windowTicks(attribute));
+    }
+
+    /**
      * Looks at the animal, once per {@value #LOOK_TICKS} ticks. An animal that waits or swims adds
      * to no count, and keeps the counts that it has.
      *
      * @param place where the animal is
      * @param pace the ground speed that it wants for its walk, in blocks per tick
+     * @param windowLength the counted ticks of its window ({@link #windowTicks})
      * @param doing what it does
      */
-    Report look(Vec3 place, double pace, Doing doing) {
+    Report look(Vec3 place, double pace, int windowLength, Doing doing) {
         if (this.start == null) {
             this.restart(place);
         }
-        double progress = progressBlocks(pace);
-        if (place.distanceToSqr(this.start) >= progress * progress) {
+        if (this.hasGotOn(place, pace)) {
             this.restart(place);
             return Report.PROGRESS;
         }
@@ -108,12 +123,23 @@ final class StuckDetector {
         if (doing == Doing.TRIES) {
             this.tryingTicks += LOOK_TICKS;
         }
-        if (this.windowTicks < WINDOW_TICKS) {
+        if (this.windowTicks < windowLength) {
             return Report.NOTHING;
         }
         boolean isStuck = this.tryingTicks * TRYING_PART >= this.windowTicks;
         this.restart(place);
         return isStuck ? Report.STUCK : Report.CALM;
+    }
+
+    /**
+     * Whether the animal has got on since its window began, by {@link #progressBlocks}.
+     *
+     * @param place where the animal is
+     * @param pace the ground speed that it wants for its walk, in blocks per tick
+     */
+    boolean hasGotOn(Vec3 place, double pace) {
+        double progress = progressBlocks(pace);
+        return this.start != null && place.distanceToSqr(this.start) >= progress * progress;
     }
 
     /** Begins a new window at a place. */

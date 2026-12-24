@@ -353,8 +353,8 @@ public final class LevelBodies {
      *
      * <p>Between two herds a way is closed too when the turn to it brings the trunk too near, at
      * its end or on the way there ({@link HerdSpacing#turnCrowds}). Without that an animal that is
-     * clear swung its trunk into one that stands beside it. In one herd such a way stays open: two
-     * that walk side by side have to turn together.
+     * clear swung its trunk into one that stands beside it. For the mates of its own herd {@link
+     * #mateInTurn} asks that.
      *
      * @param dirX the unit direction in which this body would go, and to which it would be turned
      * @param dirZ the unit direction in which this body would go, and to which it would be turned
@@ -396,6 +396,42 @@ public final class LevelBodies {
             }
         }
         endQuestion(from);
+        return nearest;
+    }
+
+    /**
+     * Returns the nearest mate to which the trunk of this body comes too near on the turn to a way,
+     * or null ({@link HerdSpacing#turnCrowds}). The steering asks it for each way that is open
+     * otherwise. An animal that makes room for another one does not ask: with each such turn closed
+     * it would stay in the way, and hold its leader there.
+     *
+     * @param dirX the unit direction to which this body would turn
+     * @param dirZ the unit direction to which this body would turn
+     */
+    @Nullable
+    Body mateInTurn(Body self, double dirX, double dirZ) {
+        Trunk standing = trunkOf(self);
+        Trunk turned = standing.facing(dirX, dirZ);
+        int from = search(self, self.x(), self.z(), touchRadius(self, 0));
+        Body nearest = null;
+        double nearestSqr = Double.POSITIVE_INFINITY;
+        for (int i = from; i < this.foundCount; i++) {
+            int index = this.found[i];
+            Body other = this.bodies[index];
+            double distanceSqr = distanceSqr(self, other);
+            if (other.herd() != self.herd()
+                    || distanceSqr >= nearestSqr
+                    || !HerdSpacing.meetInHeight(self, other)) {
+                continue;
+            }
+            double gap = HerdSpacing.leastGap(self, other);
+            if (HerdSpacing.turnCrowds(standing, turned, this.trunks[index], gap)) {
+                nearest = other;
+                nearestSqr = distanceSqr;
+            }
+        }
+        // Not endQuestion: the body tests are those of the six questions alone.
+        this.foundCount = from;
         return nearest;
     }
 

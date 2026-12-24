@@ -1,11 +1,13 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl.StuckRung;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
@@ -53,6 +55,9 @@ public final class HerdBodyGameTests {
      * had passed by tick 120.
      */
     private static final int MOST_TICKS_TO_PASS_A_MATE = 200;
+
+    /** For so long the four of a ring have not moved. The rule begins after 100 ticks. */
+    private static final int TICKS_OF_THE_RING = 80;
 
     private HerdBodyGameTests() {
         throw new AssertionError("no instances");
@@ -128,6 +133,130 @@ public final class HerdBodyGameTests {
         Trip straightTrip = new Trip(helper, straight, new BlockPos(74, FLOOR_Y, 56));
         Trip slantedTrip = new Trip(helper, slanted, new BlockPos(43, FLOOR_Y, 43));
         runTwo(helper, straightTrip, slantedTrip, new PairWatch(helper, straight, slanted));
+    }
+
+    /**
+     * Two Triceratops that want to go east and two of another herd that want to go west stand as
+     * four did at a gap in a fence: each holds another one, and no turn is free. There they stood
+     * for 1,700 ticks. One of them goes back, and then all four get away.
+     */
+    public static void aRingOfFourThatHoldEachOtherOpens(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        // Far apart at first, so that they become two herds.
+        List<Dinosaur> eastward =
+                List.of(hatch(helper, type, 6, 8, STRONGEST), hatch(helper, type, 6, 16, 0));
+        List<Dinosaur> westward =
+                List.of(hatch(helper, type, 58, 8, STRONGEST), hatch(helper, type, 58, 16, 0));
+        join(helper, eastward);
+        join(helper, westward);
+        List<Dinosaur> all = new ArrayList<>(eastward);
+        all.addAll(westward);
+        List<Vec3> places =
+                List.of(
+                        new Vec3(30.3, FLOOR_Y, 9),
+                        new Vec3(31.4, FLOOR_Y, 14.9),
+                        new Vec3(29.7, FLOOR_Y, 12.7),
+                        new Vec3(34.2, FLOOR_Y, 12));
+        float[] yaws = {-84, -150, -150, 120};
+        for (int i = 0; i < all.size(); i++) {
+            Dinosaur animal = all.get(i);
+            GroupManager.groupOf(animal).pinGraze(true);
+            // The steering below leads it, and nothing else.
+            animal.removeFreeWill();
+            place(helper, animal, places.get(i), yaws[i]);
+        }
+
+        PairWatch pairs = new PairWatch(helper, eastward, westward);
+        ChunkLoadWatch.guard(helper);
+        helper.onEachTick(() -> {
+            // They stand first: the snapshot of the herds takes the way to these places for speed.
+            boolean isSteered = helper.getTick() >= LandPathGameTests.STAND_TICKS;
+            for (int i = 0; isSteered && i < all.size(); i++) {
+                double goalX = i < eastward.size() ? 56 : 8;
+                Vec3 goal = helper.absoluteVec(new Vec3(goalX, FLOOR_Y, places.get(i).z));
+                ((HerdMoveControl) all.get(i).getMoveControl()).steerTo(goal.x, goal.z, 1);
+            }
+            pairs.check();
+        });
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS + TICKS_OF_THE_RING,
+                        () -> {
+                            List<Double> ways = waysFrom(helper, all, places);
+                            helper.assertTrue(
+                                    Collections.max(ways) < 0.5,
+                                    "the four are no ring, they are already so far away: " + ways);
+                        })
+                .thenWaitUntil(() -> {
+                    List<Double> ways = waysFrom(helper, all, places);
+                    helper.assertTrue(
+                            Collections.min(ways) > 6, "the four are only so far away: " + ways);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A Triceratops turns on the spot, and its turn leads into a Gallimimus of another herd that
+     * stands behind its shoulder. It waits with the turn until that one has made way, and then it
+     * turns and walks off. Before, its chest swung into the other animal and was held there.
+     */
+    public static void aTurnOnTheSpotStopsBeforeAnAnimalOfAnotherHerd(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        Dinosaur walker = hatch(helper, EntityInit.TRICERATOPS.get(), 58, 8, STRONGEST);
+        Dinosaur walkerMate = hatch(helper, EntityInit.TRICERATOPS.get(), 58, 16, 0);
+        Dinosaur other = hatch(helper, EntityInit.GALLIMIMUS.get(), 6, 8, STRONGEST);
+        Dinosaur otherMate = hatch(helper, EntityInit.GALLIMIMUS.get(), 6, 16, 0);
+        join(helper, List.of(walker, walkerMate));
+        join(helper, List.of(other, otherMate));
+        for (Dinosaur animal : List.of(walker, walkerMate, other, otherMate)) {
+            GroupManager.groupOf(animal).pinGraze(true);
+            animal.removeFreeWill();
+        }
+        // The places of a red run. The turn to the west ends 0.4 blocks too near.
+        place(helper, walker, new Vec3(35.5, FLOOR_Y, 14), -27);
+        place(helper, other, new Vec3(32.6, FLOOR_Y, 13.4), -147);
+
+        HerdMoveControl control = (HerdMoveControl) walker.getMoveControl();
+        Vec3 goal = helper.absoluteVec(new Vec3(8.5, FLOOR_Y, 14));
+        boolean[] hasTurnedOnTheSpot = new boolean[1];
+        ChunkLoadWatch.guard(helper);
+        helper.onEachTick(() -> {
+            if (helper.getTick() >= LandPathGameTests.STAND_TICKS) {
+                // With a danger ahead an animal turns where it stands.
+                control.walkOnPath(goal.x, goal.y, goal.z, 1, Double.POSITIVE_INFINITY, true);
+            }
+            hasTurnedOnTheSpot[0] |= control.turnsOnPurpose();
+            double spare = HerdSpacing.spareGapOf(walker, other);
+            helper.assertTrue(
+                    spare > -0.05,
+                    "at yaw " + walker.getYRot() + " the two are too near: " + spare);
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(hasTurnedOnTheSpot[0], "it never turned on the spot");
+                    double x = relative(helper, walker).x;
+                    helper.assertTrue(x < 26, "the walker is only at x " + x);
+                })
+                .thenSucceed();
+    }
+
+    /** Sets an animal down with its whole body in one direction. */
+    private static void place(GameTestHelper helper, Dinosaur animal, Vec3 at, float yaw) {
+        Vec3 place = helper.absoluteVec(at);
+        animal.snapTo(place.x, place.y, place.z, yaw, 0);
+        animal.setYBodyRot(yaw);
+        animal.setYHeadRot(yaw);
+    }
+
+    /** How far each animal is from its place, in blocks. */
+    private static List<Double> waysFrom(
+            GameTestHelper helper, List<Dinosaur> animals, List<Vec3> places) {
+        List<Double> ways = new ArrayList<>();
+        for (int i = 0; i < animals.size(); i++) {
+            ways.add(relative(helper, animals.get(i)).distanceTo(places.get(i)));
+        }
+        return ways;
     }
 
     /** Runs the two journeys, and watches the pairs until 200 ticks after both are over. */
@@ -394,6 +523,55 @@ public final class HerdBodyGameTests {
     }
 
     /**
+     * Two Gallimimus of one herd in a corridor 2 wide. The one in front stands, and the other one
+     * asks it to make way. There is no room beside it, so it steps forward. It lets nobody pass
+     * there, because nobody can, and walks on. Before, it stood up to 60 ticks for the other one,
+     * and a whole file behind the two with it.
+     */
+    public static void aMateAskedAsideWhereNobodyCanPassWalksOnAtOnce(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        new BlockPos(8, FLOOR_Y, 10), new BlockPos(56, FLOOR_Y + 2, 13))) {
+            if (pos.getZ() == 10 || pos.getZ() == 13) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        Dinosaur behind = hatch(helper, type, 20, 11, STRONGEST);
+        Dinosaur front = hatch(helper, type, 24, 11, 0);
+        join(helper, List.of(behind, front));
+        GroupManager.groupOf(front).pinGraze(true);
+        // The steering below leads them, and nothing else.
+        behind.removeFreeWill();
+        front.removeFreeWill();
+        place(helper, behind, new Vec3(20, FLOOR_Y, 12), EAST);
+        place(helper, front, new Vec3(24, FLOOR_Y, 12), EAST);
+
+        HerdMoveControl walker = (HerdMoveControl) behind.getMoveControl();
+        HerdMoveControl asked = (HerdMoveControl) front.getMoveControl();
+        Vec3 goal = helper.absoluteVec(new Vec3(52, FLOOR_Y, 12));
+        boolean[] hasStepped = new boolean[1];
+        ChunkLoadWatch.guard(helper);
+        helper.onEachTick(() -> {
+            if (helper.getTick() < LandPathGameTests.STAND_TICKS) {
+                return;
+            }
+            // It stands until the ask, so the first way that it makes is the step.
+            hasStepped[0] |= relative(helper, front).x > 24.3;
+            walker.steerTo(goal.x, goal.z, 1);
+            asked.steerTo(goal.x, goal.z, hasStepped[0] ? 1 : 0);
+            helper.assertFalse(asked.letsMatePass(), "it waits for a mate that cannot pass");
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    double x = relative(helper, front).x;
+                    helper.assertTrue(x > 34, "the one in front is only at x " + x);
+                })
+                .thenSucceed();
+    }
+
+    /**
      * The leader of a grazing herd steps aside, and that step leads it out of the herd area. It is
      * its own step and no drag, so the herd stays and grazes.
      */
@@ -468,6 +646,70 @@ public final class HerdBodyGameTests {
                 .thenWaitUntil(
                         () -> helper.assertTrue(pathTicks[0] > 5, "the ladder started no path"))
                 .thenSucceed();
+    }
+
+    /**
+     * A Triceratops follows its leader on an urgent trip, and glass closes round it. Its herd
+     * steers it to a point 3 blocks ahead, less than its width and 2 blocks. It counts as stuck all
+     * the same, and because no path leads out it looks for a free way, while its leader walks on.
+     * On a roaming journey a member in a closed place stays there and grazes, and is not stuck.
+     */
+    public static void aSteeredTriceratopsThatBlocksHoldGoesUpTheStuckLadder(
+            GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Dinosaur leader = hatch(helper, type, 18, 12, STRONGEST);
+        Dinosaur member = hatch(helper, type, 10, 12, 0);
+        join(helper, List.of(leader, member));
+        Vec3 goal = helper.absoluteVec(new Vec3(56.5, FLOOR_Y, 12.5));
+        WalkTarget need = new WalkTarget(goal, 0.8F, 1);
+        HerdMoveControl control = (HerdMoveControl) member.getMoveControl();
+        double[] leaderX = new double[1];
+        ChunkLoadWatch.guard(helper);
+        helper.onEachTick(() -> {
+            // A walk of the leader to a need out of its area is an urgent trip. The library ends
+            // each walk after some time.
+            if (helper.getTick() >= LandPathGameTests.STAND_TICKS
+                    && relative(helper, leader).x < 53
+                    && !BrainUtil.hasMemory(leader, MemoryModuleType.WALK_TARGET)) {
+                BrainUtil.setMemory(leader, MemoryModuleType.WALK_TARGET, need);
+            }
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    double x = relative(helper, member).x;
+                    helper.assertTrue(x > 21, "the member follows, it is at x " + x);
+                })
+                .thenExecute(() -> {
+                    shutIn(helper, member);
+                    leaderX[0] = relative(helper, leader).x;
+                })
+                .thenWaitUntil(() -> {
+                    StuckRung rung = control.stuckRung();
+                    helper.assertTrue(rung == StuckRung.FREE_WAY, "it is on the rung " + rung);
+                })
+                .thenExecute(() -> {
+                    double way = relative(helper, leader).x - leaderX[0];
+                    helper.assertTrue(way > 2, "the leader walked on for only " + way);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Puts glass round an animal, 3 blocks high. Inside are 2 by 2 blocks, with it in the middle. A
+     * Triceratops can go a quarter of a block there, so it does not count as getting on.
+     */
+    private static void shutIn(GameTestHelper helper, Dinosaur animal) {
+        BlockPos first = BlockPos.containing(relative(helper, animal));
+        place(helper, animal, Vec3.atLowerCornerOf(first).add(1, 0, 1), animal.getYRot());
+        for (BlockPos pos :
+                BlockPos.betweenClosed(first.offset(-1, 0, -1), first.offset(2, 2, 2))) {
+            int x = pos.getX() - first.getX();
+            int z = pos.getZ() - first.getZ();
+            if (x < 0 || x > 1 || z < 0 || z > 1) {
+                helper.setBlock(pos, Blocks.GLASS);
+            }
+        }
     }
 
     /**
@@ -549,6 +791,112 @@ public final class HerdBodyGameTests {
                                         PairWatch.isPassing(follower),
                                         "the follower does not know its path as the herd's"))
                 .thenSucceed();
+    }
+
+    /**
+     * A herd path is over 2 blocks before its goal. There a mate is 2 blocks behind the walker, too
+     * near by 0.6, so the walker goes on to the end of its path. That end lies up to 1.5 blocks
+     * before the middle of the goal block, and two Gallimimus in line keep 2.63 from middle to
+     * middle: so the mate stands 4.3 before the middle of the goal.
+     */
+    public static void aHerdPathDoesNotEndInsideAMate(GameTestHelper helper) {
+        List<Dinosaur> herd = standingHerd(helper, 17.2);
+        Dinosaur walker = herd.get(1);
+        Dinosaur mate = herd.get(2);
+        BlockPos goal = helper.absolutePos(new BlockPos(21, FLOOR_Y, 12));
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> walkHerdPath(walker, goal))
+                .thenWaitUntil(() -> assertWalks(helper, walker, true))
+                .thenWaitUntil(() -> assertWalks(helper, walker, false))
+                .thenExecute(() -> {
+                    double room = HerdSpacing.spareGapOf(walker, mate);
+                    helper.assertTrue(
+                            room >= 0, "it stopped " + room + " blocks from the least gap");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A mate stands on the goal of a herd path. The end of the path is no better place, so the
+     * walk is over 2 blocks before the goal, and the bodies do not touch.
+     */
+    public static void aHerdPathToAGoalOnWhichAMateStandsEndsBeforeIt(GameTestHelper helper) {
+        List<Dinosaur> herd = standingHerd(helper, 21.5);
+        Dinosaur walker = herd.get(1);
+        BlockPos goal = helper.absolutePos(new BlockPos(21, FLOOR_Y, 12));
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> walkHerdPath(walker, goal))
+                .thenWaitUntil(() -> assertWalks(helper, walker, true))
+                .thenWaitUntil(() -> assertWalks(helper, walker, false))
+                .thenExecute(() -> {
+                    double x = relative(helper, walker).x;
+                    helper.assertTrue(x > 18, "the walker came only to " + x);
+                    double gap = HerdSpacing.trunkGapOf(walker, herd.get(2));
+                    helper.assertTrue(gap > 0, "it stopped " + gap + " blocks from the mate");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A member walks on its herd path through two mates that stand one behind the other, 0.07
+     * blocks over their least gap. It pushes neither of them into the other one.
+     */
+    public static void aHerdPathPushesNoMateIntoAnotherOne(GameTestHelper helper) {
+        List<Dinosaur> herd = standingHerd(helper, 14.5, 17.2);
+        Dinosaur walker = herd.get(1);
+        BlockPos goal = helper.absolutePos(new BlockPos(30, FLOOR_Y, 12));
+        double[] least = {Double.POSITIVE_INFINITY};
+        helper.onEachTick(() ->
+                least[0] = Math.min(least[0], HerdSpacing.spareGapOf(herd.get(2), herd.get(3))));
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> walkHerdPath(walker, goal))
+                .thenWaitUntil(() -> assertWalks(helper, walker, true))
+                .thenWaitUntil(() -> assertWalks(helper, walker, false))
+                .thenExecute(() -> {
+                    double x = relative(helper, walker).x;
+                    helper.assertTrue(x > 26, "the walker came only to " + x);
+                    helper.assertTrue(
+                            least[0] >= 0, "the mates were " + least[0] + " blocks too near");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A herd on the track: its leader aside, a member at x 4 that walks later, and mates that only
+     * stand, in a line in front of it.
+     *
+     * @param mates the x of each mate
+     */
+    private static List<Dinosaur> standingHerd(GameTestHelper helper, double... mates) {
+        LandPathGameTests.setMorning(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        List<Dinosaur> herd = new ArrayList<>();
+        herd.add(hatch(helper, type, 8, 4, STRONGEST));
+        herd.add(hatch(helper, type, 4, 12, 0));
+        for (double x : mates) {
+            Vec3 place = new Vec3(x, FLOOR_Y, 12.5);
+            Dinosaur mate = HerdGameTests.hatch(helper, type, place, 0);
+            mate.removeFreeWill();
+            mate.setYRot(EAST);
+            mate.setYBodyRot(EAST);
+            herd.add(mate);
+        }
+        join(helper, herd);
+        GroupManager.groupOf(herd.getFirst()).pinGraze(true);
+        ChunkLoadWatch.guard(helper);
+        return herd;
+    }
+
+    /** Gives an animal a path as the herd layer does ({@code PathAsk}). */
+    private static void walkHerdPath(Dinosaur walker, BlockPos goal) {
+        ((HerdMoveControl) walker.getMoveControl()).fallbackRequested(goal);
+        BrainUtil.setMemory(walker, MemoryModuleType.WALK_TARGET, new WalkTarget(goal, 1.2F, 2));
+    }
+
+    private static void assertWalks(GameTestHelper helper, Dinosaur walker, boolean isWalking) {
+        helper.assertTrue(
+                walker.getNavigation().isInProgress() == isWalking,
+                isWalking ? "it has no path yet" : "it still walks");
     }
 
     /**

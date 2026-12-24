@@ -67,7 +67,13 @@ class PathAskTest {
         }
 
         @Override
-        public void setJourneyLimits(BlockPos goal, double jumpRiseBlocks, boolean swimAllowed) {
+        public void withdrawRequestTo(BlockPos goal) {
+            throw new AssertionError("not asked in this test");
+        }
+
+        @Override
+        public void setJourneyLimits(
+                BlockPos goal, double jumpRiseBlocks, double stepRiseBlocks, boolean swimAllowed) {
             throw new AssertionError("an ask sets no limits");
         }
 

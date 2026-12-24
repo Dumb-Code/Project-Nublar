@@ -131,6 +131,9 @@ final class HerdSteering {
 
     private double lastTargetZ;
 
+    /** Whether the follower's steering makes room for a mate ({@link #stepBackTo}). */
+    private boolean isSteppingBack;
+
     /** Whether water in which the animal swims is a way for it ({@link #setSwimAllowed}). */
     private boolean isSwimAllowed;
 
@@ -149,6 +152,15 @@ final class HerdSteering {
         this.targetX = x;
         this.targetZ = z;
         this.targetSpeed = speed;
+        this.isSteppingBack = false;
+    }
+
+    /**
+     * Steers as {@link #steerTo}, to make room for a mate that has no way because of this animal.
+     */
+    void stepBackTo(double x, double z, double speed) {
+        steerTo(x, z, speed);
+        this.isSteppingBack = true;
     }
 
     /**
@@ -210,6 +222,14 @@ final class HerdSteering {
     /** Whether the follower asks for steering ({@link #steerTo}). */
     boolean isRequested() {
         return this.steering;
+    }
+
+    /**
+     * Whether the animal moves out of the way of another one: with an unstack, a side step or a
+     * step back in single file.
+     */
+    private boolean makesRoom() {
+        return this.isSteppingBack || this.control.overriding();
     }
 
     /** Whether steering moves the animal: the follower's, an unstack or a side step. */
@@ -376,8 +396,13 @@ final class HerdSteering {
      * ({@link ContextSteering#matchedSpeed}, playtest 4 fix P12b) as the body will really walk it
      * (0 to stand, else at least the floor). So the heading behind a slower mate stays open while
      * the walker slows, instead of being masked by a prediction at full speed (motion cause 2).
+     *
+     * <p>A mate into which the turn to the heading swings the trunk counts too ({@link
+     * LevelBodies#mateInTurn}). It does not for an animal that makes room: that one has to get away
+     * and may swing past a mate.
      */
-    static @Nullable Body crowderOn(
+    @Nullable
+    Body crowderOn(
             LevelBodies bodies, Body self, int heading, double fullPerTick, double attribute) {
         double hx = ContextSteering.dirX(heading);
         double hz = ContextSteering.dirZ(heading);
@@ -399,7 +424,8 @@ final class HerdSteering {
                                     GroundSpeed.modifierFor(matched, attribute), attribute),
                             attribute);
         }
-        return bodies.crowder(self, hx, hz, perTick);
+        Body crowder = bodies.crowder(self, hx, hz, perTick);
+        return crowder == null && !makesRoom() ? bodies.mateInTurn(self, hx, hz) : crowder;
     }
 
     /** One tick of the follower's steering toward the target of {@link #steerTo}. */

@@ -437,7 +437,7 @@ final class CrowdRelief {
         if (requested) {
             this.leavesPath = isOnPath;
         }
-        if (requested && !ask.byOtherHerd()) {
+        if (requested && !ask.byOtherHerd() && hasRoomToPass(ask.dirX(), ask.dirZ())) {
             this.passer = ask.walker();
             this.passDirX = ask.dirX();
             this.passDirZ = ask.dirZ();
@@ -450,6 +450,42 @@ final class CrowdRelief {
             BrainUtil.clearMemory(this.dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
         }
         return requested;
+    }
+
+    /**
+     * Whether a mate can pass this animal here once it has stepped aside ({@link
+     * HerdSpacing#roomToPass}): the room on both sides of the way of the mate together, because the
+     * step leaves all of it on one side. In a passage with less room the step leads along it, and
+     * the animal walks on after it. Before, it stood there for the mate that could not pass, and
+     * held the whole file behind it, again with each ask.
+     *
+     * @param dirX the unit direction of the way of the mate
+     * @param dirZ the unit direction of the way of the mate
+     */
+    private boolean hasRoomToPass(double dirX, double dirZ) {
+        DinoGroup group = GroupManager.groupOf(this.dinosaur);
+        if (group == null || !(this.dinosaur.level() instanceof ServerLevel level)) {
+            return true;
+        }
+        double width = this.dinosaur.spacingWidth();
+        double minimum = HerdSpacing.hardMinimum(width, width, false, true);
+        float oneSide = sideRoom(level, group, -dirZ, dirX, minimum);
+        float otherSide = oneSide >= minimum ? 0F : sideRoom(level, group, dirZ, -dirX, minimum);
+        return HerdSpacing.roomToPass(oneSide + otherSide, 0F, minimum);
+    }
+
+    private float sideRoom(
+            ServerLevel level, DinoGroup group, double sideX, double sideZ, double enough) {
+        return group.fit()
+                .sideRoom(
+                        level,
+                        this.dinosaur,
+                        this.dinosaur.getX(),
+                        this.dinosaur.getY(),
+                        this.dinosaur.getZ(),
+                        sideX,
+                        sideZ,
+                        enough);
     }
 
     /**
@@ -595,11 +631,19 @@ final class CrowdRelief {
     }
 
     /**
+     * Whether the animal stepped aside for a mate and lets it pass, or will do so after the step.
+     */
+    boolean letsMatePass() {
+        return this.passer != null;
+    }
+
+    /**
      * Stands after a side step until the mate that asked for it has passed ({@link
      * HerdSpacing#hasPassed}), for at most {@link #LET_PASS_MAX_TICKS}. Before, the animal went
      * back to its place at once, into the way of that mate. An urgent journey ends the wait, and so
      * does each path of its own, to water or in a fight ({@link #cancelOverrides}). Between two
      * herds nobody waits: in a simulation of two herds that cross, that held more leaders for good.
+     * Nobody waits either where the mate cannot pass ({@link #hasRoomToPass}).
      *
      * @return {@code false} if it waits for nobody
      */

@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterProbe;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -45,7 +46,9 @@ public final class ReverseMove implements BodyMove {
         /** It has no room for a tight turn. */
         TIGHT_TURN,
         /** It flees into a dead end. */
-        BLOCKED_FLIGHT
+        BLOCKED_FLIGHT,
+        /** It and other animals hold each other ({@link HoldRing}). */
+        RING
     }
 
     /** The speed of a reverse as a share of the animal's own walk. */
@@ -79,6 +82,10 @@ public final class ReverseMove implements BodyMove {
     private final @Nullable AABB faced;
 
     private final ReverseLimits limits;
+
+    /** Whether the animal keeps the least gap to the trunks behind it, as on its way ahead. */
+    private final boolean keepsGap;
+
     private final double topSpeed;
     private final int accelerationTicks;
 
@@ -93,7 +100,11 @@ public final class ReverseMove implements BodyMove {
     private boolean isBraking;
 
     private ReverseMove(
-            Dinosaur animal, Vec3 facing, @Nullable BlockPos faced, ReverseLimits limits) {
+            Dinosaur animal,
+            Vec3 facing,
+            @Nullable BlockPos faced,
+            ReverseLimits limits,
+            boolean keepsGap) {
         this.facing = facing;
         this.start = animal.position();
         this.faced =
@@ -103,6 +114,7 @@ public final class ReverseMove implements BodyMove {
                                 .setMinY(Double.NEGATIVE_INFINITY)
                                 .setMaxY(Double.POSITIVE_INFINITY);
         this.limits = limits;
+        this.keepsGap = keepsGap;
         double attribute = animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
         this.topSpeed = topSpeed(GroundSpeed.groundSpeed(1, attribute));
         this.accelerationTicks = BodyMass.accelerationTicks(animal);
@@ -134,10 +146,12 @@ public final class ReverseMove implements BodyMove {
             return false;
         }
 
-        ReverseMove move = new ReverseMove(animal, facing, faced, limits);
+        boolean keepsGap = trigger == Trigger.RING;
+        ReverseMove move = new ReverseMove(animal, facing, faced, limits, keepsGap);
         double firstSpeed = move.isClear(animal) ? 0 : move.nextSpeed(animal);
         if (firstSpeed <= STILL
                 || !mayStep(animal, facing, facing.scale(-firstSpeed))
+                || !move.hasGapBehind(animal)
                 || !control.request(MoveOperation.REVERSE, move)) {
             return false;
         }
@@ -168,7 +182,9 @@ public final class ReverseMove implements BodyMove {
         this.isBraking |= this.isClear(animal);
         this.speed = this.nextSpeed(animal);
         Vec3 step = this.facing.scale(-this.speed);
-        if (this.speed <= STILL || !mayStep(animal, this.facing, step)) {
+        if (this.speed <= STILL
+                || !mayStep(animal, this.facing, step)
+                || !this.hasGapBehind(animal)) {
             stop(animal);
             return null;
         }
@@ -268,6 +284,26 @@ public final class ReverseMove implements BodyMove {
                 && BlockReads.fullSupport(level, box, filter)
                 && !meetsDanger(animal, box)
                 && !entersAnimal(animal, step);
+    }
+
+    /**
+     * Whether the way straight back keeps the least gap to all herd animals. Only a reverse out of
+     * a ring has to: in a lane, where the others are used, mates stand nearer than that.
+     */
+    private boolean hasGapBehind(Dinosaur animal) {
+        if (!this.keepsGap || !(animal.level() instanceof ServerLevel level)) {
+            return true;
+        }
+        LevelBodies bodies = LevelBodies.of(level);
+        LevelBodies.Body self = bodies.bodyOf(animal.getUUID());
+        return self == null || mayGoBack(bodies, self);
+    }
+
+    /** Whether nobody is so near behind a body that it may not go straight back. */
+    static boolean mayGoBack(LevelBodies bodies, LevelBodies.Body self) {
+        Vec3 facing = Vec3.directionFromRotation(0, self.yaw());
+        return bodies.blockerAt(self, -facing.x, -facing.z, HerdMoveControl.GUARD_AHEAD, false)
+                == null;
     }
 
     /** Whether the attack target of the animal or the mob that hurt it is near and behind it. */

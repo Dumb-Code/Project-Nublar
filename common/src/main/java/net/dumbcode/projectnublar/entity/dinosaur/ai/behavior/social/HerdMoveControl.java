@@ -59,7 +59,9 @@ import org.jetbrains.annotations.Nullable;
  *       ({@link CrowdRelief#stepsOffPath}).</li>
  *   <li><b>Ghosting</b> (lead decision, playtest 2 fix P8b): while the member walks a herd fallback path
  *       ({@link #ghosting}), the mates of its own herd do not stop it: the guard tests blocks and the
- *       animals of other herds only, and vanilla pushing sorts the bodies out. An unstack is not armed meanwhile, nor for {@link BodyGuard#GHOST_GRACE_TICKS} after.</li>
+ *       animals of other herds only, and on land it and its mates do not push each other
+ *       ({@link PassingMates}). An unstack is not armed meanwhile, nor for
+ *       {@link BodyGuard#GHOST_GRACE_TICKS} after.</li>
  *   <li><b>Move operation</b> (F2.1, row B20b, {@link #request}): while a {@link MoveOperation}
  *       runs, this control only asks it for the motion of the tick, and {@code Dinosaur.travel}
  *       moves the body by it. Everything above waits.</li>
@@ -146,6 +148,8 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     private double wantedModifier = 1D;
     /** What the animal does when blocks hold it. */
     private final StuckLadder stuckLadder;
+    /** What the animal does when it and others hold each other. */
+    private final HoldRing holdRing;
 
     /** How far a stuck animal has come in its tries to get free ({@link StuckLadder}). */
     public enum StuckRung {
@@ -185,6 +189,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
                 dinosaur, this, this.herdSteering, this.bodyGuard, this.tightGround);
         this.turnGate = new TurnGate(dinosaur, this);
         this.stuckLadder = new StuckLadder(dinosaur, this, this.herdSteering, this.bodyGuard);
+        this.holdRing = new HoldRing(dinosaur, this);
     }
 
     /**
@@ -289,6 +294,16 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.herdSteering.steerTo(x, z, speed);
     }
 
+    /** Whether the animal lets a mate pass that asked it aside ({@link CrowdRelief#letsMatePass}). Public for GameTests. */
+    public boolean letsMatePass() {
+        return this.crowdRelief.letsMatePass();
+    }
+
+    /** Steers back to make room for a mate ({@link HerdSteering#stepBackTo}). */
+    void stepBackTo(double x, double z, double speed) {
+        this.herdSteering.stepBackTo(x, z, speed);
+    }
+
     /**
      * The follower no longer wants to steer; an unstack or side step that runs goes on
      * ({@link HerdSteering#stopSteering}).
@@ -369,9 +384,27 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         return this.herdSteering.yieldBlocker();
     }
 
-    /** Whether another herd animal stops this one on its way in this tick ({@link BodyGuard#blocker}). */
+    /**
+     * Whether another herd animal stops this one on its way in this tick ({@link BodyGuard#blocker}). Not while a
+     * move operation has the body: the guard does not run then, and its last answer is old. An animal that waits
+     * with its reverse for a mate behind it is still held.
+     */
     boolean isHeldByAnimal() {
-        return this.bodyGuard.blocker() != null;
+        return this.bodyGuard.blocker() != null && moveOperation() == MoveOperation.NONE;
+    }
+
+    /** Returns the animal that stops this one on its way in this tick, or that closes every way; or null. */
+    private @Nullable UUID holder() {
+        Body ahead = this.bodyGuard.blocker();
+        if (ahead != null) {
+            return ahead.id();
+        }
+        boolean isStopped = this.herdSteering.isActive() && heading() == ContextSteering.STOP;
+        return isStopped ? yieldBlocker() : null;
+    }
+
+    HoldRing holdRing() {
+        return this.holdRing;
     }
 
     /**
@@ -692,6 +725,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
                     this.mob.getYRot(), moveX, moveZ, BodyGuard.GUARD_PATH_TRUST_DEGREES);
             this.bodyGuard.guard(level, group, bodies, self, onPath, facesNextNode);
             this.crowdRelief.makeWay(level, group, bodies, self);
+            this.holdRing.tick(level, holder());
             if (!isLedOut) {
                 this.bodyGuard.holdPath(level, group);
             }
@@ -814,13 +848,5 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.setWait();
         this.mob.setZza(0.0F);
         this.speedStep.followBody(this.dinosaur);
-    }
-
-    /**
-     * Ticks between two evaluations of one member of a band this size
-     * ({@link HerdSteering#cadence}).
-     */
-    static int cadence(int bandSize) {
-        return HerdSteering.cadence(bandSize);
     }
 }

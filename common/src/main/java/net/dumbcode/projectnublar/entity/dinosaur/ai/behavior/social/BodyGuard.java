@@ -401,6 +401,9 @@ final class BodyGuard {
      * on its path went on turning toward its next place, into the mate beside it. The body stands
      * then, and the blocker counts as on its way, so it is asked to make way as in front of it.
      *
+     * <p>For a body that turns on the spot only an animal of another herd counts. Without this look
+     * it swung its chest into one, and was held there, too near, at the end of the turn.
+     *
      * @return the animal in the way, or null when the turn stands
      */
     private @Nullable Body holdTurn(LevelBodies bodies, Body self) {
@@ -408,6 +411,7 @@ final class BodyGuard {
         if (!hasWay || this.dinosaur.getYRot() == this.yawBefore) {
             return null;
         }
+        boolean isOnTheSpot = this.dinosaur.zza <= 0F;
         Body blocker =
                 bodies.turnBlocker(
                         self,
@@ -415,7 +419,7 @@ final class BodyGuard {
                         this.wantedDirX,
                         this.wantedDirZ,
                         HerdMoveControl.GUARD_AHEAD,
-                        this.ghosting);
+                        this.ghosting || isOnTheSpot);
         if (blocker != null) {
             this.dinosaur.setYRot(this.yawBefore);
             this.guardDirX = this.wantedDirX;
@@ -440,7 +444,7 @@ final class BodyGuard {
      * block in the place to which it goes, not by a corner beside its way ({@link #isWayFree}). A
      * swimmer on a path has no guard: at a bank its box touches the ground on which it climbs out,
      * and a mate that stands on the ledge would keep it in the water. Bodies in water push each
-     * other apart, as on the fallback path. The horizontal velocity is cut too: with friction alone
+     * other apart, also on a fallback path ({@link PassingMates}). The horizontal velocity is cut too: with friction alone
      * a body coasts on 1.2 times its last move (0.24 blocks at the catch-up speed), a good part of
      * the 0.6 the probe looked ahead.
      *
@@ -459,8 +463,14 @@ final class BodyGuard {
         this.turnHeld = null;
         this.guardWall = false;
         this.wallOnHeading = false;
-        if (this.dinosaur.zza <= 0F || onPath && this.control.swims()) {
+        if (onPath && this.control.swims()) {
             this.wallBlockedTicks = 0;
+            return;
+        }
+        if (this.dinosaur.zza <= 0F) {
+            this.wallBlockedTicks = 0;
+            this.turnHeld = holdTurn(bodies, self);
+            this.guardBlocker = this.turnHeld;
             return;
         }
         this.turnHeld = holdTurn(bodies, self);
@@ -469,9 +479,9 @@ final class BodyGuard {
         double aheadX = this.dinosaur.getX() - Math.sin(yaw) * lookAhead;
         double aheadZ = this.dinosaur.getZ() + Math.cos(yaw) * lookAhead;
         boolean clearAhead = isWayFree(level, group.fit(), aheadX, aheadZ, onPath, facesNextNode);
-        // Ghosting: on its herd fallback path the body passes the mates of its own herd (vanilla
-        // pushing keeps them apart). Bodies along the move direction (P12b), so a turn's yaw does
-        // not brake the body for a mate it turns away from.
+        // Ghosting: on its herd fallback path the body passes the mates of its own herd, and none
+        // pushes the other (PassingMates). Bodies along the move direction (P12b), so a turn's yaw
+        // does not brake the body for a mate it turns away from.
         Body blocker =
                 this.turnHeld != null
                         ? this.turnHeld
@@ -481,7 +491,10 @@ final class BodyGuard {
                                 this.guardDirZ,
                                 HerdMoveControl.GUARD_AHEAD,
                                 this.ghosting);
-        if (blocker != null && blocker.herd() != self.herd() && goesStraightOn(bodies, self)) {
+        if (blocker != null
+                && this.dinosaur.getYRot() == this.yawBefore
+                && goesStraightOn(
+                        bodies, self, blocker, this.wantedDirX, this.wantedDirZ, this.ghosting)) {
             this.turnHeld = null;
             blocker = null;
         }
@@ -506,20 +519,27 @@ final class BodyGuard {
     }
 
     /**
-     * Whether the body walks on straight ahead past an animal of another herd ({@link
+     * Whether a body walks on straight ahead past an animal of another herd that holds it ({@link
      * LevelBodies#mayGoStraightOn}). It turned nowhere in this tick: a turn toward its way was
      * taken back ({@link #holdTurn}) or there was none. It turns when it is past. Before, it stood
      * in the lane, and the animals beside it had no room to step aside.
+     *
+     * @param blocker the animal that holds it
+     * @param wayX the direction of the way that it wants to go; both are 0 for none
+     * @param wayZ the direction of the way that it wants to go
+     * @param passesOwnHerd as for {@link LevelBodies#blockerAt}
      */
-    private boolean goesStraightOn(LevelBodies bodies, Body self) {
-        return this.dinosaur.getYRot() == this.yawBefore
-                && (this.wantedDirX != 0 || this.wantedDirZ != 0)
+    static boolean goesStraightOn(
+            LevelBodies bodies,
+            Body self,
+            Body blocker,
+            double wayX,
+            double wayZ,
+            boolean passesOwnHerd) {
+        return blocker.herd() != self.herd()
+                && (wayX != 0 || wayZ != 0)
                 && bodies.mayGoStraightOn(
-                        self,
-                        this.wantedDirX,
-                        this.wantedDirZ,
-                        HerdMoveControl.GUARD_AHEAD,
-                        this.ghosting);
+                        self, wayX, wayZ, HerdMoveControl.GUARD_AHEAD, passesOwnHerd);
     }
 
     /**

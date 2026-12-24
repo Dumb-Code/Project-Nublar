@@ -30,6 +30,12 @@ public interface SearchControl {
     void withdrawRequest();
 
     /**
+     * Gives up the open request as {@link #withdrawRequest}, but only when it goes to this goal. An
+     * asker that is not alone uses it, so that it leaves the request of another one in its line.
+     */
+    void withdrawRequestTo(BlockPos goal);
+
+    /**
      * Sets the limits of each search to one goal: the first one, a second try, a new path to the
      * same goal. A search to another goal has none, and it leaves these in place. They replace the
      * ones before and end with {@link #clearJourneyLimits}.
@@ -39,10 +45,18 @@ public interface SearchControl {
      *
      * @param goal the goal
      * @param jumpRiseBlocks the highest rise that the way may jump, in blocks; 0 for no jump
+     * @param stepRiseBlocks the highest rise that the way may step up, in blocks; the step height
+     *     of the animal still counts. A step down has no limit
      * @param swimAllowed whether the way may lead through water in which the animal swims. One that
      *     swims already still finds its way out
      */
-    void setJourneyLimits(BlockPos goal, double jumpRiseBlocks, boolean swimAllowed);
+    void setJourneyLimits(
+            BlockPos goal, double jumpRiseBlocks, double stepRiseBlocks, boolean swimAllowed);
+
+    /** Sets the limits of each search to one goal, with each step that the animal can take. */
+    default void setJourneyLimits(BlockPos goal, double jumpRiseBlocks, boolean swimAllowed) {
+        this.setJourneyLimits(goal, jumpRiseBlocks, Double.POSITIVE_INFINITY, swimAllowed);
+    }
 
     /** Ends the limits of {@link #setJourneyLimits}. */
     void clearJourneyLimits();

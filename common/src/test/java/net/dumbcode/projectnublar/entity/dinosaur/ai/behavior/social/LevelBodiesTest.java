@@ -209,6 +209,34 @@ class LevelBodiesTest {
     }
 
     @Test
+    void theTurnToAWayAsksForTheMateIntoWhichTheTrunkSwings() {
+        // Along z the trunks lie 1.4 apart. Turned to x, the chest would come within 0.6 of it.
+        Body self = animal(1, 0, 0);
+        Body mate = animal(2, 2.2, 0);
+        LevelBodies level = snapshot(self, mate);
+        assertEquals(2, idOf(level.mateInTurn(self, 1, 0)));
+        assertNull(level.mateInTurn(self, 0, 1), "the way that it faces");
+        assertNull(snapshot(self, animal(2, 3.5, 0)).mateInTurn(self, 1, 0), "farther away");
+    }
+
+    @Test
+    void aHalfTurnPastAMateAsksForItAlsoWhenItsEndIsClear() {
+        Body self = animal(1, 0, 0);
+        LevelBodies level = snapshot(self, animal(2, 2.2, 0), animal(3, -2.2, 0));
+        assertNull(level.crowder(self, 0, -1, 0.05), "its end is as clear as its start");
+        assertNotNull(level.mateInTurn(self, 0, -1));
+    }
+
+    @Test
+    void aMateThatIsTooNearDoesNotCloseTheTurnAwayFromIt() {
+        Body self = TrunkGapTest.gallimimus(1, 0, 0, -90);
+        Body mate = TrunkGapTest.gallimimus(2, 2.4, 0, 0);
+        LevelBodies level = snapshot(self, mate);
+        assertTrue(HerdSpacing.trunkGap(self, mate) < HerdSpacing.GAP);
+        assertNull(level.mateInTurn(self, -0.5, Math.sqrt(0.75)));
+    }
+
+    @Test
     void aTurnThatSweepsTheTrunkPastAnotherHerdIsMaskedAlsoWhenItsEndIsClear() {
         // Body 2 stands 2.2 beside body 1, on the side of yaw -90. The half turn is clear at both
         // ends. From yaw -10 it goes past body 2 (0.57 at the nearest), from yaw 10 it goes round

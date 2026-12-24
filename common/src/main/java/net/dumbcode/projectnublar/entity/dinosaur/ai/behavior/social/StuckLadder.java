@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.level.BlockGetter;
@@ -26,8 +27,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What an animal that blocks hold does to get free, in a herd or alone. The {@link StuckDetector}
  * tells that it is stuck. Then it goes up one rung after the other. Each rung has the {@value
- * StuckDetector#WINDOW_TICKS} counted ticks of a window to bring it on; when it gets on, the ladder
- * ends.
+ * StuckDetector#WINDOW_TICKS} counted ticks of a window to bring it on, a slow animal some more;
+ * when it gets on, the ladder ends.
  *
  * <ol>
  *   <li><b>A new path</b> to the same goal, round the place that it did not get to ({@link
@@ -41,10 +42,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>After the second and the third rung the animal stands in another place, and its path began in
  * the old one. So it asks a new path to the same goal there too.
  *
- * <p>An animal that stands on purpose, takes a turn on the spot, waits behind a mate, swims, rides
- * or is on a lead is not stuck ({@link #doing}), and neither is one that has arrived or rests
- * ({@link #isAtRest}). The ladder has no goal of its own: each rung begins only while the animal
- * wants to get somewhere, and the new path goes to where it wants to go in that tick.
+ * <p>An animal that stands on purpose, takes a turn, waits behind a mate, swims, rides or is on a
+ * lead is not stuck ({@link #doing}), and neither is one that has arrived or rests ({@link
+ * #isAtRest}). The ladder has no goal of its own: each rung begins only while the animal wants to
+ * get somewhere, and the new path goes to where it wants to go in that tick.
  *
  * <p>A part of {@link HerdMoveControl}, which keeps the order of the tick. The server thread only.
  *
@@ -56,7 +57,10 @@ final class StuckLadder {
     /** The ticks after the last rung until the ladder starts again. */
     private static final int WAIT_TICKS = 200;
 
-    /** A target this much farther away than the width of the body is still to be reached. */
+    /**
+     * A target this much farther away than the width of the body is still to be reached, and a
+     * steering point that is so far away ({@link #isSteeringOn}).
+     */
     private static final double TARGET_BLOCKS = 2;
 
     /**
@@ -130,6 +134,9 @@ final class StuckLadder {
     /** A new path is asked for, and no search has run for it yet. */
     private boolean asksPath;
 
+    /** The goal of the last search that was refused, or null when none waits. */
+    private @Nullable BlockPos askedGoal;
+
     /** The end of the run to which the animal walks, or null while it walks none. */
     private @Nullable Vec3 runEnd;
 
@@ -162,6 +169,9 @@ final class StuckLadder {
      * counts stand still: the search is no failed rung.
      */
     void tick(ServerLevel level) {
+        if (this.asksPath && this.gotOnBeforeItsPath()) {
+            this.dropAsk();
+        }
         if (this.asksPath) {
             this.askPath(level);
             if (this.asksPath) {
@@ -174,6 +184,16 @@ final class StuckLadder {
         if (this.detector.isDue()) {
             this.look(level);
         }
+    }
+
+    /**
+     * Whether the animal got on while the new path of the first rung waits for its search. That
+     * path would lead it round a place that does not hold it any more. After the other rungs the
+     * animal stands in another place on purpose, and needs its new path.
+     */
+    private boolean gotOnBeforeItsPath() {
+        return this.rung == StuckRung.NEW_PATH
+                && this.detector.hasGotOn(this.dinosaur.position(), this.control.wantedPace());
     }
 
     private void look(ServerLevel level) {
@@ -189,7 +209,11 @@ final class StuckLadder {
         if (doing == Doing.TRIES && this.runEnd != null) {
             this.runTicks += StuckDetector.LOOK_TICKS;
         }
-        switch (this.detector.look(this.dinosaur.position(), this.control.wantedPace(), doing)) {
+        int windowTicks =
+                StuckDetector.windowTicks(
+                        this.dinosaur.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        switch (this.detector.look(
+                this.dinosaur.position(), this.control.wantedPace(), windowTicks, doing)) {
             case NOTHING -> {}
             // A run goes on to its end, so that the animal is clear of the place that held it.
             case PROGRESS -> {
@@ -241,10 +265,20 @@ final class StuckLadder {
         if (this.control.swims()) {
             return Doing.SWIMS;
         }
-        if (this.isBusy() || this.control.turnsOnPurpose() || this.waitsBehindMate()) {
+        if (this.isBusy()
+                || waitsForItsTurn(this.control.turnVerdict())
+                || this.waitsBehindMate()) {
             return Doing.WAITS;
         }
         return this.isTrying() ? Doing.TRIES : Doing.RESTS;
+    }
+
+    /**
+     * Whether the animal has a part of its turn left. It hardly gets on then, and no block holds
+     * it. A Brachiosaurus that turned and set off in the open used up its window with that.
+     */
+    static boolean waitsForItsTurn(TurnGate.Verdict verdict) {
+        return verdict != TurnGate.Verdict.WALK;
     }
 
     /** Whether something else has the animal: what it does on purpose, its seat or its lead. */
@@ -343,7 +377,22 @@ final class StuckLadder {
             return true;
         }
         return this.steering.isRequested()
-                && this.isBeyond(this.steering.lastTargetX(), this.steering.lastTargetZ(), near);
+                && isSteeringOn(
+                        this.steering.lastTargetX() - this.dinosaur.getX(),
+                        this.steering.lastTargetZ() - this.dinosaur.getZ());
+    }
+
+    /**
+     * Whether a follower still has to get to the point to which its herd steers it. That point is
+     * no goal: it lies at most {@link TravelOrder#LOOK_AHEAD} blocks ahead on the trail, however
+     * wide the body is. With the width in the measure, as for a walk target, a Triceratops in its
+     * lane never tried to get on.
+     *
+     * @param dx the way to the point along x, in blocks
+     * @param dz the way to the point along z, in blocks
+     */
+    static boolean isSteeringOn(double dx, double dz) {
+        return dx * dx + dz * dz > TARGET_BLOCKS * TARGET_BLOCKS;
     }
 
     private @Nullable WalkTarget walkTarget() {
@@ -421,8 +470,7 @@ final class StuckLadder {
         }
         BlockPos goal = this.goal();
         if (goal == null || this.isBusy() || this.control.swims()) {
-            this.asksPath = false;
-            search.withdrawRequest();
+            this.dropAsk();
             return;
         }
         if (this.walkTarget() == null && this.steering.isRequested()) {
@@ -434,9 +482,11 @@ final class StuckLadder {
         }
         Path path = search.searchAvoiding(goal, this.heldAt);
         if (search.lastResult() == SearchResult.REFUSED) {
+            this.askedGoal = goal;
             return;
         }
         this.asksPath = false;
+        this.askedGoal = null;
         if (path != null && !this.leadsThroughFence(level, path)) {
             WalkTarget walk = this.walkTarget();
             double speed = walk == null ? this.control.wantedModifier() : walk.getSpeedModifier();
@@ -444,6 +494,19 @@ final class StuckLadder {
                 this.guard.fallbackRequested(path.getTarget());
             }
         }
+    }
+
+    /**
+     * The animal wants its new path no more. Only the request of the ladder leaves the line: the
+     * open one can be that of another asker, such as the next leg of a leader.
+     */
+    private void dropAsk() {
+        this.asksPath = false;
+        SearchControl search = SearchControl.of(this.dinosaur);
+        if (search != null && this.askedGoal != null) {
+            search.withdrawRequestTo(this.askedGoal);
+        }
+        this.askedGoal = null;
     }
 
     /**

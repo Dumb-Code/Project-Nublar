@@ -24,6 +24,7 @@ class StuckDetectorTest {
     private static final double BRACHIOSAURUS_GRAZE = 1.3 / 20 * 0.6 * 0.6;
     private static final double LEAST_WALK = 0.0279;
 
+    private static final int WINDOW = StuckDetector.WINDOW_TICKS;
     private static final Vec3 HERE = new Vec3(100, 64, -30);
 
     private StuckDetector detector;
@@ -53,12 +54,44 @@ class StuckDetectorTest {
         assertEquals(Report.STUCK, this.look(there, Doing.TRIES));
     }
 
+    /** So the ladder can drop its ask for a path between two looks. */
+    @Test
+    void anAnimalHasGotOnAsSoonAsItIsTwoBlocksFromTheStartOfItsWindow() {
+        assertFalse(this.detector.hasGotOn(HERE, WALK), "no window has begun");
+        this.look(HERE, Doing.TRIES);
+        assertFalse(this.detector.hasGotOn(HERE.add(1.99, 0, 0), WALK));
+        assertTrue(this.detector.hasGotOn(HERE.add(2, 0, 0), WALK));
+        assertEquals(Report.PROGRESS, this.look(HERE.add(2, 0, 0), Doing.TRIES), "it asks only");
+    }
+
     @Test
     void atSixtyCountedTicksATryingAnimalIsStuck() {
         this.lookQuietly(29, HERE, Doing.TRIES);
         assertEquals(Report.STUCK, this.look(HERE, Doing.TRIES));
         this.lookQuietly(29, HERE, Doing.TRIES);
         assertEquals(Report.STUCK, this.look(HERE, Doing.TRIES), "the next window");
+    }
+
+    /** By the {@code MOVEMENT_SPEED} of the adults. */
+    @Test
+    void aSlowAnimalHasALongerWindow() {
+        assertEquals(60, StuckDetector.windowTicks(0.252111), "Gallimimus");
+        assertEquals(60, StuckDetector.windowTicks(0.223473), "Tyrannosaurus");
+        assertEquals(79, StuckDetector.windowTicks(0.178269), "Triceratops");
+        assertEquals(85, StuckDetector.windowTicks(0.171783), "Brachiosaurus");
+    }
+
+    /** It sets off from a stand, and has come 1.9 blocks far after 60 ticks. */
+    @Test
+    void aBrachiosaurusThatSetsOffIsNotStuck() {
+        int window = StuckDetector.windowTicks(0.171783);
+        for (int look = 0; look < 30; look++) {
+            Vec3 place = HERE.add(1.9 * look / 30, 0, 0);
+            Report report = this.detector.look(place, 0.09, window, Doing.TRIES);
+            assertEquals(Report.NOTHING, report, "look " + look);
+        }
+        Vec3 there = HERE.add(2, 0, 0);
+        assertEquals(Report.PROGRESS, this.detector.look(there, 0.09, window, Doing.TRIES));
     }
 
     /** 9 of 30 looks are less than a third, and 10 are a third. */
@@ -94,7 +127,7 @@ class StuckDetectorTest {
             assertTrue(pace < LEAST_WALK, "the walk of this test is not the slowest one");
             for (int look = 1; look <= 300; look++) {
                 Vec3 place = HERE.add(0, 0, look * 2 * LEAST_WALK);
-                Report report = this.detector.look(place, pace, Doing.TRIES);
+                Report report = this.detector.look(place, pace, WINDOW, Doing.TRIES);
                 assertFalse(report == Report.STUCK, "stuck at look " + look);
             }
         }
@@ -107,9 +140,11 @@ class StuckDetectorTest {
             this.makeDetector();
             for (int look = 1; look < 30; look++) {
                 Vec3 place = HERE.add(0, 0, look * 0.5 / 30);
-                assertEquals(Report.NOTHING, this.detector.look(place, pace, Doing.TRIES));
+                assertEquals(Report.NOTHING, this.detector.look(place, pace, WINDOW, Doing.TRIES));
             }
-            assertEquals(Report.STUCK, this.detector.look(HERE.add(0, 0, 0.5), pace, Doing.TRIES));
+            assertEquals(
+                    Report.STUCK,
+                    this.detector.look(HERE.add(0, 0, 0.5), pace, WINDOW, Doing.TRIES));
         }
     }
 
@@ -129,6 +164,6 @@ class StuckDetectorTest {
     }
 
     private Report look(Vec3 place, Doing doing) {
-        return this.detector.look(place, WALK, doing);
+        return this.detector.look(place, WALK, WINDOW, doing);
     }
 }
