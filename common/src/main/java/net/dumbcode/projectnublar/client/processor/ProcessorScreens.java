@@ -27,7 +27,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4f;
 
 /** Four meters and three screen pictures of one Processor in view. Render thread only. */
-public final class ProcessorScreens extends ScreenState {
+final class ProcessorScreens extends ScreenState {
     static final int PROGRESS = 0;
     static final int WATER = 1;
     private static final int COLUMN_A = 2;
@@ -118,6 +118,7 @@ public final class ProcessorScreens extends ScreenState {
             BlockPos position,
             long gameTime,
             float light) {
+        this.picture = leftPicture(powered(), pictureLight(), this.hasInput);
         completed(PROGRESS, this.previous, clock);
         this.previous = clock;
         progress(PROGRESS, PROGRESS, fraction, clock.running());
@@ -196,7 +197,6 @@ public final class ProcessorScreens extends ScreenState {
             this.hasInput = !stack.isEmpty();
             this.inputVersion = version;
         }
-        this.picture = leftPicture(powered(), pictureLight(), this.hasInput);
     }
 
     void submit(RenderPassInfo<?> pass, SubmitNodeCollector tasks, int order) {
@@ -307,9 +307,12 @@ public final class ProcessorScreens extends ScreenState {
     }
 
     /** Extends the paper past all four fossil edges in the local pixel plane. */
-    public static void fitLeftPaper(Matrix4f pose) {
+    static void fitLeftPaper(Matrix4f pose) {
         pose.translate(-PAPER_MARGIN, -PAPER_MARGIN, 0)
-                .scale(1 + 2 * PAPER_MARGIN / LEFT.width(), 1 + 2 * PAPER_MARGIN / LEFT.height(), 1);
+                .scale(
+                        1 + 2 * PAPER_MARGIN / LEFT.width(),
+                        1 + 2 * PAPER_MARGIN / LEFT.height(),
+                        1);
     }
 
     private final class Display extends ScreenLayer.Picture {

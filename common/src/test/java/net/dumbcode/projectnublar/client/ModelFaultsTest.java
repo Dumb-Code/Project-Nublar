@@ -18,11 +18,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.dumbcode.projectnublar.client.processor.ProcessorScreens;
 import org.joml.Matrix4d;
-import org.joml.Matrix4f;
 import org.joml.Vector3d;
-import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /** Checks the model faces in pixels, before the renderer divides lengths by sixteen. */
@@ -56,7 +53,7 @@ class ModelFaultsTest {
     }
 
     @Test
-    void theLeftPaperCoversTheFossilAndClearsTheFrame() throws IOException {
+    void theProcessorHullLeavesRoomForTheLeftPaper() throws IOException {
         var model = bones(PROCESSOR);
         var body = cubes(model.get("body"));
         var fossil = body.get(5);
@@ -65,20 +62,16 @@ class ModelFaultsTest {
         assertEquals(JsonParser.parseString("[83,76]"), north.get("uv"));
         assertEquals(JsonParser.parseString("[10,8]"), north.get("uv_size"));
         assertEquals(JsonParser.parseString("[10,0,0]"), fossil.get("rotation"));
-        var pose = new Matrix4f();
-        ProcessorScreens.fitLeftPaper(pose);
-        var start = pose.transformPosition(new Vector3f());
-        var end = pose.transformPosition(new Vector3f(10, 8, 0));
+        // ProcessorScreensTest checks the submitted quad against this clearance.
         double front = face.z - 0.01;
         Box paper =
                 new Box(
-                        face.x + start.x,
-                        face.top - end.y,
+                        face.x - 0.04,
+                        face.y - 0.04,
                         front,
-                        face.x + end.x,
-                        face.top - start.y,
+                        face.right + 0.04,
+                        face.top + 0.04,
                         front);
-        assertTrue(paper.covers(face, 0.04));
         assertEquals(10.08, paper.right - paper.x, EPSILON);
         assertEquals(8.08, paper.top - paper.y, EPSILON);
 
@@ -90,7 +83,8 @@ class ModelFaultsTest {
         double offset = pivot + (front - depth) * Math.sin(angle);
         double bottom = offset + (paper.y - pivot) * Math.cos(angle);
         double top = offset + (paper.top - pivot) * Math.cos(angle);
-        double far = depth + (front - depth) * Math.cos(angle) - (paper.y - pivot) * Math.sin(angle);
+        double far =
+                depth + (front - depth) * Math.cos(angle) - (paper.y - pivot) * Math.sin(angle);
         Box projected = new Box(paper.x, bottom, front, paper.right, top, far);
         assertTrue(hull.covers(projected, 0));
         for (var bone : model.values()) {
@@ -249,7 +243,9 @@ class ModelFaultsTest {
         List<String> above = new ArrayList<>();
         for (String time : times) {
             Matrix4d relative =
-                    pose(model, run, "tail1", time).invert().mul(pose(model, run, "undertail", time));
+                    pose(model, run, "tail1", time)
+                            .invert()
+                            .mul(pose(model, run, "undertail", time));
             for (var cube : cubes(model.get("undertail"))) {
                 Box part = box(cube);
                 for (double x : new double[] {part.x, part.right}) {
