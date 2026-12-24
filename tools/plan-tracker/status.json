@@ -27,7 +27,7 @@
     "F4.7": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F4.5": {"note": "New 2026-12-15 (D849): dinosaur cages, after F4.3. Seven cages, a dart gun and flatbeds (the FMTV truck is F4.3); D849 to D855 answered; flatbed models made and approved; recipes open; task plan not written yet; 0 tasks done"},
     "F2.1": {"all": "Done", "note": "Marked done by the lead 2026-12-23. Built on m1/f2.1a, merged into m1/fossil-to-egg and pushed on 2026-12-23 (the lead's go): all 42 tasks done (docs/superpowers/plans/2026-12-21-f2.1a-species-core.md), handed back 2026-12-23 (docs/superpowers/handoffs/2026-12-23-f2.1a-hand-back.md), played in the game on Fabric on 23 Dec (6 faults found and fixed), the lead has seen the pictures, the Codex review done and its 19 findings fixed (docs/superpowers/handoffs/2026-12-23-f2.1a-codex-findings.md). Open for the next client round: new pictures of the jump onto a fence and the climb onto a shelf under water. The old parts B and C are F2.5 to F2.9 and F2.16"},
-    "F2.2": {"all": "In progress", "note": "In work since 2026-12-23 (the lead's go) on m1/f2.2, Claude 2: 31 of 32 tasks done (docs/superpowers/plans/2026-12-23-f2.2-herd-travel.md)"},
+    "F2.2": {"all": "In progress", "note": "In work since 2026-12-23 (the lead's go) on m1/f2.2, Claude 2: 32 of 32 tasks done and pushed, not merged (docs/superpowers/plans/2026-12-23-f2.2-herd-travel.md)"},
     "F2.15": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
   "plans": [
