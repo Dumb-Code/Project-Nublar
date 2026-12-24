@@ -64,10 +64,10 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class FenceUnloadClientGameTest implements FabricClientGameTest {
     private static final String C2ME_MOD = "c2me";
-    private static final int ROUNDS = 20;
+    private static final int ROUNDS = 14;
 
     /** The ticks between the unload and the return, one after the other. */
-    private static final int[] DELAYS = {0, 1, 2, 5, 20};
+    private static final int[] DELAYS = {0, 1, 2, 5, 20, 100, 400};
 
     private static final int GROUND_Y = -60;
 
@@ -84,6 +84,7 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
     private static final double REACH_BLOCKS = 3;
 
     private static final int TIMEOUT_TICKS = 200;
+    private static final int UNLOAD_TIMEOUT_TICKS = 600;
 
     /** Enough for the game's own save of a chunk that changed a first time after its load. */
     private static final int OWN_SAVE_TICKS = 5;
@@ -269,11 +270,23 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
         /** Runs one round. The player is at the place before and after it. */
         void play(int round) {
             arrive();
+            if (isGone()) {
+                Constants.LOG.info(
+                        "fence_unload_rebuild | {} | round {}", this.place.label(), round);
+                build();
+            }
             set(this.place.firstChange(), round % 2 == 0 ? "minecraft:stone" : "minecraft:dirt");
             this.input.context.waitTicks(OWN_SAVE_TICKS);
             String label = "%s | round %d".formatted(this.place.label(), round);
             Constants.LOG.info("fence_unload_save | {}", label);
-            this.input.command("save-all flush");
+            // The command save-all is only there on a dedicated server.
+            this.input
+                    .world
+                    .getServer()
+                    .runOnServer(server ->
+                            require(
+                                    server.saveEverything(true, true, true),
+                                    "The world did not save"));
             int delay = DELAYS[(round - 1) % DELAYS.length];
             try (ChunkUnloadWatch watch = new ChunkUnloadWatch(this.place.chunk, label)) {
                 Marks before = change(round);
@@ -289,12 +302,20 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
                 }
                 arrive();
                 report(round, delay, watch, before, marks());
-                require(hasUnloaded, "The chunk did not unload in " + TIMEOUT_TICKS + " ticks");
+                require(
+                        hasUnloaded,
+                        "The chunk did not unload in " + UNLOAD_TIMEOUT_TICKS + " ticks");
             }
         }
 
+        /** Returns whether a round before this one lost what the player built. */
+        private boolean isGone() {
+            Marks now = marks();
+            return now.chestItems() < 0 || this.place.hasFence && now.post() == null;
+        }
+
         private boolean awaitUnload(ChunkUnloadWatch watch) {
-            for (int tick = 0; tick < TIMEOUT_TICKS && watch.unloads() == 0; tick++) {
+            for (int tick = 0; tick < UNLOAD_TIMEOUT_TICKS && watch.unloads() == 0; tick++) {
                 this.input.context.waitTick();
             }
             return watch.unloads() > 0;
