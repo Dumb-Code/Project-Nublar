@@ -89,7 +89,15 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     @Override
     public void runTest(ClientGameTestContext context) {
         if (ClientGameTestSelection.shouldRun(getClass())) {
-            photograph(context);
+            // The templates are older than the shadows of the dinosaurs and show none.
+            boolean before =
+                    context.computeOnClient(client -> client.options.entityShadows().get());
+            context.runOnClient(client -> client.options.entityShadows().set(false));
+            try {
+                photograph(context);
+            } finally {
+                context.runOnClient(client -> client.options.entityShadows().set(before));
+            }
         }
         ClientGameTestScreenshots.reportMismatches(context);
     }
