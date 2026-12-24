@@ -34,10 +34,11 @@ import org.jetbrains.annotations.Nullable;
  * scene shows what the game makes of that, with Project Nublar alone and beside another mod such as
  * C2ME. It makes no picture.
  *
- * <p>Two places lie 2,000 blocks from the start of the world, one in the east and one in the west.
- * Both have a chest and a marker block. Only the place {@code fence} has two posts, their wires and
- * a Creative Generator. The place {@code control} goes first, so its lines are there also when the
- * fence stops the server.
+ * <p>Three places lie 2,000 blocks from the start of the world. All have a chest and a marker
+ * block. The place {@code control} has no fence and goes first, so its lines are there also when a
+ * fence stops the server. The place {@code no_power} has two posts and their wires. The place
+ * {@code power} has a Creative Generator too. Its power network asks the posts for their energy in
+ * each tick, which can keep the chunk loaded, so it plays two rounds only.
  *
  * <p>A round of a place: the world saves; then the chest, the marker block and the way the post
  * looks change; the player leaves at once, and returns a number of ticks after the chunk unloads.
@@ -65,6 +66,7 @@ import org.jetbrains.annotations.Nullable;
 public final class FenceUnloadClientGameTest implements FabricClientGameTest {
     private static final String C2ME_MOD = "c2me";
     private static final int ROUNDS = 14;
+    private static final int POWER_ROUNDS = 2;
 
     /** The ticks between the unload and the return, one after the other. */
     private static final int[] DELAYS = {0, 1, 2, 5, 20, 100, 400};
@@ -108,7 +110,7 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
             for (Place place : Place.values()) {
                 Visit visit = new Visit(input, place);
                 visit.build();
-                for (int round = 1; round <= ROUNDS; round++) {
+                for (int round = 1; round <= place.rounds; round++) {
                     int number = round;
                     parts.run(
                             "fence_unload " + place.label() + " round " + round,
@@ -137,15 +139,20 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
 
     /** A chunk far from the start of the world and from the other place. */
     private enum Place {
-        CONTROL(new ChunkPos(-125, 0), false),
-        FENCE(new ChunkPos(125, 0), true);
+        CONTROL(new ChunkPos(-125, 0), false, false, ROUNDS),
+        NO_POWER(new ChunkPos(0, 125), true, false, ROUNDS),
+        POWER(new ChunkPos(125, 0), true, true, POWER_ROUNDS);
 
         private final ChunkPos chunk;
         private final boolean hasFence;
+        private final boolean hasPower;
+        private final int rounds;
 
-        Place(ChunkPos chunk, boolean hasFence) {
+        Place(ChunkPos chunk, boolean hasFence, boolean hasPower, int rounds) {
             this.chunk = chunk;
             this.hasFence = hasFence;
+            this.hasPower = hasPower;
+            this.rounds = rounds;
         }
 
         private String label() {
@@ -222,16 +229,9 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
             this.input.sync();
             useSpool(this.place.sourcePost());
             useSpool(this.place.otherPost());
-            set(this.place.sourcePost().west(), "projectnublar:creative_generator");
-            this.input
-                    .world
-                    .getServer()
-                    .waitFor(
-                            server ->
-                                    isPowered(server.overworld(), this.place.sourcePost())
-                                            && isPowered(
-                                                    server.overworld(), this.place.otherPost()),
-                            TIMEOUT_TICKS);
+            if (this.place.hasPower) {
+                addPower();
+            }
             this.input
                     .world
                     .getServer()
@@ -245,6 +245,19 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
                                     "No wire at " + wire);
                         }
                     });
+        }
+
+        private void addPower() {
+            set(this.place.sourcePost().west(), "projectnublar:creative_generator");
+            this.input
+                    .world
+                    .getServer()
+                    .waitFor(
+                            server ->
+                                    isPowered(server.overworld(), this.place.sourcePost())
+                                            && isPowered(
+                                                    server.overworld(), this.place.otherPost()),
+                            TIMEOUT_TICKS);
         }
 
         private void useSpool(BlockPos post) {
