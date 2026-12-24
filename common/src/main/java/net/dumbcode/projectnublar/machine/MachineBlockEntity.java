@@ -1432,7 +1432,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Takes the new block state, as vanilla does, and asks the next tick to check the edges: a
      * placed part can finish the machine, which ends its unfinished look. A change of the parts
      * mask also asks for a rules check, because only a finished machine runs its tasks: the last
-     * part starts a machine that its input and buffer already hold work for.
+     * part starts a machine that its input and buffer already hold work for. On a dead line a
+     * machine with less than one base draw starts dark, with no power loss to play.
      */
     // Deprecated in 26.2, but the chunk still calls it on each state change of the master, also
     // the parts mask that the part-placing code sets.
@@ -1444,6 +1445,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.edgesPending = true;
         if (partsMask() != partsBefore) {
             markRulesDirty();
+            if (this.level instanceof ServerLevel && line() == PowerLine.DARK && isAssembled()
+                    && !MachineAssembly.isComplete(partsBefore, this.definition.parts().size())
+                    && !holdsBaseDraw()) {
+                // This is the initial state. There was no power to lose.
+                this.issueMask |= NO_POWER_BIT;
+                makeRoomForOutsidePower();
+                markPowerForSave();
+                markSyncDirty();
+            }
         }
     }
 
@@ -1760,6 +1770,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (previous != line) {
             this.powerLine = line;
             markPowerForSave();
+            // A stalled job can already have NO_POWER when its line goes dark.
+            makeRoomForOutsidePower();
         }
         if (line == PowerLine.LIT) {
             setOutsideFed(false);
@@ -1801,10 +1813,26 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Counts one tick on the machine's own charge, or stops the machine when it has run
-     * {@code power.unpowered_run_ticks} of them: the work stops and {@code NO_POWER} is set, with
-     * the power-loss edge ({@link #darkChanged}). A full buffer can hide a feed, so it may
-     * still pay a tick at the limit unless the line is dark.
+     * Leaves room for the first push from an outside cable. A surplus after a capacity change
+     * belongs to the machine. Only an exactly full buffer gives up 1 FE.
+     */
+    private void makeRoomForOutsidePower() {
+        if (!isDark() || line() != PowerLine.DARK) {
+            return;
+        }
+        int stored = this.energy.getEnergy();
+        if (stored > 0 && stored == this.energy.getCapacity()) {
+            // A cable can put the FE back before our next tick. Count that fill as a rise.
+            this.energyAtLastTick = stored - 1;
+            this.energy.setEnergy(this.energyAtLastTick);
+        }
+    }
+
+    /**
+     * Counts a paid tick on stored charge or an idle tick on a dark line. After
+     * {@code power.unpowered_run_ticks} such ticks the machine stops and shows {@code NO_POWER}.
+     * A full buffer can hide a feed, so it can still pay at the limit on a live line or with
+     * no line. On a dark line it gives up 1 FE at power loss so an outside cable can feed it.
      *
      * @param stored the energy in the buffer at the start of the tick
      * @return true when the tick may be paid; false when the machine stopped
@@ -1857,6 +1885,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             }
             return;
         }
+        makeRoomForOutsidePower();
         if (this.level != null) {
             this.darkSinceGameTime = this.level.getGameTime();
             this.faultSmoke.powerLost(this.darkSinceGameTime);
@@ -2307,6 +2336,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.outsideFed = added().getBooleanOr(OUTSIDE_FED_TAG, false);
         this.networkFilled = false;
         this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
+        makeRoomForOutsidePower();
         boolean wasPowered = input.getBooleanOr(POWERED_TAG, !isDark() && powered());
         this.flags = (this.working ? FLAG_ACTIVE : 0) | (wasPowered ? FLAG_POWERED : 0);
         this.powerFlipGameTime = NO_POWER_FLIP;
@@ -2407,7 +2437,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Faster machines hold more energy. When the speed falls, work uses the surplus before
-     * another fill can enter. Only the work loop takes energy from the buffer.
+     * another fill can enter. Only work and the 1 FE left free on a dark line take energy.
      */
     private final class MachineEnergyStorage extends DefaultEnergyStorage {
         MachineEnergyStorage(int capacity) {

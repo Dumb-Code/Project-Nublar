@@ -24,23 +24,31 @@ import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.printer.rule.EggShow;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** Blackouts, outside cables and machines that sleep after the last power change. */
@@ -79,18 +87,23 @@ public final class BlackoutGameTests {
                         1,
                         () -> {
                             assertDark(helper, machine);
-                            assertFull(helper, machine);
+                            assertRoomForOneFe(helper, machine);
                             helper.assertValueEqual(
                                     machine.soundsPlayed(SequencerMachine.POWER_DOWN_SOUND),
                                     1,
                                     "turn-off");
-                            machine.definition().rig().accept(machine);
+                            // The full rig would also supply the missing FE.
+                            machine.setItem(
+                                    SequencerMachine.SLOT_STORAGE,
+                                    new ItemStack(ItemInit.HARD_DRIVE.get()));
+                            machine.setItem(
+                                    SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigSample());
                         })
                 .thenExecuteAfter(
                         1,
                         () -> {
                             assertWaiting(helper, machine);
-                            assertFull(helper, machine);
+                            assertRoomForOneFe(helper, machine);
                             helper.assertValueEqual(
                                     machine.soundsPlayed(SequencerMachine.START_SOUND),
                                     0,
@@ -99,7 +112,7 @@ public final class BlackoutGameTests {
                 .thenSucceed();
     }
 
-    /** A full machine gets no fill to wake it when the overload ends. */
+    /** The line restores the missing FE when the overload ends. */
     public static void itIsLitInTheTickAfterTheLineIsBack(GameTestHelper helper) {
         var machine = SequencerGameTests.placeAssembled(helper, MASTER);
         var load = liveLine(helper);
@@ -171,6 +184,39 @@ public final class BlackoutGameTests {
                 .thenExecuteAfter(2, () -> assertDark(helper, machine))
                 .thenExecuteFor(100, () -> assertDark(helper, machine))
                 .thenSucceed();
+    }
+
+    /** The last part of a machine with no supply shows No power without a power loss. */
+    public static void aMachineBuiltFromItsPartsBesideADeadCableIsDarkAtOnce(
+            GameTestHelper helper) {
+        cable(helper);
+        placePart(helper, MASTER.below(), TestMachine.BASE);
+        var machine = helper.getBlockEntity(MASTER, TestMachineBlockEntity.class);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLine(helper, machine, "dark"))
+                .thenExecute(() -> {
+                    helper.assertFalse(machine.isAssembled(), "base already complete");
+                    helper.assertFalse(machine.isDark(), "unfinished machine showed No power");
+                    placePart(helper, MASTER, TestMachine.TOP);
+                    helper.assertTrue(machine.isAssembled(), "top missing");
+                    assertDark(helper, machine);
+                })
+                .thenExecuteFor(125, () -> assertDark(helper, machine))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(machine.puffs(), 0, "loss puffs");
+                    helper.assertValueEqual(machine.powerDownSounds(), 0, "turn-off");
+                })
+                .thenSucceed();
+    }
+
+    private static void placePart(GameTestHelper helper, BlockPos target, int part) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var stack = new ItemStack(TestMachineInit.MACHINE.partItems().get(part).get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockPos pos = helper.absolutePos(target);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos).add(0, 0.5, 0), Direction.UP, pos, false);
+        stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "part was not consumed");
     }
 
     /** A waiting Processor keeps its rated demand, with no work step in 200 ticks. */
@@ -430,12 +476,47 @@ public final class BlackoutGameTests {
         var machine = emptyOnCable(helper);
         settledInDark(helper, machine)
                 .thenExecute(() -> outsideFill(helper, machine))
+                .thenExecuteAfter(1, () -> assertOutsideRecovery(helper, machine))
+                .thenSucceed();
+    }
+
+    /** The first outside push can light a machine that was full when the line went dark. */
+    public static void aFullIdleMachineInTheDarkLightsWhenAnOutsideCableFeedsIt(
+            GameTestHelper helper) {
+        var machine = placeAssembledTestMachine(helper, MASTER);
+        assertFull(helper, machine);
+        cable(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertDark(helper, machine))
+                .thenExecute(() -> {
+                    assertLine(helper, machine, "dark");
+                    helper.assertValueEqual(machine.getEnergyStorage().fill(2, false), 1, "FE in");
+                })
+                .thenExecuteAfter(1, () -> assertOutsideRecovery(helper, machine))
+                .thenSucceed();
+    }
+
+    /** A new job waits for the outside cable and then runs beyond the five seconds. */
+    public static void aJobPutIntoAFullDarkMachineRunsOnAnOutsideCable(GameTestHelper helper) {
+        var machine = placeAssembledTestMachine(helper, MASTER);
+        assertFull(helper, machine);
+        cable(helper);
+        settledInDark(helper, machine)
+                .thenExecute(() -> addWork(machine))
                 .thenExecuteAfter(
                         1,
                         () -> {
-                            assertLit(helper, machine);
-                            assertOutside(helper, machine, true);
+                            assertWaiting(helper, machine);
+                            helper.assertValueEqual(work(machine), 0L, "work before the feed");
+                            outsideFill(helper, machine);
                         })
+                .thenExecuteAfter(1, () -> helper.assertValueEqual(work(machine), 1L, "first tick"))
+                .thenExecuteFor(110, () -> outsideFill(helper, machine))
+                .thenExecute(() -> {
+                    assertLit(helper, machine);
+                    assertOutside(helper, machine, true);
+                    helper.assertValueEqual(work(machine), 111L, "paid work");
+                })
                 .thenSucceed();
     }
 
@@ -452,9 +533,15 @@ public final class BlackoutGameTests {
                     before[0] = run.placeMachine(index);
                 })
                 .thenWaitUntil(() -> assertDark(helper, before[0]))
+                .thenExecute(() -> {
+                    assertRoomForOneFe(helper, before[0]);
+                    // Supply the last FE through the network API before testing the LIT notice.
+                    helper.assertValueEqual(before[0].fill(1), 1, "last FE before recovery");
+                })
                 .thenExecuteAfter(
                         65,
                         () -> {
+                            assertDark(helper, before[0]);
                             assertFull(helper, before[0]);
                             run.level.getChunkAt(before[0].getBlockPos()).tryMarkSaved();
                             // Only the generator in a separate chunk changes. No fill can land.
@@ -521,13 +608,8 @@ public final class BlackoutGameTests {
         TestMachineBlockEntity[] machine = {emptyOnCable(helper)};
         settledInDark(helper, machine[0])
                 .thenExecute(() -> outsideFill(helper, machine[0]))
-                .thenExecuteAfter(
-                        1,
-                        () -> {
-                            assertLit(helper, machine[0]);
-                            assertOutside(helper, machine[0], true);
-                            addWork(machine[0]);
-                        })
+                .thenExecuteAfter(1, () -> assertOutsideRecovery(helper, machine[0]))
+                .thenExecute(() -> addWork(machine[0]))
                 .thenExecuteAfter(
                         40,
                         () -> {
@@ -566,8 +648,7 @@ public final class BlackoutGameTests {
                 .thenExecuteAfter(1, () -> assertLit(helper, machine))
                 .thenExecuteFor(200, () -> assertLit(helper, machine))
                 .thenExecute(() -> {
-                    assertFull(helper, machine);
-                    assertOutside(helper, machine, true);
+                    assertOutsideRecovery(helper, machine);
                     fillBuffer(placeGenerator(helper, GENERATOR));
                 })
                 .thenExecuteAfter(
@@ -595,15 +676,25 @@ public final class BlackoutGameTests {
                 .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
                 .thenWaitUntil(() ->
                         helper.assertTrue(run.assertNetwork().holdsGridMemory(), "no grid memory"))
-                .thenExecute(
-                        () -> machine[0] = reload(helper, machine[0], TestMachineBlockEntity.class))
+                .thenExecute(() -> {
+                    assertRoomForOneFe(helper, machine[0]);
+                    // A surplus after a capacity cut stays in the buffer.
+                    machine[0].getEnergyStorage().setEnergy(6_001);
+                    machine[0] = reload(helper, machine[0], TestMachineBlockEntity.class);
+                    helper.assertValueEqual(
+                            machine[0].getEnergyStorage().getEnergy(), 6_001, "surplus");
+                    // A save from before the one-FE rule can still have a full buffer.
+                    machine[0].getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+                    machine[0] = reload(helper, machine[0], TestMachineBlockEntity.class);
+                    assertRoomForOneFe(helper, machine[0]);
+                })
                 .thenExecuteAfter(
                         125,
                         () -> {
                             helper.assertTrue(run.assertNetwork().holdsGridMemory(), "memory lost");
                             assertLine(helper, machine[0], "dark");
                             assertDark(helper, machine[0]);
-                            assertFull(helper, machine[0]);
+                            assertRoomForOneFe(helper, machine[0]);
                             run.setAwayForced(true);
                         })
                 .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
@@ -665,7 +756,7 @@ public final class BlackoutGameTests {
                 .thenSucceed();
     }
 
-    /** The button and the server both refuse Begin with a full buffer in a blackout. */
+    /** The button and the server both refuse Begin with enough charge in a blackout. */
     public static void beginOnADarkSequencerSaysNoPower(GameTestHelper helper) {
         var machine = SequencerGameTests.placeAssembled(helper, MASTER);
         SequencerMachine.rigSynthesis(machine);
@@ -674,7 +765,7 @@ public final class BlackoutGameTests {
                 .thenExecute(() -> cable(helper))
                 .thenWaitUntil(() -> assertDark(helper, machine))
                 .thenExecute(() -> {
-                    assertFull(helper, machine);
+                    assertRoomForOneFe(helper, machine);
                     helper.assertValueEqual(
                             machine.synthesisBlock(), SynthesisBlock.NO_POWER, "Begin reason");
                     helper.assertFalse(machine.beginSynthesis(null), "Begin accepted");
@@ -787,6 +878,12 @@ public final class BlackoutGameTests {
         helper.assertTrue(storage.fill(storage.getCapacity(), false) > 0, "outside fill refused");
     }
 
+    private static void assertOutsideRecovery(GameTestHelper helper, MachineBlockEntity machine) {
+        assertLit(helper, machine);
+        assertFull(helper, machine);
+        assertOutside(helper, machine, true);
+    }
+
     private static GameTestSequence settledInDark(
             GameTestHelper helper, MachineBlockEntity machine) {
         return helper.startSequence()
@@ -812,6 +909,11 @@ public final class BlackoutGameTests {
     private static void assertFull(GameTestHelper helper, MachineBlockEntity machine) {
         var storage = machine.getEnergyStorage();
         helper.assertValueEqual(storage.getEnergy(), storage.getCapacity(), "full charge");
+    }
+
+    private static void assertRoomForOneFe(GameTestHelper helper, MachineBlockEntity machine) {
+        var storage = machine.getEnergyStorage();
+        helper.assertValueEqual(storage.getCapacity() - storage.getEnergy(), 1, "room in FE");
     }
 
     private static void assertLook(

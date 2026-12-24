@@ -857,6 +857,12 @@ public final class PowerTestInit {
                 () -> PowerNetworkGameTests::withTimeFrozenThePowerTickMovesNoEnergy);
         TEST_FUNCTIONS.register("onestepmovesonetickofpower",
                 () -> PowerNetworkGameTests::oneStepMovesOneTickOfPower);
+        TEST_FUNCTIONS.register("afullidlemachineinthedarklightswhenanoutsidecablefeedsit",
+                () -> BlackoutGameTests::aFullIdleMachineInTheDarkLightsWhenAnOutsideCableFeedsIt);
+        TEST_FUNCTIONS.register("ajobputintoafulldarkmachinerunsonanoutsidecable",
+                () -> BlackoutGameTests::aJobPutIntoAFullDarkMachineRunsOnAnOutsideCable);
+        TEST_FUNCTIONS.register("amachinebuiltfromitspartsbesideadeadcableisdarkatonce",
+                () -> BlackoutGameTests::aMachineBuiltFromItsPartsBesideADeadCableIsDarkAtOnce);
     }
 
     private PowerTestInit() {

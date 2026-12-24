@@ -2576,7 +2576,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("theendofthefuelgivesneither", 10),
             machineTest("aswitchedoffgeneratorofaridinglinegivesnowarning", 10),
             configuredMachineTest("withtimefrozenthepowertickmovesnoenergy", 10),
-            configuredMachineTest("onestepmovesonetickofpower", 10));
+            configuredMachineTest("onestepmovesonetickofpower", 10),
+            machineTest("afullidlemachineinthedarklightswhenanoutsidecablefeedsit", 160),
+            machineTest("ajobputintoafulldarkmachinerunsonanoutsidecable", 340),
+            machineTest("amachinebuiltfromitspartsbesideadeadcableisdarkatonce", 160));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =
