@@ -165,8 +165,8 @@ class ShippedSpeciesFilesTest {
     }
 
     /**
-     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, 8 % above base height, still
-     * swims in a steep pond whose bank is too high for its step.
+     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, 8 % above base height and of
+     * the larger sex, still swims in a steep pond whose bank is too high for its step.
      */
     @Test
     void aLargeAdultSwimsInAPondThatItCannotWalkOutOf() throws IOException {
@@ -177,7 +177,10 @@ class ShippedSpeciesFilesTest {
 
     private static void assertSwimsAtLargestSize(String name, int pondBlocks) throws IOException {
         SpeciesData data = species(name);
-        double height = 1.08 * data.growth().baseHeightBlocks();
+        double largerSex = data.growth().genderSizeWeights()
+                .map(weights -> Math.max(weights.male(), weights.female()))
+                .orElse(1.0);
+        double height = 1.08 * largerSex * data.growth().baseHeightBlocks();
         SpeciesData.Body body = data.body().orElseThrow();
         WeightClass weightClass = WeightClassReloadListener.builtIn().byName(body.weightClass()).orElseThrow();
         double entry = WaterMotion.swimEntryDepth(BodyProfile.of(weightClass, body).wadeShare(), height);

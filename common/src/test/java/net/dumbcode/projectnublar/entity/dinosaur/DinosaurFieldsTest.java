@@ -201,6 +201,10 @@ class DinosaurFieldsTest {
                             "Dinosaur.speciesDataGeneration",
                             "the number of the data load that the cached record is from"),
                     notSaved(
+                            "Dinosaur.skin",
+                            "the cached skin set: the load finds it again from the id in the genome"
+                                    + " and the species file"),
+                    notSaved(
                             "Dinosaur.huntTarget",
                             "a hunt ends at a load; a hungry hunter picks its prey again"),
                     notSaved(
@@ -274,7 +278,7 @@ class DinosaurFieldsTest {
                             "GrowthPass.State.massRuleLoads",
                             "a count of this run of the server; the load writes it"),
                     notSaved("GrowthPass.State.adultHeight", "computed from the species and genes"),
-                    notSaved("GrowthPass.State.adultHeightSpecies", "what adultHeight is from"),
+                    notSaved("GrowthPass.State.adultHeightProfile", "what adultHeight is from"),
                     notSaved("GrowthPass.State.adultHeightFactors", "what adultHeight is from"),
                     notSaved("GrowthPass.State.placeTests", TEST_COUNT),
                     notSaved("GrowthPass.State.placeSearches", TEST_COUNT),

@@ -1341,6 +1341,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("abredyoungneverrunsthefamilydraw"),
             speciesTest("abredyoungkeepstwocloseinheritedcolours"),
             speciesTest("ananimalsavedbeforeloadswithitscolours"),
+            // The rolled horns and the mark of an edited colour in the save (F2.4).
+            speciesTest("ahatchedtriceratopskeepsitshornsoversaveandload"),
+            speciesTest("colourseditedsurvivessaveandload"),
             // Placed eggs run alone. A blocked or refused hatch retries after 100 ticks.
             speciesTest("usinganeggonatopfaceplacesoneeggandtakesoneitem"),
             speciesTest("aneggwithnogenomeisnotplacedandstaysinthehand"),
@@ -1666,6 +1669,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("therowthepreviewandthetubehaveonevariant", 200),
             machineTest("adriveswapdropsthepickatsynthesis", 100),
             machineTest("anuntouchedsequencerprintsthebiomevariant", 100),
+            // The skin set of the fossil biome (F2.4), registered by GeneTestInit. Up to four runs.
+            machineTest("avelociraptorfromdesertfossilsisnublarandonefrombadlandsfossilsissorna", 300),
+            machineTest("agallimimusmostlyfrombadlandsshowsthesecondsetandwithequaldnathebaseset", 200),
+            machineTest("overtwentymalesornacloneseachistheplainsornasetwithnolayerpicks", 100),
             machineTest("thepartsgooninanyorderafterthebase", 400),
             machineTest("apartwithnobaseisnotplaced", 400),
             machineTest("anunfinishedprinteropensnoscreenandtakesnothingfromahopper", 400),
@@ -2386,7 +2393,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("theflagiswrittentwiceperreverse", 200),
             ownGrowthTest("thereverseendswhentheanimaldies", 100),
             growthTest("ahatchlingatthefootofastepstopsthereverse", 200),
-            ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100));
+            ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100),
+            // The size, movement and clips of a skin set (F2.4).
+            ownGrowthTest("asetwithelevententhsoftheheightiselevententhsastallwithscalemodeonandoff", 20),
+            ownGrowthTest("ananimalwithadroppedidhasthespeciesprofileandkeepsitsid", 100),
+            ownGrowthTest("afemaledilophosaurusistenpercenttallerthanamale", 20),
+            ownGrowthTest("amaletyrannosaurusisastallasitsspecies", 20),
+            ownGrowthTest("asetwithitsownmodelneedstheroomofthatmodel", 20),
+            trackTest("asetwithitsownrunspeedrunsatit", 300),
+            ownGrowthTest("asetwithitsownturnrateturnsatitonbothsides", 20),
+            ownGrowthTest("aoneshotontheserverlastsaslongastheclipofthemodel", 100),
+            ownGrowthTest("asetwithitsownmodelplaysonlytheclipsofitsfile", 120));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

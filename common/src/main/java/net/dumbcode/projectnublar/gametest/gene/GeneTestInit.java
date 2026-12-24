@@ -278,6 +278,22 @@ public final class GeneTestInit {
                 () -> NamedVariantGameTests::anUntouchedSequencerPrintsTheBiomeVariant);
         TEST_FUNCTIONS.register(
                 "arefusedbegintakesnobase", () -> NamedVariantGameTests::aRefusedBeginTakesNoBase);
+        // The skin set of the fossil biome (F2.4).
+        TEST_FUNCTIONS.register(
+                "avelociraptorfromdesertfossilsisnublarandonefrombadlandsfossilsissorna",
+                () ->
+                        NamedVariantGameTests
+                                ::aVelociraptorFromDesertFossilsIsNublarAndOneFromBadlandsFossilsIsSorna);
+        TEST_FUNCTIONS.register(
+                "agallimimusmostlyfrombadlandsshowsthesecondsetandwithequaldnathebaseset",
+                () ->
+                        NamedVariantGameTests
+                                ::aGallimimusMostlyFromBadlandsShowsTheSecondSetAndWithEqualDnaTheBaseSet);
+        TEST_FUNCTIONS.register(
+                "overtwentymalesornacloneseachistheplainsornasetwithnolayerpicks",
+                () ->
+                        NamedVariantGameTests
+                                ::overTwentyMaleSornaClonesEachIsThePlainSornaSetWithNoLayerPicks);
         TEST_FUNCTIONS.register(
                 "adriveat99percentdropsthekeptpickandstoresthehealthedit",
                 () ->

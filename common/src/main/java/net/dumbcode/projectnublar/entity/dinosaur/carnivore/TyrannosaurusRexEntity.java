@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.registry.SoundInit;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
@@ -22,8 +23,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
-    /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code TyrannosaurusRenderer}). */
-    private static final float ADULT_SCALE_OFFSET = 1F;
+    /** Adult scale of the female's model at {@code SIZE} gene 0 (from the 1.20.1 {@code TyrannosaurusRenderer}). */
+    public static final float ADULT_SCALE_OFFSET = 1F;
+    /**
+     * Adult scale of the male's model at {@code SIZE} gene 0. That model is 4.140 blocks high at rest, higher than the
+     * female's, so with this scale a male too is as tall as the species: 4.0 blocks.
+     */
+    public static final float MALE_ADULT_SCALE_OFFSET = 4.0F / 4.140F;
+    /** The model and animation files of the males. */
+    private static final Identifier MALE_MODEL = Constants.modLoc("tyrannosaurus_rex_male");
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 190. Used in both size modes.
@@ -54,7 +62,7 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(this.isMale() ? MALE_ADULT_SCALE_OFFSET : ADULT_SCALE_OFFSET);
     }
 
     /**
@@ -68,7 +76,12 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
+    }
+
+    @Override
+    protected Identifier speciesModel() {
+        return this.isMale() ? MALE_MODEL : super.speciesModel();
     }
 
     /** The head part, in unscaled sizes: the part follows this animal's scale itself ({@code PartEntity}). */

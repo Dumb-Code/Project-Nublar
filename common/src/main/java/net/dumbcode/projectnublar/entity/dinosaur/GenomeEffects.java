@@ -186,11 +186,11 @@ public final class GenomeEffects {
      * where it differs: {@code MAX_HEALTH} from {@code stats.max_health}, the health gene and
      * {@link GrowthCurve#healthShare}; {@code ATTACK_DAMAGE} and {@code ARMOR} from {@code
      * attack_damage} and {@code defense}, their genes and {@link GrowthCurve#linearShare}; and
-     * {@code MOVEMENT_SPEED} from the species' {@code movement.walk_speed} ({@link
-     * Dinosaur#BASE_MOVEMENT_SPEED} for a species with none) and one square root over the speed
-     * gene and the ground speed share, because the ground speed rises with the square of the
-     * attribute: a gene of +30 % gives 30 % more speed on land. The shares at birth come from the
-     * {@code growth} block of the server config.
+     * {@code MOVEMENT_SPEED} from the {@code movement.walk_speed} of the animal's skin set, else of
+     * its species ({@link Dinosaur#BASE_MOVEMENT_SPEED} for a species with none) and one square
+     * root over the speed gene and the ground speed share, because the ground speed rises with the
+     * square of the attribute: a gene of +30 % gives 30 % more speed on land. The shares at birth
+     * come from the {@code growth} block of the server config.
      *
      * @param animal the animal
      * @param data its species record
@@ -207,7 +207,8 @@ public final class GenomeEffects {
         double ageSpeedShare = GrowthCurve.linearShare(fraction, config.hatchlingSpeedShare());
         double groundSpeedShare = genes.factor(GeneInit.SPEED.get()) * ageSpeedShare;
         double adultSpeed =
-                data.movement()
+                animal.skinProfile()
+                        .movement()
                         .walkSpeed()
                         .map(MassRules::speedAttribute)
                         .orElse(Dinosaur.BASE_MOVEMENT_SPEED);

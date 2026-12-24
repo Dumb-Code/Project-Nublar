@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
@@ -566,10 +567,12 @@ public final class GrowthPass {
         /** {@link RuleReloads#count()} at the last write of the resistances. */
         private int massRuleLoads;
 
-        /** The adult height, and the record and the factors that it was computed from. */
+        /** The adult height, and the values and the factors that it was computed from. */
         private double adultHeight;
 
-        private @Nullable SpeciesData adultHeightSpecies;
+        /** The values of the animal's skin set: each set of each load has an object of its own. */
+        private @Nullable SkinProfile adultHeightProfile;
+
         private @Nullable GeneFactors adultHeightFactors;
 
         private int placeTests;
@@ -592,19 +595,22 @@ public final class GrowthPass {
             this.refreshDue = true;
         }
 
-        /** The species' base height × the size factor, inside the species' range; cached. */
+        /**
+         * The height of the animal's skin set, or else of its species, × the size factor, inside
+         * the height range of the same; cached.
+         */
         private double adultHeight(Dinosaur animal) {
-            SpeciesData species = animal.getSpeciesData();
+            SkinProfile profile = animal.skinProfile();
             GeneFactors factors = animal.geneFactors();
-            if (species != this.adultHeightSpecies || factors != this.adultHeightFactors) {
-                SpeciesData.Growth growth = species.growth();
+            if (profile != this.adultHeightProfile || factors != this.adultHeightFactors) {
+                SpeciesData.Growth growth = profile.growth();
                 this.adultHeight =
                         MassRules.adultHeight(
                                 growth.baseHeightBlocks(),
                                 factors.factor(GeneInit.SIZE.get()),
                                 limit(growth.heightRangeMin()),
                                 limit(growth.heightRangeMax()));
-                this.adultHeightSpecies = species;
+                this.adultHeightProfile = profile;
                 this.adultHeightFactors = factors;
             }
             return this.adultHeight;

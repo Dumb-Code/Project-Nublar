@@ -1,0 +1,376 @@
+package net.dumbcode.projectnublar.entity.dinosaur.animation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.geckolib.animation.RawAnimation;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
+import net.dumbcode.projectnublar.util.DinoAnimationLengths;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The clips of an animal are those of the model that it draws. The animal is a Velociraptor, and
+ * its skin set gives it the model of the male Tyrannosaurus, because the two files have other clips
+ * and other lengths. The numbers come from the two animation files.
+ */
+class ModelClipsTest {
+    private static final Identifier RAPTOR = Constants.modLoc("velociraptor");
+    private static final Identifier BIG_MODEL = Constants.modLoc("tyrannosaurus_rex_male");
+    private static final Identifier SORNA_RAPTOR = Constants.modLoc("velociraptor_sorna");
+    private static final Identifier SORNA_BRACHIOSAURUS = Constants.modLoc("brachiosaurus_sorna");
+    private static final RawAnimation MAIN_IDLE = idleNamed("misc.idle");
+
+    /** The idles that each file has, as {@link AnimationChoice#IDLE} names them. */
+    private static final Map<Identifier, Set<String>> IDLES =
+            Map.of(
+                    RAPTOR,
+                    Set.of(
+                            "misc.idle",
+                            "sniffair",
+                            "sniffground",
+                            "lookleft",
+                            "lookright",
+                            "lookaround",
+                            "shakehead",
+                            "headshake",
+                            "shakebody",
+                            "scratch",
+                            "sneeze"),
+                    BIG_MODEL,
+                    Set.of(
+                            "misc.idle",
+                            "sniffair",
+                            "sniffground",
+                            "lookleft",
+                            "lookright",
+                            "shakehead",
+                            "shakebody",
+                            "scratch",
+                            "scratch_2",
+                            "sneeze"));
+
+    private static final double DELTA = 1.0E-6;
+    private static final float SCALE = 0.6F;
+
+    private final RandomSource random = RandomSource.create(11);
+
+    /** A step of the legs lasts as long as the walk or the run clip of the drawn file. */
+    @Test
+    void theCycleLengthsAreThoseOfTheAnimalsModelFile() {
+        ModelClips own = clipsOf(null, RAPTOR);
+        ModelClips big = clipsOf(null, BIG_MODEL);
+        own.followScale(SCALE);
+        big.followScale(SCALE);
+
+        assertEquals(27, own.walkClip().cycleTicks());
+        assertEquals(15, own.runClip().cycleTicks());
+        assertEquals(34, big.walkClip().cycleTicks());
+        assertEquals(25, big.runClip().cycleTicks());
+    }
+
+    @Test
+    void aChangeOfModelDropsTheCachedLengths() {
+        ModelClips own = clipsOf(null, RAPTOR);
+        own.followScale(SCALE);
+        own.startAttack(this.random);
+        own.startEating(this.random);
+        own.startDrinking(this.random);
+        RawAnimation idle = own.idle(false, 0, this.random);
+        assertTrue(own.play(idle));
+        assertFalse(own.play(idle), "the idle starts again in each frame");
+        assertTrue(own.playsIdlePick());
+
+        assertSame(own, clipsOf(own, RAPTOR), "the same model lost its picks");
+        ModelClips big = clipsOf(own, BIG_MODEL);
+
+        assertNotSame(own, big);
+        assertFalse(big.playsIdlePick(), "it still plays a clip of the old file");
+        assertTrue(big.play(idle), "a clip of both files goes on in the middle");
+        big.followScale(SCALE);
+        assertEquals(34, big.walkClip().cycleTicks());
+        assertEquals(25, big.runClip().cycleTicks());
+    }
+
+    /**
+     * Only the Velociraptor looks around, and only the Tyrannosaurus has a second scratch. After
+     * the change the animal never plays the first, and it comes to the second.
+     */
+    @Test
+    void aChangeToAModelThatLacksThePresentIdlePicksAnIdleOfTheNewFile() {
+        RawAnimation lookAround = idleNamed("lookaround");
+        Set<RawAnimation> idlesOfTheNewFile =
+                IDLES.get(BIG_MODEL).stream()
+                        .map(ModelClipsTest::idleNamed)
+                        .collect(Collectors.toSet());
+        ModelClips own = clipsOf(null, RAPTOR);
+        long now = 0;
+        RawAnimation present = own.idle(false, now, this.random);
+        while (present != lookAround) {
+            assertTrue(now < 1_000_000, "the Velociraptor never looks around");
+            own.play(present);
+            now += 200;
+            present = own.idle(false, now, this.random);
+        }
+        own.play(present);
+
+        ModelClips big = clipsOf(own, BIG_MODEL);
+
+        boolean secondScratch = false;
+        for (int pick = 0; pick < 500; pick++) {
+            RawAnimation idle = big.idle(false, now, this.random);
+            assertNotNull(idle, "no idle");
+            assertTrue(idlesOfTheNewFile.contains(idle), "an idle that the new file lacks");
+            secondScratch |= idle == idleNamed("scratch_2");
+            big.play(idle);
+            now += 200;
+        }
+        assertTrue(secondScratch, "no idle that only the new file has");
+    }
+
+    /** The scale alone does not say that the clips are the same: the leg rate would be wrong. */
+    @Test
+    void twoModelsOfOneScaleWithOtherGaitLengthsGetNewGaitClips() {
+        ModelClips own = clipsOf(null, RAPTOR);
+        own.followScale(SCALE);
+        // 3.2 and 5.8 blocks per cycle at scale 1, the strides of the species.
+        assertEquals(3.2 * SCALE / 27, own.walkClip().authoredSpeed(), DELTA);
+        assertEquals(5.8 * SCALE / 15, own.runClip().authoredSpeed(), DELTA);
+
+        ModelClips big = clipsOf(own, BIG_MODEL);
+        big.followScale(SCALE);
+
+        // No stride is measured under the name of this model, so those of the species count.
+        assertEquals(3.2 * SCALE / 34, big.walkClip().authoredSpeed(), DELTA);
+        assertEquals(5.8 * SCALE / 25, big.runClip().authoredSpeed(), DELTA);
+    }
+
+    /** A model with strides of its own steps by them, whatever the species is. */
+    @Test
+    void theStridesAreThoseOfTheModelWhereTheyAreMeasured() {
+        ModelClips clips = clipsOf(null, Constants.modLoc("tyrannosaurus_rex"));
+        clips.followScale(SCALE);
+
+        assertEquals(4.7 * SCALE / 34, clips.walkClip().authoredSpeed(), DELTA);
+        assertEquals(8.3 * SCALE / 25, clips.runClip().authoredSpeed(), DELTA);
+    }
+
+    /** An attack in the frame of the change goes on with a clip of the new file. */
+    @Test
+    void aNewModelPicksAnAttackOfItsOwnFile() {
+        ModelClips none = ModelClips.of(null, RAPTOR, RAPTOR, (_, _) -> new int[0]);
+        none.startAttack(this.random);
+        assertNull(none.attack(this.random), "a clip that the file lacks");
+        assertSame(ModelClips.STAND_STILL, none.idle(false, 0, this.random));
+        assertSame(ModelClips.STAND_STILL, none.mainIdle(0, this.random));
+        assertNull(none.lieDown(), "a clip that the file lacks");
+        assertNull(none.rest(), "a clip that the file lacks");
+
+        ModelClips withOne = ModelClips.of(none, BIG_MODEL, RAPTOR, (_, _) -> new int[] {1});
+
+        assertSame(
+                DinoAnimationAvailability.raw(AnimationChoice.ATTACK, 1),
+                withOne.attack(this.random));
+    }
+
+    /**
+     * The Sorna raptor has the idles of the Nublar one but no {@code misc.idle}. It stands still
+     * for 6 of 16 picks, as often as the Nublar raptor plays that clip, and each time for 4 to 8 s.
+     */
+    @Test
+    void aModelWithNoMainIdleStandsStillAsOftenAndAsLongAsTheMainIdleWouldPlay() {
+        ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
+        Set<RawAnimation> played = new HashSet<>();
+        int stands = 0;
+        int picks = 20_000;
+        long now = 0;
+        for (int pick = 0; pick < picks; pick++) {
+            RawAnimation idle = sorna.idle(false, now, this.random);
+            assertNotSame(MAIN_IDLE, idle, "a clip that the file lacks");
+            sorna.play(idle);
+            assertEquals(idle != ModelClips.STAND_STILL, sorna.playsIdlePick());
+            played.add(idle);
+            if (idle == ModelClips.STAND_STILL) {
+                stands++;
+                assertSame(idle, sorna.idle(false, now + 79, this.random), "a stand under 4 s");
+                now += 160;
+            } else {
+                // No idle of the file lasts longer than 8 s with its blend.
+                now += 200;
+            }
+        }
+
+        assertEquals(6 / 16.0, stands / (double) picks, 0.015);
+        Set<RawAnimation> expected =
+                IDLES.get(RAPTOR).stream()
+                        .filter(name -> !name.equals("misc.idle"))
+                        .map(ModelClipsTest::idleNamed)
+                        .collect(Collectors.toSet());
+        expected.add(ModelClips.STAND_STILL);
+        assertEquals(expected, played);
+    }
+
+    /** Sniffing goes on while the raptor sniffs, but not when the herd pauses or it floats. */
+    @Test
+    void aModelWithNoMainIdleNeverLoopsAnotherIdleInItsPlace() {
+        ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
+        long now = 0;
+        RawAnimation idle = sorna.idle(false, now, this.random);
+        while (idle == ModelClips.STAND_STILL) {
+            sorna.play(idle);
+            now += 200;
+            idle = sorna.idle(false, now, this.random);
+        }
+        sorna.play(idle);
+
+        for (int tick = 0; tick < 2000; tick++) {
+            now++;
+            RawAnimation main = sorna.mainIdle(now, this.random);
+            assertSame(ModelClips.STAND_STILL, main, "tick " + tick);
+            assertEquals(tick == 0, sorna.play(main));
+        }
+
+        assertSame(
+                ModelClips.STAND_STILL,
+                sorna.idle(false, now + 79, this.random),
+                "another idle comes at once after the pause");
+    }
+
+    /** A walk ends the stand. The next one lasts its whole time again, as a main idle does. */
+    @Test
+    void aStandAfterAWalkLastsItsWholeTimeAgain() {
+        ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
+        sorna.play(sorna.mainIdle(0, this.random));
+        sorna.stop();
+
+        sorna.play(sorna.idle(false, 75, this.random));
+
+        for (long now = 75; now < 75 + 80; now++) {
+            assertSame(ModelClips.STAND_STILL, sorna.idle(false, now, this.random), "tick " + now);
+        }
+    }
+
+    /** After the lie-down the same clip goes on, without a new start. */
+    @Test
+    void aModelWithNoRestClipKeepsItsLieDownClipForTheRest() {
+        for (Identifier model : List.of(SORNA_RAPTOR, SORNA_BRACHIOSAURUS)) {
+            ModelClips sorna = clipsOfFile(model);
+            RawAnimation down = sorna.lieDown();
+            assertNotNull(down, model + " does not lie down");
+            assertTrue(sorna.play(down));
+
+            RawAnimation rest = sorna.rest();
+
+            assertSame(down, rest, model + " plays another clip for the rest");
+            assertFalse(sorna.play(rest), model + " lies down a second time");
+        }
+    }
+
+    /** One that was hit at rest, or that comes into view, does not lie down before the player. */
+    @Test
+    void aRestThatDidNotBeginWithTheLieDownShowsItsLastFrame() {
+        ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
+        assertSame(ModelClips.LYING, sorna.rest());
+
+        sorna.play(sorna.lieDown());
+        sorna.play(sorna.first(AnimationChoice.FLINCH));
+
+        assertSame(ModelClips.LYING, sorna.rest());
+        assertTrue(sorna.play(sorna.rest()));
+        assertSame(ModelClips.LYING, sorna.rest());
+        assertFalse(sorna.play(sorna.rest()), "it starts again in each frame");
+    }
+
+    /** The files that have the clips play them, each with the loop that it had before. */
+    @Test
+    void aModelWithTheClipsPlaysItsOwn() {
+        for (String name :
+                List.of(
+                        "brachiosaurus",
+                        "dilophosaurus",
+                        "gallimimus",
+                        "triceratops",
+                        "tyrannosaurus_rex",
+                        "tyrannosaurus_rex_male",
+                        "velociraptor")) {
+            ModelClips clips = clipsOfFile(Constants.modLoc(name));
+
+            assertSame(MAIN_IDLE, clips.mainIdle(0, this.random), name);
+            assertSame(raw(AnimationChoice.SIT), clips.lieDown(), name);
+            clips.play(clips.lieDown());
+            assertSame(raw(AnimationChoice.REST), clips.rest(), name);
+            for (int pick = 0; pick < 200; pick++) {
+                assertNotSame(ModelClips.STAND_STILL, clips.idle(false, pick * 500L, this.random));
+            }
+        }
+        assertSame(
+                MAIN_IDLE, clipsOfFile(SORNA_BRACHIOSAURUS).mainIdle(0, this.random), "its own");
+    }
+
+    /** The two lists above are those of the two files. */
+    @Test
+    void theIdlesOfThisTestAreThoseOfTheFiles() {
+        IDLES.forEach((model, idles) -> {
+            for (int index = 0; index < AnimationChoice.IDLE.size(); index++) {
+                int ticks = DinoAnimationLengths.lengthTicks(model, AnimationChoice.IDLE, index);
+                String name = AnimationChoice.IDLE.name(index);
+                assertEquals(
+                        idles.contains(name),
+                        ticks != AnimationChoice.LENGTH_NOT_DEFINED,
+                        model + " " + name);
+            }
+        });
+    }
+
+    /** The clips of a model, with those that its file in the mod has. */
+    private static ModelClips clipsOfFile(Identifier model) {
+        return ModelClips.of(null, model, model, ModelClipsTest::availableInFile);
+    }
+
+    private static int[] availableInFile(Identifier model, AnimationChoice choice) {
+        return IntStream.range(0, choice.size())
+                .filter(
+                        index ->
+                                DinoAnimationLengths.lengthTicks(model, choice, index)
+                                        != AnimationChoice.LENGTH_NOT_DEFINED)
+                .toArray();
+    }
+
+    private static RawAnimation raw(AnimationChoice choice) {
+        return DinoAnimationAvailability.raw(choice, 0);
+    }
+
+    private static ModelClips clipsOf(@Nullable ModelClips before, Identifier model) {
+        return ModelClips.of(before, model, RAPTOR, ModelClipsTest::available);
+    }
+
+    /** The idles as the lists above give them; of every other choice the first name. */
+    private static int[] available(Identifier model, AnimationChoice choice) {
+        return choice == AnimationChoice.IDLE
+                ? choice.availableIndices(IDLES.get(model)::contains)
+                : new int[] {0};
+    }
+
+    private static RawAnimation idleNamed(String name) {
+        List<Integer> places =
+                IntStream.range(0, AnimationChoice.IDLE.size())
+                        .filter(index -> AnimationChoice.IDLE.name(index).equals(name))
+                        .boxed()
+                        .toList();
+        return DinoAnimationAvailability.raw(AnimationChoice.IDLE, places.getFirst());
+    }
+}

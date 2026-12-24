@@ -31,18 +31,23 @@
     "incubation_minutes": 30
   },
   "growth": {
-    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of DilophosaurusEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
+    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of DilophosaurusEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights: B17, the lead, 2026-12-23.",
     "growth_days": 31,
     "base_height_blocks": 3.01,
     "young_size_ratios": {
       "hatchling": 0.08,
       "infant": 0.32
+    },
+    "gender_size_weights": {
+      "male": 1.0,
+      "female": 1.1
     }
   },
   "body": {
-    "_basis": "weight_class: D758. adult_mass_kg: D741, the lead's 400 kg of the real animal, not scaled. waterline: D742, tuned on the model (the lead, 2026-12-23): about the upper third of the trunk is dry in the main idle and in the swim clip, and the nostrils stay at least 0.1 blocks above the water. acceleration_ticks and wade_share absent: the values of the class (D758).",
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the lead's 400 kg of the real animal, not scaled. waterline: D742, tuned on the model (the lead, 2026-12-23): about the upper third of the trunk is dry in the main idle and in the swim clip, and the nostrils stay at least 0.1 blocks above the water. wade_share: a species value (the lead, 2026-12-24); with the 0.55 of the class the largest female would wade in water 2 blocks deep, and only a swimmer climbs out of it. acceleration_ticks absent: the value of the class (D758).",
     "weight_class": "medium",
     "adult_mass_kg": 400,
+    "wade_share": 0.52,
     "waterline": 0.68
   },
   "behaviour": {

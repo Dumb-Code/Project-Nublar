@@ -2,8 +2,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
-import net.dumbcode.projectnublar.util.DinoAnimationLengths;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jetbrains.annotations.Nullable;
@@ -13,17 +11,20 @@ import com.geckolib.animation.state.AnimationTest;
 
 /**
  * Chooses a dinosaur's animations on the client (fix P10), for every species: each state plays the first
- * {@link AnimationChoice} candidate the species has ({@link DinoAnimationAvailability}), or a random one for
- * variants. Two controllers use it:
+ * {@link AnimationChoice} candidate that the file of the animal's model has ({@link DinoAnimationAvailability}), or a
+ * random one for variants. {@link ModelClips} keeps the picks and lengths of that file, and starts empty when the
+ * animal gets another model. Two controllers use it:
  * <ul>
  *   <li>{@link #movement}: stand, walk or run from the smoothed ground speed, with a minimum time in each gait, and
- *       the leg cycle rate scaled by the ground speed over the species' own stride ({@link MovementGait}, fix P12a,
+ *       the leg cycle rate scaled by the ground speed over the model's own stride ({@link MovementGait}, fix P12a,
  *       Task 45). It stops for a dead animal, so a corpse that knockback slides does not walk.</li>
  *   <li>{@link #main}, in priority order: dead, flinch, roar, attack, the server's one-shot action
  *       ({@link OneShotAction}: call, sentry, startled), sit down, get up, rest, drink, eat, swim, standing idle.
- *       Eat, drink and get up play the idle choice when the species has none of their names; dead plays
- *       nothing then (base pose). A get-up with no animation of its own, and every idle while the herd travels
- *       ({@link Dinosaur#herdTravels}) or the animal floats in deep water, play the main idle only (P13b).</li>
+ *       Eat, drink and get up play the idle choice when the model has none of their names; dead plays
+ *       nothing then (base pose). A rest with no clip of its own keeps the last frame of the lie-down clip
+ *       ({@link ModelClips#rest}). A get-up with no animation of its own, and every idle while the herd travels
+ *       ({@link Dinosaur#herdTravels}) or the animal floats in deep water, play the main idle only (P13b). An animal
+ *       whose model has no main idle stands still in its place ({@link ModelClips#STAND_STILL}).</li>
  * </ul>
  * Variant picks (attack, eat, drink) are made when the state starts; the idle pick changes after its cycle
  * finishes or after 4-8 s, but not before one full cycle played, with the main idle weighted most. These picks use
@@ -44,7 +45,8 @@ import com.geckolib.animation.state.AnimationTest;
  * ticks ({@link #blendToRest}, Task 53), as GeckoLib 4 did, then ends it. The main controller ends
  * at once ({@link #stopController}): it is written over the walk, so a blend to rest would hold the
  * bones it shares with the walk on a fading pose and hide the walk. It stops mostly when a walk
- * starts, and the walk has then taken its pose over (hand-over).
+ * starts, and the walk has then taken its pose over (hand-over). Only an animal that stands still
+ * for want of a main idle blends to rest here too ({@link #show}): no walk plays then.
  * <p>
  * Hand-over (Task 58): a start with nothing playing blends from the other controller's pose instead of from rest
  * ({@link RestartableAnimationController}), so the shared bones do not snap to rest when one controller stops as the
@@ -74,8 +76,6 @@ public final class DinoAnimator {
      * the way and the clip steps the last third, also in a hand-over.
      */
     public static final int REACTION_TRANSITION_TICKS = 2;
-    /** {@link #walkCycleTicks} before the first look-up. */
-    private static final int CYCLE_NOT_READ = Integer.MIN_VALUE;
 
     private final Dinosaur dinosaur;
     /** The two controllers, kept from their handlers, so each can hand its pose to the other (hand-over). */
@@ -84,89 +84,60 @@ public final class DinoAnimator {
 
     // State from the client tick.
     private final MovementGait gait = new MovementGait();
-    /** The species' walk and run lengths in ticks, read once ({@link DinoAnimationLengths}). */
-    private int walkCycleTicks = CYCLE_NOT_READ;
-    private int runCycleTicks;
-    /** The species' leg strides, read with the lengths ({@link MovementGait#strides}). */
-    private MovementGait.Strides strides = MovementGait.Strides.NOT_MEASURED;
-    /** The walk and run clips for the gait at {@link #clipScale}; rebuilt when the render scale changes. */
-    private MovementGait.LegClip walkClip = MovementGait.LegClip.NOT_MEASURED;
-    private MovementGait.LegClip runClip = MovementGait.LegClip.NOT_MEASURED;
-    /** The render scale the clips were built for; NaN before the first build. */
-    private float clipScale = Float.NaN;
     private boolean wasAttacking;
     private boolean wasEating;
     private boolean wasDrinking;
-    private @Nullable RawAnimation attackPick;
-    private @Nullable RawAnimation eatPick;
-    private @Nullable RawAnimation drinkPick;
     private OneShotAction lastOneShot = OneShotAction.NONE;
 
-    // State of the main controller.
-    /** What {@link #main} last asked the controller to play; {@code null} after it stopped. */
-    private @Nullable RawAnimation playing;
-    /** Play this from its start even if it is already playing (a new attack, a new one-shot, a repeated idle). */
-    private @Nullable RawAnimation restartTarget;
-    private @Nullable RawAnimation idlePick;
-    private long idlePickedAt;
-    private long idleChangeAt;
-    /** The pick's timer roll and cycle length, kept for a restart after an interruption. */
-    private long idleTimerTicks;
-    private int idleCycleTicks;
+    /** What this animator keeps of the file of the model that the animal draws; null before {@link #followModel}. */
+    private @Nullable ModelClips clips;
 
     public DinoAnimator(Dinosaur dinosaur) {
         this.dinosaur = dinosaur;
     }
 
+    /**
+     * Returns the clips of the model that the animal draws now: with another model, new ones with nothing picked. The
+     * client tick and each handler call it first; what they call then reads {@link #clips}.
+     */
+    private ModelClips followModel() {
+        this.clips = ModelClips.of(this.clips, this.dinosaur.drawnModel(), EntityType.getKey(this.dinosaur.getType()));
+        return this.clips;
+    }
+
     /** Once per client tick, after the entity moved: the gait and the starts of states. */
     public void clientTick() {
-        if (this.walkCycleTicks == CYCLE_NOT_READ) {
-            EntityType<?> type = this.dinosaur.getType();
-            this.walkCycleTicks = DinoAnimationLengths.lengthTicks(type, AnimationChoice.WALK);
-            this.runCycleTicks = DinoAnimationLengths.lengthTicks(type, AnimationChoice.RUN);
-            this.strides = MovementGait.strides(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath());
-        }
-        // The render scale grows with the animal (growth stage, SIZE gene), and the speeds its leg clips are made
-        // for grow with it.
-        float scale = this.dinosaur.scaleFactor();
-        if (scale != this.clipScale) {
-            this.clipScale = scale;
-            this.walkClip = MovementGait.LegClip.of(this.strides.walk(), scale, this.walkCycleTicks);
-            // A species with no run clip plays its walk for a run (movement()), so its run is the walk clip.
-            this.runClip = this.runCycleTicks == AnimationChoice.LENGTH_NOT_DEFINED
-                    ? this.walkClip
-                    : MovementGait.LegClip.of(this.strides.run(), scale, this.runCycleTicks);
-        }
+        ModelClips clips = followModel();
+        clips.followScale(this.dinosaur.scaleFactor());
         double dx = this.dinosaur.getX() - this.dinosaur.xo;
         double dz = this.dinosaur.getZ() - this.dinosaur.zo;
         double groundSpeed = Math.sqrt(dx * dx + dz * dz);
         double attribute = this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         if (floats()) {
-            this.gait.swimTick(groundSpeed, attribute, this.walkClip, this.runClip);
+            this.gait.swimTick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
         } else {
-            this.gait.tick(groundSpeed, attribute, this.walkClip, this.runClip);
+            this.gait.tick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
         }
 
         boolean attacking = this.dinosaur.isAttacking();
         if (attacking && !this.wasAttacking) {
-            this.attackPick = pick(AnimationChoice.ATTACK);
-            this.restartTarget = this.attackPick;
+            clips.startAttack(this.dinosaur.getRandom());
         }
         this.wasAttacking = attacking;
         boolean eating = this.dinosaur.isEating();
         if (eating && !this.wasEating) {
-            this.eatPick = pick(AnimationChoice.EAT);
+            clips.startEating(this.dinosaur.getRandom());
         }
         this.wasEating = eating;
         boolean drinking = this.dinosaur.isDrinking();
         if (drinking && !this.wasDrinking) {
-            this.drinkPick = pick(AnimationChoice.DRINK);
+            clips.startDrinking(this.dinosaur.getRandom());
         }
         this.wasDrinking = drinking;
 
         OneShotAction oneShot = this.dinosaur.oneShot();
         if (oneShot != this.lastOneShot && oneShot != OneShotAction.NONE) {
-            this.restartTarget = first(oneShot.choice());
+            clips.startOneShot(oneShot.choice());
         }
         this.lastOneShot = oneShot;
     }
@@ -183,10 +154,11 @@ public final class DinoAnimator {
             return blendToRest(state);
         }
         AnimationChoice choice = this.gait.gait() == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
-        RawAnimation animation = first(choice);
+        ModelClips clips = followModel();
+        RawAnimation animation = clips.first(choice);
         if (animation == null) {
             AnimationChoice fallback = AnimationChoice.resolve(choice, false);
-            animation = fallback == null ? null : first(fallback);
+            animation = fallback == null ? null : clips.first(fallback);
         }
         if (animation == null) {
             return blendToRest(state);
@@ -226,47 +198,45 @@ public final class DinoAnimator {
     public PlayState main(AnimationTest<Dinosaur> state) {
         this.mainController = (RestartableAnimationController<?>) state.controller();
         Dinosaur dino = this.dinosaur;
+        ModelClips clips = followModel();
         boolean reaction = !dino.isDeadOrDying() && (dino.isFlinching() || dino.isAttacking());
         state.controller().setTransitionTicks(reaction ? REACTION_TRANSITION_TICKS : MAIN_TRANSITION_TICKS);
         if (dino.isDeadOrDying()) {
-            return play(state, AnimationChoice.DEAD, first(AnimationChoice.DEAD));
+            return play(state, AnimationChoice.DEAD, clips.first(AnimationChoice.DEAD));
         }
         if (dino.isFlinching()) {
-            return play(state, AnimationChoice.FLINCH, first(AnimationChoice.FLINCH));
+            return play(state, AnimationChoice.FLINCH, clips.first(AnimationChoice.FLINCH));
         }
         if (dino.isRoaring()) {
-            return play(state, AnimationChoice.ROAR, first(AnimationChoice.ROAR));
+            return play(state, AnimationChoice.ROAR, clips.first(AnimationChoice.ROAR));
         }
         if (dino.isAttacking()) {
-            if (this.attackPick == null) {
-                this.attackPick = pick(AnimationChoice.ATTACK);
-            }
-            return play(state, AnimationChoice.ATTACK, this.attackPick);
+            return play(state, AnimationChoice.ATTACK, clips.attack(dino.getRandom()));
         }
         OneShotAction oneShot = dino.oneShot();
         if (oneShot != OneShotAction.NONE) {
-            RawAnimation animation = first(oneShot.choice());
+            RawAnimation animation = clips.first(oneShot.choice());
             if (animation != null) {
                 return set(state, animation);
             }
         }
         if (dino.isSitting()) {
-            return play(state, AnimationChoice.SIT, first(AnimationChoice.SIT));
+            return play(state, AnimationChoice.SIT, clips.lieDown());
         }
         if (dino.isRising()) {
-            return play(state, AnimationChoice.GET_UP, first(AnimationChoice.GET_UP));
+            return play(state, AnimationChoice.GET_UP, clips.first(AnimationChoice.GET_UP));
         }
         if (dino.isResting()) {
-            return play(state, AnimationChoice.REST, first(AnimationChoice.REST));
+            return play(state, AnimationChoice.REST, clips.rest());
         }
         if (dino.isDrinking()) {
-            return play(state, AnimationChoice.DRINK, this.drinkPick != null ? this.drinkPick : first(AnimationChoice.DRINK));
+            return play(state, AnimationChoice.DRINK, clips.drink());
         }
         if (dino.isEating()) {
-            return play(state, AnimationChoice.EAT, this.eatPick != null ? this.eatPick : first(AnimationChoice.EAT));
+            return play(state, AnimationChoice.EAT, clips.eat());
         }
         if (floats() && this.gait.moving()) {
-            return play(state, AnimationChoice.SWIM, first(AnimationChoice.SWIM));
+            return play(state, AnimationChoice.SWIM, clips.first(AnimationChoice.SWIM));
         }
         if (!this.gait.moving() && dino.isIdle()) {
             return idle(state, AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, dino.herdTravels(), floats()));
@@ -279,7 +249,7 @@ public final class DinoAnimator {
         return this.dinosaur.getEntityData().get(Dinosaur.IS_SWIMMING_STATE);
     }
 
-    /** Plays {@code animation} for {@code choice}, or the choice's fallback when the species has none. */
+    /** Plays {@code animation} for {@code choice}, or the choice's fallback when the model has none. */
     private PlayState play(AnimationTest<Dinosaur> state, AnimationChoice choice, @Nullable RawAnimation animation) {
         if (animation != null) {
             return set(state, animation);
@@ -291,73 +261,56 @@ public final class DinoAnimator {
     }
 
     /**
-     * Standing idle: a weighted pick of the species' idles, changed after a finished cycle or after 4-8 s, but not
-     * before one full cycle of the pick played ({@link AnimationChoice#idleChangeAt}). A pick that plays again after
-     * an interruption starts from its first frame, so its timer starts again ({@link AnimationChoice#idleTimerStarts}).
+     * Standing idle ({@link ModelClips#idle}): a weighted pick of the model's idles that changes now and then.
      * <p>
      * {@code mainOnly} (P13b, {@link AnimationChoice#mainIdleOnly}: the herd travels, the animal floats, or a get-up
-     * with no get-up animation): the main idle plays, a variant that plays blends out, and the main idle becomes the
-     * pick with its timer held at its start. So the first variant comes one full timer (4-8 s) after the herd stops
-     * travelling, the animal leaves the water or is up, not at once.
+     * with no get-up animation): the main idle plays ({@link ModelClips#mainIdle}), a variant that plays blends out,
+     * and the main idle becomes the pick with its timer held at its start. So the first variant comes one full timer
+     * (4-8 s) after the herd stops travelling, the animal leaves the water or is up, not at once. A model with no
+     * main idle stands still for as long as the main idle would play, and never plays another idle in its place.
      */
     private PlayState idle(AnimationTest<Dinosaur> state, boolean mainOnly) {
         long now = this.dinosaur.tickCount;
+        RawAnimation idle;
         if (mainOnly) {
-            return mainIdle(state, now);
+            idle = this.clips.mainIdle(now, this.dinosaur.getRandom());
+        } else {
+            boolean finished = this.clips.playsIdlePick() && state.controller().hasAnimationFinished();
+            idle = this.clips.idle(finished, now, this.dinosaur.getRandom());
         }
-        boolean finished = this.playing != null && this.playing == this.idlePick && state.controller().hasAnimationFinished();
-        boolean picked = this.idlePick == null || AnimationChoice.shouldRepickIdle(finished, now, this.idlePickedAt, this.idleChangeAt);
-        if (picked) {
-            int index = pickIndex(AnimationChoice.IDLE);
-            if (index < 0) {
-                return stop(state);
-            }
-            RawAnimation next = DinoAnimationAvailability.raw(AnimationChoice.IDLE, index);
-            if (next == this.idlePick && finished) {
-                this.restartTarget = next;
-            }
-            this.idlePick = next;
-            this.idleTimerTicks = AnimationChoice.idleTicks(this.dinosaur.getRandom().nextDouble());
-            this.idleCycleTicks = DinoAnimationLengths.lengthTicks(this.dinosaur.getType(), AnimationChoice.IDLE, index);
-        }
-        if (AnimationChoice.idleTimerStarts(picked, this.playing == this.idlePick)) {
-            this.idlePickedAt = now;
-            this.idleChangeAt = AnimationChoice.idleChangeAt(now, this.idleTimerTicks, this.idleCycleTicks, MAIN_TRANSITION_TICKS);
-        }
-        return set(state, this.idlePick);
+        return set(state, idle);
     }
 
-    /**
-     * The main idle for {@link #idle} with {@code mainOnly}: the first idle candidate the species has. Every
-     * species' {@code misc.idle} loops (its file), so no finished-cycle restart is needed here.
-     */
-    private PlayState mainIdle(AnimationTest<Dinosaur> state, long now) {
-        int[] available = DinoAnimationAvailability.available(this.dinosaur.getType(), AnimationChoice.IDLE);
-        if (available.length == 0) {
-            return stop(state);
-        }
-        RawAnimation main = DinoAnimationAvailability.raw(AnimationChoice.IDLE, available[0]);
-        if (this.idlePick != main) {
-            this.idlePick = main;
-            this.idleTimerTicks = AnimationChoice.idleTicks(this.dinosaur.getRandom().nextDouble());
-            this.idleCycleTicks = DinoAnimationLengths.lengthTicks(this.dinosaur.getType(), AnimationChoice.IDLE, available[0]);
-        }
-        this.idlePickedAt = now;
-        this.idleChangeAt = AnimationChoice.idleChangeAt(now, this.idleTimerTicks, this.idleCycleTicks, MAIN_TRANSITION_TICKS);
-        return set(state, main);
-    }
-
-    /**
-     * Asks the controller to play {@code animation}. GeckoLib does not restart an animation it already plays,
-     * so a new start of the same one (or the first play after a stop) forces a reset.
-     */
+    /** Asks the controller to play {@code animation} ({@link #show}). */
     private PlayState set(AnimationTest<Dinosaur> state, RawAnimation animation) {
-        if (animation != this.playing || animation == this.restartTarget) {
+        return show(state, this.clips, animation, this.movementController);
+    }
+
+    /**
+     * Asks the main controller to play {@code animation}, a clip of {@code clips}. GeckoLib does not restart an
+     * animation it already plays, so a new start of the same one (or the first play after a stop) forces a reset.
+     * Package-private for the test.
+     * <p>
+     * {@link ModelClips#STAND_STILL} is no clip: the pose of the clip before it blends to the base pose, and then
+     * nothing plays. {@link ModelClips#LYING} is set to its end on every frame. GeckoLib starts a clip at its first
+     * frame, whatever its time is set to, but the first frame of a blend still shows the pose before it. So the animal
+     * lies from the second frame on, and the lie-down itself never shows.
+     */
+    static PlayState show(AnimationTest<?> state, ModelClips clips, RawAnimation animation,
+            @Nullable RestartableAnimationController<?> movement) {
+        boolean starts = clips.play(animation);
+        if (animation == ModelClips.STAND_STILL) {
+            return blendToRest(state);
+        }
+        if (starts) {
             ((RestartableAnimationController<?>) state.controller()).forceAnimationReset();
         }
-        this.playing = animation;
-        this.restartTarget = null;
-        return playMain(state, animation, this.movementController);
+        playMain(state, animation, movement);
+        if (animation == ModelClips.LYING) {
+            // GeckoLib takes a time past the end of the clip as its end.
+            state.controller().setAnimationTime(Double.MAX_VALUE);
+        }
+        return PlayState.CONTINUE;
     }
 
     /**
@@ -374,7 +327,7 @@ public final class DinoAnimator {
 
     /** Stops the main controller. */
     private PlayState stop(AnimationTest<Dinosaur> state) {
-        this.playing = null;
+        this.clips.stop();
         return stopController(state);
     }
 
@@ -389,26 +342,11 @@ public final class DinoAnimator {
     }
 
     /**
-     * Stops the movement controller with a blend of the legs to rest, then ends its animation
-     * ({@link RestartableAnimationController#blendToRest}). Package-private for the test.
+     * Stops the controller with a blend of its bones to rest, then ends its animation
+     * ({@link RestartableAnimationController#blendToRest}): the movement controller when the legs stop, the main one
+     * for {@link ModelClips#STAND_STILL}. Package-private for the test.
      */
     static PlayState blendToRest(AnimationTest<?> state) {
         return ((RestartableAnimationController<?>) state.controller()).blendToRest();
-    }
-
-    private @Nullable RawAnimation first(AnimationChoice choice) {
-        return DinoAnimationAvailability.first(this.dinosaur.getType(), choice);
-    }
-
-    /** A random variant of {@code choice} among those the species has, or {@code null}. */
-    private @Nullable RawAnimation pick(AnimationChoice choice) {
-        int index = pickIndex(choice);
-        return index < 0 ? null : DinoAnimationAvailability.raw(choice, index);
-    }
-
-    /** The candidate index of a random variant of {@code choice} among those the species has, or -1. */
-    private int pickIndex(AnimationChoice choice) {
-        int[] available = DinoAnimationAvailability.available(this.dinosaur.getType(), choice);
-        return choice.pick(available, this.dinosaur.getRandom().nextDouble());
     }
 }

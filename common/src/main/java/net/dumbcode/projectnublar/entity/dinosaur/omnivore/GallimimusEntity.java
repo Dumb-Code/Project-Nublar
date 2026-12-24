@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 
 public class GallimimusEntity extends HerbivoreDinosaur {
     /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code GallimimusRenderer}). */
-    private static final float ADULT_SCALE_OFFSET = 1F;
+    public static final float ADULT_SCALE_OFFSET = 1F;
     /**
      * Adult box width, in blocks: the herd box, the same as the {@code sized()} value of the entity type.
      * Used in both size modes.
@@ -36,7 +36,7 @@ public class GallimimusEntity extends HerbivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET);
     }
 
     /**
@@ -50,6 +50,6 @@ public class GallimimusEntity extends HerbivoreDinosaur {
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 }

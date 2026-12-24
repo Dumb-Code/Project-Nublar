@@ -1,10 +1,8 @@
 package net.dumbcode.projectnublar.util;
 
-import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.cache.GeckoLibResources;
@@ -13,37 +11,38 @@ import com.geckolib.cache.animation.BakedAnimations;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
- * Tells whether a species' animation file defines a given animation.
+ * Tells whether the animation file of a model defines a given animation.
  *
  * <p>Why: the animation predicates ({@code DinoAnimator}) ask for "dead", "getup", "eat1", "drink" and "roar" on
- * every frame, but not every species file defines them. When GeckoLib cannot find a name it prints "Unable to find animation"
+ * every frame, but not every file defines them. When GeckoLib cannot find a name it prints "Unable to find animation"
  * to stdout (no logger level silences it) and retries on the next frame, so the log grows by hundreds of thousands
  * of lines. The predicate now asks this class first and does not request a missing animation.
  *
  * <p>Render path (fix P10): each action state has an {@link AnimationChoice} candidate list. {@link #available}
- * and {@link #first} give the candidate indices the species has, cached per species and state, and one shared
- * {@link RawAnimation} per candidate ({@link #raw}). They allocate nothing after the first lookup for a
- * (species, state) pair; that lookup, and a one-time WARN when the species has none of the candidates, are the
- * only slow steps.
+ * gives the candidate indices the model's file has, cached per model and state, and {@link #raw} one shared
+ * {@link RawAnimation} per candidate. They allocate nothing after the first lookup for a
+ * (model, state) pair; that lookup, and one log line when the file has none of the candidates
+ * ({@link RenderNotices}), are the only slow steps.
  *
  * <p>Client safety: {@link GeckoLibResources#getBakedAnimations()} is empty on a dedicated server, and it is empty on the
  * client until the first resource load ends. In both cases the answer is "available" and is not cached, so the
  * behaviour matches the old code until real data exists. A resource reload (F3+T) replaces the {@link BakedAnimations}
- * instance, which invalidates the cached answers for that species.
+ * instance, which invalidates the cached answers for that model.
  *
- * <p>Client only: {@link #available} and {@link #first} run on the client (render) thread. Server code must not
+ * <p>Client only: {@link #available} runs on the client (render) thread. Server code must not
  * use this class: it reads the client's GeckoLib cache. The server reads animation lengths with
  * {@link DinoAnimationLengths}.
  *
- * <p>The animation file is found by the same rule {@code DefaultedEntityGeoModel} uses: the file
- * {@code assets/<namespace>/geckolib/animations/entity/<registry path>.animation.json}, which GeckoLib caches under
- * the key {@code <namespace>:entity/<registry path>}. All species are registered this way
- * (see {@code ClientRegistrationHolder}). A species that does not follow it is treated as "available".
+ * <p>A model is named by the files that the animal draws ({@code Dinosaur.drawnModel}), such as
+ * {@code projectnublar:velociraptor}. Its animation file is found by the same rule {@code DefaultedEntityGeoModel}
+ * uses: the file {@code assets/<namespace>/geckolib/animations/entity/<path>.animation.json}, which GeckoLib caches
+ * under the key {@code <namespace>:entity/<path>}. A model with no such file is treated as "available".
  */
 public final class DinoAnimationAvailability {
-    private static final Map<EntityType<?>, Species> SPECIES = new HashMap<>();
+    private static final Map<Identifier, ModelFile> MODELS = new HashMap<>();
     private static final AnimationChoice[] CHOICES = AnimationChoice.values();
     /** One shared animation per candidate: {@code RAW[choice][candidate]}. */
     private static final RawAnimation[][] RAW = new RawAnimation[CHOICES.length][];
@@ -65,45 +64,47 @@ public final class DinoAnimationAvailability {
 
     private DinoAnimationAvailability() {}
 
-    /** Per-species cache. The cached answers are only valid while {@code baked} is the current file instance. */
-    private static final class Species {
+    /** Per-model cache. The cached answers are only valid while {@code baked} is the current file instance. */
+    private static final class ModelFile {
         final Identifier file;
-        final String name;
         BakedAnimations baked;
         /** Client: available candidate indices per choice, {@code null} until looked up. */
         final int[][] indices = new int[CHOICES.length][];
 
-        Species(Identifier file, String name) {
+        ModelFile(Identifier file) {
             this.file = file;
-            this.name = name;
         }
     }
 
     /**
-     * The candidate indices of {@code choice} the species has, in candidate order (every index while the file is
-     * not loaded). Client thread. The returned array is shared: do not change it.
+     * The candidate indices of {@code choice} the file of {@code model} has, in candidate order (every index while the
+     * file is not loaded). Client thread. The returned array is shared: do not change it.
      */
-    public static int[] available(EntityType<?> type, AnimationChoice choice) {
-        Species species = speciesOf(SPECIES, type);
-        BakedAnimations baked = current(species);
+    public static int[] available(Identifier model, AnimationChoice choice) {
+        return available(model, choice, DinoAnimationAvailability::loadedFile);
+    }
+
+    /**
+     * {@link #available(Identifier, AnimationChoice)} with the loaded files given: a unit test has no GeckoLib files.
+     *
+     * @param loadedFiles the loaded file of a GeckoLib key, or {@code null} while there is none
+     */
+    static int[] available(Identifier model, AnimationChoice choice,
+            Function<Identifier, @Nullable BakedAnimations> loadedFiles) {
+        ModelFile file = fileOf(model);
+        BakedAnimations baked = current(file, loadedFiles);
         if (baked == null) {
             return ALL[choice.ordinal()];
         }
-        int[] known = species.indices[choice.ordinal()];
+        int[] known = file.indices[choice.ordinal()];
         if (known == null) {
             known = choice.availableIndices(name -> baked.getAnimation(name) != null);
-            species.indices[choice.ordinal()] = known;
+            file.indices[choice.ordinal()] = known;
             if (known.length == 0) {
-                Constants.LOG.warn("No {} animation in {}; {} will not play one", choice, species.file, species.name);
+                RenderNotices.once(RenderNotices.Reason.MISSING_CLIP, choice + " in " + file.file);
             }
         }
         return known;
-    }
-
-    /** The first candidate of {@code choice} the species has, or {@code null} when it has none. Client thread. */
-    public static @Nullable RawAnimation first(EntityType<?> type, AnimationChoice choice) {
-        int[] available = available(type, choice);
-        return available.length == 0 ? null : RAW[choice.ordinal()][available[0]];
     }
 
     /** The shared animation for one candidate of {@code choice}. */
@@ -111,22 +112,26 @@ public final class DinoAnimationAvailability {
         return RAW[choice.ordinal()][candidate];
     }
 
-    private static Species speciesOf(Map<EntityType<?>, Species> cache, EntityType<?> type) {
-        Species species = cache.get(type);
-        if (species == null) {
-            Identifier key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-            species = new Species(Identifier.fromNamespaceAndPath(key.getNamespace(), "entity/" + key.getPath()), key.getPath());
-            cache.put(type, species);
+    private static ModelFile fileOf(Identifier model) {
+        ModelFile file = MODELS.get(model);
+        if (file == null) {
+            file = new ModelFile(Identifier.fromNamespaceAndPath(model.getNamespace(), "entity/" + model.getPath()));
+            MODELS.put(model, file);
         }
-        return species;
+        return file;
     }
 
-    /** The species' loaded file, or {@code null}; a new file instance (a reload) clears the cached answers. */
-    private static @Nullable BakedAnimations current(Species species) {
-        BakedAnimations baked = GeckoLibResources.getBakedAnimations().cache().get(species.file);
-        if (baked != null && baked != species.baked) {
-            species.baked = baked;
-            Arrays.fill(species.indices, null);
+    private static @Nullable BakedAnimations loadedFile(Identifier file) {
+        return GeckoLibResources.getBakedAnimations().cache().get(file);
+    }
+
+    /** The model's loaded file, or {@code null}; a new file instance (a reload) clears the cached answers. */
+    private static @Nullable BakedAnimations current(ModelFile file,
+            Function<Identifier, @Nullable BakedAnimations> loadedFiles) {
+        BakedAnimations baked = loadedFiles.apply(file.file);
+        if (baked != null && baked != file.baked) {
+            file.baked = baked;
+            Arrays.fill(file.indices, null);
         }
         return baked;
     }

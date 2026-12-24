@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 
 public class VelociraptorEntity extends CarnivoreDinosaur {
     /** Adult scale at {@code SIZE} gene 0 (moved from the 1.20.1 {@code VelociraptorRenderer}). */
-    private static final float ADULT_SCALE_OFFSET = 0.6F;
+    public static final float ADULT_SCALE_OFFSET = 0.6F;
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 193. Used in both size modes.
@@ -35,7 +35,7 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET);
     }
 
     /**
@@ -49,6 +49,6 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
 
     @Override
     public EntityDimensions modelBounds() {
-        return MODEL_BOUNDS;
+        return this.boundsOfDrawnModel(MODEL_BOUNDS);
     }
 }

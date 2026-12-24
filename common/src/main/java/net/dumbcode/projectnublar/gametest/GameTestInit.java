@@ -1176,6 +1176,11 @@ public final class GameTestInit {
                 () -> GenomeHatchGameTests::aBredYoungKeepsTwoCloseInheritedColours);
         TEST_FUNCTIONS.register("ananimalsavedbeforeloadswithitscolours",
                 () -> GenomeHatchGameTests::anAnimalSavedBeforeLoadsWithItsColours);
+        // The rolled look in the save (F2.4).
+        TEST_FUNCTIONS.register("ahatchedtriceratopskeepsitshornsoversaveandload",
+                () -> GenomeHatchGameTests::aHatchedTriceratopsKeepsItsHornsOverSaveAndLoad);
+        TEST_FUNCTIONS.register("colourseditedsurvivessaveandload",
+                () -> GenomeHatchGameTests::coloursEditedSurvivesSaveAndLoad);
         // Placed eggs (F1.9).
         TEST_FUNCTIONS.register("usinganeggonatopfaceplacesoneeggandtakesoneitem",
                 () -> PlacedEggGameTests::usingAnEggOnATopFacePlacesOneEggAndTakesOneItem);
@@ -2898,6 +2903,24 @@ public final class GameTestInit {
                 () -> JumpGameTests::aJumpEndsInTheTickInWhichTheBodyRisesIntoWater);
         TEST_FUNCTIONS.register("ajumpbesidewatergoeson",
                 () -> JumpGameTests::aJumpBesideWaterGoesOn);
+        TEST_FUNCTIONS.register("asetwithelevententhsoftheheightiselevententhsastallwithscalemodeonandoff",
+                () -> SkinSetGameTests::aSetWithElevenTenthsOfTheHeightIsElevenTenthsAsTallWithScaleModeOnAndOff);
+        TEST_FUNCTIONS.register("ananimalwithadroppedidhasthespeciesprofileandkeepsitsid",
+                () -> SkinSetGameTests::anAnimalWithADroppedIdHasTheSpeciesProfileAndKeepsItsId);
+        TEST_FUNCTIONS.register("afemaledilophosaurusistenpercenttallerthanamale",
+                () -> SkinSetGameTests::aFemaleDilophosaurusIsTenPercentTallerThanAMale);
+        TEST_FUNCTIONS.register("amaletyrannosaurusisastallasitsspecies",
+                () -> SkinSetGameTests::aMaleTyrannosaurusIsAsTallAsItsSpecies);
+        TEST_FUNCTIONS.register("asetwithitsownmodelneedstheroomofthatmodel",
+                () -> SkinSetGameTests::aSetWithItsOwnModelNeedsTheRoomOfThatModel);
+        TEST_FUNCTIONS.register("asetwithitsownrunspeedrunsatit",
+                () -> SkinSetGameTests::aSetWithItsOwnRunSpeedRunsAtIt);
+        TEST_FUNCTIONS.register("asetwithitsownturnrateturnsatitonbothsides",
+                () -> SkinSetGameTests::aSetWithItsOwnTurnRateTurnsAtItOnBothSides);
+        TEST_FUNCTIONS.register("aoneshotontheserverlastsaslongastheclipofthemodel",
+                () -> SkinSetGameTests::aOneShotOnTheServerLastsAsLongAsTheClipOfTheModel);
+        TEST_FUNCTIONS.register("asetwithitsownmodelplaysonlytheclipsofitsfile",
+                () -> SkinSetGameTests::aSetWithItsOwnModelPlaysOnlyTheClipsOfItsFile);
     }
 
     private GameTestInit() {

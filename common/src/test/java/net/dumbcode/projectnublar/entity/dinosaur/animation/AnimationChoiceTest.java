@@ -124,6 +124,36 @@ class AnimationChoiceTest {
     }
 
     @Test
+    void anIdlePickWithNoMainIdleInTheFileKeepsItsWeight() {
+        // sniffair, lookleft and lookright, as in the Gallimimus file, but no misc.idle: 6 of 9 picks stand still.
+        int[] variants = {2, 4, 5};
+        int[] counts = new int[AnimationChoice.IDLE.size()];
+        for (int i = 0; i < 900; i++) {
+            counts[AnimationChoice.pickIdle(variants, (i + 0.5D) / 900)]++;
+        }
+        assertEquals(600, counts[AnimationChoice.MAIN_IDLE]);
+        assertEquals(100, counts[2]);
+        assertEquals(100, counts[4]);
+        assertEquals(100, counts[5]);
+        assertEquals(AnimationChoice.MAIN_IDLE, AnimationChoice.pickIdle(new int[0], 0.999D), "no idle at all");
+    }
+
+    @Test
+    void anIdlePickWithTheMainIdleIsTheWeightedPick() {
+        int[] idle = AnimationChoice.IDLE.availableIndices(GALLIMIMUS::contains);
+        for (int i = 0; i < 1000; i++) {
+            assertEquals(AnimationChoice.IDLE.pick(idle, i / 1000D), AnimationChoice.pickIdle(idle, i / 1000D));
+        }
+    }
+
+    @Test
+    void aRestWithNoClipFallsBackToTheLieDownClip() {
+        assertSame(AnimationChoice.SIT, AnimationChoice.resolve(AnimationChoice.REST, false));
+        assertSame(AnimationChoice.REST, AnimationChoice.resolve(AnimationChoice.REST, true));
+        assertNull(AnimationChoice.resolve(AnimationChoice.SIT, false), "neither clip: the controller stops");
+    }
+
+    @Test
     void variantPickIsUniformOverAvailableAttacks() {
         int[] attacks = AnimationChoice.ATTACK.availableIndices(GALLIMIMUS::contains);
         assertEquals(2, attacks.length);
