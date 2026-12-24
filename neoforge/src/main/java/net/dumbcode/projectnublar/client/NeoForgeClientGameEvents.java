@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
+import net.dumbcode.projectnublar.client.machine.PlacementBoxes;
 import net.dumbcode.projectnublar.client.machine.WorkLoops;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
@@ -88,6 +89,7 @@ public final class NeoForgeClientGameEvents {
         Minecraft minecraft = Minecraft.getInstance();
         ClientClock.clientTick(minecraft.level, minecraft.isPaused());
         HoverBoxOverlay.clientTick(minecraft);
+        PlacementBoxes.clientTick(minecraft);
         WorkLoops.clientTick(minecraft);
     }
 

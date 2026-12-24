@@ -6,12 +6,13 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Client hooks for machine sounds, menu tabs and screen settings. After a sync, the hooks
+ * Client hooks for placement, machine sounds, menu tabs and screen settings. After a sync, the hooks
  * pass each working machine and generator to {@link WorkLoops}. They also send linked-machine
  * tabs to the open menu that the server names.
  *
@@ -30,6 +31,7 @@ public final class MachineClientHooks {
     public static void register() {
         MachineBlockEntity.setClientSyncListener(MachineClientHooks::afterSync);
         MachineMenu.setClientTabsListener(MachineClientHooks::acceptTabs);
+        MachinePartItem.setClientBlockedListener(PlacementBoxes::showBlocked);
         GeneratorSounds.setClientLoopStarter(generator -> WorkLoops.track(WorkLoop.of(generator)));
         MotionSettings.setSource(new ConfigScreenSettings());
     }
