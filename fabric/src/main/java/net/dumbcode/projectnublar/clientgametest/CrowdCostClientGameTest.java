@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -14,8 +16,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.GraphicsPreset;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -32,19 +41,43 @@ import net.minecraft.world.phys.Vec3;
  *       1920 x 1080 pixels, once with the Fast and once with the Fancy graphics.
  *   <li>The {@link Crowd}: 100 unedited Gallimimus, then 140 that a player coloured, in a window of
  *       1280 x 720 pixels with the graphics of the client tests.
+ *   <li>Both again in a window of 2560 x 1440 pixels with the Fancy graphics, as the lead plays,
+ *       and then with every graphics option at its most and 32 chunks of distance.
+ *   <li>Both in a regular world of a fixed seed, with its hills, trees, water, caves and mobs, in a
+ *       clearing at the place where a new player starts, seen from a little above the head of a
+ *       player with the land up to the horizon behind them: 2560 x 1440 pixels, on Fancy with the
+ *       16 chunks that this preset has, and with every option at its most.
  * </ul>
  *
  * <p>Each herd first stands in view once with no line, in both versions. Else the first line, that
  * of the Fast graphics, would be the one of code that Java has not compiled yet. A line in the log
  * names what the two versions do not draw alike.
  *
- * <p>Both have V-Sync off, no frame limit, and 12 chunks of render and simulation distance. The
- * page names the time 1000 and clear weather too, and so does this world.
+ * <p>All have V-Sync off and no frame limit, and but for the last one 12 chunks of render and
+ * simulation distance. The page names the time 1000 and clear weather too, and so does this world.
  *
  * <p>Opt-in, as it takes long: the test runs only when the selection names it.
  */
 public final class CrowdCostClientGameTest implements FabricClientGameTest {
     private static final WindowSize HERD_WINDOW = new WindowSize(1920, 1080, 4);
+
+    /** The lead's own screen. */
+    private static final WindowSize LARGE_WINDOW = new WindowSize(2560, 1440, 4);
+
+    private static final String REGULAR_SEED = "nublar";
+
+    /** The render distance of the Fancy preset. */
+    private static final int FANCY_CHUNKS = 16;
+
+    // The clearing in the regular world, round the middle of the crowd.
+    private static final int CLEARING_SIDE = 42;
+    private static final int CLEARING_NORTH = 50;
+    private static final int CLEARING_SOUTH = 30;
+    private static final int CLEARING_HEIGHT = 35;
+    private static final int CLEARING_DEPTH = 5;
+
+    /** So many layers of the clearing stay below the limit of one fill command. */
+    private static final int FILL_LAYERS = 4;
 
     /** The ground below the camera of the herds. */
     private static final Vec3 HERD_GROUND = new Vec3(8.5, EggScene.FLOOR_Y, -28);
@@ -71,7 +104,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     private static final int SKIN_TICKS = 40;
 
     private static final int CLIENT_TIMEOUT_TICKS = 400;
-    private static final int CHUNK_TIMEOUT_TICKS = 2400;
+    private static final int CHUNK_TIMEOUT_TICKS = 24_000;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -83,7 +116,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             StillAnimalScene scene = new StillAnimalScene(context, world);
             scene.eggs.input.command("time set 1000");
             scene.eggs.input.command("weather clear");
-            Run run = new Run(scene);
+            Run run = new Run(scene, Vec3.ZERO, false);
             Constants.LOG.info("Performance: {}", DIFFERENCES);
             try (Restore _ = scene.noHud()) {
                 try (Restore _ = scene.eggs.processor.window(HERD_WINDOW)) {
@@ -91,12 +124,112 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                     run.herds(GraphicsPreset.FAST);
                     run.herds(GraphicsPreset.FANCY);
                 }
+                try (Restore _ = scene.eggs.processor.window(LARGE_WINDOW)) {
+                    run.herds(GraphicsPreset.FANCY);
+                    try (Restore _ = FramePerformance.graphics(context, GraphicsPreset.FANCY)) {
+                        run.crowds();
+                    }
+                    try (Restore _ = FramePerformance.mostGraphics(context)) {
+                        run.herdsNow("EVERY SETTING AT ITS MOST");
+                        run.crowds();
+                    }
+                }
                 try (Restore _ = scene.eggs.processor.window(Crowd.WINDOW);
                         Restore _ = FramePerformance.graphics(context, null)) {
                     run.crowds();
                 }
             }
+            regularWorld(context);
         }
+    }
+
+    private static void regularWorld(ClientGameTestContext context) {
+        try (TestSingleplayerContext world =
+                context.worldBuilder()
+                        .setUseConsistentSettings(false)
+                        .adjustSettings(CrowdCostClientGameTest::regular)
+                        .create()) {
+            StillAnimalScene scene = new StillAnimalScene(context, world);
+            scene.eggs.input.command("time set 1000");
+            scene.eggs.input.command("weather clear");
+            Run run = new Run(scene, clearing(scene), true);
+            try (Restore _ = scene.noHud();
+                    Restore _ = scene.eggs.processor.window(LARGE_WINDOW)) {
+                try (Restore _ =
+                        FramePerformance.graphics(context, GraphicsPreset.FANCY, FANCY_CHUNKS)) {
+                    run.herdsNow("REGULAR WORLD, FANCY");
+                    run.crowds();
+                }
+                try (Restore _ = FramePerformance.mostGraphics(context)) {
+                    run.herdsNow("REGULAR WORLD, EVERY SETTING AT ITS MOST");
+                    run.crowds();
+                }
+            }
+        }
+    }
+
+    /** A new world as a player makes it, but of one seed and with a day that stands still. */
+    private static void regular(WorldCreationUiState settings) {
+        ClientGameTestScreenshots.configureWorld(settings);
+        settings.setSeed(REGULAR_SEED);
+        var presets =
+                settings.getSettings().worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET);
+        settings.setWorldType(new WorldTypeEntry(presets.getOrThrow(WorldPresets.NORMAL)));
+        GameRules rules = settings.getGameRules();
+        rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, null);
+        rules.set(GameRules.ADVANCE_TIME, false, null);
+        rules.set(GameRules.ADVANCE_WEATHER, false, null);
+    }
+
+    /**
+     * Makes a flat clearing of grass at the start of the world, so that the herds stand as in the
+     * flat world and none is inside a hill.
+     *
+     * @return the way from the middle of the crowd in the flat world to the one here
+     */
+    private static Vec3 clearing(StillAnimalScene scene) {
+        BlockPos start =
+                scene.eggs.onServer(level -> {
+                    BlockPos spawn = level.getRespawnData().pos();
+                    level.getChunk(spawn);
+                    return level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE, spawn);
+                });
+        int west = start.getX() - CLEARING_SIDE;
+        int east = start.getX() + CLEARING_SIDE;
+        int north = start.getZ() - CLEARING_NORTH;
+        int south = start.getZ() + CLEARING_SOUTH;
+        // The commands reach loaded chunks only, and those round the player are loaded.
+        scene.eggs.input.stand(
+                Vec3.atBottomCenterOf(start).add(0, 2, 0), Vec3.atBottomCenterOf(start));
+        scene.eggs.context.waitTicks(SKIN_TICKS);
+        for (int from = 0; from < CLEARING_HEIGHT; from += FILL_LAYERS) {
+            fill(scene, west, start.getY() + from, north, east, FILL_LAYERS, south, "air");
+        }
+        fill(scene, west, start.getY() - CLEARING_DEPTH, north, east, FILL_LAYERS, south, "dirt");
+        fill(scene, west, start.getY() - 1, north, east, 1, south, "grass_block");
+        boolean isGrass =
+                scene.eggs.onServer(level ->
+                        level.getBlockState(new BlockPos(west, start.getY() - 1, north))
+                                        .is(Blocks.GRASS_BLOCK)
+                                && level.getBlockState(new BlockPos(east, start.getY() - 1, south))
+                                        .is(Blocks.GRASS_BLOCK));
+        require(isGrass, "The clearing at " + start + " is not whole");
+        Constants.LOG.info("Performance: the regular world has its clearing at {}", start);
+        return Vec3.atBottomCenterOf(start).subtract(Crowd.MIDDLE);
+    }
+
+    private static void fill(
+            StillAnimalScene scene,
+            int west,
+            int bottom,
+            int north,
+            int east,
+            int layers,
+            int south,
+            String block) {
+        scene.eggs.input.command(
+                "fill %d %d %d %d %d %d minecraft:%s"
+                        .formatted(west, bottom, north, east, bottom + layers - 1, south, block));
     }
 
     /** Creates the creative flat world with no time, weather or mob change. */
@@ -119,21 +252,51 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         private final StillAnimalScene scene;
         private final ClientGameTestContext context;
 
-        private Run(StillAnimalScene scene) {
+        /** The way from each place in the flat world to the one in this world. */
+        private final Vec3 shift;
+
+        /** Whether the camera is low and sees the horizon, not only the ground round the herds. */
+        private final boolean isLow;
+
+        private Run(StillAnimalScene scene, Vec3 shift, boolean isLow) {
             this.scene = scene;
             this.context = scene.eggs.context;
+            this.shift = shift;
+            this.isLow = isLow;
+        }
+
+        private void lookAtHerds() {
+            if (this.isLow) {
+                standAt(HERD_GROUND.add(0, 4, -6), HERD_GROUND.add(0, 3, 9.5));
+            } else {
+                standAt(HERD_EYE, HERD_MIDDLE);
+            }
+        }
+
+        private void lookAtCrowd() {
+            if (this.isLow) {
+                standAt(Crowd.MIDDLE.add(0, 8, -44), Crowd.MIDDLE.add(0, 4, 0));
+            } else {
+                standAt(Crowd.EYE, Crowd.MIDDLE);
+            }
+        }
+
+        private void placeHerds() {
+            HerdCostCases.place(this.context, this.scene.eggs.world, HERD_GROUND.add(this.shift));
+            // It moves the camera to a place of its own.
+            lookAtHerds();
         }
 
         /** Draws each herd and each crowd until Java has compiled the drawing. */
         void warmUp() {
             try (Restore _ = FramePerformance.graphics(this.context, GraphicsPreset.FAST);
                     FramePerformance frames = timer()) {
-                standAt(HERD_EYE, HERD_MIDDLE);
-                HerdCostCases.place(this.context, this.scene.eggs.world, HERD_GROUND);
+                lookAtHerds();
+                placeHerds();
                 this.context.waitTicks(SKIN_TICKS);
                 frames.warmUp("the herds", WARM_UP_FRAMES);
                 this.scene.eggs.clear();
-                standAt(Crowd.EYE, Crowd.MIDDLE);
+                lookAtCrowd();
                 add(Crowd.rows(0, UNEDITED, false));
                 frames.warmUp("the unedited crowd", WARM_UP_FRAMES);
                 this.scene.eggs.clear();
@@ -144,30 +307,37 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         }
 
         void herds(GraphicsPreset preset) {
-            String name = preset.getSerializedName().toUpperCase(Locale.ROOT);
             try (Restore _ = FramePerformance.graphics(this.context, preset)) {
-                FramePerformance.logSettings(this.context, "the herds, " + name);
-                standAt(HERD_EYE, HERD_MIDDLE);
-                try (FramePerformance frames = timer()) {
-                    settled(frames, "view of the herds, empty, " + name, 0);
-                    HerdCostCases.place(this.context, this.scene.eggs.world, HERD_GROUND);
-                    this.context.waitTicks(SKIN_TICKS);
-                    settled(
-                            frames,
-                            "view with 20 Gallimimus and 10 Dilophosaurus, " + name,
-                            HerdCostCases.GALLIMIMUS + HerdCostCases.DILOPHOSAURUS);
-                }
-                this.scene.eggs.clear();
+                herdsNow(preset.getSerializedName().toUpperCase(Locale.ROOT));
             }
+        }
+
+        /** Times the herds with the graphics that are set now. */
+        void herdsNow(String name) {
+            FramePerformance.logSettings(this.context, "the herds, " + name);
+            lookAtHerds();
+            try (FramePerformance frames = timer()) {
+                settled(frames, "view of the herds, empty, " + name, 0);
+                placeHerds();
+                this.context.waitTicks(SKIN_TICKS);
+                settled(
+                        frames,
+                        "view with 20 Gallimimus and 10 Dilophosaurus, " + name,
+                        HerdCostCases.GALLIMIMUS + HerdCostCases.DILOPHOSAURUS);
+            }
+            this.scene.eggs.clear();
         }
 
         void crowds() {
             FramePerformance.logSettings(this.context, "the crowds");
-            standAt(Crowd.EYE, Crowd.MIDDLE);
+            lookAtCrowd();
             try (FramePerformance frames = timer()) {
                 settled(frames, "empty floor", 0);
                 add(Crowd.rows(0, UNEDITED, false));
                 settled(frames, UNEDITED + " Gallimimus settled", UNEDITED);
+                if (this.isLow) {
+                    ClientGameTestScreenshots.capture(this.context, "f24_regular_world");
+                }
                 this.scene.eggs.clear();
                 add(Crowd.rows(0, EDITED, true));
                 settled(frames, EDITED + " edited settled", EDITED);
@@ -186,7 +356,15 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         }
 
         private void add(List<Crowd.Animal> animals) {
-            Set<UUID> ids = Crowd.add(this.scene, animals);
+            List<Crowd.Animal> here =
+                    animals.stream()
+                            .map(animal ->
+                                    new Crowd.Animal(
+                                            animal.body(),
+                                            animal.genome(),
+                                            animal.place().add(this.shift)))
+                            .toList();
+            Set<UUID> ids = Crowd.add(this.scene, here);
             this.context.waitFor(
                     client ->
                             ids.stream()
@@ -198,7 +376,8 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         private void standAt(Vec3 eye, Vec3 target) {
             double eyeHeight =
                     this.context.computeOnClient(client -> (double) client.player.getEyeHeight());
-            this.scene.eggs.input.stand(eye.subtract(0, eyeHeight, 0), target);
+            this.scene.eggs.input.stand(
+                    eye.add(this.shift).subtract(0, eyeHeight, 0), target.add(this.shift));
             FramePerformance.awaitChunks(this.context, this.scene.eggs.world, CHUNK_TIMEOUT_TICKS);
         }
     }

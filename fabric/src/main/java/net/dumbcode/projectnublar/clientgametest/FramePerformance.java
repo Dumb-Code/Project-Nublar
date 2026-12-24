@@ -92,6 +92,10 @@ import org.jetbrains.annotations.Nullable;
 final class FramePerformance implements AutoCloseable {
     private static final int UNLIMITED = 260;
     private static final int DISTANCE_CHUNKS = 12;
+
+    /** The end of the sliders of the render and the simulation distance. */
+    private static final int MOST_CHUNKS = 32;
+
     private static final long LONGEST_STAGE_MINUTES = 40;
     private static final int BYTES_PER_MB = 1 << 20;
 
@@ -231,6 +235,12 @@ final class FramePerformance implements AutoCloseable {
      * @param preset the preset, or null for the graphics that the client test has
      */
     static Restore graphics(ClientGameTestContext context, @Nullable GraphicsPreset preset) {
+        return graphics(context, preset, DISTANCE_CHUNKS);
+    }
+
+    /** As {@link #graphics(ClientGameTestContext, GraphicsPreset)}, with another distance. */
+    static Restore graphics(
+            ClientGameTestContext context, @Nullable GraphicsPreset preset, int chunks) {
         return context.computeOnClient(client -> {
             var options = client.options;
             List<Runnable> before =
@@ -255,7 +265,7 @@ final class FramePerformance implements AutoCloseable {
             if (preset != null) {
                 options.applyGraphicsPreset(preset);
             }
-            options.renderDistance().set(DISTANCE_CHUNKS);
+            options.renderDistance().set(chunks);
             options.simulationDistance().set(DISTANCE_CHUNKS);
             options.broadcastOptions();
             return () ->
@@ -267,14 +277,40 @@ final class FramePerformance implements AutoCloseable {
     }
 
     /**
-     * Waits until the client has every chunk of the distance of {@link #graphics}, and has built
-     * the ones in view. Fabric's own wait for the download wants a square of chunks, but the server
+     * Sets every graphics option to the most that the options screen offers: the Fabulous preset,
+     * and each slider at its end, with 32 chunks of render and of simulation distance. Wait for the
+     * chunks after it with {@link #awaitChunks}.
+     */
+    static Restore mostGraphics(ClientGameTestContext context) {
+        Restore before = graphics(context, GraphicsPreset.FABULOUS);
+        context.runOnClient(client -> {
+            var options = client.options;
+            options.renderDistance().set(MOST_CHUNKS);
+            options.simulationDistance().set(MOST_CHUNKS);
+            options.biomeBlendRadius().set(7);
+            options.mipmapLevels().set(4);
+            options.maxAnisotropyBit().set(3);
+            options.entityDistanceScaling().set(5.0);
+            options.cloudRange().set(128);
+            options.weatherRadius().set(10);
+            options.menuBackgroundBlurriness().set(10);
+            options.improvedTransparency().set(true);
+            options.broadcastOptions();
+        });
+        return before;
+    }
+
+    /**
+     * Waits until the client has every chunk of the render distance that is set, and has built the
+     * ones in view. Fabric's own wait for the download wants a square of chunks, but the server
      * sends a round area.
      */
     static void awaitChunks(
             ClientGameTestContext context, TestSingleplayerContext world, int timeoutTicks) {
         var connection = world.getConnection();
-        world.getServer().waitFor(_ -> hasEveryChunk(connection.getServerPlayer()), timeoutTicks);
+        int distance = context.computeOnClient(client -> client.options.renderDistance().get());
+        world.getServer()
+                .waitFor(_ -> hasEveryChunk(connection.getServerPlayer(), distance), timeoutTicks);
         connection.waitForClientboundPackets();
         connection.waitForChunksRender(false, timeoutTicks);
         int chunks =
@@ -284,9 +320,9 @@ final class FramePerformance implements AutoCloseable {
     }
 
     /** Whether the server has sent all chunks round the place of a player. Server thread only. */
-    private static boolean hasEveryChunk(ServerPlayer player) {
+    private static boolean hasEveryChunk(ServerPlayer player, int distance) {
         if (!(player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view)
-                || view.viewDistance() != DISTANCE_CHUNKS
+                || view.viewDistance() != distance
                 || !view.center().equals(player.chunkPosition())) {
             return false;
         }
@@ -319,7 +355,8 @@ final class FramePerformance implements AutoCloseable {
                     "Performance: settings of {}: window {} x {}, GUI scale {}; {} processors, Java"
                             + " heap up to {} MB; V-Sync {}, frame limit {} (260 is none), limit when"
                             + " idle: {}; render distance {}, simulation distance {}, entity distance"
-                            + " {}; clouds {}, smooth light {}, entity shadows {}, mipmaps {}, texture"
+                            + " {}; clouds {} to {} chunks, smooth light {}, entity shadows {}, biome"
+                            + " blend {}, improved transparency {}, anisotropy bit {}, mipmaps {}, texture"
                             + " filter {}; the mipmaps are those of the option, and the block textures"
                             + " do not follow it: they keep the mipmaps that they loaded with; no"
                             + " shader pack, no optimization mod",
@@ -336,8 +373,12 @@ final class FramePerformance implements AutoCloseable {
                     options.simulationDistance().get(),
                     options.entityDistanceScaling().get(),
                     options.cloudStatus().get(),
+                    options.cloudRange().get(),
                     options.ambientOcclusion().get(),
                     options.entityShadows().get(),
+                    options.biomeBlendRadius().get(),
+                    options.improvedTransparency().get(),
+                    options.maxAnisotropyBit().get(),
                     options.mipmapLevels().get(),
                     options.textureFiltering().get());
         });

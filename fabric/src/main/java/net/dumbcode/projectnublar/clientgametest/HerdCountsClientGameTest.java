@@ -112,7 +112,7 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
 
     // The recording.
     private static final int WARM_UP_FRAMES = 60;
-    private static final int RECORDED_FRAMES = 600;
+    private static final int RECORDED_FRAMES = 2400;
     private static final int LEAST_SAMPLES = 100;
 
     /** So often the recording must show the one box that each animal makes in each round. */

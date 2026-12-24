@@ -49,7 +49,13 @@ public final class ColourWheelTextureClientGameTest implements FabricClientGameT
 
     private static void changeBrightness(Playtest test, int pass, int before) {
         var strip = test.box("BrightnessStrip");
-        int offset = strip.height() * pass / (REOPENS + 1);
+        int step = strip.height() / (REOPENS + 1);
+        int place = strip.height() * pass / (REOPENS + 1);
+        // The animal's own colour can have the brightness of a step: then half a step beside it.
+        double start = test.scene.context.computeOnClient(client -> brightness(client));
+        boolean isTaken =
+                Math.abs(1.0 - (double) place / strip.height() - start) <= BRIGHTNESS_TOLERANCE;
+        int offset = isTaken ? place - step / 2 : place;
         double expected = 1.0 - (double) offset / strip.height();
         test.check(frame -> {
             checkCount(frame.client(), before, "reopen " + pass);

@@ -12,6 +12,7 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,7 +112,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private final Map<BakedGeoModel, CodeBones> bonesByModel = new Reference2ObjectOpenHashMap<>();
 
     /** Submits the body of an animal, and its outline while it glows. */
-    private final Outline outline = new Outline(super::submitRenderTasks);
+    private final Outline outline = new Outline(this::submitBody);
+
+    /** The cubes of the bones that this renderer drew, as {@link CubeMesh} holds them. */
+    private final Reference2ObjectMap<GeoBone, CubeMesh> meshes = new Reference2ObjectOpenHashMap<>();
 
     /** Poses an animal from its clips, or as in its last pose while it is far away. */
     private final FarPose farPose = new FarPose(super::applyAnimationControllers);
@@ -285,6 +289,22 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     public void submitRenderTasks(RenderPassInfo<LivingEntityRenderState> renderPassInfo,
             OrderedSubmitNodeCollector renderTasks, @Nullable RenderType renderType) {
         this.outline.submitWithBody(renderPassInfo, renderTasks, renderType);
+    }
+
+    /** The cubes of the bones that this renderer drew. The layers over the body must draw the same ones. */
+    Reference2ObjectMap<GeoBone, CubeMesh> meshes() {
+        return this.meshes;
+    }
+
+    /** Draws the body once, with {@link CubeMesh} in place of GeckoLib's own slower way. */
+    private void submitBody(RenderPassInfo<LivingEntityRenderState> pass, OrderedSubmitNodeCollector tasks,
+            @Nullable RenderType type) {
+        if (type == null || pass.model().isMissingno()) {
+            super.submitRenderTasks(pass, tasks, type);
+            return;
+        }
+        MaskedPass.submit(pass, tasks, type, this.meshes, null, pass.packedLight(), pass.packedOverlay(),
+                pass.renderColor());
     }
 
     /**

@@ -1,9 +1,15 @@
 package net.dumbcode.projectnublar.client.renderer;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.animatable.GeoAnimatable;
+import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.model.GeoModel;
@@ -12,8 +18,15 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.GeoRenderer;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.util.RenderUtil;
+import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -27,11 +40,13 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.GlowRig;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
 import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -75,8 +90,10 @@ class MaskedPassTest {
     void onlyMaskedBonesAreDrawn() {
         Animal animal = new Animal(this.chain, MaskedPassTest::turned);
 
-        assertEquals(
-                animal.cubesOf("neck", "tail"), animal.masked(maskOf(this.chain, "neck", "tail")));
+        assertSameVertices(
+                animal.cubesOf("neck", "tail"),
+                animal.masked(maskOf(this.chain, "neck", "tail")),
+                "neck and tail");
         assertEquals(
                 2 * VERTICES_PER_CUBE, animal.masked(maskOf(this.chain, "neck", "tail")).size());
     }
@@ -88,7 +105,7 @@ class MaskedPassTest {
         List<Vertex> drawn = animal.masked(maskOf(this.chain, "eye"));
 
         assertEquals(VERTICES_PER_CUBE, drawn.size());
-        assertEquals(
+        assertSameVertices(
                 animal.cubesOf("eye"), drawn, "in the pose of the body, the neck and the head");
     }
 
@@ -104,7 +121,7 @@ class MaskedPassTest {
             List<Vertex> drawn = animal.masked(eyes);
 
             assertEquals(2 * VERTICES_PER_CUBE, drawn.size(), sex::toString);
-            assertEquals(animal.cubesOf("eye_Left", "eye_Right"), drawn, sex::toString);
+            assertSameVertices(animal.cubesOf("eye_Left", "eye_Right"), drawn, sex.toString());
         }
     }
 
@@ -115,8 +132,8 @@ class MaskedPassTest {
 
         List<String> lines =
                 BakerRig.linesOf(() -> {
-                    assertEquals(animal.whole(), animal.masked(bad));
-                    assertEquals(animal.whole(), animal.masked(bad));
+                    assertSameVertices(animal.whole(), animal.masked(bad), "the whole model");
+                    assertSameVertices(animal.whole(), animal.masked(bad), "the whole model");
                 });
 
         assertEquals(5 * VERTICES_PER_CUBE, animal.whole().size());
@@ -134,16 +151,18 @@ class MaskedPassTest {
                 maskOf(model, "head1", "crestMale4", "crestFemale1", "crestFemale5");
 
         Animal male = new Animal(model, bones -> hide(bones, "crestFemale1"));
-        assertEquals(male.cubesOf("head1", "crestMale4"), male.masked(crests));
+        assertSameVertices(male.cubesOf("head1", "crestMale4"), male.masked(crests), "male");
         assertEquals(2 * VERTICES_PER_CUBE, male.masked(crests).size());
 
         Animal female = new Animal(model, bones -> hide(bones, "crestMale1"));
-        assertEquals(
-                female.cubesOf("head1", "crestFemale1", "crestFemale5"), female.masked(crests));
+        assertSameVertices(
+                female.cubesOf("head1", "crestFemale1", "crestFemale5"),
+                female.masked(crests),
+                "female");
         assertEquals(3 * VERTICES_PER_CUBE, female.masked(crests).size());
 
         Animal bad = new Animal(model, bones -> hide(bones, "crestFemale1"));
-        assertEquals(bad.whole(), bad.masked(maskOf(model)), "a bad mask hides it too");
+        assertSameVertices(bad.whole(), bad.masked(maskOf(model)), "a bad mask hides it too");
     }
 
     /** The game collects the draws of a whole herd before it draws the first one. */
@@ -157,12 +176,265 @@ class MaskedPassTest {
             Waiting first = turned.submit(maskOf(this.chain, "eye"));
             Waiting second = still.submit(maskOf(this.chain, "tail"));
 
-            assertEquals(tail, second.draw());
-            assertEquals(eye, first.draw());
+            assertSameVertices(tail, second.draw(), "tail");
+            assertSameVertices(eye, first.draw(), "eye");
+        }
+    }
+
+    /** The shipped models have turned cubes, flat cubes and faces with no texture. */
+    @Test
+    void theBodyIsTheOneThatGeckoLibDraws() throws IOException {
+        for (String species :
+                List.of(
+                        "brachiosaurus",
+                        "dilophosaurus",
+                        "gallimimus",
+                        "triceratops",
+                        "tyrannosaurus_rex",
+                        "velociraptor")) {
+            BakedGeoModel model = this.rig.shippedModel(species);
+            Animal animal =
+                    new Animal(
+                            model,
+                            bones -> {
+                                hide(bones, "crestFemale1");
+                                for (String bone : model.boneLookup().get().keySet()) {
+                                    bones.ifPresent(bone, MaskedPassTest::bent);
+                                }
+                            });
+
+            List<Vertex> wanted = animal.whole();
+            assertSameVertices(wanted, animal.body(), species);
+            assertSameVertices(wanted, animal.body(), species + " with the kept cubes");
+        }
+    }
+
+    /** Else the mask would flicker through the body: both lie on the same place. */
+    @Test
+    void aMaskHasTheVerticesOfTheBodyToTheLastBit() throws IOException {
+        BakedGeoModel model = this.rig.shippedModel("velociraptor");
+        Animal animal = new Animal(model, MaskedPassTest::turned);
+
+        List<Vertex> eyes = animal.masked(maskOf(model, "eye_Left", "eye_Right"));
+
+        assertEquals(2 * VERTICES_PER_CUBE, eyes.size());
+        assertTrue(animal.body().containsAll(eyes));
+    }
+
+    /** The block goes past {@code addVertex} of the game, so its bytes must be the same. */
+    @Test
+    void theBlocksOfTwoBodiesHaveTheBytesOfVanilla() throws IOException {
+        Animal animal = new Animal(this.rig.shippedModel("velociraptor"), MaskedPassTest::turned);
+        List<Vertex> vertices = animal.body();
+        // Single vertices around the blocks, as when something else draws with the same texture.
+        Vertex single = vertices.getFirst();
+
+        byte[] blocks =
+                bytesOf(buffer -> {
+                    single.addTo(buffer);
+                    animal.drawBody(buffer);
+                    assertEquals(vertices.size() + 1, buffer.vertices);
+                    animal.drawBody(buffer);
+                    single.addTo(buffer);
+                    assertEquals(2, buffer.singles, "a body goes in as blocks alone");
+                });
+        byte[] vanilla =
+                bytesOf(buffer -> {
+                    single.addTo(buffer);
+                    vertices.forEach(vertex -> vertex.addTo(buffer));
+                    vertices.forEach(vertex -> vertex.addTo(buffer));
+                    single.addTo(buffer);
+                });
+
+        assertEquals((2 * vertices.size() + 2) * EntityVertices.BYTES, blocks.length);
+        assertArrayEquals(vanilla, blocks);
+    }
+
+    /** The parts of the next vertex would else go to a wrong place. */
+    @Test
+    void aBlockEndsAtItsLastVertex() {
+        bytesOf(buffer -> {
+            long first = EntityVertices.begin(buffer, 3);
+            for (int i = 0; i < 3; i++) {
+                EntityVertices.put(
+                        first + (long) i * EntityVertices.BYTES, i, 0, 0, 0, 0, 0, 0, 0, 0);
+            }
+            assertEquals(3, buffer.vertices);
+            assertEquals(first + 2L * EntityVertices.BYTES, buffer.vertexPointer);
+        });
+    }
+
+    /** As the game does for its own vertices. */
+    @Test
+    void aBlockAfterHalfAVertexIsRefused() {
+        bytesOf(buffer -> {
+            buffer.addVertex(1, 2, 3);
+            assertThrows(IllegalStateException.class, () -> EntityVertices.begin(buffer, 4));
+            buffer.setColor(-1).setUv(0, 0).setOverlay(0).setLight(0).setNormal(0, 1, 0);
+        });
+    }
+
+    /** A buffer with another format, as Iris makes them, gets each vertex by itself. */
+    @Test
+    void onlyABufferOfEntityQuadsWithRoomTakesABlock() {
+        try (var memory = new ByteBufferBuilder(1024)) {
+            var quads =
+                    new BufferBuilder(memory, PrimitiveTopology.QUADS, DefaultVertexFormat.ENTITY);
+            var blocks =
+                    new BufferBuilder(memory, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
+            var lines =
+                    new BufferBuilder(memory, PrimitiveTopology.LINES, DefaultVertexFormat.ENTITY);
+
+            assertTrue(EntityVertices.canWrite(quads, 24));
+            assertFalse(EntityVertices.canWrite(quads, 0), "a bone with no cube");
+            assertFalse(EntityVertices.canWrite(blocks, 24));
+            assertFalse(EntityVertices.canWrite(lines, 24), "the game writes them twice");
+            assertFalse(EntityVertices.canWrite(new Vertices(), 24));
+
+            quads.vertices = 16_777_215 - 24;
+            assertTrue(EntityVertices.canWrite(quads, 24));
+            assertFalse(EntityVertices.canWrite(quads, 25), "more than the game takes");
+        }
+    }
+
+    /** The vertices in the memory of the game after a draw. */
+    private static byte[] bytesOf(Consumer<CountingBuffer> draw) {
+        try (var memory = new ByteBufferBuilder(1024)) {
+            var buffer = new CountingBuffer(memory);
+            draw.accept(buffer);
+            try (MeshData mesh = buffer.buildOrThrow()) {
+                byte[] bytes = new byte[mesh.vertexBuffer().remaining()];
+                mesh.vertexBuffer().get(bytes);
+                // The game leaves the last byte of a vertex as it was in the memory.
+                for (int i = EntityVertices.BYTES - 1;
+                        i < bytes.length;
+                        i += EntityVertices.BYTES) {
+                    bytes[i] = 0;
+                }
+                return bytes;
+            }
+        }
+    }
+
+    /** A buffer of the game that counts the vertices that come one by one. */
+    private static final class CountingBuffer extends BufferBuilder {
+        private int singles;
+
+        private CountingBuffer(ByteBufferBuilder memory) {
+            super(memory, PrimitiveTopology.QUADS, DefaultVertexFormat.ENTITY);
+        }
+
+        @Override
+        public void addVertex(
+                float x,
+                float y,
+                float z,
+                int color,
+                float u,
+                float v,
+                int overlayCoords,
+                int lightCoords,
+                float nx,
+                float ny,
+                float nz) {
+            this.singles++;
+            super.addVertex(x, y, z, color, u, v, overlayCoords, lightCoords, nx, ny, nz);
+        }
+    }
+
+    /** The game and other mods may draw what they collected more than once. */
+    @Test
+    void aDrawCanBeDrawnAgainUntilTheFrameEnds() {
+        FrameCount.next();
+        Animal animal = new Animal(this.chain, MaskedPassTest::turned);
+        Waiting body = animal.submit(null);
+        Waiting eye = animal.submit(maskOf(this.chain, "eye"));
+
+        List<Vertex> first = body.draw();
+        assertEquals(first, body.draw());
+        assertEquals(eye.draw(), eye.draw());
+
+        FrameCount.next();
+        assertThrows(NullPointerException.class, body::draw, "it holds the animal no longer");
+        assertSame(body.renderer(), animal.submit(null).renderer(), "and is used again");
+    }
+
+    @Test
+    void theBodyTellsWhoListensForThePlaceOfABoneAndAMaskDoesNot() {
+        Animal animal = new Animal(this.chain, MaskedPassTest::turned);
+        List<String> heard = new ArrayList<>();
+        // As GeckoLib does before it submits an animal.
+        animal.inPlace(animal.pass::captureModelRenderPose);
+        animal.pass.addBonePositionListener("eye", (_, _, _) -> heard.add("eye"));
+
+        animal.masked(maskOf(this.chain, "eye"));
+        assertEquals(List.of(), heard);
+        animal.body();
+        assertEquals(List.of("eye"), heard);
+    }
+
+    /** GeckoLib catches the fault, and the next animal uses the same stack. */
+    @Test
+    void aDrawThatFailsLeavesTheStackAsItWas() {
+        Animal animal = new Animal(this.chain, MaskedPassTest::turned);
+        List<Vertex> wanted = animal.body();
+        Waiting body = animal.submit(null);
+        Vertices failing =
+                new Vertices() {
+                    @Override
+                    public void addVertex(
+                            float x,
+                            float y,
+                            float z,
+                            int color,
+                            float u,
+                            float v,
+                            int overlayCoords,
+                            int lightCoords,
+                            float nx,
+                            float ny,
+                            float nz) {
+                        throw new AssertionError("a fault in the first bone");
+                    }
+                };
+        PoseStack poses = animal.pass.poseStack();
+        poses.pushPose();
+        PoseStack.Pose before = poses.last();
+
+        try {
+            body.renderer().render(body.pose(), failing);
+        } catch (AssertionError | NoClassDefFoundError fault) {
+            // GeckoLib's own log needs a loader, which a unit test has not.
+            assertNotNull(fault);
+        }
+
+        assertSame(before, poses.last());
+        poses.popPose();
+        assertEquals(wanted, animal.body());
+    }
+
+    private static void assertSameVertices(List<Vertex> wanted, List<Vertex> drawn, String what) {
+        assertTrue(!wanted.isEmpty(), what);
+        assertEquals(wanted.size(), drawn.size(), what);
+        for (int i = 0; i < wanted.size(); i++) {
+            Vertex a = wanted.get(i);
+            Vertex b = drawn.get(i);
+            // One matrix in place of two rounds a little differently.
+            float[] numbersA = {a.x, a.y, a.z, a.normalX, a.normalY, a.normalZ, a.u, a.v};
+            float[] numbersB = {b.x, b.y, b.z, b.normalX, b.normalY, b.normalZ, b.u, b.v};
+            assertArrayEquals(numbersA, numbersB, 1e-4F, what + ", vertex " + i);
+            assertEquals(a.colour, b.colour, what);
+            assertEquals(a.overlay, b.overlay, what);
+            assertEquals(a.light, b.light, what);
         }
     }
 
     // The poses of the test.
+
+    /** A little of everything that a clip can do to a bone. */
+    private static void bent(BoneSnapshot bone) {
+        bone.setRotation(0.1F, -0.2F, 0.05F).setTranslation(0.5F, 1, -0.25F).setScale(1, 1.1F, 1);
+    }
 
     private static void turned(BoneSnapshots bones) {
         bones.ifPresent("body", bone -> bone.setTranslateY(3));
@@ -191,7 +463,32 @@ class MaskedPassTest {
 
     /** One vertex that was drawn. */
     private record Vertex(
-            float x, float y, float z, int colour, float u, float v, int overlay, int light) {}
+            float x,
+            float y,
+            float z,
+            int colour,
+            float u,
+            float v,
+            int overlay,
+            int light,
+            float normalX,
+            float normalY,
+            float normalZ) {
+        void addTo(VertexConsumer buffer) {
+            buffer.addVertex(
+                    this.x,
+                    this.y,
+                    this.z,
+                    this.colour,
+                    this.u,
+                    this.v,
+                    this.overlay,
+                    this.light,
+                    this.normalX,
+                    this.normalY,
+                    this.normalZ);
+        }
+    }
 
     /** A draw that was submitted and waits for the end of the frame. */
     private record Waiting(
@@ -206,6 +503,8 @@ class MaskedPassTest {
     /** One animal in one frame. It draws nothing on a screen. */
     private static final class Animal {
         private final RenderPassInfo<GeoRenderState.Impl> pass;
+        private final Reference2ObjectMap<GeoBone, CubeMesh> meshes =
+                new Reference2ObjectOpenHashMap<>();
 
         private Animal(BakedGeoModel model, Consumer<BoneSnapshots> pose) {
             this.pass =
@@ -213,7 +512,7 @@ class MaskedPassTest {
                             new BareRenderer(model, pose),
                             new GeoRenderState.Impl(),
                             new PoseStack(),
-                            null,
+                            new CameraRenderState(),
                             true);
         }
 
@@ -230,17 +529,35 @@ class MaskedPassTest {
             poses.popPose();
         }
 
-        private Waiting submit(GlowMasks.Pass mask) {
+        /** Submits a mask, or with null the whole body. */
+        private Waiting submit(GlowMasks.@Nullable Pass mask) {
             List<Waiting> submitted = new ArrayList<>();
             inPlace(() ->
                     MaskedPass.submit(
-                            this.pass, collector(submitted), null, mask, LIGHT, OVERLAY, COLOUR));
+                            this.pass,
+                            collector(submitted),
+                            null,
+                            this.meshes,
+                            mask,
+                            LIGHT,
+                            OVERLAY,
+                            COLOUR));
             assertEquals(1, submitted.size());
             return submitted.getFirst();
         }
 
         private List<Vertex> masked(GlowMasks.Pass mask) {
             return submit(mask).draw();
+        }
+
+        /** Draws the whole body into a buffer of the game. */
+        private void drawBody(VertexConsumer buffer) {
+            Waiting body = submit(null);
+            body.renderer().render(body.pose(), buffer);
+        }
+
+        private List<Vertex> body() {
+            return submit(null).draw();
         }
 
         /** What GeckoLib draws of this animal. */
@@ -305,7 +622,7 @@ class MaskedPassTest {
     }
 
     /** Notes each vertex. */
-    private static final class Vertices implements VertexConsumer {
+    private static class Vertices implements VertexConsumer {
         private final List<Vertex> drawn = new ArrayList<>();
         private boolean isRecording = true;
 
@@ -323,7 +640,8 @@ class MaskedPassTest {
                 float ny,
                 float nz) {
             if (this.isRecording) {
-                this.drawn.add(new Vertex(x, y, z, color, u, v, overlayCoords, lightCoords));
+                this.drawn.add(
+                        new Vertex(x, y, z, color, u, v, overlayCoords, lightCoords, nx, ny, nz));
             }
         }
 

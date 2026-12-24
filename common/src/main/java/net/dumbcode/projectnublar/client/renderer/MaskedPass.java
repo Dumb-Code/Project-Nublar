@@ -1,12 +1,15 @@
 package net.dumbcode.projectnublar.client.renderer;
 
 import com.geckolib.cache.model.GeoBone;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.util.RenderUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.util.Objects;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.mask.BoneMask;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -15,29 +18,47 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One draw of a mask over an animal: only the bones that show the mask, in the pose of the body. So
- * the eyes of an animal that shine cost two cubes and not a hundred.
+ * One draw of an animal: its whole body, or a mask over it. A mask draws only the bones that show
+ * it, in the pose of the body. So the eyes of an animal that shine cost two cubes and not a
+ * hundred.
  *
  * <p>It walks the bones itself, because GeckoLib draws all of them. It goes through a clear bone
  * with a drawing bone below it, and it stays out of the bones that the animal hides (the crest of
  * the other sex of a Brachiosaurus). A {@linkplain BoneMask#isBad() bad} mask draws the whole
  * model, so that the fault shows, and the log gets one line.
  *
- * <p>The game draws after it has collected every animal, so each draw needs an object of its own. A
- * draw that is done is used again: a herd makes no new ones in each frame. Render thread only.
+ * <p>The game draws after it has collected every animal, so each draw needs an object of its own.
+ * The objects of a frame are used again in the next one: a herd makes no new ones in each frame.
+ * Render thread only.
  */
 final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Runnable {
-    /** The draws that are done, linked by {@link #next}. They hold no animal. */
+    /** The draws of the frames before, linked by {@link #next}. They hold no animal. */
     private static @Nullable MaskedPass free;
+
+    /** The draws of this frame, linked by {@link #next}. Each can be drawn any number of times. */
+    private static @Nullable MaskedPass submitted;
+
+    static {
+        FrameCount.atEnd(MaskedPass::endFrame);
+    }
 
     private @Nullable MaskedPass next;
     private @Nullable RenderPassInfo<?> pass;
+
+    /** The mask, or null for the whole body. */
     private GlowMasks.@Nullable Pass mask;
+
+    /**
+     * The cubes of the bones that were drawn before; a draw adds those that miss. By reference: the
+     * hash code of a bone runs without end. The body and the masks over it use the same cubes, so
+     * their vertices are equal to the last bit and a mask never flickers through the body.
+     */
+    private @Nullable Reference2ObjectMap<GeoBone, CubeMesh> meshes;
+
     private @Nullable VertexConsumer buffer;
     private int light;
     private int overlay;
     private int colour;
-    private boolean isWholeModel;
 
     private MaskedPass() {}
 
@@ -47,7 +68,8 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
      * @param pass the pass of the animal in this frame
      * @param tasks takes the draw, in the order that the caller picked
      * @param type the render type, with the texture of the mask
-     * @param mask the mask
+     * @param meshes the cubes of the bones that were drawn before, the same as for the body
+     * @param mask the mask, or null for the whole body
      * @param light the packed light
      * @param overlay the packed overlay, for the red of a hurt animal
      * @param colour the ARGB colour that the texture is multiplied by
@@ -56,7 +78,8 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
             RenderPassInfo<?> pass,
             OrderedSubmitNodeCollector tasks,
             RenderType type,
-            GlowMasks.Pass mask,
+            Reference2ObjectMap<GeoBone, CubeMesh> meshes,
+            GlowMasks.@Nullable Pass mask,
             int light,
             int overlay,
             int colour) {
@@ -65,10 +88,12 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
             draw = new MaskedPass();
         } else {
             free = draw.next;
-            draw.next = null;
         }
+        draw.next = submitted;
+        submitted = draw;
         draw.pass = pass;
         draw.mask = mask;
+        draw.meshes = meshes;
         draw.light = light;
         draw.overlay = overlay;
         draw.colour = colour;
@@ -87,53 +112,81 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
             animal.renderPosed(this);
         } finally {
             poses.popPose();
-            release();
+            this.buffer = null;
         }
     }
 
-    private void release() {
-        this.pass = null;
-        this.mask = null;
-        this.buffer = null;
-        this.next = free;
-        free = this;
+    /** Frees the draws of the frame, so that no animal and no world stays in the memory. */
+    private static void endFrame() {
+        while (submitted != null) {
+            MaskedPass draw = submitted;
+            submitted = draw.next;
+            draw.pass = null;
+            draw.mask = null;
+            draw.meshes = null;
+            draw.next = free;
+            free = draw;
+        }
     }
 
     /** Walks the bones, while GeckoLib holds them in the pose of the animal. */
     @Override
     public void run() {
-        GlowMasks.Pass drawn = Objects.requireNonNull(this.mask);
-        this.isWholeModel = drawn.bones().isBad();
-        if (this.isWholeModel) {
+        GlowMasks.Pass drawn = this.mask;
+        boolean isWholeModel = drawn == null || drawn.bones().isBad();
+        if (drawn != null && isWholeModel) {
             RenderNotices.once(RenderNotices.Reason.BAD_MASK, drawn.texture().getPath());
         }
+        BoneMask bones = isWholeModel ? null : drawn.bones();
         RenderPassInfo<?> animal = Objects.requireNonNull(this.pass);
         for (GeoBone bone : animal.model().topLevelBones()) {
-            walk(animal, drawn.bones(), bone);
+            walk(animal, bones, bone);
         }
     }
 
-    private void walk(RenderPassInfo<?> animal, BoneMask bones, GeoBone bone) {
-        if (!this.isWholeModel && !bones.walks(bone.name())) {
+    private void walk(RenderPassInfo<?> animal, @Nullable BoneMask bones, GeoBone bone) {
+        if (bones != null && !bones.walks(bone.name())) {
             return;
         }
         PoseStack poses = animal.poseStack();
         poses.pushPose();
-        RenderUtil.prepMatrixForBone(poses, bone);
-        if (this.isWholeModel || bones.draws(bone.name())) {
-            bone.render(
-                    animal,
-                    poses,
-                    Objects.requireNonNull(this.buffer),
-                    this.light,
-                    this.overlay,
-                    this.colour);
-        }
-        if (bone.frameSnapshot == null || !bone.frameSnapshot.areChildrenHidden()) {
-            for (GeoBone child : bone.children()) {
-                walk(animal, bones, child);
+        try {
+            if (this.mask == null) {
+                // The body tells who listens for the place of a bone, as GeckoLib's own draw does.
+                RenderUtil.prepMatrixForBoneAndUpdateListeners(poses, bone, animal);
+            } else {
+                RenderUtil.prepMatrixForBone(poses, bone);
             }
+            if (bones == null || bones.draws(bone.name())) {
+                draw(animal, bone);
+            }
+            if (bone.frameSnapshot == null || !bone.frameSnapshot.areChildrenHidden()) {
+                for (GeoBone child : bone.children()) {
+                    walk(animal, bones, child);
+                }
+            }
+        } finally {
+            // GeckoLib catches what a draw throws, and goes on with the same stack.
+            poses.popPose();
         }
-        poses.popPose();
+    }
+
+    private void draw(RenderPassInfo<?> animal, GeoBone bone) {
+        PoseStack poses = animal.poseStack();
+        VertexConsumer buffer = Objects.requireNonNull(this.buffer);
+        if (!(bone instanceof CuboidGeoBone cuboid)) {
+            bone.render(animal, poses, buffer, this.light, this.overlay, this.colour);
+            return;
+        }
+        if (bone.frameSnapshot != null && bone.frameSnapshot.isHidden()) {
+            return;
+        }
+        var known = Objects.requireNonNull(this.meshes);
+        CubeMesh mesh = known.get(bone);
+        if (mesh == null) {
+            mesh = CubeMesh.of(cuboid);
+            known.put(bone, mesh);
+        }
+        mesh.write(poses.last(), buffer, this.light, this.overlay, this.colour);
     }
 }

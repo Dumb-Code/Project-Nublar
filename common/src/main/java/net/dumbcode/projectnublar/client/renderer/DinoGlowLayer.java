@@ -1,8 +1,10 @@
 package net.dumbcode.projectnublar.client.renderer;
 
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -41,6 +43,9 @@ public final class DinoGlowLayer extends GeoRenderLayer<Dinosaur, Void, LivingEn
 
     private static final int EYESHINE_ORDER = 2;
 
+    /** The cubes that the body draws. */
+    private final Reference2ObjectMap<GeoBone, CubeMesh> meshes;
+
     /**
      * Creates the layer.
      *
@@ -48,6 +53,7 @@ public final class DinoGlowLayer extends GeoRenderLayer<Dinosaur, Void, LivingEn
      */
     public DinoGlowLayer(DinosaurRenderer renderer) {
         super(renderer);
+        this.meshes = renderer.meshes();
     }
 
     /**
@@ -98,7 +104,7 @@ public final class DinoGlowLayer extends GeoRenderLayer<Dinosaur, Void, LivingEn
         }
     }
 
-    private static void submit(
+    private void submit(
             RenderPassInfo<LivingEntityRenderState> pass,
             SubmitNodeCollector tasks,
             DataTicket<GlowMasks.Pass> ticket,
@@ -110,6 +116,7 @@ public final class DinoGlowLayer extends GeoRenderLayer<Dinosaur, Void, LivingEn
                     pass,
                     tasks.order(order),
                     RenderTypes.eyes(mask.texture()),
+                    this.meshes,
                     mask,
                     LightCoordsUtil.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY,

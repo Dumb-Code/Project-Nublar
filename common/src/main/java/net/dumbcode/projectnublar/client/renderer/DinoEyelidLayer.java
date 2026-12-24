@@ -1,8 +1,10 @@
 package net.dumbcode.projectnublar.client.renderer;
 
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -28,6 +30,9 @@ public final class DinoEyelidLayer extends GeoRenderLayer<Dinosaur, Void, Living
     /** The body has the order 0. */
     private static final int ORDER = 1;
 
+    /** The cubes that the body draws. */
+    private final Reference2ObjectMap<GeoBone, CubeMesh> meshes;
+
     /**
      * Creates the layer.
      *
@@ -35,6 +40,7 @@ public final class DinoEyelidLayer extends GeoRenderLayer<Dinosaur, Void, Living
      */
     public DinoEyelidLayer(DinosaurRenderer renderer) {
         super(renderer);
+        this.meshes = renderer.meshes();
     }
 
     @Override
@@ -53,6 +59,7 @@ public final class DinoEyelidLayer extends GeoRenderLayer<Dinosaur, Void, Living
                     renderPassInfo,
                     renderTasks.order(ORDER),
                     type,
+                    this.meshes,
                     lids,
                     renderPassInfo.packedLight(),
                     renderPassInfo.packedOverlay(),
