@@ -134,7 +134,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         implements WorldlyContainer, BalmContainerProvider, BalmEnergyStorageProvider,
         HoverInfoProvider, PowerSource {
     // The compiler inlines the mod name, keeping this package independent of the root logger field.
-    private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
+    static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
 
     /** The language key of the hover box state of a generator that makes energy, "Burning". */
     public static final String BURNING_KEY = "gui.projectnublar.generator.burning";

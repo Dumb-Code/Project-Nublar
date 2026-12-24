@@ -7,7 +7,6 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.use;
 
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
@@ -161,6 +160,9 @@ public final class DyedLookGameTests {
         var generator = helper.getBlockEntity(GENERATOR, GeneratorBlockEntity.class);
         helper.assertValueEqual(generator.dye(), dye, "frame colour");
         var state = helper.getBlockState(GENERATOR);
-        helper.assertValueEqual(state.getValue(GeneratorBlock.DYED), dyed, "frame model");
+        // Read by name: an import of the block package would close a package cycle.
+        var model = state.getBlock().getStateDefinition().getProperty("dyed");
+        helper.assertTrue(model != null, "no dyed state");
+        helper.assertTrue(state.getValue(model).equals(dyed), "frame model");
     }
 }

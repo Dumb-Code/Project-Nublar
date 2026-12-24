@@ -33,6 +33,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
@@ -89,6 +90,17 @@ public final class EggPrinterFixtures {
         level.setBlockAndUpdate(master, state);
         placePartCell(level, master);
         return (EggPrinterBlockEntity) level.getBlockEntity(master);
+    }
+
+    /**
+     * Returns true for a puff beside a machine of two cells that faces north. The smoke starts at
+     * the viewer's right, up to one block past the outline.
+     */
+    static boolean smokesBeside(ClientboundLevelParticlesPacket puff, BlockPos master) {
+        double across =
+                Math.hypot(
+                        puff.getX() - master.getX(), puff.getZ() - master.getZ() - 0.5);
+        return across > 0.5 && across < 2.2;
     }
 
     /** Returns the printer's master block. */

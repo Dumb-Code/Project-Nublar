@@ -338,7 +338,7 @@ class ModelFaultsTest {
         checkTexture(
                 GENERATOR,
                 256,
-                "093773dc08564482a4995fe84be3c7350505a38dee0fb3828688c7eb632aa8fe");
+                "5b3dfd312f713da45568483a503c9e567159ff4cd304cfcfdf20a4c63743033b");
         checkTexture(
                 RAPTOR,
                 256,

@@ -18,7 +18,6 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
-import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 
 /**
@@ -119,14 +118,6 @@ public final class EggOpening {
         float height = Math.max(base.height(), height(eggModel, scale));
         return width == base.width() && height == base.height()
                 ? base : EntityDimensions.scalable(width, height);
-    }
-
-    /** Centres the intact item on its base and applies its positive scale in the turned frame. */
-    public static void placeShell(Matrix4f pose, AABB bounds, float scale) {
-        pose.scale(scale).translate(
-                (float) (-(bounds.minX + bounds.maxX) / 2),
-                (float) -bounds.minY,
-                (float) (-(bounds.minZ + bounds.maxZ) / 2));
     }
 
     /**

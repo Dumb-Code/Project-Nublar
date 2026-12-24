@@ -7,7 +7,6 @@ import com.geckolib.util.GeckoLibUtil;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.LargeGeneratorParts;
@@ -232,7 +231,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         boolean networkHold = held;
         boolean networkRide = riding;
         long networkTripTime = tripAtGameTime;
-        try (var reporter = new ProblemReporter.ScopedCollector(problemPath(), Constants.LOG)) {
+        try (var reporter = new ProblemReporter.ScopedCollector(problemPath(), LOG)) {
             loadWithComponents(TagValueInput.create(
                     reporter, server.registryAccess(), Objects.requireNonNull(part.handover())));
         }

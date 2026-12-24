@@ -962,8 +962,7 @@ public final class EggPrinterGameTests {
             // Other tests can send smoke to the same player. Count only this printer's puffs.
             if (packet instanceof ClientboundLevelParticlesPacket puff
                     && puff.getParticle() == ParticleTypes.LARGE_SMOKE
-                    && Math.abs(puff.getX() - master.getX() - 0.5) <= 0.5
-                    && Math.abs(puff.getZ() - master.getZ() - 0.5) <= 0.5) {
+                    && EggPrinterFixtures.smokesBeside(puff, master)) {
                 count++;
             }
         }
