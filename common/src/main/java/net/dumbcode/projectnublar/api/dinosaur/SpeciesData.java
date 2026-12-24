@@ -780,8 +780,9 @@ public record SpeciesData(
      *                             an adult at its run speed; 0 for no limit
      * @param adultStepHeightBlocks {@code adult_step_height_blocks}: the highest step of an adult;
      *                             empty for the step that the height of the movement box gives
-     * @param pathNodeCap          {@code path_node_cap}: the most nodes that one path search of the
-     *                             animal looks at
+     * @param pathNodeCap          {@code path_node_cap}: the most places that one path search of
+     *                             the animal looks at on land; one that comes to water in which it
+     *                             swims looks at 560, or at this number when it is higher
      * @param leaves               {@code leaves}: what the animal does at leaves
      * @param breaksLogsOnCharge   {@code breaks_logs_on_charge}: whether a charge breaks logs
      */
