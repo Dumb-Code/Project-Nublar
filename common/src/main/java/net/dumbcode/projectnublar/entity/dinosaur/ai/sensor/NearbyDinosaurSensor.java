@@ -71,7 +71,7 @@ public class NearbyDinosaurSensor <E extends Dinosaur> extends PredicateSensor<E
             radius = new SquareRadius(dist, dist);
         }
 
-        List<Dinosaur> entities = EntityRetrievalUtil.getEntities(level, entity.getBoundingBox().inflate(radius.xzRadius(), radius.yRadius(), radius.xzRadius()), Dinosaur.class, dinosaur -> predicate().test(entity, dinosaur));
+        List<Dinosaur> entities = EntityRetrievalUtil.getEntities(level, entity.bodyBoxInWorld().inflate(radius.xzRadius(), radius.yRadius(), radius.xzRadius()), Dinosaur.class, dinosaur -> predicate().test(entity, dinosaur));
 
         entities.sort(Comparator.comparingDouble(entity::distanceToSqr));
 

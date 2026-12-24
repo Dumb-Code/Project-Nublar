@@ -176,7 +176,7 @@ public final class LandPathGameTests {
             GameTestHelper helper) {
         fillSlabBank(helper);
         Dinosaur brachiosaurus = walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
-        GrowthGameTests.assertNear(helper, brachiosaurus.maxUpStep(), 3.5, 0, "the step height");
+        GrowthGameTests.assertNear(helper, brachiosaurus.maxUpStep(), 2.5, 0, "the step height");
         reachesFoodOnTheSlabBank(helper, brachiosaurus);
     }
 
@@ -217,9 +217,10 @@ public final class LandPathGameTests {
     }
 
     /**
-     * Vanilla tries no rise from a place with a block just above the body. The young Triceratops is
-     * 2.2 blocks high, so it covers three cells, and the block lies in the fourth. It is above the
-     * last column before the rise only: the column of the rise itself is free.
+     * Vanilla tries no rise from a place with a block just above the body. The box by which the
+     * young Triceratops walks is 2.1 blocks high, so it covers three cells, and the block lies in
+     * the fourth. It is above the last column before the rise only: the column of the rise itself
+     * is free.
      */
     public static void aColumnUnderAnOverhangGivesNoRise(GameTestHelper helper) {
         fillBank(helper, 1);
@@ -254,9 +255,10 @@ public final class LandPathGameTests {
     }
 
     /**
-     * The step is 2.5 blocks, and the head of the animal is at 13.43 before it. The beam lies over
-     * its back only, 1.57 blocks above it and then 2.57, so it is not over the way on the bank. The
-     * game lifts the whole body before it moves over the bank.
+     * The step is 2.5 blocks, and the back of the animal, the top of the box by which it walks, is
+     * at 6.74 before it. The beam lies over its back only, 2.26 blocks above it and then 3.26, so
+     * it is not over the way on the bank. The game lifts the whole box before it moves over the
+     * bank. The neck is not in that box, so the beam does not hold it.
      */
     public static void aBrachiosaurusDoesNotGoUpABankWithABeamCloseOverItsBack(
             GameTestHelper helper) {
@@ -265,10 +267,10 @@ public final class LandPathGameTests {
         BlockState air = Blocks.AIR.defaultBlockState();
         // Both rows are above the arena, which vanilla does not clear.
         helper.runBeforeTestEnd(() -> {
-            fillLine(helper, BANK_X - 3, 15, air);
-            fillLine(helper, BANK_X - 3, 16, air);
+            fillLine(helper, BANK_X - 3, 9, air);
+            fillLine(helper, BANK_X - 3, 10, air);
         });
-        fillLine(helper, BANK_X - 3, 15, stone);
+        fillLine(helper, BANK_X - 3, 9, stone);
         Dinosaur brachiosaurus = walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
         BlockPos goal = new BlockPos(BANK_X + 5, FLOOR_Y + 3, MIDDLE_ROW);
         helper.startSequence()
@@ -277,8 +279,8 @@ public final class LandPathGameTests {
                         NO_WAY_TICKS,
                         () -> {
                             assertBelowBank(helper, brachiosaurus);
-                            fillLine(helper, BANK_X - 3, 15, air);
-                            fillLine(helper, BANK_X - 3, 16, stone);
+                            fillLine(helper, BANK_X - 3, 9, air);
+                            fillLine(helper, BANK_X - 3, 10, stone);
                             walkTo(helper, brachiosaurus, goal);
                         })
                 .thenWaitUntil(() -> {
@@ -286,6 +288,7 @@ public final class LandPathGameTests {
                             brachiosaurus.getNavigation().isDone(), "the animal still walks");
                     assertHeight(helper, brachiosaurus, 3.5);
                 })
+                .thenExecute(() -> fillLine(helper, BANK_X - 3, 10, air))
                 .thenSucceed();
     }
 

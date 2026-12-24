@@ -30,16 +30,17 @@ import net.minecraft.world.phys.Vec3;
  *
  * <ul>
  *   <li>{@code growth_rex_on_0}: a Tyrannosaurus hatchling, and right beside its tail a much
- *       smaller Velociraptor. Each stands on the floor, and the top of its hitbox is at the top of
- *       its head or back.
+ *       smaller Velociraptor. Each stands on the floor. The top of the hitbox is a little under the
+ *       head of the first, and at three quarters of the height of the second.
  *   <li>{@code growth_rex_on_25}, {@code _50}, {@code _100}: the same Tyrannosaurus at a quarter
- *       and a half of its growth and as an adult. The hitbox ends at the top of the model in each.
- *   <li>{@code growth_rex_off_0} to {@code _100}: the same with the other size mode. Its hitbox is
- *       narrower and ends at three quarters of the model's height, in all four alike.
+ *       and a half of its growth and as an adult. The hitbox ends a little under the top of the
+ *       model in each, in all four alike.
+ *   <li>{@code growth_rex_off_0} to {@code _100}: the same with the other size mode. Nothing looks
+ *       different.
  *   <li>{@code growth_step_before} and {@code growth_step_after}: one step of the growth lies
  *       between them. The two animals have the same pose, and the same size to the eye.
  *   <li>{@code growth_roof_full}: a Triceratops under a stone roof two blocks above the floor. Its
- *       hitbox ends just under the roof, and no part of its back or frill is in the stone.
+ *       hitbox ends a little under the roof, and no part of its back or frill is in the stone.
  *   <li>{@code growth_roof_gone_part}: no roof; the same animal is larger than before.
  *   <li>{@code growth_roof_gone_adult}: the same animal, adult: half as high again as under the
  *       roof.
@@ -59,11 +60,6 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
     /** The size against an adult at the growth of 0, a quarter, a half and 1. */
     private static final Map<Integer, Double> SIZES =
             Map.of(0, 0.08, 25, 0.32, 50, 0.54667, 100, 1.0);
-
-    /** The hitbox of an adult Tyrannosaurus and of a Velociraptor with the size mode off. */
-    private static final double REX_BOX_MODE_OFF = 3.0;
-
-    private static final double RAPTOR_BOX_MODE_OFF = 0.6;
 
     /** A Velociraptor hatchling of half the size: a twelfth and a half of 0.5. */
     private static final double SMALL_RATIO = 0.04;
@@ -129,8 +125,6 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
         String mode = isScaleModeOn ? "on" : "off";
         Body rexBody = Body.TYRANNOSAURUS;
         Body raptorBody = Body.VELOCIRAPTOR;
-        double rexBox = isScaleModeOn ? rexBody.boxHeight : REX_BOX_MODE_OFF;
-        double raptorBox = isScaleModeOn ? raptorBody.boxHeight : RAPTOR_BOX_MODE_OFF;
         Vec3 beside = StillAnimalScene.SPOT.add(0.75, 0, 0);
 
         boolean before = scene.setScaleMode(isScaleModeOn);
@@ -142,7 +136,7 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
         } finally {
             scene.setScaleMode(before);
         }
-        sizes.check(small, raptorBody, SMALL_RATIO, raptorBox, "small hatchling, mode " + mode);
+        sizes.check(small, raptorBody, SMALL_RATIO, "small hatchling, mode " + mode);
         AABB both =
                 rexBody.sideView(StillAnimalScene.SPOT, SIZES.get(0))
                         .minmax(raptorBody.sideView(beside, SMALL_RATIO));
@@ -155,7 +149,7 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
                 age = percent;
             }
             double ratio = SIZES.get(percent);
-            sizes.check(rex, rexBody, ratio, rexBox, "Tyrannosaurus " + percent + " % " + mode);
+            sizes.check(rex, rexBody, ratio, "Tyrannosaurus " + percent + " % " + mode);
             scene.look(percent == 0 ? both : rexBody.sideView(StillAnimalScene.SPOT, ratio));
             scene.picture("growth_rex_" + mode + "_" + percent);
             if (percent == 0) {
@@ -245,7 +239,7 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
         double held = awaitStill(scene, animal);
         scene.check(
                 held > ROOF_BLOCKS - 1.1 * HELD_STEP_BLOCKS && held <= ROOF_BLOCKS,
-                "Under a roof of 2 blocks the hitbox is " + held + " blocks high");
+                "Under a roof of 2 blocks the body is " + held + " blocks high");
         double drawnHeld = sizes.drawnHeight(animal, body);
         scene.check(drawnHeld <= ROOF_BLOCKS, "The model is " + drawnHeld + " high under the roof");
         scene.lookLevel(body.sideView(StillAnimalScene.SPOT, 1));
@@ -271,7 +265,7 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
         require(isShown, "The Triceratops stayed at " + last + " blocks with no roof");
         Constants.LOG.info("Playtest: the Triceratops caught up in {} ticks", tick);
         scene.check(tick <= CATCH_UP_TICKS, "It took " + tick + " ticks to catch up");
-        sizes.check(animal, body, 1, body.boxHeight, "Triceratops with no roof");
+        sizes.check(animal, body, 1, "Triceratops with no roof");
         scene.picture("growth_roof_gone_adult");
         scene.eggs.clear();
     }
@@ -289,13 +283,13 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
         scene.eggs.context.waitFor(client -> client.level.getBlockState(middle).is(block));
     }
 
-    /** Waits until the animal's hitbox did not grow for three passes; returns its height. */
+    /** Waits until the animal's body did not grow for three passes; returns its height. */
     private static double awaitStill(StillAnimalScene scene, UUID id) {
         double height = 0;
         int stillTicks = 0;
         for (int tick = 0; tick < 3 * CATCH_UP_TICKS && stillTicks < 3 * PASS_TICKS; tick++) {
             scene.eggs.context.waitTick();
-            double now = scene.onClient(id, (client, animal) -> (double) animal.getBbHeight());
+            double now = scene.onClient(id, (client, animal) -> (double) animal.bodyBox().height());
             stillTicks = now == height ? stillTicks + 1 : 0;
             height = now;
         }
@@ -316,9 +310,9 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
         UUID adult = scene.spawn(body, 1, adultAt);
         UUID young = scene.spawn(body, 0.5, halfAt);
         UUID baby = scene.spawn(body, 0, newbornAt);
-        sizes.check(adult, body, 1, body.boxHeight, body + " adult");
-        sizes.check(young, body, half, body.boxHeight, body + " half-grown");
-        sizes.check(baby, body, newborn, body.boxHeight, body + " newborn");
+        sizes.check(adult, body, 1, body + " adult");
+        sizes.check(young, body, half, body + " half-grown");
+        sizes.check(baby, body, newborn, body + " newborn");
 
         String picture = "growth_family_" + body.name().toLowerCase(Locale.ROOT);
         scene.look(
@@ -370,11 +364,11 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
         }
 
         /** Checks the hitbox and the drawn model of an animal of a size ratio. */
-        void check(UUID id, Body body, double ratio, double adultBox, String who) {
-            this.scene.awaitHeight(id, ratio * adultBox);
+        void check(UUID id, Body body, double ratio, String who) {
+            this.scene.awaitHeight(id, ratio * body.boxHeight);
             double box = this.scene.onClient(id, (client, animal) -> (double) animal.getBbHeight());
             double drawn = drawnHeight(id, body);
-            double expected = box * body.modelTop / adultBox;
+            double expected = box * body.modelTop / body.boxHeight;
             Constants.LOG.info("Playtest: {}: box {}, model {}", who, box, drawn);
             this.scene.check(
                     Math.abs(drawn / expected - 1) < SIZE_TOLERANCE,

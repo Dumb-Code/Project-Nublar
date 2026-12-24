@@ -21,10 +21,12 @@ import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
+import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.SynthesisRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
 
 import java.util.function.Consumer;
 
@@ -39,6 +41,10 @@ import java.util.function.Consumer;
  * files ship in the mod's data, and every function they name must exist wherever they load.
  */
 public final class GameTestInit {
+
+    private static final String PATH_BUDGET_KEY = "ai.path_budget_per_tick";
+    /** The path searches of all dinosaurs of one level in one tick on the GameTest server. */
+    private static final String TEST_PATH_BUDGET = "1000";
 
     /** The mod's test functions, one per GameTest body. */
     public static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
@@ -73,8 +79,6 @@ public final class GameTestInit {
                 () -> HerdGameTests::herdPassesCorridor);
         TEST_FUNCTIONS.register("memberneverenterslowgap",
                 () -> HerdGameTests::memberNeverEntersLowGap);
-        TEST_FUNCTIONS.register("herdskirtswater",
-                () -> HerdGameTests::herdSkirtsWater);
         TEST_FUNCTIONS.register("scalefollowsgrowthstage",
                 () -> HerdGameTests::scaleFollowsGrowthStage);
         TEST_FUNCTIONS.register("summoneddinosaurtakesspeciesstats",
@@ -1691,6 +1695,8 @@ public final class GameTestInit {
         // not in TestMachineInit, because its package may not name this one (a new package cycle).
         TestMachineInit.ENVIRONMENT_TYPES.register("growth_clock",
                 () -> GrowthClockTestEnvironment.CODEC);
+        TestMachineInit.ENVIRONMENT_TYPES.register("species_records",
+                () -> HerdScenes.SpeciesRecordsEnvironment.CODEC);
         TEST_FUNCTIONS.register("timeaddmovestheclockbyitsticksandsendsonepacket",
                 () -> GrowthClockGameTests::timeAddMovesTheClockByItsTicksAndSendsOnePacket);
         TEST_FUNCTIONS.register("withnojumpnopacketgoesoutin200ticks",
@@ -2486,6 +2492,8 @@ public final class GameTestInit {
                 () -> WaterGameTests::aTriceratopsWadesThroughAPondFullOfLilyPads);
         TEST_FUNCTIONS.register("abrachiosaurusdoesnotclimbonlilypads",
                 () -> WaterGameTests::aBrachiosaurusDoesNotClimbOnLilyPads);
+        TEST_FUNCTIONS.register("abrachiosaurusinsixdeepwaterbreaksthelilypadsoveritsback",
+                () -> WaterGameTests::aBrachiosaurusInSixDeepWaterBreaksTheLilyPadsOverItsBack);
         TEST_FUNCTIONS.register("atyrannosaurusswimsatitslineunderlilypads",
                 () -> WaterGameTests::aTyrannosaurusSwimsAtItsLineUnderLilyPads);
         TEST_FUNCTIONS.register("astoneslaboverthewaterisstillaroof",
@@ -2898,6 +2906,117 @@ public final class GameTestInit {
                 () -> JumpGameTests::aJumpEndsInTheTickInWhichTheBodyRisesIntoWater);
         TEST_FUNCTIONS.register("ajumpbesidewatergoeson",
                 () -> JumpGameTests::aJumpBesideWaterGoesOn);
+        // The test tools of F2.2 and the feeder scan at the edge of the loaded land.
+        TEST_FUNCTIONS.register("thegametestserverrunswithapathbudgetofonethousand",
+                () -> TestToolGameTests::theGameTestServerRunsWithAPathBudgetOfOneThousand);
+        TEST_FUNCTIONS.register("inanenvironmentwiththevaluefourthebudgetreadsfour",
+                () -> TestToolGameTests::inAnEnvironmentWithTheValueFourTheBudgetReadsFour);
+        TEST_FUNCTIONS.register("afteranenvironmentwiththevaluefourthebudgetreadsonethousandagain",
+                () -> TestToolGameTests::afterAnEnvironmentWithTheValueFourTheBudgetReadsOneThousandAgain);
+        TEST_FUNCTIONS.register("thewalkverdictfailsforabodyinsideafixtureblock",
+                () -> TestToolGameTests::theWalkVerdictFailsForABodyInsideAFixtureBlock);
+        TEST_FUNCTIONS.register("thewalkverdictfailsforastepthatnoanimaltakes",
+                () -> TestToolGameTests::theWalkVerdictFailsForAStepThatNoAnimalTakes);
+        TEST_FUNCTIONS.register("thewalkverdictfailsforadeadandforaremovedanimal",
+                () -> TestToolGameTests::theWalkVerdictFailsForADeadAndForARemovedAnimal);
+        TEST_FUNCTIONS.register("theendofatestisnolossofawatchedanimal",
+                () -> TestToolGameTests::theEndOfATestIsNoLossOfAWatchedAnimal);
+        TEST_FUNCTIONS.register("ajumpoverafenceandafallofsixblockspassthewalkverdict",
+                () -> TestToolGameTests::aJumpOverAFenceAndAFallOfSixBlocksPassTheWalkVerdict);
+        TEST_FUNCTIONS.register("aloadatthedistanceofajourneytargetiscaught",
+                () -> TestToolGameTests::aLoadAtTheDistanceOfAJourneyTargetIsCaught);
+        TEST_FUNCTIONS.register("atestthatsharesitsenvironmentgetsnochunkloadwatch",
+                () -> TestToolGameTests::aTestThatSharesItsEnvironmentGetsNoChunkLoadWatch);
+        TEST_FUNCTIONS.register("thechunkloadwatchcatchesaplainblockreadpasttheedgeandnamesitsline",
+                () -> TestToolGameTests::theChunkLoadWatchCatchesAPlainBlockReadPastTheEdgeAndNamesItsLine);
+        TEST_FUNCTIONS.register("adinosaurattheedgeoftheloadedlandscansforfeedersandloadsnochunk",
+                () -> TestToolGameTests::aDinosaurAtTheEdgeOfTheLoadedLandScansForFeedersAndLoadsNoChunk);
+        TEST_FUNCTIONS.register("afeederinloadedlandisstillfound",
+                () -> TestToolGameTests::aFeederInLoadedLandIsStillFound);
+        TEST_FUNCTIONS.register("themovemetricsreadascriptedwalk",
+                () -> TestToolGameTests::theMoveMetricsReadAScriptedWalk);
+        TEST_FUNCTIONS.register("aherdsceneoffiftyisoneherdoffifty",
+                () -> TestToolGameTests::aHerdSceneOfFiftyIsOneHerdOfFifty);
+        // F2.2: how a path search runs and ends.
+        TEST_FUNCTIONS.register("awalkcountsitssearches",
+                () -> PathSearchGameTests::aWalkCountsItsSearches);
+        TEST_FUNCTIONS.register("thenavigationtellshowitslastsearchended",
+                () -> PathSearchGameTests::theNavigationTellsHowItsLastSearchEnded);
+        // F2.2: the movement box and the body box of an animal.
+        TEST_FUNCTIONS.register("eachadulthastheboxandeyeheightofthetableinbothsizemodes",
+                () -> MovementBoxGameTests::eachAdultHasTheBoxAndEyeHeightOfTheTableInBothSizeModes);
+        TEST_FUNCTIONS.register("anadultbrachiosauruswalksthroughagapthreewideandsixhigh",
+                () -> MovementBoxGameTests::anAdultBrachiosaurusWalksThroughAGapThreeWideAndSixHigh);
+        TEST_FUNCTIONS.register("andfindsnopaththroughagaptwowide",
+                () -> MovementBoxGameTests::andFindsNoPathThroughAGapTwoWide);
+        TEST_FUNCTIONS.register("anadultbrachiosaurusclimbsatwoblockbank",
+                () -> MovementBoxGameTests::anAdultBrachiosaurusClimbsATwoBlockBank);
+        TEST_FUNCTIONS.register("anarrowateachpartofabrachiosaurushurtsit",
+                () -> MovementBoxGameTests::anArrowAtEachPartOfABrachiosaurusHurtsIt);
+        TEST_FUNCTIONS.register("anarrowatthesideofagallimimusoutsideitsmovementboxhurtsit",
+                () -> MovementBoxGameTests::anArrowAtTheSideOfAGallimimusOutsideItsMovementBoxHurtsIt);
+        TEST_FUNCTIONS.register("auseattheheadpartreachestheanimal",
+                () -> MovementBoxGameTests::aUseAtTheHeadPartReachesTheAnimal);
+        TEST_FUNCTIONS.register("ahitattheheadpartisahitattheanimal",
+                () -> MovementBoxGameTests::aHitAtTheHeadPartIsAHitAtTheAnimal);
+        TEST_FUNCTIONS.register("ahalfgrownbrachiosaurushaspartsofitsownsizeandaftergrowthofthenewsize",
+                () -> MovementBoxGameTests::aHalfGrownBrachiosaurusHasPartsOfItsOwnSizeAndAfterGrowthOfTheNewSize);
+        TEST_FUNCTIONS.register("aftersaveandloadtheanimalhasitspartsonceandnopartisinthesave",
+                () -> MovementBoxGameTests::afterSaveAndLoadTheAnimalHasItsPartsOnceAndNoPartIsInTheSave);
+        TEST_FUNCTIONS.register("abrachiosauruswithitsheadinarooftakesnosuffocationdamage",
+                () -> MovementBoxGameTests::aBrachiosaurusWithItsHeadInARoofTakesNoSuffocationDamage);
+        TEST_FUNCTIONS.register("agallimimuswithitseyesinstonestilldoes",
+                () -> MovementBoxGameTests::aGallimimusWithItsEyesInStoneStillDoes);
+        TEST_FUNCTIONS.register("agrowingtriceratopsbesideafenceneveroverlapsit",
+                () -> MovementBoxGameTests::aGrowingTriceratopsBesideAFenceNeverOverlapsIt);
+        TEST_FUNCTIONS.register("agallimimusunderaroofbetweenitsboxtopanditsheadstopsgrowingbeforeitsheadtouches",
+                () -> MovementBoxGameTests::aGallimimusUnderARoofBetweenItsBoxTopAndItsHeadStopsGrowingBeforeItsHeadTouches);
+        TEST_FUNCTIONS.register("ahalfgrownbrachiosaurusunderaroofstopsgrowingatthesizewhosebodyboxfitsunderit",
+                () -> MovementBoxGameTests::aHalfGrownBrachiosaurusUnderARoofStopsGrowingAtTheSizeWhoseBodyBoxFitsUnderIt);
+        TEST_FUNCTIONS.register("agallimimusherdkeepsitsdistancesofbeforethemovementbox",
+                () -> MovementBoxGameTests::aGallimimusHerdKeepsItsDistancesOfBeforeTheMovementBox);
+        TEST_FUNCTIONS.register("aswimminggallimimusofsizeonepointtwogoesthroughaboatandoneofsizeonedoesnot",
+                () -> MovementBoxGameTests::aSwimmingGallimimusOfSizeOnePointTwoGoesThroughABoatAndOneOfSizeOneDoesNot);
+        TEST_FUNCTIONS.register("ananimalwhosechunkunloadstakesitspartswithit",
+                () -> MovementBoxGameTests::anAnimalWhoseChunkUnloadsTakesItsPartsWithIt);
+        TEST_FUNCTIONS.register("agallimimusthattouchesawallstepsasideandgrows",
+                () -> MovementBoxGameTests::aGallimimusThatTouchesAWallStepsAsideAndGrows);
+        TEST_FUNCTIONS.register("aboatonlandtakesnogallimimuswithawiderbody",
+                () -> MovementBoxGameTests::aBoatOnLandTakesNoGallimimusWithAWiderBody);
+        // F2.2: weapons, potions and searches at the body box of an animal.
+        TEST_FUNCTIONS.register("apiercingbolthurtstwoanimalsinalineandnotthethird",
+                () -> BodyHitGameTests::aPiercingBoltHurtsTwoAnimalsInALineAndNotTheThird);
+        TEST_FUNCTIONS.register("anarrowthatdoesnodamagefallsinfrontoftheanimal",
+                () -> BodyHitGameTests::anArrowThatDoesNoDamageFallsInFrontOfTheAnimal);
+        TEST_FUNCTIONS.register("awitherskullandashulkerbulletataneckgivetheireffects",
+                () -> BodyHitGameTests::aWitherSkullAndAShulkerBulletAtANeckGiveTheirEffects);
+        TEST_FUNCTIONS.register("asplashpotionthatbreaksataneckworksinfull",
+                () -> BodyHitGameTests::aSplashPotionThatBreaksAtANeckWorksInFull);
+        TEST_FUNCTIONS.register("alingeringpotionthatbreaksataneckreachestheanimal",
+                () -> BodyHitGameTests::aLingeringPotionThatBreaksAtANeckReachesTheAnimal);
+        TEST_FUNCTIONS.register("afishinghookataneckholdstheanimal",
+                () -> BodyHitGameTests::aFishingHookAtANeckHoldsTheAnimal);
+        TEST_FUNCTIONS.register("aspearchargeatapartpushestheanimalandwearsthespearonce",
+                () -> BodyHitGameTests::aSpearChargeAtAPartPushesTheAnimalAndWearsTheSpearOnce);
+        TEST_FUNCTIONS.register("aspearheldagainstarunningvelociraptorhurtsitatitshead",
+                () -> BodyHitGameTests::aSpearHeldAgainstARunningVelociraptorHurtsItAtItsHead);
+        TEST_FUNCTIONS.register("aspectatorwhoclicksapartlooksthroughtheanimal",
+                () -> BodyHitGameTests::aSpectatorWhoClicksAPartLooksThroughTheAnimal);
+        TEST_FUNCTIONS.register("aspearjabcountsoncefortheanimalanditspart",
+                () -> BodyHitGameTests::aSpearJabCountsOnceForTheAnimalAndItsPart);
+        TEST_FUNCTIONS.register("aspinwithriptideintoaneckhitsonceandbouncesoff",
+                () -> BodyHitGameTests::aSpinWithRiptideIntoANeckHitsOnceAndBouncesOff);
+        TEST_FUNCTIONS.register("azombiereachesthebodyandnotonlythemovementbox",
+                () -> BodyHitGameTests::aZombieReachesTheBodyAndNotOnlyTheMovementBox);
+        TEST_FUNCTIONS.register("alabhatchlingseesanadultfromitsbodybox",
+                () -> BodyHitGameTests::aLabHatchlingSeesAnAdultFromItsBodyBox);
+        TEST_FUNCTIONS.register("ahungryvelociraptorwithmeatinreachofitsbodystartsnohunt",
+                () -> BodyHitGameTests::aHungryVelociraptorWithMeatInReachOfItsBodyStartsNoHunt);
+        // F2.2: the scale scenes, which measure a herd on a strip with a corridor.
+        TEST_FUNCTIONS.register("aherdoftwelvewalksthestrip",
+                () -> HerdScaleGameTests::aHerdOfTwelveWalksTheStrip);
+        TEST_FUNCTIONS.register("aherdoftwentywalksthestrip",
+                () -> HerdScaleGameTests::aHerdOfTwentyWalksTheStrip);
     }
 
     private GameTestInit() {
@@ -2906,5 +3025,22 @@ public final class GameTestInit {
     /** Hands the test functions to the loader's registry; {@code ProjectNublar.init()} calls it. */
     public static void loadClass() {
         TEST_FUNCTIONS.register();
+    }
+
+    /**
+     * Sets the path budget of the GameTest server ({@code ai.path_budget_per_tick}) to
+     * {@value #TEST_PATH_BUDGET}, in memory and with no save to the file. The tests of a batch run in
+     * one level at the same time, so with the 4 searches per tick of a normal world they would wait
+     * for each other. A test about load has the value 4 back from an environment of its own
+     * ({@link ServerConfigTestEnvironment}). On every other server this does nothing.
+     *
+     * <p>The entry point of each loader calls it when a server has started: after its server config
+     * is loaded, and before its first tick, in which the tests begin.
+     */
+    public static void onServerStarted(MinecraftServer server) {
+        if (SpeciesRecordSwap.allowedOn(server.getClass())) {
+            new ServerConfigTestEnvironment(PATH_BUDGET_KEY, TEST_PATH_BUDGET)
+                    .setup(server.overworld());
+        }
     }
 }

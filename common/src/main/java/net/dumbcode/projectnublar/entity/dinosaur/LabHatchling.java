@@ -181,7 +181,7 @@ public final class LabHatchling {
         boolean hasAdult =
                 !level.getEntitiesOfClass(
                                 Dinosaur.class,
-                                animal.getBoundingBox().inflate(ADULT_BLOCKS),
+                                animal.bodyBoxInWorld().inflate(ADULT_BLOCKS),
                                 other -> isAdultOfSpecies(other, animal))
                         .isEmpty();
         if (hasAdult) {

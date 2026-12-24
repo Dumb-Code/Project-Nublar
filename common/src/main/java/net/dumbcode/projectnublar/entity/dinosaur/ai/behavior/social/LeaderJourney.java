@@ -209,7 +209,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /** A free spot 3-8 blocks away inside the herd area, reachable in a straight line, or {@code null}. */
     private static @Nullable Vec3 grazeMove(ServerLevel level, Dinosaur leader, DinoGroup group) {
-        double width = leader.getBbWidth();
+        double width = leader.spacingWidth();
         double personalSpace = HerdSpacing.personalSpace(width, width);
         double spacing = HerdArea.grazeSpacing(personalSpace);
         double radius = group.radius(personalSpace, width);

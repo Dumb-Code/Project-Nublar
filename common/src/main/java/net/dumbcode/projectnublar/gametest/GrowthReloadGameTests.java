@@ -319,10 +319,11 @@ public final class GrowthReloadGameTests {
 
     private static void checkUnderRoof(
             GameTestHelper helper, Dinosaur animal, double height, String when) {
-        assertNear(helper, animal.getBbHeight(), 1.98, TOLERANCE, "the box height " + when);
+        assertNear(helper, animal.bodyBox().height(), 1.98, TOLERANCE, "the box height " + when);
         assertNear(helper, BodyMass.sizeRatio(animal), 0.66, RATIO_TOLERANCE, "ratio " + when);
         assertNear(helper, BodyMass.heightBlocks(animal), height, TOLERANCE, "height " + when);
-        helper.assertTrue(helper.getLevel().noCollision(animal), "the box is in the roof " + when);
+        helper.assertTrue(
+                GrowthGameTests.isBodyFree(helper, animal), "the body is in the roof " + when);
         GrowthGameTests.assertUnhurt(helper, animal, 140);
     }
 
@@ -356,8 +357,9 @@ public final class GrowthReloadGameTests {
             GameTestHelper helper, Dinosaur animal, double ratio, String when) {
         assertNear(helper, BodyMass.heightBlocks(animal), 3.78, TOLERANCE, "the height " + when);
         assertNear(helper, BodyMass.sizeRatio(animal), ratio, RATIO_TOLERANCE, "ratio " + when);
-        // The adult box is 4 blocks high.
-        assertNear(helper, animal.getBbHeight(), 4 * ratio, TOLERANCE, "the box height " + when);
+        // The body box of an adult is 4 blocks high.
+        assertNear(
+                helper, animal.bodyBox().height(), 4 * ratio, TOLERANCE, "the box height " + when);
     }
 
     private static void checkHalfGrown(

@@ -260,7 +260,7 @@ public final class ReverseMove implements BodyMove {
                 && BodyFit.isFree(level, animal, box.deflate(TOUCH), ThinCover.readAsAir(animal))
                 && BodyFit.fullSupport(level, box)
                 && !meetsDanger(animal, box)
-                && !entersAnimal(animal, box);
+                && !entersAnimal(animal, step);
     }
 
     /** Whether the attack target of the animal or the mob that hurt it is near and behind it. */
@@ -292,15 +292,23 @@ public final class ReverseMove implements BodyMove {
      * Whether the body would go into another animal or a player, or deeper into one that it
      * touches: during a reverse nothing pushes it back. A herd mate at its side, whose box often
      * touches it at a feeder, does not hold it. A small animal at the foot of a step does: the body
-     * goes down there, by one block at most ({@link BodyFit#fullSupport}).
+     * goes down there, by one block at most ({@link BodyFit#fullSupport}). Two dinosaurs meet with
+     * their whole bodies ({@link Dinosaur#bodyBox}), not only with their legs.
      *
-     * @param box the box of the animal after the step, at its old height
+     * @param step the step of the animal, level
      */
-    private static boolean entersAnimal(Dinosaur animal, AABB box) {
-        AABB before = animal.getBoundingBox();
-        AABB way = box.setMinY(box.minY - BodyFit.STEP_HEIGHT);
-        for (Entity other : animal.level().getEntities(animal, way, ReverseMove::isBody)) {
-            AABB body = other.getBoundingBox();
+    private static boolean entersAnimal(Dinosaur animal, Vec3 step) {
+        AABB before = animal.bodyBoxInWorld();
+        AABB after = before.move(step);
+        AABB way = after.setMinY(after.minY - BodyFit.STEP_HEIGHT);
+        // Vanilla finds an animal by its hitbox, which can be narrower than its body.
+        AABB search =
+                way.inflate(HerdSpacing.BODY_BESIDE_HITBOX, 0, HerdSpacing.BODY_BESIDE_HITBOX);
+        for (Entity other : animal.level().getEntities(animal, search, ReverseMove::isBody)) {
+            AABB body =
+                    other instanceof Dinosaur dinosaur
+                            ? dinosaur.bodyBoxInWorld()
+                            : other.getBoundingBox();
             if (overlap(way, body) > overlap(before, body) + TOUCH) {
                 return true;
             }

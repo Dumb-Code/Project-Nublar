@@ -109,7 +109,7 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
      * ticks later, long enough for a hunt to start between two items of the same kill.
      */
     private static boolean foodOnTheGround(ServerLevel level, Dinosaur hunter) {
-        AABB range = hunter.getBoundingBox().inflate(Dinosaur.FOOD_ITEM_RANGE);
+        AABB range = hunter.bodyBoxInWorld().inflate(Dinosaur.FOOD_ITEM_RANGE);
         return !level.getEntitiesOfClass(ItemEntity.class, range, hunter::canTargetFoodItem).isEmpty();
     }
 

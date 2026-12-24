@@ -50,7 +50,8 @@ public final class FoodWay {
     }
 
     private static boolean isFree(Dinosaur animal, AABB food, Predicate<BlockPos> holdsFood) {
-        AABB body = animal.getBoundingBox();
+        // From the whole body: a long neck reaches food above the torso.
+        AABB body = animal.bodyBoxInWorld();
         Vec3 from = nearestPoint(body, food);
         Vec3 to = nearestPoint(food, body).lerp(from, LINE_END);
         return BlockGetter.traverseBlocks(

@@ -193,8 +193,10 @@ public final class CarcassEntity extends Entity {
         this.entityData.set(ANIMAL_ID, Optional.of(dead.getUUID()));
         this.entityData.set(GROWTH_FRACTION, (float) fraction);
         this.entityData.set(SIZE_RATIO, (float) BodyMass.sizeRatio(dead));
-        this.entityData.set(BOX_WIDTH, dead.getBbWidth());
-        this.entityData.set(BOX_HEIGHT, dead.getBbHeight());
+        // A body lies there with its neck and its head: not the box that the animal walked by.
+        EntityDimensions body = dead.bodyBox();
+        this.entityData.set(BOX_WIDTH, body.width());
+        this.entityData.set(BOX_HEIGHT, body.height());
         this.entityData.set(DEATH_TIME, dead.deathGameTime());
         this.entityData.set(COOKED, dead.diedCooked());
         this.entityData.set(START_POOL, pool);

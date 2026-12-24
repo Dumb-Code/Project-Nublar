@@ -65,7 +65,7 @@ public final class HerdLeading {
         long start = System.nanoTime();
         Profiler.get().push("herdLead");
         long now = level.getGameTime();
-        double width = dinosaur.getBbWidth();
+        double width = dinosaur.spacingWidth();
         double radius = group.radius(HerdSpacing.personalSpace(width, width), width);
         if (!group.hasCentre()) {
             // At the start, and after a leader change ended a journey: the area forms on the current leader.

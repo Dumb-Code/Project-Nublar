@@ -133,9 +133,10 @@ public final class GrowthPass {
         if (followSize(animal, state, fraction)) {
             state.refreshDue = true;
         } else if (state.massRuleLoads != RuleReloads.count()) {
-            // A reload of the species records or the config can change the mass, or its rules, of
-            // an animal whose size stays.
+            // A reload of the species records or the config can change the mass, or its rules, and
+            // the step of an animal whose size stays.
             writeMassValues(animal, state);
+            writeStepHeight(animal);
         }
     }
 
@@ -384,12 +385,17 @@ public final class GrowthPass {
      * Returns where the feet can stand with the new size, by the rule of vanilla's {@code
      * Entity.fudgePositionAfterSizeChange}, for a body of any size: the middle of the new box stays
      * inside the box by which the body grows, round the old middle.
+     *
+     * <p>A Gallimimus walks by a box that is narrower than its body. When that box touches a wall,
+     * the body is in the wall by the difference, so the search goes as much farther to each side.
      */
     private static Optional<Vec3> findPlace(Dinosaur animal, double oldRatio, double newRatio) {
         EntityDimensions oldBox = BodyRoom.standingBox(animal, oldRatio);
         EntityDimensions newBox = BodyRoom.standingBox(animal, newRatio);
         Vec3 oldMiddle = animal.position().add(0, oldBox.height() / 2.0, 0);
-        double wider = Math.max(0, newBox.width() - oldBox.width()) + SEARCH_MARGIN;
+        float overhang = animal.adultBodyBox().width() - animal.correctedBaseBox().width();
+        double farther = Math.max(0, overhang * newRatio) + SEARCH_MARGIN;
+        double wider = Math.max(0, newBox.width() - oldBox.width()) + farther;
         double higher = Math.max(0, newBox.height() - oldBox.height()) + SEARCH_MARGIN;
         AABB middles = AABB.ofSize(oldMiddle, wider, higher, wider);
         return animal.level()
@@ -409,7 +415,7 @@ public final class GrowthPass {
 
     /**
      * Server: takes a new size into use ({@link Dinosaur#commitSize}): the height, the synced size
-     * ratio, the box, and what follows from the mass and the box.
+     * ratio, the box, and what follows from the mass, the box and the size.
      *
      * @param animal the animal
      * @param heightBlocks the new height in use, in blocks
@@ -421,8 +427,19 @@ public final class GrowthPass {
         animal.getEntityData().set(Dinosaur.SIZE_RATIO, (float) ratioOf(animal, heightBlocks));
         animal.updateScale();
         writeMassValues(animal, state);
-        DinoNeedsUtils.setBaseValue(
-                animal, Attributes.STEP_HEIGHT, MassRules.stepHeight(animal.getBbHeight()));
+        writeStepHeight(animal);
+    }
+
+    /** The step of the species file at this size, or by the movement box when the file has none. */
+    private static void writeStepHeight(Dinosaur animal) {
+        double step =
+                animal.getSpeciesData()
+                        .movement()
+                        .adultStepHeightBlocks()
+                        .map(adult ->
+                                MassRules.speciesStepHeight(adult, BodyMass.sizeRatio(animal)))
+                        .orElseGet(() -> MassRules.stepHeight(animal.getBbHeight()));
+        DinoNeedsUtils.setBaseValue(animal, Attributes.STEP_HEIGHT, step);
     }
 
     /** A blast and a wind charge read one of the two attributes, a hit the other. */

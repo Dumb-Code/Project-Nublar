@@ -227,7 +227,7 @@ final class StillAnimalScene {
     }
 
     /**
-     * Waits until the hitbox of the client's animal has this height.
+     * Waits until the hitbox of the client's animal, by which it walks, has this height.
      *
      * @throws IllegalStateException with the height that the client has, when it never gets there
      */
@@ -297,14 +297,14 @@ final class StillAnimalScene {
      * number of the game does not check itself.
      */
     enum Body {
-        TYRANNOSAURUS(4.0, 4.023, 6.194, 0.03, 0.01, 0.95),
-        VELOCIRAPTOR(2.1, 2.094, 3.104, 0.1, 0.05, 0.4),
-        DILOPHOSAURUS(3.01, 3.014, 4.129, 0.03, 0.01, 0.55),
-        GALLIMIMUS(2.6, 3.301, 2.950, 0.03, 0.01, 0.4),
-        TRICERATOPS(3.0, 2.992, 3.887, 0.03, 0.01, 0.85),
-        BRACHIOSAURUS(12.43, 12.434, 7.512, 0.03, 0.01, 1.4);
+        TYRANNOSAURUS(3.81, 4.023, 6.194, 0.03, 0.01, 0.95),
+        VELOCIRAPTOR(1.53, 2.094, 3.104, 0.1, 0.05, 0.4),
+        DILOPHOSAURUS(2.43, 3.014, 4.129, 0.03, 0.01, 0.55),
+        GALLIMIMUS(2.39, 3.301, 2.950, 0.03, 0.01, 0.4),
+        TRICERATOPS(2.81, 2.992, 3.887, 0.03, 0.01, 0.85),
+        BRACHIOSAURUS(5.74, 12.434, 7.512, 0.03, 0.01, 1.4);
 
-        /** The height of the hitbox with the size mode on. */
+        /** The height of the hitbox, by which the animal walks, in both size modes. */
         final double boxHeight;
 
         /** The height of the drawn model in its rest pose. */

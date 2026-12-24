@@ -244,7 +244,7 @@ public final class DebugToolGameTests {
                 animal.getDinoData().variation(), CloneVariation.EMPTY, "the rolled values");
         helper.assertValueEqual(animal.riskBehaviour(), RiskBehaviour.NONE, "the risk behaviour");
         GrowthGameTests.assertNear(
-                helper, animal.getBbHeight(), 2.1, SIZE_TOLERANCE, "the box height");
+                helper, animal.bodyBox().height(), 2.1, SIZE_TOLERANCE, "the box height");
     }
 
     /** With {@code growth.enabled} off the animal is an adult too, and stays one. */
@@ -305,7 +305,7 @@ public final class DebugToolGameTests {
                         "{entityPercentages:{" + donors + "}}", "too_many", "entityPercentages"));
     }
 
-    /** The roof is far above the box of the entity type (2 x 3), but not above the real neck. */
+    /** The roof is far above the box by which it walks (2.37 x 5.74), but not above its neck. */
     public static void spawnUnderALowRoofGivesAnErrorAndNoEntity(GameTestHelper helper) {
         GrowthGameTests.placeRoof(helper, MIDDLE.above(10), Blocks.STONE.defaultBlockState());
 
@@ -328,7 +328,7 @@ public final class DebugToolGameTests {
         Dinosaur animal = spawn(helper, source(helper, MIDDLE), "brachiosaurus");
 
         GrowthGameTests.assertNear(
-                helper, animal.getBbHeight(), 12.43, SIZE_TOLERANCE, "the box height");
+                helper, animal.bodyBox().height(), 12.43, SIZE_TOLERANCE, "the box height");
         GrowthGameTests.placeRoof(helper, MIDDLE.above(13), Blocks.AIR.defaultBlockState());
         helper.succeed();
     }
@@ -355,7 +355,7 @@ public final class DebugToolGameTests {
         GrowthGameTests.placeRoof(helper, MIDDLE.above(5), Blocks.STONE.defaultBlockState());
         Dinosaur animal = spawn(helper, source(helper, MIDDLE), command);
         GrowthGameTests.assertNear(
-                helper, animal.getBbHeight(), 4.8, SIZE_TOLERANCE, "the box height");
+                helper, animal.bodyBox().height(), 4.8, SIZE_TOLERANCE, "the box height");
         GrowthGameTests.placeRoof(helper, MIDDLE.above(5), Blocks.AIR.defaultBlockState());
         helper.succeed();
     }

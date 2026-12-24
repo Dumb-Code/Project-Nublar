@@ -206,7 +206,7 @@ final class HerdDebugVisuals {
         if (!group.hasCentre()) {
             return;
         }
-        double width = leader.getBbWidth();
+        double width = leader.spacingWidth();
         double radius = group.radius(HerdSpacing.personalSpace(width, width), width);
         double centreX = group.centreX();
         double centreZ = group.centreZ();

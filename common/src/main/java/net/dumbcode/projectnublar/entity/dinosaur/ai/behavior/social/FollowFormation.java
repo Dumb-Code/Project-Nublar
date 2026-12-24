@@ -247,7 +247,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             control.markProgress(now);
             return;
         }
-        double width = entity.getBbWidth();
+        double width = entity.spacingWidth();
         double personalSpace = HerdSpacing.personalSpace(width, width);
         double tight = TravelOrder.tightSpacing(personalSpace);
         group.refreshLayout(now, DebugFlags.fixedTravelSpacing ? tight : TravelOrder.openSpacing(personalSpace), tight);
@@ -329,7 +329,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.inRestSpread = true;
             this.seenSpread = group.spreads();
             retarget(now);
-            double width = entity.getBbWidth();
+            double width = entity.spacingWidth();
             double personalSpace = HerdSpacing.personalSpace(width, width);
             Vec3 picked = pickSpot(level, entity, group, leader, control, leader.getX(), leader.getZ(),
                     group.radius(personalSpace, width), HerdArea.grazeSpacing(personalSpace), null);
@@ -403,7 +403,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         boolean tight = control.tightGround() || HerdSpacing.tightGroundOf(leader);
         control.requestSideStepOutOf(leader.getX(), leader.getZ(), dirX, dirZ,
-                HerdSpacing.hardMinimum(leader.getBbWidth(), entity.getBbWidth(), false, tight) + MAKE_WAY_MARGIN);
+                HerdSpacing.hardMinimum(leader.spacingWidth(), entity.spacingWidth(), false, tight) + MAKE_WAY_MARGIN);
     }
 
     private void graze(ServerLevel level, E entity, DinoGroup group, Dinosaur leader, HerdMoveControl control, long now) {
@@ -412,7 +412,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             control.stopSteering();
             return;
         }
-        double width = entity.getBbWidth();
+        double width = entity.spacingWidth();
         double personalSpace = HerdSpacing.personalSpace(width, width);
         double spacing = HerdArea.grazeSpacing(personalSpace);
         double radius = group.radius(personalSpace, width);
@@ -561,7 +561,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
         double sideZ = Math.sin(yaw);
         BodyFit fit = group.fit();
         ClearanceBox box = control.box();
-        double width = entity.getBbWidth();
+        double width = entity.spacingWidth();
         double minimum = HerdSpacing.hardMinimum(width, width, false, true);
         // Measured only up to the minimum, and the other side only when the first falls short (fix round 1).
         float roomOneSide = fit.sideRoom(level, entity, box, entity.getX(), entity.getY(), entity.getZ(), sideX, sideZ, minimum);

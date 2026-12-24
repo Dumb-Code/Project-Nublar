@@ -46,9 +46,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SeaPickleBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.Path;
@@ -405,7 +407,7 @@ public final class WaterGameTests {
         double line = pond.surface() - 0.854;
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur small = walker(helper, type, 0.632, 12, line, 12.5);
-        assertNear(helper, small.getBbHeight(), 1.4, 0.02, "its height");
+        assertNear(helper, small.bodyBox().height(), 1.4, 0.02, "its height");
         helper.startSequence()
                 .thenExecuteFor(
                         WATCH_TICKS,
@@ -434,7 +436,7 @@ public final class WaterGameTests {
         double floor = pond.floor() + 7.0 / 16.0;
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur small = walker(helper, type, 0.475, 12, floor + 0.01, 12.5);
-        assertNear(helper, small.getBbHeight(), 1.1, 0.02, "its height");
+        assertNear(helper, small.bodyBox().height(), 1.1, 0.02, "its height");
         helper.startSequence()
                 .thenIdle(1)
                 .thenExecuteFor(
@@ -464,7 +466,7 @@ public final class WaterGameTests {
         }
         double ledge = tank.floor() + 2;
         Dinosaur swimmer =
-                walker(helper, EntityInit.GALLIMIMUS.get(), 1, 11.399, ledge - 0.9, 12.5);
+                walker(helper, EntityInit.GALLIMIMUS.get(), 1, 11.599, ledge - 0.9, 12.5);
         goAhead(swimmer, GALLIMIMUS_RUN);
         helper.startSequence()
                 .thenExecuteFor(2, () -> goAhead(swimmer, GALLIMIMUS_RUN))
@@ -688,14 +690,19 @@ public final class WaterGameTests {
                 .thenSucceed();
     }
 
-    /** The same push with a block 0.15 blocks above its box. */
+    /**
+     * The same push with a slab 0.23 blocks above the box by which it moves. The slab is over a
+     * side of the body and not over its middle, where it would be the roof of its water.
+     */
     public static void aStoneBlockAboveTheSwimmerStopsItWithNoUpwardMotionAfterTheFirstTick(
             GameTestHelper helper) {
         Pond tank = Pond.tank(helper, 7, 16, 8, 15, 5);
         double line = tank.surface() - DILOPHOSAURUS_LINE;
-        Dinosaur swimmer = walker(helper, EntityInit.DILOPHOSAURUS.get(), 1, 12.5, line, 12.5);
-        // The box is 3.01 high, so its top is 0.96 above the surface and 0.15 below this block.
-        tank.set(new BlockPos(12, tank.topY() + 2, 12), Blocks.STONE.defaultBlockState());
+        Dinosaur swimmer = walker(helper, EntityInit.DILOPHOSAURUS.get(), 1, 12.3, line, 12.5);
+        // The box is 2.43 high, so its top is 0.383 above the surface and 0.228 below this slab.
+        BlockState slab =
+                Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        tank.set(new BlockPos(11, tank.topY() + 1, 12), slab);
         double[] lastY = new double[1];
         helper.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> swimmer.push(0, 0.4, 0))
@@ -703,7 +710,7 @@ public final class WaterGameTests {
                         1,
                         () -> {
                             lastY[0] = swimmer.getY();
-                            assertNear(helper, lastY[0], line + 0.148, 0.01, "its feet");
+                            assertNear(helper, lastY[0], line + 0.228, 0.01, "its feet");
                         })
                 .thenExecuteFor(
                         60,
@@ -842,9 +849,10 @@ public final class WaterGameTests {
     }
 
     /**
-     * The eyes are at 0.85 of the box of the species in both size modes, of an adult and of a
-     * hatchling, though the box with the mode off is lower. A roof that this box fits under is no
-     * wall for the animal; a block in the box is one.
+     * The eyes are at 0.85 of the height of the species in both size modes, of an adult and of a
+     * hatchling. Those of a Brachiosaurus are far above the box by which it walks, which is 5.74
+     * blocks high: a roof over this box, also one at its eyes, is no wall for the animal; a block
+     * in the box is one.
      */
     public static void theEyesAreAtOneHeightInBothSizeModes(GameTestHelper helper) {
         double[] eyes = {3.4, 1.785, 2.5585, 2.21, 2.55, 10.5655};
@@ -857,14 +865,23 @@ public final class WaterGameTests {
             species++;
         }
 
-        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
-        Dinosaur low = GrowthGameTests.spawnWithScaleMode(helper, type, 1, false);
-        BlockPos inTheBox = GrowthGameTests.MIDDLE.above(2);
-        GrowthGameTests.placeRoof(helper, inTheBox.above(), Blocks.STONE.defaultBlockState());
+        Dinosaur low =
+                GrowthGameTests.spawnWithScaleMode(
+                        helper, EntityInit.BRACHIOSAURUS.get(), 1, false);
+        BlockPos inTheBox = GrowthGameTests.MIDDLE.above(4);
+        BlockPos overTheBox = GrowthGameTests.MIDDLE.above(6);
+        BlockPos atTheEyes = GrowthGameTests.MIDDLE.above(10);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        GrowthGameTests.placeRoof(helper, overTheBox, stone);
+        GrowthGameTests.placeRoof(helper, atTheEyes, stone);
         helper.assertFalse(low.isInWall(), "the roof over its box is a wall");
-        GrowthGameTests.placeRoof(helper, inTheBox, Blocks.STONE.defaultBlockState());
+        GrowthGameTests.placeRoof(helper, inTheBox, stone);
         helper.assertTrue(low.isInWall(), "the stone in its box is no wall");
         low.discard();
+        // The roofs are above the arena, which vanilla does not clear.
+        for (BlockPos roof : List.of(inTheBox, overTheBox, atTheEyes)) {
+            GrowthGameTests.placeRoof(helper, roof, Blocks.AIR.defaultBlockState());
+        }
         helper.succeed();
     }
 
@@ -879,12 +896,12 @@ public final class WaterGameTests {
     }
 
     /**
-     * With the size mode off an adult Brachiosaurus has a box of 3 blocks and its eyes at 10.57. It
-     * walks under a ceiling that is 4 blocks high, and its eyes are in the lake on that ceiling. A
-     * second one walks under the open sky, at 1.3 blocks per second.
+     * An adult Brachiosaurus walks by a box of 5.74 blocks and has its eyes at 10.57, here with the
+     * size mode off. It walks under a ceiling that is 6 blocks high, and its eyes are in the lake
+     * on that ceiling. A second one walks under the open sky, at 1.3 blocks per second.
      */
     private static void walksUnder(GameTestHelper helper, BlockState fluid) {
-        BlockPos lowest = new BlockPos(2, FLOOR_Y + 5, 14);
+        BlockPos lowest = new BlockPos(2, FLOOR_Y + 7, 14);
         Pond lake = new Pond(helper, lowest, new BlockPos(21, FLOOR_Y + 11, 19), fluid);
         Dinosaur below = lowBrachiosaurus(helper, 16.5);
         Dinosaur onLand = lowBrachiosaurus(helper, 5.5);
@@ -1145,9 +1162,9 @@ public final class WaterGameTests {
                 .thenSucceed();
     }
 
-    /** The pads lie 3 blocks above the floor, and its step is 3.5 blocks high. */
+    /** The pads lie 2 blocks above the floor, and its step is 2.5 blocks high. */
     public static void aBrachiosaurusDoesNotClimbOnLilyPads(GameTestHelper helper) {
-        Pond tank = Pond.tank(helper, 3, 20, 8, 16, 3);
+        Pond tank = Pond.tank(helper, 3, 20, 8, 16, 2);
         tank.cover(Blocks.LILY_PAD.defaultBlockState());
         Dinosaur wader = wader(helper, EntityInit.BRACHIOSAURUS.get(), 6, tank.floor(), 12.5);
         double startX = wader.getX();
@@ -1163,6 +1180,41 @@ public final class WaterGameTests {
                     double way = wader.getX() - startX;
                     helper.assertTrue(way > 4, "it waded only " + way + " blocks");
                     helper.assertTrue(tank.pads() > 0, "all pads are gone");
+                    tank.end(wader);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The pads lie 6 blocks above the floor: over the box by which it wades, 5.74 blocks high, and
+     * at its neck. From x 12 on the floor is a block higher. It can step up there only when the
+     * pads over its back are gone.
+     */
+    public static void aBrachiosaurusInSixDeepWaterBreaksTheLilyPadsOverItsBack(
+            GameTestHelper helper) {
+        Pond tank = Pond.tank(helper, 3, 20, 9, 15, 6);
+        for (int x = 12; x <= 20; x++) {
+            tank.fillRow(x, FLOOR_Y, Blocks.STONE.defaultBlockState());
+        }
+        tank.cover(Blocks.LILY_PAD.defaultBlockState());
+        Dinosaur wader = wader(helper, EntityInit.BRACHIOSAURUS.get(), 6, tank.floor(), 12.5);
+        helper.startSequence()
+                .thenIdle(1)
+                .thenWaitUntil(() -> {
+                    goAhead(wader, 1);
+                    assertPast(helper, wader, 14.5);
+                })
+                .thenExecute(() -> {
+                    assertNear(helper, wader.getY(), tank.floor() + 1, TOUCH, "its feet");
+                    int padY = tank.topY() + 1;
+                    for (int x = 6; x <= 14; x++) {
+                        for (int z = 11; z <= 13; z++) {
+                            helper.assertFalse(
+                                    hasPad(helper, x, padY, z), "a pad is left on its way");
+                        }
+                        helper.assertTrue(
+                                hasPad(helper, x, padY, 9), "a pad beside its way is gone");
+                    }
                     tank.end(wader);
                 })
                 .thenSucceed();
@@ -1632,8 +1684,7 @@ public final class WaterGameTests {
         return walker(helper, EntityInit.TYRANNOSAURUS_REX.get(), 1, x, feetY, z);
     }
 
-    private static void face(
-            GameTestHelper helper, Dinosaur animal, double x, double feetY, double z) {
+    static void face(GameTestHelper helper, Dinosaur animal, double x, double feetY, double z) {
         Vec3 at = helper.absoluteVec(new Vec3(x, 0, z));
         animal.snapTo(at.x, feetY, at.z, AHEAD, 0F);
         animal.setYBodyRot(AHEAD);
@@ -1641,7 +1692,7 @@ public final class WaterGameTests {
     }
 
     /** Sends an animal straight on for one tick. */
-    private static void goAhead(Dinosaur animal, double speedModifier) {
+    static void goAhead(Dinosaur animal, double speedModifier) {
         animal.getMoveControl()
                 .setWantedPosition(animal.getX() + 4, animal.getY(), animal.getZ(), speedModifier);
     }
@@ -1673,7 +1724,7 @@ public final class WaterGameTests {
     }
 
     /** A boat on the way of an animal, with a small gap between the two. */
-    private static AbstractBoat boatAhead(
+    static AbstractBoat boatAhead(
             GameTestHelper helper,
             EntityType<? extends AbstractBoat> type,
             Dinosaur animal,
@@ -1688,7 +1739,7 @@ public final class WaterGameTests {
         return boatAhead(helper, EntityTypes.OAK_BOAT, animal, ground(helper) + BOAT_DRAUGHT);
     }
 
-    private static Entity seatPig(GameTestHelper helper, AbstractBoat boat) {
+    static Entity seatPig(GameTestHelper helper, AbstractBoat boat) {
         Entity pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, LandPathGameTests.START);
         pig.startRiding(boat, true, true);
         return pig;
@@ -1724,7 +1775,7 @@ public final class WaterGameTests {
     }
 
     /** A box of water with stone under it and round it. It puts all blocks back at the end. */
-    private static final class Pond {
+    static final class Pond {
         /** No drops and no neighbour updates: water beside a block that goes must not flow. */
         private static final int FLAGS =
                 Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;

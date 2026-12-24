@@ -5,10 +5,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The room that the body of a dinosaur needs to stand. A model can be higher than its hitbox (the
- * Gallimimus has a hitbox of 2.6 blocks and a head at 3.3), so a place that holds the hitbox can
- * still have a roof inside the head. Growth asks this class, and so does each rule that puts an
- * animal in a place. The hitbox itself does not change.
+ * The room that the body of a dinosaur needs to stand. A model can be higher than its body box (the
+ * Gallimimus has a body box of 2.6 blocks and a head at 3.3), and an animal walks by a movement box
+ * that is lower still, so a place that holds a box can have a roof inside the neck or the head.
+ * Growth asks this class, and so does each rule that puts an animal in a place. The boxes
+ * themselves do not change.
  */
 public final class BodyRoom {
     /**
@@ -23,20 +24,20 @@ public final class BodyRoom {
     }
 
     /**
-     * Returns the box of the standing body at a size ratio: the width of the hitbox, and the larger
-     * of the hitbox height and the top of the drawn model.
+     * Returns the box of the standing body at a size ratio: the width of the body box, and the
+     * larger of the height of that box and the top of the drawn model.
      *
-     * @param animal the animal; its species and its size mode give the adult body
+     * @param animal the animal; its species gives the adult body
      * @param sizeRatio the size ratio, such as {@link BodyMass#sizeRatio}; 1 for an adult of the
      *     species' base height
      * @return the box
      */
     public static EntityDimensions standingBox(Dinosaur animal, double sizeRatio) {
-        EntityDimensions hitbox = animal.adultBox();
+        EntityDimensions body = animal.adultBodyBox();
         double modelTop = (double) animal.standingTop() * animal.adultScaleOffset();
         return EntityDimensions.scalable(
-                (float) (hitbox.width() * sizeRatio),
-                (float) (Math.max(hitbox.height(), modelTop) * sizeRatio));
+                (float) (body.width() * sizeRatio),
+                (float) (Math.max(body.height(), modelTop) * sizeRatio));
     }
 
     /**

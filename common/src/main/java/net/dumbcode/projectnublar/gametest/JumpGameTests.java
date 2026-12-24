@@ -124,7 +124,7 @@ public final class JumpGameTests {
                                     helper,
                                     1,
                                     LINE_X - 1,
-                                    FLOOR_Y + 4,
+                                    FLOOR_Y + 3,
                                     Blocks.STONE.defaultBlockState());
                         })
                 .thenExecuteAfter(
@@ -138,7 +138,7 @@ public final class JumpGameTests {
                                     helper,
                                     1,
                                     LINE_X - 1,
-                                    FLOOR_Y + 4,
+                                    FLOOR_Y + 3,
                                     Blocks.AIR.defaultBlockState());
                             assertWay(helper, raptor, ON_LEDGE);
                         })
@@ -440,12 +440,12 @@ public final class JumpGameTests {
     }
 
     /**
-     * The water comes when the feet are 0.58 blocks up, right over the head of the animal. The next
-     * step brings the head into it and the feet to 1.075, and the jump would go on to 2.25.
+     * The water comes when the feet are 0.58 blocks up, round the top of the animal. The next step
+     * brings the feet to 1.075 with the body in the water, and the jump would go on to 2.25.
      */
     public static void aJumpEndsInTheTickInWhichTheBodyRisesIntoWater(GameTestHelper helper) {
         setLedge(helper, LINE_X, 2);
-        BlockPos overHead = new BlockPos(LINE_X - 1, FLOOR_Y + 3, MIDDLE);
+        BlockPos overHead = new BlockPos(LINE_X - 1, FLOOR_Y + 2, MIDDLE);
         helper.runBeforeTestEnd(() -> setStill(helper, overHead, Blocks.AIR));
         Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
         Jumps jumps = new Jumps(helper, raptor);

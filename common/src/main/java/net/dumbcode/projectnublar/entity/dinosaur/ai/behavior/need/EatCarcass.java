@@ -286,7 +286,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /** The carcasses with meat near the animal; an alone lab hatchling has only its home. */
     private static List<CarcassEntity> carcassesInRange(ServerLevel level, Dinosaur animal) {
-        AABB range = animal.getBoundingBox().inflate(Dinosaur.FOOD_ITEM_RANGE);
+        AABB range = animal.bodyBoxInWorld().inflate(Dinosaur.FOOD_ITEM_RANGE);
         return level.getEntitiesOfClass(
                 CarcassEntity.class,
                 range,
@@ -301,7 +301,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /** Whether the animal can bite now: the carcass is near, and nothing holds the meat back. */
     private static boolean inReach(Dinosaur animal, CarcassEntity carcass) {
-        return animal.getBoundingBox().distanceToSqr(carcass.getBoundingBox()) <= REACH_SQR
+        return animal.bodyBoxInWorld().distanceToSqr(carcass.getBoundingBox()) <= REACH_SQR
                 && FoodWay.isFreeToBody(animal, carcass);
     }
 }

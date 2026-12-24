@@ -195,7 +195,20 @@ class DinosaurFieldsTest {
                             "what the last stat rebuild read; the first growth pass rebuilds"),
                     notSaved("Dinosaur.head", "no code makes the head part yet"),
                     notSaved("Dinosaur.subEntities", "the list of the parts, which are not saved"),
+                    notSaved(
+                            "Dinosaur.bodyParts",
+                            "the parts that fill the body box; the first tick after a load makes"
+                                    + " them again"),
                     // The fields of the animal.
+                    notSaved("Dinosaur.bodyBox", "the box of the species at the size ratio"),
+                    notSaved("Dinosaur.bodyBoxRatio", "the size ratio that the box is made for"),
+                    notSaved("Dinosaur.bodySpine", "the reaches and the trunk of the species file"),
+                    notSaved("Dinosaur.bodySpineSource", "the species record that they are from"),
+                    notSaved(
+                            "Dinosaur.bodyHits",
+                            "the arrows and clouds at the body now; an arrow that is in the body at"
+                                    + " a save can hurt it once more"),
+                    notSaved("Dinosaur.charging", "no animal charges in play yet: a test sets it"),
                     notSaved("Dinosaur.speciesData", "the cached record of the species file"),
                     notSaved(
                             "Dinosaur.speciesDataGeneration",

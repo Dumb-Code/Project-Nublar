@@ -707,7 +707,8 @@ public final class ReverseGameTests {
         raptor.setYHeadRot(WEST);
         BlockPos foot = new BlockPos(edgeX, FLOOR_Y, ROW);
         Dinosaur hatchling = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), foot, 0);
-        helper.assertTrue(hatchling.getBbHeight() < 1, "the hatchling is higher than the step");
+        helper.assertTrue(
+                hatchling.bodyBox().height() < 1, "the hatchling is higher than the step");
         ReverseWatch watch = new ReverseWatch(raptor);
         helper.onEachTick(watch::tick);
         helper.onEachTick(() ->

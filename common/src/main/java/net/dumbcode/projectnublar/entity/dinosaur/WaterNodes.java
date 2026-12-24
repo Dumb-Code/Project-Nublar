@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.List;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
@@ -17,13 +18,18 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockCollisions;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CollisionGetter;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -108,8 +114,8 @@ public final class WaterNodes {
      * The numbers of a body in water.
      *
      * @param columns the block columns under the body on each axis, as the path search counts them
-     * @param width the width of the hitbox, in blocks
-     * @param boxHeight the height of the hitbox, in blocks
+     * @param width the width of the movement box, in blocks
+     * @param boxHeight the height of the body box, in blocks: a swimmer needs room for its neck
      * @param heightBlocks the height of the animal, in blocks
      * @param waterline the part of that height that is under water while it swims
      * @param entryDepth the depth above which it swims, in blocks
@@ -133,7 +139,7 @@ public final class WaterNodes {
             return new Body(
                     Mth.floor(animal.getBbWidth() + 1.0F),
                     animal.getBbWidth(),
-                    animal.getBbHeight(),
+                    animal.bodyBox().height(),
                     height,
                     profile.waterline(),
                     WaterMotion.swimEntryDepth(profile.wadeShare(), height),
@@ -150,10 +156,10 @@ public final class WaterNodes {
             return Math.max(this.entryDepth, this.floatDepth());
         }
 
-        /** The height in use; an animal with no size yet has the height of its box. */
+        /** The height in use; an animal with no size yet has the height of its body box. */
         private static double heightOf(Dinosaur animal) {
             double height = BodyMass.heightBlocks(animal);
-            return Double.isNaN(height) ? animal.getBbHeight() : height;
+            return Double.isNaN(height) ? animal.bodyBox().height() : height;
         }
     }
 
@@ -247,14 +253,22 @@ public final class WaterNodes {
     /**
      * Returns vanilla's view of the blocks of this search, with the water as this animal meets it
      * ({@link #typeOf}). So vanilla's own rules find the ground below water in which it wades, and
-     * a shore beside such water is plain ground.
+     * a shore beside such water is plain ground. A cover that the animal breaks stops no body there
+     * ({@link WithoutCovers}).
      *
      * @param mob the animal
      */
     public PathfindingContext view(CollisionGetter level, Mob mob) {
         Long2ObjectOpenHashMap<PathType> types = TYPES.get();
         types.clear();
+        CollisionGetter withoutCovers = new WithoutCovers(level, this.readAsAir);
         return new PathfindingContext(level, mob) {
+            /** Covers lie on water, so a search that met none reads its blocks directly. */
+            @Override
+            public CollisionGetter level() {
+                return WaterNodes.this.hasWater ? withoutCovers : super.level();
+            }
+
             @Override
             public PathType getPathTypeFromState(int x, int y, int z) {
                 long place = BlockPos.asLong(x, y, z);
@@ -266,6 +280,63 @@ public final class WaterNodes {
                 return type;
             }
         };
+    }
+
+    /**
+     * The blocks of a search, in which the covers that the animal breaks stop no body. Vanilla
+     * itself tests the room over the place that a body leaves by a step up, but only for one that
+     * is narrower than a block ({@code WalkNodeEvaluator.tryJumpOn}). In a pond full of lily pads
+     * the pad over that body would close each bank to it.
+     *
+     * @param level the blocks
+     * @param readAsAir the blocks that count as air when they lie on water
+     */
+    private record WithoutCovers(CollisionGetter level, Predicate<BlockState> readAsAir)
+            implements CollisionGetter {
+        @Override
+        public boolean noCollision(@Nullable Entity entity, AABB box) {
+            return BodyFit.isFree(this.level, entity, box, this.readAsAir);
+        }
+
+        @Override
+        public WorldBorder getWorldBorder() {
+            return this.level.getWorldBorder();
+        }
+
+        @Override
+        public @Nullable BlockGetter getChunkForCollisions(int chunkX, int chunkZ) {
+            return this.level.getChunkForCollisions(chunkX, chunkZ);
+        }
+
+        @Override
+        public List<VoxelShape> getEntityCollisions(@Nullable Entity source, AABB testArea) {
+            return this.level.getEntityCollisions(source, testArea);
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+            return this.level.getBlockEntity(pos);
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            return this.level.getBlockState(pos);
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return this.level.getFluidState(pos);
+        }
+
+        @Override
+        public int getHeight() {
+            return this.level.getHeight();
+        }
+
+        @Override
+        public int getMinY() {
+            return this.level.getMinY();
+        }
     }
 
     /** Returns whether this search met water that an animal can be in. */

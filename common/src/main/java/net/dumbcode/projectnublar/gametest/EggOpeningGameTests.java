@@ -187,8 +187,9 @@ public final class EggOpeningGameTests {
         helper.assertTrue(loaded.isBaby() && loaded.isDinoBaby(), "lost baby state");
         helper.assertTrue(loaded.eggClimbPose(0) == null, "loaded baby resumed the climb");
         helper.assertValueEqual(loaded.getDinoData(), baby.getDinoData(), "genome");
-        GenomeGameTests.assertNear(helper, loaded.getBbWidth(), baby.getBbWidth(), "width");
-        GenomeGameTests.assertNear(helper, loaded.getBbHeight(), baby.getBbHeight(), "height");
+        var box = baby.bodyBox();
+        GenomeGameTests.assertNear(helper, loaded.bodyBox().width(), box.width(), "width");
+        GenomeGameTests.assertNear(helper, loaded.bodyBox().height(), box.height(), "height");
         GenomeGameTests.assertNear(helper, loaded.getMaxHealth(), baby.getMaxHealth(), "health");
         helper.succeed();
     }

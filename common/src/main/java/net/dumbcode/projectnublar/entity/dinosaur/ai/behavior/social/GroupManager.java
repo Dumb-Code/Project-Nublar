@@ -117,7 +117,7 @@ public final class GroupManager {
             if (dinosaur != null) {
                 // Tight ground is the member's own move control's cached measure (HerdMoveControl.tightGround), not probed here.
                 HerdMoveControl control = dinosaur.getMoveControl() instanceof HerdMoveControl herd ? herd : null;
-                bodies.add(member, dinosaur.getX(), dinosaur.getZ(), dinosaur.getBbWidth(), dinosaur.isResting(),
+                bodies.add(member, dinosaur.getX(), dinosaur.getZ(), dinosaur.spacingWidth(), dinosaur.isResting(),
                         control != null && control.tightGround(), control != null && control.wantsToMove(), group.rank(member));
             }
         }

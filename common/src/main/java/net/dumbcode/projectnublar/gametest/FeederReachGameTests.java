@@ -177,6 +177,7 @@ public final class FeederReachGameTests {
     private static void placeSide(
             GameTestHelper helper, Dinosaur animal, BlockPos pos, double distance) {
         Vec3 middle = Vec3.atBottomCenterOf(pos);
-        animal.setPos(helper.absoluteVec(middle.add(distance + animal.getBbWidth() / 2.0, 0, 0)));
+        double half = animal.bodyBox().width() / 2.0;
+        animal.setPos(helper.absoluteVec(middle.add(distance + half, 0, 0)));
     }
 }

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DeathRules;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
@@ -95,6 +96,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -209,6 +212,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * share of the body's, and its height in blocks.
      */
     private static final double IN_WALL_WIDTH_SHARE = 0.8;
+    /** Vanilla's eye height, as a share of the height of the box ({@code EntityDimensions}). */
+    private static final double VANILLA_EYE_SHARE = 0.85;
     private static final double IN_WALL_HEIGHT = 1.0E-6;
     /** The name of the base pass's colour layer. */
     private static final String BASE_LAYER = "base";
@@ -263,10 +268,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Boolean> HERD_TRAVELS = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
      * The animal's size mode, fixed once per animal (D-g, P28): true when the {@code SCALE} attribute sets its model
-     * and box size ({@link #updateScale}), false for the {@code sized()} boxes and the renderer's hand scale.
+     * and box size ({@link #updateScale}), false when the box takes the size ratio itself and the renderer scales the
+     * model by hand. The boxes are the same in both modes.
      * The server
      * reads {@link NublarConfig#useScaleAttribute()} once for a new animal and saves the mode with it; client and
-     * server read this value, never the config, so both pick the same box and render path.
+     * server read this value, never the config, so both pick the same render path.
      */
     public static final EntityDataAccessor<Boolean> SCALE_MODE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /**
@@ -445,6 +451,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private @Nullable EffectStamp effectStamp;
     /** The hidden colour of each layer, beside the genome ({@link #hiddenColours()}). */
     private HiddenColours hiddenColours = HiddenColours.NONE;
+    /** {@link #bodyBox()} and the {@link #SIZE_RATIO} that it was made for; null before the first call. */
+    private @Nullable EntityDimensions bodyBox;
+    private float bodyBoxRatio;
+    /** {@link #bodySpine()} and the species record that it is from; null before the first call. */
+    private @Nullable BodySpine bodySpine;
+    private @Nullable SpeciesData bodySpineSource;
+    /** Both sides: the parts that fill the body box ({@link DinosaurPart#follow}). */
+    private final List<DinosaurPart> bodyParts = new ArrayList<>();
+    /** Both sides: what meets the body box outside the movement box. */
+    private final BodyHits bodyHits = new BodyHits(this);
+    /** Server: {@link #isCharging}. */
+    private boolean charging;
     /**
      * Server: the game time of the next natural heal ({@link GenomeEffects#tickRegen}, D922), or
      * {@link GenomeEffects#REGEN_NOT_SET}. Not saved: after a load the first heal comes one
@@ -638,12 +656,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * The experience of this animal, by its width, its growth and its species ({@link DeathRules#deathXp}, D967).
+     * The experience of this animal, by the width of its body, its growth and its species
+     * ({@link DeathRules#deathXp}, D967).
      * Vanilla asks for it at the death, only after a player's hit, and gives it.
      */
     @Override
     protected int getBaseExperienceReward(ServerLevel level) {
-        return DeathRules.deathXp(this.getBbWidth(), this.getGrowthFraction(),
+        return DeathRules.deathXp(this.bodyBox().width(), this.getGrowthFraction(),
                 this.getSpeciesData().growth().growthDays(), this instanceof CarnivoreDinosaur,
                 NublarConfig.species().deathXpCap());
     }
@@ -690,8 +709,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Rebuilds the multipart hit parts. Nothing calls it yet (activation is B26/B27); a part takes the sizes given
-     * here unscaled and follows the parent's {@link #getScale()} itself ({@link PartEntity}).
+     * Rebuilds the multipart hit parts of a species, such as the head of the Tyrannosaurus. Nothing calls it yet
+     * (activation is B26/B27); a part takes the sizes given here unscaled and follows the parent's
+     * {@link #getScale()} itself ({@link PartEntity}). The parts of the body box are apart from these
+     * ({@link DinosaurPart#follow}).
      */
     public void resetParts(float scale) {}
     public void removeParts() {}
@@ -706,14 +727,113 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public abstract float adultScaleOffset();
 
     /**
-     * The species' corrected adult box, used when {@link #SCALE_MODE} is true ({@link #getDefaultDimensions}): the
-     * {@code SCALE} attribute holds the size ratio, which is 1 for an adult of the species' base height.
+     * The movement box of an adult of the species' base height, in both size modes: the torso and the legs, with
+     * which the animal meets blocks and other entities and for which its paths are planned. Its eyes and its name tag
+     * are at the heights of the body box ({@link #adultBodyBox()}), so the eyes can be above it.
      */
     public abstract EntityDimensions correctedBaseBox();
 
-    /** The box of an adult of the species' base height in this animal's size mode, before the size ratio. */
-    EntityDimensions adultBox() {
-        return this.entityData.get(SCALE_MODE) ? this.correctedBaseBox() : this.getType().getDimensions();
+    /**
+     * Returns the body box of an adult of the species' base height, the same in both size modes: the size that a
+     * player hits and clicks. The same object on every call. A species with one box for both does not override it.
+     */
+    public EntityDimensions adultBodyBox() {
+        return this.correctedBaseBox();
+    }
+
+    /**
+     * Makes the movement box of a species ({@link #correctedBaseBox()}).
+     *
+     * @param width  the width, in blocks
+     * @param height the height of the torso, in blocks
+     * @param body   the body box, which gives the height of the eyes and of the name tag
+     */
+    protected static EntityDimensions movementBox(float width, float height, EntityDimensions body) {
+        return EntityDimensions.scalable(width, height)
+                .withEyeHeight(body.eyeHeight())
+                .withAttachments(EntityAttachments.builder()
+                        .attach(EntityAttachment.NAME_TAG, 0F, body.height(), 0F));
+    }
+
+    /**
+     * Returns the body box at the size of this animal: with its neck and its head. A player hits and clicks it, and
+     * its carcass, its experience and its bite have their size from it. For the box that meets blocks see
+     * {@link #getBbWidth()}. An animal with no size yet has the box of an adult. The same object until the size
+     * changes, so tick code may call it. Both sides.
+     */
+    public EntityDimensions bodyBox() {
+        float ratio = this.entityData.get(SIZE_RATIO);
+        if (this.bodyBox == null || Float.compare(ratio, this.bodyBoxRatio) != 0) {
+            this.bodyBoxRatio = ratio;
+            this.bodyBox = this.adultBodyBox().scale(Float.isNaN(ratio) ? 1.0F : ratio);
+        }
+        return this.bodyBox;
+    }
+
+    /**
+     * Returns {@link #bodyBox()} at the place of this animal, for a distance to food or to another animal. Makes a new
+     * object on every call.
+     */
+    public AABB bodyBoxInWorld() {
+        return this.bodyBox().makeBoundingBox(this.position());
+    }
+
+    /**
+     * Returns the one width for the distances between animals, in blocks: in a herd, between two herds and to a
+     * parent. It is the width of the body box.
+     */
+    public double spacingWidth() {
+        return this.bodyBox().width();
+    }
+
+    /**
+     * Returns the reaches and the trunk of an adult of this species ({@code body.spine}), for a size ratio of 1: a
+     * reader multiplies by {@link BodyMass#sizeRatio}. A species with none in its file has a trunk as large as its
+     * movement box, and no reach. The same object between two reloads, so tick code may call it. The server's only,
+     * as {@link #getSpeciesData()} is.
+     */
+    public BodySpine bodySpine() {
+        SpeciesData data = this.getSpeciesData();
+        if (this.bodySpine == null || this.bodySpineSource != data) {
+            this.bodySpineSource = data;
+            this.bodySpine = data.body().flatMap(SpeciesData.Body::spine).orElseGet(this::spineOfBox);
+        }
+        return this.bodySpine;
+    }
+
+    private BodySpine spineOfBox() {
+        EntityDimensions box = this.correctedBaseBox();
+        return BodySpine.ofBox(box.width(), box.height());
+    }
+
+    /**
+     * Returns whether this animal charges now. No animal does in play yet; a test sets it ({@link ChargeFlag}). The
+     * server's only.
+     */
+    public boolean isCharging() {
+        return this.charging;
+    }
+
+    /** {@link ChargeFlag}: sets whether this animal charges. */
+    void setCharging(boolean charging) {
+        this.charging = charging;
+    }
+
+    /** {@link DinosaurPart}: the parts that fill the body box of this animal, the list itself. */
+    List<DinosaurPart> bodyParts() {
+        return this.bodyParts;
+    }
+
+    /** {@link DinosaurPart}: takes what meets the body box outside the movement box. */
+    BodyHits bodyHits() {
+        return this.bodyHits;
+    }
+
+    /** Client: a part of the body box tells its animal that it is in the world. */
+    void addBodyPart(DinosaurPart part) {
+        if (!this.bodyParts.contains(part)) {
+            this.bodyParts.add(part);
+        }
     }
 
     /**
@@ -852,36 +972,26 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * The box before vanilla's {@code LivingEntity.getDimensions(Pose)} (final on 26.2) scales it by
-     * {@link #getScale()} (the {@code SCALE} attribute). The box in use is the adult box times the size ratio in both
-     * modes. With {@link #SCALE_MODE} true this is {@link #correctedBaseBox()} times the part of the ratio that the
-     * attribute cannot hold (1 above a sixteenth of the adult size). With it false the attribute is 1 and this is
-     * vanilla's own box, the {@code sized()} value times {@link #getAgeScale()}, which is the ratio.
-     *
-     * <p>The eyes are at one height in both modes, that of {@link #correctedBaseBox()}: the
-     * waterline counts from the height of the species too. So with the mode off they can be above
-     * the box.
+     * {@link #getScale()} (the {@code SCALE} attribute): the movement box, {@link #correctedBaseBox()}, times the part
+     * of the size ratio that the attribute does not hold ({@link #getAgeScale()}). So the box in use is the adult box
+     * times the ratio in both size modes, and so is the height of the eyes, which can be above it.
      */
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        if (this.entityData.get(SCALE_MODE)) {
-            return this.correctedBaseBox().scale(this.restScale());
-        }
-        return super.getDefaultDimensions(pose)
-                .withEyeHeight(this.correctedBaseBox().eyeHeight() * this.getAgeScale());
+        return this.correctedBaseBox().scale(this.getAgeScale());
     }
 
     /**
      * Vanilla looks for water at the eyes only inside this box. So it goes up to eyes that are above
-     * the hitbox ({@link #getDefaultDimensions}): else an animal with the size mode off would not
-     * drown. But it does so only when one fluid reaches from the hitbox up to the eyes: vanilla also
-     * takes from this box whether the animal is in water or lava, and a lake over the ceiling of a
-     * tunnel does not touch an animal in the tunnel.
+     * the hitbox ({@link #getDefaultDimensions}): else a Velociraptor, a Dilophosaurus and a
+     * Brachiosaurus would not drown. But it does so only when one fluid reaches from the hitbox up
+     * to the eyes: vanilla also takes from this box whether the animal is in water or lava, and a
+     * lake over the ceiling of a tunnel does not touch an animal in the tunnel.
      */
     @Override
     public @Nullable AABB getFluidInteractionBox() {
         AABB box = super.getFluidInteractionBox();
         double eyeY = this.getEyeY();
-        // With the size mode on the eyes are in the hitbox, so this ends at the compare.
         if (box == null || eyeY <= box.maxY || !this.isOneFluidBetween(box.maxY, eyeY)) {
             return box;
         }
@@ -920,8 +1030,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             return super.isInWall();
         }
         double width = this.getBbWidth() * IN_WALL_WIDTH_SHARE;
-        float eyeHeight = super.getDefaultDimensions(this.getPose()).eyeHeight();
-        Vec3 eyes = this.position().add(0, eyeHeight, 0);
+        Vec3 eyes = this.position().add(0, this.getBbHeight() * VANILLA_EYE_SHARE, 0);
         AABB eyeBox = AABB.ofSize(eyes, width, IN_WALL_HEIGHT, width);
         return this.level().collidesWithSuffocatingBlock(this, eyeBox);
     }
@@ -933,7 +1042,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * {@code Attributes.SCALE} is client-syncable, {@code LivingEntity.getScale()} reads it,
      * {@code getDimensions(Pose)} scales the box by it, {@code onAttributeUpdated} refreshes the dimensions, and the
      * base value is saved and restored with the entity's attributes. Only {@link #commitSize} calls this. It does not
-     * call {@link #resetParts}: parts follow the parent's scale themselves, and nothing creates parts before B26/B27.
+     * call {@link #resetParts}: those parts follow the parent's scale themselves, and nothing creates them before
+     * B26/B27. The parts of the body box take the new size at the end of the tick ({@link DinosaurPart#follow}).
      */
     void updateScale() {
         DinoNeedsUtils.setBaseValue(this, Attributes.SCALE, this.entityData.get(SCALE_MODE)
@@ -1376,6 +1486,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return super.hasPassenger(other) || SwimTravel.pushesPast(this, other);
     }
 
+    /**
+     * Vanilla's rule, but no animal rides a boat that is not wider than its body. A boat picks up what touches it by
+     * the width of the movement box, which would let a larger Gallimimus in.
+     */
+    @Override
+    protected boolean canRide(Entity vehicle) {
+        return !(vehicle instanceof AbstractBoat boat && SwimTravel.isTooWideFor(this, boat)) && super.canRide(vehicle);
+    }
+
     // REVERSE
 
     /**
@@ -1538,12 +1657,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Vanilla's rule with a least distance ({@link CullingMemory#drawDistance}): by its box alone a hatchling would
-     * vanish a few blocks away.
+     * Vanilla's rule for the body box, with a least distance ({@link CullingMemory#drawDistance}): by its box alone a
+     * hatchling would vanish a few blocks away.
      */
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
-        double limit = CullingMemory.drawDistance(this.getBoundingBox().getSize(), getViewScale());
+        EntityDimensions box = this.bodyBox();
+        // The mean of the three sides, as AABB.getSize has it.
+        double meanSide = (2.0 * box.width() + box.height()) / 3;
+        double limit = CullingMemory.drawDistance(meanSide, getViewScale());
         return distance < limit * limit;
     }
 
@@ -2302,16 +2424,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.isWithinBiteReach(target, 0);
     }
 
+    /** A mob without a reach of its own, such as a zombie or a wolf, bites the body box and not only the legs. */
+    @Override
+    public AABB getHitbox() {
+        return this.bodyBoxInWorld().setMinY(super.getHitbox().minY);
+    }
+
     /**
      * Returns whether a bite of this animal reaches a target: the distance to the target's position is at most the
-     * square root of (3 x this width)^2 + the target's width, and the blocks added to it.
+     * square root of (3 x this width)^2 + the target's width, and the blocks added to it. The width of a dinosaur is
+     * that of its body box.
      *
      * @param target the target of the bite
      * @param extraBlocks how far beyond the reach the target may be, in blocks, 0 or more
      */
     public boolean isWithinBiteReach(LivingEntity target, double extraBlocks) {
-        double ownReach = this.getBbWidth() * BITE_REACH_WIDTHS;
-        double reach = Math.sqrt(ownReach * ownReach + target.getBbWidth()) + extraBlocks;
+        double ownReach = this.bodyBox().width() * BITE_REACH_WIDTHS;
+        float targetWidth = target instanceof Dinosaur other ? other.bodyBox().width() : target.getBbWidth();
+        double reach = Math.sqrt(ownReach * ownReach + targetWidth) + extraBlocks;
         return this.distanceToSqr(target.position()) <= reach * reach;
     }
 
@@ -2547,6 +2677,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             if(!DinoNeedsUtils.isHungry(this) && BrainUtil.hasMemory(this, MemoryModuleTypeInit.HUNTING.get())){
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.HUNTING.get());
             }
+        }
+        // Last: the animal has moved, and it may have grown or gone.
+        DinosaurPart.follow(this, this.bodyParts);
+        if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
+            this.bodyHits.tick(serverLevel);
         }
     }
 
@@ -2976,9 +3111,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * The part of the size ratio that {@link #getScale()} does not hold, so vanilla's product of the
-     * two is the ratio in both size modes. With {@link #SCALE_MODE} false it is the whole ratio, and
-     * vanilla scales the {@code sized()} box by it ({@code LivingEntity.getDefaultDimensions}). 1 for
-     * an animal with no size yet.
+     * two is the ratio in both size modes. With {@link #SCALE_MODE} false it is the whole ratio. 1
+     * for an animal with no size yet.
      */
     @Override
     public float getAgeScale() {
@@ -3125,6 +3259,21 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             GroupManager.leave(this);
         }
         super.remove(reason);
+    }
+
+    /**
+     * The parts of the body box go with the animal. Vanilla does not call {@link #remove} for an animal whose chunk
+     * unloads or that changes the dimension, but it calls this for each removal. A client keeps what the server still
+     * shows it: a part with no animal there takes no click.
+     */
+    @Override
+    public void onRemoval(RemovalReason reason) {
+        super.onRemoval(reason);
+        if (this.level().isClientSide()) {
+            this.bodyParts.clear();
+        } else {
+            DinosaurPart.discardAll(this.bodyParts);
+        }
     }
 
     @Override
@@ -3322,6 +3471,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         float taken = GenomeEffects.fireDamage(
                 damage, this.geneFactors.factor(GeneInit.HEAT_RESISTANCE.get()));
         return taken > 0 && super.hurtServer(level, source, taken);
+    }
+
+    /** The stab of a spear meets this animal and its parts together, and counts once. */
+    @Override
+    public boolean skipAttackInteraction(Entity source) {
+        if (source instanceof Player player && !this.bodyHits.isNewStab(player)) {
+            return true;
+        }
+        return super.skipAttackInteraction(source);
+    }
+
+    /** An arrow hits this animal once, though it can meet its box and each of its parts. */
+    @Override
+    public ProjectileDeflection deflection(Projectile projectile) {
+        ProjectileDeflection own = super.deflection(projectile);
+        if (own == ProjectileDeflection.NONE && !this.bodyHits.isNewHit(projectile)) {
+            return BodyHits.TAKEN;
+        }
+        return own;
     }
 
     /** The thorns of a berry bush do not get through the hide of a dinosaur (D793). */

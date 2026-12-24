@@ -662,7 +662,7 @@ public final class ClimbOutGameTests {
 
     /**
      * Only a herd member has the guard, which held it before each bank of more than 1 block. The
-     * step of an adult Brachiosaurus is 3.5 blocks.
+     * step of an adult Brachiosaurus is 2.5 blocks.
      */
     public static void aHerdMemberBrachiosaurusGoesUpATwoBlockBank(GameTestHelper helper) {
         HerdGameTests.removeLeftoverDinosaurs(helper);

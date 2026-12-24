@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.api.dinosaur.NamedVariantPreview;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariantPreview.PresetGene;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.minecraft.commands.CommandSourceStack;
@@ -150,12 +151,21 @@ public final class PresetCommand {
 
     /**
      * Returns the dinosaur that the player looks at, with the look of {@code machine finish}
-     * ({@link MachineCommand#lookOf}); null for none. A block in front of the animal hides it.
+     * ({@link MachineCommand#lookOf}); null for none. A look at a part of its body, such as the
+     * neck, is a look at the animal. A block in front of the animal hides it.
      */
     private static @Nullable Dinosaur inSight(ServerPlayer player) {
         Entity seen =
                 MachineCommand.entityInSight(
-                        player, MachineCommand.lookOf(player), Dinosaur.class::isInstance);
-        return seen instanceof Dinosaur animal ? animal : null;
+                        player,
+                        MachineCommand.lookOf(player),
+                        entity -> dinosaurOf(entity) != null);
+        return dinosaurOf(seen);
+    }
+
+    /** Returns the dinosaur that an entity is or belongs to; null for another entity. */
+    private static @Nullable Dinosaur dinosaurOf(@Nullable Entity entity) {
+        Entity owner = entity instanceof DinosaurPart part ? part.getParent() : entity;
+        return owner instanceof Dinosaur animal ? animal : null;
     }
 }

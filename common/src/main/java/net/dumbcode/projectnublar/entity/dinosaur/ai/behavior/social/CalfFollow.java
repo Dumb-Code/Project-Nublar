@@ -12,6 +12,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.move.FollowParent;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
@@ -160,17 +161,20 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
 
     private static boolean isTooNear(Dinosaur calf, LivingEntity parent) {
         return CalfDistance.tooNear(
-                calf.getBoundingBox(), parent.getBoundingBox(), bodyWidth(parent), bodyWidth(calf));
+                bodyOf(calf), bodyOf(parent), bodyWidth(parent), bodyWidth(calf));
     }
 
-    /**
-     * The width that the herd's moves use: the wider of the hitbox and the drawn body. It is cached
-     * on the animal's move control.
-     */
+    /** The body with its neck: under a parent on a ledge the head of a calf would be in it. */
+    private static AABB bodyOf(LivingEntity animal) {
+        return animal instanceof Dinosaur dinosaur
+                ? dinosaur.bodyBoxInWorld()
+                : animal.getBoundingBox();
+    }
+
+    /** The width that the herd counts: the wider of the body box and the drawn body. */
     private static double bodyWidth(LivingEntity animal) {
         return animal instanceof Dinosaur dinosaur
-                        && dinosaur.getMoveControl() instanceof HerdMoveControl control
-                ? control.box().width()
+                ? HerdSpacing.spacingBoxWidth(dinosaur)
                 : animal.getBbWidth();
     }
 }

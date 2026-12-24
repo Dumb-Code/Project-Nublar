@@ -310,8 +310,8 @@ public final class BabyGameTests {
     }
 
     /**
-     * A Tyrannosaurus goes up two steps of one block and stands there. Its half-grown calf is 2.19
-     * blocks high, so from the floor its head is above the parent's feet.
+     * A Tyrannosaurus goes up two steps of one block and stands there. The body of its half-grown
+     * calf is 2.19 blocks high, so from the floor its head is above the parent's feet.
      */
     public static void aCalfBelowItsParentOnAStairStopsBesideIt(GameTestHelper helper) {
         prepare(helper);
@@ -723,16 +723,14 @@ public final class BabyGameTests {
         return animal;
     }
 
-    private static Dinosaur parentAt(
-            GameTestHelper helper, EntityType<? extends Dinosaur> type, Vec3 at) {
+    static Dinosaur parentAt(GameTestHelper helper, EntityType<? extends Dinosaur> type, Vec3 at) {
         Dinosaur parent = still(helper, type, 1, at);
         parent.setDinoFamilyUuid(UUID.randomUUID());
         return parent;
     }
 
     /** A young animal of the parent's family and species that only follows. */
-    private static Dinosaur calfOf(
-            GameTestHelper helper, Dinosaur parent, double fraction, Vec3 at) {
+    static Dinosaur calfOf(GameTestHelper helper, Dinosaur parent, double fraction, Vec3 at) {
         Dinosaur calf =
                 GrowthGameTests.place(
                         helper,
@@ -836,7 +834,7 @@ public final class BabyGameTests {
 
     private static void assertApart(GameTestHelper helper, Dinosaur calf, Dinosaur parent) {
         helper.assertFalse(
-                calf.getBoundingBox().intersects(parent.getBoundingBox()),
+                calf.bodyBoxInWorld().intersects(parent.bodyBoxInWorld()),
                 calf + " stands in its parent " + parent);
     }
 

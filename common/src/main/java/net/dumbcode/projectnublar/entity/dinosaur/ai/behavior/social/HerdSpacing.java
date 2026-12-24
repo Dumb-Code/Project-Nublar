@@ -1,6 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -36,6 +39,12 @@ public final class HerdSpacing {
      * corridor's uneven wall does not flip its minimum every refresh.
      */
     static final double TIGHT_HYSTERESIS = BodyFit.SIDE_ROOM_STEP;
+
+    /**
+     * How far a search for bodies looks beside its box, in blocks. Vanilla finds an animal by its hitbox, and the body
+     * of an adult Gallimimus stands 0.2 blocks beside that on each side.
+     */
+    static final double BODY_BESIDE_HITBOX = 0.5D;
 
     private HerdSpacing() {
     }
@@ -73,17 +82,28 @@ public final class HerdSpacing {
 
     /** {@link #hardMinimum} for two animals, with the tight ground each one's move control measured. Public for GameTests. */
     public static double hardMinimumOf(Dinosaur a, Dinosaur b) {
-        return hardMinimum(a.getBbWidth(), b.getBbWidth(), a.isResting() || b.isResting(), tightGroundOf(a) || tightGroundOf(b));
+        return hardMinimum(a.spacingWidth(), b.spacingWidth(), a.isResting() || b.isResting(), tightGroundOf(a) || tightGroundOf(b));
     }
 
     /**
-     * The graze spacing for the animal's own box: {@code HerdArea.grazeSpacing} of its
+     * The graze spacing for the animal's own body: {@code HerdArea.grazeSpacing} of its
      * {@link #personalSpace}, as {@code FollowFormation.graze} computes it: 3.8 for a 0.8-wide
      * body, 4.2 for a 1.2-wide one. Public for GameTests.
      */
     public static double grazeSpacingOf(Dinosaur dinosaur) {
-        double width = dinosaur.getBbWidth();
+        double width = dinosaur.spacingWidth();
         return HerdArea.grazeSpacing(personalSpace(width, width));
+    }
+
+    /**
+     * The width that the calf distance and the tight threshold count for a body: that of the clearance box
+     * ({@link ClearanceBox}) round its body box, 1.25 for an adult Gallimimus. The herd's block tests use the
+     * clearance box of the hitbox ({@link HerdMoveControl}), which can be narrower.
+     */
+    static double spacingBoxWidth(Dinosaur animal) {
+        EntityDimensions body = animal.bodyBox();
+        String species = BuiltInRegistries.ENTITY_TYPE.getKey(animal.getType()).getPath();
+        return ClearanceBox.of(species, body.width(), body.height(), BodyMass.sizeRatio(animal)).width();
     }
 
     /** Whether the animal's move control last measured tight ground under it ({@link HerdMoveControl#tightGround}); open without one. */
@@ -152,7 +172,7 @@ public final class HerdSpacing {
 
     /** The herd area radius for a member of this herd. Public for GameTests. */
     public static double herdRadius(DinoGroup group, Dinosaur member) {
-        return group.radius(personalSpace(member.getBbWidth(), member.getBbWidth()), member.getBbWidth());
+        return group.radius(personalSpace(member.spacingWidth(), member.spacingWidth()), member.spacingWidth());
     }
 
     /**

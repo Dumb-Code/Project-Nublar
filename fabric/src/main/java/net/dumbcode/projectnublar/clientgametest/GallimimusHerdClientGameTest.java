@@ -278,7 +278,7 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
                     + ", distance=" + distance + ", alive=" + animal.isAlive());
         }
         double crown = animal.isGroupLeader() ? CROWN_TOP_OFFSET : 0D;
-        Vec3 top = feet.add(0D, animal.getBbHeight() + crown, 0D);
+        Vec3 top = feet.add(0D, animal.bodyBox().height() + crown, 0D);
         if (!insideView(feet, viewProjection) || !insideView(top, viewProjection)) {
             throw new IllegalStateException(screenshot + " would clip the Gallimimus at "
                     + animal.position() + " from camera " + camera);

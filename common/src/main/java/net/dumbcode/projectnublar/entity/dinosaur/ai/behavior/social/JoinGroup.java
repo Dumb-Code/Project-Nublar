@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.EntityRetrievalUtil;
@@ -67,9 +68,13 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return;
         }
 
-        double reach = this.radius + 2D * entity.getBbWidth();
-        List<Dinosaur> nearby = EntityRetrievalUtil.getEntities(level, entity.getBoundingBox().inflate(reach), Dinosaur.class,
-                other -> other != entity && other.getType() == entity.getType() && canBeGrouped(other));
+        double reach = this.radius + 2D * entity.spacingWidth();
+        // From body to body: the hitbox, by which vanilla finds an animal, can be narrower.
+        AABB range = entity.bodyBoxInWorld().inflate(reach);
+        AABB search = range.inflate(HerdSpacing.BODY_BESIDE_HITBOX, 0D, HerdSpacing.BODY_BESIDE_HITBOX);
+        List<Dinosaur> nearby = EntityRetrievalUtil.getEntities(level, search, Dinosaur.class,
+                other -> other != entity && other.getType() == entity.getType() && canBeGrouped(other)
+                        && other.bodyBoxInWorld().intersects(range));
         nearby.sort(Comparator.comparingDouble(entity::distanceToSqr));
 
         DinoGroup.Roster roster = GroupManager.roster(level);

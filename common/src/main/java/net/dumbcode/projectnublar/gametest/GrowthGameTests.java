@@ -112,6 +112,9 @@ public final class GrowthGameTests {
     /** The space between an animal and a boat, in blocks: too small for one growth step. */
     private static final double BOAT_GAP = 0.01;
 
+    /** Two boxes that only touch are not in each other, in blocks. */
+    private static final double TOUCH = 1.0E-7;
+
     /** A fixed roof of a room test reaches this far from its middle, in blocks. */
     private static final int ROOF_RADIUS = 2;
 
@@ -246,8 +249,8 @@ public final class GrowthGameTests {
         helper.assertTrue(hatchling.isYoung(), "a hatchling is not young");
         helper.assertFalse(hatchling.isAdult(), "a hatchling is an adult");
         helper.assertTrue(hatchling.isDinoBaby(), "a hatchling has no baby flag");
-        assertNear(helper, hatchling.getBbWidth(), 0.0536, TOLERANCE, "the box width");
-        assertNear(helper, hatchling.getBbHeight(), 0.168, TOLERANCE, "the box height");
+        assertNear(helper, hatchling.bodyBox().width(), 0.0536, TOLERANCE, "the box width");
+        assertNear(helper, hatchling.bodyBox().height(), 0.168, TOLERANCE, "the box height");
         assertStat(helper, hatchling, Stat.HEALTH, 2.8, "the maximum health");
         assertNear(helper, hatchling.getHealth(), 2.8, TOLERANCE, "the health");
         assertStat(helper, hatchling, Stat.ATTACK, 0.64, "the attack");
@@ -255,31 +258,35 @@ public final class GrowthGameTests {
         helper.succeed();
     }
 
-    /** In both size modes; with the mode off the adult box is the size of the entity type. */
+    /** The body box and the hitbox, by which the animal walks; the same in both size modes. */
     public static void eachHatchlingBoxIsEightPercentOfItsAdultBox(GameTestHelper helper) {
         List<EntityType<? extends Dinosaur>> types = allSpecies();
         double[] heights = {0.32, 0.168, 0.2408, 0.208, 0.24, 0.9944};
-        for (int i = 0; i < heights.length; i++) {
-            EntityType<? extends Dinosaur> type = types.get(i);
-            Dinosaur scaled = spawnWithScaleMode(helper, type, 0, true);
-            assertNear(helper, scaled.getBbHeight(), heights[i], TOLERANCE, "box of " + type);
-            scaled.discard();
-
-            Dinosaur unscaled = spawnWithScaleMode(helper, type, 0, false);
-            EntityDimensions adult = type.getDimensions();
-            assertNear(
-                    helper,
-                    unscaled.getBbHeight(),
-                    HATCHLING_SIZE * adult.height(),
-                    TOLERANCE,
-                    "box height with the mode off of " + type);
-            assertNear(
-                    helper,
-                    unscaled.getBbWidth(),
-                    HATCHLING_SIZE * adult.width(),
-                    TOLERANCE,
-                    "box width with the mode off of " + type);
-            unscaled.discard();
+        double[] widths = {0.1248, 0.0536, 0.0752, 0.096, 0.116, 0.1896};
+        double[] hitboxHeights = {0.3048, 0.1224, 0.1944, 0.1912, 0.2248, 0.4592};
+        double[] hitboxWidths = {0.1248, 0.0536, 0.0752, 0.064, 0.116, 0.1896};
+        for (boolean isScaleModeOn : new boolean[] {true, false}) {
+            for (int i = 0; i < heights.length; i++) {
+                EntityType<? extends Dinosaur> type = types.get(i);
+                Dinosaur animal = spawnWithScaleMode(helper, type, 0, isScaleModeOn);
+                String whose = " of " + type + ", scale mode " + isScaleModeOn;
+                EntityDimensions body = animal.bodyBox();
+                assertNear(helper, body.height(), heights[i], TOLERANCE, "height" + whose);
+                assertNear(helper, body.width(), widths[i], TOLERANCE, "width" + whose);
+                assertNear(
+                        helper,
+                        animal.getBbHeight(),
+                        hitboxHeights[i],
+                        TOLERANCE,
+                        "hitbox height" + whose);
+                assertNear(
+                        helper,
+                        animal.getBbWidth(),
+                        hitboxWidths[i],
+                        TOLERANCE,
+                        "hitbox width" + whose);
+                animal.discard();
+            }
         }
         helper.succeed();
     }
@@ -299,7 +306,7 @@ public final class GrowthGameTests {
                 0.0625,
                 RATIO_TOLERANCE,
                 "the scale attribute");
-        assertNear(helper, hatchling.getBbHeight(), 0.084, TOLERANCE, "the box height");
+        assertNear(helper, hatchling.bodyBox().height(), 0.084, TOLERANCE, "the box height");
         assertNear(helper, hatchling.scaleFactor(), 0.024, RATIO_TOLERANCE, "the drawn size");
         assertNear(
                 helper,
@@ -315,7 +322,7 @@ public final class GrowthGameTests {
         Dinosaur infant = spawn(helper, EntityInit.VELOCIRAPTOR.get(), 0.25);
 
         assertNear(helper, BodyMass.heightBlocks(infant), 0.672, TOLERANCE, "the height");
-        assertNear(helper, infant.getBbHeight(), 0.672, TOLERANCE, "the box height");
+        assertNear(helper, infant.bodyBox().height(), 0.672, TOLERANCE, "the box height");
         helper.succeed();
     }
 
@@ -335,7 +342,7 @@ public final class GrowthGameTests {
                     heights[i],
                     RATIO_TOLERANCE,
                     "height" + when);
-            assertNear(helper, animal.getBbHeight(), heights[i], TOLERANCE, "box" + when);
+            assertNear(helper, animal.bodyBox().height(), heights[i], TOLERANCE, "box" + when);
             assertNear(helper, animal.getMaxHealth(), health[i], HEALTH_TOLERANCE, "health" + when);
         }
         helper.assertTrue(
@@ -344,24 +351,18 @@ public final class GrowthGameTests {
         helper.succeed();
     }
 
-    /** The hitbox and the drawn model have one size at every age, in both size modes. */
+    /** Both boxes and the drawn model have one size at every age, in both size modes. */
     public static void theHitboxGrowsWithTheModel(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
         double[] fractions = {0, 0.25, 0.625, 1};
         double[] sizes = {0.08, 0.32, 0.66, 1};
         for (boolean isScaleModeOn : new boolean[] {true, false}) {
             Dinosaur animal = spawnWithScaleMode(helper, type, 0, isScaleModeOn);
-            EntityDimensions adultBox =
-                    isScaleModeOn ? animal.correctedBaseBox() : type.getDimensions();
             for (int i = 0; i < fractions.length; i++) {
                 animal.setGrowthFraction(fractions[i]);
                 String when = " at " + fractions[i] + ", scale mode " + isScaleModeOn;
-                assertNear(
-                        helper,
-                        animal.getBbHeight() / adultBox.height(),
-                        sizes[i],
-                        0.01,
-                        "box" + when);
+                assertNear(helper, animal.getBbHeight() / 3.81, sizes[i], 0.01, "hitbox" + when);
+                assertNear(helper, animal.bodyBox().height() / 4.0, sizes[i], 0.01, "body" + when);
                 assertNear(
                         helper,
                         animal.scaleFactor() / animal.adultScaleOffset(),
@@ -487,12 +488,17 @@ public final class GrowthGameTests {
                 .thenSucceed();
     }
 
-    /** The Gallimimus box (1.2 x 2.6) is lower than the animal, whose height is 3.3 blocks. */
+    /**
+     * The body box of the Gallimimus (1.2 x 2.6) is lower than the animal, whose height is 3.3
+     * blocks. It walks by a box that is narrower still.
+     */
     public static void theGallimimusBoxIsLowerThanItsHeight(GameTestHelper helper) {
         Dinosaur animal = spawn(helper, EntityInit.GALLIMIMUS.get(), 1);
 
-        assertNear(helper, animal.getBbWidth(), 1.2, TOLERANCE, "the box width");
-        assertNear(helper, animal.getBbHeight(), 2.6, TOLERANCE, "the box height");
+        assertNear(helper, animal.bodyBox().width(), 1.2, TOLERANCE, "the box width");
+        assertNear(helper, animal.bodyBox().height(), 2.6, TOLERANCE, "the box height");
+        assertNear(helper, animal.getBbWidth(), 0.8, TOLERANCE, "the hitbox width");
+        assertNear(helper, animal.getBbHeight(), 2.39, TOLERANCE, "the hitbox height");
         assertNear(helper, BodyMass.heightBlocks(animal), 3.3, TOLERANCE, "the height");
         helper.succeed();
     }
@@ -675,7 +681,7 @@ public final class GrowthGameTests {
         animal.setGrowthFraction(1);
 
         assertNear(helper, animal.getGrowthFraction(), 1, 0, "the fraction");
-        assertNear(helper, animal.getBbHeight(), 4.0, TOLERANCE, "the box height");
+        assertNear(helper, animal.bodyBox().height(), 4.0, TOLERANCE, "the box height");
         helper.assertValueEqual(
                 animal.getEntityData().get(Dinosaur.FROZEN_AGE), 1_080_000L, "the frozen age");
         helper.succeed();
@@ -1082,11 +1088,11 @@ public final class GrowthGameTests {
         BlockPos roof = MIDDLE.above();
         placeRoof(helper, roof, topSlab());
         Dinosaur animal = spawn(helper, EntityInit.TRICERATOPS.get(), 0.25);
-        assertNear(helper, animal.getBbHeight(), 0.96, TOLERANCE, "the infant's box height");
+        assertNear(helper, animal.bodyBox().height(), 0.96, TOLERANCE, "the infant's box height");
         animal.setGrowthFraction(1);
-        float[] lastHeight = {animal.getBbHeight()};
+        float[] lastHeight = {animal.bodyBox().height()};
         helper.onEachTick(() -> {
-            float height = animal.getBbHeight();
+            float height = animal.bodyBox().height();
             helper.assertTrue(
                     height - lastHeight[0] <= 0.061F,
                     "one pass added " + (height - lastHeight[0]) + " blocks");
@@ -1096,7 +1102,7 @@ public final class GrowthGameTests {
                 .thenExecuteAfter(
                         100,
                         () -> {
-                            float height = animal.getBbHeight();
+                            float height = animal.bodyBox().height();
                             helper.assertTrue(
                                     height >= 1.43F && height <= 1.5F,
                                     "the box height under the roof is " + height);
@@ -1108,7 +1114,7 @@ public final class GrowthGameTests {
     }
 
     private static void checkAdultTriceratops(GameTestHelper helper, Dinosaur animal) {
-        assertNear(helper, animal.getBbHeight(), 3.0, TOLERANCE, "the box height");
+        assertNear(helper, animal.bodyBox().height(), 3.0, TOLERANCE, "the box height");
         assertNear(helper, BodyMass.currentKg(animal), 6_940, 1, "the mass");
         assertNear(
                 helper,
@@ -1166,7 +1172,11 @@ public final class GrowthGameTests {
                             held.countStep();
                             helper.assertValueEqual(held.steps, 17, "the passes that added height");
                             assertNear(
-                                    helper, held.animal.getBbHeight(), 1.98, TOLERANCE, "stops at");
+                                    helper,
+                                    held.animal.bodyBox().height(),
+                                    1.98,
+                                    TOLERANCE,
+                                    "stops at");
                         })
                 .thenExecute(() -> {
                     helper.assertTrue(searches.size() >= 3, "only the searches at " + searches);
@@ -1191,12 +1201,19 @@ public final class GrowthGameTests {
                 .thenExecuteAfter(
                         260,
                         () -> {
-                            assertNear(helper, animal.getBbHeight(), 2.34, 0.01, "the held box");
+                            assertNear(
+                                    helper, animal.bodyBox().height(), 2.34, 0.01, "the held box");
                             placeRoof(helper, roof, Blocks.AIR.defaultBlockState());
                         })
                 .thenExecuteAfter(
                         48,
-                        () -> assertNear(helper, animal.getBbHeight(), 2.6, TOLERANCE, "the box"))
+                        () ->
+                                assertNear(
+                                        helper,
+                                        animal.bodyBox().height(),
+                                        2.6,
+                                        TOLERANCE,
+                                        "the box"))
                 .thenSucceed();
     }
 
@@ -1232,9 +1249,8 @@ public final class GrowthGameTests {
 
         animal.setGrowthFraction(1);
 
-        assertNear(helper, animal.getBbHeight(), 12.43, TOLERANCE, "the box height");
-        helper.assertTrue(
-                helper.getLevel().noCollision(animal), "the box touches a block of the wall");
+        assertNear(helper, animal.bodyBox().height(), 12.43, TOLERANCE, "the box height");
+        helper.assertTrue(isBodyFree(helper, animal), "the body touches a block of the wall");
         helper.assertTrue(
                 animal.position().x > start.x, "the animal did not step away from the wall");
         assertNear(helper, animal.getY(), start.y, TOLERANCE, "the height of its feet");
@@ -1269,9 +1285,9 @@ public final class GrowthGameTests {
                         () -> {
                             helper.assertTrue(animal.isPassenger(), "the animal left its seat");
                             // Half a block from the seat to the wall, on each side.
-                            assertNear(helper, animal.getBbWidth(), 0.98, 0.021, "the box width");
-                            helper.assertTrue(
-                                    helper.getLevel().noCollision(animal), "the box is in a wall");
+                            assertNear(
+                                    helper, animal.bodyBox().width(), 0.98, 0.021, "the box width");
+                            helper.assertTrue(isBodyFree(helper, animal), "the body is in a wall");
                             assertUnhurt(helper, animal, 147.585);
                         })
                 .thenSucceed();
@@ -1287,13 +1303,14 @@ public final class GrowthGameTests {
         animal.setGrowthFraction(1);
         helper.onEachTick(() ->
                 helper.assertTrue(
-                        animal.getBbWidth() <= 2.0F,
-                        "the box is " + animal.getBbWidth() + " wide in the pit"));
+                        animal.bodyBox().width() <= 2.0F,
+                        "the box is " + animal.bodyBox().width() + " wide in the pit"));
         helper.startSequence()
                 .thenExecuteAfter(
                         260,
                         () -> {
-                            assertNear(helper, animal.getBbWidth(), 1.99, 0.01, "the box width");
+                            assertNear(
+                                    helper, animal.bodyBox().width(), 1.99, 0.01, "the box width");
                             assertUnhurt(helper, animal, 300);
                             placePit(helper, corner, Blocks.AIR.defaultBlockState());
                         })
@@ -1350,7 +1367,8 @@ public final class GrowthGameTests {
                         2 * GrowthCurve.PASS_TICKS,
                         () -> {
                             helper.assertTrue(loaded.isDeadOrDying(), "the loaded animal lives");
-                            assertNear(helper, loaded.getBbHeight(), 1.28, TOLERANCE, "the box");
+                            assertNear(
+                                    helper, loaded.bodyBox().height(), 1.28, TOLERANCE, "the box");
                         })
                 .thenSucceed();
     }
@@ -1439,11 +1457,11 @@ public final class GrowthGameTests {
         placeRoof(helper, MIDDLE.above(), topSlab());
         Dinosaur animal = spawn(helper, EntityInit.TRICERATOPS.get(), 0.25);
         animal.setGrowthFraction(1);
-        assertNear(helper, animal.getBbHeight(), 0.96, TOLERANCE, "the held box");
+        assertNear(helper, animal.bodyBox().height(), 0.96, TOLERANCE, "the held box");
 
         animal.setGrowthFraction(0);
 
-        assertNear(helper, animal.getBbHeight(), 0.24, TOLERANCE, "the smaller box");
+        assertNear(helper, animal.bodyBox().height(), 0.24, TOLERANCE, "the smaller box");
         helper.succeed();
     }
 
@@ -1457,16 +1475,17 @@ public final class GrowthGameTests {
                 .thenExecuteAfter(
                         3 * GrowthCurve.PASS_TICKS,
                         () -> {
-                            assertNear(helper, animal.getBbHeight(), 0.672, TOLERANCE, "the box");
+                            assertNear(
+                                    helper, animal.bodyBox().height(), 0.672, TOLERANCE, "the box");
                             animal.mayGrow = true;
                         })
                 .thenExecuteAfter(
                         GrowthCurve.PASS_TICKS,
                         () ->
                                 helper.assertTrue(
-                                        animal.getBbHeight() > 0.68F,
+                                        animal.bodyBox().height() > 0.68F,
                                         "the animal does not grow when it may: "
-                                                + animal.getBbHeight()))
+                                                + animal.bodyBox().height()))
                 .thenSucceed();
     }
 
@@ -1478,17 +1497,21 @@ public final class GrowthGameTests {
      */
     public static void aYoungTriceratopsNeverGrowsIntoABoat(GameTestHelper helper) {
         Dinosaur animal = spawn(helper, EntityInit.TRICERATOPS.get(), 0.25);
-        float height = animal.getBbHeight();
+        float height = animal.bodyBox().height();
         Vec3 start = animal.position();
         Entity boat = helper.spawn(EntityTypes.OAK_BOAT, MIDDLE);
-        double toBoat = (animal.getBbWidth() + boat.getBbWidth()) / 2.0 + BOAT_GAP;
+        double toBoat = (animal.bodyBox().width() + boat.getBbWidth()) / 2.0 + BOAT_GAP;
         boat.setPos(start.add(toBoat, 0, 0));
 
         animal.setGrowthFraction(1);
         for (int pass = 1; pass <= 20; pass++) {
-            helper.assertTrue(
-                    helper.getLevel().noCollision(animal), "the body is in the boat, pass " + pass);
-            assertNear(helper, animal.getBbHeight(), height, TOLERANCE, "the height, pass " + pass);
+            helper.assertTrue(isBodyFree(helper, animal), "the body is in the boat, pass " + pass);
+            assertNear(
+                    helper,
+                    animal.bodyBox().height(),
+                    height,
+                    TOLERANCE,
+                    "the height, pass " + pass);
             animal.shiftBirthStamp(0);
         }
         helper.assertValueEqual(GrowthPass.placeSearches(animal), 1, "searches in one tick");
@@ -1543,8 +1566,8 @@ public final class GrowthGameTests {
 
         animal.prepareSpawn(DefaultBase.cleanGenome(type), 1);
 
-        assertNear(helper, animal.getBbWidth(), 2.37, TOLERANCE, "the box width");
-        assertNear(helper, animal.getBbHeight(), 12.43, TOLERANCE, "the box height");
+        assertNear(helper, animal.bodyBox().width(), 2.37, TOLERANCE, "the box width");
+        assertNear(helper, animal.bodyBox().height(), 12.43, TOLERANCE, "the box height");
         assertNear(helper, animal.getHealth(), 300, TOLERANCE, "the health");
         helper.succeed();
     }
@@ -1652,7 +1675,7 @@ public final class GrowthGameTests {
         Dinosaur loaded = load(helper, EntityInit.VELOCIRAPTOR.get(), saved);
 
         assertNear(helper, BodyMass.heightBlocks(loaded), 0.5, 0, "the height in use");
-        assertNear(helper, loaded.getBbHeight(), 0.5, TOLERANCE, "the box height");
+        assertNear(helper, loaded.bodyBox().height(), 0.5, TOLERANCE, "the box height");
         assertSizeRatio(helper, loaded, 0.5 / 2.1, "the loaded animal");
         helper.succeed();
     }
@@ -1715,7 +1738,7 @@ public final class GrowthGameTests {
         helper.assertTrue(near != null && near.getEntity() == hatchling, "the line picked " + near);
         EntityHitResult beside = pickPast(player, hatchling, 0.13);
         helper.assertTrue(beside == null, "a line 0.13 blocks beside the hatchling hit " + beside);
-        EntityHitResult wide = pickPast(player, adult, adult.getBbWidth() / 2 + 0.1);
+        EntityHitResult wide = pickPast(player, adult, adult.bodyBox().width() / 2 + 0.1);
         helper.assertTrue(wide == null, "a line outside the adult picked " + wide);
         helper.succeed();
     }
@@ -1727,6 +1750,11 @@ public final class GrowthGameTests {
         Vec3 to = middle.add(side, 0, 2);
         return ProjectileUtil.getEntityHitResult(
                 player, from, to, new AABB(from, to).inflate(1), EntitySelector.CAN_BE_PICKED, 16);
+    }
+
+    /** Whether the whole body, with its neck and its head, is in no block and no solid entity. */
+    static boolean isBodyFree(GameTestHelper helper, Dinosaur animal) {
+        return helper.getLevel().noCollision(animal, animal.bodyBoxInWorld().deflate(TOUCH));
     }
 
     // Set-up.
@@ -1875,7 +1903,7 @@ public final class GrowthGameTests {
                             () ->
                                     assertNear(
                                             this.helper,
-                                            this.animal.getBbHeight(),
+                                            this.animal.bodyBox().height(),
                                             0.96,
                                             TOLERANCE,
                                             "held at"))
@@ -1986,7 +2014,7 @@ public final class GrowthGameTests {
         player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
     }
 
-    private static BlockState topSlab() {
+    static BlockState topSlab() {
         return Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
     }
 
