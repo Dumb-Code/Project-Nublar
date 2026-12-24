@@ -1131,14 +1131,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("largegeneratorleavesthegeneratorbesideitwhole", 20),
             machineTest("largegeneratorcorefindsagapafteraloadandbreaksonce", 20),
             machineTest("largegeneratororphancellgoesatitsnextuse", 20),
-            machineTest("largegeneratortakesfuelfromahopperonapartcell", 60),
             machineTest("largegeneratorpartgivesnoslotwithoutaloadedcore", 20),
             machineTest("largegeneratorgivesenergythroughapartcell", 20),
             machineTest("largegeneratorjoinsonenetworkwithonesourcefromanycell", 20),
             machineTest("largegeneratorgetsthelongconduitarmatanycell", 20),
             machineTest("largegeneratorgivesnocomparatorsignal", 20),
             machineTest("largegeneratorpartshowsthecoreshoverlines", 20),
-            machineTest("largegeneratorhidesfromadisabledbridgelookup", 20),
             machineTest("largegeneratorstartsoff", 5),
             machineTest("largegeneratorpumpclickstartsitattick63", 65),
             machineTest("largegeneratorignoresaclickwhilestarting", 65),
@@ -2657,7 +2655,20 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("dyeandspongenamethemissinggeneratorpart", 20),
             speciesTest("amalerexclimbsoutusingthemalebounds"),
             machineTest("aplayerwalksonabarechassisandcannotwalkintoahousing", 20),
-            machineTest("aplayerplacesachassiswithnoerror", 20));
+            machineTest("aplayerplacesachassiswithnoerror", 20),
+            machineTest("thegeneratorpushesonlyatitssockets", 20),
+            machineTest("anunfinishedgeneratorpushesnothing", 20),
+            machineTest("ageneratorthattickedunfinishedpushesafteritslastpart", 20),
+            machineTest("abasicgeneratorstillgivesonallsides", 20),
+            machineTest("ahopperfuelsfromaboveandfromthefoursides", 60),
+            machineTest("apipeputsfuelinateachofthe40outsideplaces", 20),
+            machineTest("asocketgivesenergyandnootherofthe40facesdoes", 20),
+            machineTest("aquestionwithnosidegivesnothingateachofthe16cells", 20),
+            machineTest("ananswerkeptbeforethelastpartgivesenergyafterit", 20),
+            machineTest("ananswerkeptatasocketfollowsaremovedandareplacedcore", 20),
+            machineTest("atransferthatistakenbacklosesnoenergy", 20),
+            machineTest("atransferthatistakenbackafterthecorewasreplacedlosesnoenergyandfillsnootherbuffer", 20),
+            machineTest("abridgethatisoffgivesnothingatasocket", 20));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

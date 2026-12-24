@@ -206,7 +206,7 @@ public final class GeneratorScreenGameTests {
             GeneratorMenu menu) {
         // The network shows its load once a second; this shows it now.
         generator.showLoad(SHOWN_DEMAND_FE_PER_TICK, OUTPUT_FE_PER_TICK);
-        EnergyStorage storage = generator.getEnergyStorage();
+        EnergyStorage storage = generator.buffer();
         helper.assertTrue(
                 storage.getEnergy() > 0 && generator.burnTicksLeft() > 0,
                 "the generator did not burn: "
@@ -236,7 +236,7 @@ public final class GeneratorScreenGameTests {
             ServerPlayer player,
             GeneratorMenu menu) {
         creative.showLoad(SHOWN_DEMAND_FE_PER_TICK, CREATIVE_OUTPUT_FE_PER_TICK);
-        EnergyStorage storage = creative.getEnergyStorage();
+        EnergyStorage storage = creative.buffer();
         helper.assertTrue(
                 storage.getEnergy() > Short.MAX_VALUE && storage.getCapacity() > Short.MAX_VALUE,
                 "the Creative Generator holds "

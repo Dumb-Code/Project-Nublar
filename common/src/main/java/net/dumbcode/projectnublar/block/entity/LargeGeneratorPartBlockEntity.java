@@ -3,16 +3,17 @@ package net.dumbcode.projectnublar.block.entity;
 import com.mojang.serialization.MapCodec;
 import java.util.function.Consumer;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
-import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.blay09.mods.balm.world.EmptyContainer;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
@@ -25,24 +26,22 @@ import org.jetbrains.annotations.Nullable;
 /** A conducting cell with no local inventory, energy or tick. Game thread only. */
 public final class LargeGeneratorPartBlockEntity extends BlockEntity
         implements BalmContainerProvider, BalmEnergyStorageProvider, HoverInfoProvider {
-    private static final EnergyStorage NO_ENERGY =
-            new DefaultEnergyStorage(0) {
-                @Override
-                public void setEnergy(int energy) {
-                    // Shared by all parts without a loaded core.
-                }
-            };
-
     private static final String HANDOVER = "handover";
     private static final MapCodec<CompoundTag> WHOLE_SAVE =
             MapCodec.assumeMapUnsafe(CompoundTag.CODEC);
 
+    private final @Nullable Direction socketFace;
+    private final EnergyStorage socket;
     private CompoundTag added = new CompoundTag();
     private @Nullable LargeGeneratorBlockEntity ownerAtRemoval;
 
     /** Creates a part whose state identifies its core. */
     public LargeGeneratorPartBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.LARGE_GENERATOR_PART_BLOCK_ENTITY.get(), pos, state);
+        socketFace = LargeGeneratorCells.socketFace(
+                state.getValue(LargeGeneratorBlock.FACING),
+                state.getValue(LargeGeneratorBlock.CELL));
+        socket = socketFace == null ? SocketEnergy.EMPTY : new SocketEnergy(this::socketBuffer);
     }
 
     private @Nullable LargeGeneratorBlockEntity core() {
@@ -114,8 +113,19 @@ public final class LargeGeneratorPartBlockEntity extends BlockEntity
 
     @Override
     public EnergyStorage getEnergyStorage() {
+        return SocketEnergy.EMPTY;
+    }
+
+    @Override
+    public EnergyStorage getEnergyStorage(Direction side) {
+        return side == socketFace ? socket : SocketEnergy.EMPTY;
+    }
+
+    private @Nullable EnergyStorage socketBuffer() {
         var owner = core();
-        return owner == null ? NO_ENERGY : owner.getEnergyStorage();
+        return owner != null && LargeGeneratorBlock.isComplete(owner.getBlockState())
+                ? owner.buffer()
+                : null;
     }
 
     @Override

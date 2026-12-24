@@ -378,8 +378,8 @@ public final class LargeGeneratorBreakerGameTests {
     public static void largeGeneratorSyncsAStateEdgeOnceAtTheNextTick(GameTestHelper helper) {
         var machine = place(helper);
         var off = LargeGeneratorFixtures.beside(helper);
-        off.core().getEnergyStorage().setEnergy(300);
-        var pos = CORE.east(4);
+        off.core().buffer().setEnergy(300);
+        var pos = CORE.east(4).north();
         helper.setBlock(pos, PowerTestInit.CABLE.get());
         var cable = helper.getBlockEntity(pos, TestCableBlockEntity.class);
         cable.receiveOnly();

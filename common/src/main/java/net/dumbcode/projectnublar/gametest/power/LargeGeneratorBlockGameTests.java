@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests.Action;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests.Pipe;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -48,6 +49,8 @@ import net.minecraft.world.level.gameevent.PositionSource;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
 
 /** The Large Generator's footprint, drops, loaded cells and outside connections. */
 public final class LargeGeneratorBlockGameTests {
@@ -104,15 +107,24 @@ public final class LargeGeneratorBlockGameTests {
             }
             BlockPos world = helper.absolutePos(pos);
             helper.assertValueEqual(helper.getLevel().getLightEmission(world), 0, "emitted light");
-            var box = state.getCollisionShape(helper.getLevel(), world).bounds();
-            helper.assertValueEqual(
-                    state.getShape(helper.getLevel(), world).bounds(),
-                    box,
-                    "outline and collision at " + pos);
+            var level = helper.getLevel();
+            var outline = state.getShape(level, world);
+            var origin = helper.absolutePos(core);
+            var whole = helper.getBlockState(core).getShape(level, origin).move(origin);
+            helper.assertTrue(
+                    !Shapes.joinIsNotEmpty(whole, outline.move(world), BooleanOp.NOT_SAME),
+                    "outline at " + pos);
+            var collision = state.getCollisionShape(level, world);
+            var clipped = Shapes.join(outline, Shapes.block(), BooleanOp.AND);
+            helper.assertTrue(
+                    !Shapes.joinIsNotEmpty(clipped, collision, BooleanOp.NOT_SAME),
+                    "collision at " + pos);
+            var box = collision.bounds();
             int row = i % 8 / 2;
             double depth = facing.getStepX() == 0 ? box.getZsize() : box.getXsize();
-            double expected = row == 0 || row == 3 ? 11.0 / 16 : 1.0;
-            helper.assertTrue(Math.abs(depth - expected) < 1e-6, "cell depth at " + pos);
+            double expected = row == 0 || row == 3 ? 11 : 16;
+            helper.assertTrue(
+                    Math.abs(depth * 16 - expected) <= 1, "cell depth at " + pos);
             helper.assertTrue(
                     LargeGeneratorBlock.findCore(helper.getLevel(), world, state) == owner,
                     "wrong core at " + pos);
@@ -531,24 +543,58 @@ public final class LargeGeneratorBlockGameTests {
         }
     }
 
-    /** An actual hopper on cell 15 passes coal on to the core and keeps the stone. */
-    public static void largeGeneratorTakesFuelFromAHopperOnAPartCell(GameTestHelper helper) {
+    /** Hoppers above and beside the generator pass coal to the core and keep the stone. */
+    public static void aHopperFuelsFromAboveAndFromTheFourSides(GameTestHelper helper) {
         var placed = place(helper);
-        var hopper = MachineFrameworkGameTests.placeHopper(helper, LAST.above(), Direction.DOWN);
-        hopper.setItem(0, new ItemStack(Items.STONE));
-        hopper.setItem(1, new ItemStack(Items.COAL, 2));
+        var hoppers = List.of(
+                MachineFrameworkGameTests.placeHopper(helper, LAST.above(), Direction.DOWN),
+                MachineFrameworkGameTests.placeHopper(helper, LAST.north(), Direction.SOUTH),
+                MachineFrameworkGameTests.placeHopper(helper, LAST.east(), Direction.WEST),
+                MachineFrameworkGameTests.placeHopper(helper, CORE.south(), Direction.NORTH),
+                MachineFrameworkGameTests.placeHopper(helper, CORE.west(), Direction.EAST));
+        for (var hopper : hoppers) {
+            hopper.setItem(0, new ItemStack(Items.STONE));
+            hopper.setItem(1, new ItemStack(Items.COAL, 2));
+        }
         helper.startSequence()
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(hopper.countItem(Items.STONE), 1, "stone in hopper");
-                    helper.assertValueEqual(hopper.countItem(Items.COAL), 0, "coal in hopper");
-                    helper.assertValueEqual(placed.core().countItem(Items.COAL), 2, "core fuel");
+                    for (var hopper : hoppers) {
+                        String where = " in hopper at " + hopper.getBlockPos();
+                        helper.assertValueEqual(hopper.countItem(Items.STONE), 1, "stone" + where);
+                        helper.assertValueEqual(hopper.countItem(Items.COAL), 0, "coal" + where);
+                    }
+                    helper.assertValueEqual(placed.core().countItem(Items.COAL), 10, "core fuel");
                     helper.assertValueEqual(placed.core().countItem(Items.STONE), 0, "core stone");
                 })
                 .thenSucceed();
     }
 
-    /** A part loses its slots, energy and hover lines as soon as its core goes away. */
+    /** Pipes can also feed the underside. Every face refuses fuel without the console. */
+    public static void aPipePutsFuelInAtEachOfThe40OutsidePlaces(GameTestHelper helper, Pipe pipe) {
+        var placed = place(helper);
+        placed.checkFuelTransfer(CORE, pipe);
+        placed.checkFuelTransfer(LAST, pipe);
+        checkFuelFaces(placed, pipe, 1);
+        helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
+        checkFuelFaces(build(helper, placed.player(), CORE, 15), pipe, 0);
+        helper.succeed();
+    }
+
+    private static void checkFuelFaces(LargeGeneratorFixtures placed, Pipe pipe, int expected) {
+        var helper = placed.helper();
+        placed.forEachOutsideFace((cell, side) -> {
+            String where = " at " + cell + " on " + side;
+            int moved = pipe.move(helper.getLevel(), cell, side, ItemStack.EMPTY,
+                    new ItemStack(Items.COAL), true);
+            helper.assertValueEqual(moved, expected, "coal transferred" + where);
+            helper.assertValueEqual(placed.core().countItem(Items.COAL), expected,
+                    "coal in the core" + where);
+            placed.core().clearContent();
+        });
+    }
+
+    /** A part loses its slots and hover lines as soon as its core goes away. */
     public static void largeGeneratorPartGivesNoSlotWithoutALoadedCore(GameTestHelper helper) {
         var placed = place(helper);
         BlockEntity core = placed.core();
@@ -557,9 +603,10 @@ public final class LargeGeneratorBlockGameTests {
                 "core does not offer its own inventory");
         var part = helper.getBlockEntity(LAST, LargeGeneratorPartBlockEntity.class);
         helper.assertTrue(part.getContainer() == placed.core(), "part has a separate inventory");
-        helper.assertTrue(
-                part.getEnergyStorage() == placed.core().getEnergyStorage(),
-                "part has a separate buffer");
+        placed.fill();
+        helper.assertValueEqual(part.getEnergyStorage().getCapacity(), 0, "unsided part");
+        helper.assertValueEqual(placed.core().getEnergyStorage().getEnergy(), 0, "unsided core");
+        placed.assertStored(80_000);
         helper.getLevel()
                 .setBlock(placed.core().getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT);
         checkEmptyPart(helper, helper.absolutePos(LAST));
@@ -585,36 +632,45 @@ public final class LargeGeneratorBlockGameTests {
         helper.assertTrue(lines.isEmpty(), "orphan hover lines");
     }
 
-    /** A loader cable pulls at a part, then a new receive-only cable gets the next tick's push. */
+    /** A cable can pull and receive a push at the right socket. The upper end gives neither. */
     public static void largeGeneratorGivesEnergyThroughAPartCell(GameTestHelper helper) {
         var placed = place(helper);
         placed.fill();
-        BlockPos pos = LAST.east();
+        BlockPos pos = CORE.north().east(2);
+        BlockPos end = LAST.east();
         helper.setBlock(pos, PowerTestInit.CABLE.get());
+        helper.setBlock(end, PowerTestInit.CABLE.get());
         var cable = helper.getBlockEntity(pos, TestCableBlockEntity.class);
+        var upper = helper.getBlockEntity(end, TestCableBlockEntity.class);
         helper.startSequence()
                 .thenIdle(3)
                 .thenExecute(() -> {
                     helper.assertTrue(cable.takenFe() > 0, "no energy pulled through part");
+                    helper.assertValueEqual(upper.takenFe(), 0L, "pull at the upper end");
                     helper.assertValueEqual(
-                            cable.heldFe() + placed.core().getEnergyStorage().getEnergy(),
+                            cable.heldFe() + placed.core().buffer().getEnergy(),
                             80_000,
                             "core and cable total");
                     helper.destroyBlock(pos);
+                    helper.destroyBlock(end);
                 })
                 .thenIdle(2)
                 .thenExecute(() -> {
                     helper.setBlock(pos, PowerTestInit.CABLE.get());
                     helper.getBlockEntity(pos, TestCableBlockEntity.class).receiveOnly();
+                    helper.setBlock(end, PowerTestInit.CABLE.get());
+                    helper.getBlockEntity(end, TestCableBlockEntity.class).receiveOnly();
                 })
                 .thenExecuteAfter(
                         1,
                         () -> {
                             var receiver = helper.getBlockEntity(pos, TestCableBlockEntity.class);
+                            var other = helper.getBlockEntity(end, TestCableBlockEntity.class);
+                            helper.assertValueEqual(other.heldFe(), 0, "push at the upper end");
                             helper.assertValueEqual(
                                     receiver.heldFe(), 800, "first push to part cable");
                             helper.assertValueEqual(
-                                    placed.core().getEnergyStorage().getEnergy() + cable.heldFe(),
+                                    placed.core().buffer().getEnergy() + cable.heldFe(),
                                     79_200,
                                     "energy left after the push");
                         })

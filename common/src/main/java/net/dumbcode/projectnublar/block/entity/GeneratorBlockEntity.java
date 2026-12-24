@@ -337,8 +337,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected int menuValue(int index) {
         return switch (index) {
             // The menu can open before the first tick has made the buffer.
-            case GeneratorMenu.STORED_ENERGY -> getEnergyStorage().getEnergy();
-            case GeneratorMenu.CAPACITY -> getEnergyStorage().getCapacity();
+            case GeneratorMenu.STORED_ENERGY -> buffer().getEnergy();
+            case GeneratorMenu.CAPACITY -> buffer().getCapacity();
             case GeneratorMenu.BURN_TICKS_LEFT -> this.burnTicksLeft;
             case GeneratorMenu.LIT_ITEM_BURN_TICKS -> this.litItemBurnTicks;
             case GeneratorMenu.SWITCHED_ON -> isSwitchedOn() ? 1 : 0;
@@ -475,7 +475,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         output.putInt(BURN_TICKS_LEFT_TAG, this.burnTicksLeft);
         output.putInt(LIT_ITEM_BURN_TICKS_TAG, this.litItemBurnTicks);
-        output.putInt(ENERGY_TAG, getEnergyStorage().getEnergy());
+        output.putInt(ENERGY_TAG, buffer().getEnergy());
         output.putLong(LAST_BURN_GAME_TIME_TAG, this.lastBurnGameTime);
         output.putBoolean(TRIPPED_TAG, this.tripped);
         output.putBoolean(SWITCHED_OFF_TAG, this.switchedOff);
@@ -540,7 +540,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.burning = state.hasProperty(GeneratorBlock.LIT)
                 ? state.getValue(GeneratorBlock.LIT)
                 : !isCreative() && added().getBooleanOr(BURNING_TAG, false);
-        EnergyStorage storage = getEnergyStorage();
+        EnergyStorage storage = buffer();
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
         loadAdded(added());
         // The rear door can be visible in a chunk that never gets a first server tick.
@@ -596,8 +596,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * the rules when the buffer is made. The Creative Generator holds
      * {@value #CREATIVE_CAPACITY_FE} FE. Neither accepts energy from outside.
      */
-    @Override
-    public EnergyStorage getEnergyStorage() {
+    public final EnergyStorage buffer() {
         if (this.energyStorage == null) {
             this.energyStorage = isCreative()
                     ? new GeneratorEnergyStorage(CREATIVE_CAPACITY_FE, CREATIVE_CAPACITY_FE)
@@ -605,6 +604,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
                             this.rules.outputFePerTick().getAsInt());
         }
         return this.energyStorage;
+    }
+
+    @Override
+    public EnergyStorage getEnergyStorage() {
+        return buffer();
     }
 
     /**
@@ -656,7 +660,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     @Override
     public int energyOnOfferFe() {
-        return Math.min(getEnergyStorage().getEnergy(), ratedOutputFePerTick());
+        return Math.min(buffer().getEnergy(), ratedOutputFePerTick());
     }
 
     /**
@@ -665,13 +669,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     @Override
     public void leaveForOutside(int amountFe) {
-        this.keptForNetworkFe = Math.max(0, getEnergyStorage().getEnergy() - Math.max(0, amountFe));
+        this.keptForNetworkFe = Math.max(0, buffer().getEnergy() - Math.max(0, amountFe));
     }
 
     /** Takes the energy out of the buffer; the change marks the chunk for saving. */
     @Override
     public void sendFe(int amountFe) {
-        EnergyStorage storage = getEnergyStorage();
+        EnergyStorage storage = buffer();
         int stored = storage.getEnergy();
         if (amountFe < 0 || amountFe > stored) {
             throw new IllegalArgumentException("the generator at " + this.worldPosition
@@ -988,7 +992,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * @implSpec Reads the live buffer at the sync check.
      */
     protected int shownEnergyFe() {
-        return getEnergyStorage().getEnergy();
+        return buffer().getEnergy();
     }
 
     /**
@@ -1010,7 +1014,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         int stored = shownEnergyFe();
         long gameTime = level.getGameTime();
         boolean energyDue = energySyncDue(this.syncedEnergy, stored,
-                getEnergyStorage().getCapacity(), gameTime - this.lastEnergySyncTime);
+                buffer().getCapacity(), gameTime - this.lastEnergySyncTime);
         boolean fuelDue = !isCreative() && this.fuelDisplay.refresh(level.fuelValues(),
                 this.fuel, this.rules, this.burnTicksLeft, this.litItemBurnTicks, this.burning,
                 gameTime);
@@ -1319,7 +1323,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * kept for the network's next feed ({@link #keptForNetworkFe}).
      */
     private void generate(long amount) {
-        EnergyStorage storage = getEnergyStorage();
+        EnergyStorage storage = buffer();
         int stored = storage.getEnergy();
         int after = (int) Math.min(storage.getCapacity(), stored + amount);
         storage.setEnergy(after);
@@ -1336,7 +1340,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int outsideShareFe() {
         return this.tripped
                 ? 0
-                : Math.max(0, getEnergyStorage().getEnergy() - this.keptForNetworkFe);
+                : Math.max(0, buffer().getEnergy() - this.keptForNetworkFe);
     }
 
     /** One position outside the generator and the face of that block towards the generator. */
@@ -1422,7 +1426,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             int accepted = Math.clamp(Services.PLATFORM.insertEnergy(level, target.pos(),
                     target.face(), left, false), 0, left);
             if (accepted > 0) {
-                EnergyStorage storage = getEnergyStorage();
+                EnergyStorage storage = buffer();
                 storage.setEnergy(storage.getEnergy() - accepted);
                 left -= accepted;
             }

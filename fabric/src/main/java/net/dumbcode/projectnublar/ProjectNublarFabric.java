@@ -29,6 +29,7 @@ import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
+import net.dumbcode.projectnublar.gametest.power.LargeGeneratorBlockGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
@@ -134,6 +135,23 @@ public class ProjectNublarFabric implements ModInitializer {
         GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
                 FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
                         helper, new FabricConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("abridgethatisoffgivesnothingatasocket",
+                () -> FabricLargeGeneratorBridgeGameTest ::aBridgeThatIsOffGivesNothingAtASocket);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackafterthecorewasreplacedlosesnoenergyandfillsnootherbuffer",
+                () -> FabricLargeGeneratorBridgeGameTest ::aTransferThatIsTakenBackAfterTheCoreWasReplacedLosesNoEnergyAndFillsNoOtherBuffer);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbacklosesnoenergy",
+                () -> FabricLargeGeneratorBridgeGameTest ::aTransferThatIsTakenBackLosesNoEnergy);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptatasocketfollowsaremovedandareplacedcore",
+                () -> FabricLargeGeneratorBridgeGameTest ::anAnswerKeptAtASocketFollowsARemovedAndAReplacedCore);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptbeforethelastpartgivesenergyafterit",
+                () -> FabricLargeGeneratorBridgeGameTest ::anAnswerKeptBeforeTheLastPartGivesEnergyAfterIt);
+        GameTestInit.TEST_FUNCTIONS.register("aquestionwithnosidegivesnothingateachofthe16cells",
+                () -> FabricLargeGeneratorBridgeGameTest ::aQuestionWithNoSideGivesNothingAtEachOfThe16Cells);
+        GameTestInit.TEST_FUNCTIONS.register("asocketgivesenergyandnootherofthe40facesdoes",
+                () -> FabricLargeGeneratorBridgeGameTest ::aSocketGivesEnergyAndNoOtherOfThe40FacesDoes);
+        GameTestInit.TEST_FUNCTIONS.register("apipeputsfuelinateachofthe40outsideplaces", () -> helper ->
+                LargeGeneratorBlockGameTests.aPipePutsFuelInAtEachOfThe40OutsidePlaces(
+                        helper, FabricItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("anupdatekeepsownersettingsthroughtwoloads",
                 () -> FabricConfigMigrationGameTest::anUpdateKeepsOwnerSettingsThroughTwoLoads);
         GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
@@ -167,8 +185,6 @@ public class ProjectNublarFabric implements ModInitializer {
         MachineItemLookup.register();
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> FabricProcessorPipeGameTest::checkPipeWater);
-        GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",
-                () -> FabricLargeGeneratorBridgeGameTest::largeGeneratorHidesFromADisabledBridgeLookup);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> FabricSequencerPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",

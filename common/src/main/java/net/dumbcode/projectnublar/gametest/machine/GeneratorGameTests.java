@@ -281,7 +281,7 @@ public final class GeneratorGameTests {
                     int burned = COAL_BURN_TICKS - generator.burnTicksLeft();
                     helper.assertTrue(Math.abs(burned - BURN_TICKS) <= 1,
                             "the coal burned " + burned + " ticks in " + BURN_TICKS);
-                    helper.assertValueEqual(generator.getEnergyStorage().getEnergy(),
+                    helper.assertValueEqual(generator.buffer().getEnergy(),
                             burned * OUTPUT_FE_PER_TICK,
                             "the buffer after " + burned + " burning ticks");
                 })
@@ -296,7 +296,7 @@ public final class GeneratorGameTests {
     public static void theGeneratorBurnsWithAFullBufferAndNoLoad(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
         generator.setItem(0, new ItemStack(Items.COAL, COAL));
-        EnergyStorage storage = generator.getEnergyStorage();
+        EnergyStorage storage = generator.buffer();
         storage.setEnergy(storage.getCapacity());
 
         Runnable burnsFull = () -> {
@@ -344,7 +344,7 @@ public final class GeneratorGameTests {
                             "the cobblestone in the slot");
                     helper.assertValueEqual(cobblestone.burnTicksLeft(), 0,
                             "the burn ticks left with cobblestone");
-                    helper.assertValueEqual(cobblestone.getEnergyStorage().getEnergy(), 0,
+                    helper.assertValueEqual(cobblestone.buffer().getEnergy(), 0,
                             "the energy made from cobblestone");
                     helper.assertTrue(!isLit(helper, cobblestonePos),
                             "a generator with cobblestone is lit");
@@ -366,9 +366,9 @@ public final class GeneratorGameTests {
                     RegistryAccess registries = helper.getLevel().registryAccess();
                     CompoundTag saved = generator.saveWithoutMetadata(registries);
                     GeneratorBlockEntity loaded = loadCopy(helper, generator, saved);
-                    int energy = generator.getEnergyStorage().getEnergy();
+                    int energy = generator.buffer().getEnergy();
                     helper.assertTrue(energy > 0, "the burning generator holds no energy");
-                    helper.assertValueEqual(loaded.getEnergyStorage().getEnergy(), energy,
+                    helper.assertValueEqual(loaded.buffer().getEnergy(), energy,
                             "the energy after a load; save " + saved);
                     helper.assertValueEqual(loaded.burnTicksLeft(), generator.burnTicksLeft(),
                             "the burn ticks left after a load; save " + saved);
@@ -378,10 +378,10 @@ public final class GeneratorGameTests {
                             "the fuel after a load is " + loaded.getItem(0) + ", not "
                                     + generator.getItem(0));
 
-                    int capacity = generator.getEnergyStorage().getCapacity();
+                    int capacity = generator.buffer().getCapacity();
                     saved.putInt(ENERGY_KEY, capacity + ENERGY_ABOVE_BUFFER_FE);
                     helper.assertValueEqual(
-                            loadCopy(helper, generator, saved).getEnergyStorage().getEnergy(),
+                            loadCopy(helper, generator, saved).buffer().getEnergy(),
                             capacity, "the energy loaded from a save above the buffer size");
                 })
                 .thenSucceed();
@@ -449,7 +449,7 @@ public final class GeneratorGameTests {
      */
     public static void anIdleGeneratorSendsNoBlockUpdate(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
-        generator.getEnergyStorage().setEnergy(IDLE_ENERGY_FE);
+        generator.buffer().setEnergy(IDLE_ENERGY_FE);
         int[] updatesAtStart = new int[1];
 
         helper.startSequence()
@@ -794,7 +794,7 @@ public final class GeneratorGameTests {
         GeneratorBlockEntity generator = helper.getBlockEntity(GENERATOR,
                 GeneratorBlockEntity.class);
         generator.setSwitchedOn(false);
-        EnergyStorage storage = generator.getEnergyStorage();
+        EnergyStorage storage = generator.buffer();
         storage.setEnergy(0);
 
         helper.startSequence()
@@ -908,7 +908,7 @@ public final class GeneratorGameTests {
         helper.assertValueEqual(copy.getContainerSize(), 1, "Basic fuel slots");
         helper.assertValueEqual(copy.burnTicksLeft(), 123, "held ticks");
         helper.assertValueEqual(copy.litItemBurnTicks(), 1600, "lit coal duration");
-        helper.assertValueEqual(copy.getEnergyStorage().getEnergy(), 18_000, "stored FE");
+        helper.assertValueEqual(copy.buffer().getEnergy(), 18_000, "stored FE");
         helper.assertValueEqual(copy.lastTickGameTime(), 2345L, "burn clock");
         helper.assertTrue(copy.isTripped() && copy.isSwitchedOn(), "F1.11 flags changed");
         CompoundTag resaved = copy.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -931,7 +931,7 @@ public final class GeneratorGameTests {
         // The item codec accepts counts from 1 through 99.
         generator.setItem(1, new ItemStack(Items.COAL, 100));
         generator.setItem(2, new ItemStack(Items.STICK, 3));
-        generator.getEnergyStorage().setEnergy(5000);
+        generator.buffer().setEnergy(5000);
         CompoundTag saved = generator.save();
         CompoundTag extra = saved.getCompoundOrEmpty("projectnublar");
         helper.assertFalse("minecraft:stick".equals(
@@ -978,7 +978,7 @@ public final class GeneratorGameTests {
         loaded.step();
         helper.assertValueEqual(loaded.litItemBurnTicks(), 200, "first stick duration");
         helper.assertValueEqual(loaded.burnTicksLeft(), 199, "first stick after one tick");
-        helper.assertValueEqual(loaded.getEnergyStorage().getEnergy(), 800, "one tick's FE");
+        helper.assertValueEqual(loaded.buffer().getEnergy(), 800, "one tick's FE");
         helper.assertValueEqual(loaded.smokePuffsSent(), 0, "vanilla smoke puffs");
         CompoundTag burning = loaded.save();
         helper.assertTrue(!burning.getCompoundOrEmpty("projectnublar").contains("fuel_1"),
@@ -1000,7 +1000,7 @@ public final class GeneratorGameTests {
         resumed.read(between);
         resumed.step();
         helper.assertValueEqual(resumed.burnTicksLeft(), 3195, "coal after five ticks");
-        helper.assertValueEqual(resumed.getEnergyStorage().getEnergy(), 2400,
+        helper.assertValueEqual(resumed.buffer().getEnergy(), 2400,
                 "only the three present ticks made FE");
         helper.assertValueEqual(resumed.save().getCompoundOrEmpty("projectnublar")
                 .getCompoundOrEmpty("future").getIntOr("value", -1), 42, "unknown value");
@@ -1122,14 +1122,14 @@ public final class GeneratorGameTests {
     /** The periodic scan finds a silent placement. A normal removal clears it next tick. */
     public static void largeGeneratorBaseFeedsANewCableWithin20Ticks(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
-        generator.getEnergyStorage().setEnergy(5000);
+        generator.buffer().setEnergy(5000);
         Identifier cable = Constants.modLoc("gametest_cable");
         BlockPos neighbour = GENERATOR.east();
         BlockPos target = helper.absolutePos(neighbour);
         helper.assertTrue(BuiltInRegistries.BLOCK.containsKey(cable), "missing GameTest cable");
         helper.startSequence()
                 .thenExecuteAfter(3, () -> {
-                    helper.assertValueEqual(generator.getEnergyStorage().getEnergy(), 5000,
+                    helper.assertValueEqual(generator.buffer().getEnergy(), 5000,
                             "energy before the cable");
                     helper.assertTrue(!generator.hasOutsideTarget(target), "air is a target");
                     // Skip the shape update so only the periodic scan can find the cable.
@@ -1141,7 +1141,7 @@ public final class GeneratorGameTests {
                         "a silent placement caused an early scan"))
                 .thenExecuteAfter(19, () -> {
                     helper.assertTrue(generator.hasOutsideTarget(target), "missed the new cable");
-                    helper.assertTrue(generator.getEnergyStorage().getEnergy() < 5000,
+                    helper.assertTrue(generator.buffer().getEnergy() < 5000,
                             "the cable got no FE");
                     helper.setBlock(neighbour, Blocks.AIR);
                 })
@@ -1226,7 +1226,7 @@ public final class GeneratorGameTests {
                 fuel + " is still in the slot: " + generator.getItem(0));
         helper.assertValueEqual(generator.litItemBurnTicks(), furnaceTicks,
                 "the burn ticks of " + fuel);
-        helper.assertTrue(generator.getEnergyStorage().getEnergy() > 0,
+        helper.assertTrue(generator.buffer().getEnergy() > 0,
                 "the generator made no energy from " + fuel);
         helper.assertTrue(isLit(helper, pos), "a generator that burns " + fuel + " is not lit");
     }

@@ -18,10 +18,11 @@ import team.reborn.energy.api.EnergyStorage;
  * The Fabric switch for {@code power.team_reborn_energy_bridge}. The value is read once, when the
  * common config file loads at game start.
  *
- * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback offers the energy of every
- * Nublar storage block to other mods. It answers at every cell of a framework machine or a Large
- * Generator: each part hands out the storage of the owning block entity, so a cable on any face
- * reaches it. This class registers nothing then.
+ * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback serves other mods. A
+ * complete Advanced Generator gives energy only at the outer faces of its two sockets. A lookup
+ * without a face gets no energy from any of its cells. Basic and Creative Generators still give
+ * energy on every side. Each framework machine part offers its owner's storage. This class
+ * registers nothing then.
  *
  * <p>When the key is {@code false}, every cell of the Large Generator, the other three Nublar
  * storage block entities, and the master and part block entities of every framework machine get an

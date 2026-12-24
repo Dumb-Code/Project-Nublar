@@ -751,7 +751,7 @@ public final class TurnedLabGameTests {
         engine.tick(level, engine.getBlockPos(), engine.getBlockState(), engine);
         helper.assertValueEqual(engine.breakerState(), State.ON, "breaker before recount");
         helper.assertValueEqual(GeneratorSounds.tripEvents(engine), 0, "early trip sound");
-        helper.assertValueEqual(engine.getEnergyStorage().getEnergy(), 800, "first burn");
+        helper.assertValueEqual(engine.buffer().getEnergy(), 800, "first burn");
         helper.assertValueEqual(engine.energyOnOfferFe(), 0, "lost the hold before recount");
         manager.tick(level);
         network = PowerFlowFixtures.networkAt(helper, enginePos);
@@ -764,7 +764,7 @@ public final class TurnedLabGameTests {
             delivered += load.receivedFe();
         }
         helper.assertValueEqual(delivered, overload ? 0L : 800L, "delivered FE");
-        helper.assertValueEqual(engine.getEnergyStorage().getEnergy(), overload ? 800 : 0,
+        helper.assertValueEqual(engine.buffer().getEnergy(), overload ? 800 : 0,
                 "charge after feed");
         helper.succeed();
     }
@@ -772,7 +772,7 @@ public final class TurnedLabGameTests {
     /** A stopped engine keeps its charge off a tripped network until the hold ends. */
     public static void aMirroredGeneratorKeepsAnEarlyHold(GameTestHelper helper) {
         var original = placeGenerator(helper);
-        original.getEnergyStorage().setEnergy(421);
+        original.buffer().setEnergy(421);
         helper.assertTrue(original.energyOnOfferFe() > 0, "no offer before hold");
         var core = generator(helper, mirrorGenerator(helper));
         core.setTripped(true);
@@ -787,14 +787,14 @@ public final class TurnedLabGameTests {
     /** A ride and the network display survive the load. The empty offer releases no saved FE. */
     public static void aMirroredGeneratorKeepsAnEarlyRide(GameTestHelper helper) {
         var original = placeGenerator(helper);
-        original.getEnergyStorage().setEnergy(428);
+        original.buffer().setEnergy(428);
         original.leaveForOutside(7);
-        helper.assertValueEqual(original.getEnergyStorage().drain(7, false), 7, "original share");
-        helper.assertValueEqual(original.getEnergyStorage().getEnergy(), 421, "original charge");
+        helper.assertValueEqual(original.buffer().drain(7, false), 7, "original share");
+        helper.assertValueEqual(original.buffer().getEnergy(), 421, "original charge");
 
         var core = generator(helper, mirrorGenerator(helper));
         var level = helper.getLevel();
-        var storage = core.getEnergyStorage();
+        var storage = core.buffer();
         helper.assertValueEqual(storage.fill(7, false), 0, "generator took cable power");
         core.setRiding(true);
         core.setTripped(false);
@@ -925,7 +925,7 @@ public final class TurnedLabGameTests {
     }
 
     private static void breakGenerator(GameTestHelper helper, boolean source) {
-        placeGenerator(helper).getEnergyStorage().setEnergy(421);
+        placeGenerator(helper).buffer().setEnergy(421);
         var copy = mirrorGenerator(helper);
         if (source) {
             var registries = helper.getLevel().registryAccess();
@@ -941,7 +941,7 @@ public final class TurnedLabGameTests {
         helper.assertValueEqual(left.getCount(), 1, "fuel taken before takeover");
         helper.assertTrue(core.isEmpty(), "pending core holds fuel");
         breakCell(helper, source ? copy.at(CORE) : core.getBlockPos());
-        helper.assertValueEqual(core.getEnergyStorage().getEnergy(), 421, "FE at removal");
+        helper.assertValueEqual(core.buffer().getEnergy(), 421, "FE at removal");
         helper.assertValueEqual(core.dye(), PAINT, "paint at removal");
         helper.assertTrue(Component.literal(GENERATOR_NAME).equals(core.getCustomName()),
                 "name lost at removal");

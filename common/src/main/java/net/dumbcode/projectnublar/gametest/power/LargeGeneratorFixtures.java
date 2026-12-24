@@ -3,8 +3,12 @@ package net.dumbcode.projectnublar.gametest.power;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
@@ -25,8 +29,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One placed Large Generator and its player. Test positions are relative to the arena.
@@ -39,6 +46,7 @@ public record LargeGeneratorFixtures(
         GameTestHelper helper, ServerPlayer player, LargeGeneratorBlockEntity core) {
     static final BlockPos CORE = new BlockPos(6, 1, 6);
     static final List<Integer> PART_SETS = List.of(1, 3, 7, 11, 15, 19, 23, 27, 31);
+    private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     static LargeGeneratorFixtures place(GameTestHelper helper) {
         return place(helper, makeMenuPlayer(helper, CORE), CORE, Direction.NORTH);
@@ -144,6 +152,108 @@ public record LargeGeneratorFixtures(
                 "wrong stack after adding " + item);
     }
 
+    /** Places a north-facing generator and releases its charge without waiting for a feed. */
+    public static LargeGeneratorFixtures charged(GameTestHelper helper) {
+        var placed = place(helper);
+        placed.offer(400);
+        return placed;
+    }
+
+    /** Leaves just the console to fit. Even a released charge must stay in this generator. */
+    public static LargeGeneratorFixtures unfinished(GameTestHelper helper) {
+        var placed = build(helper, makeMenuPlayer(helper, CORE), CORE, 15);
+        placed.offer(400);
+        return placed;
+    }
+
+    private void offer(int amount) {
+        core.buffer().setEnergy(amount);
+        core.leaveForOutside(amount);
+    }
+
+    /** Fits the last part with the player's hand. */
+    public void finishAssembly() {
+        addPart(core.getBlockPos(), ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get());
+        helper.assertValueEqual(core.getBlockState().getValue(LargeGeneratorBlock.PARTS),
+                31, "finished generator");
+    }
+
+    /** Returns the absolute position of cell 2 in the north-facing test layout. */
+    public BlockPos leftSocket() {
+        return core.getBlockPos().north();
+    }
+
+    /** Removes only the core so the test can keep the same part and loader answer. */
+    public void removeCore() {
+        helper.assertTrue(helper.getLevel().setBlock(
+                core.getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT), "remove core");
+    }
+
+    /** Puts a different core in the gap with a charge distinct from the old one. */
+    public LargeGeneratorFixtures replaceCore() {
+        helper.assertTrue(helper.getLevel().setBlock(
+                core.getBlockPos(), core.getBlockState(), SILENT), "replace core");
+        var replacement = helper.getBlockEntity(CORE, LargeGeneratorBlockEntity.class);
+        helper.assertTrue(replacement != core, "same core after replacement");
+        var placed = new LargeGeneratorFixtures(helper, player, replacement);
+        placed.offer(70);
+        return placed;
+    }
+
+    /** A loader lookup and a committed request for 100 FE at an absolute cell position. */
+    @FunctionalInterface
+    public interface EnergyCheck {
+        /** Checks the visible charge and the amount drawn, including a lookup without a side. */
+        void check(BlockPos cell, @Nullable Direction side, int visible, int drawn);
+    }
+
+    /** Checks both sockets first so each refusal has a working transfer for comparison. */
+    public void checkOutsideFaces(EnergyCheck lookup) {
+        BlockPos left = leftSocket();
+        BlockPos right = left.east();
+        lookup.check(left, Direction.WEST, 400, 100);
+        assertStored(300);
+        lookup.check(right, Direction.EAST, 300, 100);
+        assertStored(200);
+        // Keep the original north lookup at the core. It faces another cell.
+        lookup.check(core.getBlockPos(), Direction.NORTH, 0, 0);
+        lookup.check(left, Direction.EAST, 0, 0);
+        lookup.check(right, Direction.WEST, 0, 0);
+        assertStored(200);
+        forEachOutsideFace((cell, side) -> {
+            if ((cell.equals(left) && side == Direction.WEST)
+                    || (cell.equals(right) && side == Direction.EAST)) {
+                return;
+            }
+            lookup.check(cell, side, 0, 0);
+            assertStored(200);
+        });
+    }
+
+    // The footprint gives the neighbour's face. A pipe asks at the opposite face on the cell.
+    void forEachOutsideFace(BiConsumer<BlockPos, Direction> check) {
+        Set<BlockPos> visited = new HashSet<>();
+        LargeGeneratorCells.forEachOutsideNeighbour(core.getBlockPos(), Direction.NORTH,
+                (pos, face) -> {
+                    visited.add(pos);
+                    check.accept(pos.relative(face), face.getOpposite());
+                });
+        helper.assertValueEqual(visited.size(), 40, "distinct outside places");
+        helper.assertTrue(visited.contains(leftSocket().west()), "missing left socket");
+        helper.assertTrue(visited.contains(leftSocket().east(2)), "missing right socket");
+    }
+
+    /** Checks every cell without a side while the left socket can supply energy. */
+    public void checkWithoutSide(EnergyCheck lookup) {
+        lookup.check(leftSocket(), Direction.WEST, 400, 100);
+        assertStored(300);
+        for (int cell = 0; cell < 16; cell++) {
+            BlockPos pos = LargeGeneratorCells.cellPos(core.getBlockPos(), Direction.NORTH, cell);
+            lookup.check(pos, null, 0, 0);
+            assertStored(300);
+        }
+    }
+
     /** Puts coal in the first fuel slot. */
     public void fuel(int count) {
         core.setItem(0, new ItemStack(Items.COAL, count));
@@ -179,15 +289,16 @@ public record LargeGeneratorFixtures(
 
     /** Fills the energy buffer without burning fuel. */
     public void fill() {
-        var storage = core.getEnergyStorage();
+        var storage = core.buffer();
         storage.setEnergy(storage.getCapacity());
     }
 
     int stored() {
-        return core.getEnergyStorage().getEnergy();
+        return core.buffer().getEnergy();
     }
 
-    void assertStored(int expected) {
+    /** Checks the generator's own charge independently of the loader's answer. */
+    public void assertStored(int expected) {
         helper.assertValueEqual(stored(), expected, "stored FE at " + core.getBlockPos());
     }
 

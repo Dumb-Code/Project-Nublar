@@ -580,7 +580,7 @@ public final class LargeGeneratorOverloadGameTests {
         assertRunning(machine, true);
         machine.assertStored(79_200 - 200 * (int) feed);
         helper.assertFalse(basic.isTripped(), "Basic tripped during ride");
-        helper.assertValueEqual(basic.getEnergyStorage().getEnergy(), 0, "Basic retained FE");
+        helper.assertValueEqual(basic.buffer().getEnergy(), 0, "Basic retained FE");
         assertPaid(helper, consumers, 120 * feed);
     }
 
@@ -676,7 +676,7 @@ public final class LargeGeneratorOverloadGameTests {
         machine.running(20_000);
         var off = beside(helper);
         off.fuel(1);
-        off.core().getEnergyStorage().setEnergy(800);
+        off.core().buffer().setEnergy(800);
         load(machine, 100);
         var menu = open(machine);
         helper.startSequence()
@@ -1003,7 +1003,7 @@ public final class LargeGeneratorOverloadGameTests {
         var machine = place(helper);
         machine.running(20_000);
         var off = beside(helper);
-        off.core().getEnergyStorage().setEnergy(1600);
+        off.core().buffer().setEnergy(1600);
         var consumers = load(machine, 100);
         helper.startSequence()
                 .thenExecuteAfter(1, () -> assertRunning(machine, true))
@@ -1322,7 +1322,7 @@ public final class LargeGeneratorOverloadGameTests {
             tripped.core().setTripped(true);
             away = run.placeGenerator();
             away.setItem(0, new ItemStack(Items.COAL));
-            away.getEnergyStorage().setEnergy(1200);
+            away.buffer().setEnergy(1200);
         }
 
         private void checkMixed() {
@@ -1336,7 +1336,7 @@ public final class LargeGeneratorOverloadGameTests {
         private void assertAwayEmpty() {
             run.assertAllLoaded();
             helper.assertTrue(away.lastTickGameTime() < run.level.getGameTime(), "away ticked");
-            helper.assertValueEqual(away.getEnergyStorage().getEnergy(), 0, "away buffer");
+            helper.assertValueEqual(away.buffer().getEnergy(), 0, "away buffer");
         }
 
         private void recordPasses() {

@@ -6,6 +6,7 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
@@ -168,12 +169,12 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         if (starting && BreakerRule.engineStarts(now - stateGameTime)) {
             changeBreaker(State.ON, now);
         }
-        energyBeforeBurn = getEnergyStorage().getEnergy();
+        energyBeforeBurn = buffer().getEnergy();
         super.tick(level, pos, state, be);
         warnIfDue(level);
         // A push during the base tick can empty the pre-burn sample. The next sample will
         // carry zero, even if the last transfer was smaller than the normal sync threshold.
-        if (energyBeforeBurn > 0 && getEnergyStorage().getEnergy() == 0) {
+        if (energyBeforeBurn > 0 && buffer().getEnergy() == 0) {
             trackLight(now, isLit());
         }
     }
@@ -313,6 +314,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         refreshPartLookups();
     }
 
+    // Item handlers still hold the core's inventory. A kept energy view finds its own core.
     private void refreshPartLookups() {
         if (level instanceof ServerLevel server) {
             for (int i = 1; i < cells.length; i++) {
@@ -322,9 +324,21 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     }
 
     @Override
+    public EnergyStorage getEnergyStorage() {
+        // Balm also uses this answer for every sided lookup at the core.
+        return SocketEnergy.EMPTY;
+    }
+
+    @Override
     protected void forEachOutsideNeighbour(BiConsumer<BlockPos, Direction> sink) {
-        LargeGeneratorCells.forEachOutsideNeighbour(
-                worldPosition, getBlockState().getValue(LargeGeneratorBlock.FACING), sink);
+        Direction facing = getBlockState().getValue(LargeGeneratorBlock.FACING);
+        // The base keeps these positions. Only tick decides when the generator can push.
+        for (int cell = 0; cell < cells.length; cell++) {
+            Direction side = LargeGeneratorCells.socketFace(facing, cell);
+            if (side != null) {
+                sink.accept(cells[cell].relative(side), side.getOpposite());
+            }
+        }
     }
 
     /** Returns the breaker position, independent of fuel and the network's temporary hold. */
@@ -424,7 +438,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         if (breakerState() != State.ON || !hasFuel()) {
             return 0;
         }
-        return getEnergyStorage().getEnergy() - energyOnOfferFe();
+        return buffer().getEnergy() - energyOnOfferFe();
     }
 
     @Override
@@ -459,7 +473,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
             return shownLit();
         }
         return isTripped()
-                || getEnergyStorage().getEnergy() > 0
+                || buffer().getEnergy() > 0
                 || menuValue(GeneratorMenu.BURNING) != 0;
     }
 
@@ -479,7 +493,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     @Override
     public void sendFe(int amountFe) {
         super.sendFe(amountFe);
-        if (getEnergyStorage().getEnergy() == 0) {
+        if (buffer().getEnergy() == 0) {
             trackLight(gameTime(), isLit());
         }
     }
@@ -524,7 +538,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         ticksToWarning = 0;
         previouslyLit =
                 isTripped()
-                        || getEnergyStorage().getEnergy() > 0
+                        || buffer().getEnergy() > 0
                         || added.getBooleanOr("burning", false);
     }
 
@@ -535,7 +549,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         if (riding) {
             tag.putLong(TRIP_TIME, tripAtGameTime);
         }
-        tag.putInt(CAPACITY, getEnergyStorage().getCapacity());
+        tag.putInt(CAPACITY, buffer().getCapacity());
     }
 
     @Override
@@ -603,7 +617,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
                 shownLit(),
                 offAfterTrip,
                 syncedEnergy(),
-                syncedCapacity >= 0 ? syncedCapacity : getEnergyStorage().getCapacity(),
+                syncedCapacity >= 0 ? syncedCapacity : buffer().getCapacity(),
                 loadDemandFePerTick(),
                 loadSupplyFePerTick(),
                 litItemTicksLeft((long) now),

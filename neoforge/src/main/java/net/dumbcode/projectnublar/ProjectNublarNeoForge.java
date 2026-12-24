@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
+import net.dumbcode.projectnublar.gametest.power.LargeGeneratorBlockGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -109,6 +110,23 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
                 FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
                         helper, new NeoForgeConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("abridgethatisoffgivesnothingatasocket",
+                () -> NeoForgeLargeGeneratorBridgeGameTest ::aSocketRefusesAnInsertion);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackafterthecorewasreplacedlosesnoenergyandfillsnootherbuffer",
+                () -> NeoForgeLargeGeneratorBridgeGameTest ::aTransferThatIsTakenBackAfterTheCoreWasReplacedLosesNoEnergyAndFillsNoOtherBuffer);
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbacklosesnoenergy",
+                () -> NeoForgeLargeGeneratorBridgeGameTest ::aTransferThatIsTakenBackLosesNoEnergy);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptatasocketfollowsaremovedandareplacedcore",
+                () -> NeoForgeLargeGeneratorBridgeGameTest ::anAnswerKeptAtASocketFollowsARemovedAndAReplacedCore);
+        GameTestInit.TEST_FUNCTIONS.register("ananswerkeptbeforethelastpartgivesenergyafterit",
+                () -> NeoForgeLargeGeneratorBridgeGameTest ::anAnswerKeptBeforeTheLastPartGivesEnergyAfterIt);
+        GameTestInit.TEST_FUNCTIONS.register("aquestionwithnosidegivesnothingateachofthe16cells",
+                () -> NeoForgeLargeGeneratorBridgeGameTest ::aQuestionWithNoSideGivesNothingAtEachOfThe16Cells);
+        GameTestInit.TEST_FUNCTIONS.register("asocketgivesenergyandnootherofthe40facesdoes",
+                () -> NeoForgeLargeGeneratorBridgeGameTest ::aSocketGivesEnergyAndNoOtherOfThe40FacesDoes);
+        GameTestInit.TEST_FUNCTIONS.register("apipeputsfuelinateachofthe40outsideplaces", () -> helper ->
+                LargeGeneratorBlockGameTests.aPipePutsFuelInAtEachOfThe40OutsidePlaces(
+                        helper, NeoForgeItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("anupdatekeepsownersettingsthroughtwoloads",
                 () -> NeoForgeConfigMigrationGameTest::anUpdateKeepsOwnerSettingsThroughTwoLoads);
         GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
@@ -140,8 +158,6 @@ public class ProjectNublarNeoForge {
                         helper, NeoForgeItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
-        GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",
-                () -> NeoForgeLargeGeneratorBridgeGameTest::largeGeneratorHidesFromADisabledBridgeLookup);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> NeoForgeSequencerPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",

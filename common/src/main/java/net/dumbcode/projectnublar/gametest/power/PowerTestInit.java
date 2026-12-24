@@ -433,9 +433,6 @@ public final class PowerTestInit {
                 "largegeneratororphancellgoesatitsnextuse",
                 () -> LargeGeneratorBlockGameTests::largeGeneratorOrphanCellGoesAtItsNextUse);
         TEST_FUNCTIONS.register(
-                "largegeneratortakesfuelfromahopperonapartcell",
-                () -> LargeGeneratorBlockGameTests::largeGeneratorTakesFuelFromAHopperOnAPartCell);
-        TEST_FUNCTIONS.register(
                 "largegeneratorpartgivesnoslotwithoutaloadedcore",
                 () ->
                         LargeGeneratorBlockGameTests
@@ -959,6 +956,16 @@ public final class PowerTestInit {
                 () -> GeneratorShapeGameTests::aPlayerWalksOnABareChassisAndCannotWalkIntoAHousing);
         TEST_FUNCTIONS.register("aplayerplacesachassiswithnoerror",
                 () -> GeneratorShapeGameTests::aPlayerPlacesAChassisWithNoError);
+        TEST_FUNCTIONS.register("thegeneratorpushesonlyatitssockets",
+                () -> PowerInteropGameTests::theGeneratorPushesOnlyAtItsSockets);
+        TEST_FUNCTIONS.register("anunfinishedgeneratorpushesnothing",
+                () -> PowerInteropGameTests::anUnfinishedGeneratorPushesNothing);
+        TEST_FUNCTIONS.register("ageneratorthattickedunfinishedpushesafteritslastpart",
+                () -> PowerInteropGameTests::aGeneratorThatTickedUnfinishedPushesAfterItsLastPart);
+        TEST_FUNCTIONS.register("abasicgeneratorstillgivesonallsides",
+                () -> PowerInteropGameTests::aBasicGeneratorStillGivesOnAllSides);
+        TEST_FUNCTIONS.register("ahopperfuelsfromaboveandfromthefoursides",
+                () -> LargeGeneratorBlockGameTests::aHopperFuelsFromAboveAndFromTheFourSides);
     }
 
     private PowerTestInit() {

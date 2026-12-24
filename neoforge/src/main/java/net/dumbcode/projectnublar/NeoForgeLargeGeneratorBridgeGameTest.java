@@ -1,88 +1,133 @@
 package net.dumbcode.projectnublar;
 
-import java.util.List;
-import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
-import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jetbrains.annotations.Nullable;
 
-/** NeoForge has no bridge switch. Both energy capabilities must drain the same buffer. */
+/** Checks NeoForge energy capabilities and transfers at the generator cells. */
 final class NeoForgeLargeGeneratorBridgeGameTest {
     private NeoForgeLargeGeneratorBridgeGameTest() {
         throw new AssertionError();
     }
 
-    static void largeGeneratorHidesFromADisabledBridgeLookup(GameTestHelper helper) {
-        var core = new BlockPos(4, 1, 5);
-        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, core);
-        var placed = LargeGeneratorFixtures.place(helper, player, core, Direction.NORTH);
-        placed.core().getEnergyStorage().setEnergy(400);
-        // The network reserves the entire buffer until its first feed.
-        helper.startSequence()
-                .thenExecuteAfter(3, () -> checkBothCells(placed, core))
-                .thenSucceed();
+    private static EnergyHandler find(
+            GameTestHelper helper, BlockPos cell, @Nullable Direction side) {
+        var storage = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, cell, side);
+        helper.assertTrue(storage != null, "missing energy view at " + cell + " on " + side);
+        return storage;
     }
 
-    private static void checkBothCells(LargeGeneratorFixtures placed, BlockPos core) {
-        var helper = placed.helper();
-        var buffer = placed.core().getEnergyStorage();
-        int remaining = 400;
-        BlockPos part = core.east().north(3).above();
-        for (var cell : List.of(core, part)) {
-            placed.checkFuelTransfer(cell, NeoForgeItemPipe::move);
-            var storage =
-                    helper.getLevel()
-                            .getCapability(
-                                    Capabilities.Energy.BLOCK,
-                                    helper.absolutePos(cell),
-                                    Direction.NORTH);
-            helper.assertTrue(storage != null, "missing energy capability at " + cell);
-            helper.assertValueEqual(storage.getAmountAsInt(), remaining, "stored FE at " + cell);
-            try (var tx = Transaction.openRoot()) {
-                helper.assertValueEqual(storage.extract(100, tx), 100, "FE extracted at " + cell);
-                tx.commit();
-            }
-            remaining -= 100;
-            helper.assertValueEqual(buffer.getEnergy(), remaining, "core after draw at " + cell);
+    private static void draw(
+            GameTestHelper helper, EnergyHandler storage, long visible, long drawn, String where) {
+        helper.assertValueEqual(storage.getAmountAsLong(), visible, "stored FE " + where);
+        helper.assertValueEqual(storage.getCapacityAsLong(), visible == 0 ? 0L : 80_000L,
+                "capacity " + where);
+        try (var tx = Transaction.openRoot()) {
+            helper.assertValueEqual((long) storage.extract(100, tx), drawn, "draw " + where);
+            tx.commit();
         }
-        checkPartCache(helper, core, part);
+        helper.assertValueEqual(storage.getAmountAsLong(), visible - drawn,
+                "remaining FE " + where);
     }
 
-    private static void checkPartCache(GameTestHelper helper, BlockPos core, BlockPos part) {
-        var level = helper.getLevel();
-        var cache =
-                BlockCapabilityCache.create(
-                        Capabilities.Energy.BLOCK,
-                        level,
-                        helper.absolutePos(part),
-                        Direction.NORTH);
-        checkCachedEnergy(helper, cache, 200);
-
-        BlockPos pos = helper.absolutePos(core);
-        var state = level.getBlockState(pos);
-        int silent = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-        helper.assertTrue(
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), silent), "remove core");
-        checkCachedEnergy(helper, cache, 0);
-
-        helper.assertTrue(level.setBlock(pos, state, silent), "replace core");
-        var replacement = helper.getBlockEntity(core, LargeGeneratorBlockEntity.class);
-        replacement.getEnergyStorage().setEnergy(300);
-        checkCachedEnergy(helper, cache, 300);
+    private static LargeGeneratorFixtures.EnergyCheck lookup(GameTestHelper helper) {
+        return (cell, side, visible, drawn) -> draw(helper, find(helper, cell, side),
+                visible, drawn, "at " + cell + " on " + side);
     }
 
-    private static void checkCachedEnergy(
-            GameTestHelper helper, BlockCapabilityCache<EnergyHandler, Direction> cache, int fe) {
-        var storage = cache.getCapability();
-        helper.assertTrue(storage != null, "missing cached part capability");
-        helper.assertValueEqual(storage.getAmountAsInt(), fe, "cached part FE");
+    static void aSocketGivesEnergyAndNoOtherOfThe40FacesDoes(GameTestHelper helper) {
+        LargeGeneratorFixtures.charged(helper).checkOutsideFaces(lookup(helper));
+        helper.succeed();
+    }
+
+    static void aQuestionWithNoSideGivesNothingAtEachOfThe16Cells(GameTestHelper helper) {
+        LargeGeneratorFixtures.charged(helper).checkWithoutSide(lookup(helper));
+        helper.succeed();
+    }
+
+    static void anAnswerKeptBeforeTheLastPartGivesEnergyAfterIt(GameTestHelper helper) {
+        var placed = LargeGeneratorFixtures.unfinished(helper);
+        var cache = BlockCapabilityCache.create(Capabilities.Energy.BLOCK, helper.getLevel(),
+                placed.leftSocket(), Direction.WEST);
+        var kept = cache.getCapability();
+        helper.assertTrue(kept != null, "missing socket before the last part");
+        draw(helper, kept, 0, 0, "before the console");
+        placed.assertStored(400);
+        placed.finishAssembly();
+        draw(helper, kept, 400, 100, "after the console");
+        placed.assertStored(300);
+        helper.assertValueEqual(cache.getCapability().getAmountAsInt(), 300, "cached charge");
+        helper.succeed();
+    }
+
+    static void anAnswerKeptAtASocketFollowsARemovedAndAReplacedCore(GameTestHelper helper) {
+        var placed = LargeGeneratorFixtures.charged(helper);
+        var cache = BlockCapabilityCache.create(Capabilities.Energy.BLOCK, helper.getLevel(),
+                placed.leftSocket(), Direction.WEST);
+        var kept = cache.getCapability();
+        helper.assertTrue(kept != null, "missing socket");
+        draw(helper, kept, 400, 100, "original core");
+        placed.assertStored(300);
+        placed.removeCore();
+        draw(helper, kept, 0, 0, "no core");
+        helper.assertValueEqual(cache.getCapability().getAmountAsInt(), 0, "cached without core");
+        var replacement = placed.replaceCore();
+        helper.assertValueEqual(cache.getCapability().getAmountAsInt(), 70, "cached new charge");
+        draw(helper, kept, 70, 70, "new core");
+        replacement.assertStored(0);
+        placed.assertStored(300);
+        helper.succeed();
+    }
+
+    static void aTransferThatIsTakenBackLosesNoEnergy(GameTestHelper helper) {
+        var placed = LargeGeneratorFixtures.charged(helper);
+        var kept = find(helper, placed.leftSocket(), Direction.WEST);
+        try (var tx = Transaction.openRoot()) {
+            helper.assertValueEqual(kept.extract(100, tx), 100, "trial draw");
+            placed.assertStored(300);
+        }
+        placed.assertStored(400);
+        draw(helper, kept, 400, 100, "after rollback");
+        placed.assertStored(300);
+        helper.succeed();
+    }
+
+    static void aTransferThatIsTakenBackAfterTheCoreWasReplacedLosesNoEnergyAndFillsNoOtherBuffer(
+            GameTestHelper helper) {
+        var placed = LargeGeneratorFixtures.charged(helper);
+        var kept = find(helper, placed.leftSocket(), Direction.WEST);
+        LargeGeneratorFixtures replacement;
+        try (var tx = Transaction.openRoot()) {
+            helper.assertValueEqual(kept.extract(100, tx), 100, "trial draw");
+            placed.assertStored(300);
+            placed.removeCore();
+            replacement = placed.replaceCore();
+            helper.assertValueEqual(kept.getAmountAsLong(), 70L, "new charge before rollback");
+        }
+        placed.assertStored(400);
+        replacement.assertStored(70);
+        draw(helper, kept, 70, 70, "after rollback");
+        replacement.assertStored(0);
+        helper.succeed();
+    }
+
+    // NeoForge has no bridge switch. Its socket is always output only.
+    static void aSocketRefusesAnInsertion(GameTestHelper helper) {
+        var placed = LargeGeneratorFixtures.charged(helper);
+        var socket = find(helper, placed.leftSocket(), Direction.WEST);
+        draw(helper, socket, 400, 100, "socket output");
+        placed.assertStored(300);
+        try (var tx = Transaction.openRoot()) {
+            helper.assertValueEqual(socket.insert(100, tx), 0, "socket input");
+            tx.commit();
+        }
+        placed.assertStored(300);
+        helper.succeed();
     }
 }
