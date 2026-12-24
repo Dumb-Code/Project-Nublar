@@ -3249,6 +3249,11 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoldRingTest#eachA
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoldRingTest#holdersThatLeadBackAreARing
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoldRingTest#theOneWithTheFewestTriesGoesAndThenTheLowestId
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoldRingTest#whileOneWalksBackNoOtherOneGoes
+net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoleWatchTest#aFollowerNearItsSlotOrWithNoneIsNeverKeptAway
+net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoleWatchTest#aFollowerThatComesNoNearerIsKeptAwayAfterItsPatience
+net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoleWatchTest#aSmallSwingToAndFroIsNoStep
+net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoleWatchTest#aStepNearerStartsTheTimeAgain
+net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HoleWatchTest#anotherPlaceInTheOrderStartsTheTimeAgain
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JourneyPolicyTest#aCorrectOpenWedgeOfTwentyIsGathered
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JourneyPolicyTest#aDayActiveSpeciesMayNotStartFromSunsetToMorning
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JourneyPolicyTest#aDownLeaderPausesTheJourney
@@ -3588,7 +3593,9 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#fo
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#inSingleFileTheOneFirstInTheOrderGoesAndTheNextWaitsForATightRowStep
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#justShortOfTheStopLineCountsAsWaiting
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#lanesFollowTheSideRoom
+net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#lateInTheCloseUpAMemberAtItsSlotKeepsIt
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#narrowGroundIsSingleFileAtTheTightSpacing
+net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#onTheWayAMateTakesTheHoleAheadOfIt
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#onlyAPartWithRoomForOneAnimalIsWalkedInSingleFile
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#openGroundMakesAWideWedge
 net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TravelOrderTest#rowsHoldOneTwoThreeThree

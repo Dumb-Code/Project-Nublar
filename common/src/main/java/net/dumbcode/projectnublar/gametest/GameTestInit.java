@@ -3747,6 +3747,8 @@ public final class GameTestInit {
                 () -> HerdTravelGameTests::aSlowHerdDoesNotBunchUpWhenAMemberJoinsFromTheSide);
         TEST_FUNCTIONS.register("inaherdoffiftyinalongcorridorthelastmembercrosses",
                 () -> HerdTravelGameTests::inAHerdOfFiftyInALongCorridorTheLastMemberCrosses);
+        TEST_FUNCTIONS.register("aherdwithaholeclosesitontheway",
+                () -> HerdTravelGameTests::aHerdWithAHoleClosesItOnTheWay);
         TEST_FUNCTIONS.register("amemberaheadofitsslotattheendgoesbacktoit",
                 () -> HerdTravelGameTests::aMemberAheadOfItsSlotAtTheEndGoesBackToIt);
         TEST_FUNCTIONS.register("twoherdssenttoonespotstepasideandnomemberwalksthroughamemberoftheotherherd",
