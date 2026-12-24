@@ -39,12 +39,51 @@ class VehicleParticleOptionsTest {
         VehicleParticleOptions puff = new VehicleParticleOptions(type, 0xCC7F_7F7F, 2.5F, 26);
         assertEquals(puff, parse(type.codec().codec(), command));
         assertEquals(puff, throughJson(type.codec().codec(), puff));
+        assertPacketKeeps(puff);
+    }
 
+    @Test
+    void aPuffFromAnExhaustKeepsItsSizeAtBirth() {
+        JsonElement command =
+                JsonParser.parseString(
+                        """
+                        {"color":[0.5,0.5,0.5,0.8],"size":0.5,"life":20,"birth":0.25}
+                        """);
+        VehicleParticleOptions puff =
+                new VehicleParticleOptions(type, 0xCC7F_7F7F, 0.5F, 20, 0.25F);
+        assertEquals(puff, parse(type.codec().codec(), command));
+        assertEquals(puff, throughJson(type.codec().codec(), puff));
+        assertPacketKeeps(puff);
+    }
+
+    @Test
+    void aPuffWithNoSizeAtBirthInItsCommandIsBornWithItsFullSize() {
+        assertEquals(1.0F, parse(type.codec().codec(), puffJson("0.5", "20")).birthShare());
+        assertEquals(1.0F, new VehicleParticleOptions(type, -1, 0.5F, 20).birthShare());
+    }
+
+    @Test
+    void aSizeAtBirthOutsideNothingToFullIsRefused() {
+        for (float share : new float[] {0.0F, -0.1F, 1.01F, Float.NaN}) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new VehicleParticleOptions(type, -1, 0.5F, 20, share),
+                    "share " + share);
+        }
+        for (String share : new String[] {"0.0", "-0.1", "1.01"}) {
+            JsonElement command =
+                    JsonParser.parseString(
+                            "{\"color\":-1,\"size\":0.5,\"life\":20,\"birth\":" + share + "}");
+            assertTrue(isRefused(type.codec().codec(), command), share);
+        }
+    }
+
+    private static void assertPacketKeeps(VehicleParticleOptions puff) {
         ByteBuf buffer = Unpooled.buffer();
         try {
             StreamCodec<ByteBuf, VehicleParticleOptions> codec = packetForm();
             codec.encode(buffer, puff);
-            assertEquals(9, buffer.readableBytes());
+            assertEquals(13, buffer.readableBytes());
             assertEquals(puff, codec.decode(buffer));
         } finally {
             buffer.release();
@@ -73,6 +112,7 @@ class VehicleParticleOptionsTest {
             buffer.writeInt(0xFFFF_FFFF);
             buffer.writeFloat(size);
             VarInt.write(buffer, life);
+            buffer.writeFloat(1.0F);
             assertThrows(
                     IllegalArgumentException.class,
                     () -> packetForm().decode(buffer),

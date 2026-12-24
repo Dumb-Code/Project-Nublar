@@ -25,9 +25,15 @@ import net.minecraft.util.StringRepresentable;
  * @param argb packed tint with the starting opacity in the high byte
  * @param sizeBlocks width of the picture in blocks, above 0 and at most {@link #MAX_SIZE_BLOCKS}
  * @param lifeTicks time until it is gone, from 1 to {@link #MAX_LIFE_TICKS}
+ * @param birthShare width of a puff of smoke at its birth as a share of its size, above 0 and at
+ *     most 1; below 1 it is born small and grows, as a puff that comes out of an exhaust does
  */
 public record VehicleParticleOptions(
-        ParticleType<VehicleParticleOptions> type, int argb, float sizeBlocks, int lifeTicks)
+        ParticleType<VehicleParticleOptions> type,
+        int argb,
+        float sizeBlocks,
+        int lifeTicks,
+        float birthShare)
         implements ParticleOptions {
     /** The largest size in blocks. The largest puff of the plan is about 2.7 blocks. */
     public static final float MAX_SIZE_BLOCKS = 8.0F;
@@ -35,17 +41,26 @@ public record VehicleParticleOptions(
     /** The longest life in ticks. The longest one of the plan is 30 ticks. */
     public static final int MAX_LIFE_TICKS = 200;
 
+    /** The {@link #birthShare} of a particle that is born with its full size. */
+    private static final float FULL_SIZE = 1.0F;
+
     private static final Codec<Float> SIZE_CODEC =
             Codec.FLOAT.validate(size ->
                     isSize(size)
                             ? DataResult.success(size)
                             : DataResult.error(() -> sizeError(size)));
 
+    private static final Codec<Float> SHARE_CODEC =
+            Codec.FLOAT.validate(share ->
+                    isShare(share)
+                            ? DataResult.success(share)
+                            : DataResult.error(() -> shareError(share)));
+
     /**
      * Checks the values for direct callers and packets as well as commands.
      *
      * @throws NullPointerException if the type is null
-     * @throws IllegalArgumentException if the size or the life is outside its range
+     * @throws IllegalArgumentException if the size, the life or the share is outside its range
      */
     public VehicleParticleOptions {
         Objects.requireNonNull(type, "type");
@@ -55,6 +70,24 @@ public record VehicleParticleOptions(
         if (lifeTicks < 1 || lifeTicks > MAX_LIFE_TICKS) {
             throw new IllegalArgumentException("Invalid vehicle particle life " + lifeTicks);
         }
+        if (!isShare(birthShare)) {
+            throw new IllegalArgumentException(shareError(birthShare));
+        }
+    }
+
+    /**
+     * Makes the options of a particle that is born with its full size.
+     *
+     * @param type the registered type
+     * @param argb packed tint with the starting opacity in the high byte
+     * @param sizeBlocks width of the picture in blocks
+     * @param lifeTicks time until it is gone
+     * @throws NullPointerException if the type is null
+     * @throws IllegalArgumentException if the size or the life is outside its range
+     */
+    public VehicleParticleOptions(
+            ParticleType<VehicleParticleOptions> type, int argb, float sizeBlocks, int lifeTicks) {
+        this(type, argb, sizeBlocks, lifeTicks, FULL_SIZE);
     }
 
     /** Also false for NaN. */
@@ -64,6 +97,15 @@ public record VehicleParticleOptions(
 
     private static String sizeError(float size) {
         return "Invalid vehicle particle size " + size;
+    }
+
+    /** Also false for NaN. */
+    private static boolean isShare(float share) {
+        return share > 0.0F && share <= FULL_SIZE;
+    }
+
+    private static String shareError(float share) {
+        return "Invalid share of a vehicle particle at birth " + share;
     }
 
     @Override
@@ -90,7 +132,10 @@ public record VehicleParticleOptions(
         };
     }
 
-    /** The command form: {@code {color:[0.5,0.5,0.5,0.8],size:1.5,life:20}}, red to opacity. */
+    /**
+     * The command form: {@code {color:[0.5,0.5,0.5,0.8],size:1.5,life:20,birth:0.25}}, red to
+     * opacity. With no {@code birth} the particle is born with its full size.
+     */
     private static MapCodec<VehicleParticleOptions> codecOf(
             ParticleType<VehicleParticleOptions> type) {
         return RecordCodecBuilder.mapCodec(instance ->
@@ -103,11 +148,14 @@ public record VehicleParticleOptions(
                                         .forGetter(VehicleParticleOptions::sizeBlocks),
                                 ExtraCodecs.intRange(1, MAX_LIFE_TICKS)
                                         .fieldOf("life")
-                                        .forGetter(VehicleParticleOptions::lifeTicks))
+                                        .forGetter(VehicleParticleOptions::lifeTicks),
+                                SHARE_CODEC
+                                        .optionalFieldOf("birth", FULL_SIZE)
+                                        .forGetter(VehicleParticleOptions::birthShare))
                         .apply(
                                 instance,
-                                (argb, size, life) ->
-                                        new VehicleParticleOptions(type, argb, size, life)));
+                                (argb, size, life, birth) ->
+                                        new VehicleParticleOptions(type, argb, size, life, birth)));
     }
 
     private static StreamCodec<ByteBuf, VehicleParticleOptions> streamCodecOf(
@@ -119,7 +167,10 @@ public record VehicleParticleOptions(
                 VehicleParticleOptions::sizeBlocks,
                 ByteBufCodecs.VAR_INT,
                 VehicleParticleOptions::lifeTicks,
-                (argb, size, life) -> new VehicleParticleOptions(type, argb, size, life));
+                ByteBufCodecs.FLOAT,
+                VehicleParticleOptions::birthShare,
+                (argb, size, life, birth) ->
+                        new VehicleParticleOptions(type, argb, size, life, birth));
     }
 
     /** The two tyre prints. Each has its own picture; the vehicle's spec has its size in blocks. */

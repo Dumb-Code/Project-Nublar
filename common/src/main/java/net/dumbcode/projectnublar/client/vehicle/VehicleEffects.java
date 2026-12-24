@@ -1,0 +1,281 @@
+package net.dumbcode.projectnublar.client.vehicle;
+
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.TyreMark;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Makes the particles of the vehicles. {@link EffectState} says what each vehicle does.
+ *
+ * <p>The game's own way to add a particle cannot say in which moment of a tick it is born, so this
+ * class asks the particle engine itself and keeps the game's rules: smoke, sparks and wind lines
+ * show up to 32 blocks from the camera, with the option "Particles" at "Decreased" one third of
+ * them is left out, and at "Minimal" there are none. A tyre mark with holes would look broken, so
+ * marks are whole at "All" and at "Decreased", and there are none at "Minimal".
+ *
+ * <p>Client thread only.
+ */
+class VehicleEffects {
+    /** The one that makes real particles. */
+    static final VehicleEffects CLIENT = new VehicleEffects();
+
+    /** The game shows its own particles up to this far from the camera, in blocks. */
+    private static final double SMOKE_RANGE = 32.0;
+
+    /** A mark that is laid farther away than this is too small to see, in blocks. */
+    private static final double MARK_RANGE = 64.0;
+
+    /** No part of a vehicle is farther from its place than this, in blocks. */
+    private static final double LONGEST_REACH = 11.0;
+
+    /** The vehicles share a little less than the limit, so that the engine refuses no puff. */
+    private static final double SHARED_PART = 0.9;
+
+    /** How long a puff lives on average, in ticks. */
+    private static final double SMOKE_TICKS = 25.0;
+
+    /** A mark of a crowd shows at least this long, in ticks. */
+    private static final int SHORTEST_MARK_TICKS = 20;
+
+    /** At "Decreased" the game leaves out one of so many particles. */
+    private static final int DECREASED_LOSS = 3;
+
+    private static final float SHAKE_SECONDS = 0.24F;
+
+    /** The smallest size of a particle, in blocks: its options refuse 0. */
+    private static final double SMALLEST_SIZE = 0.01;
+
+    private final RandomSource random = RandomSource.create();
+    private final SmokeRule.Crowd smoke =
+            new SmokeRule.Crowd(SHARED_PART * SmokeParticle.LIMIT.limit(), SMOKE_TICKS);
+    private final SmokeRule.Crowd marks =
+            new SmokeRule.Crowd(
+                    SHARED_PART * TyreMarkParticle.LIMIT.limit(), TyreMarkParticle.LIFE_TICKS);
+
+    /**
+     * Where, when and how fast a particle is born. One object is reused, so a tick makes none.
+     * Speeds count in blocks per tick.
+     */
+    static final class Birth {
+        double x;
+        double y;
+        double z;
+        double speedX;
+        double speedY;
+        double speedZ;
+
+        /** The part of the running tick that is over at the birth, 0 to 1. */
+        double partOfTick;
+
+        /** Sets the place and the moment. */
+        Birth at(double partOfTick, double x, double y, double z) {
+            this.partOfTick = partOfTick;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            return this;
+        }
+
+        /**
+         * Sets the speed, seen from a vehicle.
+         *
+         * @param forward blocks per second to its front
+         * @param left blocks per second to its left
+         * @param up blocks per second upward
+         * @param yaw the yaw of the vehicle
+         */
+        Birth flying(double forward, double left, double up, float yaw) {
+            speedX = SmokeRule.perTick(VehicleSpec.offsetX(forward, left, yaw));
+            speedY = SmokeRule.perTick(up);
+            speedZ = SmokeRule.perTick(VehicleSpec.offsetZ(forward, left, yaw));
+            return this;
+        }
+    }
+
+    /** What a player sees of a vehicle at a distance. */
+    enum View {
+        /** Nothing. */
+        NONE,
+        /** Its tyre marks. */
+        MARKS,
+        /** Everything. */
+        ALL
+    }
+
+    /** Returns what the camera sees of a vehicle at a place. */
+    static View viewOf(double x, double y, double z) {
+        if (isWithin(MARK_RANGE + LONGEST_REACH, x, y, z)) {
+            return isWithin(SMOKE_RANGE + LONGEST_REACH, x, y, z) ? View.ALL : View.MARKS;
+        }
+        return View.NONE;
+    }
+
+    private static boolean isWithin(double range, double x, double y, double z) {
+        return Minecraft.getInstance().gameRenderer.mainCamera().position().distanceToSqr(x, y, z)
+                <= range * range;
+    }
+
+    private static ParticleStatus status() {
+        return Minecraft.getInstance().options.particles().get();
+    }
+
+    private boolean shows(Birth birth) {
+        ParticleStatus status = status();
+        boolean left =
+                status == ParticleStatus.DECREASED
+                        ? random.nextInt(DECREASED_LOSS) != 0
+                        : status == ParticleStatus.ALL;
+        return left && isWithin(SMOKE_RANGE, birth.x, birth.y, birth.z);
+    }
+
+    // ---- Smoke ----
+
+    /**
+     * Counts puffs that a vehicle would like to make in this tick, so that {@link #smokeShare}
+     * shares the limit fairly.
+     */
+    void wantSmoke(double puffs) {
+        smoke.want(puffs);
+    }
+
+    /** Returns the share of its puffs that each vehicle may make at a time of the level, 0 to 1. */
+    double smokeShare(long gameTime) {
+        return smoke.share(gameTime);
+    }
+
+    /**
+     * Makes a puff of a tyre or a landing.
+     *
+     * @param birth where, when and how fast
+     * @param argb its colour, with the opacity in the high byte
+     * @param size its size in blocks
+     * @param lifeTicks its life
+     */
+    void puff(Birth birth, int argb, double size, int lifeTicks) {
+        if (shows(birth)) {
+            add(birth, options(VehicleInit.SMOKE.get(), argb, size, lifeTicks, 1.0));
+        }
+    }
+
+    /**
+     * Makes a puff that comes out of an exhaust.
+     *
+     * @param before the outlet at the begin of the running tick
+     * @param birth the outlet at its end, the speed out of it, and the moment
+     * @param now the outlet at its end
+     * @param rise how fast it rises later, in blocks per second
+     * @param argb its colour, with the opacity in the high byte
+     * @param size its full size in blocks
+     * @param lifeTicks its life
+     * @param birthShare its width at birth as a share of its size
+     */
+    @SuppressWarnings("checkstyle:parameternumber")
+    void exhaustPuff(
+            SmokeRule.Outlet before,
+            Birth birth,
+            SmokeRule.Outlet now,
+            double rise,
+            int argb,
+            double size,
+            int lifeTicks,
+            double birthShare) {
+        if (shows(birth)
+                && make(birth, options(VehicleInit.SMOKE.get(), argb, size, lifeTicks, birthShare))
+                        instanceof SmokeParticle puff) {
+            puff.leaveExhaust(before, now, SmokeRule.perTick(rise), birth.partOfTick);
+        }
+    }
+
+    // ---- Sparks and wind ----
+
+    /** Makes a spark; {@code rgb} is its colour. */
+    void spark(Birth birth, int rgb, double size, int lifeTicks) {
+        if (shows(birth)) {
+            int argb = SmokeRule.argb(1.0, rgb);
+            add(birth, options(VehicleInit.SPARK.get(), argb, size, lifeTicks, 1.0));
+        }
+    }
+
+    /** Makes a line of wind that lies along its way; {@code size} is its length in blocks. */
+    void windLine(Birth birth, int argb, double size, int lifeTicks) {
+        if (shows(birth)) {
+            add(birth, options(VehicleInit.WIND_LINE.get(), argb, size, lifeTicks, 1.0));
+        }
+    }
+
+    // ---- Tyre marks ----
+
+    /**
+     * Lays a square of a tyre mark. Marks last for 10 seconds; while so many vehicles mark the
+     * ground that the limit would be reached, all of them fade sooner and none has a gap.
+     *
+     * @param birth its middle on the ground, and when the wheel has left it
+     * @param tread the tread of the tyre
+     * @param trail the mark, which has just laid the square
+     * @param gameTime the time of the level
+     */
+    void mark(Birth birth, Tread tread, TyreMarkRule.Trail trail, long gameTime) {
+        if (status() == ParticleStatus.MINIMAL
+                || !isWithin(MARK_RANGE, birth.x, birth.y, birth.z)) {
+            return;
+        }
+        double share = marks.share(gameTime);
+        marks.want(1.0);
+        TyreMark square = new TyreMark(tread, trail.yaw(), trail.printStart(), trail.printEnd());
+        if (make(birth, square) instanceof TyreMarkParticle mark) {
+            mark.bornAt(birth.partOfTick);
+            mark.setLifetime(
+                    Math.max(SHORTEST_MARK_TICKS, (int) (TyreMarkParticle.LIFE_TICKS * share)));
+        }
+    }
+
+    // ---- The view ----
+
+    /** Shakes the view of the local player, who rides the vehicle that landed. */
+    void shakeView() {
+        VehicleView.shake(SHAKE_SECONDS);
+    }
+
+    private static VehicleParticleOptions options(
+            ParticleType<VehicleParticleOptions> type,
+            int argb,
+            double size,
+            int lifeTicks,
+            double birthShare) {
+        return new VehicleParticleOptions(
+                type,
+                argb,
+                (float) Math.clamp(size, SMALLEST_SIZE, VehicleParticleOptions.MAX_SIZE_BLOCKS),
+                Mth.clamp(lifeTicks, 1, VehicleParticleOptions.MAX_LIFE_TICKS),
+                (float) Math.clamp(birthShare, SMALLEST_SIZE, 1.0));
+    }
+
+    private static void add(Birth birth, ParticleOptions options) {
+        if (make(birth, options) instanceof VehicleParticle particle) {
+            particle.bornAt(birth.partOfTick);
+        }
+    }
+
+    private static @Nullable Particle make(Birth birth, ParticleOptions options) {
+        return Minecraft.getInstance()
+                .particleEngine
+                .createParticle(
+                        options,
+                        birth.x,
+                        birth.y,
+                        birth.z,
+                        birth.speedX,
+                        birth.speedY,
+                        birth.speedZ);
+    }
+}
