@@ -27,3 +27,7 @@ B22. Arm quills late: "Merge and go on": F2.4 merges, F2.5 starts, arm quills ca
 Question: a look and gene edits at 100 % DNA, then a drive with less than 100 %: keep the gene edits?
 Answer: No. The edits belong to the drive; old data do not carry over when the drive is swapped, as files do not move to a new storage drive.
 Built as: no edits carry over to any other drive (Task 13, round 1).
+
+- 2026-12-24 (06:00 UTC), lead, word for word: "for scene 4 measure the performance". Sent to the scene writer: stages of scene 4 with median/95/99/longest of the frame, dinosaurs, skin job, memory; the same crowd in the old drawing at 270ae678 (CrowdCostClientGameTest). Logged only, no pass or fail. Run alone, with no agent at work.
+
+- 2026-12-24, lead on the measurements: "no GPU means worse performance right? it'll give us a baseline to ensure we get the mod working smoothly on low end computers". So the numbers of scene 4 also go into docs/performance-baseline.md as a baseline of this machine (software drawing), with what they can and cannot show.
