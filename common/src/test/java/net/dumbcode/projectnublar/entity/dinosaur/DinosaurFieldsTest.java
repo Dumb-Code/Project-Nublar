@@ -180,6 +180,13 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.animator", CLIENT_ONLY),
                     notSaved("Dinosaur.cache", "GeckoLib's: " + CLIENT_ONLY),
                     notSaved(
+                            "Dinosaur.legSearch",
+                            "a herd grazes after a load, and its next journey asks for its own legs"),
+                    notSaved(
+                            "Dinosaur.youngGuard",
+                            "a jump away from its young: after a load the young takes an adult that"
+                                    + " it sees, and the animal strolls again"),
+                    notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"
                                     + " load"),

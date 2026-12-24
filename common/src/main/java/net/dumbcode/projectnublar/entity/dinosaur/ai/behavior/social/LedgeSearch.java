@@ -2,15 +2,20 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -24,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The search of one swimmer for its way out of the water: a path onto the nearest dry ledge that it
- * can kick itself onto (D384, {@link ClimbOut}).
+ * can kick itself onto (D384, {@link ClimbOut}), and on to a place inland of it.
  *
  * <p>One search looks for a path to the few ledges that are nearest. It remembers the ledges that
  * did not work, so the next search goes on after them: an animal that finds none does not move. It
@@ -51,6 +56,15 @@ final class LedgeSearch {
      * An animal nearer than this to its exit can be waiting there, in blocks on each level axis.
      */
     private static final double AT_EXIT_BLOCKS = 3;
+
+    /** How far behind the ledge the animal walks on, in body lengths (start values). */
+    private static final double LEAST_INLAND_LENGTHS = 1;
+
+    private static final double MOST_INLAND_LENGTHS = 2;
+    private static final double INLAND_LENGTHS_STEP = 0.5;
+
+    /** An animal so near below a ledge has no way inland that could be told, in blocks. */
+    private static final double LEAST_WAY_BLOCKS = 0.5;
 
     /** A search that waited longer than this for its next call begins again. In ticks. */
     private static final int KEPT_TICKS = 20;
@@ -80,7 +94,8 @@ final class LedgeSearch {
 
     /** One search: the ledges that it still looks at. */
     private static final class Round {
-        private final Set<BlockPos> ledges;
+        /** Each goal of the path search, with the ledge over which the animal gets there. */
+        private final Map<BlockPos, BlockPos> ledgeByGoal;
 
         /** Whether there are no other ledges after these. */
         private final boolean areLast;
@@ -89,9 +104,9 @@ final class LedgeSearch {
         private @Nullable Path busyWay;
         private long refusedAt;
 
-        private Round(Set<BlockPos> ledges) {
-            this.ledges = ledges;
-            this.areLast = ledges.size() < MAX_LEDGES;
+        private Round(Map<BlockPos, BlockPos> ledgeByGoal) {
+            this.ledgeByGoal = ledgeByGoal;
+            this.areLast = ledgeByGoal.size() < MAX_LEDGES;
         }
     }
 
@@ -124,25 +139,25 @@ final class LedgeSearch {
         this.open = null;
         if (round == null || now - round.refusedAt > KEPT_TICKS) {
             this.noteEndOfLastWay();
-            round = new Round(this.findNextLedges());
+            round = new Round(this.goalsBehind(this.findNextLedges()));
         }
-        if (round.ledges.isEmpty()) {
+        if (round.ledgeByGoal.isEmpty()) {
             // A request for no place fails. So the caller never reads the end of an older one.
-            this.findPathTo(round.ledges);
+            this.findPathTo(Set.of());
         }
         // The count ends the loop when the navigation gives an old path back, as it does in a kick.
-        while (round.pathSearches < MAX_LEDGES && !round.ledges.isEmpty()) {
-            Path path = this.findPathTo(round.ledges);
+        while (round.pathSearches < MAX_LEDGES && !round.ledgeByGoal.isEmpty()) {
+            Path path = this.findPathTo(round.ledgeByGoal.keySet());
             if (path == null && SearchControl.isRefused(this.animal)) {
                 round.refusedAt = now;
                 this.open = round;
                 return null;
             }
             round.pathSearches++;
-            if (path == null || !path.canReach()) {
+            Vec3 exit = path == null ? null : this.findExit(path);
+            if (path == null || !(path.canReach() || exit != null && endsOnLand(path))) {
                 break;
             }
-            Vec3 exit = this.findExit(path);
             if (exit != null && !this.failedExits.contains(exit)) {
                 if (!this.busyExits.contains(exit)) {
                     return this.take(path);
@@ -151,10 +166,12 @@ final class LedgeSearch {
                     round.busyWay = path;
                 }
             }
-            round.ledges.remove(path.getTarget());
-            this.failedLedges.add(path.getTarget().asLong());
+            BlockPos ledge = round.ledgeByGoal.remove(path.getTarget());
+            if (ledge != null) {
+                this.failedLedges.add(ledge.asLong());
+            }
         }
-        round.ledges.forEach(ledge -> this.failedLedges.add(ledge.asLong()));
+        round.ledgeByGoal.values().forEach(ledge -> this.failedLedges.add(ledge.asLong()));
         if (round.areLast) {
             // All were tried: the next search begins with the nearest again.
             this.forget();
@@ -162,8 +179,89 @@ final class LedgeSearch {
         return round.busyWay == null ? null : this.take(round.busyWay);
     }
 
-    private @Nullable Path findPathTo(Set<BlockPos> ledges) {
-        return this.animal.getNavigation().createPath(ledges, 0);
+    private @Nullable Path findPathTo(Set<BlockPos> goals) {
+        return this.animal.getNavigation().createPath(goals, 0);
+    }
+
+    /**
+     * Whether a path that does not come to its goal still brings the animal out of the water. The
+     * goal lies inland, and the search looks at a limited number of places.
+     */
+    private static boolean endsOnLand(Path path) {
+        Node end = path.getEndNode();
+        return end != null && end.type != PathType.WATER;
+    }
+
+    /**
+     * Gives each ledge the place inland to which the animal walks on (F2.2). One that stops on the
+     * edge is in the way of the next, and it falls in again easily.
+     */
+    private Map<BlockPos, BlockPos> goalsBehind(Set<BlockPos> ledges) {
+        Map<BlockPos, BlockPos> ledgeByGoal = new HashMap<>();
+        double length = bodyLength(this.animal);
+        for (BlockPos ledge : ledges) {
+            BlockPos goal = this.findPlaceInland(ledge, length);
+            if (goal == null || ledgeByGoal.putIfAbsent(goal, ledge) != null) {
+                ledgeByGoal.put(ledge, ledge);
+            }
+        }
+        return ledgeByGoal;
+    }
+
+    /**
+     * The farthest place behind a ledge to which the body can walk on straight: 2, else 1.5, else 1
+     * body length from it, away from the animal; {@code null} for none.
+     *
+     * @param length the length of the body, in blocks
+     */
+    private @Nullable BlockPos findPlaceInland(BlockPos ledge, double length) {
+        Vec3 edge = Vec3.atBottomCenterOf(ledge);
+        Vec3 way = edge.subtract(this.animal.position()).multiply(1, 0, 1);
+        if (!(this.animal.level() instanceof ServerLevel level)
+                || way.lengthSqr() < LEAST_WAY_BLOCKS * LEAST_WAY_BLOCKS) {
+            return null;
+        }
+        Vec3 inland = way.normalize();
+        // A body in the middle of the ledge would still have a part of itself over the water.
+        Vec3 from = edge.add(inland.scale(this.animal.getBbWidth() / 2.0 + 1));
+        BodyFit fit = BodyFit.of(this.animal);
+        BlockPos place = null;
+        double y = edge.y;
+        for (double lengths = LEAST_INLAND_LENGTHS;
+                lengths <= MOST_INLAND_LENGTHS;
+                lengths += INLAND_LENGTHS_STEP) {
+            Vec3 to = edge.add(inland.scale(lengths * length));
+            if (!isLoaded(level, from, to, this.animal.getBbWidth())) {
+                break;
+            }
+            y = fit.reachY(level, this.animal, from.x, y, from.z, to.x, to.z);
+            if (Double.isNaN(y)) {
+                break;
+            }
+            if (LabHatchling.mayGoTo(this.animal, to.x, to.z)) {
+                place = BlockPos.containing(to.x, y, to.z);
+            }
+            from = to;
+        }
+        return place;
+    }
+
+    /** Whether the land under a straight way is loaded. A long animal looks more than 32 blocks far. */
+    private static boolean isLoaded(ServerLevel level, Vec3 from, Vec3 to, double width) {
+        AABB way = new AABB(from, to).inflate(width, 0, width);
+        return level.hasChunksAt(
+                BlockPos.containing(way.minX, way.minY, way.minZ),
+                BlockPos.containing(way.maxX, way.maxY, way.maxZ));
+    }
+
+    /**
+     * Returns the length of an animal from its nose to the tip of its tail, in blocks; the width of
+     * its body for a species with no such values.
+     */
+    static double bodyLength(Dinosaur animal) {
+        BodySpine spine = animal.bodySpine();
+        double length = (spine.noseReach() + spine.tailReach()) * BodyMass.sizeRatio(animal);
+        return Math.max(length, animal.getBbWidth());
     }
 
     /** Notes a path as the way that the animal takes now. */

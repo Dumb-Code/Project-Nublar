@@ -90,6 +90,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -135,6 +136,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnCircle;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnEasing;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.YoungGuard;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDisplay;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
@@ -435,6 +437,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * saved.
      */
     private boolean seeksBank;
+    /** Server: the way of a herd leader on a roaming journey ({@link #legSearch}). */
+    private final LeaderJourney.LegSearch legSearch = new LeaderJourney.LegSearch();
+    /** Server: the last jump away from its young of an animal with no herd ({@link #youngGuard}). */
+    private final YoungGuard youngGuard = new YoungGuard();
     /** Client: the starts and ends of a swim, for effects ({@link #swimEdge}). */
     private final SyncedEdge<Boolean> swimEdge = new SyncedEdge<>(false);
     /** Client: the starts and ends of a walk backward, for effects ({@link #reverseEdge}). */
@@ -803,10 +809,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Returns the one width for the distances between animals, in blocks: in a herd, between two herds and to a
-     * parent. It is the width of the body box.
+     * parent. It is the width of the movement box.
      */
     public double spacingWidth() {
-        return this.bodyBox().width();
+        return this.getBbWidth();
     }
 
     /**
@@ -2362,6 +2368,47 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_DRINKING.get());
     }
 
+    /** Returns whether this animal knows water in reach: its water memory holds a place, at most 20 blocks away. */
+    public boolean hasWaterInReach() {
+        return BrainUtil.hasMemory(this, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+    }
+
+    /**
+     * Returns whether this animal knows food in reach: possible prey among the animals that it sees, a feeder that it
+     * remembers and that holds its food, or a carcass with meat within {@link #FOOD_ITEM_RANGE} blocks. It costs one
+     * entity query when it knows no other food. The server's only.
+     */
+    public boolean hasFoodInReach() {
+        return this.remembersFood() || this.level() instanceof ServerLevel level && EatCarcass.isMeatInRange(level, this);
+    }
+
+    /** Returns the part of {@link #hasFoodInReach} that the memories hold: it makes no search in the level. */
+    public boolean remembersFood() {
+        NearestVisibleLivingEntities visible = BrainUtil.getMemory(this, MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
+        return visible != null && visible.contains(this::isHuntTarget)
+                || this.level() instanceof ServerLevel level && SetHunting.knowsFeederWithFood(level, this);
+    }
+
+    /**
+     * Returns whether the land within {@link #FOOD_ITEM_RANGE} blocks is all loaded. Where it is not, this animal cannot
+     * know what lies there, so nothing counts as missing. It reads no block.
+     */
+    public boolean reachIsLoaded() {
+        int range = (int) FOOD_ITEM_RANGE;
+        BlockPos here = this.blockPosition();
+        return this.level().hasChunksAt(here.offset(-range, 0, -range), here.offset(range, 0, range));
+    }
+
+    /** Returns the search of this animal for the next leg while it leads a herd on a roaming journey. The server's only. */
+    public LeaderJourney.LegSearch legSearch() {
+        return this.legSearch;
+    }
+
+    /** Returns what this animal does for its young while it has no herd. The server's only. */
+    public YoungGuard youngGuard() {
+        return this.youngGuard;
+    }
+
     public boolean canTargetFeeder(BlockState target){
         return target.getBlock() instanceof DinosaurFeederBlock;
     }
@@ -2688,11 +2735,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 new DinosaurLookAtTarget<>().stopIf((entity) -> (entity instanceof Dinosaur dinosaur) && (dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying())),
                 new ChaseWalk().stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
-                // Lead decision 8: a travelling follower leaves the line only for a critical need (HerdNeeds).
-                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkForNeeds),
+                // D36: on a journey an animal leaves the line only for a need that is critical (HerdNeeds.mayLeaveFor).
+                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkToWater),
                 // Its own close-enough of 0: the walk ends in eating reach, not 3 blocks out (Task 41).
-                new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkForNeeds),
-                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkForNeeds),
+                new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkToFood),
+                new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkToFood),
                 new CalfFollow().startCondition(calf -> !calf.seeksBank()),
                 new JoinGroup<>(),
                 new ThreatDisplay<>(34),
@@ -2700,33 +2747,46 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         );
     }
 
-    /** Whether a walk to food or water may start: the way of a tired swimmer to a bank comes first. */
-    private static boolean mayWalkForNeeds(Dinosaur dinosaur) {
-        return !dinosaur.seeksBank() && HerdNeeds.mayLeaveForNeeds(dinosaur);
+    /** Whether a walk to water may start: the way of a tired swimmer to a bank comes first. */
+    private static boolean mayWalkToWater(Dinosaur dinosaur) {
+        return !dinosaur.seeksBank() && mayDrink(dinosaur);
+    }
+
+    /** Whether a walk to a feeder or to food on the ground may start: the way to a bank comes first. */
+    private static boolean mayWalkToFood(Dinosaur dinosaur) {
+        return !dinosaur.seeksBank() && mayEat(dinosaur);
+    }
+
+    private static boolean mayDrink(Dinosaur dinosaur) {
+        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.WATER);
+    }
+
+    private static boolean mayEat(Dinosaur dinosaur) {
+        return HerdNeeds.mayLeaveFor(dinosaur, HerdNeeds.Need.FOOD);
     }
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
         return List.of(
                 new FirstApplicableBehaviour<Dinosaur>(
-                        // Before all others: a swimmer with no path leaves the water first.
-                        new ClimbOutOfWater<>(),
+                        // Before all others: a swimmer with no path leaves the water first, unless it swims with its herd.
+                        new ClimbOutOfWater<>().startCondition(dinosaur -> !HerdLeading.swimsWithHerd(dinosaur)).stopIf(HerdLeading::swimsWithHerd),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
-                        // Lead decision 8: a travelling follower stops to drink or eat only for a critical need (HerdNeeds).
-                        new Drink<>(100).startCondition(HerdNeeds::mayLeaveForNeeds)
+                        // D36: on a journey an animal stops to drink or eat only for that need, when it is critical (HerdNeeds.mayLeaveFor).
+                        new Drink<>(100).startCondition(Dinosaur::mayDrink)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"drink",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"drink",false)),
-                        new EatFromMeatFeeder<>(20).startCondition(HerdNeeds::mayLeaveForNeeds)
+                        new EatFromMeatFeeder<>(20).startCondition(Dinosaur::mayEat)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
-                        new Eat<>(69).startCondition(HerdNeeds::mayLeaveForNeeds)
+                        new Eat<>(69).startCondition(Dinosaur::mayEat)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"eat",true))
                                 .whenStopping(dinosaur ->  DinoAnimationUtils.setAnimationState(dinosaur,"eat",false)),
                         // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
                         // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
                         // down beside it before it eats.
                         new EatCarcass<>().startCondition(
-                                dinosaur -> HerdNeeds.mayLeaveForNeeds(dinosaur) && !HerdNeeds.isDown(dinosaur)),
+                                dinosaur -> mayEat(dinosaur) && !HerdNeeds.isDown(dinosaur)),
                         // Plan review decision 17: on a roaming journey a follower lies down only when stamina is critical,
                         // or at normal tiredness while the leader rests (P13a); the leader's rest pauses the journey (HerdNeeds).
                         new Rest<>(69).startCondition(HerdNeeds::mayRest)
@@ -2743,9 +2803,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur),
                         // 40 blocks out, but only 7 up or down (vanilla's random stroll): a target 40 blocks up
                         // or down is in the air or underground, has no path, and the walk ends after a few steps.
-                        new SoloHuntRoamBehaviour<>()
+                        new SoloHuntRoamBehaviour<Dinosaur>()
                                 .dontAvoidWater()
                                 .setRadius(40.0D, 7.0D)
+                                // A15: a pack on its roaming journey, or due for one, looks for prey by that journey.
+                                .startCondition(LeaderJourney::mayRoamForPrey)
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
                 new ChallengeGroupLeader<>(),
                 // The leader grazes in short moves and sets off on journeys every few minutes (LeaderJourney);
@@ -2753,8 +2815,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 new LeaderJourney<>(),
                 // Animals without a group wander on their own, as before. Followers move with FollowFormation.
                 new SetRandomWalkTarget<Dinosaur>().dontAvoidWater().setRadius(10, 4)
-                        .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get()))
-                        .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup())
+                        // Last, because it sets the limits of the stroll: no jump that a young of this animal cannot make (D1094).
+                        .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
+                                && YoungGuard.mayStrollTo(dinosaur, pos))
+                        .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup() && dinosaur.youngGuard().mayStroll())
                 ));
     }
 

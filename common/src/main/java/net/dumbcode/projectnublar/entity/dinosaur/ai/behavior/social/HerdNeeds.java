@@ -1,14 +1,22 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Lead decision 8: during a journey a follower leaves the line to drink or eat only when the need is
- * critical, that is below the species' rage threshold of its maximum (0.4 for Gallimimus). Plan review
+ * What an animal does about its needs while its herd travels. D36 (F2.2): each need has its own permission. On a
+ * journey a follower leaves the line to drink only when it is very thirsty, and to eat only when it is very hungry:
+ * below {@link #DETOUR_BELOW} of the bar. The same holds for the leader, but for the need whose own walk drives an
+ * urgent journey ({@link #mayLeaveFor}). Plan review
  * decision 17: on a roaming journey a follower starts a rest only when its stamina is critical (below
  * {@link #CRITICAL_STAMINA_FACTOR} of the rage threshold; a normal rest starts at the rage threshold), except
  * while the leader rests (P13a ruling Q1: a tired member may lie down then); on an urgent trip it rests
@@ -23,6 +31,17 @@ public final class HerdNeeds {
 
     /** Critical stamina on a roaming journey: below this fraction of the rage threshold (0.2 of the maximum for Gallimimus). */
     static final double CRITICAL_STAMINA_FACTOR = 0.5D;
+
+    /** On a journey an animal leaves for a need only when that bar is below this part of its maximum (D36). */
+    static final double DETOUR_BELOW = 0.25D;
+
+    /** What an animal can leave its herd for. */
+    public enum Need {
+        /** A walk to water, and a drink. */
+        WATER,
+        /** A walk to a feeder, to food on the ground or to a carcass, a meal there, and a hunt. */
+        FOOD
+    }
 
     private HerdNeeds() {
     }
@@ -105,14 +124,65 @@ public final class HerdNeeds {
         }
     }
 
-    /** Start condition for the need walk-target behaviours in {@code Dinosaur.getAlwaysRunningBehaviours}. */
-    public static boolean mayLeaveForNeeds(Dinosaur dinosaur) {
-        if (!isTravellingFollower(dinosaur, GroupManager.groupOf(dinosaur))) {
+    /**
+     * Returns whether an animal may walk to water or food now, or drink or eat where it is. An animal whose herd is
+     * on no journey may do so at any time.
+     *
+     * @param animal the animal
+     * @param need   what the walk or the meal is for
+     */
+    public static boolean mayLeaveFor(Dinosaur animal, Need need) {
+        DinoGroup group = GroupManager.groupOf(animal);
+        if (group == null || !group.journeyActive()) {
             return true;
         }
-        double threshold = dinosaur.getSpeciesData().carriedOver().rageThreshold();
-        return isCritical(DinoNeedsUtils.getCurrentThirst(dinosaur), DinoNeedsUtils.getMaxThirst(dinosaur), threshold)
-                || isCritical(DinoNeedsUtils.getCurrentHunger(dinosaur), DinoNeedsUtils.getMaxHunger(dinosaur), threshold);
+        boolean leads = group.isLeader(animal.getUUID());
+        return switch (need) {
+            case WATER -> mayLeaveFor(need, DinoNeedsUtils.getCurrentThirst(animal), DinoNeedsUtils.getMaxThirst(animal), leads, group.journey());
+            case FOOD -> mayLeaveFor(need, DinoNeedsUtils.getCurrentHunger(animal), DinoNeedsUtils.getMaxHunger(animal), leads, group.journey());
+        };
+    }
+
+    /**
+     * The rule of {@link #mayLeaveFor(Dinosaur, Need)} (D36). Only the leader of an urgent journey that its own need
+     * walk started is exempt, and only for that need. A dragged leader has no such need, so the threshold holds for
+     * it until its own walk takes the journey over.
+     *
+     * @param current the bar of that need
+     * @param max     its maximum
+     * @param leads   the animal leads the herd
+     * @param journey the journey of its herd
+     */
+    static boolean mayLeaveFor(Need need, float current, float max, boolean leads, JourneyState journey) {
+        return !journey.journeyActive() || leads && need == journey.need() || isCritical(current, max, DETOUR_BELOW);
+    }
+
+    /**
+     * The need for which an animal walks to its walk target; {@code null} for a walk with no need, such as a stroll
+     * or the way of a tired swimmer to a bank. The walk to a feeder goes to a block beside it. A hunter that looks for
+     * prey or runs after it wants food.
+     */
+    static @Nullable Need needOfWalk(Dinosaur animal, WalkTarget walk) {
+        if (animal.seeksBank()) {
+            return null;
+        }
+        if (walk.getTarget() instanceof EntityTracker tracker) {
+            Entity goal = tracker.getEntity();
+            return goal instanceof ItemEntity || goal instanceof CarcassEntity || goal == animal.huntTarget() ? Need.FOOD : null;
+        }
+        BlockPos goal = walk.getTarget().currentBlockPosition();
+        if (goal.equals(BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get()))) {
+            return Need.WATER;
+        }
+        BlockPos feeder = BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
+        boolean isFood = feeder != null && goal.distManhattan(feeder) == 1 || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.HUNTING.get());
+        return isFood ? Need.FOOD : null;
+    }
+
+    /** Whether an animal eats or drinks where it is. */
+    static boolean eatsOrDrinks(Dinosaur animal) {
+        return animal.isEating() || animal.isDrinking() || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_EATING.get())
+                || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_DRINKING.get());
     }
 
     /**
