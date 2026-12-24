@@ -77,6 +77,21 @@ class PrinterFrameTest {
     }
 
     @Test
+    void theBrachiosaurusEggInThePrinterIsDrawn9Point6PixelsHighAndThePlatformAndTheNeedleFollowIt() {
+        RunClock clock = new RunClock(100, 0, 100, true);
+        frame.set(START, START, Blend.REST, clock, EggShow.PRINTING, 6.4F, 1.5F, 125, 0);
+        assertEquals(1.59375F, frame.eggCutPx);
+        assertEquals(-7.609375F, frame.dropPx);
+        frame.setReach(5, 5);
+        assertEquals(3.75F, frame.needleXPx);
+        assertEquals(3.75F, frame.railZPx);
+        frame.set(START, START, Blend.REST, clock, EggShow.PRINTING, 6.4F, 1.5F, 200, 0);
+        assertEquals(6.4F, frame.eggCutPx);
+        assertEquals(9.6F, frame.eggCutPx * frame.eggScale, 0.00001F);
+        assertEquals(-0.4F, frame.dropPx, 0.00001F);
+    }
+
+    @Test
     void aTyrannosaurusEggIsDrawnAt83Percent() {
         frame.set(DOWN, Blend.REST, Blend.REST, RunClock.STOPPED, EggShow.READY, 12.6F, 100, 0);
         assertEquals(0.8333F, frame.eggScale, 0.0001F);

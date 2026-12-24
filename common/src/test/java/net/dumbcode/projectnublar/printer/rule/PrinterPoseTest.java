@@ -108,8 +108,11 @@ class PrinterPoseTest {
 
     @Test
     void onlyAnEggOverTheRoomIsDrawnSmaller() {
-        assertEquals(0.8333F, PrinterPose.eggScale(12.6F), 0.0001F);
-        assertEquals(1, PrinterPose.eggScale(10.1F));
-        assertEquals(1, PrinterPose.eggScale(6.4F));
+        assertEquals(0.8333F, PrinterPose.eggScale(12.6F, 1), 0.0001F);
+        assertEquals(1, PrinterPose.eggScale(10.1F, 1));
+        assertEquals(1, PrinterPose.eggScale(6.4F, 1));
+        assertEquals(1.5F, PrinterPose.eggScale(6.4F, 1.5F));
+        assertEquals(0.5F, PrinterPose.eggScale(12.6F, 0.5F));
+        assertEquals(10.5F, 6.4F * PrinterPose.eggScale(6.4F, 2), 0.00001F);
     }
 }

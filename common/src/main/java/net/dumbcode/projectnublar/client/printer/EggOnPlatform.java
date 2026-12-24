@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
@@ -55,6 +56,7 @@ final class EggOnPlatform {
                 machine.clock(EggPrinterMachine.PRINT_TASK),
                 machine.eggShow(),
                 modelHeightPx,
+                species == null ? SpeciesData.Look.DEFAULT_EGG_SCALE : species.eggScale(),
                 gameTime,
                 partialTick);
         drawing = drawing(frame, machine.isAssembled());
@@ -90,7 +92,7 @@ final class EggOnPlatform {
     }
 
     private static Identifier model(@Nullable SpeciesProjection species) {
-        return species == null ? EggModels.NORMAL : EggModels.orDefault(species.eggModel());
+        return species == null ? EggModels.NORMAL : species.resolvedEggModel();
     }
 
     private static ItemStack printedStack(@Nullable SpeciesProjection species) {
@@ -187,7 +189,7 @@ final class EggOnPlatform {
         ghost.submit(poses, tasks.order(ghostOrder), light);
     }
 
-    private static void place(PoseStack poses, AABB bounds, float dropPx, float scale) {
+    static void place(PoseStack poses, AABB bounds, float dropPx, float scale) {
         // The pass faces the front. GeckoLib mirrors model X. The stamp already faces north.
         poses.translate(-CENTRE_X_PX / PIXELS_PER_BLOCK, baseYPx(dropPx) / PIXELS_PER_BLOCK, 0);
         poses.scale(scale, scale, scale);

@@ -5,8 +5,7 @@ import java.util.Objects;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
-import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -38,8 +37,9 @@ public final class EggShellEntity extends Entity {
 
     private boolean linked;
     private @Nullable EntityType<?> speciesType;
-    private @Nullable SpeciesProjection lastProjection;
+    private @Nullable SpeciesData.EggAppearance lastAppearance;
     private Identifier model = EggModels.NORMAL;
+    private float eggScale = SpeciesData.Look.DEFAULT_EGG_SCALE;
     private ItemStack[] pieces = new ItemStack[0];
 
     /** Creates a stationary display for the entity factory. */
@@ -127,18 +127,17 @@ public final class EggShellEntity extends Entity {
     }
 
     private void refreshPieces() {
-        SpeciesProjection projection =
-                speciesType == null ? null : Dinosaur.speciesProjection(speciesType);
-        if (pieces.length != 0 && projection == lastProjection) {
+        var look = PlacedEggEntity.eggAppearance(speciesType, level().isClientSide());
+        if (look == lastAppearance) {
             return;
         }
-        model = projection == null ? EggModels.NORMAL : EggModels.orDefault(projection.eggModel());
-        int tint = projection == null ? LayerColour.MAX_RGB : projection.eggTint();
+        model = look.resolvedEggModel();
+        eggScale = look.eggScale();
         pieces = new ItemStack[EggOpening.pieceCount(model)];
         for (int i = 0; i < pieces.length; i++) {
-            pieces[i] = EggVisual.pieceStack(model, i, tint);
+            pieces[i] = EggVisual.pieceStack(model, i, look.eggTint());
         }
-        lastProjection = projection;
+        lastAppearance = look;
     }
 
     /** Returns the number of pieces in the client's current shell model. */
@@ -167,7 +166,8 @@ public final class EggShellEntity extends Entity {
         Objects.checkIndex(piece, pieces.length);
         double now = ClientClock.now(level(), partialTick);
         float ticks = (float) Math.max(0, now - entityData.get(START));
-        return EggOpening.piecePose(model, piece, ticks).rotateLocalY(modelTurn(getYRot()));
+        return EggOpening.piecePose(model, piece, ticks, eggScale)
+                .rotateLocalY(modelTurn(getYRot()));
     }
 
     @Override

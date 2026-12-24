@@ -57,14 +57,14 @@ class SpeciesProjectionBudgetTest {
     }
 
     @Test
-    void oneBoundSizedProjectionWithNoMedianIs10182Bytes() {
+    void oneBoundSizedProjectionWithNoMedianIs10186Bytes() {
         SpeciesProjection projection = boundSized(0, 0);
         ByteBuf buf = Unpooled.buffer();
 
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
-        assertEquals(10_182, buf.readableBytes());
-        assertEquals(10_182, projection.encodedBytes());
+        assertEquals(10_186, buf.readableBytes());
+        assertEquals(10_186, projection.encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
     }
 

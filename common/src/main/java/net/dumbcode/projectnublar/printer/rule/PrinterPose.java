@@ -119,8 +119,8 @@ public final class PrinterPose {
         return (float) Math.floor(progress * eggHeightPx / EGG_STEP_PX) * EGG_STEP_PX;
     }
 
-    /** Returns the scale that fits the egg under the needle without enlarging it. */
-    public static float eggScale(float eggHeightPx) {
-        return eggHeightPx > EGG_ROOM_PX ? EGG_ROOM_PX / eggHeightPx : 1;
+    /** Fits the species' shell under the needle. A ghost has no measured height. */
+    public static float eggScale(float eggHeightPx, float speciesScale) {
+        return eggHeightPx > 0 ? Math.min(speciesScale, EGG_ROOM_PX / eggHeightPx) : speciesScale;
     }
 }

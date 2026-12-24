@@ -42,6 +42,7 @@ public final class PlacedEggRenderer
         this.itemModelResolver.updateForNonLiving(
                 state.item, egg.lookStack(), ItemDisplayContext.NONE, egg);
         state.turnRadians = EggShellEntity.modelTurn(egg.getYRot());
+        state.eggScale = egg.eggScale();
         state.rockDegrees = egg.rockDegrees(partialTick);
     }
 
@@ -56,6 +57,7 @@ public final class PlacedEggRenderer
         try {
             // The bounds already include NONE's half-block shift. Centre the base before rocking.
             AABB bounds = state.item.getModelBoundingBox();
+            poses.scale(state.eggScale, state.eggScale, state.eggScale);
             poses.mulPose(Axis.YP.rotation(state.turnRadians));
             if (state.rockDegrees != 0) {
                 poses.mulPose(Axis.ZP.rotationDegrees(state.rockDegrees));
@@ -78,6 +80,7 @@ public final class PlacedEggRenderer
     static final class State extends EntityRenderState {
         private final ItemStackRenderState item = new ItemStackRenderState();
         private float turnRadians;
+        private float eggScale;
         private float rockDegrees;
     }
 }

@@ -290,6 +290,8 @@ public final class SpeciesValidation {
         if (breaks.messages().size() == breaksBefore) {
             checkShades(data, colours, breaks);
         }
+        breaks.within("look.egg_scale", data.look().eggScale(),
+                SpeciesData.Look.MIN_EGG_SCALE, SpeciesData.Look.MAX_EGG_SCALE);
         breaks.within("look.colour_range", data.look().colourRange(), 0, MAX_COLOUR_RANGE);
         checkNamedVariants(data.look(), breaks);
         checkSyncedTexts(data, breaks);

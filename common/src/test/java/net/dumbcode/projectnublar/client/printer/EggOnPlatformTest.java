@@ -32,6 +32,7 @@ import net.dumbcode.projectnublar.printer.rule.PrinterFrame;
 import net.dumbcode.projectnublar.printer.rule.PrinterPose;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
@@ -178,6 +179,27 @@ final class EggOnPlatformTest {
         EggOnPlatform.cutAndPose(cut, frame);
         assertEquals(width * scale / 2, frame.needleXPx, 0.00001F);
         assertEquals(depth * scale / 2, frame.railZPx, 0.00001F);
+    }
+
+    @Test
+    void theRoundEggIsCutBeforeScalingAndDrawnFromThePlatform() throws IOException {
+        CutEgg cut = shell(EggPrintFilesTest.elements("round"));
+        var frame = new PrinterFrame();
+        Blend live = Blend.settled(true, 1);
+        RunClock clock = new RunClock(0, 25, 100, false);
+        frame.set(live, live, Blend.REST, clock, EggShow.PRINTING, 6.4F, 1.5F, 0, 0);
+        EggOnPlatform.cutAndPose(cut, frame);
+        assertEquals(3.75F, frame.needleXPx);
+        assertEquals(3.75F, frame.railZPx);
+        frame.set(live, live, Blend.REST, clock, EggShow.READY, 6.4F, 1.5F, 0, 0);
+        EggOnPlatform.cutAndPose(cut, frame);
+        var poses = new PoseStack();
+        // The NONE display transform shifts the model by half a block.
+        var bounds = new AABB(-0.15625, -0.5, -0.15625, 0.15625, -0.1, 0.15625);
+        EggOnPlatform.place(poses, bounds, frame.dropPx, frame.eggScale);
+        Matrix4f pose = poses.last().pose();
+        assertEquals(3F, pose.transformPosition(new Vector3f(0, -0.5F, 0)).y * 16, 0.00001F);
+        assertEquals(12.6F, pose.transformPosition(new Vector3f(0, -0.1F, 0)).y * 16, 0.00001F);
     }
 
     @Test

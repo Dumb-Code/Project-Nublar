@@ -11,12 +11,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
 import org.joml.Matrix4f;
@@ -177,6 +180,208 @@ final class EggOpeningTest {
     }
 
     @Test
+    void theBrachiosaurusEggIsOneAndAHalfTimesAsLarge() throws IOException {
+        var look = SpeciesDataCodecTest.shipped("brachiosaurus").look();
+        Identifier egg = look.eggModel().orElseThrow();
+        assertEquals(EggModels.ROUND, egg);
+        assertEquals(1.5F, look.eggScale());
+        assertEquals(0.46875F, EggOpening.width(egg, look.eggScale()), EPSILON);
+        assertEquals(0.6F, EggOpening.height(egg, look.eggScale()), EPSILON);
+        for (int piece = 0; piece < 7; piece++) {
+            var points = corners(EggOpening.pieceItemModel(egg, piece));
+            for (int tick : List.of(0, 20, 37, 60)) {
+                Matrix4f normal = EggOpening.piecePose(egg, piece, tick);
+                Matrix4f large = EggOpening.piecePose(egg, piece, tick, look.eggScale());
+                for (Vector3f corner : points) {
+                    // Each piece includes the raised cracks as well as the shell.
+                    var expected = normal.transformPosition(new Vector3f(corner)).mul(1.5F);
+                    var actual = large.transformPosition(new Vector3f(corner));
+                    assertEquals(0, actual.distance(expected), EPSILON);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theHitBoxHoldsTheScaledShellAndIsNeverSmallerThanToday() {
+        EntityDimensions base = EntityDimensions.scalable(0.5F, 0.8F);
+        for (Identifier model : EggModels.all()) {
+            assertEquals(base, EggOpening.hitBox(model, 0.5F, base));
+            assertEquals(base, EggOpening.hitBox(model, 1, base));
+        }
+        assertEquals(base, EggOpening.hitBox(EggModels.ROUND, 1.5F, base));
+        EntityDimensions wide = EggOpening.hitBox(EggModels.ROUND, 2, base);
+        assertEquals(0.625F, wide.width(), EPSILON);
+        assertEquals(0.8F, wide.height(), EPSILON);
+        EntityDimensions tall = EggOpening.hitBox(EggModels.TYRANNOSAURUS, 2, base);
+        assertEquals(0.5F, tall.width(), EPSILON);
+        assertEquals(1.575F, tall.height(), EPSILON);
+    }
+
+    @Test
+    void theEggInTheNestAndTheItemKeepTheirSize() throws IOException {
+        var look = SpeciesDataCodecTest.shipped("brachiosaurus").look();
+        var item = new EggVisual.EggLook(
+                look.eggModel().orElseThrow(), look.eggTint(), true, 0, false);
+        assertEquals(1.5F, look.eggScale());
+        var points = corners(EggVisual.itemModel(item));
+        double top = points.stream().mapToDouble(point -> point.y).max().orElseThrow();
+        double bottom = points.stream().mapToDouble(point -> point.y).min().orElseThrow();
+        assertEquals(6.4, (top - bottom) * 16, EPSILON);
+        assertEquals(3.2, (top - bottom) * 16 * IncubatorRules.EGG_SCALE, EPSILON);
+        assertEquals(9, IncubatorRules.EGG_PLACES);
+    }
+
+    @Test
+    void twoSpeciesWithOneEggModelAndTwoScalesClimbOutOfTheirOwnShell() {
+        EntityDimensions body = EntityDimensions.scalable(2, 1);
+        var small = EggOpening.baby(0, EggModels.ROUND, 1, body, 1);
+        var large = EggOpening.baby(0, EggModels.ROUND, 1.5F, body, 1);
+        assertEquals(0.15625F, small.scale(), EPSILON);
+        assertEquals(0.234375F, large.scale(), EPSILON);
+        assertEquals(1.5F * small.up(), large.up(), EPSILON);
+        var peek = EggOpening.baby(30, EggModels.ROUND, 1, body, 1);
+        var higher = EggOpening.baby(30, EggModels.ROUND, 1.5F, body, 1);
+        assertEquals(1.5F * peek.up(), higher.up(), EPSILON);
+        assertEquals(1.5F * peek.forward(), higher.forward(), EPSILON);
+    }
+
+    @Test
+    void theBabyHasItsOwnSizeAfterTheHatch() {
+        EntityDimensions body = EntityDimensions.scalable(9.332F, 7.723F);
+        for (float scale : List.of(0.5F, 1F, 1.5F, 2F)) {
+            assertEquals(
+                    new EggOpening.BabyPose(1, 0, 0, 0),
+                    EggOpening.baby(60, EggModels.ROUND, scale, body, 0.1288F));
+        }
+    }
+
+    @Test
+    void noBoxOfABabyLeavesTheShellBeforeTheCapIsOff() throws IOException {
+        checkCorners("triceratops", 2.945F, 2.267F, 1.32F);
+        checkCorners("brachiosaurus", 4.666F, 7.723F, 1.61F);
+        checkCorners("velociraptor", 5.174F, 3.490F, 0.6F);
+        checkCorners("dilophosaurus", 4.915F, 4.248F, 0.84F);
+        checkCorners("gallimimus", 2.950F, 3.301F, 1F);
+        checkCorners("tyrannosaurus_rex", 6.194F, 4.023F, 1F);
+        checkCorners("tyrannosaurus_rex_male", 6.194F, 4.023F, 1F);
+    }
+
+    private static void checkCorners(String file, float reach, float top, float offset)
+            throws IOException {
+        String name = file.replace("_male", "");
+        SpeciesData species = SpeciesDataCodecTest.shipped(name);
+        Identifier egg = species.look().eggModel().orElseThrow();
+        float size = species.look().eggScale();
+        float hatchling = (float) (offset * HATCHLING_SIZE);
+        EntityDimensions base = EntityDimensions.scalable(2 * reach, top);
+        EntityDimensions body =
+                EggOpening.hatchlingBounds(species.entityType(), !file.equals(name), base);
+        List<Vector3f> points = babyCorners(file);
+        float rim = Float.POSITIVE_INFINITY;
+        for (int piece = 0; piece < CAP_PIECES; piece++) {
+            for (Vector3f point : corners(EggOpening.pieceItemModel(egg, piece))) {
+                rim = Math.min(rim, point.y);
+            }
+        }
+        Path shell = MODELS.resolve(EggModels.itemModel(egg).getPath() + ".json");
+        var layers = JsonParser.parseString(Files.readString(shell))
+                .getAsJsonObject().getAsJsonArray("elements");
+        for (int tick = 0; tick <= CAP_LIFTED_TICK; tick++) {
+            var pose = EggOpening.baby(tick, egg, size, body, hatchling);
+            var baby = new Matrix4f()
+                    .translation(0, pose.up(), -pose.forward())
+                    .rotateX((float) Math.toRadians(pose.tiltDegrees()))
+                    .scale(pose.scale() * hatchling / 16);
+            // In the cap's frame its stepped sides stand still, even while it tips away.
+            Matrix4f cap = EggOpening.piecePose(egg, 0, tick, size).invert();
+            for (Vector3f point : points) {
+                Vector3f world = baby.transformPosition(new Vector3f(point));
+                Vector3f local = cap.transformPosition(new Vector3f(world));
+                if (local.y < rim) {
+                    local.set(world).div(size);
+                }
+                boolean inside = false;
+                for (JsonElement layer : layers) {
+                    JsonObject box = layer.getAsJsonObject();
+                    if (inside(box, local)) {
+                        inside = true;
+                        break;
+                    }
+                }
+                if (!inside) {
+                    throw new AssertionError(file + " tick " + tick + " at " + world
+                            + " outside shell at " + local + " from " + point);
+                }
+            }
+        }
+    }
+
+    private static boolean inside(JsonObject box, Vector3f point) {
+        for (int axis = 0; axis < 3; axis++) {
+            float value = point.get(axis) + (axis == 1 ? 0 : 0.5F);
+            if (value < coordinate(box, 0, axis) / 16 - EPSILON
+                    || value > coordinate(box, 7, axis) / 16 + EPSILON) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<Vector3f> babyCorners(String file) throws IOException {
+        Path path = MODELS.resolveSibling("geckolib/models/entity/" + file + ".geo.json");
+        JsonObject geometry = JsonParser.parseString(Files.readString(path)).getAsJsonObject()
+                .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+        Map<String, Matrix4f> bones = new HashMap<>();
+        List<Vector3f> points = new ArrayList<>();
+        for (JsonElement entry : geometry.getAsJsonArray("bones")) {
+            JsonObject bone = entry.getAsJsonObject();
+            Matrix4f pose = bone.has("parent")
+                    ? new Matrix4f(bones.get(bone.get("parent").getAsString())) : new Matrix4f();
+            rotate(pose, bone);
+            bones.put(bone.get("name").getAsString(), pose);
+            if (!bone.has("cubes")) {
+                continue;
+            }
+            for (JsonElement element : bone.getAsJsonArray("cubes")) {
+                JsonObject cube = element.getAsJsonObject();
+                Matrix4f transform = new Matrix4f(pose);
+                rotate(transform, cube);
+                float puff = cube.has("inflate") ? cube.get("inflate").getAsFloat() : 0;
+                for (int i = 0; i < 8; i++) {
+                    Vector3f corner = vector(cube, "origin");
+                    for (int axis = 0; axis < 3; axis++) {
+                        float length = cube.getAsJsonArray("size").get(axis).getAsFloat();
+                        float delta = (i & (1 << axis)) == 0 ? -puff : length + puff;
+                        corner.setComponent(axis, corner.get(axis) + delta);
+                    }
+                    corner.x = -corner.x;
+                    points.add(transform.transformPosition(corner));
+                }
+            }
+        }
+        assertFalse(points.isEmpty(), file);
+        return points;
+    }
+
+    // GeckoLib mirrors X and reverses the X and Y angles in Bedrock geometry.
+    private static void rotate(Matrix4f pose, JsonObject part) {
+        if (part.has("rotation")) {
+            var pivot = vector(part, "pivot");
+            var angles = vector(part, "rotation").mul((float) Math.PI / 180);
+            pose.translate(-pivot.x, pivot.y, pivot.z)
+                    .rotateZYX(angles.z, -angles.y, -angles.x)
+                    .translate(pivot.x, -pivot.y, -pivot.z);
+        }
+    }
+
+    private static Vector3f vector(JsonObject part, String key) {
+        var xyz = part.getAsJsonArray(key);
+        return new Vector3f(
+                xyz.get(0).getAsFloat(), xyz.get(1).getAsFloat(), xyz.get(2).getAsFloat());
+    }
+
+    @Test
     void theWholeHatchlingFitsUntilTheCapLifts() throws IOException {
         // MODEL_REACH (including the tail), MODEL_TOP and ADULT_SCALE_OFFSET from each species.
         checkFit("Velociraptor", EggModels.VELOCIRAPTOR, 5.174F, 3.490F, 0.6F);
@@ -209,7 +414,7 @@ final class EggOpeningTest {
             float fit = Math.min(Math.min(high.x, high.z) / radius, high.y / height);
             float start = Math.min(0.5F, fit);
             for (float t = 0; t <= CAP_LIFTED_TICK; t += 0.25F) {
-                EggOpening.BabyPose pose = EggOpening.baby(t, egg, model, scale);
+                EggOpening.BabyPose pose = EggOpening.baby(t, egg, 1F, model, scale);
                 assertEquals(start, pose.scale(), EPSILON, species);
                 assertInside(species, pose, radius, height, low, high);
             }
@@ -217,13 +422,13 @@ final class EggOpeningTest {
                 float progress = (EggOpening.baby(t).scale() - 0.5F) / 0.5F;
                 assertEquals(
                         start + (1 - start) * progress,
-                        EggOpening.baby(t, egg, model, scale).scale(),
+                        EggOpening.baby(t, egg, 1F, model, scale).scale(),
                         EPSILON,
                         species);
             }
             assertEquals(
                     new EggOpening.BabyPose(1, 0, 0, 0),
-                    EggOpening.baby(EggOpening.OPEN_TICKS, egg, model, scale));
+                    EggOpening.baby(EggOpening.OPEN_TICKS, egg, 1F, model, scale));
         }
     }
 

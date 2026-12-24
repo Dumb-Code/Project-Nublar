@@ -758,6 +758,23 @@ public record SpeciesData(
         }
     }
 
+    /** The shell data common to a species record and its client projection. */
+    public interface EggAppearance {
+        /** Returns the model named in the file, if any. */
+        Optional<Identifier> eggModel();
+
+        /** Returns the shell tint in RGB. */
+        int eggTint();
+
+        /** Returns the shell size relative to the model. */
+        float eggScale();
+
+        /** Returns the shell model to draw, including the default for an unnamed model. */
+        default Identifier resolvedEggModel() {
+            return EggModels.orDefault(eggModel());
+        }
+    }
+
     /**
      * The {@code look} block, optional: the egg model, the colour variants, the natural colour
      * palettes, the spread of the colours that they roll, the layers whose colours belong together
@@ -779,11 +796,19 @@ public record SpeciesData(
      *                    colour; empty when the key is absent
      * @param namedVariants {@code named_variants}: the variants with a name and genes of their own
      *                      (D800); empty when the key is absent
+     * @param eggScale the size of the shell in the world and in the printer
      */
     public record Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
                        List<Palette.Layer> palettes, double colourRange,
                        List<ColourFamily> colourFamilies, List<ColourLink> colourLinks,
-                       List<NamedVariant> namedVariants) {
+                       List<NamedVariant> namedVariants, float eggScale) implements EggAppearance {
+        /** The smallest and largest shells that a species file can request. */
+        static final float MIN_EGG_SCALE = 0.5F;
+        static final float MAX_EGG_SCALE = 2F;
+
+        /** The original size of a shell when the species gives no scale. */
+        public static final float DEFAULT_EGG_SCALE = 1F;
+
         /** The most {@code variants} entries of one species. */
         public static final int MAX_VARIANTS = 16;
 
@@ -818,7 +843,9 @@ public record SpeciesData(
                                 .forGetter(Look::colourLinks),
                         NamedVariant.CODEC.sizeLimitedListOf(NamedVariant.MAX_PER_SPECIES)
                                 .optionalFieldOf("named_variants", List.of())
-                                .forGetter(Look::namedVariants)
+                                .forGetter(Look::namedVariants),
+                        Codec.FLOAT.optionalFieldOf("egg_scale", DEFAULT_EGG_SCALE)
+                                .forGetter(Look::eggScale)
                 ).apply(instance, Look::new));
 
         /** The {@code look} block as a JSON object. */
@@ -833,6 +860,15 @@ public record SpeciesData(
                     List.copyOf(Objects.requireNonNull(colourFamilies, "colourFamilies"));
             colourLinks = List.copyOf(Objects.requireNonNull(colourLinks, "colourLinks"));
             namedVariants = List.copyOf(Objects.requireNonNull(namedVariants, "namedVariants"));
+        }
+
+        /** A block that keeps the original shell size. */
+        public Look(Optional<Identifier> eggModel, int eggTint, List<Variant> variants,
+                    List<Palette.Layer> palettes, double colourRange,
+                    List<ColourFamily> colourFamilies, List<ColourLink> colourLinks,
+                    List<NamedVariant> namedVariants) {
+            this(eggModel, eggTint, variants, palettes, colourRange, colourFamilies, colourLinks,
+                    namedVariants, DEFAULT_EGG_SCALE);
         }
 
         /** A block that names no {@code named_variants}. */
@@ -866,7 +902,7 @@ public record SpeciesData(
                 return this;
             }
             return new Look(eggModel, eggTint, variants, single, colourRange, colourFamilies,
-                    colourLinks, namedVariants);
+                    colourLinks, namedVariants, eggScale);
         }
     }
 

@@ -71,6 +71,89 @@ public final class PlacedEggGameTests {
         throw new AssertionError("No PlacedEggGameTests instances");
     }
 
+    /** A high shell needs a second block of air. A copy gets its box from the species update. */
+    public static void theHitBoxIsSetBeforeTheCheckOfThePlaceAndAfterASync(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        var loaded = SpeciesRegistry.records();
+        var rex = EntityInit.TYRANNOSAURUS_REX.get();
+        try {
+            SpeciesRegistry.replace(
+                    HerdGameTests.withRecord(loaded, rex, largeEgg(loaded.get(rex))));
+            ItemStack stack = eggOf(DefaultBase.cleanGenome(rex));
+            PlacedEggEntity placed = EggTestSupport.useEgg(helper, stack);
+            helper.assertValueEqual(stack.getCount(), 0, "egg left after placement");
+            GenomeGameTests.assertNear(helper, placed.getBbHeight(), 1.575, "placed height");
+
+            PlacedEggEntity copy =
+                    EntityInit.PLACED_EGG.get()
+                            .create(helper.getLevel(), EntitySpawnReason.SPAWN_ITEM_USE);
+            helper.assertTrue(copy != null, "could not create a copy");
+            GenomeGameTests.assertNear(helper, copy.getBbHeight(), 0.8, "initial height");
+            var values = placed.getEntityData().getNonDefaultValues();
+            helper.assertTrue(values != null, "no egg data to sync");
+            copy.getEntityData().assignValues(values);
+            GenomeGameTests.assertNear(
+                    helper, copy.getBoundingBox().getYsize(), 1.575, "synced height");
+
+            ItemStack retry = placed.getEgg();
+            placed.discard();
+            helper.setBlock(PAD.above(), Blocks.STONE_BRICKS);
+            // The larger round egg still fits under this ceiling.
+            ItemStack round = eggOf(DefaultBase.cleanGenome(EntityInit.BRACHIOSAURUS.get()));
+            PlacedEggEntity shortEgg = EggTestSupport.useEgg(helper, round);
+            helper.assertValueEqual(round.getCount(), 0, "round egg left in hand");
+            GenomeGameTests.assertNear(helper, shortEgg.eggScale(), 1.5, "round shell scale");
+            GenomeGameTests.assertNear(helper, shortEgg.getBbHeight(), 0.8, "round egg height");
+            GenomeGameTests.assertNear(helper, shortEgg.getBbWidth(), 0.5, "round egg width");
+            shortEgg.discard();
+
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, retry);
+            BlockPos floor = helper.absolutePos(PAD.below());
+            retry.useOn(
+                    new UseOnContext(
+                            player,
+                            InteractionHand.MAIN_HAND,
+                            new BlockHitResult(position(helper), Direction.UP, floor, false)));
+            helper.assertValueEqual(retry.getCount(), 1, "blocked placement used the egg");
+            helper.assertTrue(eggs(helper).isEmpty(), "placed an egg through the ceiling");
+        } finally {
+            SpeciesRegistry.replace(loaded);
+        }
+        helper.succeed();
+    }
+
+    private static SpeciesData largeEgg(SpeciesData data) {
+        SpeciesData.Look look = data.look();
+        var large =
+                new SpeciesData.Look(
+                        look.eggModel(),
+                        look.eggTint(),
+                        look.variants(),
+                        look.palettes(),
+                        look.colourRange(),
+                        look.colourFamilies(),
+                        look.colourLinks(),
+                        look.namedVariants(),
+                        2F);
+        return new SpeciesData(
+                data.entityType(),
+                data.clade(),
+                data.stats(),
+                data.group(),
+                data.breeding(),
+                data.growth(),
+                data.behaviour(),
+                data.diet(),
+                data.fossil(),
+                data.movement(),
+                large,
+                data.carriedOver(),
+                data.body(),
+                data.mouth(),
+                data.bodyProfile());
+    }
+
     /** Only an upward main-hand use places one independent, single-count egg. */
     public static void usingAnEggOnATopFacePlacesOneEggAndTakesOneItem(GameTestHelper helper) {
         ItemStack stack = editedEgg();

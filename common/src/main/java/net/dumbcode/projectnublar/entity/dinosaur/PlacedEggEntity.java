@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
-import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.EggTimeline;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
@@ -15,7 +15,6 @@ import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTraceSink;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
-import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -42,11 +41,13 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -100,6 +101,7 @@ public final class PlacedEggEntity extends Entity {
     private boolean hatched;
 
     private @Nullable EntityType<?> speciesType;
+    private int boxGeneration;
     private @Nullable EggLook lastLook;
     private ItemStack lastStack = ItemStack.EMPTY;
 
@@ -210,7 +212,51 @@ public final class PlacedEggEntity extends Entity {
             String species = getSpeciesId();
             Identifier id = species.isEmpty() ? null : Identifier.tryParse(species);
             speciesType = id == null ? null : BuiltInRegistries.ENTITY_TYPE.getValue(id);
+            // Both setEgg and the spawn packet arrive here. Placement checks the box next.
+            refreshEggBox();
         }
+    }
+
+    /** Returns the shell scale for a server placement or print, including an unknown species. */
+    public static float serverEggScale(@Nullable EntityType<?> type) {
+        return eggAppearance(type, false).eggScale();
+    }
+
+    static SpeciesData.EggAppearance eggAppearance(@Nullable EntityType<?> type, boolean client) {
+        if (type == null) {
+            return SpeciesData.Look.NONE;
+        }
+        if (client) {
+            SpeciesProjection projection = Dinosaur.speciesProjection(type);
+            return projection == null ? SpeciesData.Look.NONE : projection;
+        }
+        SpeciesData data = SpeciesRegistry.records().get(type);
+        return data == null ? SpeciesData.Look.NONE : data.look();
+    }
+
+    /** Returns the scale of the whole placed item, including its stamp and cracks. */
+    public float eggScale() {
+        return eggAppearance(speciesType, level().isClientSide()).eggScale();
+    }
+
+    private int speciesGeneration() {
+        return level().isClientSide()
+                ? SpeciesRegistry.projectionGeneration() : SpeciesRegistry.generation();
+    }
+
+    private void refreshEggBox() {
+        boxGeneration = speciesGeneration();
+        refreshDimensions();
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        EntityDimensions base = super.getDimensions(pose);
+        if (speciesType == null) {
+            return base;
+        }
+        var look = eggAppearance(speciesType, level().isClientSide());
+        return EggOpening.hitBox(look.resolvedEggModel(), look.eggScale(), base);
     }
 
     /** Returns the base entity type id, or the empty string for an inert egg. */
@@ -322,6 +368,10 @@ public final class PlacedEggEntity extends Entity {
         super.tick();
         if (isRemoved() || level() != before) {
             return;
+        }
+        // A species reload can change the shell without changing the egg's species id.
+        if (speciesType != null && boxGeneration != speciesGeneration()) {
+            refreshEggBox();
         }
         if (before.isClientSide()) {
             interpolation.interpolate();
@@ -544,11 +594,9 @@ public final class PlacedEggEntity extends Entity {
 
     /** Returns the read-only rendering stack. Its identity is stable until the look changes. */
     public ItemStack lookStack() {
-        SpeciesProjection projection =
-                speciesType == null ? null : Dinosaur.speciesProjection(speciesType);
-        Identifier model =
-                projection == null ? EggModels.NORMAL : EggModels.orDefault(projection.eggModel());
-        int tint = projection == null ? LayerColour.MAX_RGB : projection.eggTint();
+        var look = eggAppearance(speciesType, true);
+        Identifier model = look.resolvedEggModel();
+        int tint = look.eggTint();
         boolean broken = isBroken();
         int stage =
                 broken

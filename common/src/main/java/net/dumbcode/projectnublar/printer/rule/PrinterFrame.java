@@ -27,7 +27,7 @@ public final class PrinterFrame {
 
     private double sweepTicks;
 
-    /** Samples the run before the renderer measures the cut face with {@link #setReach}. */
+    /** Samples a shell of the original size. */
     public void set(
             Blend platform,
             Blend needle,
@@ -37,8 +37,22 @@ public final class PrinterFrame {
             float eggHeightPx,
             long gameTime,
             float partialTick) {
+        set(platform, needle, lid, clock, egg, eggHeightPx, 1F, gameTime, partialTick);
+    }
+
+    /** Samples the run before the renderer measures the cut face with {@link #setReach}. */
+    public void set(
+            Blend platform,
+            Blend needle,
+            Blend lid,
+            RunClock clock,
+            EggShow egg,
+            float eggHeightPx,
+            float speciesScale,
+            long gameTime,
+            float partialTick) {
         this.egg = egg;
-        eggScale = PrinterPose.eggScale(eggHeightPx);
+        eggScale = PrinterPose.eggScale(eggHeightPx, speciesScale);
         eggCutPx =
                 switch (egg) {
                     case PRINTING ->

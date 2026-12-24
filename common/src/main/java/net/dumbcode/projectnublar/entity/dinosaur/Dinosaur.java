@@ -1978,8 +1978,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (ticks >= EggOpening.OPEN_TICKS) {
             return null;
         }
-        EggOpening.BabyPose pose =
-                EggOpening.baby(ticks, hatchEggModel(), this.modelBounds(), this.scaleFactor());
+        var shell = PlacedEggEntity.eggAppearance(this.getType(), this.level().isClientSide());
+        EntityDimensions bounds = EggOpening.hatchlingBounds(
+                EntityType.getKey(this.getType()), this.isMale(), this.modelBounds());
+        EggOpening.BabyPose pose = EggOpening.baby(
+                ticks, shell.resolvedEggModel(), shell.eggScale(), bounds, this.scaleFactor());
         // Work in the shell's frame, then leave the ordinary body turn to the renderer.
         float turn = EggShellEntity.modelTurn(this.yBodyRot);
         return new Matrix4f().rotationY(turn)
@@ -1987,14 +1990,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 .rotateX((float) Math.toRadians(pose.tiltDegrees()))
                 .scale(pose.scale())
                 .rotateY(-turn);
-    }
-
-    private Identifier hatchEggModel() {
-        if (!this.level().isClientSide()) {
-            return EggModels.orDefault(this.getSpeciesData().look().eggModel());
-        }
-        SpeciesProjection projection = speciesProjection(this.getType());
-        return projection == null ? EggModels.NORMAL : EggModels.orDefault(projection.eggModel());
     }
 
     /**

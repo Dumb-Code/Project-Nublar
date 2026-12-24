@@ -46,12 +46,14 @@ import org.jetbrains.annotations.Nullable;
  * @param turnRateDegPerTick the top turn rate of an adult, in degrees per tick
  * @param hatchlingTurnRateDegPerTick the top turn rate at hatch, in degrees per tick
  * @param adultMassKg      the mass of an adult of the base height, in kilograms
+ * @param eggScale         the shell scale for placed eggs and the printer
  */
 public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                                 List<LayerMedian> layers, Optional<Identifier> eggModel,
                                 int eggTint, double labHatchSuccess, int growthDays,
                                 float turnRateDegPerTick, float hatchlingTurnRateDegPerTick,
-                                float adultMassKg) {
+                                float adultMassKg, float eggScale)
+        implements SpeciesData.EggAppearance {
     /** The most UTF-8 bytes of the entity type id. */
     public static final int MAX_TYPE_BYTES = 64;
 
@@ -76,7 +78,7 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     /**
      * The entity type id, the height as a 4-byte float, the period, then the layers, optional egg
      * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, and the
-     * two turn rates and the adult mass as 4-byte floats. The decode refuses more than
+     * two turn rates, adult mass and egg scale as 4-byte floats. The decode refuses more than
      * {@link #MAX_MEDIANS} layers and a text over its byte bound before it reads them.
      */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
@@ -93,23 +95,39 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                     ByteBufCodecs.FLOAT, SpeciesProjection::turnRateDegPerTick,
                     ByteBufCodecs.FLOAT, SpeciesProjection::hatchlingTurnRateDegPerTick,
                     ByteBufCodecs.FLOAT, SpeciesProjection::adultMassKg,
+                    ByteBufCodecs.FLOAT, SpeciesProjection::eggScale,
                     SpeciesProjection::new);
 
     /**
      * Copies the layer entries and checks the projection.
      *
      * @throws NullPointerException     if a component or a layer entry is null
-     * @throws IllegalArgumentException if there are more than {@link #MAX_MEDIANS} layer entries
+     * @throws IllegalArgumentException for too many layers or an invalid egg scale
      */
     public SpeciesProjection {
         layers = List.copyOf(layers);
         Objects.requireNonNull(entityType, "entityType");
         Objects.requireNonNull(period, "period");
         Objects.requireNonNull(eggModel, "eggModel");
+        if (!(eggScale >= SpeciesData.Look.MIN_EGG_SCALE
+                && eggScale <= SpeciesData.Look.MAX_EGG_SCALE)) {
+            throw new IllegalArgumentException("Invalid egg scale " + eggScale);
+        }
         if (layers.size() > MAX_MEDIANS) {
             throw new IllegalArgumentException(
                     "At most " + MAX_MEDIANS + " layers, not " + layers.size());
         }
+    }
+
+    /** A projection with an egg of the original size. */
+    public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
+                             List<LayerMedian> layers, Optional<Identifier> eggModel,
+                             int eggTint, double labHatchSuccess, int growthDays,
+                             float turnRateDegPerTick, float hatchlingTurnRateDegPerTick,
+                             float adultMassKg) {
+        this(entityType, baseHeightBlocks, period, layers, eggModel, eggTint, labHatchSuccess,
+                growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick, adultMassKg,
+                SpeciesData.Look.DEFAULT_EGG_SCALE);
     }
 
     /**

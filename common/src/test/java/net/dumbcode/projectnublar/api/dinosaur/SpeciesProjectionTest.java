@@ -52,6 +52,7 @@ class SpeciesProjectionTest {
             SpeciesProjection decoded = SpeciesProjection.STREAM_CODEC.decode(buf);
             assertEquals(Optional.of(EggModels.TYRANNOSAURUS), decoded.eggModel());
             assertEquals(0xE8D8C0, decoded.eggTint());
+            assertEquals(1.5F, decoded.eggScale());
             assertEquals(0.75, decoded.labHatchSuccess(), 1e-9);
             assertEquals(0, buf.readableBytes());
         } finally {
@@ -251,7 +252,7 @@ class SpeciesProjectionTest {
         }
         buf.writeBoolean(false).writeInt(0xFFFFFF).writeDouble(0.75);
         ByteBufCodecs.VAR_INT.encode(buf, 45);
-        buf.writeFloat(10F).writeFloat(15F).writeFloat(3_820F);
+        buf.writeFloat(10F).writeFloat(15F).writeFloat(3_820F).writeFloat(1F);
         return buf;
     }
 

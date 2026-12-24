@@ -3075,6 +3075,8 @@ public final class GameTestInit {
                 () -> EggPrinterGameTests::thePlatformBlendStartsAgainWhenAPrintEnds);
         TEST_FUNCTIONS.register("apausedprintkeepsitsneedleflag",
                 () -> EggPrinterGameTests::aPausedPrintKeepsItsNeedleFlag);
+        TEST_FUNCTIONS.register("thehitboxissetbeforethecheckoftheplaceandafterasync",
+                () -> PlacedEggGameTests::theHitBoxIsSetBeforeTheCheckOfThePlaceAndAfterASync);
     }
 
     private GameTestInit() {

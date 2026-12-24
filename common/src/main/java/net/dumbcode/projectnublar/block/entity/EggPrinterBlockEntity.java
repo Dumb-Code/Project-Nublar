@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
@@ -389,7 +390,8 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
             return 0;
         }
         float height = EggModels.heightPx(Dinosaur.serverEggModel(type));
-        return PrinterPose.printCutPx(clock, height, now, 0) * PrinterPose.eggScale(height);
+        return PrinterPose.printCutPx(clock, height, now, 0)
+                * PrinterPose.eggScale(height, PlacedEggEntity.serverEggScale(type));
     }
 
     /** Returns the server's model height before the printer scales the egg. */
@@ -488,7 +490,8 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
             if (show == EggShow.PRINTING && outputOccupied) {
                 // The task has reset its clock. Start from the last layer of the old species.
                 float height = eggHeightPx();
-                float full = height * PrinterPose.eggScale(height);
+                float full = height
+                        * PrinterPose.eggScale(height, PlacedEggEntity.serverEggScale(species));
                 platform = platform.restarted(true, now,
                         PrinterPose.platformTargetPx(true, EggShow.PRINTING, full));
             } else if (platform.active() != down) {
