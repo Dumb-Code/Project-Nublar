@@ -393,9 +393,9 @@ final class InfoCard {
         return true;
     }
 
-    /** Takes Esc while the Inspect view is open, closes the view and returns true; else false. */
+    /** Takes a close key only while Inspect covers the card. */
     boolean keyPressed(KeyEvent event) {
-        if (this.inspecting && event.isEscape()) {
+        if (this.inspecting && SequencerScreen.isCloseKey(event)) {
             closeInspect();
             return true;
         }

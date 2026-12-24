@@ -235,11 +235,9 @@ class ColourControlTest {
         assertFalse(ColourRules.closesAt(panel, window.left() + 40, window.top() + 40, rested));
         assertTrue(ColourRules.closesAt(panel, window.right() + 4, window.top() + 40, rested));
         assertTrue(ColourRules.closesAt(panel, window.right() - 9, window.top() + 6, rested));
-        // The page's key rule: Esc closes the picked colour bar's window, other keys do not.
-        KeyEvent esc = new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0);
-        assertTrue(ColourRules.closesOnKey(esc, colourBar()));
-        assertFalse(ColourRules.closesOnKey(esc, null));
-        assertFalse(ColourRules.closesOnKey(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0), colourBar()));
+        assertTrue(ColourRules.closesOnKey(true, colourBar()));
+        assertFalse(ColourRules.closesOnKey(true, null));
+        assertFalse(ColourRules.closesOnKey(false, colourBar()));
     }
 
     @Test
@@ -275,6 +273,45 @@ class ColourControlTest {
         }
         assertEquals(colour.left(), PreviewFit.edge(1, wide.left(), colour.left()));
         assertEquals(wide.left(), PreviewFit.edge(0, wide.left(), colour.left()));
+    }
+
+    private static ColourRows.LayerList focusedLayers() {
+        ColourRows.LayerList list = new ColourRows.LayerList(-1, key -> {});
+        list.show(
+                List.of(BASE, BELLY),
+                Map.of(),
+                BELLY,
+                new ColourNotes(new TestFont(), -1),
+                text -> 100 * text.length());
+        list.visible = true;
+        list.setFocused(true);
+        list.updateKeyboardFocus(true);
+        return list;
+    }
+
+    @Test
+    void theKeyboardRowIsTheRowOfTheCursor() {
+        ColourRows.LayerList list = focusedLayers();
+        assertSame(list.rows().get(1), list.keyboardRow());
+        assertNotNull(list.focusTip());
+        assertEquals(ColourRules.layerName(BELLY), list.focusTip().text());
+        assertEquals(new ScreenRectangle(0, 11, 81, 11), list.focusTip().row());
+    }
+
+    @Test
+    void aRowThatIsNotCutGivesNoFocusTip() {
+        ColourRows.LayerList list = focusedLayers();
+        assertNotNull(list.focusTip());
+        list.fitRows(text -> 1);
+        assertNull(list.focusTip());
+    }
+
+    @Test
+    void withTheMouseAsLastInputThereIsNoFocusTip() {
+        ColourRows.LayerList list = focusedLayers();
+        assertNotNull(list.focusTip());
+        list.updateKeyboardFocus(false);
+        assertNull(list.focusTip());
     }
 
     @Test

@@ -22,6 +22,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.BelowOrAboveWidgetTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.MenuTooltipPositioner;
 import net.minecraft.core.BlockPos;
@@ -83,6 +84,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     private @Nullable MachineTooltip tooltip;
     /** This frame's answer of {@link #contentTooltip}. */
     private @Nullable Component contentText;
+    private @Nullable FocusTip focusTip;
+    private @Nullable BelowOrAboveWidgetTooltipPositioner focusPositioner;
     /** The menu's tab list that {@link #tabBar} shows; null until the first {@link #showTabs}. */
     private @Nullable List<MachineTabsPayload.Tab> shownTabs;
     /** The master cell of each tab of {@link #tabBar}, by tab index. */
@@ -256,9 +259,23 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         return null;
     }
 
-    /** Shows the hovered slot's item tooltip, unless {@link #contentTooltip} gives a text. */
+    /** Returns the focused row's tooltip, or null to use the pointer. */
+    protected @Nullable FocusTip contentFocusTip() {
+        return null;
+    }
+
+    /** Shows the slot's item tooltip only when neither focus nor content supplies a text. */
     @Override
     protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        FocusTip focused = contentFocusTip();
+        if (focused != this.focusTip) {
+            this.focusTip = focused;
+            this.focusPositioner = focused == null ? null
+                    : new BelowOrAboveWidgetTooltipPositioner(focused.row());
+        }
+        if (focused != null) {
+            return;
+        }
         this.contentText = contentTooltip(mouseX, mouseY);
         if (this.contentText == null) {
             super.extractTooltip(graphics, mouseX, mouseY);
@@ -266,11 +283,16 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Draws one text in the Nublar hover frame: that of the tab under the mouse, else
-     * {@link #contentTooltip}'s. It stands where the vanilla tooltip would, beside the mouse.
+     * Draws one text in the Nublar hover frame. Keyboard focus takes precedence over the tab
+     * and content under a stationary pointer.
      */
     private void extractWidgetTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (this.tooltip == null) {
+            return;
+        }
+        if (this.focusTip != null && this.focusPositioner != null) {
+            this.tooltip.show(this.focusTip.text());
+            this.tooltip.extract(graphics, this.focusPositioner, mouseX, mouseY);
             return;
         }
         TabBarWidget row = this.tabBar;
@@ -308,7 +330,9 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      * ({@code leftPos} and {@code topPos} give the screen's corner).
      *
      * @param graphics    the draw target
-     * @param partialTick the part of the tick since the last game tick
+     * @param partialTick the length of the last frame in ticks, not the part of a tick; a moving
+     *     part of a screen keeps its own clock
+     *     ({@link net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen#frameSeconds})
      * @param mouseX      the mouse x in GUI pixels
      * @param mouseY      the mouse y in GUI pixels
      */

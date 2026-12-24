@@ -17,7 +17,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -302,9 +301,9 @@ final class EditPreview {
         refitTexts();
     }
 
-    /** Takes Esc while the Inspect view is open, closes the view and returns true; else false. */
-    boolean keyPressed(KeyEvent event) {
-        if (this.inspecting && event.isEscape()) {
+    /** Takes a close key only while Inspect covers the page. */
+    boolean keyPressed(boolean closeKey) {
+        if (this.inspecting && closeKey) {
             setInspecting(false);
             return true;
         }

@@ -2,7 +2,9 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -625,6 +627,93 @@ class AnimalPickerTest {
         page.follow();
         assertTrue(page.picker.isOpen());
         assertEquals(List.of(), page.names());
+    }
+
+    private static Page pickerOnWolf() {
+        Page page = new Page(baseOnly(), wolves());
+        page.picker.open(new AnimalPicker.ForNewDonor(), page.genome, page.donors(), 0, FONT);
+        page.picker.setFocused(true);
+        assertTrue(page.press(GLFW.GLFW_KEY_DOWN));
+        assertTrue(page.press(GLFW.GLFW_KEY_DOWN));
+        return page;
+    }
+
+    private static AnimalPicker focusedPicker() {
+        AnimalPicker picker = pickerOnWolf().picker;
+        picker.fitRows(text -> 100 * text.length());
+        picker.updateKeyboardFocus(true);
+        return picker;
+    }
+
+    @Test
+    void theKeyboardRowIsTheRowOfTheCursor() {
+        AnimalPicker picker = focusedPicker();
+        assertSame(picker.rows().get(1), picker.keyboardRow());
+        assertNotNull(picker.focusTip());
+        assertSame(picker.rows().get(1).cutText(), picker.focusTip().text());
+    }
+
+    @Test
+    void aRowThatIsNotCutGivesNoFocusTip() {
+        AnimalPicker picker = focusedPicker();
+        assertNotNull(picker.focusTip());
+        picker.fitRows(text -> 1);
+        assertNull(picker.focusTip());
+    }
+
+    @Test
+    void withTheMouseAsLastInputThereIsNoFocusTip() {
+        AnimalPicker picker = focusedPicker();
+        assertNotNull(picker.focusTip());
+        picker.updateKeyboardFocus(false);
+        assertNull(picker.focusTip());
+    }
+
+    private static boolean closesWithSpace(KeyEvent event) {
+        return SequencerScreen.isCloseKey(event, key -> key.key() == GLFW.GLFW_KEY_SPACE);
+    }
+
+    @Test
+    void escapeAndTheInventoryKeyAreCloseKeys() {
+        assertTrue(closesWithSpace(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0)));
+        assertTrue(closesWithSpace(new KeyEvent(GLFW.GLFW_KEY_SPACE, 0, 0)));
+        assertFalse(closesWithSpace(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+    }
+
+    @Test
+    void theInventoryKeyOnSpaceClosesThePickerAndEnterStillPicks() {
+        Page page = pickerOnWolf();
+        KeyEvent space = new KeyEvent(GLFW.GLFW_KEY_SPACE, 0, 0);
+        assertTrue(page.picker.keyPressed(space, closesWithSpace(space)));
+        assertFalse(page.picker.isOpen());
+        assertEquals(0, page.letGoes);
+
+        page = pickerOnWolf();
+        KeyEvent up = new KeyEvent(GLFW.GLFW_KEY_UP, 0, 0);
+        assertTrue(page.picker.keyPressed(up, SequencerScreen.isCloseKey(up, KeyEvent::isUp)));
+        assertFalse(page.picker.isOpen());
+        assertEquals(0, page.letGoes);
+
+        page = pickerOnWolf();
+        KeyEvent enter = new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0);
+        assertTrue(page.picker.keyPressed(enter, closesWithSpace(enter)));
+        assertTrue(page.picker.showsCoats());
+        assertTrue(page.press(GLFW.GLFW_KEY_DOWN));
+        assertTrue(page.picker.keyPressed(enter, closesWithSpace(enter)));
+        assertEquals(1, page.letGoes);
+        assertEquals(Map.of(wolf(ASHEN), 10.0), page.genome.getEntityPercentages());
+    }
+
+    @Test
+    void aPendingPickEatsTheInventoryKeyAndEscStillCloses() {
+        KeyEvent space = new KeyEvent(GLFW.GLFW_KEY_SPACE, 0, 0);
+        KeyEvent esc = new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+        assertFalse(EditPage.blocksKeyDuringPick(false, space));
+        assertTrue(EditPage.blocksKeyDuringPick(true, space));
+        assertFalse(EditPage.blocksKeyDuringPick(true, esc));
+        AnimalPicker picker = pickerOnWolf().picker;
+        assertTrue(picker.keyPressed(esc, closesWithSpace(esc)));
+        assertFalse(picker.isOpen());
     }
 
     @Test

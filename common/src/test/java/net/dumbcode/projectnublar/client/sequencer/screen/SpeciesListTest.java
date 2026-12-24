@@ -19,6 +19,8 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -29,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.lwjgl.glfw.GLFW;
 
 /** The species list of the Sequence tab: its rows, its selection and how it scrolls. */
 class SpeciesListTest {
@@ -60,6 +63,46 @@ class SpeciesListTest {
         SpeciesList list = new SpeciesList(() -> {});
         list.show(drive, String::length);
         return list;
+    }
+
+    private static SpeciesList focusedSpecies() {
+        DriveData drive = add(DriveData.EMPTY, EntityTypes.PIG, null, 0.3);
+        SpeciesList list = list(add(drive, EntityTypes.COW, null, 0.5));
+        list.place(10, 20, false, ContrastLevel.STANDARD, text -> text.length() * 100);
+        list.setFocused(true);
+        list.updateKeyboardFocus(true);
+        assertTrue(list.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
+        list.prepareFrame(0, 0, 12, 23, 1);
+        return list;
+    }
+
+    @Test
+    void theKeyboardRowIsTheRowOfTheCursor() {
+        SpeciesList list = focusedSpecies();
+        assertSame(list.rows().get(1), list.keyboardRow());
+        assertNotNull(list.focusTip());
+        assertEquals("Pig", list.focusTip().text().getString());
+        assertEquals(new ScreenRectangle(11, 38, 140, 16), list.focusTip().row());
+        assertSame(list.focusTip(), list.focusTip());
+        list.setFocused(false);
+        assertNull(list.focusTip());
+    }
+
+    @Test
+    void aRowThatIsNotCutGivesNoFocusTip() {
+        SpeciesList list = focusedSpecies();
+        assertNotNull(list.focusTip());
+        list.fitRows(String::length);
+        assertNull(list.focusTip());
+    }
+
+    @Test
+    void withTheMouseAsLastInputThereIsNoFocusTip() {
+        SpeciesList list = focusedSpecies();
+        assertNotNull(list.focusTip());
+        list.updateKeyboardFocus(false);
+        assertNull(list.focusTip());
+        assertEquals("Cow", list.tooltip().getString());
     }
 
     private static ListScroll thirtyRows() {

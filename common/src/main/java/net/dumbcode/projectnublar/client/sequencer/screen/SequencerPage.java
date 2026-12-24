@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import net.dumbcode.projectnublar.client.machine.FocusTip;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -39,7 +40,8 @@ interface SequencerPage {
      * @param graphics the draw target
      * @param mouseX the mouse x in GUI pixels
      * @param mouseY the mouse y in GUI pixels
-     * @param partialTick the part of the tick since the last game tick
+     * @param partialTick the length of the last frame in ticks, not the part of a tick; a moving
+     *     part of a screen keeps its own clock ({@link SequencerScreen#frameSeconds})
      */
     void extract(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick);
 
@@ -55,6 +57,11 @@ interface SequencerPage {
         return null;
     }
 
+    /** Returns the tip of a focused row outside a scrolling list, or null. */
+    default @Nullable FocusTip focusTip() {
+        return null;
+    }
+
     /**
      * Takes a click on the shown page before the screen passes it to the widgets.
      *
@@ -66,8 +73,8 @@ interface SequencerPage {
     }
 
     /**
-     * Takes a key on the shown page before the frame and its widgets, so that Esc can close a panel
-     * or a view of the page, such as the Edit tab's animal picker, and leave the screen open.
+     * Takes a key after the slot pop-up and before the widgets. Escape and the inventory key can
+     * close a panel or a view of the page and leave the screen open.
      *
      * @param event the key
      * @return true when the page used the key and nothing else may take it

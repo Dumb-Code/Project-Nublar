@@ -29,7 +29,6 @@ import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
@@ -87,14 +86,13 @@ final class ColourRules {
     }
 
     /**
-     * Returns true when a key closes the open colour window, as it closes every gene control: Esc
-     * while a bar of the grid is picked.
+     * Returns true when the key closes a gene control, including the colour window.
      *
-     * @param event the key
+     * @param closeKey true for Escape or the inventory key
      * @param picked the picked bar, or null
      */
-    static boolean closesOnKey(KeyEvent event, GeneGridLayout.@Nullable Bar picked) {
-        return event.isEscape() && picked != null;
+    static boolean closesOnKey(boolean closeKey, GeneGridLayout.@Nullable Bar picked) {
+        return closeKey && picked != null;
     }
 
     /**

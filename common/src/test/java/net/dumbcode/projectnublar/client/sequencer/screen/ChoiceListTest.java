@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -98,6 +99,42 @@ class ChoiceListTest {
     void putTheLoadedAnimalsBack() {
         GeneTable.publishLoaded(this.loadedBefore);
         EditView.clear();
+    }
+
+    private ChoiceList.Layers focusedLayers() {
+        ChoiceList.Layers layers = shownLayers(model(genome(), drive(100, Map.of()), VARIANTS));
+        layers.setFocused(true);
+        layers.updateKeyboardFocus(true);
+        layers.fitRows(text -> 100 * text.length());
+        assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
+        return layers;
+    }
+
+    @Test
+    void theKeyboardRowIsTheRowOfTheCursor() {
+        ChoiceList.Layers layers = focusedLayers();
+        // Down skips the heading and any alert between Variant and Base.
+        int baseIndex = rowNames(layers).indexOf(label(BaseSpecies.BASE_LAYER));
+        assertTrue(baseIndex > 0);
+        assertSame(layers.rows().get(baseIndex), layers.keyboardRow());
+        assertNotNull(layers.focusTip());
+        assertSame(layers.rows().get(baseIndex).cutText(), layers.focusTip().text());
+    }
+
+    @Test
+    void aRowThatIsNotCutGivesNoFocusTip() {
+        ChoiceList.Layers layers = focusedLayers();
+        assertNotNull(layers.focusTip());
+        layers.fitRows(text -> 1);
+        assertNull(layers.focusTip());
+    }
+
+    @Test
+    void withTheMouseAsLastInputThereIsNoFocusTip() {
+        ChoiceList.Layers layers = focusedLayers();
+        assertNotNull(layers.focusTip());
+        layers.updateKeyboardFocus(false);
+        assertNull(layers.focusTip());
     }
 
     /**

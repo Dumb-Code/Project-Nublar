@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.machine.FocusTip;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditCandidate.SpeciesFacts;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -572,38 +573,34 @@ final class EditPage implements SequencerPage {
         return true;
     }
 
-    /**
-     * Takes no key while a pick waits for the mouse to be let go, except Esc, which closes the
-     * screen and drops the pick when the picker is closed. Closes the open picker on Esc, so Esc
-     * does not close the screen then, and gives the open picker its keys.
-     */
+    /** Only Escape can interrupt a pick before the player releases the mouse button. */
+    static boolean blocksKeyDuringPick(boolean pickPending, KeyEvent event) {
+        return pickPending && !event.isEscape();
+    }
+
+    /** Gives the key to Inspect, the gene control and the picker in that order. */
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (this.pickPending && !event.isEscape()) {
-            // The pick holds the candidate until the mouse is let go: no key may reach a control
-            // that would take it. Esc still closes the open picker, else the screen.
+        if (blocksKeyDuringPick(this.pickPending, event)) {
             return true;
         }
-        if (this.preview.keyPressed(event)) {
+        boolean closeKey = SequencerScreen.isCloseKey(event);
+        if (this.preview.keyPressed(closeKey)) {
             return true;
         }
-        if (ColourRules.closesOnKey(event, this.grid.picked())) {
+        if (ColourRules.closesOnKey(closeKey, this.grid.picked())) {
             closeGene();
             return true;
         }
         if (!this.picker.isOpen()) {
             return false;
         }
-        if (event.isEscape()) {
-            this.picker.close();
-            return true;
-        }
         // The screen focuses the row that opened the picker after its click, so the picker's keys
         // go to it from here, and it takes the focus, which shows the row of the keys.
-        if (!this.picker.isFocused()) {
+        if (!closeKey && !this.picker.isFocused()) {
             this.screen.setFocused(this.picker);
         }
-        return this.picker.keyPressed(event);
+        return this.picker.keyPressed(event, closeKey);
     }
 
     /**
@@ -828,6 +825,14 @@ final class EditPage implements SequencerPage {
         } else {
             this.glow.hide();
         }
+    }
+
+    @Override
+    public @Nullable FocusTip focusTip() {
+        if (!this.picker.isOpen() && this.screen.getFocused() instanceof DonorRowWidget donor) {
+            return donor.focusTip();
+        }
+        return null;
     }
 
     /** Returns the whole text of a cut view label, row name or animal name under the pointer. */
