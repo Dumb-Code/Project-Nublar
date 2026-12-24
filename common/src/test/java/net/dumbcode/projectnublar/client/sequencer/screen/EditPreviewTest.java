@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -21,6 +22,7 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
@@ -30,6 +32,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -772,6 +775,85 @@ class EditPreviewTest {
 
         assertEquals(1, rig.looks.bakes.uploads.size());
         assertEquals(20, rig.last().age(), 0.01, "its clip goes on");
+    }
+
+    /** The clip of the preview goes on with the time of its frames. */
+    @Test
+    void eachStepOfThePreviewMakesItsAnimalOlder() {
+        PreviewRig rig = new PreviewRig();
+        EditPreview preview = editPreview(rig);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+
+        preview.step(0.25);
+        preview.step(0.5);
+        preview.animalState(rig.made());
+
+        assertEquals(15, rig.last().age(), TOLERANCE);
+    }
+
+    /**
+     * A piebald animal is on the screen when the player puts in another drive with the same
+     * dinosaur. The look on the new drive has patches too, so it takes some frames: until it is
+     * ready the animal has no skin of its own, never the one of the old drive.
+     */
+    @Test
+    void theLookOfTheDriveBeforeNeverShowsOnTheNextDrive() {
+        PreviewRig rig = new PreviewRig();
+        BakerRig bakes = rig.looks.bakes;
+        EditPreview preview = editPreview(rig);
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+        Dinosaur before = rig.made();
+        bakes.frame(() -> askPatched(bakes, before, 1));
+        bakes.background.runAll();
+        bakes.frame(() -> askPatched(bakes, before, 1));
+        assertNotNull(askPatched(bakes, before, 1), "the look of the first drive is ready");
+        assertNotNull(askPatched(bakes, before, 2), "another edit keeps the picture till its own");
+        preview.view().drag(25);
+        double turned = preview.view().degrees();
+
+        preview.letGoOfDrive();
+        preview.follow(modelOf(0xB34D4D), DriveData.EMPTY, 0);
+
+        assertNotSame(before, rig.made());
+        assertNull(askPatched(bakes, rig.made(), 2), "the look of the old drive shows");
+        assertEquals(Room.PREVIEW, rig.made().drawnSkin().screenRoom());
+        assertEquals(turned, preview.view().degrees(), TOLERANCE, "the player's turn stays");
+
+        // The same drive with another edit keeps its animal.
+        Dinosaur now = rig.made();
+        preview.follow(modelOf(0x4DB34D), DriveData.EMPTY, 0);
+        assertSame(now, rig.made());
+    }
+
+    private static @Nullable Identifier askPatched(BakerRig bakes, Dinosaur animal, int colour) {
+        return bakes.ask(animal.drawnSkin(), BakerRig.piebald("herd", colour), Room.PREVIEW);
+    }
+
+    /** The page's model of a genome whose base layer has a colour. */
+    private static EditModel modelOf(int baseColour) {
+        DinoData genome = basePainted(baseColour);
+        genome.setBaseDino(PreviewRig.DINOSAUR);
+        return EditModel.of(genome, sources("base"));
+    }
+
+    /** A preview on its page. It reads its first font from the client, which a test has not. */
+    private static EditPreview editPreview(PreviewRig rig) {
+        try {
+            Field instance = Minecraft.class.getDeclaredField("instance");
+            instance.setAccessible(true);
+            Object clientBefore = instance.get(null);
+            instance.set(null, PreviewRig.withoutConstructor(Minecraft.class));
+            try {
+                EditPreview preview = new EditPreview(() -> false, () -> false, rig);
+                preview.place(0, 0, new EditNarrowLayoutTest.TestFont(), WIDE);
+                preview.setShown(true);
+                return preview;
+            } finally {
+                instance.set(null, clientBefore);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static PreviewSubject<Dinosaur> shownDinosaur(LegacyEntityPreview previews) {

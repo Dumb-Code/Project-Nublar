@@ -29,8 +29,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The preview animals of the Sequencer screen: one object for the info card of the Sequence tab and
- * one for the preview of the Edit tab. A dinosaur breathes and plays its idle clip, as in the
- * world. A vanilla animal and the player stand still, and with reduced motion a dinosaur does too.
+ * one for the preview of the Edit tab. A dinosaur breathes and plays its main idle clip. A vanilla
+ * animal and the player stand still, and with reduced motion a dinosaur does too.
  *
  * <p>No tick reaches an animal of a screen, so the screen counts the age of its dinosaur ({@link
  * #age}). An object shows one dinosaur at a time, and each new one starts at age 0. Client thread
@@ -115,7 +115,8 @@ final class LegacyEntityPreview {
     /**
      * Gives a preview dinosaur a genome to show. It stands there as an adult of average size of the
      * sex that the genome shows, so the female Dilophosaurus is larger than the male, as in the
-     * world.
+     * world. A client does not know the height range of a species: where it cuts the average size
+     * of a sex, the animal of the world is held to it and the one here is not.
      *
      * @param animal an animal of {@link #createPreview}
      * @param genome a genome from before the hatch, which does not change
@@ -163,9 +164,13 @@ final class LegacyEntityPreview {
 
     /**
      * The entity's render state as 1.20.1 drew screen entities: no shadow, no outline, full light.
-     * A fish is in water, so it stands upright. A dinosaur is in the pose of its age.
+     * A fish is in water, so it stands upright. A dinosaur is in the pose of its age; after a
+     * change of its model its clip starts again.
      */
     EntityRenderState renderState(LivingEntity entity) {
+        if (entity instanceof Dinosaur dinosaur) {
+            dinosaur.restartClipsIfModelChanged();
+        }
         boolean moves = entity instanceof Dinosaur && !MotionSettings.reducedMotion();
         EntityRenderState renderState = this.game.extract(entity, moves ? setAge(entity) : STILL);
         renderState.shadowPieces.clear();

@@ -9,14 +9,21 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
@@ -128,6 +135,27 @@ class LegacyEntityPreviewTest {
         assertEquals(20.6, this.rig.last().age(), TOLERANCE);
     }
 
+    /**
+     * The animal compares its model with the one of the frame before ({@code DinoAnimatorTest} has
+     * the restart itself); the preview asks it before the state of the clips is taken, also with
+     * reduced motion.
+     */
+    @Test
+    void aChangedModelRestartsTheRunningClipOfThePreview() {
+        Dinosaur rex = dinosaur();
+        this.previews.renderState(rex);
+        assertEquals(1, this.rig.last().modelChecks());
+
+        rex.setDinoData(genomeOf(PreviewRig.LONG));
+        this.previews.renderState(rex);
+        assertEquals(2, this.rig.last().modelChecks());
+
+        MotionSettings.setSource(new MotionSettings.Fixed(true, ContrastLevel.STANDARD));
+        rex.setDinoData(new DinoData());
+        this.previews.renderState(rex);
+        assertEquals(3, this.rig.last().modelChecks());
+    }
+
     @Test
     void theSkinOfAPreviewDinosaurGoesIntoTheRoomOfItsPartOfTheScreen() {
         assertEquals(Room.PRIORITY, dinosaur().drawnSkin().screenRoom());
@@ -188,6 +216,36 @@ class LegacyEntityPreviewTest {
         this.previews.setGenome(dinosaur(), genome);
         assertSame(genome, this.rig.made().getDinoData());
         assertSame(genome, PreviewSubject.withAverageSize(genome, null), "before the sync");
+    }
+
+    /** The colours that the donors tint and the sex are rolled values too: the size leaves them. */
+    @Test
+    void theSizeOfASexLeavesEveryOtherRolledValue() {
+        this.rig.sendLargerFemales();
+        CloneVariation before =
+                new CloneVariation(
+                        Map.of(),
+                        1,
+                        Optional.of(Gender.FEMALE),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of(VariantLayer.ownSet("frills"), LayerColour.of(0xE6C15E)),
+                        Optional.of(new CloneVariation.RolledHorns("horn2", "grey")),
+                        true,
+                        true,
+                        PigmentLook.NONE);
+        DinoData genome = new DinoData().withVariation(before);
+
+        this.previews.setGenome(dinosaur(), genome);
+
+        CloneVariation shown = this.rig.made().getDinoData().variation();
+        assertEquals(1.1, shown.sizeFactor());
+        assertEquals(before.layerColours(), shown.layerColours());
+        assertEquals(before.gender(), shown.gender());
+        assertEquals(before.horns(), shown.horns());
+        assertTrue(shown.yellowTips());
+        assertTrue(shown.coloursEdited());
+        assertEquals(before, genome.variation(), "the genome itself does not change");
     }
 
     /** The height of the Edit tab's dinosaur for a gender choice, in blocks. */

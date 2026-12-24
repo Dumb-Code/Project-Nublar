@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -195,6 +196,25 @@ class SpeciesProjectionTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new SpeciesProjection(REX, 4.0F, "cretaceous", medians(max + 1)));
+    }
+
+    /** A server never loads such weights. The previews would draw a dot, or no animal at all. */
+    @Test
+    void sizeWeightsThatNoSpeciesFileMayHaveAreRefused() {
+        for (double weight : new double[] {0, -1, 1_000, Double.NaN, Double.POSITIVE_INFINITY}) {
+            ByteBuf buf = wireBytes(1);
+            // The weight of the female is the last double.
+            buf.setDouble(buf.writerIndex() - Double.BYTES, weight);
+
+            DecoderException refused =
+                    assertThrows(
+                            DecoderException.class,
+                            () -> SpeciesProjection.STREAM_CODEC.decode(buf),
+                            "weight " + weight);
+            assertTrue(
+                    refused.getMessage().contains("gender_size_weights.female"),
+                    refused.getMessage());
+        }
     }
 
     @Test

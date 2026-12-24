@@ -61,6 +61,7 @@ public final class SpeciesValidation {
     /** Backlog M0.B00: sizes 0.01 to 15 blocks. */
     private static final double MIN_SIZE_BLOCKS = 0.01;
     private static final double MAX_SIZE_BLOCKS = 15;
+    private static final String SIZE_WEIGHTS_FIELD = "growth.gender_size_weights";
     /** A young animal is not larger than the adult: 8 for 0.08 is a typing error. */
     private static final double MAX_YOUNG_SIZE_RATIO = 1;
     private static final String YOUNG_SIZE_RATIO_RULE =
@@ -228,7 +229,8 @@ public final class SpeciesValidation {
      * {@code field=<key> value=<value> rule=<rule>}, the key as {@code <block>.<key>}. The rules:
      * every number is finite (no NaN or infinity, at any level; such a number breaks only this
      * rule); each {@code _min} at most its {@code _max} (group size, clutch, height range, depth,
-     * intelligence rating); base height and height range 0.01 to 15 blocks;
+     * intelligence rating); base height and height range 0.01 to 15 blocks, and each
+     * {@code growth.gender_size_weights} times the base height too;
      * {@code growth.growth_days} not negative (0 makes each animal an adult at once); both
      * {@code growth.young_size_ratios} above 0 and at most 1, and the hatchling's at most the
      * infant's; no negative stat;
@@ -307,6 +309,8 @@ public final class SpeciesValidation {
         checkGroup(data.group(), breaks);
         checkBreeding(data.breeding(), breaks);
         checkGrowth(data.growth(), breaks);
+        data.growth().genderSizeWeights().ifPresent(weights ->
+                checkSizeWeights(weights, data.growth().baseHeightBlocks(), breaks));
         checkBehaviour(data.behaviour(), breaks);
         checkFossil(data.fossil(), breaks);
         checkCarriedOver(data.carriedOver(), breaks);
@@ -501,6 +505,43 @@ public final class SpeciesValidation {
                 "breeding.egg_clutch_max", breeding.eggClutchMax());
         breaks.within("breeding.hatch_success", breeding.hatchSuccess(), 0, MAX_CHANCE);
         breaks.within("breeding.lab_hatch_success", breeding.labHatchSuccess(), 0, MAX_CHANCE);
+    }
+
+    /**
+     * Returns one message per size weight of a sex that breaks its rule: an average adult of the sex
+     * is 0.01 to 15 blocks high, as every adult. So a weight is above 0 and finite.
+     *
+     * @param weights          the {@code growth.gender_size_weights} of a species
+     * @param baseHeightBlocks the {@code growth.base_height_blocks} of the species
+     * @return the messages, empty when the weights break no rule; unmodifiable
+     */
+    static List<String> sizeWeightBreaks(
+            SpeciesData.GenderSizeWeights weights, double baseHeightBlocks) {
+        Breaks breaks = new Breaks();
+        addNotFinite(SIZE_WEIGHTS_FIELD, encoded(SpeciesData.GenderSizeWeights.CODEC, weights),
+                breaks);
+        checkSizeWeights(weights, baseHeightBlocks, breaks);
+        return breaks.messages();
+    }
+
+    private static void checkSizeWeights(
+            SpeciesData.GenderSizeWeights weights, double baseHeightBlocks, Breaks breaks) {
+        checkSizeWeight("male", weights.male(), baseHeightBlocks, breaks);
+        checkSizeWeight("female", weights.female(), baseHeightBlocks, breaks);
+    }
+
+    private static void checkSizeWeight(
+            String sex, double weight, double baseHeightBlocks, Breaks breaks) {
+        // A base height outside the range has its own message.
+        boolean isBaseGood = baseHeightBlocks >= MIN_SIZE_BLOCKS
+                && baseHeightBlocks <= MAX_SIZE_BLOCKS;
+        double height = weight * baseHeightBlocks;
+        if (isBaseGood && Double.isFinite(weight)
+                && (height < MIN_SIZE_BLOCKS || height > MAX_SIZE_BLOCKS)) {
+            breaks.add(SIZE_WEIGHTS_FIELD + "." + sex, weight,
+                    "times growth.base_height_blocks (" + baseHeightBlocks + ") within "
+                            + MIN_SIZE_BLOCKS + " to " + MAX_SIZE_BLOCKS);
+        }
     }
 
     private static void checkGrowth(SpeciesData.Growth growth, Breaks breaks) {

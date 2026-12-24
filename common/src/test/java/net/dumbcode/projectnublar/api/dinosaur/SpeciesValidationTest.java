@@ -570,6 +570,29 @@ class SpeciesValidationTest {
         assertEquals(List.of(), SpeciesValidation.ruleBreaks(withYoungSizes(1, 1)));
     }
 
+    /** The base height is 4 blocks, and an adult is 0.01 to 15 blocks high. */
+    @Test
+    void aSizeWeightThatMakesNoAdultOfAKnownSizeFails() {
+        assertOneBreak(withSizeWeights(1, 0), "growth.gender_size_weights.female", "0.0");
+        assertOneBreak(withSizeWeights(-1, 1.1), "growth.gender_size_weights.male", "-1.0");
+        assertOneBreak(withSizeWeights(1, 1_000), "growth.gender_size_weights.female", "1000.0");
+        assertOneBreak(withSizeWeights(3.76, 1), "growth.gender_size_weights.male", "3.76");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withSizeWeights(3.75, 0.0025)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withSizeWeights(1, 1.1)));
+    }
+
+    private static SpeciesData withSizeWeights(double male, double female) {
+        return edited(json -> {
+            JsonObject growth = json.getAsJsonObject("growth");
+            growth.addProperty("base_height_blocks", 4);
+            growth.remove("height_range_min");
+            growth.remove("height_range_max");
+            JsonObject weights = growth.getAsJsonObject("gender_size_weights");
+            weights.addProperty("male", male);
+            weights.addProperty("female", female);
+        });
+    }
+
     @Test
     void aHatchlingThatIsLargerThanTheInfantFails() {
         assertOneBreak(withYoungSizes(0.33, 0.32), "growth.young_size_ratios.hatchling", "0.33");

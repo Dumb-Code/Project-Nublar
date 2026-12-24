@@ -48,8 +48,9 @@ final class PreviewRig implements LegacyEntityPreview.Game {
      * @param tickCount the age of the entity in whole ticks at that time
      * @param partialTick the part of a tick that it was extracted at
      * @param texture what it drew; null for an animal that is no dinosaur
+     * @param modelChecks how often the clips of the dinosaur could follow its model before
      */
-    record Extraction(int tickCount, float partialTick, Identifier texture) {
+    record Extraction(int tickCount, float partialTick, Identifier texture, int modelChecks) {
         /** Returns the age that the clip of the entity plays at, in ticks. */
         double age() {
             return this.tickCount + (double) this.partialTick;
@@ -92,7 +93,8 @@ final class PreviewRig implements LegacyEntityPreview.Game {
     @Override
     public EntityRenderState extract(LivingEntity entity, float partialTick) {
         Identifier texture = entity instanceof Dinosaur dinosaur ? skinOf(dinosaur) : null;
-        this.extractions.add(new Extraction(entity.tickCount, partialTick, texture));
+        int modelChecks = entity instanceof ScreenRex screenRex ? screenRex.modelChecks : 0;
+        this.extractions.add(new Extraction(entity.tickCount, partialTick, texture, modelChecks));
         return new LivingEntityRenderState();
     }
 
@@ -129,6 +131,9 @@ final class PreviewRig implements LegacyEntityPreview.Game {
 
         private DinoData genome;
 
+        /** How often the preview let the clips follow the model. */
+        int modelChecks;
+
         private ScreenRex() {
             super(null, null);
         }
@@ -141,6 +146,17 @@ final class PreviewRig implements LegacyEntityPreview.Game {
         @Override
         public void setDinoData(DinoData dinoData) {
             this.genome = dinoData;
+        }
+
+        /** The one of an entity reads its synced name, which this one has not. */
+        @Override
+        public String toString() {
+            return "ScreenRex@" + System.identityHashCode(this);
+        }
+
+        @Override
+        public void restartClipsIfModelChanged() {
+            this.modelChecks++;
         }
 
         private String variant() {

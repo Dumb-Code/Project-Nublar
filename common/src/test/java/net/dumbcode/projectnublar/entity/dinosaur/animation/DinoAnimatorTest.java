@@ -27,11 +27,14 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
@@ -157,6 +160,47 @@ class DinoAnimatorTest {
 
         // A second animal of the species has nothing new to tell.
         assertEquals(List.of(), BakerRig.linesOf(() -> another().play(200)));
+    }
+
+    /** The other idles raise the head out of the frame of the screen: it sniffs, or it sneezes. */
+    @Test
+    void anAnimalOnAScreenPlaysItsMainIdleAlone() throws IOException {
+        load(FEMALE);
+        DinoAnimatorTest ofTheWorld = another();
+        ofTheWorld.animal.model = FEMALE;
+        assertTrue(ofTheWorld.standFor(3_600).size() > 1, "the control: it changes its idle");
+
+        this.animal.model = FEMALE;
+        this.animal.drawnSkin().showInScreen(BakeCache.Room.PRIORITY);
+        assertEquals(Set.of("misc.idle"), standFor(3_600));
+    }
+
+    /** The Sorna Velociraptor has idles to look round and to sniff, but no main one. */
+    @Test
+    void anAnimalOnAScreenWithNoMainIdleStandsStill() throws IOException {
+        Identifier sorna = Constants.modLoc("velociraptor_sorna");
+        load(sorna);
+        this.animal.model = sorna;
+        this.animal.drawnSkin().showInScreen(BakeCache.Room.PREVIEW);
+
+        assertEquals(Set.of(), standFor(3_600));
+    }
+
+    /**
+     * Stands awake for some ticks, as an animal that no tick of the game reaches, and returns the
+     * names of the clips that the body played.
+     */
+    private Set<String> standFor(int ticks) {
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        Set<String> played = new HashSet<>();
+        for (int tick = 0; tick < ticks; tick++) {
+            this.animal.tickCount++;
+            drawFrame();
+            if (this.body.getCurrentAnimationPoint() != null) {
+                played.add(this.body.getCurrentAnimationPoint().animation().name());
+            }
+        }
+        return played;
     }
 
     private DinoAnimatorTest another() {

@@ -110,13 +110,13 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
      * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, the two
      * turn rates and the adult mass as 4-byte floats, the {@link SkinData}, and the optional size
      * weights as two doubles. The decode refuses more than {@link #MAX_MEDIANS} layers and a text
-     * over its byte bound before it reads them.
+     * over its byte bound before it reads them, and size weights that no species file may have.
      */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
             StreamCodec.composite(
                     WITH_NO_SIZE_WEIGHTS, projection -> projection,
                     ByteBufCodecs.optional(SIZE_WEIGHTS), SpeciesProjection::genderSizeWeights,
-                    SpeciesProjection::withSizeWeights);
+                    SpeciesProjection::withDecodedSizeWeights);
 
     /**
      * Copies the layer entries and checks the projection.
@@ -195,10 +195,24 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                 adultMassKg, skins, weights);
     }
 
+    /** Asks the server's own rule with its own height, so weights that a server loads always decode. */
+    private SpeciesProjection withDecodedSizeWeights(
+            Optional<SpeciesData.GenderSizeWeights> weights) {
+        double heightBlocks = skins.sets().getFirst().set().numbers().adultHeightBlocks();
+        List<String> breaks = weights
+                .map(read -> SpeciesValidation.sizeWeightBreaks(read, heightBlocks))
+                .orElse(List.of());
+        if (!breaks.isEmpty()) {
+            throw new DecoderException("Bad size weights of " + entityType + ": " + breaks);
+        }
+        return withSizeWeights(weights);
+    }
+
     /**
      * Returns the size of an average adult of a sex against the adult height of its skin set, by
-     * the rule of the hatch roll ({@link CloneRoll#genderSizeWeight}). 1 for a species whose two
-     * sexes have one size.
+     * the rule of the hatch roll ({@link CloneRoll#genderSizeWeight}), but not yet held to the
+     * height range of the species, which no client gets. 1 for a species whose two sexes have one
+     * size.
      *
      * @param sex the sex
      */

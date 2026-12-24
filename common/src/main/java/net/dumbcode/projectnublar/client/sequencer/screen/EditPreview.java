@@ -124,8 +124,7 @@ final class EditPreview {
     private static final Component HINT = Component.translatable(KEY + "hint");
     private static final Component INSPECT_HINT = Component.translatable(KEY + "inspect_hint");
 
-    private final LegacyEntityPreview previews =
-            new LegacyEntityPreview(SKIN_ROOM, new LegacyEntityPreview.RunningGame());
+    private final LegacyEntityPreview previews;
     private final BooleanSupplier panelOpen;
     private final BooleanSupplier colourOpen;
     private final PreviewView view = new PreviewView();
@@ -149,8 +148,11 @@ final class EditPreview {
     private boolean inspecting;
     private boolean narrowRoom;
 
-    private final PreviewSubject<Dinosaur> subject =
-            new PreviewSubject<>(new DinosaurAnimals(this.previews));
+    private final PreviewSubject<Dinosaur> subject;
+
+    /** The base dinosaur that the zoom and the turn are for; null for none. */
+    private @Nullable EntityType<?> viewedBase;
+
     private boolean censored;
     private Component species = Component.empty();
     private int dnaPercent;
@@ -194,6 +196,16 @@ final class EditPreview {
      * @param colourOpen tells when the colour window is open: the box moves right (Task 20)
      */
     EditPreview(BooleanSupplier panelOpen, BooleanSupplier colourOpen) {
+        this(panelOpen, colourOpen, new LegacyEntityPreview.RunningGame());
+    }
+
+    /**
+     * Makes a preview with no animal, as the other constructor, whose animals {@code game} makes.
+     */
+    EditPreview(
+            BooleanSupplier panelOpen, BooleanSupplier colourOpen, LegacyEntityPreview.Game game) {
+        this.previews = new LegacyEntityPreview(SKIN_ROOM, game);
+        this.subject = new PreviewSubject<>(new DinosaurAnimals(this.previews));
         this.panelOpen = panelOpen;
         this.colourOpen = colourOpen;
         this.backLink =
@@ -304,6 +316,7 @@ final class EditPreview {
     private void forget() {
         this.hand.letGo();
         this.subject.hide();
+        this.viewedBase = null;
         this.censored = false;
         this.species = Component.empty();
         refitTexts();
@@ -318,9 +331,23 @@ final class EditPreview {
         return false;
     }
 
+    /** Returns the player's view of the animal: its turn, zoom and pan. */
+    PreviewView view() {
+        return this.view;
+    }
+
     /** Returns true while the Inspect view covers the page. */
     boolean isInspecting() {
         return this.inspecting;
+    }
+
+    /**
+     * Lets go of the animal when another drive came into the slot. The next show makes a new one,
+     * which has no skin yet, so the look of the drive before never shows on it, also not while a
+     * look with patches is made. The zoom and the turn stay for the same dinosaur.
+     */
+    void letGoOfDrive() {
+        this.subject.hide();
     }
 
     /**
@@ -351,7 +378,10 @@ final class EditPreview {
         this.dnaPercent = (int) Math.floor(dna);
         if (this.subject.makesNewAnimal(base)) {
             this.species = base == null ? Component.empty() : base.getDescription();
-            this.view.reset();
+            if (base != this.viewedBase) {
+                this.view.reset();
+                this.viewedBase = base;
+            }
         }
         this.subject.showGenome(genome, model.sources());
         refitTexts();
@@ -534,7 +564,7 @@ final class EditPreview {
      * and fits the texts again when their room changes: at once to a narrower box, and to the wide
      * box only once the box is wide.
      */
-    private void step(double stepSeconds) {
+    void step(double stepSeconds) {
         boolean reducedMotion = MotionSettings.reducedMotion();
         if (turnsByItself(reducedMotion, this.hand.held(), this.view.isPaused())) {
             this.view.turn(stepSeconds);
@@ -618,13 +648,9 @@ final class EditPreview {
         this.animalTurn
                 .rotationZ((float) Math.PI)
                 .rotateY((float) Math.toRadians(this.view.degrees()));
-        EntityRenderState animalState = this.previews.renderState(shownAnimal);
-        if (this.censored && animalState instanceof LivingEntityRenderState living) {
-            DinosaurRenderer.drawSolidBlack(living);
-        }
         GuiEntityGroupRenderState.Entry animalEntry =
                 new GuiEntityGroupRenderState.Entry(
-                        animalState,
+                        animalState(shownAnimal),
                         originX + Math.round(this.view.screenX(middleX, middleX)),
                         this.top + Math.round(this.view.screenY(this.floorY, middleY)),
                         0,
@@ -649,6 +675,15 @@ final class EditPreview {
                         originX,
                         this.top,
                         this.windowBox));
+    }
+
+    /** Returns what this frame draws of the animal: a black shape while it is censored. */
+    EntityRenderState animalState(Dinosaur shownAnimal) {
+        EntityRenderState state = this.previews.renderState(shownAnimal);
+        if (this.censored && state instanceof LivingEntityRenderState living) {
+            DinosaurRenderer.drawSolidBlack(living);
+        }
+        return state;
     }
 
     /** Returns where the picture may draw: the Inspect view, or the wide box and its side box. */

@@ -318,9 +318,10 @@ final class EditPage implements SequencerPage {
     /**
      * Takes the Sequencer's genome as the candidate when the server synced a new one and the player
      * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive, the
-     * gene table or the species' variants changed. Another drive drops the colour try and the
-     * dinosaur that the player only looked at. An accepted Apply shows the new edit slot count.
-     * Last, the page has shown the last view of the Sequencer ({@link EditView#show}).
+     * gene table or the species' variants changed. Another drive drops the colour try, the dinosaur
+     * that the player only looked at and the animal of the preview. An accepted Apply shows the new
+     * edit slot count. Last, the page has shown the last view of the Sequencer ({@link
+     * EditView#show}).
      */
     private void refresh() {
         DriveData drive = DriveData.fromStack(this.menu.storageSlot.getItem());
@@ -336,6 +337,7 @@ final class EditPage implements SequencerPage {
         DinoData server = serverGenome();
         if (this.colourTry.followDrive(drive, server)) {
             discardLook();
+            this.preview.letGoOfDrive();
         }
         this.candidate.followView(EditView.current(), gates());
         var answer = server != null ? this.colourTry.follow(server) : ColourTry.Answer.NONE;

@@ -338,11 +338,14 @@ public final class DinoAnimator {
      * and the main idle becomes the pick with its timer held at its start. So the first variant comes one full timer
      * (4-8 s) after the herd stops travelling, the animal leaves the water or is up, not at once. A model with no
      * main idle stands still for as long as the main idle would play, and never plays another idle in its place.
+     * <p>
+     * An animal on a screen, such as the ones of the Sequencer, plays the main idle alone too: the screen makes it as
+     * large as its frame, and a head that sniffs the air or sneezes would leave that frame.
      */
     private PlayState idle(AnimationTest<Dinosaur> state, boolean mainOnly) {
         long now = this.dinosaur.tickCount;
         RawAnimation idle;
-        if (mainOnly) {
+        if (mainOnly || this.dinosaur.drawnSkin().screenRoom() != null) {
             idle = this.clips.mainIdle(now, this.dinosaur.getRandom());
         } else {
             boolean finished = this.clips.playsIdlePick() && state.controller().hasAnimationFinished();
