@@ -61,6 +61,15 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
                 && tracker.getEntity() == entity;
     }
 
+    /**
+     * The library's test, but a member of a herd that walks through its mates does not stop inside
+     * one of them when the end of its path has more room ({@link Dinosaur#walksOnPastMate}).
+     */
+    @Override
+    protected boolean hasReachedTarget(Dinosaur animal, WalkTarget walk) {
+        return super.hasReachedTarget(animal, walk) && !animal.walksOnPastMate();
+    }
+
     @Override
     protected void tick(Dinosaur animal) {
         super.tick(animal);

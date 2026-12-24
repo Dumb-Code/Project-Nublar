@@ -104,7 +104,7 @@ class SpeciesCoreConfigTest {
     private static void assertTravelKeysGiveTheirDefaults() {
         SpeciesCoreConfig config = NublarConfig.species();
 
-        assertEquals(16.0, config.newcomerRadius(), TOLERANCE);
+        assertEquals(28.0, config.newcomerRadius(), TOLERANCE);
         assertEquals(8, config.newcomerScanMax());
         assertEquals(16.0, config.companionPickRadius(), TOLERANCE);
         assertEquals(16.0, config.companionTogetherRadius(), TOLERANCE);
@@ -130,7 +130,7 @@ class SpeciesCoreConfigTest {
         assertEquals(1.5, TravelKeys.stuckSnapReachBlocks(), TOLERANCE);
         assertEquals(1024, TravelKeys.roomFillCellsPerTick());
         assertEquals(200, TravelKeys.roomRefillGapTicks());
-        assertEquals(16.0, TravelKeys.newcomerRadius(), TOLERANCE);
+        assertEquals(28.0, TravelKeys.newcomerRadius(), TOLERANCE);
         assertEquals(8, TravelKeys.newcomerScanMax());
         assertEquals(16.0, TravelKeys.companionPickRadius(), TOLERANCE);
         assertEquals(16.0, TravelKeys.companionTogetherRadius(), TOLERANCE);

@@ -306,13 +306,16 @@ public final class PenPathGameTests {
     }
 
     /**
-     * While the leader roams, no member is without a place in the pen for more than 200 ticks: one
-     * with none would walk after the herd and push at the fence. And each may eat, drink and rest,
-     * as while the herd grazes. The end of the journey does not wait for them.
+     * While the leader roams, no member is without a spot in the pen for more than 200 ticks: one
+     * with no spot would walk after the herd and push at the fence. The time counts from the end of
+     * the walk that it was on before. And each may eat, drink and rest, as while the herd grazes.
+     * The end of the journey does not wait for them.
      */
     private static void watchLifeOnTheJourney(
             GameTestHelper helper, Herd herd, GameTestSequence sequence) {
         int[] without = new int[herd.followers().size()];
+        // Who is still on the walk that it was on when the journey began.
+        boolean[] goesOn = new boolean[without.length];
         int[] ticks = new int[1];
         // A failure inside of a wait only means "not yet", so what went wrong is told after it.
         String[] fault = {""};
@@ -321,8 +324,11 @@ public final class PenPathGameTests {
                             boolean isUnderWay = herd.phase() != Phase.NONE;
                             for (int i = 0; isUnderWay && i < without.length; i++) {
                                 Dinosaur member = herd.follower(i);
-                                boolean hasPlace = hasPlaceInPen(helper, herd, member);
-                                without[i] = hasPlace ? 0 : without[i] + 1;
+                                goesOn[i] =
+                                        (ticks[0] == 0 || goesOn[i]) && walksInPen(helper, member);
+                                Vec3 spot = herd.spotOf(member);
+                                boolean hasSpot = spot != null && isInPen(spot);
+                                without[i] = hasSpot || goesOn[i] ? 0 : without[i] + 1;
                                 if (without[i] > 200) {
                                     fault[0] = "a member had no spot for 200 ticks of the journey";
                                 }
@@ -347,15 +353,13 @@ public final class PenPathGameTests {
     }
 
     /**
-     * Whether a member grazes in the pen: it has a spot there, or it walks to a place there. The
-     * start of a journey takes each spot away. A member that is on its way to one goes on at the
-     * graze speed, for some 300 ticks over the whole pen, and picks a new one when it is there.
+     * Whether a member walks to a place in the pen. The start of a journey takes each graze spot
+     * away. A member that is on its way to one then goes on at the graze speed, for some 300 ticks
+     * over the whole pen, and picks a new one when it is there.
      */
-    private static boolean hasPlaceInPen(GameTestHelper helper, Herd herd, Dinosaur member) {
-        Vec3 spot = herd.spotOf(member);
+    private static boolean walksInPen(GameTestHelper helper, Dinosaur member) {
         WalkTarget walk = BrainUtil.getMemory(member, MemoryModuleType.WALK_TARGET);
-        return spot != null && isInPen(spot)
-                || walk != null && isInPen(helper.relativeVec(walk.getTarget().currentPosition()));
+        return walk != null && isInPen(helper.relativeVec(walk.getTarget().currentPosition()));
     }
 
     /** No rest begins while a member makes room for a mate, for up to 40 ticks. */

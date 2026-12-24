@@ -5,13 +5,17 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
+import net.dumbcode.projectnublar.gametest.JourneyScenes.Scene;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -20,6 +24,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * GameTests of the young of a herd (F2.2): an animal up to half grown is no member, it follows an
@@ -225,6 +230,88 @@ public final class HerdYoungGameTests {
                             BabyGameTests.assertWalked(helper, baby, startX, 10);
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * Its stamina is 30 percent: below the 40 at which a Gallimimus lies down, and above the 20 at
+     * which one does so on a journey. The herd would leave it behind if it lay down.
+     */
+    public static void aTiredYoungOfFortyPercentGoesOnWithItsHerdOnAJourney(GameTestHelper helper) {
+        Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 3);
+        Dinosaur young = herd.addYoung(0.4, 5.5, 9.5);
+        roamWithYoung(
+                        helper,
+                        herd,
+                        young,
+                        () -> {
+                            DinoNeedsUtils.setCurrentStamina(
+                                    young, 0.3F * DinoNeedsUtils.getMaxStamina(young));
+                            BrainUtil.setMemory(young, MemoryModuleTypeInit.IS_TIRED.get(), true);
+                            helper.assertFalse(
+                                    HerdNeeds.isDown(young), "it lies down on the journey");
+                        })
+                .thenExecute(herd::end)
+                .thenSucceed();
+    }
+
+    /**
+     * Its thirst is at 50 percent, and water lies beside the way. As a member it leaves the herd
+     * for water only below 25. That holds until it has lost its adult: then it lives by its own
+     * needs, also while its old herd is on the journey.
+     */
+    public static void aThirstyYoungOfFortyPercentDoesNotLeaveAJourneyForWater(
+            GameTestHelper helper) {
+        Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 3);
+        SwimLake pool = SwimLake.pit(helper, 24, 24, 4, 4, 1);
+        Dinosaur young = herd.addYoung(0.4, 5.5, 9.5);
+        boolean[] knewWater = new boolean[1];
+        roamWithYoung(
+                        helper,
+                        herd,
+                        young,
+                        () -> {
+                            DinoNeedsUtils.setCurrentThirst(
+                                    young, 0.5F * DinoNeedsUtils.getMaxThirst(young));
+                            BrainUtil.setMemory(young, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+                            JourneyScenes.assertDoesNotDrink(helper, young);
+                            knewWater[0] |= young.hasWaterInReach();
+                        })
+                .thenExecute(() -> {
+                    helper.assertTrue(knewWater[0], "it never knew the water");
+                    helper.assertFalse(
+                            HerdNeeds.mayLeaveFor(young, HerdNeeds.Need.WATER),
+                            "beside its adult it may leave the journey");
+                    young.setPos(helper.absoluteVec(BabyGameTests.at(1.5, 9.5)));
+                    double away = young.distanceTo(herd.leader());
+                    helper.assertTrue(away > 16, "the leader is only " + away + " blocks away");
+                    helper.assertTrue(
+                            HerdNeeds.mayLeaveFor(young, HerdNeeds.Need.WATER),
+                            "it keeps the rules of the journey without its adult");
+                    pool.end(herd.animals());
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Starts a roaming journey once the young follows an adult of the herd, and waits until the
+     * young has come 25 blocks along.
+     *
+     * @param rule sets the bars of the young and checks it, on each tick of the journey
+     */
+    private static GameTestSequence roamWithYoung(
+            GameTestHelper helper, Scene herd, Dinosaur young, Runnable rule) {
+        ChunkLoadWatch.guard(helper);
+        return helper.startSequence()
+                .thenWaitUntil(herd::join)
+                .thenWaitUntil(() -> assertIsOfHerd(helper, young, herd.group()))
+                .thenExecute(() -> {
+                    herd.roamEast();
+                    herd.always(() -> {
+                        herd.assertTravels();
+                        rule.run();
+                    });
+                })
+                .thenWaitUntil(() -> JourneyScenes.assertIsEastOf(helper, young, 30));
     }
 
     /** It follows an adult that is no parent of it, until its parent comes to 8 blocks from it. */

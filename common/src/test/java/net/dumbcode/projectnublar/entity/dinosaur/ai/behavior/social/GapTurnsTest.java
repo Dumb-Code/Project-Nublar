@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GapTurns.Ga
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GapTurns.InLane;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GapTurns.Lane;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GapTurns.Leader;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GapTurns.Place;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GapTurns.Turn;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GapTurns.Visit;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LevelBodies.Body;
@@ -193,6 +195,49 @@ class GapTurnsTest {
         // The way in turns at the edge: one that stands beside it still has it ahead.
         Vec3 inside = new Vec3(54, 0, 57);
         assertFalse(GapTurns.isPast(new Vec3(52.7, 0, 60), edge, inside));
+    }
+
+    /**
+     * The gap ends at x = 53, where the path turns by 45 degrees to the south. The leader has come
+     * out 0.1 blocks and walks 0.3 beside its path, on the outer side of the turn.
+     */
+    @Test
+    void aLeaderThatComesOutOnTheOuterSideOfATurnIsPastTheEdge() {
+        Vec3 inside = new Vec3(54, 0, 57);
+        Vec3 edge = new Vec3(53, 0, 57);
+        Vec3 next = new Vec3(52, 0, 58);
+        Vec3 out = new Vec3(52.9, 0, 56.7);
+        assertFalse(GapTurns.isPast(out, edge, next), "by the way behind the turn");
+        assertTrue(GapTurns.isOutBeside(out, inside, edge));
+        assertFalse(GapTurns.isOutBeside(new Vec3(53.1, 0, 56.7), inside, edge), "still in it");
+        assertFalse(GapTurns.isOutBeside(new Vec3(52.9, 0, 55), inside, edge), "far beside it");
+    }
+
+    /**
+     * The wide places of the first gap reach over the middle of the second one, 3 blocks beside it.
+     * A path between the two joins them. Then no cell points to the second gap any more: two herds
+     * could each have the turn at one place.
+     */
+    @Test
+    void afterTwoGapsBecomeOneEachOfTheirCellsBelongsToIt() {
+        GapTurns turns = new GapTurns();
+        Gap first = turns.gapWith(List.of(narrow(0.5, 0.5, 3)));
+        Gap second = turns.gapWith(List.of(narrow(3.5, 0.5, 2)));
+        assertNotSame(first, second);
+        assertSame(first, turns.gapWith(List.of(narrow(0.5, 1.2, 3))));
+        assertSame(first, turns.gapAt(3.5, 64, 0.5), "the middle of the second gap");
+        assertSame(second, turns.gapAt(5.5, 64, 0.5), "its far side");
+
+        assertSame(first, turns.gapWith(List.of(narrow(2, 0.5, 1))));
+
+        for (double x = -2.5; x < 6; x++) {
+            assertSame(first, turns.gapAt(x, 64, 0.5), "x " + x);
+        }
+    }
+
+    /** A place of a way to the south, as wide to each side as {@code reach}. */
+    private static Place narrow(double x, double z, double reach) {
+        return new Place(new Vec3(x, 64, z), 0, 1, reach);
     }
 
     /** One look at an animal so many blocks behind the gap, or in it. */

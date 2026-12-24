@@ -54,6 +54,32 @@ class YoungGuardTest {
                 YoungGuard.nameGuards(List.of(held(YOUNG, leader, 0)), ADULTS));
     }
 
+    /** The leader stepped up 2 blocks between 3 and 5 blocks of its way. */
+    @Test
+    void aHighStepHoldsWhoeverStandsBeforeItAndCannotClimbIt() {
+        LeaderTrail trail = new LeaderTrail();
+        for (int x = 0; x <= 9; x++) {
+            trail.record(x, x < 4 ? 64 : 66, 0);
+            if (x == 3) {
+                trail.markStep(x, 0, 2, 1.5);
+            }
+        }
+        HerdReach young = HerdReach.of(1, 0);
+        assertTrue(YoungGuard.isHeld(young, 2, trail));
+        assertFalse(YoungGuard.isHeld(young, 6, trail), "it is up already");
+        assertFalse(YoungGuard.isHeld(HerdReach.of(2.5, 0), 2, trail), "an adult");
+        assertFalse(YoungGuard.isHeld(HerdReach.of(1, 2), 2, trail), "one that jumps so high");
+    }
+
+    @Test
+    void onlyAStepUpThatIsHigherThanTheLeastOneIsAHighStep() {
+        assertTrue(YoungGuard.isHighStep(2, 2.5));
+        assertFalse(YoungGuard.isHighStep(1, 2.5), "each animal can take it");
+        assertFalse(YoungGuard.isHighStep(-2, 2.5), "a way down");
+        assertFalse(YoungGuard.isHighStep(4, 2.5), "it was moved");
+        assertFalse(YoungGuard.isHighStep(Double.NaN, 2.5), "the first tick");
+    }
+
     @Test
     void youngWithinSixteenBlocksShareOneAdult() {
         assertEquals(
@@ -114,6 +140,42 @@ class YoungGuardTest {
                 outside,
                 YoungGuard.besideObstacle(new Vec3(13.4, 64, 12.4), fence, door, isFree),
                 "a closed door stands at the edge of its block");
+    }
+
+    /** Steps begin at x 15 and at z 15, and others end at x 5 and at z 5. */
+    @Test
+    void aWideAdultGoesWhereItHasRoomBesideAYoungAtTheFootOfAStep() {
+        Predicate<BlockPos> isFree =
+                at -> at.getX() > 5 && at.getX() < 15 && at.getZ() > 5 && at.getZ() < 15;
+        BlockPos open = new BlockPos(10, 64, 10);
+        assertEquals(open, YoungGuard.roomBeside(open, 3, isFree), "in the open");
+        assertEquals(
+                new BlockPos(12, 64, 10),
+                YoungGuard.roomBeside(new BlockPos(14, 64, 10), 3, isFree),
+                "the step is in the east");
+        assertEquals(
+                new BlockPos(10, 64, 12),
+                YoungGuard.roomBeside(new BlockPos(10, 64, 13), 3, isFree),
+                "one block before the step in the south");
+        assertEquals(
+                new BlockPos(12, 64, 12),
+                YoungGuard.roomBeside(new BlockPos(14, 64, 14), 3, isFree),
+                "in the corner");
+        BlockPos west = new BlockPos(6, 64, 6);
+        assertEquals(west, YoungGuard.roomBeside(west, 3, isFree), "steps in the west and north");
+        BlockPos foot = new BlockPos(14, 64, 10);
+        assertEquals(foot, YoungGuard.roomBeside(foot, 1, isFree), "a narrow adult");
+        assertEquals(foot, YoungGuard.roomBeside(foot, 3, at -> false), "no room anywhere");
+    }
+
+    /** A block in land that is not loaded counts as not free, here from x 16 on. */
+    @Test
+    void aYoungAtTheEdgeOfTheLoadedLandGivesAGoalWithTheWholeAdultInLoadedLand() {
+        Predicate<BlockPos> isLoaded = at -> at.getX() < 16;
+        for (int x = 11; x < 16; x++) {
+            BlockPos goal = YoungGuard.roomBeside(new BlockPos(x, 64, 10), 3, isLoaded);
+            assertEquals(new BlockPos(Math.min(x, 13), 64, 10), goal, "for a young at x " + x);
+        }
     }
 
     @Test

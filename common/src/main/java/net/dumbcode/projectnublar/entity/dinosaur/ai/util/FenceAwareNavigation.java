@@ -86,8 +86,14 @@ public class FenceAwareNavigation extends GroundPathNavigation
     }
 
     @Override
-    public void setJourneyLimits(BlockPos goal, double jumpRiseBlocks, boolean swimAllowed) {
-        this.search.setJourneyLimits(goal, jumpRiseBlocks, swimAllowed);
+    public void withdrawRequestTo(BlockPos goal) {
+        this.search.withdrawRequestTo(goal);
+    }
+
+    @Override
+    public void setJourneyLimits(
+            BlockPos goal, double jumpRiseBlocks, double stepRiseBlocks, boolean swimAllowed) {
+        this.search.setJourneyLimits(goal, jumpRiseBlocks, stepRiseBlocks, swimAllowed);
     }
 
     @Override

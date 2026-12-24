@@ -47,12 +47,17 @@ final class LeaderTrail {
     private float[] roomNeg = new float[MIN_CAPACITY];
     /** The rise of the jump that led to each point, in blocks; 0 for none. */
     private double[] jumpRises = new double[MIN_CAPACITY];
+    /** The rise of the high step that led to each point, in blocks; 0 for none ({@link #markStep}). */
+    private double[] stepRises = new double[MIN_CAPACITY];
     private boolean[] swims = new boolean[MIN_CAPACITY];
     private int newest = -1;
     private int size;
     /** What the leader did since the newest point: the next point gets it. */
     private double nextJumpRise;
     private boolean nextSwim;
+    /** The last high step, and the arc up to which its edge can lie. */
+    private double stepRise;
+    private double stepEnd = Double.NEGATIVE_INFINITY;
 
     int size() {
         return this.size;
@@ -69,6 +74,8 @@ final class LeaderTrail {
         this.size = 0;
         this.nextJumpRise = 0D;
         this.nextSwim = false;
+        this.stepRise = 0D;
+        this.stepEnd = Double.NEGATIVE_INFINITY;
     }
 
     /**
@@ -86,6 +93,7 @@ final class LeaderTrail {
         this.zs = unrolled(this.zs, first, wanted);
         this.arcs = unrolled(this.arcs, first, wanted);
         this.jumpRises = unrolled(this.jumpRises, first, wanted);
+        this.stepRises = unrolled(this.stepRises, first, wanted);
         this.roomPos = unrolled(this.roomPos, first, wanted);
         this.roomNeg = unrolled(this.roomNeg, first, wanted);
         boolean[] swam = new boolean[wanted];
@@ -130,6 +138,7 @@ final class LeaderTrail {
         }
         this.nextSwim |= mark == Mark.SWIM;
         double arc = 0D;
+        boolean isAtStep = false;
         if (this.size > 0) {
             double dx = x - this.xs[this.newest];
             double dz = z - this.zs[this.newest];
@@ -138,6 +147,7 @@ final class LeaderTrail {
                 return -1;
             }
             arc = this.arcs[this.newest] + step;
+            isAtStep = this.arcs[this.newest] < this.stepEnd;
         }
         this.newest = (this.newest + 1) % capacity();
         this.xs[this.newest] = x;
@@ -147,6 +157,7 @@ final class LeaderTrail {
         this.roomPos[this.newest] = Float.NaN;
         this.roomNeg[this.newest] = Float.NaN;
         this.jumpRises[this.newest] = this.nextJumpRise;
+        this.stepRises[this.newest] = isAtStep ? this.stepRise : 0D;
         this.swims[this.newest] = this.nextSwim;
         this.nextJumpRise = 0D;
         this.nextSwim = false;
@@ -154,6 +165,23 @@ final class LeaderTrail {
             this.size++;
         }
         return this.newest;
+    }
+
+    /**
+     * Notes that the leader stepped up higher than each animal can, at a place at or past the newest point. The
+     * points from there to behind the edge get the rise.
+     *
+     * @param rise how high it stepped, in blocks
+     * @param edgeBlocks how far ahead of the place the edge can lie, in blocks
+     */
+    void markStep(double x, double z, double rise, double edgeBlocks) {
+        if (this.size == 0) {
+            return;
+        }
+        double arc = headArc() + Math.hypot(x - this.xs[this.newest], z - this.zs[this.newest]);
+        // Of two steps close to each other the higher one counts.
+        this.stepRise = headArc() < this.stepEnd ? Math.max(this.stepRise, rise) : rise;
+        this.stepEnd = arc + edgeBlocks;
     }
 
     /** Returns the buffer index of the point before the one at the buffer index {@code index}. */
@@ -183,11 +211,20 @@ final class LeaderTrail {
 
     /** Returns the highest rise that the leader jumped between two places of the trail; 0 for none. */
     double highestJump(double fromArc, double toArc) {
+        return highest(this.jumpRises, fromArc, toArc);
+    }
+
+    /** Returns the highest rise that the leader stepped up between two places of the trail; 0 for no high step. */
+    double highestStep(double fromArc, double toArc) {
+        return highest(this.stepRises, fromArc, toArc);
+    }
+
+    private double highest(double[] rises, double fromArc, double toArc) {
         double highest = 0D;
         if (this.size > 0) {
             int last = pointPast(toArc);
             for (int k = pointPast(fromArc); k <= last; k++) {
-                highest = Math.max(highest, this.jumpRises[at(k)]);
+                highest = Math.max(highest, rises[at(k)]);
             }
         }
         return highest;

@@ -171,6 +171,10 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private @Nullable PathType touchedHazard;
     /** The highest rise that the next search may jump, in blocks. */
     private double jumpLimit = Double.POSITIVE_INFINITY;
+    /** The highest rise that the next search may step up, in blocks. */
+    private double stepLimit = Double.POSITIVE_INFINITY;
+    /** The highest rise that this search steps up: the step of the body, or the limit when that is lower. */
+    private double stepUp;
     /** Whether the next search may lead through water in which the animal swims. */
     private boolean swimAllowed = true;
     /** The cell that the next search goes round, or null for none. */
@@ -234,6 +238,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         }
         this.fenceOpened = false;
         this.step = mob.maxUpStep();
+        this.stepUp = Math.min(this.step, this.stepLimit);
     }
 
     private void prepareFor(CollisionGetter blocks, Dinosaur dinosaur) {
@@ -312,10 +317,12 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
      * Sets the limits of the next searches.
      *
      * @param jumpRise    the highest rise that a path may jump, in blocks; infinity for no limit
+     * @param stepRise    the highest rise that a path may step up, in blocks; infinity for no limit
      * @param swimAllowed whether a path may lead through water in which the animal swims
      */
-    void setLimits(double jumpRise, boolean swimAllowed) {
+    void setLimits(double jumpRise, double stepRise, boolean swimAllowed) {
         this.jumpLimit = jumpRise;
+        this.stepLimit = stepRise;
         this.swimAllowed = swimAllowed;
     }
 
@@ -900,7 +907,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
             return swim;
         }
         int lowest = Mth.ceil(feet - EPSILON);
-        int highest = this.from.y + 1 + StepRule.riseCells(this.step);
+        int highest = this.from.y + 1 + StepRule.riseCells(this.stepUp);
         return this.nextGround(x, lowest, z, highest - lowest, this.fromFeet, side, PathType.WATER);
     }
 
@@ -932,7 +939,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     protected @Nullable Node findAcceptedNode(int x, int y, int z, int jumpSize, double nodeHeight,
                                               Direction travelDirection, PathType blockPathTypeCurrent) {
         if (this.searchDepth > 0) {
-            return StepRule.allowed(this.feetAt(x, y, z) - this.fromFeet, this.step)
+            return StepRule.allowed(this.feetAt(x, y, z) - this.fromFeet, this.stepUp)
                     ? super.findAcceptedNode(x, y, z, jumpSize, nodeHeight, travelDirection, blockPathTypeCurrent)
                     : null;
         }
@@ -951,7 +958,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     /** The place that a body on the ground reaches in a column: ground, else a swim node. */
     private @Nullable Node nextWalkNode(int x, int y, int z, int jumpSize, double nodeHeight,
                                         Direction travelDirection, PathType blockPathTypeCurrent) {
-        int riseCells = jumpSize > 0 ? StepRule.riseCells(this.step) : jumpSize;
+        int riseCells = jumpSize > 0 ? StepRule.riseCells(this.stepUp) : jumpSize;
         Node ground = this.nextGround(x, y, z, riseCells, nodeHeight, travelDirection, blockPathTypeCurrent);
         if (!this.water.hasWater() || (ground != null && ground.costMalus >= 0F)) {
             return ground;
@@ -980,7 +987,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private boolean canStepTo(Node node) {
         double feet = this.feetAt(node.x, node.y, node.z);
         double rise = feet - this.fromFeet;
-        return rise <= EPSILON || (StepRule.allowed(rise, this.step) && this.isStepFree(node, feet)
+        return rise <= EPSILON || (StepRule.allowed(rise, this.stepUp) && this.isStepFree(node, feet)
                 && !this.isStepOntoFence(node) && this.hasRoomToRise(rise));
     }
 

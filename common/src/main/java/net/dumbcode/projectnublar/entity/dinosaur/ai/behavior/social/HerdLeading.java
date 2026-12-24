@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -106,6 +107,10 @@ public final class HerdLeading {
         } else {
             graze(level, dinosaur, group, radius, step, now);
             followLate(level, group, now);
+            if (group.journey().hasGuards() && isDue(dinosaur, now, SLOW_LOOK_TICKS)) {
+                // An adult stays with a young that cannot follow until the next journey.
+                YoungGuard.look(level, dinosaur, group);
+            }
         }
         if (!group.journeyActive()) {
             // A journey that ended outside a pause's end (arrival, drag, leader change): no tired mark stays.
@@ -316,7 +321,7 @@ public final class HerdLeading {
     private static void roam(ServerLevel level, Dinosaur leader, DinoGroup group, long now) {
         LeaderJourney.LegSearch legs = leader.legSearch();
         if (isDue(leader, now, SLOW_LOOK_TICKS)) {
-            // A young or a member that came along can jump lower than the others.
+            // A young or a member that came along can jump and step lower than the others.
             refreshJumpLimit(level, group);
             legs.followJumpLimit(leader, group);
         }
@@ -493,8 +498,9 @@ public final class HerdLeading {
     }
 
     /**
-     * Records the place of the leader on the trail, with its jump or swim, and measures the room beside each new
-     * point. A jump counts by what the leader jumps over, not by the top of its flight.
+     * Records the place of the leader on the trail, with its jump, high step or swim, and measures the room beside
+     * each new point. A jump counts by what the leader jumps over, not by the top of its flight. The edge of a step
+     * lies half a body ahead of the leader, and farther on a slanted way: up to there a young stands before it.
      */
     private static void recordTrail(ServerLevel level, Dinosaur leader, DinoGroup group) {
         LeaderTrail trail = group.trail();
@@ -510,6 +516,10 @@ public final class HerdLeading {
             }
         }
         int index = trail.record(leader.getX(), leader.getY(), leader.getZ(), mark, rise);
+        double stepRise = leader.youngGuard().stepRise();
+        if (stepRise > 0D) {
+            trail.markStep(leader.getX(), leader.getZ(), stepRise, leader.getBbWidth() / 2D * Mth.SQRT_OF_TWO);
+        }
         if (index >= 0) {
             if (trail.size() == 2) {
                 // The first point had no direction when it was recorded, so its room could not be measured
@@ -619,19 +629,19 @@ public final class HerdLeading {
     }
 
     /**
-     * Measures again how high a roaming journey of the herd may jump ({@link LeaderJourney#roamJumpLimit}). Cost: one
-     * look-up for each member and each young of the herd.
+     * Measures again how high a roaming journey of the herd may jump and step ({@link LeaderJourney#roamJumpLimit}).
+     * Cost: one look-up for each member and each young of the herd.
      */
     static void refreshJumpLimit(ServerLevel level, DinoGroup group) {
-        double[] lowest = {Double.POSITIVE_INFINITY};
+        HerdReach[] lowest = {HerdReach.ANY};
         for (UUID id : group.memberIds()) {
             Dinosaur member = GroupManager.resolve(level, id);
             if (member != null) {
-                lowest[0] = Math.min(lowest[0], YoungGuard.jumpRise(member));
+                lowest[0] = lowest[0].and(HerdReach.of(member));
             }
         }
-        HerdYoung.forEachYoung(group, young -> lowest[0] = Math.min(lowest[0], YoungGuard.jumpRise(young)));
-        group.journey().setJumpLimit(Double.isInfinite(lowest[0]) ? 0D : lowest[0]);
+        HerdYoung.forEachYoung(group, young -> lowest[0] = lowest[0].and(HerdReach.of(young)));
+        group.journey().setReach(lowest[0]);
     }
 
     /**
@@ -732,12 +742,12 @@ public final class HerdLeading {
     }
 
     /**
-     * How much farther the leader has to walk until the herd has room on land behind it, with a block to stand on
-     * behind the last one.
+     * How much farther the leader has to walk until the herd has room on land behind it ({@link
+     * JourneyPolicy#isFarEnoughInland}).
      */
     private static double blocksToWalkInland(Dinosaur leader, DinoGroup group) {
         return JourneyPolicy.blocksToWalkInland(group.journey().inlandBlocks(group.trail().headArc()),
-                LedgeSearch.bodyLength(leader), group.columnBlocks() + LeaderTrail.SPACING);
+                LedgeSearch.bodyLength(leader), group.columnBlocks());
     }
 
     private static void lookForHerd(ServerLevel level, Dinosaur leader, DinoGroup group, long now) {
@@ -776,20 +786,39 @@ public final class HerdLeading {
 
     /**
      * D478: at the end of a journey the herd stays in TRAVEL until every loaded member stands at its slot behind the
-     * leader, at least {@link JourneyPolicy#SETTLE_TICKS} and at most {@link JourneyPolicy#CLOSE_UP_TICKS}.
+     * leader, at least {@link JourneyPolicy#SETTLE_TICKS} and at most {@link JourneyPolicy#CLOSE_UP_TICKS}. It waits
+     * longer for an adult that goes back to a young ({@link #closeUpIsOver}).
      */
     private static void closeUp(ServerLevel level, Dinosaur leader, DinoGroup group, long now) {
+        leader.legSearch().dropEndedWalk(leader);
         if (!group.settleDone(now) || !isDue(leader, now, LOOK_TICKS)) {
             return;
         }
         List<UUID> late = lateMembers(level, leader, group);
-        if (JourneyPolicy.closeUpIsOver(group.journey().settledTicks(now), late.size())) {
+        if (closeUpIsOver(level, leader, group, group.journey().settledTicks(now), late.size())) {
             beginGrazing(leader, group, late);
         }
     }
 
-    /** The herd grazes from now on. The members that are not at their slot go on to it first. */
+    /**
+     * {@link JourneyPolicy#closeUpIsOver}, but not while an adult is on its way back to a young that cannot follow
+     * (A9), up to {@link JourneyPolicy#GUARD_WAY_TICKS}. That adult can stand at its slot when it gets its order, and
+     * the leader can step over an obstacle at the last moment, so the end comes only after a new look.
+     */
+    private static boolean closeUpIsOver(ServerLevel level, Dinosaur leader, DinoGroup group, long ticks, int late) {
+        if (!JourneyPolicy.closeUpIsOver(ticks, late)) {
+            return false;
+        }
+        YoungGuard.look(level, leader, group);
+        return ticks >= JourneyPolicy.GUARD_WAY_TICKS || !YoungGuard.isOnItsWay(level, group);
+    }
+
+    /**
+     * The herd grazes from now on. The members that are not at their slot go on to it first, but not one that stays
+     * with a young.
+     */
     private static void beginGrazing(Dinosaur leader, DinoGroup group, List<UUID> late) {
+        late.removeIf(group.journey()::guardsYoung);
         if (!late.isEmpty()) {
             group.journey().addToEnd(String.format(Locale.ROOT, ", close-up not complete: %d of %d members are not at their slots",
                     late.size(), group.size() - 1));
@@ -860,7 +889,7 @@ public final class HerdLeading {
     /**
      * Returns where the leader came out of the last deep water, when a slot has no place on the land between that and
      * the leader ({@link #shoreFor}). A slot at the very edge has none either: the body on it falls into the water. The
-     * room that the leader makes ({@link #blocksToWalkInland}) begins one block from the edge.
+     * room that the leader makes ({@link #blocksToWalkInland}) begins two blocks from the edge.
      *
      * @param land where the leader came on land, if the journey noted it; else NaN, and the marks of the trail tell it
      */
@@ -1033,7 +1062,7 @@ public final class HerdLeading {
             return;
         }
         List<UUID> late = lateMembers(level, leader, group);
-        if (JourneyPolicy.closeUpIsOver(stillTicks, late.size())) {
+        if (closeUpIsOver(level, leader, group, stillTicks, late.size())) {
             recordEnd(leader, group, JourneyPolicy.End.DRAG_SETTLED, level.getGameTime());
             beginGrazing(leader, group, late);
         }
@@ -1104,6 +1133,8 @@ public final class HerdLeading {
      * @param step the leader's horizontal move since its previous tick ({@link DinoGroup#leaderStep})
      */
     private static void graze(ServerLevel level, Dinosaur leader, DinoGroup group, double radius, double step, long now) {
+        // The last leg of the journey can end after the arrival. With its target left, no graze move and no journey starts.
+        leader.legSearch().dropEndedWalk(leader);
         double fromCentreX = leader.getX() - group.centreX();
         double fromCentreZ = leader.getZ() - group.centreZ();
         double fromCentre = Math.sqrt(fromCentreX * fromCentreX + fromCentreZ * fromCentreZ);

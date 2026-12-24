@@ -289,6 +289,8 @@ public final class DinoGroup {
      */
     void becomeDrag(double x, double y, double z) {
         this.journey.turnIntoDrag(x, z);
+        // A member behind a fence may jump it now, so it needs a slot (RoomRecords.isCutOff).
+        this.order.compareAgain();
         clearPause();
         followDrag(x, y, z);
     }

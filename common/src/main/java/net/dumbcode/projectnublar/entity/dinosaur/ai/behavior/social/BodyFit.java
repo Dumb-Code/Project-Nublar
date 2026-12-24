@@ -82,6 +82,9 @@ public final class BodyFit {
      * guard of {@code HerdMoveControl} asks once more, at that height.
      */
     static final double STEP_HEIGHT = 1.0D;
+
+    /** Rounding of a floor height: two heights this close are equal. In blocks. */
+    private static final double RISE_TOLERANCE = 0.001;
     static final double SIDE_ROOM_STEP = 0.5D;
     /** Side room is measured up to this far: 3 lanes 4.2 apart in open ground (Gallimimus) need 4.2 on each side, a wider species more (plan review decision 9). */
     static final double MAX_SIDE_ROOM = 5.5D;
@@ -862,5 +865,15 @@ public final class BodyFit {
             }
         }
         return true;
+    }
+
+    /**
+     * Returns whether a body can step up a rise.
+     *
+     * @param rise the height of the new floor above the old one, in blocks; a drop is negative
+     * @param step the step height of the body, in blocks
+     */
+    public static boolean canStep(double rise, double step) {
+        return rise <= step + RISE_TOLERANCE;
     }
 }

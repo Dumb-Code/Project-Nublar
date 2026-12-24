@@ -102,7 +102,7 @@ final class MateView {
     }
 
     /** The gap between the trunks of a mate and of an animal that would stand at a place. */
-    private static double gapAt(
+    static double gapAt(
             LevelBodies.Body self,
             LevelBodies.Body mate,
             double x,

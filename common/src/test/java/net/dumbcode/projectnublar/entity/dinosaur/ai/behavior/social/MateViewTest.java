@@ -107,7 +107,7 @@ class MateViewTest {
     }
 
     /** A Gallimimus that faces along z: its trunk is 1.23 blocks long to the front, 0.40 back. */
-    private static LevelBodies.Body bodyAt(double x, double z, double speed) {
+    static LevelBodies.Body bodyAt(double x, double z, double speed) {
         return new LevelBodies.Body(
                 1,
                 new UUID(0, 1),

@@ -401,6 +401,9 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * A roaming journey never leaves a pen by a jump, so it is 0 unless the ground of the herd is measured and open,
      * with no fence in it, and the walk ends there ({@link RoomRules#jumpLimit}). It asks for a measure when the
      * leader has walked out of the measured ground, also in a herd that jumps nowhere: its next leg needs one.
+     * <p>
+     * A step has a limit of its own ({@link JourneyState#climbLimit}), because it holds in a pen too: a large adult
+     * steps up a bank that its young cannot climb. A way down has none.
      *
      * @param goal the goal of the walk
      */
@@ -449,7 +452,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             if (goal != null && search != null && roamJumpLimit(herd, goal) == 0D) {
                 LeaderTrail trail = herd.trail();
                 double arc = trail.project(member.getX(), member.getZ(), Double.NaN, 0D);
-                search.setJourneyLimits(goal, 0D, HerdLeading.maySwim(trail, arc));
+                search.setJourneyLimits(goal, 0D, herd.journey().climbLimit(), HerdLeading.maySwim(trail, arc));
             }
         });
     }
@@ -500,6 +503,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         /** No heading is asked with swimming ({@link #openDry}, {@link #openAway}). */
         private boolean isDryOnly;
         private double jumpLimit;
+        private double stepLimit;
         /** The first heading where the leader can stand. */
         private JourneyPolicy.@Nullable Leg firstLeg;
         /** The leg that is asked or walked now. */
@@ -655,7 +659,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.mustReach = !this.maySwim || reach == RoomRules.Targets.NEAR;
             this.leg = next;
             this.goal = BlockPos.containing(next.x(), next.y(), next.z());
-            setLimits(leader, roamJumpLimit(group, this.goal));
+            setLimits(leader, roamJumpLimit(group, this.goal), group.journey().climbLimit());
             return true;
         }
 
@@ -688,22 +692,24 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return null;
         }
 
-        private void setLimits(Dinosaur leader, double jumpRise) {
+        private void setLimits(Dinosaur leader, double jumpRise, double stepRise) {
             this.jumpLimit = jumpRise;
+            this.stepLimit = stepRise;
             SearchControl control = SearchControl.of(leader);
             if (control != null && this.goal != null) {
-                control.setJourneyLimits(this.goal, jumpRise, this.maySwim);
+                control.setJourneyLimits(this.goal, jumpRise, stepRise, this.maySwim);
             }
         }
 
-        /** Sets the limits of the leg again when the herd may jump higher or lower on it than before. */
+        /** Sets the limits of the leg again when the herd gets higher or less high on it than before. */
         void followJumpLimit(Dinosaur leader, DinoGroup group) {
             if (this.goal == null) {
                 return;
             }
             double jumpRise = roamJumpLimit(group, this.goal);
-            if (jumpRise != this.jumpLimit) {
-                setLimits(leader, jumpRise);
+            double stepRise = group.journey().climbLimit();
+            if (jumpRise != this.jumpLimit || stepRise != this.stepLimit) {
+                setLimits(leader, jumpRise, stepRise);
             }
         }
 
@@ -735,7 +741,17 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
-    /** A free spot 3-8 blocks away inside the herd area, reachable in a straight line, or {@code null}. */
+    /**
+     * The spot of a graze move that a leader could make now, or {@code null}; the leader does not go there. Public
+     * for GameTests.
+     */
+    public static @Nullable Vec3 grazeMoveOf(Dinosaur leader) {
+        DinoGroup group = GroupManager.groupOf(leader);
+        return group != null && group.hasCentre() && leader.level() instanceof ServerLevel level
+                ? grazeMove(level, leader, group) : null;
+    }
+
+    /** A free spot 3-8 blocks away inside the herd area ({@link GrazeFollow#feetAt}), or {@code null}. */
     private static @Nullable Vec3 grazeMove(ServerLevel level, Dinosaur leader, DinoGroup group) {
         double width = leader.spacingWidth();
         double personalSpace = HerdSpacing.personalSpace(width, width);
@@ -752,8 +768,8 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
                     || HerdArea.roominess(point, reserved) <= spacing) {
                 continue;
             }
-            double y = fit.reachY(level, leader, leader.getX(), leader.getY(), leader.getZ(), point.x(), point.z());
-            if (!Double.isNaN(y) && (pen == null || pen.hasFloorAt(point.x(), y, point.z()))) {
+            double y = GrazeFollow.feetAt(level, leader, fit, pen, point);
+            if (!Double.isNaN(y)) {
                 return new Vec3(point.x(), y, point.z());
             }
         }

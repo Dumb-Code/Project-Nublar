@@ -7,9 +7,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  * rest loads.
  *
  * <p>Each member saves how many places its herd has taken. The herd that is made again reserves
- * them, by the highest number that a member brings, and each member that comes back takes one. What
- * nobody took after {@link #RESERVE_TICKS} is free: that member is dead, or it stays in land where
- * nobody goes. A member that comes back later is still let in.
+ * them, by the highest number that a member brings, and each member that comes back takes one.
+ * What nobody took after {@link #RESERVE_TICKS} is free: that member is dead, or it stays in land
+ * where nobody goes. A member that comes back later is still let in.
  *
  * <p>A herd that was not made again reserves nothing. Server thread only.
  */
@@ -48,8 +48,8 @@ final class HerdReserve {
     }
 
     /**
-     * A member came back. It takes one of the places. The number that it brings counts only above
-     * the highest one so far: who died or split off since the restart is not reserved again.
+     * A member came back. It takes one of the places. The number that it brings counts only above the
+     * highest one so far: who died or split off since the restart is not reserved again.
      *
      * @param size the number of members, with this one
      * @param savedPlaces how many places the herd had taken when the member was saved; 0 when it

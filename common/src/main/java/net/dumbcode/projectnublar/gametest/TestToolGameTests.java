@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
+import java.util.Objects;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
@@ -35,6 +36,9 @@ import org.jetbrains.annotations.Nullable;
  * one reader of the mod that loaded land when the watch came: the feeder sensor.
  */
 public final class TestToolGameTests {
+    /** So long after its last ticket a chunk is gone from the memory (start value). */
+    private static final int UNLOAD_TICKS = 40;
+
     private static final int FLOOR_Y = 1;
     private static final BlockPos MIDDLE = new BlockPos(12, FLOOR_Y, 12);
 
@@ -312,8 +316,22 @@ public final class TestToolGameTests {
         ChunkLoadWatch watch = ChunkLoadWatch.arm(helper);
         ChunkPos[] ticketed = new ChunkPos[1];
         int[] others = new int[1];
+        ChunkPos[] first = new ChunkPos[1];
+        long[] since = new long[1];
         helper.startSequence()
-                .thenWaitUntil(() -> assertTheLandEnds(helper))
+                // Land that an earlier test left is not loaded any more and not gone yet. A read
+                // of it brings it back with no load.
+                .thenWaitUntil(() -> {
+                    ChunkPos unloaded = firstUnloadedChunk(helper);
+                    if (!Objects.equals(unloaded, first[0])) {
+                        first[0] = unloaded;
+                        since[0] = helper.getTick();
+                    }
+                    assertTheLandEnds(helper);
+                    helper.assertTrue(
+                            helper.getTick() - since[0] >= UNLOAD_TICKS,
+                            "the land south of the arena is not gone long enough");
+                })
                 .thenExecute(() -> {
                     watch.assertNoLoads();
                     ChunkPos unloaded = firstUnloadedChunk(helper);

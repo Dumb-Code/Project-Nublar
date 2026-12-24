@@ -246,9 +246,7 @@ final class LedgeSearch {
         return place;
     }
 
-    /**
-     * Whether the land under a straight way is loaded. A long animal looks more than 32 blocks far.
-     */
+    /** Whether the land under a straight way is loaded. A long animal looks more than 32 blocks far. */
     private static boolean isLoaded(ServerLevel level, Vec3 from, Vec3 to, double width) {
         AABB way = new AABB(from, to).inflate(width, 0, width);
         return level.hasChunksAt(

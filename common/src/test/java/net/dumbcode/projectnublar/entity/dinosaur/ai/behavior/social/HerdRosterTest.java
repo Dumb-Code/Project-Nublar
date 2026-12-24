@@ -161,11 +161,12 @@ class HerdRosterTest {
     void aNewGroupAJoinAndAMergeGiveOneEventEachAndARefusedJoinGivesNone() {
         List<List<Set<UUID>>> events = new ArrayList<>();
         // The listeners are one list for all levels, so this one hears its own manager only.
-        GroupManager.onJoin((herds, entrants, residents) -> {
-            if (herds == this.manager) {
-                events.add(List.of(Set.copyOf(entrants), Set.copyOf(residents)));
-            }
-        });
+        GroupManager.onJoin(
+                (herds, entrants, residents) -> {
+                    if (herds == this.manager) {
+                        events.add(List.of(Set.copyOf(entrants), Set.copyOf(residents)));
+                    }
+                });
         setSpeciesMax(3);
         this.manager.createLive(A, B, 1, this.roster);
         DinoGroup herd = this.manager.groupOf(A);
@@ -260,11 +261,12 @@ class HerdRosterTest {
     @Test
     void aMemberThatComesBackAndAPartThatSplitsOffAreNoNewcomers() {
         List<UUID> newcomers = new ArrayList<>();
-        GroupManager.onJoin((herds, entrants, residents) -> {
-            if (herds == this.manager) {
-                newcomers.addAll(entrants);
-            }
-        });
+        GroupManager.onJoin(
+                (herds, entrants, residents) -> {
+                    if (herds == this.manager) {
+                        newcomers.addAll(entrants);
+                    }
+                });
         setSpeciesMax(4);
         UUID id = new UUID(7L, 7L);
         for (UUID animal : List.of(A, B, C)) {

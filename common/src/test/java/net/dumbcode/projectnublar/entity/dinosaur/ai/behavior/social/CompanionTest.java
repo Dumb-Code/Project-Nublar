@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Companion.Candidate;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Companion.Link;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 /** Unit tests of the rules of two young companions: who is picked, and when the link ends. */
@@ -49,6 +50,16 @@ class CompanionTest {
                 List.of(far, near, ofSameHerd, linkedBack).stream()
                         .sorted(Candidate.BEST_FIRST)
                         .toList());
+    }
+
+    /** In the block of its place the walk is over, also 1.3 blocks from the place itself. */
+    @Test
+    void aYoungInTheBlockOfItsPlaceHasArrived() {
+        Vec3 place = new Vec3(10.05, 64, -3.95);
+        assertTrue(Companion.isAtRestPlace(new Vec3(10.95, 64, -3.05), place), "the far corner");
+        assertTrue(Companion.isAtRestPlace(new Vec3(9.4, 64, -3.95), place), "near, next block");
+        assertFalse(Companion.isAtRestPlace(new Vec3(9.2, 64, -3.95), place), "0.85 blocks away");
+        assertFalse(Companion.isAtRestPlace(new Vec3(11.05, 64, -3.95), place), "one block east");
     }
 
     @Test

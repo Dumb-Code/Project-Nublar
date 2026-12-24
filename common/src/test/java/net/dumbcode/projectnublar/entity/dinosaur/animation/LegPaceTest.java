@@ -18,10 +18,13 @@ import com.geckolib.cache.animation.KeyframeStack;
 import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
-import java.util.stream.DoubleStream;
+
 import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.LegClip;
 import net.minecraft.resources.Identifier;
+
 import org.junit.jupiter.api.Test;
+
+import java.util.stream.DoubleStream;
 
 /**
  * The legs beside the drawn body on each frame: the gait, the clock and a real GeckoLib controller,

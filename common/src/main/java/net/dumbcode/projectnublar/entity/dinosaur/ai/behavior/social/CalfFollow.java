@@ -269,7 +269,8 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
                 && adult.isAdult();
     }
 
-    private static boolean isInReach(Dinosaur calf, LivingEntity adult) {
+    /** Whether an adult is so near that a young goes to it. */
+    static boolean isInReach(Dinosaur calf, LivingEntity adult) {
         return calf.distanceToSqr(adult) <= GIVE_UP_BLOCKS * GIVE_UP_BLOCKS;
     }
 

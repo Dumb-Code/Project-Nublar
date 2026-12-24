@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
  * that waits leaves a lane free for the other one ({@link Lane}). An animal that has to wait looks
  * itself whose turn it is, once per {@value #LOOK_TICKS} ticks and gap: so no turn lasts longer
  * than the herd that has it. A gap that nobody uses for {@value #IDLE_TICKS} ticks is forgotten,
- * and nothing of this is saved.
+ * but not while an animal stands in it or still comes behind its leader. Nothing of this is saved.
  *
  * <p>Cost: a leader on a journey tests the room beside the places of its path on the next 6 blocks,
  * once per 5 ticks. A member reads the map of the gaps for the next blocks of its way, and only
@@ -95,6 +95,9 @@ final class GapTurns {
 
     /** Half the step from one place of a path to the next, slanted ones too, in blocks. */
     private static final double HALF_STEP = 0.75;
+
+    /** An animal so near to a place of its path is right beside it, in blocks. */
+    private static final double BESIDE_BLOCKS = 1;
 
     /**
      * A member so near a gap that its leader has passed still wants to come through, in blocks
@@ -317,10 +320,15 @@ final class GapTurns {
             nearest--;
             place = before;
         }
-        boolean isLast = nearest + 1 == path.getNodeCount();
-        return !isLast && isPast(from, place, path.getEntityPosAtNode(animal, nearest + 1))
-                ? nearest + 1
-                : nearest;
+        if (nearest + 1 == path.getNodeCount()) {
+            return nearest;
+        }
+        boolean isPast =
+                isPast(from, place, path.getEntityPosAtNode(animal, nearest + 1))
+                        || nearest > 0
+                                && isOutBeside(
+                                        from, path.getEntityPosAtNode(animal, nearest - 1), place);
+        return isPast ? nearest + 1 : nearest;
     }
 
     /**
@@ -330,6 +338,16 @@ final class GapTurns {
      */
     static boolean isPast(Vec3 animal, Vec3 place, Vec3 next) {
         return animal.subtract(place).dot(next.subtract(place).horizontal()) > 0;
+    }
+
+    /**
+     * Whether an animal right beside a place of its path is past it on the way that led there.
+     * Where the path turns at the edge of a gap, one that comes out on the outer side of the turn
+     * is not {@link #isPast} yet.
+     */
+    static boolean isOutBeside(Vec3 animal, Vec3 before, Vec3 place) {
+        return animal.subtract(place).horizontalDistanceSqr() < BESIDE_BLOCKS * BESIDE_BLOCKS
+                && isPast(animal, place, place.add(place.subtract(before)));
     }
 
     /** How far from the middle of a body the opening is when the body has to stop before it. */
@@ -345,7 +363,7 @@ final class GapTurns {
      * @return how the leader waits or was let go, or null when it has not stopped before a gap
      */
     private @Nullable Wait look(ServerLevel level, Dinosaur leader, DinoGroup herd, long now) {
-        this.forgetIdle(now);
+        this.forgetIdle(level, now);
         Wait before = this.waits.remove(herd);
         if (before != null && !before.isOf(leader, now)) {
             before = null;
@@ -771,7 +789,7 @@ final class GapTurns {
      * @param dirZ the unit direction of the way
      * @param reach how far beside the way a body can stand there, in blocks
      */
-    private record Place(Vec3 at, double dirX, double dirZ, double reach) {}
+    record Place(Vec3 at, double dirX, double dirZ, double reach) {}
 
     /**
      * Returns a place of a path when it is narrow, else null: the room of both sides together is
@@ -815,7 +833,8 @@ final class GapTurns {
     }
 
     /** The gap at a place, or null. One read of the map. */
-    private @Nullable Gap gapAt(double x, double y, double z) {
+    @Nullable
+    Gap gapAt(double x, double y, double z) {
         Gap gap = this.gapsByCell.get(cellKey(Mth.floor(x), Mth.floor(z)));
         return gap != null && gap.isAtHeight(y) ? gap : null;
     }
@@ -825,7 +844,7 @@ final class GapTurns {
     }
 
     /** Returns the gap to which narrow places belong, a new one when none is near. */
-    private Gap gapWith(List<Place> places) {
+    Gap gapWith(List<Place> places) {
         Gap found = null;
         for (Iterator<Gap> each = this.gaps.iterator(); each.hasNext(); ) {
             Gap gap = each.next();
@@ -839,6 +858,8 @@ final class GapTurns {
                 each.remove();
                 this.addPlaces(found, gap.places);
                 Gap joined = found;
+                // Also the cells of a place that was in both gaps, which is not added again.
+                this.gapsByCell.replaceAll((cell, owner) -> owner == gap ? joined : owner);
                 this.waits.replaceAll((herd, wait) -> wait.gap() == gap ? wait.at(joined) : wait);
             }
         }
@@ -879,8 +900,15 @@ final class GapTurns {
         }
     }
 
-    private void forgetIdle(long now) {
-        if (this.gaps.removeIf(gap -> now - gap.lastUse >= IDLE_TICKS)) {
+    private void forgetIdle(ServerLevel level, long now) {
+        for (Gap gap : this.gaps) {
+            if (gap.isIdle(now)) {
+                // Nobody asked, but one that a mate holds in the gap asks nothing: without the gap
+                // the other herd would come into its way out.
+                gap.settle(level, this, LevelBodies.of(level), now);
+            }
+        }
+        if (this.gaps.removeIf(gap -> gap.isIdle(now))) {
             this.gapsByCell.values().removeIf(gap -> !this.gaps.contains(gap));
             this.waits.values().removeIf(wait -> !this.gaps.contains(wait.gap()));
             this.lanes.values().removeIf(kept -> now - kept.lookTick() > IDLE_TICKS);
@@ -903,6 +931,10 @@ final class GapTurns {
         private long settledTick = DinoGroup.UNSET;
         private final Map<DinoGroup, Visit> visits = new HashMap<>();
         private final Turn turn = new Turn();
+
+        boolean isIdle(long now) {
+            return now - this.lastUse >= IDLE_TICKS;
+        }
 
         boolean isAtHeight(double y) {
             return y > this.minY - HEIGHT && y < this.maxY + HEIGHT;

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
@@ -22,6 +23,18 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 public class SoloHuntRoamBehaviour <E extends PathfinderMob> extends ExtendedBehaviour<E> {
+    /** So many blocks round each place of a chunk that ticks are loaded: vanilla keeps 2 chunks on each side of it. */
+    static final int LOADED_BLOCKS = 32;
+
+    /** Vanilla's look at a place reads the blocks right beside it too. */
+    static final int READ_BESIDE_BLOCKS = 1;
+
+    /** The reach of a hunter near land that is not loaded, in blocks. */
+    static final int NEAR_REACH = LOADED_BLOCKS - READ_BESIDE_BLOCKS;
+
+    /** As {@link #NEAR_REACH}, for one with a home: vanilla moves its place by up to half the reach toward that. */
+    static final int NEAR_REACH_WITH_HOME = NEAR_REACH * 2 / 3;
+
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2).noMemory(MemoryModuleType.WALK_TARGET)
             .hasMemory(MemoryModuleTypeInit.HUNTING.get());
 
@@ -102,11 +115,27 @@ public class SoloHuntRoamBehaviour <E extends PathfinderMob> extends ExtendedBeh
 
     @Nullable
     protected Vec3 getTargetPos(E entity) {
+        int reach = this.reachInLoadedLand(entity);
         if (this.avoidWaterPredicate.test(entity)) {
-            return LandRandomPos.getPos(entity, (int)this.radius.xzRadius(), (int)this.radius.yRadius());
+            return LandRandomPos.getPos(entity, reach, (int)this.radius.yRadius());
         }
         else {
-            return DefaultRandomPos.getPos(entity, (int)this.radius.xzRadius(), (int)this.radius.yRadius());
+            return DefaultRandomPos.getPos(entity, reach, (int)this.radius.yRadius());
         }
+    }
+
+    /**
+     * How far the search for a place goes. Vanilla reads the blocks of each place that it tries, and loads the chunk
+     * for that. So where the land in the whole reach is not loaded, the reach is a shorter one.
+     */
+    private int reachInLoadedLand(E entity) {
+        int reach = (int)this.radius.xzRadius();
+        boolean hasHome = entity.hasHome();
+        int read = (hasHome ? reach + Math.ceilDiv(reach, 2) : reach) + READ_BESIDE_BLOCKS;
+        BlockPos here = entity.blockPosition();
+        if (entity.level().hasChunksAt(here.offset(-read, 0, -read), here.offset(read, 0, read))) {
+            return reach;
+        }
+        return Math.min(reach, hasHome ? NEAR_REACH_WITH_HOME : NEAR_REACH);
     }
 }

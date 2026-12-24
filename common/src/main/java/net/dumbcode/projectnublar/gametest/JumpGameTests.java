@@ -878,9 +878,9 @@ public final class JumpGameTests {
     }
 
     /**
-     * The leader walks to a place behind the fence, and the others follow it on their own. A
-     * roaming journey jumps only in open ground with no fence, and vanilla closes the arena with
-     * barriers. So the test says that this ground is open.
+     * The leader walks to a place behind the fence, and the others follow it on their own. A roaming
+     * journey jumps only in open ground with no fence, and vanilla closes the arena with barriers. So
+     * the test says that this ground is open.
      */
     private static void herdGoesOverTheFence(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {

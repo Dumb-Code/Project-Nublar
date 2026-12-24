@@ -749,7 +749,7 @@ public final class SpeciesCoreConfig {
                     builder.comment(
                                     "How far in blocks an animal notices a newcomer that joins its",
                                     "herd, and looks at it (D732). " + TUNED)
-                            .defineInRange("newcomer_radius", 16.0, 0.0, 48.0);
+                            .defineInRange("newcomer_radius", 28.0, 0.0, 48.0);
             newcomerScanMax =
                     builder.comment(
                                     "The most newcomers that one animal looks for when animals",

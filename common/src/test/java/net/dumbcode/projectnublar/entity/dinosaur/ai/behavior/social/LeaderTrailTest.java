@@ -136,6 +136,31 @@ class LeaderTrailTest {
         assertSame(LeaderTrail.Mark.NONE, trail.markAt(0D), "a new journey knows nothing of the old one");
     }
 
+    /** The leader steps up at 3.4, and the edge of the bank lies up to 1.5 blocks ahead of it. */
+    @Test
+    void aHighStepMarksTheTrailUpToBehindItsEdge() {
+        LeaderTrail trail = new LeaderTrail();
+        for (int x = 0; x <= 3; x++) {
+            trail.record(x, 64D, 0D);
+        }
+        trail.markStep(3.4D, 0D, 2D, 1.5D);
+        for (int x = 4; x <= 8; x++) {
+            trail.record(x, 66D, 0D);
+        }
+        assertEquals(2D, trail.highestStep(0D, 8D), EPSILON);
+        assertEquals(2D, trail.highestStep(4.8D, 8D), EPSILON, "right before the edge");
+        assertEquals(0D, trail.highestStep(5.1D, 8D), EPSILON, "on the bank");
+        assertEquals(0D, trail.highestStep(0D, 3D), EPSILON, "the way there");
+        assertEquals(0D, trail.highestJump(0D, 8D), EPSILON, "a step is no jump");
+        assertSame(LeaderTrail.Mark.NONE, trail.markAt(4D));
+        trail.holdColumn(200D);
+        assertEquals(2D, trail.highestStep(4.8D, 8D), EPSILON, "in a larger ring");
+        trail.clear();
+        trail.record(0D, 64D, 0D);
+        trail.record(1D, 64D, 0D);
+        assertEquals(0D, trail.highestStep(0D, 1D), EPSILON, "a new journey");
+    }
+
     @Test
     void thePointBeforeTheFirstPlaceOfTheRingIsItsLastPlace() {
         LeaderTrail trail = new LeaderTrail();

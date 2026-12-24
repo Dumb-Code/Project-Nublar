@@ -321,9 +321,8 @@ public final class JourneyWaterGameTests {
     /**
      * As above, but 3 blocks behind the river the way goes between two walls, where the animals
      * have room for a single file only. The herd is longer there, so the leader walks on farther:
-     * 20.6 blocks, against 15 on open ground. At the end each member stands on land at its slot.
-     * The file can grow by a block while the leader waits, and then the last one has its slot at
-     * the edge: it stands ahead of it on land.
+     * 21.6 blocks, against 16 on open ground. At the end each member stands on land at its slot,
+     * also when the file grows by a block while the leader waits.
      */
     public static void whereTheBankIsNarrowTheLeaderMakesRoomForASingleFile(GameTestHelper helper) {
         swapBands(helper, 3);

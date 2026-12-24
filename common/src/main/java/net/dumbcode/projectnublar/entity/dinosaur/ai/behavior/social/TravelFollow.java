@@ -312,7 +312,7 @@ final class TravelFollow implements FollowFormation.Follower {
                 target =
                         TravelOrder.stepBack(
                                 animal.getX(), target.y(), animal.getZ(), mateX, this.blocked.z());
-                control.steerTo(target.x(), target.z(), target.speed());
+                control.stepBackTo(target.x(), target.z(), target.speed());
             } else {
                 control.steerTo(target.x(), target.z(), 0D);
             }
@@ -853,7 +853,9 @@ final class TravelFollow implements FollowFormation.Follower {
             double jumpRise =
                     RoomRecords.memberJumpLimit(
                             animal, goal, LeaderJourney.roamJumpLimit(group, goal));
-            search.setJourneyLimits(goal, jumpRise, maySwim);
+            // The way home has no limit at all.
+            double stepRise = Double.isInfinite(jumpRise) ? jumpRise : group.journey().climbLimit();
+            search.setJourneyLimits(goal, jumpRise, stepRise, maySwim);
             this.hasLimits = true;
         } else {
             this.clearLimits(animal);

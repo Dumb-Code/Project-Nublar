@@ -94,9 +94,10 @@ public final class GapGameTests {
     /**
      * A Triceratops walks 0.045 blocks per tick behind its leader and 0.1 when it catches up. A
      * herd needs about 500 ticks until its last one is through, and the second herd starts then.
+     * With the waits at the gap both herds took 1,772 to 2,139 ticks.
      */
     public static void
-            twoHerdsOfSixTriceratopsPassAGapTwoWideInOppositeDirectionsWithin1200TicksAndNeverBothInTheGap(
+            twoHerdsOfSixTriceratopsPassAGapTwoWideInOppositeDirectionsWithin2400TicksAndNeverBothInTheGap(
                     GameTestHelper helper) {
         Scene scene = new Scene(helper, Opening.EMPTY);
         Herd west = scene.herd(EntityInit.TRICERATOPS.get(), 6, true, 5.5);
@@ -118,8 +119,8 @@ public final class GapGameTests {
                 })
                 .thenWaitUntil(() -> {
                     long ticks = helper.getTick() - start[0];
-                    if (ticks > 1200) {
-                        helper.fail("not all are through after 1200 ticks: " + scene.places());
+                    if (ticks > 2400) {
+                        helper.fail("not all are through after 2400 ticks: " + scene.places());
                     }
                     west.assertAllThrough();
                     east.assertAllThrough();
@@ -221,8 +222,9 @@ public final class GapGameTests {
                         heldTicks,
                         () -> {
                             double before = -WALL_BLOCKS - second.blocksThrough(waiting);
+                            // Up to 2.02 blocks when it came up, from 2.9 on when it did not.
                             helper.assertTrue(
-                                    before < 2,
+                                    before < 2.5,
                                     "the other leader did not come up to the gap: " + before);
                             Herd.hold(held[0], false);
                         })
@@ -326,6 +328,63 @@ public final class GapGameTests {
                                 helper.assertTrue(
                                         grazing.through.contains(walker),
                                         "the member still waits: " + grazing.describe(walker)))
+                .thenExecute(scene::end)
+                .thenSucceed();
+    }
+
+    /**
+     * The leader of a herd is through and walks on, and its mate stands in the gap for so long that
+     * a gap nobody uses is forgotten. A member of another herd that comes then waits before the gap
+     * all the same, and both come through when the first one walks again.
+     */
+    public static void aMemberWaitsWhenOneHasStoodInTheGapFor250Ticks(GameTestHelper helper) {
+        int heldTicks = 250;
+        Scene scene = new Scene(helper, Opening.EMPTY);
+        Herd first = scene.herd(EntityInit.TRICERATOPS.get(), 2, true, 4);
+        Herd grazing = scene.herd(EntityInit.GALLIMIMUS.get(), 2, true, 25);
+        Dinosaur walker = grazing.animals.get(1);
+        Dinosaur[] held = new Dinosaur[1];
+        Vec3 need = new Vec3(WALL_END + 12, FLOOR_Y, MIDDLE_Z);
+        boolean[] walks = new boolean[1];
+        helper.onEachTick(() -> {
+            if (walks[0]) {
+                keepWalkingToNeed(helper, walker, need);
+            }
+        });
+        helper.startSequence()
+                .thenExecuteAfter(
+                        STAND_TICKS,
+                        () -> {
+                            grazing.join();
+                            Herd.hold(walker, true);
+                            first.start();
+                        })
+                .thenWaitUntil(() -> {
+                    held[0] = first.followerAt(0.4 - WALL_BLOCKS);
+                    helper.assertTrue(held[0] != null, "the mate is not in the gap");
+                })
+                .thenExecute(() -> Herd.hold(held[0], true))
+                .thenExecuteAfter(
+                        heldTicks,
+                        () -> {
+                            walker.snapTo(
+                                    helper.absoluteVec(
+                                            new Vec3(WALL_X - 10, FLOOR_Y, MIDDLE_Z)));
+                            Herd.hold(walker, false);
+                            walkToNeed(helper, walker, need);
+                            walks[0] = true;
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                HerdLeading.waitsAtGap(walker),
+                                "the member does not wait: " + scene.places()))
+                .thenExecute(() -> Herd.hold(held[0], false))
+                .thenWaitUntil(() -> {
+                    first.assertAllThrough();
+                    helper.assertTrue(
+                            grazing.through.contains(walker),
+                            "the member does not come through: " + scene.places());
+                })
                 .thenExecute(scene::end)
                 .thenSucceed();
     }

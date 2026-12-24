@@ -57,6 +57,12 @@ public final class NewcomerLookGameTests {
     /** A body that turns by this much in a tick with still legs slides, in degrees. */
     private static final double SLIDE_DEGREES = 1;
 
+    /**
+     * A body that turned by no more than this kept its yaw, in degrees: vanilla works the yaw of a
+     * standing body out again from that of its head, and that rounds its last digit.
+     */
+    private static final double SAME_YAW_DEGREES = 0.01;
+
     /** A standing animal moves less than this in a look, in blocks. */
     private static final double STANDS_BLOCKS = 0.1;
 
@@ -142,8 +148,10 @@ public final class NewcomerLookGameTests {
         }
 
         void assertKeptItsBody() {
-            this.helper.assertValueEqual(
-                    this.member.yBodyRot, this.bodyBefore, "the yaw of the body");
+            double turned = Mth.degreesDifferenceAbs(this.member.yBodyRot, this.bodyBefore);
+            this.helper.assertTrue(
+                    turned <= SAME_YAW_DEGREES,
+                    this.member + " turned its body by " + turned + " degrees");
         }
 
         void assertStood() {
@@ -155,7 +163,8 @@ public final class NewcomerLookGameTests {
 
     /**
      * Six members stand 5 to 12 blocks from the newcomer with their backs or sides to it, one
-     * stands 18 blocks away. The eighth is the leader, which holds the others in their places.
+     * stands 18 blocks away. The eighth is the leader, which holds the others in their places. The
+     * environment of the test sets {@code attention.newcomer_radius} to 16.
      */
     public static void
             aGrouplessGallimimusJoinsAHerdOfEightAndEachAwakeMemberWithinSixteenBlocksThatSeesItTurnsToItOnce(
@@ -202,6 +211,45 @@ public final class NewcomerLookGameTests {
                         look.assertStood();
                     }
                     farLook[0].assertDidNotLook("stands 18 blocks away");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The default of {@code attention.newcomer_radius}: one member stands 25 blocks from the
+     * newcomer, about as far as an animal joins a herd, and one stands 29 blocks from it. A config
+     * file that an older version of the mod wrote keeps its smaller value, and the test then fails.
+     */
+    public static void aMemberTwentyFiveBlocksAwayLooksAndOneBeyondTwentyEightDoesNot(
+            GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur leader = leaderAt(helper, 61.5, 67.5);
+        Dinosaur near = memberAt(helper, 56.5, 65.5);
+        Dinosaur far = memberAt(helper, 56.5, 69.5);
+        formHerd(helper, leader, List.of(leader, near, far));
+        ChunkLoadWatch.guard(helper);
+        Look[] looks = new Look[2];
+        helper.startSequence()
+                .thenIdle(SETTLED_TICKS)
+                .thenExecute(() -> {
+                    Dinosaur newcomer = newcomerAt(helper, 56.5, 40.5);
+                    near.setNoAi(false);
+                    far.setNoAi(false);
+                    looks[0] = new Look(helper, near, newcomer);
+                    looks[1] = new Look(helper, far, newcomer);
+                    joinHerd(helper, newcomer, leader);
+                })
+                .thenExecuteFor(
+                        LOOKS_OVER_TICKS,
+                        () -> {
+                            looks[0].tick();
+                            looks[1].tick();
+                        })
+                .thenExecute(() -> {
+                    looks[0].assertLookedOnce();
+                    looks[0].assertTurnedToIt();
+                    looks[0].assertStood();
+                    looks[1].assertDidNotLook("stands 29 blocks away");
                 })
                 .thenSucceed();
     }
@@ -549,8 +597,8 @@ public final class NewcomerLookGameTests {
 
     /**
      * A newcomer 5 blocks from the leader, on the side where the follower is not. The graze spot is
-     * 8.2 blocks from the leader at most, so both see it within 16 blocks, and it stands in the way
-     * of none.
+     * 8.2 blocks from the leader at most, so both are near enough to look at it, and it stands in
+     * the way of none.
      */
     private static Dinosaur newcomerBehind(
             GameTestHelper helper, Dinosaur leader, Dinosaur follower) {

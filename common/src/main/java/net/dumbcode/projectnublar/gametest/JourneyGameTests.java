@@ -34,7 +34,9 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -70,6 +72,15 @@ public final class JourneyGameTests {
      * to 20 blocks away. A leg of 24 blocks away from there ends where the animals live.
      */
     private static final int BLOCKS_BEFORE_EDGE = 18;
+
+    /** The height of a wall on the low ground that nobody steps up, also not from the bank. */
+    private static final int LANE_WALL = 6;
+
+    /** An adult needs about 200 ticks from its call to the bank. */
+    private static final int LANE_TICKS = 700;
+
+    /** The last row of the track before its south wall. */
+    private static final int LAST_ROW = 22;
 
     /** Velociraptors are awake for 11,400 ticks from here on. */
     static final int RAPTORS_WAKE = 8_600;
@@ -942,6 +953,233 @@ public final class JourneyGameTests {
                     pool.end(herd.animals());
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The ground is 2 blocks higher from x = 24 on. An adult Brachiosaurus steps up there, and a
+     * young of 0.3 cannot. A ramp of one-block steps leads up in the south, 5 rows beside the way,
+     * and all arrive by it. {@link #aHerdOfBrachiosaurusWithAYoungDoesNotStepUpABankOfTwoBlocks}
+     * has the bank with no ramp.
+     */
+    public static void aHerdOfBrachiosaurusWithAYoungOfThirtyPercentTakesTheRampUpATwoBlockBank(
+            GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
+        Scene herd = Scene.onTrack(helper, type, 2);
+        Obstacle bank = new Obstacle(helper);
+        placeBank(bank, 24, 62, FIRST_ROW, LAST_ROW, 2);
+        placeBank(bank, 20, 23, 18, LAST_ROW, 1);
+        Dinosaur young = herd.addYoung(type, 0.3, 4.5, 16.5);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(herd::join)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                HerdYoung.herdOf(young) == herd.group(), "it is no young of them"))
+                .thenExecute(() -> {
+                    herd.always(leaderTakesNoHighStep(helper, herd));
+                    herd.roamEast();
+                })
+                .thenWaitUntil(() -> {
+                    herd.animalList.forEach(animal -> assertIsEastOf(helper, animal, 28));
+                    assertIsEastOf(helper, young, 28);
+                })
+                .thenExecute(() -> {
+                    bank.remove();
+                    herd.end();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The herd stands in a lane that ends at a bank of 2 blocks, with no other way out. An adult
+     * steps up there, and the young of 0.3 cannot, so on its journeys the herd stays below. A step
+     * up such a bank has a high price in a search, because the body hangs over the edge: in open
+     * ground a search ends before it finds it. In the lane there are few other places to look at.
+     */
+    public static void aHerdOfBrachiosaurusWithAYoungDoesNotStepUpABankOfTwoBlocks(
+            GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
+        Scene herd = Scene.onTrack(helper, type, 2, 14);
+        Obstacle bank = new Obstacle(helper);
+        placeBank(bank, 24, 62, FIRST_ROW, LAST_ROW, 2);
+        placeLane(bank, 8, 30);
+        Dinosaur young = herd.addYoung(type, 0.3, 10.5, 12.5);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(herd::join)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                HerdYoung.herdOf(young) == herd.group(), "it is no young of them"))
+                .thenExecute(() -> {
+                    herd.always(leaderTakesNoHighStep(helper, herd));
+                    herd.roamEast();
+                })
+                .thenExecuteFor(
+                        LANE_TICKS,
+                        () -> {
+                            if (herd.phase() == Phase.NONE) {
+                                // A journey with no way ends soon, and the next one begins at once.
+                                Vec3 goal = helper.absoluteVec(new Vec3(56.5, 0, MIDDLE_ROW + 0.5));
+                                LeaderJourney.beginRoam(
+                                        herd.leader(), new Vec3(goal.x, Double.NaN, goal.z));
+                            }
+                        })
+                .thenExecute(() -> {
+                    for (Dinosaur animal : herd.animalList) {
+                        double x = place(helper, animal).x;
+                        helper.assertTrue(x < 24, "an adult is on the bank at x " + x);
+                    }
+                    bank.remove();
+                    herd.end();
+                })
+                .thenSucceed();
+    }
+
+    /** Fails in the tick in which the leader steps up more than a block and a half. */
+    private static Runnable leaderTakesNoHighStep(GameTestHelper helper, Scene herd) {
+        double[] height = {herd.leader().getY()};
+        return () -> {
+            double rise = herd.leader().getY() - height[0];
+            height[0] = herd.leader().getY();
+            helper.assertTrue(
+                    rise < 1.5,
+                    "the leader stepped up " + rise + " blocks at " + place(helper, herd.leader()));
+        };
+    }
+
+    /**
+     * A ridge of 2 blocks lies across a closed lane, and the thirsty leader steps over it to water.
+     * The test sets the other adult behind the ridge too, so the young is alone. That adult comes
+     * back over the ridge while the trip lasts, and stays with it. Two adults cannot turn beside
+     * each other in the lane, so the leader is 7 blocks farther on by then. The lane is there for
+     * the searches, as in {@link #aHerdOfBrachiosaurusWithAYoungDoesNotStepUpABankOfTwoBlocks}.
+     */
+    public static void onAnUrgentTripOverABankOfTwoBlocksAnAdultComesBackToTheYoungBelowIt(
+            GameTestHelper helper) {
+        comeBackOverARidge(helper, 0);
+    }
+
+    /** As above, and the adult is still with the young 15 seconds after the trip. */
+    public static void afterAnUrgentTripTheAdultStaysWithTheYoungBelowTheBank(
+            GameTestHelper helper) {
+        comeBackOverARidge(helper, 300);
+    }
+
+    private static void comeBackOverARidge(GameTestHelper helper, int ticksAfterTheTrip) {
+        EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
+        Scene herd = Scene.onTrack(helper, type, 2);
+        Obstacle ridge = new Obstacle(helper);
+        placeBank(ridge, 14, 16, FIRST_ROW, LAST_ROW, 2);
+        placeLane(ridge, 4, 33);
+        placeBank(ridge, 33, 33, 8, 14, LANE_WALL);
+        SwimLake pool = SwimLake.pit(helper, 28, 28, MIDDLE_ROW, MIDDLE_ROW, 1);
+        Dinosaur young = herd.addYoung(type, 0.3, 6.5, 12.5);
+        ChunkLoadWatch.guard(helper);
+        int[] together = new int[1];
+        GameTestSequence trip =
+                helper.startSequence()
+                        .thenWaitUntil(herd::join)
+                        .thenWaitUntil(() ->
+                                helper.assertTrue(
+                                        HerdYoung.herdOf(young) == herd.group(),
+                                        "it is no young of them"))
+                        .thenExecute(() -> herd.setBars(herd.leader(), FULL, 50))
+                        .thenWaitUntil(() -> {
+                            herd.assertTravels();
+                            assertIsEastOf(helper, herd.leader(), 25.5);
+                        })
+                        .thenExecute(() -> {
+                            helper.assertTrue(place(helper, young).x < 14, "the young came along");
+                            herd.follower(0).getNavigation().stop();
+                            herd.follower(0)
+                                    .setPos(helper.absoluteVec(new Vec3(18.5, FLOOR_Y, 12.5)));
+                            herd.always(() ->
+                                    helper.assertTrue(
+                                            herd.phase() != Phase.NONE
+                                                    || place(helper, herd.follower(0)).x < 14,
+                                            "the trip ended with the young alone"));
+                        })
+                        .thenWaitUntil(() -> {
+                            Dinosaur adult = herd.follower(0);
+                            double away = adult.distanceTo(young);
+                            boolean isWithIt = place(helper, adult).x < 14 && away <= 6;
+                            together[0] = isWithIt ? together[0] + 1 : 0;
+                            helper.assertTrue(
+                                    together[0] >= 60,
+                                    "the adult is at "
+                                            + place(helper, adult)
+                                            + ", "
+                                            + away
+                                            + " blocks from the young, for "
+                                            + together[0]
+                                            + " ticks");
+                        });
+        if (ticksAfterTheTrip > 0) {
+            trip.thenWaitUntil(() -> herd.assertPhase(Phase.NONE))
+                    .thenExecuteFor(
+                            ticksAfterTheTrip,
+                            () -> {
+                                double x = place(helper, herd.follower(0)).x;
+                                double away = herd.follower(0).distanceTo(young);
+                                helper.assertTrue(
+                                        x < 14 && away <= 6,
+                                        "the adult left the young: it is at x "
+                                                + x
+                                                + ", "
+                                                + away
+                                                + " away");
+                            });
+        }
+        trip.thenExecute(
+                        () -> {
+                            ridge.remove();
+                            pool.end(herd.animals());
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The way over the ridge is too long for one search in open ground, so the first one finds a
+     * part of it. The goal is water, so a second search comes after it, and a herd of a large
+     * species has one place in a tick: that search waits for the next one. The thirst gives the
+     * leader a new walk target in each tick, and the leader still gets its answer. From the end of
+     * the part it finds the rest.
+     */
+    public static void aThirstyLeaderOfALargeSpeciesGoesAPartOfItsWayWhenOneSearchFindsNoMore(
+            GameTestHelper helper) {
+        Scene herd = Scene.onTrack(helper, EntityInit.BRACHIOSAURUS.get(), 2);
+        Obstacle ridge = new Obstacle(helper);
+        placeBank(ridge, 15, 20, FIRST_ROW, LAST_ROW, 2);
+        SwimLake pool = SwimLake.pit(helper, 27, 27, MIDDLE_ROW, MIDDLE_ROW, 1);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(herd::join)
+                .thenExecute(() -> herd.setBars(herd.leader(), FULL, 50))
+                .thenExecuteAfter(100, () -> assertIsEastOf(helper, herd.leader(), 11))
+                .thenWaitUntil(() -> assertIsEastOf(helper, herd.leader(), 23))
+                .thenExecute(() -> {
+                    ridge.remove();
+                    pool.end(herd.animals());
+                })
+                .thenSucceed();
+    }
+
+    /** Two walls beside the middle rows and one at the west end. The east end stays open. */
+    private static void placeLane(Obstacle walls, int firstX, int lastX) {
+        placeBank(walls, firstX, lastX, 7, 7, LANE_WALL);
+        placeBank(walls, firstX, lastX, 15, 15, LANE_WALL);
+        placeBank(walls, firstX, firstX, 8, 14, LANE_WALL);
+    }
+
+    private static void placeBank(
+            Obstacle bank, int firstX, int lastX, int firstZ, int lastZ, int height) {
+        for (int x = firstX; x <= lastX; x++) {
+            for (int z = firstZ; z <= lastZ; z++) {
+                for (int up = 0; up < height; up++) {
+                    bank.set(new BlockPos(x, FLOOR_Y + up, z), Blocks.STONE);
+                }
+            }
+        }
     }
 
     /**

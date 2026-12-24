@@ -307,6 +307,24 @@ class BandTest {
         assertEquals(3, this.group.rank(newcomer));
     }
 
+    /** Behind a fence it has no slot on a roaming journey. On a drag it may jump the fence. */
+    @Test
+    void aMemberThatWasCutOffGetsASlotWhenTheJourneyBecomesADrag() {
+        this.travel(4, JourneyPolicy.Kind.ROAM, OPEN_ROOM);
+        UUID shutIn = this.followers.getFirst();
+        this.loaded.remove(shutIn);
+        this.group.compareOrder();
+        this.layOut();
+        assertFalse(this.group.travelOrder().contains(shutIn), "it is still in the order");
+
+        this.loaded.add(shutIn);
+        this.group.becomeDrag(HEAD, 64, 0);
+        this.layOut();
+
+        assertEquals(3, this.group.rank(shutIn), "the last of the order");
+        assertFalse(Double.isNaN(this.group.targetArcOf(shutIn)), "it has no slot");
+    }
+
     @Test
     void aMemberThatTheFirstOrderLacksGetsASlotWithTheFirstLayout() {
         this.join(0);

@@ -2,10 +2,13 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
@@ -506,6 +509,50 @@ final class RoomScenes {
                             InteractionHand.MAIN_HAND,
                             hit);
         }
+    }
+
+    /**
+     * Loads the species records again with another step for one species. The environment of the
+     * test puts them back ({@link HerdScenes.SpeciesRecordsEnvironment}).
+     */
+    static void swapStep(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, double adultStepBlocks) {
+        SpeciesRecordSwap.require(helper);
+        SpeciesData record = withStep(SpeciesRegistry.get(type), adultStepBlocks);
+        SpeciesRegistry.replace(HerdGameTests.withRecord(SpeciesRegistry.records(), type, record));
+    }
+
+    private static SpeciesData withStep(SpeciesData data, double adultStepBlocks) {
+        SpeciesData.Movement movement = data.movement();
+        SpeciesData.Movement changed =
+                new SpeciesData.Movement(
+                        movement.walkSpeed(),
+                        movement.runSpeed(),
+                        movement.walkToRunSwitchSpeed(),
+                        movement.turnRateDegPerTick(),
+                        movement.hatchlingTurnRateDegPerTick(),
+                        movement.twoBlockJump(),
+                        movement.turnRadiusBlocks(),
+                        Optional.of(adultStepBlocks),
+                        movement.pathNodeCap(),
+                        movement.leaves(),
+                        movement.breaksLogsOnCharge());
+        return new SpeciesData(
+                data.entityType(),
+                data.clade(),
+                data.stats(),
+                data.group(),
+                data.breeding(),
+                data.growth(),
+                data.behaviour(),
+                data.diet(),
+                data.fossil(),
+                changed,
+                data.look(),
+                data.carriedOver(),
+                data.body(),
+                data.mouth(),
+                data.bodyProfile());
     }
 
     static void assertPower(GameTestHelper helper, List<BlockPos> posts, boolean isPowered) {

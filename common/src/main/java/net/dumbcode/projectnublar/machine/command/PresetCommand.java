@@ -170,7 +170,7 @@ public final class PresetCommand {
     }
 
     /** Returns the dinosaur that an entity is or belongs to; null for another entity. */
-    private static @Nullable Dinosaur dinosaurOf(@Nullable Entity entity) {
+    static @Nullable Dinosaur dinosaurOf(@Nullable Entity entity) {
         Entity owner = entity instanceof DinosaurPart part ? part.getParent() : entity;
         return owner instanceof Dinosaur animal ? animal : null;
     }

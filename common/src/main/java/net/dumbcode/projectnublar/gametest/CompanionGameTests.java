@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.CalfDistance;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -20,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -43,6 +46,9 @@ public final class CompanionGameTests {
 
     /** The time after dusk at which a day-active animal sleeps: its window is 16,000 to 24,000. */
     private static final int NIGHT = 17_000;
+
+    /** A day time outside of that window. */
+    private static final int MORNING = 1_000;
 
     /** The step of the mother: slower than the walk of a Triceratops hatchling. */
     private static final double MOTHER_STEP = 0.035;
@@ -582,6 +588,55 @@ public final class CompanionGameTests {
 
         helper.assertFalse(calf.companion().walksToRest(), "it walks on with an empty bar");
         helper.succeed();
+    }
+
+    /**
+     * The walk to the rest ends as soon as the young is in the block of its place, here 0.85 blocks
+     * from the place itself. It lies down there, and in the morning it strolls again: a walk target
+     * that nobody ends would keep it where it is.
+     */
+    public static void aYoungThatSleptInTheBlockOfItsPlaceWalksAgainInTheMorning(
+            GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Dinosaur young = youngAt(helper, type, 0.3, 9, 12.5);
+        Dinosaur companion = youngAt(helper, type, 0.3, 16, 12.5);
+        // It looks to the south, so its west side is the place, at x 13.9.
+        double gap = CalfDistance.beside(companion.spacingWidth(), young.spacingWidth(), true);
+        Vec3 bed = helper.absoluteVec(BabyGameTests.at(13.9 + gap, 12.5));
+        companion.snapTo(bed.x, bed.y, bed.z, 0F, 0F);
+        BrainUtil.setMemory(companion, MemoryModuleTypeInit.IS_RESTING.get(), true);
+        link(helper, young, List.of(companion));
+
+        helper.assertFalse(young.companion().isReadyToRest(), "it lies down far from it");
+        WalkTarget walk = BrainUtil.getMemory(young, MemoryModuleType.WALK_TARGET);
+        BlockPos goal = walk.getTarget().currentBlockPosition();
+        young.setPos(helper.absoluteVec(BabyGameTests.at(13.05, 12.5)));
+        double away = walk.getTarget().currentPosition().distanceTo(young.position());
+        helper.assertTrue(
+                young.blockPosition().equals(goal) && away > 0.8,
+                "the scene is wrong: its place is " + away + " blocks away, in " + goal);
+        Vec3 start = young.position();
+        helper.setTime(NIGHT);
+        young.setNoAi(false);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(young.isResting(), "it is awake"))
+                .thenExecute(() -> {
+                    WalkTarget left = BrainUtil.getMemory(young, MemoryModuleType.WALK_TARGET);
+                    helper.assertTrue(
+                            left == null || !left.getTarget().currentBlockPosition().equals(goal),
+                            "it sleeps with the walk target of its way to the rest");
+                    helper.setTime(MORNING);
+                    DinoNeedsUtils.setCurrentStamina(young, DinoNeedsUtils.getMaxStamina(young));
+                })
+                .thenWaitUntil(
+                        () -> helper.assertFalse(HerdNeeds.isDown(young), "it does not get up"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                young.position().distanceTo(start) > 1.5,
+                                "it stands still after its sleep"))
+                .thenSucceed();
     }
 
     // The set-up.

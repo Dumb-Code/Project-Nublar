@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
@@ -38,6 +39,9 @@ final class RoomFills {
 
     private @Nullable Job running;
     private int cellsOfLastTick;
+
+    /** No measure begins before this game time ({@link #rulesChanged}). */
+    private long heldUntil;
 
     RoomFills(RoomRecords records) {
         this.records = records;
@@ -171,6 +175,9 @@ final class RoomFills {
 
     private boolean beginNext(ServerLevel level) {
         long now = level.getGameTime();
+        if (now < this.heldUntil) {
+            return false;
+        }
         List<RoomRecord> without = new ArrayList<>();
         for (Iterator<Job> jobs = this.waiting.iterator();
                 jobs.hasNext() && this.running == null; ) {
@@ -269,6 +276,18 @@ final class RoomFills {
         if (this.isTouched(chunk, pos)) {
             this.running.isDirty |=
                     RoomRecord.differs(level, pos, before, after, this.running.filter);
+        }
+    }
+
+    /**
+     * Hears that the rules changed: the running measure has some cells by the old ones. An animal
+     * takes its new step only in its next growth pass, so no measure begins before each has had
+     * one: it would keep the old step to its end, and nobody would measure again.
+     */
+    void rulesChanged(long now) {
+        this.heldUntil = now + GrowthCurve.PASS_TICKS;
+        if (this.running != null) {
+            this.running.isDirty = true;
         }
     }
 

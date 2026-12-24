@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
@@ -767,6 +769,59 @@ public final class RoomGameTests {
                             RoomRecords.peek(animal).version() > version[0], "no new result");
                     animal.discard();
                 })
+                .thenSucceed();
+    }
+
+    /** After a reload an animal can have another step, or other leaves can hold it. */
+    public static void aReloadOfTheRulesMarksTheRecordStaleAndThePenIsMeasuredAgain(
+            GameTestHelper helper) {
+        new Pen(helper, ROW, ROW, 7).build(Blocks.OAK_FENCE);
+        Dinosaur animal = RoomScenes.loner(helper);
+        ChunkLoadWatch.guard(helper);
+        int[] version = new int[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> RoomScenes.assertClosed(helper, animal, SMALL_PEN))
+                .thenExecute(() -> {
+                    version[0] = RoomRecords.peek(animal).version();
+                    RuleReloads.changed();
+                })
+                .thenExecuteAfter(1, () -> RoomScenes.assertStale(helper, animal))
+                .thenWaitUntil(() -> RoomScenes.assertClosed(helper, animal, SMALL_PEN))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            RoomRecords.peek(animal).version() > version[0], "no new result");
+                    animal.discard();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A block of stone 2 high stands in the pen, and a reload gives the species a step of 3. The
+     * animal takes that step 8 ticks after its last growth pass, and the reload comes right after a
+     * pass. The last measure is so old that a new one may begin at once.
+     */
+    public static void aPenIsMeasuredWithTheNewStepAfterAReload(GameTestHelper helper) {
+        new Pen(helper, ROW, ROW, 7).build(Blocks.OAK_FENCE);
+        BlockPos top = new BlockPos(ROW + 4, FLOOR_Y + 2, ROW);
+        BlockPos.betweenClosed(top.offset(-1, -2, -1), top.offset(1, -1, 1))
+                .forEach(place -> helper.setBlock(place, Blocks.STONE));
+        Dinosaur animal = RoomScenes.loner(helper);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> RoomScenes.assertKnows(helper, animal, top, false))
+                .thenIdle(REFILL_GAP)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                (animal.tickCount + animal.getId()) % GrowthCurve.PASS_TICKS == 0,
+                                "its growth pass is not now"))
+                .thenExecute(() -> RoomScenes.swapStep(helper, EntityInit.GALLIMIMUS.get(), 3))
+                .thenExecuteAfter(
+                        2 * GrowthCurve.PASS_TICKS,
+                        () -> {
+                            helper.assertTrue(animal.maxUpStep() >= 2, "it has its old step");
+                            RoomScenes.assertKnows(helper, animal, top, true);
+                            animal.discard();
+                        })
                 .thenSucceed();
     }
 

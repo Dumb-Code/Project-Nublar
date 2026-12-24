@@ -174,6 +174,22 @@ class MovementGaitTest {
     }
 
     @Test
+    void aLatePacketDoesNotMakeAWalkerRun() {
+        // A Brachiosaurus as the client saw it at its walk: one still tick, and then a piece of 3 ticks that makes up for
+        // it. Before, it showed its run for the rest of the way.
+        double[] steps = {0D, 0.065D, 0.065D, 0.0867D, 0.0867D, 0.0867D};
+        ClassAdult brachiosaurus = ADULTS.get(5);
+        MovementGait gait = new MovementGait();
+        for (int i = 0; i < 100; i++) {
+            brachiosaurus.tick(gait, 0.065D);
+        }
+        for (int i = 0; i < 60; i++) {
+            brachiosaurus.tick(gait, i < steps.length ? steps[i] : 0.065D);
+            assertSame(MovementGait.Gait.WALK, gait.gait(), "tick " + i);
+        }
+    }
+
+    @Test
     void aGaitIsHeldForTheMinimumTimeAfterASwitch() {
         MovementGait gait = new MovementGait();
         gait.tick(WALK, ATTRIBUTE, WALK_CLIP, RUN_CLIP);

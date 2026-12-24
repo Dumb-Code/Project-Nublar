@@ -206,20 +206,21 @@ final class PathSearch {
      * A second search that was refused.
      *
      * @param goal where the walk goes to
-     * @param walk the walk target of a walk to food or water; a hunt has its prey in the goal
      * @param first what the first search gave
      * @param askTime the game time of the last request for it
      */
-    private record KeptRetry(Goal goal, @Nullable WalkTarget walk, Path first, long askTime) {}
+    private record KeptRetry(Goal goal, Path first, long askTime) {}
 
     /**
      * The limits of the way to one goal.
      *
      * @param goal the goal
      * @param jumpRise the highest rise that the way may jump, in blocks
+     * @param stepRise the highest rise that the way may step up, in blocks
      * @param swimAllowed whether the way may lead through water in which the animal swims
      */
-    private record JourneyLimits(BlockPos goal, double jumpRise, boolean swimAllowed) {}
+    private record JourneyLimits(
+            BlockPos goal, double jumpRise, double stepRise, boolean swimAllowed) {}
 
     /** The request that runs now. */
     private static final class Request {
@@ -382,9 +383,14 @@ final class PathSearch {
         this.keptRetry = this.keptRetryFor(goal);
     }
 
+    /**
+     * Whether the hunt or the walk of a kept second search still lasts. A walk counts by its goal
+     * and not by its walk target: a thirsty animal gets a new one in each tick. A search of a large
+     * species waits for the next tick each time, so it never came to its end.
+     */
     private boolean isStillWanted(KeptRetry kept) {
-        boolean isSameWalk = kept.goal().preyId() != NO_PREY || kept.walk() == this.walkTarget();
-        return isSameWalk && this.level.getGameTime() - kept.askTime() <= KEPT_TICKS;
+        boolean lasts = kept.goal().preyId() != NO_PREY || this.isNeedGoal(kept.goal());
+        return lasts && this.level.getGameTime() - kept.askTime() <= KEPT_TICKS;
     }
 
     private void leaveLine() {
@@ -600,9 +606,9 @@ final class PathSearch {
             limit = this.limitsInUse;
         }
         if (limit != null && goal.isNear(limit.goal())) {
-            this.evaluator.setLimits(limit.jumpRise(), limit.swimAllowed());
+            this.evaluator.setLimits(limit.jumpRise(), limit.stepRise(), limit.swimAllowed());
         } else {
-            this.evaluator.setLimits(Double.POSITIVE_INFINITY, true);
+            this.evaluator.setLimits(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, true);
         }
         int landPlaces = this.finder.nodesOf(visitedShare);
         this.evaluator.setLandNodes(landPlaces);
@@ -747,8 +753,7 @@ final class PathSearch {
             int reachRange,
             float visitedShare) {
         if (!this.admit(now)) {
-            WalkTarget walk = now.goal.preyId() == NO_PREY ? this.walkTarget() : null;
-            this.keptRetry = new KeptRetry(now.goal, walk, first, this.level.getGameTime());
+            this.keptRetry = new KeptRetry(now.goal, first, this.level.getGameTime());
             return null;
         }
         this.keptRetry = null;
@@ -827,6 +832,10 @@ final class PathSearch {
      * which would note the goal for its next plan and start its clocks again. The places are those
      * of a walk.
      *
+     * <p>While the game is frozen its time stands still, so no place comes back. Then the search
+     * takes none. Only an animal that a player rides still ticks meanwhile, and its own searches go
+     * through the gate as always.
+     *
      * @return the path; null when the animal can plan none now, or when the level has no place left
      *     in this tick
      */
@@ -839,7 +848,8 @@ final class PathSearch {
             return null;
         }
         SearchAdmission gate = SearchAdmission.of(server, TravelKeys.pathBudgetPerTick());
-        if (!SearchAdmission.admitNoQueue(this.mob.getUUID(), server.getGameTime(), gate)) {
+        if (server.tickRateManager().runsNormally()
+                && !SearchAdmission.admitNoQueue(this.mob.getUUID(), server.getGameTime(), gate)) {
             this.lastResult = SearchResult.REFUSED;
             return null;
         }
@@ -868,8 +878,8 @@ final class PathSearch {
      * Sets the limits of each search to a goal. A path in use to that goal whose rest breaks them
      * is given up now.
      */
-    void setJourneyLimits(BlockPos goal, double jumpRise, boolean swimAllowed) {
-        JourneyLimits limit = new JourneyLimits(goal.immutable(), jumpRise, swimAllowed);
+    void setJourneyLimits(BlockPos goal, double jumpRise, double stepRise, boolean swimAllowed) {
+        JourneyLimits limit = new JourneyLimits(goal.immutable(), jumpRise, stepRise, swimAllowed);
         Path path = this.navigation.getPath();
         JourneyLimits last = this.limits;
         if (path == null || path.isDone()) {
@@ -893,21 +903,43 @@ final class PathSearch {
         this.limitsInUse = null;
     }
 
-    /** Whether the rest of a path has a jump or a swim that the limits forbid. */
+    /** Whether the rest of a path has a jump, a step or a swim that the limits forbid. */
     private boolean breaksLimits(Path path, JourneyLimits limit) {
+        boolean hasStepLimit = limit.stepRise() < this.mob.maxUpStep();
         for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
             Node node = path.getNode(i);
             if (!limit.swimAllowed() && node.type == PathType.WATER) {
                 return true;
             }
-            // The jump to the next place of the path has begun already.
-            if (node instanceof JumpEdge.Landing
-                    && i > path.getNextNodeIndex()
-                    && !StepRule.allowed(this.riseOfJump(path, i), limit.jumpRise())) {
+            if (i == path.getNextNodeIndex()) {
+                // The jump or the step to the next place of the path has begun already.
+                continue;
+            }
+            if (node instanceof JumpEdge.Landing) {
+                if (!StepRule.allowed(this.riseOfJump(path, i), limit.jumpRise())) {
+                    return true;
+                }
+            } else if (hasStepLimit
+                    && !StepRule.allowed(this.riseOfStep(path, i), limit.stepRise())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * How much higher a place of a path lies than the one before it, as the blocks are now; 0 for a
+     * way out of the water, or when its land is not loaded.
+     */
+    private double riseOfStep(Path path, int number) {
+        boolean isKnown =
+                path.getNode(number - 1).type != PathType.WATER
+                        && this.level.isLoaded(path.getNodePos(number - 1))
+                        && this.level.isLoaded(path.getNodePos(number));
+        return isKnown
+                ? this.navigation.groundYAt(path.getEntityPosAtNode(this.mob, number))
+                        - this.navigation.groundYAt(path.getEntityPosAtNode(this.mob, number - 1))
+                : 0;
     }
 
     /**

@@ -734,18 +734,30 @@ public final class Companion {
      * @return {@code false} while it walks
      */
     public boolean isReadyToRest() {
-        if (this.link == null) {
-            return true;
-        }
-        long now = this.owner.level().getGameTime();
-        if (this.restPlace == null || now > this.restWalkEnd + REST_LATE_TICKS) {
-            return !startRestWalk(now);
-        }
-        if (now < this.restWalkEnd && isStillWalkingToRest()) {
+        if (this.link != null && isOnRestWalk(this.owner.level().getGameTime())) {
             return false;
         }
-        this.restPlace = null;
+        endRestWalk();
         return true;
+    }
+
+    private boolean isOnRestWalk(long now) {
+        return this.restPlace == null || now > this.restWalkEnd + REST_LATE_TICKS
+                ? startRestWalk(now)
+                : now < this.restWalkEnd && isStillWalkingToRest();
+    }
+
+    /**
+     * Forgets the place, and takes the walk target of that walk away. The walk behaviour begins no
+     * walk to the block in which the young is already, so it would not end this one either, and the
+     * young would stand still after its sleep.
+     */
+    private void endRestWalk() {
+        this.restPlace = null;
+        WalkTarget walk = BrainUtil.getMemory(this.owner, MemoryModuleType.WALK_TARGET);
+        if (walk != null && walk.getTarget() instanceof RestTracker) {
+            BrainUtil.clearMemory(this.owner, MemoryModuleType.WALK_TARGET);
+        }
     }
 
     private boolean startRestWalk(long now) {
@@ -824,7 +836,7 @@ public final class Companion {
                 return followToRest(other);
             }
         }
-        if (isWithin(this.restPlace, REST_PLACE_BLOCKS)) {
+        if (isAtRestPlace(this.owner.position(), this.restPlace)) {
             // The companion is still awake: it can have moved on since the place was chosen.
             this.restMoves++;
             return !this.isRestPlaceFinal
@@ -858,9 +870,13 @@ public final class Companion {
         return true;
     }
 
-    private boolean isWithin(Vec3 place, double blocks) {
-        return Mth.square(place.x - this.owner.getX()) + Mth.square(place.z - this.owner.getZ())
-                <= blocks * blocks;
+    /**
+     * Whether a body is at its place for a rest: near it, or in the same block. There the walk ends
+     * in any case, up to 1.4 blocks from the place, and no new one begins.
+     */
+    static boolean isAtRestPlace(Vec3 body, Vec3 place) {
+        return place.subtract(body).horizontalDistance() <= REST_PLACE_BLOCKS
+                || BlockPos.containing(body).equals(BlockPos.containing(place));
     }
 
     /**

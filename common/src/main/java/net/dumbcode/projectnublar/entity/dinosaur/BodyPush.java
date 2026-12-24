@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.PassingMates;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -23,14 +24,18 @@ public final class BodyPush {
      * Pushes two bodies away from each other, as vanilla's {@code Entity.push(Entity)} does, but
      * each by its push share ({@link MassRules#pushShare}): the light body of a pair moves as in
      * vanilla, and a body ten times heavier than the other does not move. Does nothing for two
-     * passengers of one vehicle and for a body with no physics. A body that carries a passenger or
-     * is not pushable keeps its speed.
+     * passengers of one vehicle, for a body with no physics and for two herd mates of which one
+     * walks through the other ({@link PassingMates#walkThroughEachOther}). A body that carries a
+     * passenger or is not pushable keeps its speed.
      *
      * @param animal the dinosaur
      * @param other the living body that it touches, a dinosaur or not
      */
     public static void pushApart(Dinosaur animal, LivingEntity other) {
-        if (animal.isPassengerOfSameVehicle(other) || animal.noPhysics || other.noPhysics) {
+        if (animal.isPassengerOfSameVehicle(other)
+                || animal.noPhysics
+                || other.noPhysics
+                || PassingMates.walkThroughEachOther(animal, other)) {
             return;
         }
         double x = other.getX() - animal.getX();

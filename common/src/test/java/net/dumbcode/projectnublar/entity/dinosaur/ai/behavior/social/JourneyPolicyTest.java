@@ -615,8 +615,9 @@ class JourneyPolicyTest {
         assertFalse(JourneyPolicy.isFarEnoughInland(9.9D, 5D, 6D), "2 body lengths at least");
         assertTrue(JourneyPolicy.isFarEnoughInland(10D, 5D, 6D));
         assertFalse(JourneyPolicy.isFarEnoughInland(19D, 5D, 20D), "the last slot of a large herd lies in the water");
-        assertTrue(JourneyPolicy.isFarEnoughInland(20D, 5D, 20D));
-        assertEquals(14D, JourneyPolicy.blocksToWalkInland(6D, 5D, 20D), 1.0E-9D);
+        assertFalse(JourneyPolicy.isFarEnoughInland(21.9D, 5D, 20D), "the last slot lies at the edge when the herd grows");
+        assertTrue(JourneyPolicy.isFarEnoughInland(22D, 5D, 20D));
+        assertEquals(16D, JourneyPolicy.blocksToWalkInland(6D, 5D, 20D), 1.0E-9D);
     }
 
     @Test

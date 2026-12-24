@@ -96,7 +96,21 @@ public final class HerdNeeds {
         long dayTime = dinosaur.level().getOverworldClockTime();
         return sleepsNow(dinosaur.getSpeciesData().inSleepWindow(dayTime),
                 isRising(dinosaur), dinosaur.onGround() && !dinosaur.isInWater(),
-                DinoNeedsUtils.isDehydratedOrStarving(dinosaur), travels(dinosaur));
+                DinoNeedsUtils.isDehydratedOrStarving(dinosaur), isKeptAwake(dinosaur));
+    }
+
+    private static boolean isKeptAwake(Dinosaur animal) {
+        DinoGroup herd = herdOf(animal);
+        return isOnJourney(animal, herd)
+                && !(animal.isYoung() && sleepsWithLeader(herd.pause(), herd.leaderRising()));
+    }
+
+    /**
+     * Whether a young of a herd on a journey may sleep in its window: while the leader rests. A member gets
+     * its sign to lie down at its rest spot then ({@link #lieDown}); a young has no such spot.
+     */
+    static boolean sleepsWithLeader(JourneyPolicy.Pause pause, boolean leaderRising) {
+        return pause == JourneyPolicy.Pause.REST && !leaderRising;
     }
 
     /**
@@ -125,14 +139,14 @@ public final class HerdNeeds {
 
     /**
      * Returns whether an animal may walk to water or food now, or drink or eat where it is. An animal whose herd is
-     * on no journey may do so at any time.
+     * on no journey may do so at any time. A young has the rule of a follower of the herd of its adult.
      *
      * @param animal the animal
      * @param need   what the walk or the meal is for
      */
     public static boolean mayLeaveFor(Dinosaur animal, Need need) {
-        DinoGroup group = GroupManager.groupOf(animal);
-        if (group == null || !travels(animal)) {
+        DinoGroup group = herdOf(animal);
+        if (!isOnJourney(animal, group)) {
             return true;
         }
         boolean leads = group.isLeader(animal.getUUID());
@@ -218,7 +232,7 @@ public final class HerdNeeds {
         if (dinosaur.isWaterTired()) {
             return true;
         }
-        DinoGroup group = GroupManager.groupOf(dinosaur);
+        DinoGroup group = herdOf(dinosaur);
         // A drag is urgent but has no need behind it: followers rest only when critical, as on a roaming journey.
         if (!isTravellingFollower(dinosaur, group) || group.journeyKind() == JourneyPolicy.Kind.URGENT && !group.dragged()
                 || group.pause() == JourneyPolicy.Pause.REST) {
@@ -230,12 +244,32 @@ public final class HerdNeeds {
     }
 
     private static boolean isTravellingFollower(Dinosaur dinosaur, @Nullable DinoGroup group) {
-        return group != null && travels(dinosaur) && !group.isLeader(dinosaur.getUUID());
+        return isOnJourney(dinosaur, group) && !group.isLeader(dinosaur.getUUID());
     }
 
-    /** Returns whether an animal is on a journey with its herd: not one that a fence cuts off from it. */
+    /**
+     * Returns whether an animal is on a journey as a member of its herd: not one that a fence cuts off from it. The
+     * client gets this answer. It is {@code false} for a young, but the rules above hold for a young too.
+     */
     public static boolean travels(Dinosaur animal) {
+        return isOnJourney(animal, GroupManager.groupOf(animal));
+    }
+
+    /**
+     * The herd whose journey counts for an animal: its own, or that of the adult of a young; {@code null} with none.
+     * A young that has lost its adult lives by its own needs: it does not follow any more ({@link CalfFollow}), and
+     * its herd can stand on a journey for days in land that is not loaded.
+     */
+    private static @Nullable DinoGroup herdOf(Dinosaur animal) {
         DinoGroup group = GroupManager.groupOf(animal);
+        if (group != null || !animal.isYoung()) {
+            return group;
+        }
+        Dinosaur adult = HerdYoung.adultOf(animal);
+        return adult != null && CalfFollow.isInReach(animal, adult) ? GroupManager.groupOf(adult) : null;
+    }
+
+    private static boolean isOnJourney(Dinosaur animal, @Nullable DinoGroup group) {
         return group != null && group.state() == HerdState.TRAVEL && !RoomRecords.isCutOff(animal);
     }
 }

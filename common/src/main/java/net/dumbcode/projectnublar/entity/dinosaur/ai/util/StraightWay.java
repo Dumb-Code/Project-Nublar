@@ -152,7 +152,9 @@ final class StraightWay {
      */
     void check(Path path) {
         long now = this.level().getGameTime();
-        if (now >= this.nextPlanTime && this.navigation.isInDoubt() && this.isStoppedOn(path)) {
+        if (now >= this.nextPlanTime
+                && this.navigation.isInDoubt()
+                && this.isStoppedOn(path)) {
             this.planAgain(now);
             return;
         }
@@ -272,9 +274,9 @@ final class StraightWay {
     }
 
     /**
-     * Asks for a new path, because the old one can lead through the block right before the body. A
-     * path that is only marked gets its new plan up to a second later, and a runner is in the lava
-     * by then. So the animal gives it up, every {@value #LOOK_TICKS} ticks at most.
+     * Asks for a new path, because the old one can lead through the block right before the body.
+     * A path that is only marked gets its new plan up to a second later, and a runner is in the
+     * lava by then. So the animal gives it up, every {@value #LOOK_TICKS} ticks at most.
      */
     private void planAgain(long now) {
         if (now < this.nextPlanTime) {

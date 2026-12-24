@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 
 /**
  * The keys of the server config for the travel of dinosaurs (F2.2), for the herd and path classes,
@@ -10,6 +11,11 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 public final class TravelKeys {
     private TravelKeys() {
         throw new AssertionError("no instances");
+    }
+
+    /** Returns the number of loads and reloads of the rules so far ({@link RuleReloads#count}). */
+    public static int ruleLoads() {
+        return RuleReloads.count();
     }
 
     /**

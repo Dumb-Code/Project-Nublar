@@ -26,28 +26,31 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * No young is left alone behind a fence that it cannot jump (A9, D1094).
+ * No young is left alone behind a fence that it cannot jump, or below a bank that it cannot climb
+ * (A9, D1094).
  *
  * <ul>
- *   <li><b>In a herd</b> ({@link #look}): on an urgent journey the adults jump. A young, or a small
- *       member, that cannot jump after them is held. One adult goes back to it and stays, until it
- *       can follow or the journey has ended. The other animals go on. On a roaming journey nobody
- *       is held, because the leader takes no jump that is too high for one of them ({@link
- *       LeaderJourney#roamJumpLimit}). The leader never goes back while another adult can: it would
- *       take the whole herd along. With no other adult it does so after its journey, as a parent
- *       with no herd ({@link #tickLeader}).
+ *   <li><b>In a herd</b> ({@link #look}): on an urgent journey the adults jump, and large ones step
+ *       up a high bank. A young, or a small member, that cannot get up after them is held. One
+ *       adult goes back to it and stays, until it can follow or the journey has ended. The other
+ *       animals go on. On a roaming journey nobody is held, because the leader takes no jump and no
+ *       step that is too high for one of them ({@link LeaderJourney#roamJumpLimit}). A step down
+ *       holds nobody. The leader never goes back while another adult can: it would take the whole
+ *       herd along. With no other adult it does so after its journey, as a parent with no herd
+ *       ({@link #tickLeader}).
  *   <li><b>A parent with no herd</b> (one object of this class per animal): its stroll takes no
- *       jump that its young cannot make ({@link #mayStrollTo}). On a hunt and on its way to food or
- *       water it jumps. When that walk is over and a young stands on the other side of the jump, it
- *       goes back before it strolls again ({@link #tickAlone}).
+ *       jump and no step that its young cannot make ({@link #mayStrollTo}). On a hunt and on its
+ *       way to food or water it jumps, and steps as high as it can. When that walk is over and a
+ *       young stands on the other side, it goes back before it strolls again ({@link #tickAlone}).
  * </ul>
  *
  * <p>Which young follow an adult says {@link HerdYoung}. That bond stays when the two are far
  * apart, and it ends when the young takes another adult, so a way back ends then too.
  *
- * <p>Cost: a herd whose trail has a jump makes one look per 20 ticks: for each member and each
- * young one search of the trail. An adult with no herd and a leader have one compare per tick, and
- * the look at its young only after a jump. Server thread only.
+ * <p>Cost: a herd whose trail has a jump or a high step makes one look per 20 ticks: for each
+ * member and each young one search of the trail. An adult with no herd and a leader have a few
+ * compares per tick, and the look at its young only after a jump or a high step. Server thread
+ * only.
  */
 public final class YoungGuard {
     /** Animals that are held within this distance of each other have one adult. In blocks. */
@@ -70,10 +73,22 @@ public final class YoungGuard {
     /** Where the body was when its jump began; {@code null} while it does not jump. */
     private @Nullable Vec3 jumpStart;
 
-    /** The middle of the last jump, until its young are on the same side again; else null. */
+    /**
+     * The middle of the last jump, or the edge of the last high step, until its young are on the
+     * same side again; else null.
+     */
     private @Nullable Vec3 jumpMiddle;
 
     private Vec3 jumpWay = Vec3.ZERO;
+
+    /** Where the body was in the tick before; the height is NaN when nobody looked then. */
+    private double lastX;
+
+    private double lastY = Double.NaN;
+    private double lastZ;
+
+    /** How high the body stepped up since the tick before, if not each animal can do so; else 0. */
+    private double stepRise;
 
     /** Whether the navigation has the limits of a stroll. */
     private boolean hasLimits;
@@ -100,15 +115,20 @@ public final class YoungGuard {
         return control == null ? 0 : control.jumpRiseBlocks();
     }
 
+    /** Returns how high this adult stepped up in this tick, in blocks; 0 for none or a low step. */
+    double stepRise() {
+        return this.stepRise;
+    }
+
     /**
-     * Finds the animals that a jump of the leader holds back, names an adult for each group of them
-     * and sends it there.
+     * Finds the animals that a jump or a high step of the leader holds back, names an adult for
+     * each group of them and sends it there.
      */
     static void look(ServerLevel level, Dinosaur leader, DinoGroup group) {
         LeaderTrail trail = group.trail();
-        if (trail.size() == 0 || trail.highestJump(trail.tailArc(), trail.headArc()) <= 0) {
+        if (trail.size() == 0 || !hasObstacle(trail, trail.tailArc(), trail.headArc())) {
             if (group.journey().hasGuards()) {
-                group.journey().setGuards(Set.of());
+                group.journey().setGuards(Map.of());
             }
             return;
         }
@@ -136,13 +156,41 @@ public final class YoungGuard {
                     }
                 });
         Map<UUID, UUID> guards = nameGuards(held, adults);
-        group.journey().setGuards(guards.keySet());
+        group.journey().setGuards(guards);
         guards.forEach((guard, young) -> sendTo(level, trail, guard, young));
     }
 
-    /** Whether the leader jumped higher than an animal can, farther on along the trail. */
+    /** Whether an adult that goes back to a young is not with it yet. */
+    static boolean isOnItsWay(ServerLevel level, DinoGroup group) {
+        for (Map.Entry<UUID, UUID> pair : group.journey().guards().entrySet()) {
+            Dinosaur guard = GroupManager.resolve(level, pair.getKey());
+            Dinosaur young = GroupManager.resolve(level, pair.getValue());
+            if (guard != null && young != null && !isWith(group.trail(), guard, young)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether an adult is near a young, with no obstacle of the trail between them. */
+    private static boolean isWith(LeaderTrail trail, Dinosaur guard, Dinosaur young) {
+        return isNear(guard, young)
+                && !hasObstacle(trail, arcOf(young, trail), arcOf(guard, trail));
+    }
+
+    /** Whether the leader jumped or stepped up between two places of its trail. */
+    private static boolean hasObstacle(LeaderTrail trail, double fromArc, double toArc) {
+        return trail.highestJump(fromArc, toArc) > 0 || trail.highestStep(fromArc, toArc) > 0;
+    }
+
+    /** Whether the leader jumped or stepped higher than an animal can, farther along the trail. */
     private static boolean isHeld(Dinosaur animal, LeaderTrail trail) {
-        return trail.highestJump(arcOf(animal, trail), trail.headArc()) > jumpRise(animal);
+        return isHeld(HerdReach.of(animal), arcOf(animal, trail), trail);
+    }
+
+    static boolean isHeld(HerdReach reach, double arc, LeaderTrail trail) {
+        return trail.highestJump(arc, trail.headArc()) > reach.jumpRise()
+                || !BodyFit.canStep(trail.highestStep(arc, trail.headArc()), reach.climbRise());
     }
 
     private static double arcOf(Dinosaur animal, LeaderTrail trail) {
@@ -244,7 +292,7 @@ public final class YoungGuard {
                 || HerdNeeds.isDown(guard)) {
             return;
         }
-        boolean isBehindJump = trail.highestJump(arcOf(young, trail), arcOf(guard, trail)) > 0;
+        boolean isBehindJump = hasObstacle(trail, arcOf(young, trail), arcOf(guard, trail));
         if (!isBehindJump && isNear(guard, young)) {
             return;
         }
@@ -262,22 +310,54 @@ public final class YoungGuard {
         BrainUtil.setMemory(
                 adult,
                 MemoryModuleType.WALK_TARGET,
-                new WalkTarget(new YoungTracker(young), SPEED, closeEnough));
+                new WalkTarget(new YoungTracker(adult, young), SPEED, closeEnough));
     }
 
-    /** The young as the goal of a walk, which ends at the {@link #blockOf} it. */
+    /** The young as the goal of a walk, which ends at the {@link #blockOf} it or beside that. */
     private static final class YoungTracker extends EntityTracker {
+        private final Dinosaur adult;
         private final Dinosaur young;
 
-        YoungTracker(Dinosaur young) {
+        YoungTracker(Dinosaur adult, Dinosaur young) {
             super(young, false);
+            this.adult = adult;
             this.young = young;
         }
 
         @Override
         public BlockPos currentBlockPosition() {
-            return blockOf(this.young);
+            BlockPos block = blockOf(this.young);
+            int columns = BodyFit.cells(this.adult.getBbWidth());
+            return columns == 1 || this.young.isRemoved()
+                    ? block
+                    : roomBeside(block, columns, at -> isUnderfoot(this.young, at));
         }
+    }
+
+    /**
+     * Returns the goal of a wide adult that goes to a young. A path counts the first column of a
+     * body, the one in the north-west, and the others need room behind it. A young often stands at
+     * the foot of the step that held it back. With the step in the east or the south an adult has
+     * no room in the block of the young, and it stopped on top of the step.
+     *
+     * @param block the block of the young
+     * @param columns how many block columns the adult covers on one axis
+     * @param isFree whether nothing in a block is higher than the feet of the young
+     * @return the nearest first column with room for the adult over that block, or the same block
+     *     with none
+     */
+    static BlockPos roomBeside(BlockPos block, int columns, Predicate<BlockPos> isFree) {
+        int last = columns - 1;
+        for (int away = 0; away <= 2 * last; away++) {
+            for (int west = Math.max(0, away - last); west <= Math.min(away, last); west++) {
+                BlockPos first = block.offset(-west, 0, west - away);
+                if (BlockPos.betweenClosedStream(first, first.offset(last, 0, last))
+                        .allMatch(isFree)) {
+                    return first;
+                }
+            }
+        }
+        return block;
     }
 
     /** Returns the block where an adult finds a young: its own, or the one beside an obstacle. */
@@ -293,14 +373,20 @@ public final class YoungGuard {
             return own;
         }
         return besideObstacle(
-                young.position(),
-                own,
-                shape.bounds().getCenter(),
-                at ->
-                        isUnderfoot(
-                                level.getBlockState(at).getCollisionShape(level, at),
-                                at.getY(),
-                                young.getY()));
+                young.position(), own, shape.bounds().getCenter(), at -> isUnderfoot(young, at));
+    }
+
+    /**
+     * Whether nothing in a block near a young is higher than its feet. A block in land that is not
+     * loaded is not free: a look at it would load the land, several times per tick.
+     */
+    private static boolean isUnderfoot(Dinosaur young, BlockPos at) {
+        Level level = young.level();
+        if (!level.isLoaded(at)) {
+            return false;
+        }
+        VoxelShape shape = level.getBlockState(at).getCollisionShape(level, at);
+        return isUnderfoot(shape, at.getY(), young.getY());
     }
 
     /**
@@ -340,8 +426,8 @@ public final class YoungGuard {
     // A parent with no herd.
 
     /**
-     * Prepares a stroll of an animal with no herd: with young, its way takes no jump that one of
-     * them cannot make. So it goes round a fence, or only as far as the fence.
+     * Prepares a stroll of an animal with no herd: with young, its way takes no jump and no step
+     * that one of them cannot make. So it goes round a fence, or only as far as the fence.
      *
      * @param animal the animal
      * @param place where the stroll goes to, or null when there is none
@@ -352,16 +438,23 @@ public final class YoungGuard {
         if (place == null || control == null) {
             return true;
         }
-        double[] lowest = {Double.POSITIVE_INFINITY};
-        HerdYoung.forEachYoungOf(animal, young -> lowest[0] = Math.min(lowest[0], jumpRise(young)));
+        HerdReach reach = youngReach(animal);
         YoungGuard guard = animal.youngGuard();
-        if (lowest[0] < jumpRise(animal)) {
-            control.setJourneyLimits(BlockPos.containing(place), lowest[0], true);
+        if (reach.jumpRise() < jumpRise(animal) || reach.climbRise() < animal.maxUpStep()) {
+            control.setJourneyLimits(
+                    BlockPos.containing(place), reach.jumpRise(), reach.climbRise(), true);
             guard.hasLimits = true;
         } else {
             guard.dropLimits(control);
         }
         return true;
+    }
+
+    /** How high all the young of an adult get up; {@link HerdReach#ANY} for one with none. */
+    private static HerdReach youngReach(Dinosaur adult) {
+        HerdReach[] lowest = {HerdReach.ANY};
+        HerdYoung.forEachYoungOf(adult, young -> lowest[0] = lowest[0].and(HerdReach.of(young)));
+        return lowest[0];
     }
 
     private void dropLimits(SearchControl control) {
@@ -419,6 +512,8 @@ public final class YoungGuard {
     void forgetJump() {
         this.jumpStart = null;
         this.jumpMiddle = null;
+        this.lastY = Double.NaN;
+        this.stepRise = 0;
     }
 
     private void look(Dinosaur adult) {
@@ -435,10 +530,12 @@ public final class YoungGuard {
 
     /** Notes the middle and the way of each jump of an animal that has young. */
     private void followJump(Dinosaur adult) {
-        boolean jumps =
+        MoveOperation operation =
                 adult.getMoveControl() instanceof HerdMoveControl control
-                        && control.moveOperation() == MoveOperation.JUMP;
-        if (jumps) {
+                        ? control.moveOperation()
+                        : MoveOperation.NONE;
+        this.followStep(adult, operation == MoveOperation.NONE);
+        if (operation == MoveOperation.JUMP) {
             this.jumpStart = this.jumpStart == null ? adult.position() : this.jumpStart;
             return;
         }
@@ -451,6 +548,38 @@ public final class YoungGuard {
             this.jumpWay = acrossObstacle(way);
         }
         this.jumpStart = null;
+    }
+
+    /**
+     * Notes a high step, and its edge when a young of the animal cannot take it. The game lifts a
+     * body by the whole step in one move, and then the edge lies half a body ahead of it.
+     */
+    private void followStep(Dinosaur adult, boolean walks) {
+        double x = adult.getX();
+        double y = adult.getY();
+        double z = adult.getZ();
+        double rise = y - this.lastY;
+        this.stepRise = walks && isHighStep(rise, adult.maxUpStep()) ? rise : 0;
+        if (this.stepRise > 0 && !BodyFit.canStep(rise, youngReach(adult).climbRise())) {
+            Vec3 way = acrossObstacle(new Vec3(x - this.lastX, 0, z - this.lastZ)).normalize();
+            this.jumpMiddle = adult.position().add(way.scale(adult.getBbWidth() / 2));
+            this.jumpWay = way;
+        }
+        this.lastX = x;
+        this.lastY = y;
+        this.lastZ = z;
+    }
+
+    /**
+     * Whether a rise in one tick is a step that not each animal can take. A higher one than the
+     * step of the body is no step: something moved it.
+     *
+     * @param rise in blocks; NaN when the place before is not known
+     */
+    static boolean isHighStep(double rise, double step) {
+        return rise > 0
+                && !BodyFit.canStep(rise, BodyFit.STEP_HEIGHT)
+                && BodyFit.canStep(rise, step);
     }
 
     /**

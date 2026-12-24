@@ -462,8 +462,8 @@ public final class ReplanGameTests {
                     power.assertIs(false);
                     off[0] = helper.getTick();
                 })
-                .thenWaitUntil(
-                        () -> helper.assertTrue(isJumping(walker.animal), "it does not jump"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(isJumping(walker.animal), "it does not jump"))
                 .thenExecute(() -> {
                     long ticks = helper.getTick() - off[0];
                     helper.assertTrue(ticks <= GAP_TICKS, "it jumped after " + ticks);
@@ -569,9 +569,9 @@ public final class ReplanGameTests {
     }
 
     /**
-     * Three posts in a row have energy, and the middle one runs empty and fills again. That happens
-     * all the time in a long fence. Then the first and the middle post run empty in one tick: only
-     * the run between them loses its power.
+     * Three posts in a row have energy, and the middle one runs empty and fills again. That
+     * happens all the time in a long fence. Then the first and the middle post run empty in one
+     * tick: only the run between them loses its power.
      */
     public static void aPostThatRunsEmptyBetweenFedPostsReportsNothing(GameTestHelper helper) {
         placeFence(helper, FIRST_POST, MIDDLE_WIRE, LAST_POST);
@@ -660,7 +660,8 @@ public final class ReplanGameTests {
                         1,
                         () -> {
                             placeFence(helper, FIRST_POST, LAST_POST);
-                            helper.setBlock(lone, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
+                            helper.setBlock(
+                                    lone, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
                         })
                 .thenExecuteAfter(
                         1,
@@ -701,7 +702,9 @@ public final class ReplanGameTests {
                         })
                 .thenExecuteAfter(
                         2,
-                        () -> helper.assertValueEqual(heard.calls, 0, "the reports after a load"))
+                        () ->
+                                helper.assertValueEqual(
+                                        heard.calls, 0, "the reports after a load"))
                 .thenSucceed();
     }
 
@@ -957,7 +960,8 @@ public final class ReplanGameTests {
     /** The stream is 2 blocks wide, so a part of the animal is always over a bank. */
     public static void aPathInDoubtLeadsATyrannosaurusAcrossAStreamWithNoStop(
             GameTestHelper helper) {
-        WaterPathGameTests.fillWater(helper, FENCE_X, FENCE_X + 1, FIRST_ROW, LAST_ROW, 1);
+        WaterPathGameTests.fillWater(
+                helper, FENCE_X, FENCE_X + 1, FIRST_ROW, LAST_ROW, 1);
         Walker walker = new Walker(helper, EntityInit.TYRANNOSAURUS_REX.get(), floor(5, 12));
         walksInDoubt(helper, walker, floor(19, 12), floor(9, 17));
     }

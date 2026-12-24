@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoStatus;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RoutePins;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
@@ -61,6 +62,7 @@ import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.TickRateManager;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -802,6 +804,45 @@ public final class DebugToolGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The time of a frozen game stands still, so the places that others took never come back. The
+     * test holds the time only inside of one tick, so nothing else is frozen.
+     */
+    public static void theRouteCommandWorksWhileTheGameIsFrozen(GameTestHelper helper) {
+        BlockPos start = new BlockPos(4, FLOOR_Y, 12);
+        RouteScene scene = RouteScene.make(helper, start);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            helper.assertValueEqual(admitted(helper, PLACES), PLACES, "the others");
+                            setFrozen(helper, true);
+                            try {
+                                scene.assertAnswers(
+                                        pin(helper, start.east(12)),
+                                        "pin",
+                                        "reaches",
+                                        "exit.reached");
+                                for (int i = 0; i <= PLACES; i++) {
+                                    scene.assertAnswers("again", "reaches", "exit.reached", "same");
+                                }
+                            } finally {
+                                setFrozen(helper, false);
+                            }
+                            scene.assertAnswers("again", "budget");
+                            scene.animal().discard();
+                        })
+                .thenSucceed();
+    }
+
+    private static void setFrozen(GameTestHelper helper, boolean isFrozen) {
+        TickRateManager ticks = helper.getLevel().tickRateManager();
+        ticks.setFrozen(isFrozen);
+        // The game takes it over at the start of the next tick.
+        ticks.tick();
+    }
+
     /** Asks for so many searches, each for an animal of its own, and returns how many may run. */
     private static int admitted(GameTestHelper helper, int askers) {
         SearchAdmission gate = SearchAdmission.of(helper.getLevel(), PLACES);
@@ -1072,6 +1113,30 @@ public final class DebugToolGameTests {
             throw helper.assertionException(
                     Component.literal("watch clear was refused: " + e.getMessage()));
         }
+    }
+
+    /** The entity under the crosshair is often a part of the body, and not the animal. */
+    public static void watchTakesAPartOfTheBodyForItsAnimal(GameTestHelper helper) {
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), MIDDLE, 1);
+        ServerPlayer operator = MachineFrameworkGameTests.makeMenuPlayer(helper, MIDDLE);
+        CommandSourceStack source = source(helper, MIDDLE).withEntity(operator);
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertFalse(partsOf(helper, animal).isEmpty(), "it has no part"))
+                .thenExecute(() -> {
+                    run(helper, source, "watch " + partsOf(helper, animal).getFirst().getUUID());
+                    // This one works only while there is a watch.
+                    run(helper, source, "watch clear");
+                })
+                .thenSucceed();
+    }
+
+    private static List<DinosaurPart> partsOf(GameTestHelper helper, Dinosaur animal) {
+        return helper.getLevel()
+                .getEntitiesOfClass(
+                        DinosaurPart.class,
+                        animal.getBoundingBox().inflate(1),
+                        part -> part.getParent() == animal);
     }
 
     /** Runs a test with a named variant for two species, and puts the records back. */

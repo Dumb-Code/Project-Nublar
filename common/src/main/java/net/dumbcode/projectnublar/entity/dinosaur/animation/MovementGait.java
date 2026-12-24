@@ -93,6 +93,8 @@ public final class MovementGait {
     static final int START_TICKS = 40;
     /** A body that loses more than this share of its speed in a tick brakes. The heaviest loses 5 % per tick. */
     private static final double BRAKING_SHARE = 0.02D;
+    /** A body makes up for a late position packet within this many ticks: two pieces of 3 ticks, and some more. */
+    private static final int LATE_PACKET_TICKS = 8;
     /** A body brakes for this many ticks after a loss of speed: the client gets its place in pieces of 3 ticks. */
     private static final int BRAKING_TICKS = 3;
     /**
@@ -148,6 +150,9 @@ public final class MovementGait {
     }
 
     private double groundSpeed;
+    /** The way that a still tick owes, in blocks, and for how many ticks more it can be paid ({@link #evened}). */
+    private double owedBlocks;
+    private int owedTicks;
     /**
      * Whether the body sped up in the last tick. A start holds for one tick more: a late position packet gives one still
      * tick, and a heavy animal in its start is still slower than {@link #MOVING_SPEED}.
@@ -231,7 +236,7 @@ public final class MovementGait {
 
     private void advance(double groundSpeed, double attribute, LegClip walk, LegClip run, double movingSpeed) {
         double step = Math.min(groundSpeed, MAX_GROUND_SPEED);
-        this.groundSpeed += SMOOTHING * (step - this.groundSpeed);
+        this.groundSpeed += SMOOTHING * (evened(step) - this.groundSpeed);
         this.brakingTicks = step < this.legSpeed * (1D - BRAKING_SHARE)
                 ? BRAKING_TICKS
                 : Math.max(0, this.brakingTicks - 1);
@@ -260,6 +265,24 @@ public final class MovementGait {
         double fastest = isRunHeldBack(run, attribute) ? MAX_HELD_WALK_RATE : MAX_ANIMATION_SPEED;
         double target = Math.max(MIN_ANIMATION_SPEED, Math.min(fastest, this.legSpeed / clip.authoredSpeed()));
         this.animationSpeed = nextRate(previous, previous == Gait.RUN ? run : walk, clip, target);
+    }
+
+    /**
+     * Returns the move of a tick for the average. A late position packet gives one still tick, and the body makes up for
+     * it by some faster ones. That is no run: an animal at its walk would show its run clip, and it would keep it, because
+     * a walk is faster than the speed at which a run ends ({@link RunGait}). So the still tick counts as one at the
+     * average, and the faster ticks count for less until its way is paid.
+     */
+    private double evened(double step) {
+        if (step == 0D && this.legSpeed > 0D && this.owedTicks == 0 && this.gait == Gait.WALK) {
+            this.owedBlocks = this.groundSpeed;
+            this.owedTicks = LATE_PACKET_TICKS;
+            return this.groundSpeed;
+        }
+        this.owedTicks = Math.max(0, this.owedTicks - 1);
+        double paid = this.owedTicks == 0 ? 0D : Math.clamp(step - this.groundSpeed, 0D, this.owedBlocks);
+        this.owedBlocks -= paid;
+        return step - paid;
     }
 
     /**

@@ -195,14 +195,15 @@ final class JourneyScenes {
             return this.helper.spawnWithNoFreeWill(EntityTypes.PIG, this.at(x, z));
         }
 
-        /** A young that no adult knows as its own: it takes the nearest one that it sees. */
+        /** A young Gallimimus that no adult knows as its own: it takes the nearest that it sees. */
         Dinosaur addYoung(double fraction, double x, double z) {
+            return this.addYoung(EntityInit.GALLIMIMUS.get(), fraction, x, z);
+        }
+
+        Dinosaur addYoung(
+                EntityType<? extends Dinosaur> type, double fraction, double x, double z) {
             Dinosaur animal =
-                    BabyGameTests.awake(
-                            this.helper,
-                            EntityInit.GALLIMIMUS.get(),
-                            fraction,
-                            BabyGameTests.at(x, z));
+                    BabyGameTests.awake(this.helper, type, fraction, BabyGameTests.at(x, z));
             BabyGameTests.stopStrolls(animal);
             this.young.add(animal);
             return animal;

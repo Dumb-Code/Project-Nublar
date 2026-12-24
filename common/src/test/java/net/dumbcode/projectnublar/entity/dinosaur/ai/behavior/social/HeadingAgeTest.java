@@ -10,9 +10,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * No member of a herd walks by an old heading, and none stands long for a new one. The tests run
- * the rule and the budget of the herd in a loop of their own. That the steering asks the rule is
- * held by the scale scene of 20 animals ({@code HerdScaleGameTests}).
+ * No member of a herd walks by an old heading, and none stands long for a new one. The tests run the
+ * rule and the budget of the herd in a loop of their own. That the steering asks the rule is held by
+ * the scale scene of 20 animals ({@code HerdScaleGameTests}).
  */
 class HeadingAgeTest {
     private static final int TICKS = 4_000;
@@ -24,8 +24,8 @@ class HeadingAgeTest {
      * wait at random. So more members want an evaluation than a tick has.
      *
      * @param members the members of the herd
-     * @param bands the bands of the herd: up to 24 animals in one, else 12 in each; the last case
-     *     is one band of 50, as a data pack can have it
+     * @param bands the bands of the herd: up to 24 animals in one, else 12 in each; the last case is
+     *     one band of 50, as a data pack can have it
      * @param oldest the oldest heading by which a member may walk, in ticks
      * @param longestStand the most ticks in a row that a member stands for its evaluation
      */

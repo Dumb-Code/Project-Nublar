@@ -26,9 +26,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A record is made when somebody asks for the ground of an animal ({@link #recordFor}), and it
  * is there a few ticks later. When a block in it changes, or a fence tells of a change, it is stale
- * and one new measure waits, at most one per {@code room.refill_gap_ticks}. A record that stopped
- * at land that did not tick looks again once per second. The records of a herd or an animal that is
- * gone are dropped. Nothing is saved.
+ * and one new measure waits, at most one per {@code room.refill_gap_ticks}. After a reload of the
+ * rules each record is stale: the step of an animal, or the leaves that hold it, can be others. A
+ * record that stopped at land that did not tick looks again once per second. The records of a herd
+ * or an animal that is gone are dropped. Nothing is saved.
  *
  * <p>One instance per level. It holds herds and ids, no entity and no level. Cost of a question:
  * the few records of the herd, with a few look-ups each. The server thread only.
@@ -37,8 +38,12 @@ public final class RoomRecords {
     /** The ticks between two looks for land that ticks now, and for owners that are gone. */
     private static final int LOOK_TICKS = 20;
 
-    /** A herd keeps so many records; the one that nobody read for the longest time goes first. */
-    private static final int MOST_OF_A_HERD = 4;
+    /**
+     * A herd keeps so many records; the one that nobody read for the longest time goes first. That
+     * is enough for a species with 6 body sizes in a pen that a closed gate cuts in two. With fewer
+     * than a herd reads, each new record pushes out one that is measured again at once.
+     */
+    static final int MOST_OF_A_HERD = 12;
 
     /** Weak keys, as in {@link GroupManager}: the records go with a level that is unloaded. */
     private static final Map<ServerLevel, RoomRecords> BY_LEVEL = new WeakHashMap<>();
@@ -57,13 +62,16 @@ public final class RoomRecords {
     private final AreaWatch watch = new AreaWatch();
     private final RoomFills fills = new RoomFills(this);
 
+    /** {@link TravelKeys#ruleLoads} at the last tick. */
+    private int ruleLoads = TravelKeys.ruleLoads();
+
     /** The time of the last tick, for the order in which records are dropped. */
     private long now;
 
     /** The last answers of {@link #isCutOff}. */
     private final Map<UUID, CutOff> cutOff = new HashMap<>();
 
-    private RoomRecords() {}
+    RoomRecords() {}
 
     /** Whether an animal is cut off from its herd, until a game time. */
     private record CutOff(boolean isCutOff, long until) {}
@@ -466,10 +474,24 @@ public final class RoomRecords {
             return;
         }
         records.now = level.getGameTime();
+        records.followRules();
         if (records.now % LOOK_TICKS == 0) {
             records.look(level);
         }
         records.fills.tick(level);
+    }
+
+    /** Measures all ground again after a reload. It can come from the thread of a file watcher. */
+    private void followRules() {
+        int loads = TravelKeys.ruleLoads();
+        if (loads == this.ruleLoads) {
+            return;
+        }
+        this.ruleLoads = loads;
+        this.fills.rulesChanged(this.now);
+        List<RoomRecord> measured = new ArrayList<>();
+        this.byOwner.values().forEach(measured::addAll);
+        measured.forEach(this::groundChanged);
     }
 
     /** Drops the records of owners that are gone, and asks again for land that ticks now. */

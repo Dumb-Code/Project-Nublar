@@ -1,11 +1,10 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
@@ -72,10 +71,8 @@ public final class JourneyState {
 
     private double jumpTop;
 
-    /**
-     * The highest rise that every animal of the herd jumps ({@link LeaderJourney#roamJumpLimit}).
-     */
-    private double jumpLimit;
+    /** How high every animal of the herd gets up ({@link LeaderJourney#roamJumpLimit}). */
+    private HerdReach reach = HerdReach.ANY;
 
     private long pauseStartTick = DinoGroup.UNSET;
 
@@ -149,8 +146,8 @@ public final class JourneyState {
      */
     private final Map<UUID, Integer> late = new HashMap<>();
 
-    /** The adults that stay with a young that cannot follow ({@link YoungGuard}). */
-    private final Set<UUID> guards = new HashSet<>();
+    /** The adults that stay with a young that cannot follow, each with it ({@link YoungGuard}). */
+    private final Map<UUID, UUID> guards = new HashMap<>();
 
     /**
      * Where and when the journey started, for its end record; NaN when the leader's position was
@@ -286,7 +283,8 @@ public final class JourneyState {
 
     /**
      * GRAZE, with no journey. The count of waited ticks stays ({@link #clearWait}), and so do the
-     * late members and the ranks of the herd: they count until the next journey.
+     * late members, the ranks of the herd and the adults that stay with a young: they count until
+     * the next journey.
      */
     void stop() {
         this.phase = Phase.NONE;
@@ -294,7 +292,6 @@ public final class JourneyState {
         this.settleStart = DinoGroup.UNSET;
         this.leaderSlowed = false;
         forgetWater();
-        this.guards.clear();
     }
 
     /** The leader calls first ({@link #setOff} ends it). */
@@ -316,12 +313,21 @@ public final class JourneyState {
         this.guards.remove(member);
     }
 
+    /** The highest rise that every animal of the herd jumps, in blocks; 0 before the first look. */
     double jumpLimit() {
-        return this.jumpLimit;
+        return Double.isInfinite(this.reach.jumpRise()) ? 0D : this.reach.jumpRise();
     }
 
-    void setJumpLimit(double riseBlocks) {
-        this.jumpLimit = riseBlocks;
+    /**
+     * The highest rise that a way of a roaming journey may step up, in blocks: every animal of the
+     * herd gets up there. Infinite before the first look.
+     */
+    double climbLimit() {
+        return this.reach.climbRise();
+    }
+
+    void setReach(HerdReach reach) {
+        this.reach = reach;
     }
 
     // What drives the journey.
@@ -801,13 +807,18 @@ public final class JourneyState {
     // The adults that stay with a young (A9).
 
     boolean guardsYoung(UUID member) {
-        return this.guards.contains(member);
+        return this.guards.containsKey(member);
     }
 
-    /** Sets the adults that stay with a young from now on. */
-    void setGuards(Set<UUID> members) {
+    /** Sets the adults that stay with a young from now on, each with that young. */
+    void setGuards(Map<UUID, UUID> youngByGuard) {
         this.guards.clear();
-        this.guards.addAll(members);
+        this.guards.putAll(youngByGuard);
+    }
+
+    /** The adults that stay with a young, each with that young. The map cannot be changed. */
+    Map<UUID, UUID> guards() {
+        return Collections.unmodifiableMap(this.guards);
     }
 
     boolean hasGuards() {

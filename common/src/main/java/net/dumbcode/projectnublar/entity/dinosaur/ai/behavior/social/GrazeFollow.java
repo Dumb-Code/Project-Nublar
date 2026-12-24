@@ -208,17 +208,21 @@ final class GrazeFollow implements FollowFormation.Follower {
     /**
      * Whether a place lies in the pen of an animal, if it is in one, or in the pen of its herd when
      * it is outside of that. A spot can be older than the pen: a gap was closed, or the ground was
-     * not measured yet.
+     * not measured yet. It asks for no measure: the next pick of a spot does.
      *
      * @param feetY the height of the feet at the place
      */
     private static boolean isInPen(Dinosaur animal, HerdArea.Point place, double feetY) {
+        RoomRecord ground = RoomRecords.peek(animal);
+        if (ground == null) {
+            // homeOf would ask for a measure here, once per second for each member.
+            return true;
+        }
         RoomRecord home = RoomRecords.homeOf(animal);
         if (home != null) {
             return home.holds(place.x(), feetY, place.z());
         }
-        RoomRecord ground = RoomRecords.peek(animal);
-        return ground == null || !ground.isPen() || ground.holds(place.x(), feetY, place.z());
+        return !ground.isPen() || ground.holds(place.x(), feetY, place.z());
     }
 
     /**
@@ -319,6 +323,9 @@ final class GrazeFollow implements FollowFormation.Follower {
         if (HerdArea.roominess(here, reservedSpots(group, animal, leader)) > area.spacing()) {
             group.reserveSpot(animal.getUUID(), here.x(), here.z());
             this.spotY = animal.getY();
+            // A spot like any other: before, the stay went on from the pick of the old one, and the
+            // animal could leave its new spot at once.
+            this.schedule.spotTaken(now, this.chance);
         } else {
             group.releaseSpot(animal.getUUID());
             this.schedule.repickNow(now);
@@ -387,7 +394,7 @@ final class GrazeFollow implements FollowFormation.Follower {
      * {@link GrazeSchedule#SHORT_MOVE_RANGE} of {@code near}) and within {@link #FALLBACK_RANGE} of
      * the member, the roomiest that is farther than the graze spacing from every reserved spot and
      * from the leader, and that the member's box reaches in a straight line from here (so never
-     * behind a wall or outside an arena).
+     * behind a wall or outside an arena), in land that ticks ({@link #feetAt}).
      *
      * <p>In a measured pen a spot is a place of the pen ({@link RoomRecords#penOf}). The herd area
      * can be larger than the pen, so a random point outside it gives its try to a random place
@@ -424,24 +431,39 @@ final class GrazeFollow implements FollowFormation.Follower {
                         reserved,
                         area.spacing(),
                         point -> {
-                            double y =
-                                    fit.reachY(
-                                            level,
-                                            animal,
-                                            animal.getX(),
-                                            animal.getY(),
-                                            animal.getZ(),
-                                            point.x(),
-                                            point.z());
+                            double y = feetAt(level, animal, fit, pen, point);
                             reachY[candidates.indexOf(point)] = y;
-                            return !Double.isNaN(y)
-                                    && (pen == null || pen.hasFloorAt(point.x(), y, point.z()));
+                            return !Double.isNaN(y);
                         });
         if (best < 0) {
             return null;
         }
         HerdArea.Point point = candidates.get(best);
         return new Vec3(point.x(), reachY[best], point.z());
+    }
+
+    /**
+     * Returns the feet height of an animal at a graze spot, or NaN for a place that can be none:
+     * its box does not reach it in a straight line from here, or it lies outside the pen. A place
+     * in land that does not tick is none either: vanilla holds each animal still that comes there,
+     * and with a leader that stands there its herd makes no journey before a player comes nearer.
+     *
+     * @param pen the measured pen of the animal, or null
+     */
+    static double feetAt(
+            ServerLevel level,
+            Dinosaur animal,
+            BodyFit fit,
+            @Nullable RoomRecord pen,
+            HerdArea.Point point) {
+        double x = point.x();
+        double z = point.z();
+        if (!level.isPositionEntityTicking(BlockPos.containing(x, animal.getY(), z))) {
+            return Double.NaN;
+        }
+        double y = fit.reachY(level, animal, animal.getX(), animal.getY(), animal.getZ(), x, z);
+        boolean isSpot = !Double.isNaN(y) && (pen == null || pen.hasFloorAt(x, y, z));
+        return isSpot ? y : Double.NaN;
     }
 
     private static HerdArea.Point randomPoint(

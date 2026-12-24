@@ -1555,6 +1555,53 @@ public final class PathSearchGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A bank of 2 blocks, which an adult Brachiosaurus steps up. With a limit of 1 block it still
+     * goes down there, and not up. A path in use that leads up is given up.
+     */
+    public static void aSearchWithAStepLimitGoesDownAHighBankAndNotUpIt(GameTestHelper helper) {
+        fillWall(helper, 1, 11, 1, 22, 2);
+        EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
+        BlockPos top = new BlockPos(5, FLOOR_Y + 2, 6);
+        BlockPos foot = new BlockPos(17, FLOOR_Y, 17);
+        Dinosaur above = LandPathGameTests.walker(helper, type, top, 1);
+        Dinosaur below = LandPathGameTests.walker(helper, type, foot, 1);
+        BlockPos down = foot.north(11);
+        BlockPos up = top.south(11);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            limitStep(helper, above, down, 1);
+                            assertWay(helper, above, down, true);
+                            Path way = LandPathGameTests.findPath(helper, below, up);
+                            helper.assertTrue(way.canReach(), "it finds no way up at all");
+                            limitStep(helper, below, up, 2);
+                            helper.assertTrue(
+                                    below.getNavigation().getPath() == way,
+                                    "it gives up a step that is as high as the limit");
+                            limitStep(helper, below, up, 1.9);
+                            helper.assertTrue(
+                                    below.getNavigation().getPath() == null,
+                                    "it keeps a path with a step over the limit");
+                        })
+                .thenExecuteAfter(1, () -> assertWay(helper, below, up, false))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            limitStep(helper, below, up, 2);
+                            assertWay(helper, below, up, true);
+                            List.of(above, below).forEach(Dinosaur::discard);
+                        })
+                .thenSucceed();
+    }
+
+    private static void limitStep(
+            GameTestHelper helper, Dinosaur animal, BlockPos goal, double rise) {
+        SearchControl.of(animal).setJourneyLimits(helper.absolutePos(goal), 0, rise, true);
+    }
+
     private static void limit(
             GameTestHelper helper, Dinosaur animal, BlockPos goal, double rise, boolean maySwim) {
         SearchControl.of(animal).setJourneyLimits(helper.absolutePos(goal), rise, maySwim);

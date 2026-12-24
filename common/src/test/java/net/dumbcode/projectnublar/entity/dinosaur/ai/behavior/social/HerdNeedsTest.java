@@ -64,6 +64,14 @@ class HerdNeedsTest {
                 "its herd travels: a roaming leader lies down through the journey pause, an urgent trip ends first");
     }
 
+    /** A young has no rest spot, where a member gets its sign to lie down. */
+    @Test
+    void aYoungSleepsOnAJourneyWhileTheLeaderRests() {
+        assertTrue(HerdNeeds.sleepsWithLeader(JourneyPolicy.Pause.REST, false));
+        assertFalse(HerdNeeds.sleepsWithLeader(JourneyPolicy.Pause.REST, true), "the leader gets up");
+        assertFalse(HerdNeeds.sleepsWithLeader(JourneyPolicy.Pause.NONE, false), "the herd walks");
+    }
+
     // --- F2.2 (D36): each need has its own permission on a journey ---
 
     private static JourneyState journey(JourneyPolicy.Kind kind) {

@@ -132,6 +132,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.NewcomerLook;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.PassingMates;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnCircle;
@@ -191,6 +192,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     static final long NO_FROZEN_AGE = -1;
     /** The smallest width of the click target ({@link #getPickRadius}), in blocks (start value). */
     private static final float MIN_PICK_WIDTH = 0.25F;
+
+    /**
+     * How far a hunter walks to look for prey, in blocks, across and up or down. Only a few up or
+     * down, as in vanilla's random stroll: a target 40 blocks up or down is in the air or
+     * underground, has no path, and the walk ends after a few steps.
+     */
+    private static final double PREY_WALK_BLOCKS = 40;
+
+    private static final double PREY_WALK_BLOCKS_UP = 7;
 
     /** The old gender gene's numbers, given by {@link #getDinoGender()}: 2.0 male, 1.0 female. */
     private static final double MALE_GENE_VALUE = 2.0;
@@ -2830,11 +2840,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
                                 .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur),
-                        // 40 blocks out, but only 7 up or down (vanilla's random stroll): a target 40 blocks up
-                        // or down is in the air or underground, has no path, and the walk ends after a few steps.
                         new SoloHuntRoamBehaviour<Dinosaur>()
                                 .dontAvoidWater()
-                                .setRadius(40.0D, 7.0D)
+                                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
                                 // A15: a pack on its roaming journey, or due for one, looks for prey by that journey.
                                 .startCondition(LeaderJourney::mayRoamForPrey)
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
@@ -2850,6 +2858,21 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         .startCondition(dinosaur -> dinosaur.isIdle() && !dinosaur.hasGroup() && dinosaur.youngGuard().mayStroll()
                                 && !dinosaur.companion.walksToRest())
                 ));
+    }
+
+    /**
+     * Whether this animal on its herd path stands too near to a mate that it walks through, and has more room at the
+     * end of its path. Then its walk does not end here.
+     */
+    public boolean walksOnPastMate() {
+        return PassingMates.shouldGoOn(this);
+    }
+
+    /** Returns the walk of a hunter that looks for prey, with no start condition, for a GameTest. */
+    public static BehaviorControl<? super Dinosaur> lookForPrey() {
+        return new SoloHuntRoamBehaviour<Dinosaur>()
+                .dontAvoidWater()
+                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP);
     }
 
     /** The fight activity: SmartBrainLib runs it while the attack target is set and clears the target when it ends. */

@@ -190,10 +190,17 @@ final class JourneyPolicy {
     static final int SETTLE_TICKS = 100;
     /** The herd grazes after this time also when a member is not at its slot yet (D478, start value). */
     static final int CLOSE_UP_TICKS = 400;
+    /** While an adult is on its way back to a young, the close-up lasts at most so long (start value, a guess). */
+    static final int GUARD_WAY_TICKS = 600;
     /** A member has arrived when it is at most this far from its slot, in blocks (D478). */
     static final double ARRIVED_BLOCKS = 1.0D;
     /** So long the leader waits on the far bank for the animals that are still behind it (A10, start value). */
     static final int GATHER_TICKS = 1200;
+    /**
+     * The land behind the last slot of a herd that came out of the water, in blocks: one to stand on, and one more,
+     * because a single file on a narrow bank can grow by a block while the leader waits.
+     */
+    static final double BLOCKS_BEHIND_LAST_SLOT = 2.0D;
     /** So many body lengths the leader walks inland before it waits on the far bank (A10, start value). */
     static final double INLAND_BODY_LENGTHS = 2.0D;
     /** A look of a pack that found something missing is asked again after so many ticks: two scans of a sensor. */
@@ -641,8 +648,8 @@ final class JourneyPolicy {
 
     /**
      * How far the leader walks from the water before it waits for the herd (A10): {@link #INLAND_BODY_LENGTHS}
-     * body lengths at least, and on until the last slot of the herd lies on land. Else the last rows of a large herd
-     * would have their slots in the river, and nobody would stand there.
+     * body lengths at least, and on until the last slot of the herd lies {@link #BLOCKS_BEHIND_LAST_SLOT} blocks from
+     * the edge. Else the last rows of a large herd would have their slots in the river, and nobody would stand there.
      *
      * @param inland     blocks that the leader walked since it came out of the water
      * @param bodyLength the length of the leader, in blocks
@@ -654,7 +661,7 @@ final class JourneyPolicy {
 
     /** How much farther the leader has to walk until {@link #isFarEnoughInland}, in blocks; 0 or less when it is there. */
     static double blocksToWalkInland(double inland, double bodyLength, double herdDepth) {
-        return Math.max(INLAND_BODY_LENGTHS * bodyLength, herdDepth) - inland;
+        return Math.max(INLAND_BODY_LENGTHS * bodyLength, herdDepth + BLOCKS_BEHIND_LAST_SLOT) - inland;
     }
 
     /**
