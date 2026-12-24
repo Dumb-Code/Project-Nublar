@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.client.machine.LargeGeneratorRenderer;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
+import net.dumbcode.projectnublar.client.machine.WorkLoops;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
@@ -141,6 +142,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
             ClientClock.clientTick(minecraft.level, minecraft.isPaused());
             HoverBoxOverlay.clientTick(minecraft);
+            WorkLoops.clientTick(minecraft);
         });
         // The controls screen lists only registered categories; the record that vanilla registers
         // equals MachineKeys.CATEGORY, which the key holds.

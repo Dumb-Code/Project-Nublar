@@ -1,9 +1,5 @@
 package net.dumbcode.projectnublar.client.machine;
 
-import java.lang.ref.WeakReference;
-import java.util.Map;
-import java.util.WeakHashMap;
-import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
@@ -13,42 +9,28 @@ import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.sounds.SoundManager;
-import net.minecraft.sounds.SoundEvent;
 
 /**
- * Hooks the machine framework's client side into the common block entity. Each loader's client
- * set-up calls {@link #register} once. After each sync of a machine on the client, it starts the
- * machine's loop sound ({@link MachineLoopSound}) when the synced {@code ACTIVE} flag is on, the
- * definition has a loop sound and no loop sound of that machine plays; the sound stops itself.
- * It also hands each linked-machine tab list from the server to the open machine menu that it
- * names ({@code MachineMenu.setClientTabsListener}).
- * <p>
- * Client thread only.
+ * Client hooks for machine sounds, menu tabs and screen settings. After a sync, the hooks
+ * pass each working machine and generator to {@link WorkLoops}. They also send linked-machine
+ * tabs to the open menu that the server names.
+ *
+ * <p>Client thread only.
  */
 public final class MachineClientHooks {
-    /**
-     * The last loop sound started for each machine. The keys are weak, so a block entity that its
-     * level drops leaves the map. The values are weak too: a sound holds its block entity, and
-     * only the sound engine keeps a sound that plays.
-     */
-    private static final Map<MachineBlockEntity, WeakReference<MachineLoopSound>> playingLoops =
-            new WeakHashMap<>();
-
     private MachineClientHooks() {
         throw new AssertionError("No instances");
     }
 
     /**
-     * Sets the client sync listener of every machine, the client tab listener of every machine
-     * menu, the Basic Generator's loop starter ({@link GeneratorLoopSound}) and the source of the
-     * machine screens' motion and contrast settings ({@link ConfigScreenSettings}). Call it once,
-     * on the client thread.
+     * Registers the machine and generator listeners and the source of the screens' motion
+     * and contrast settings ({@link ConfigScreenSettings}). Each loader calls this once on
+     * the client thread.
      */
     public static void register() {
         MachineBlockEntity.setClientSyncListener(MachineClientHooks::afterSync);
         MachineMenu.setClientTabsListener(MachineClientHooks::acceptTabs);
-        GeneratorSounds.setClientLoopStarter(GeneratorLoopSound::startUnlessPlaying);
+        GeneratorSounds.setClientLoopStarter(generator -> WorkLoops.track(WorkLoop.of(generator)));
         MotionSettings.setSource(new ConfigScreenSettings());
     }
 
@@ -64,25 +46,8 @@ public final class MachineClientHooks {
         }
     }
 
-    /**
-     * Starts the machine's loop sound when it works, has a loop sound and has none playing. A
-     * sync while the machine works (a run that ends, an issue or a tier that changes) finds the
-     * sound playing and starts no second one.
-     */
     private static void afterSync(MachineBlockEntity machine) {
-        Supplier<SoundEvent> loop = machine.definition().sounds().loop();
-        if (loop == null || !machine.isActive()) {
-            return;
-        }
-        SoundManager sounds = Minecraft.getInstance().getSoundManager();
-        WeakReference<MachineLoopSound> last = playingLoops.get(machine);
-        MachineLoopSound playing = last == null ? null : last.get();
-        if (playing != null && !playing.isStopped() && sounds.isActive(playing)) {
-            return;
-        }
-        MachineLoopSound sound = new MachineLoopSound(machine, loop.get());
-        playingLoops.put(machine, new WeakReference<>(sound));
-        sounds.play(sound);
+        WorkLoops.track(WorkLoop.of(machine));
     }
 
     /**
