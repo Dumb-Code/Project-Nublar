@@ -241,9 +241,7 @@ final class ModelClips {
 
     /** Whether the main controller was last asked for the clip of the idle pick. */
     boolean playsIdlePick() {
-        return this.playing != null
-                && this.playing != STAND_STILL
-                && this.playing == this.idlePick;
+        return this.playing != null && this.playing != STAND_STILL && this.playing == this.idlePick;
     }
 
     /**

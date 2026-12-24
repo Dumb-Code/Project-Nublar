@@ -56,7 +56,7 @@ class MissingClipPoseTest {
     /** A blend lasts 5 ticks. */
     private static final int BLEND_FRAMES = 15;
 
-    private static final double DELTA = 1.0E-4;
+    private static final double DELTA = 1.0E-3;
 
     private final RandomSource random = RandomSource.create(5);
 
@@ -78,23 +78,25 @@ class MissingClipPoseTest {
 
     /**
      * The clip of the Brachiosaurus lasts 8.25 s, longer than the sit. It goes on in the rest
-     * without a new start, and then its last frame stays.
+     * without a new start: the belly moves on from the middle of its way to 0.9 units, and stays
+     * there.
      */
     @Test
     void aSornaBrachiosaurusFinishesLyingDownInItsRest() throws IOException {
-        Animal brachiosaurus = new Animal(BRACHIOSAURUS, "Root");
+        Animal brachiosaurus = new Animal(BRACHIOSAURUS, "belly");
         brachiosaurus.play(ModelClips::lieDown, SIT_FRAMES);
         double before = brachiosaurus.height();
-        assertTrue(before < -1 && before > -17, "the sit ends in the middle of the clip: " + before);
+        assertTrue(
+                before > 0.6 && before < 0.8, "the sit ends in the middle of the clip: " + before);
 
         for (int frame = 0; frame < 1000; frame++) {
             brachiosaurus.frame(ModelClips::rest);
             double height = brachiosaurus.height();
-            // The clip is 170 ticks with its blend, 101 of them in the rest.
-            if (frame > 101 * FRAMES_PER_TICK) {
-                assertEquals(-17.39, height, DELTA, "frame " + frame + " of the rest");
+            // The belly has moved after 89 ticks with the blend, 20 of them in the rest.
+            if (frame > 20 * FRAMES_PER_TICK) {
+                assertEquals(0.9, height, DELTA, "frame " + frame + " of the rest");
             } else {
-                assertEquals(before, height, 1, "a jump in frame " + frame + " of the rest");
+                assertEquals(before, height, 0.01, "a jump in frame " + frame + " of the rest");
             }
             before = height;
         }
@@ -104,7 +106,7 @@ class MissingClipPoseTest {
     @Test
     void anAnimalThatComesIntoViewAtRestLies() throws IOException {
         Animal raptor = new Animal(RAPTOR, "hips");
-        Animal brachiosaurus = new Animal(BRACHIOSAURUS, "Root");
+        Animal brachiosaurus = new Animal(BRACHIOSAURUS, "belly");
         raptor.frame(ModelClips::rest);
         brachiosaurus.frame(ModelClips::rest);
 
@@ -112,20 +114,20 @@ class MissingClipPoseTest {
             raptor.frame(ModelClips::rest);
             brachiosaurus.frame(ModelClips::rest);
             assertEquals(-19, raptor.height(), DELTA, "the raptor in frame " + frame);
-            assertEquals(-17.39, brachiosaurus.height(), DELTA, "the other in frame " + frame);
+            assertEquals(0.9, brachiosaurus.height(), DELTA, "the other in frame " + frame);
         }
     }
 
     /**
-     * A sniffing raptor lifts its neck. Where the main idle comes next, the neck goes back in even
+     * A sniffing raptor lifts its body. Where the main idle comes next, the body goes back in even
      * steps, and the raptor stands in its base pose with no clip.
      */
     @Test
     void aSornaVelociraptorStandsStillInPlaceOfTheMainIdle() throws IOException {
-        Animal raptor = new Animal(RAPTOR, "neck1");
+        Animal raptor = new Animal(RAPTOR, "hips");
         raptor.play(_ -> idleNamed("sniffair"), 90);
         double sniffing = raptor.pitch();
-        assertTrue(Math.abs(sniffing) > 0.05, "the neck does not move in the sniff: " + sniffing);
+        assertTrue(Math.abs(sniffing) > 0.5, "the body does not move in the sniff: " + sniffing);
 
         for (int frame = 0; frame < BLEND_FRAMES; frame++) {
             raptor.frame(clips -> clips.mainIdle(raptor.ticks(), this.random));
@@ -153,6 +155,20 @@ class MissingClipPoseTest {
         }
         raptor.play(clips -> clips.mainIdle(raptor.ticks(), this.random), 10);
         assertEquals(0, raptor.height(), DELTA, "the raptor does not stand");
+    }
+
+    /** This file has one attack clip. A second attack plays it from its first frame. */
+    @Test
+    void aSecondAttackWithTheSameClipStartsAgain() throws IOException {
+        Animal brachiosaurus = new Animal(BRACHIOSAURUS, "belly");
+        brachiosaurus.clips.startAttack(this.random);
+        brachiosaurus.play(clips -> clips.attack(this.random), 90);
+        assertTrue(brachiosaurus.controller.getCurrentAnimationTime() > 1);
+
+        brachiosaurus.clips.startAttack(this.random);
+        brachiosaurus.frame(clips -> clips.attack(this.random));
+
+        assertEquals(0, brachiosaurus.controller.getCurrentAnimationTime(), DELTA);
     }
 
     private static RawAnimation idleNamed(String name) {

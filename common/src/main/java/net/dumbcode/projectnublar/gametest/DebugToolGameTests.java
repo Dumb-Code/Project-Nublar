@@ -333,10 +333,20 @@ public final class DebugToolGameTests {
         helper.succeed();
     }
 
-    /** The room test uses the size of the genome: 4.8 blocks, and the model ends at 4.83. */
+    /**
+     * The room test uses the size of the genome: 4.8 blocks. The model of a female ends at 4.83,
+     * and that of a male at 4.8. The command rolls the sex when it names none, so each has its
+     * turn.
+     */
     public static void aTyrannosaurusWithASizeGeneOfPlus20NeedsItsRealHeight(
             GameTestHelper helper) {
-        String command = "tyrannosaurus_rex genome {genes:{size:20}}";
+        assertNeedsRoom(helper, "tyrannosaurus_rex female genome {genes:{size:20}}", "4.83");
+        assertNeedsRoom(helper, "tyrannosaurus_rex male genome {genes:{size:20}}", "4.80");
+        helper.succeed();
+    }
+
+    /** An animal 4.8 blocks high needs this height under a low roof, and stands under 5 blocks. */
+    private static void assertNeedsRoom(GameTestHelper helper, String command, String height) {
         GrowthGameTests.placeRoof(
                 helper,
                 MIDDLE.above(4),
@@ -347,8 +357,8 @@ public final class DebugToolGameTests {
         helper.assertTrue(
                 message.getContents() instanceof TranslatableContents text
                         && text.getKey().equals(KEYS + "spawn.no_room")
-                        && text.getArgs()[0].equals("4.83"),
-                "the answer under a roof 4.5 blocks up is " + message);
+                        && text.getArgs()[0].equals(height),
+                command + ": the answer under a roof 4.5 blocks up is " + message);
         helper.assertValueEqual(animalsAt(helper, MIDDLE), List.of(), "the animals");
 
         GrowthGameTests.placeRoof(helper, MIDDLE.above(4), Blocks.AIR.defaultBlockState());
@@ -357,7 +367,7 @@ public final class DebugToolGameTests {
         GrowthGameTests.assertNear(
                 helper, animal.getBbHeight(), 4.8, SIZE_TOLERANCE, "the box height");
         GrowthGameTests.placeRoof(helper, MIDDLE.above(5), Blocks.AIR.defaultBlockState());
-        helper.succeed();
+        animal.discard();
     }
 
     /** Runs {@code debug spawn} and returns the one animal that it made. */

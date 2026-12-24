@@ -25,11 +25,13 @@ import java.util.UUID;
 public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
     /** Adult scale of the female's model at {@code SIZE} gene 0 (from the 1.20.1 {@code TyrannosaurusRenderer}). */
     public static final float ADULT_SCALE_OFFSET = 1F;
+    /** The top of the male's model at rest, in blocks at render scale 1: higher than the female's. */
+    private static final float MALE_MODEL_TOP = 4.140F;
     /**
-     * Adult scale of the male's model at {@code SIZE} gene 0. That model is 4.140 blocks high at rest, higher than the
-     * female's, so with this scale a male too is as tall as the species: 4.0 blocks.
+     * Adult scale of the male's model at {@code SIZE} gene 0: with it a male too is as tall as the species, 4.0
+     * blocks.
      */
-    public static final float MALE_ADULT_SCALE_OFFSET = 4.0F / 4.140F;
+    public static final float MALE_ADULT_SCALE_OFFSET = 4.0F / MALE_MODEL_TOP;
     /** The model and animation files of the males. */
     private static final Identifier MALE_MODEL = Constants.modLoc("tyrannosaurus_rex_male");
     /**
@@ -77,6 +79,12 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
     @Override
     public EntityDimensions modelBounds() {
         return this.boundsOfDrawnModel(MODEL_BOUNDS);
+    }
+
+    /** The top of the model of its sex; {@link #modelBounds()} is that of the female for both. */
+    @Override
+    protected float standingTop() {
+        return this.topOfDrawnModel(this.isMale() ? MALE_MODEL_TOP : MODEL_TOP);
     }
 
     @Override

@@ -317,8 +317,7 @@ class ModelClipsTest {
                 assertNotSame(ModelClips.STAND_STILL, clips.idle(false, pick * 500L, this.random));
             }
         }
-        assertSame(
-                MAIN_IDLE, clipsOfFile(SORNA_BRACHIOSAURUS).mainIdle(0, this.random), "its own");
+        assertSame(MAIN_IDLE, clipsOfFile(SORNA_BRACHIOSAURUS).mainIdle(0, this.random), "its own");
     }
 
     /** The two lists above are those of the two files. */
@@ -343,10 +342,9 @@ class ModelClipsTest {
 
     private static int[] availableInFile(Identifier model, AnimationChoice choice) {
         return IntStream.range(0, choice.size())
-                .filter(
-                        index ->
-                                DinoAnimationLengths.lengthTicks(model, choice, index)
-                                        != AnimationChoice.LENGTH_NOT_DEFINED)
+                .filter(index ->
+                        DinoAnimationLengths.lengthTicks(model, choice, index)
+                                != AnimationChoice.LENGTH_NOT_DEFINED)
                 .toArray();
     }
 

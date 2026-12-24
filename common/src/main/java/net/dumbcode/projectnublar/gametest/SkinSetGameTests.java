@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.HatchInput;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
@@ -38,6 +39,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -597,12 +599,18 @@ public final class SkinSetGameTests {
         return animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
     }
 
-    /** Shows a check what a client has of an animal: its synced values and the species data. */
+    /**
+     * Shows a check what a client has of an animal: its synced values, the species data and the
+     * nights that the world skipped. The server sends each of them, the nights to a player who
+     * joins; without them a client takes an adult that an earlier test let sleep for a young one.
+     */
     private static void onAClient(
             GameTestHelper helper, Dinosaur original, Consumer<Dinosaur> check) {
         var before = List.copyOf(SpeciesRegistry.projections().values());
         try {
             SpeciesRegistry.acceptProjections(List.of(projectionOf(original.getType())));
+            MinecraftServer server = helper.getLevel().getServer();
+            GrowthClock.acceptSynced(GrowthClock.get(server).skippedTicks());
             var level = new ClientSideLevel(helper.getLevel());
             Dinosaur copy = (Dinosaur) original.getType().create(level, EntitySpawnReason.LOAD);
             var synced = original.getEntityData().getNonDefaultValues();
@@ -610,6 +618,7 @@ public final class SkinSetGameTests {
             copy.getEntityData().assignValues(synced);
             check.accept(copy);
         } finally {
+            GrowthClock.clearSynced();
             SpeciesRegistry.clearProjections();
             SpeciesRegistry.acceptProjections(before);
         }
