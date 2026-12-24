@@ -370,8 +370,16 @@ public final class CloneRoll {
     private static double genderSizeWeight(SpeciesData species, Gender gender) {
         return species.growth()
                 .genderSizeWeights()
-                .map(weights -> gender == Gender.MALE ? weights.male() : weights.female())
+                .map(weights -> genderSizeWeight(weights, gender))
                 .orElse(NO_CHANGE);
+    }
+
+    /**
+     * The size weight of a gender: the size factor of a clone of average size. The previews of a
+     * client ask it too ({@link SpeciesProjection#sizeWeightOf}).
+     */
+    static double genderSizeWeight(SpeciesData.GenderSizeWeights weights, Gender gender) {
+        return gender == Gender.MALE ? weights.male() : weights.female();
     }
 
     /**

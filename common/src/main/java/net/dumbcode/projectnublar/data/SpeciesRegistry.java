@@ -366,7 +366,8 @@ public final class SpeciesRegistry {
                 data.breeding().labHatchSuccess(), data.growth().growthDays(),
                 (float) data.movement().turnRateDegPerTick(),
                 (float) data.movement().hatchlingTurnRateDegPerTick(),
-                (float) data.bodyProfile().adultMassKg(), SkinData.of(data));
+                (float) data.bodyProfile().adultMassKg(), SkinData.of(data),
+                data.growth().genderSizeWeights());
     }
 
     /** Projects every palette in file order, even when its median does not fit. */

@@ -72,8 +72,8 @@ class SpeciesProjectionBudgetTest {
 
     /**
      * 10,182 bytes without the skin data; then 1 for the count of the sets, 182 for the base set,
-     * 214 for each of the 16 others and 13 for the eyeshine. The medians are not in it: 8 bytes
-     * each, and all species together have at most 1,024.
+     * 214 for each of the 16 others and 13 for the eyeshine; and 17 for the size weights of the two
+     * sexes. The medians are not in it: 8 bytes each, and all species together have at most 1,024.
      */
     @Test
     void oneBoundSizedProjectionWithSeventeenSetsHasTheWorstCaseSize() {
@@ -83,8 +83,9 @@ class SpeciesProjectionBudgetTest {
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
         assertEquals(17, projection.skins().sets().size());
-        assertEquals(13_802, buf.readableBytes());
-        assertEquals(13_802, projection.encodedBytes());
+        assertEquals(13_819, buf.readableBytes());
+        assertEquals(13_819, projection.encodedBytes());
+        assertEquals(13_803, projection.withSizeWeights(Optional.empty()).encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
     }
 
@@ -113,7 +114,7 @@ class SpeciesProjectionBudgetTest {
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, List.of(largest));
 
         assertEquals(17, skins.sets().size());
-        assertEquals(14_305, largest.encodedBytes());
+        assertEquals(14_322, largest.encodedBytes());
         assertEquals(1, payloads.size());
         RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
         assertTrue(buf.readableBytes() <= BUDGET, "one species: " + buf.readableBytes());
@@ -183,6 +184,33 @@ class SpeciesProjectionBudgetTest {
             SpeciesRegistry.replace(before);
             SpeciesRegistry.clearProjections();
         }
+    }
+
+    /** What the clients get of the two sexes: only the female Dilophosaurus is larger. */
+    @Test
+    void theSyncCarriesTheSizeOfEachSexOfTheShippedSpecies() throws IOException {
+        Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
+        try {
+            for (String species : SHIPPED) {
+                SpeciesRegistry.replace(Map.of(EntityTypes.COW, shipped(species)));
+                SpeciesProjection sent = sentAndRead();
+
+                assertEquals(1.0, sent.sizeWeightOf(Gender.MALE), species);
+                double female = species.equals("dilophosaurus") ? 1.1 : 1.0;
+                assertEquals(female, sent.sizeWeightOf(Gender.FEMALE), species);
+            }
+        } finally {
+            SpeciesRegistry.replace(before);
+            SpeciesRegistry.clearProjections();
+        }
+    }
+
+    /** The one loaded species, as a client reads it. */
+    private static SpeciesProjection sentAndRead() {
+        SpeciesRegistry.acceptSync(
+                new SpeciesSyncPayload(true, new SpeciesSyncPayload.Chunk(1, 0, 1), List.of()));
+        RegistryFriendlyByteBuf buf = encoded(SpeciesRegistry.syncPayloads().getFirst());
+        return SpeciesSyncPayload.STREAM_CODEC.decode(buf).species().getFirst();
     }
 
     @Test
@@ -298,7 +326,8 @@ class SpeciesProjectionBudgetTest {
                 10F,
                 15F,
                 3_820F,
-                skins);
+                skins,
+                Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)));
     }
 
     /** An id of {@code bytes} bytes that starts with {@code start}. */

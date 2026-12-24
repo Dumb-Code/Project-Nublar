@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
@@ -76,6 +78,10 @@ final class LegacyEntityPreview {
 
         /** Returns the texture that a dinosaur draws in this frame, and asks for its skin. */
         Identifier skinOf(Dinosaur animal);
+
+        /** Returns what the server sent of the species of a dinosaur, or null for none. */
+        @Nullable
+        SpeciesProjection speciesOf(Dinosaur animal);
     }
 
     /**
@@ -104,6 +110,18 @@ final class LegacyEntityPreview {
             dinosaur.drawnSkin().showInScreen(this.room);
         }
         return entity;
+    }
+
+    /**
+     * Gives a preview dinosaur a genome to show. It stands there as an adult of average size of the
+     * sex that the genome shows, so the female Dilophosaurus is larger than the male, as in the
+     * world.
+     *
+     * @param animal an animal of {@link #createPreview}
+     * @param genome a genome from before the hatch, which does not change
+     */
+    void setGenome(Dinosaur animal, DinoData genome) {
+        animal.setDinoData(PreviewSubject.withAverageSize(genome, this.game.speciesOf(animal)));
     }
 
     /**
@@ -207,6 +225,11 @@ final class LegacyEntityPreview {
         @Override
         public Identifier skinOf(Dinosaur animal) {
             return SkinLooks.skinOf(animal, FrameCount.now());
+        }
+
+        @Override
+        public @Nullable SpeciesProjection speciesOf(Dinosaur animal) {
+            return Dinosaur.speciesProjection(animal.getType());
         }
     }
 }

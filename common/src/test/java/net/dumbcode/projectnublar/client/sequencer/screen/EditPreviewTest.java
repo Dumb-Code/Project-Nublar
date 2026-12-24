@@ -374,7 +374,7 @@ class EditPreviewTest {
     }
 
     /** What the page knows, with these colour layers of the base species and the gene table. */
-    private static EditModel.Sources sources(String... layers) {
+    static EditModel.Sources sources(String... layers) {
         List<BaseSpecies.ColourLayer> colourLayers =
                 Stream.of(layers)
                         .map(layer -> new BaseSpecies.ColourLayer(VariantLayer.ownSet(layer), null))

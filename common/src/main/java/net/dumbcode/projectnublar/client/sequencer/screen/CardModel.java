@@ -160,14 +160,13 @@ final class CardModel {
      * changes: no drive and no sample does.
      */
     void swapSex() {
-        this.sex = this.sex == Gender.MALE ? Gender.FEMALE : Gender.MALE;
+        this.sex = otherSex();
         this.pictureKey = new Object();
-        showSex();
-        if (this.animal instanceof Dinosaur dinosaur) {
-            // The two sexes can have models of two sizes.
-            this.size = sizeOf(dinosaur);
-            fit();
-        }
+        showSex(this.sex);
+    }
+
+    private Gender otherSex() {
+        return this.sex == Gender.MALE ? Gender.FEMALE : Gender.MALE;
     }
 
     /**
@@ -179,12 +178,12 @@ final class CardModel {
     void followSex(DinoData genome, Consumer<DinoData> setGenome) {
         this.genome = genome;
         this.setGenome = setGenome;
-        showSex();
+        showSex(this.sex);
     }
 
-    private void showSex() {
+    private void showSex(Gender shown) {
         if (this.genome != null && this.setGenome != null) {
-            this.setGenome.accept(PreviewSubject.withShownGender(this.genome, this.sex));
+            this.setGenome.accept(PreviewSubject.withShownGender(this.genome, shown));
         }
     }
 
@@ -235,12 +234,29 @@ final class CardModel {
         if (row.variant() != null) {
             AnimalVariants.apply(living, row.variant(), living.registryAccess());
         }
-        if (living instanceof Dinosaur dinosaur) {
-            followSex(dinosaur.getDinoData(), dinosaur::setDinoData);
-        }
         this.animal = living;
-        this.size = sizeOf(living);
+        if (living instanceof Dinosaur dinosaur) {
+            followSex(dinosaur.getDinoData(), genome -> this.previews.setGenome(dinosaur, genome));
+            this.size = sizeOfLargerSex(dinosaur);
+        } else {
+            this.size = sizeOf(living);
+        }
         fit();
+    }
+
+    /**
+     * Returns the size that the larger one of the two sexes needs. The card draws both at its
+     * scale, so the sex button shows which one is larger, and neither leaves the area.
+     */
+    private CardFit.Size sizeOfLargerSex(Dinosaur dinosaur) {
+        showSex(otherSex());
+        CardFit.Size other = sizeOf(dinosaur);
+        showSex(this.sex);
+        CardFit.Size shown = sizeOf(dinosaur);
+        return new CardFit.Size(
+                Math.max(shown.length(), other.length()),
+                Math.max(shown.height(), other.height()),
+                0);
     }
 
     /**

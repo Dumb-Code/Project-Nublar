@@ -187,6 +187,8 @@ class SpeciesProjectionTest {
         assertEquals(
                 new SkinNumbers(4, 2, 6, 10, 15), SkinSets.of(most.skins()).getFirst().numbers());
         assertEquals(Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)), most.skins().eyeshine());
+        assertEquals(1, most.sizeWeightOf(Gender.MALE));
+        assertEquals(1.1, most.sizeWeightOf(Gender.FEMALE));
         assertThrows(
                 DecoderException.class,
                 () -> SpeciesProjection.STREAM_CODEC.decode(wireBytes(max + 1)));
@@ -299,6 +301,8 @@ class SpeciesProjectionTest {
         buf.writeDouble(4).writeDouble(2).writeDouble(6).writeDouble(10).writeDouble(15);
         buf.writeDouble(1);
         buf.writeBoolean(true).writeInt(0xC8F03C).writeDouble(0.4);
+        // The size weights of the male and of the female.
+        buf.writeBoolean(true).writeDouble(1).writeDouble(1.1);
         return buf;
     }
 

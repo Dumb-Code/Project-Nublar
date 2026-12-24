@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
@@ -165,6 +167,36 @@ class LegacyEntityPreviewTest {
         assertEquals(7.5, subject.size().width(), TOLERANCE);
         assertEquals(3, subject.size().height(), TOLERANCE);
         assertFalse(subject.followsGeneTable());
+    }
+
+    /** As the Dilophosaurus. Random shows the look of the female, so it has her size too. */
+    @Test
+    void theFemaleOfASpeciesWithSizeWeightsIsElevenTenthsAsTall() {
+        this.rig.sendLargerFemales();
+
+        assertEquals(3, heightOf(GenderChoice.MALE), TOLERANCE);
+        assertEquals(3.3, heightOf(GenderChoice.FEMALE), TOLERANCE);
+        assertEquals(3.3, heightOf(GenderChoice.RANDOM), TOLERANCE);
+    }
+
+    @Test
+    void aSpeciesWithNoSizeWeightsKeepsItsGenomeAndItsSize() {
+        for (GenderChoice choice : GenderChoice.values()) {
+            assertEquals(3, heightOf(choice), TOLERANCE);
+        }
+        DinoData genome = new DinoData();
+        this.previews.setGenome(dinosaur(), genome);
+        assertSame(genome, this.rig.made().getDinoData());
+        assertSame(genome, PreviewSubject.withAverageSize(genome, null), "before the sync");
+    }
+
+    /** The height of the Edit tab's dinosaur for a gender choice, in blocks. */
+    private float heightOf(GenderChoice choice) {
+        PreviewSubject<Dinosaur> subject = subject();
+        subject.showGenome(
+                new DinoData().withGenderChoice(choice, false), EditPreviewTest.sources());
+        assertTrue(subject.followsGeneTable());
+        return subject.size().height();
     }
 
     private Dinosaur dinosaur() {

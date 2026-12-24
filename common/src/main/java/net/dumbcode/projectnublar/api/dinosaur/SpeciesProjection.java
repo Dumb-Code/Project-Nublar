@@ -27,7 +27,8 @@ import org.jetbrains.annotations.Nullable;
  * fraction, the body turn and the push share of an animal (F2.1).
  *
  * <p>The skin sets give a client the look, the height, the speeds and the turn rates of an animal
- * of each set, and the colour of the eyes in the dark ({@link SkinData}).
+ * of each set, and the colour of the eyes in the dark ({@link SkinData}). The size weights give the
+ * previews of the Sequencer the larger sex of a species.
  *
  * <p>Every text has a bound in UTF-8 bytes ({@link #MAX_TYPE_BYTES} and the constants beside it).
  * The codec refuses a longer one on both sides.
@@ -49,12 +50,15 @@ import org.jetbrains.annotations.Nullable;
  * @param hatchlingTurnRateDegPerTick the top turn rate at hatch, in degrees per tick
  * @param adultMassKg      the mass of an adult of the base height, in kilograms
  * @param skins            the skin sets, the base set first, and the eyeshine
+ * @param genderSizeWeights {@code growth.gender_size_weights} of the species record; empty when both
+ *                         sexes have one size
  */
 public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                                 List<LayerMedian> layers, Optional<Identifier> eggModel,
                                 int eggTint, double labHatchSuccess, int growthDays,
                                 float turnRateDegPerTick, float hatchlingTurnRateDegPerTick,
-                                float adultMassKg, SkinData skins) {
+                                float adultMassKg, SkinData skins,
+                                Optional<SpeciesData.GenderSizeWeights> genderSizeWeights) {
     /** The most UTF-8 bytes of the entity type id. */
     public static final int MAX_TYPE_BYTES = 64;
 
@@ -76,13 +80,8 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     /** The most medians of one projection: the most {@code look.palettes} entries of a species. */
     public static final int MAX_MEDIANS = DinoData.MAX_LAYER_COLOURS;
 
-    /**
-     * The entity type id, the height as a 4-byte float, the period, then the layers, optional egg
-     * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, the two
-     * turn rates and the adult mass as 4-byte floats, and the {@link SkinData}. The decode refuses
-     * more than {@link #MAX_MEDIANS} layers and a text over its byte bound before it reads them.
-     */
-    public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
+    /** Every value but the size weights: a composite codec has room for 12. */
+    private static final StreamCodec<ByteBuf, SpeciesProjection> WITH_NO_SIZE_WEIGHTS =
             StreamCodec.composite(
                     id(MAX_TYPE_BYTES), SpeciesProjection::entityType,
                     ByteBufCodecs.FLOAT, SpeciesProjection::baseHeightBlocks,
@@ -99,6 +98,26 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
                     SkinData.STREAM_CODEC, SpeciesProjection::skins,
                     SpeciesProjection::new);
 
+    /** The weight of the males and the one of the females, as doubles. */
+    private static final StreamCodec<ByteBuf, SpeciesData.GenderSizeWeights> SIZE_WEIGHTS =
+            StreamCodec.composite(
+                    ByteBufCodecs.DOUBLE, SpeciesData.GenderSizeWeights::male,
+                    ByteBufCodecs.DOUBLE, SpeciesData.GenderSizeWeights::female,
+                    SpeciesData.GenderSizeWeights::new);
+
+    /**
+     * The entity type id, the height as a 4-byte float, the period, then the layers, optional egg
+     * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, the two
+     * turn rates and the adult mass as 4-byte floats, the {@link SkinData}, and the optional size
+     * weights as two doubles. The decode refuses more than {@link #MAX_MEDIANS} layers and a text
+     * over its byte bound before it reads them.
+     */
+    public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
+            StreamCodec.composite(
+                    WITH_NO_SIZE_WEIGHTS, projection -> projection,
+                    ByteBufCodecs.optional(SIZE_WEIGHTS), SpeciesProjection::genderSizeWeights,
+                    SpeciesProjection::withSizeWeights);
+
     /**
      * Copies the layer entries and checks the projection.
      *
@@ -111,10 +130,21 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
         Objects.requireNonNull(period, "period");
         Objects.requireNonNull(eggModel, "eggModel");
         Objects.requireNonNull(skins, "skins");
+        Objects.requireNonNull(genderSizeWeights, "genderSizeWeights");
         if (layers.size() > MAX_MEDIANS) {
             throw new IllegalArgumentException(
                     "At most " + MAX_MEDIANS + " layers, not " + layers.size());
         }
+    }
+
+    /** A projection of a species whose two sexes have one size. */
+    public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
+                             List<LayerMedian> layers, Optional<Identifier> eggModel, int eggTint,
+                             double labHatchSuccess, int growthDays, float turnRateDegPerTick,
+                             float hatchlingTurnRateDegPerTick, float adultMassKg, SkinData skins) {
+        this(entityType, baseHeightBlocks, period, layers, eggModel, eggTint, labHatchSuccess,
+                growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick, adultMassKg, skins,
+                Optional.empty());
     }
 
     /**
@@ -156,6 +186,26 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
     /** The codec of an id of at most {@code maxBytes} UTF-8 bytes. */
     private static StreamCodec<ByteBuf, Identifier> id(int maxBytes) {
         return BoundedText.utf8(maxBytes).map(Identifier::parse, Identifier::toString);
+    }
+
+    /** Returns this projection with other size weights, empty for none. */
+    public SpeciesProjection withSizeWeights(Optional<SpeciesData.GenderSizeWeights> weights) {
+        return new SpeciesProjection(entityType, baseHeightBlocks, period, layers, eggModel, eggTint,
+                labHatchSuccess, growthDays, turnRateDegPerTick, hatchlingTurnRateDegPerTick,
+                adultMassKg, skins, weights);
+    }
+
+    /**
+     * Returns the size of an average adult of a sex against the adult height of its skin set, by
+     * the rule of the hatch roll ({@link CloneRoll#genderSizeWeight}). 1 for a species whose two
+     * sexes have one size.
+     *
+     * @param sex the sex
+     */
+    public double sizeWeightOf(Gender sex) {
+        return genderSizeWeights
+                .map(weights -> CloneRoll.genderSizeWeight(weights, sex))
+                .orElse(1.0);
     }
 
     /** Returns just the medians present for recolouring, in palette order. */

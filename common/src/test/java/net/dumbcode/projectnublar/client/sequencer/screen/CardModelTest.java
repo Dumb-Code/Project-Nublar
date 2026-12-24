@@ -323,15 +323,27 @@ class CardModelTest {
         assertEquals(20, rig.last().age(), TOLERANCE);
     }
 
-    /** The male is half as large, so the card draws it at two times the scale. */
+    /**
+     * The animals of the scene are 3 blocks high in a room of 40 px. With a female of 3.3 blocks
+     * both sexes get the scale that she needs, so she stands a tenth taller than the male.
+     */
     @Test
-    void theCardFitsTheModelOfTheShownSex() {
-        CardScene scene = new CardScene();
-        float female = scene.frame().scale();
+    void theCardDrawsBothSexesAtTheScaleOfTheLargerOne() {
+        assertEquals(40 / 3.0, new CardScene().frame().scale(), TOLERANCE, "sexes of one size");
+
+        CardScene scene = new CardScene(true);
+        assertEquals(Gender.FEMALE, scene.card.sex());
+        assertEquals(40 / 3.3, scene.frame().scale(), TOLERANCE);
+        assertEquals(1.65, scene.rex.scaleFactor(), TOLERANCE);
 
         scene.card.swapSex();
+        assertEquals(40 / 3.3, scene.frame().scale(), TOLERANCE);
+        assertEquals(1.5, scene.rex.scaleFactor(), TOLERANCE);
 
-        assertEquals(2 * female, scene.frame().scale(), TOLERANCE);
+        // The next row starts with the male, and still leaves room for the female.
+        scene.card.show(rowOf(PreviewRig.DINOSAUR), 2);
+        assertEquals(Gender.MALE, scene.rig.made().getDinoData().gender());
+        assertEquals(40 / 3.3, scene.frame().scale(), TOLERANCE);
     }
 
     /** A card with a dinosaur and with reduced motion, so that it has a still picture. */
@@ -345,6 +357,13 @@ class CardModelTest {
         private double now = 1;
 
         private CardScene() {
+            this(false);
+        }
+
+        private CardScene(boolean largerFemales) {
+            if (largerFemales) {
+                this.rig.sendLargerFemales();
+            }
             MotionSettings.setSource(new MotionSettings.Fixed(true, ContrastLevel.STANDARD));
             this.card.show(rowOf(PreviewRig.DINOSAUR), this.now);
             this.rex = this.rig.made();

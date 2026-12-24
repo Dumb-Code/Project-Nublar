@@ -3,8 +3,11 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.model.LookRig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
@@ -55,6 +58,17 @@ final class PreviewRig implements LegacyEntityPreview.Game {
 
     private ScreenRex rex;
 
+    /** What the server sent of the species of the dinosaurs; its two sexes have one size. */
+    private SpeciesProjection species =
+            new SpeciesProjection(Constants.modLoc("dilophosaurus"), 3, "jurassic");
+
+    /** The server sends the species with a female that is 11/10 as large as the male. */
+    void sendLargerFemales() {
+        this.species =
+                this.species.withSizeWeights(
+                        Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)));
+    }
+
     /** Returns the dinosaur that was made last. */
     Dinosaur made() {
         return this.rex;
@@ -87,6 +101,11 @@ final class PreviewRig implements LegacyEntityPreview.Game {
         return this.looks.skinOf(animal.drawnSkin(), animal.getDinoData());
     }
 
+    @Override
+    public SpeciesProjection speciesOf(Dinosaur animal) {
+        return this.species;
+    }
+
     /** Makes an object with every field at its default value: an entity needs a level. */
     static <T> T withoutConstructor(Class<T> type) {
         try {
@@ -103,7 +122,7 @@ final class PreviewRig implements LegacyEntityPreview.Game {
         }
     }
 
-    /** A dinosaur in no level: its genome gives its size and its model. A male is half as large. */
+    /** A dinosaur in no level: its genome gives its size and its model. */
     static final class ScreenRex extends TyrannosaurusRexEntity {
         private static final EntityDimensions MODEL = EntityDimensions.scalable(4, 2);
         private static final EntityDimensions LONG_MODEL = EntityDimensions.scalable(5, 2);
@@ -135,10 +154,8 @@ final class PreviewRig implements LegacyEntityPreview.Game {
 
         @Override
         public float scaleFactor() {
-            if (this.genome.gender() == Gender.MALE) {
-                return 0.75F;
-            }
-            return variant().equals(TALL) ? 1.65F : 1.5F;
+            double sizeFactor = this.genome.variation().sizeFactor();
+            return (float) ((variant().equals(TALL) ? 1.65 : 1.5) * sizeFactor);
         }
     }
 }

@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.world.entity.EntityDimensions;
@@ -175,14 +176,40 @@ final class PreviewSubject<A> {
         return withRolled(genome, gender, genome.variation().layerColours());
     }
 
+    /**
+     * Returns a genome from before the hatch with the size that an average clone of its sex gets:
+     * the size roll of the hatch at its middle. A species whose two sexes have one size keeps the
+     * genome as it is.
+     *
+     * @param genome the genome, whose {@link DinoData#gender()} is the sex to show
+     * @param species what the server sent of the species, or null for none
+     * @return the genome, or a copy with the size factor of the sex
+     */
+    static DinoData withAverageSize(DinoData genome, @Nullable SpeciesProjection species) {
+        double sizeFactor = species == null ? 1 : species.sizeWeightOf(genome.gender());
+        if (sizeFactor == 1) {
+            return genome;
+        }
+        CloneVariation rolled = genome.variation();
+        return withRolled(genome, sizeFactor, rolled.gender().orElse(null), rolled.layerColours());
+    }
+
     /** A copy of a genome with another rolled gender, null for none, and other rolled colours. */
     private static DinoData withRolled(
             DinoData genome, @Nullable Gender gender, Map<VariantLayer, LayerColour> colours) {
+        return withRolled(genome, genome.variation().sizeFactor(), gender, colours);
+    }
+
+    private static DinoData withRolled(
+            DinoData genome,
+            double sizeFactor,
+            @Nullable Gender gender,
+            Map<VariantLayer, LayerColour> colours) {
         CloneVariation rolled = genome.variation();
         return genome.withVariation(
                 new CloneVariation(
                         rolled.statFactors(),
-                        rolled.sizeFactor(),
+                        sizeFactor,
                         Optional.ofNullable(gender),
                         rolled.riskBehaviour(),
                         rolled.randomGenePercents(),

@@ -945,7 +945,7 @@ final class EditPreview {
 
         @Override
         public void setGenome(Dinosaur animal, DinoData genome) {
-            animal.setDinoData(genome);
+            this.previews.setGenome(animal, genome);
         }
     }
 }
