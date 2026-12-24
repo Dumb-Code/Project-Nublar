@@ -9,16 +9,23 @@ import com.electronwill.nightconfig.toml.TomlParser;
 import com.electronwill.nightconfig.toml.TomlWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 
 /**
- * Updates settings before the loader removes unknown keys. Call once before registration or world
- * load, with exclusive access to the file. A failed backup or write stops the load so the loader
- * cannot reset the old values.
+ * Updates shared and client settings before registration and existing world overrides during
+ * server startup. Both loaders call this code before they correct the file. The caller must have
+ * exclusive access to it.
+ *
+ * <p>Missing files and invalid TOML are left to the loader unless a pack supplies a valid default
+ * for a missing global file. If a backup or write fails, the exception reaches the caller. Both
+ * loaders run world migration just before {@code initServer}, inside the {@code try} block of
+ * {@code runServer}, so the server can report the failure and shut down.
  */
 public final class ConfigFiles {
     private ConfigFiles() {
@@ -81,10 +88,7 @@ public final class ConfigFiles {
             }
 
             List<String> changes = migration.migrate(config);
-            Path backup = file.resolveSibling(file.getFileName() + ".v" + oldVersion + ".bak");
-            if (!Files.isRegularFile(backup)) {
-                Files.copy(file, backup);
-            }
+            backUp(file, oldVersion);
             new TomlWriter().write(config, file, WritingMode.REPLACE_ATOMIC);
             for (String change : changes) {
                 Constants.LOG.info("Updated {}: {}", file, change);
@@ -92,6 +96,26 @@ public final class ConfigFiles {
             return changes;
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot update settings in " + file, failure);
+        }
+    }
+
+    private static void backUp(Path file, int oldVersion) throws IOException {
+        Path backup = file.resolveSibling(file.getFileName() + ".v" + oldVersion + ".bak");
+        if (Files.isRegularFile(backup)) {
+            return;
+        }
+
+        // A restart must never mistake a partial copy for the first complete backup.
+        Path temporary = backup.resolveSibling(backup.getFileName() + ".tmp");
+        try {
+            Files.copy(file, temporary, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temporary, backup, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary, backup);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 }
