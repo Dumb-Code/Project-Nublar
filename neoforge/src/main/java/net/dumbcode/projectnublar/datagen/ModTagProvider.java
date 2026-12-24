@@ -128,7 +128,8 @@ public class ModTagProvider {
             tag(VehicleInit.GROUND_ROAD).addTag(BlockTags.BASE_STONE_OVERWORLD)
                     .addTag(BlockTags.STONE_BRICKS).addTag(BlockTags.PLANKS)
                     .addTag(BlockTags.CONCRETE).addTag(BlockTags.SLABS)
-                    .addTag(BlockTags.STAIRS);
+                    .addTag(BlockTags.STAIRS).addTag(BlockTags.TERRACOTTA)
+                    .addTag(BlockTags.GLAZED_TERRACOTTA).addTag(BlockTags.COPPER);
             addBlocks(VehicleInit.GROUND_ROAD, Blocks.DIRT_PATH,
                     // Natural stone and cobblestone.
                     Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.COBBLED_DEEPSLATE,
@@ -160,7 +161,9 @@ public class ModTagProvider {
                     Blocks.CINNABAR_BRICKS,
                     // The other blocks that have a slab or stairs, so a ramp and its road match.
                     Blocks.QUARTZ_BLOCK, Blocks.SMOOTH_QUARTZ, Blocks.PURPUR_BLOCK,
-                    Blocks.BAMBOO_MOSAIC);
+                    Blocks.BAMBOO_MOSAIC,
+                    // Other blocks that players build roads of.
+                    Blocks.NETHERRACK, Blocks.QUARTZ_PILLAR, Blocks.PURPUR_PILLAR);
             addBlocks(VehicleInit.GROUND_ROAD, Blocks.CUT_COPPER.asList().toArray(Block[]::new));
             tag(VehicleInit.GROUND_GRASS).addTag(BlockTags.GRASS_BLOCKS)
                     .addTag(BlockTags.MOSS_BLOCKS);
@@ -263,7 +266,10 @@ public class ModTagProvider {
         }
     }
 
-    /** The damage type tags: what a closed roof stops, and the vehicle hit with no shove. */
+    /**
+     * The damage type tags: what a closed roof stops, and the vehicle hit, which gives no shove and
+     * makes an animal panic.
+     */
     public static final class DamageTypeTag extends TagsProvider<DamageType> {
         /** Creates the provider for the damage types. */
         public DamageTypeTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookup) {
@@ -273,8 +279,10 @@ public class ModTagProvider {
         @Override
         protected void addTags(HolderLookup.Provider lookup) {
             // The vehicle pushes its target itself. The type is a hand-written data file that this
-            // run does not load, so the entry is an optional one.
+            // run does not load, so each entry is an optional one.
             tag(DamageTypeTags.NO_KNOCKBACK).addOptional(VehicleInit.VEHICLE_HIT);
+            // An animal that a vehicle hurts runs about in panic.
+            tag(DamageTypeTags.PANIC_CAUSES).addOptional(VehicleInit.VEHICLE_HIT);
             tag(VehicleInit.STOPPED_BY_ROOF).add(DamageTypes.MOB_ATTACK)
                     .add(DamageTypes.MOB_ATTACK_NO_AGGRO).add(DamageTypes.PLAYER_ATTACK)
                     .add(DamageTypes.STING).add(DamageTypes.SPEAR).add(DamageTypes.MACE_SMASH);
