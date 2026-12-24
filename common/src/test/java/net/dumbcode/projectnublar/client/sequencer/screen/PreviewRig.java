@@ -4,6 +4,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -33,6 +34,15 @@ final class PreviewRig implements LegacyEntityPreview.Game {
     /** The look variant whose animals are 11/10 as tall as the others. */
     static final String TALL = "tall";
 
+    /**
+     * The look variant that draws the model of the Velociraptor, whose quills rise to 3.585 blocks
+     * at scale 1 in its main idle. Its bounds are those of the others.
+     */
+    static final String RAISED = "raised";
+
+    /** The look variant that draws the model of the male Tyrannosaurus, with the same bounds. */
+    static final String LONG_TAIL = "long_tail";
+
     /** The look variant with a longer model at the same scale. */
     static final String LONG = "long";
 
@@ -59,6 +69,9 @@ final class PreviewRig implements LegacyEntityPreview.Game {
 
     private ScreenRex rex;
 
+    /** Makes the genome of each new dinosaur. */
+    private Supplier<DinoData> firstGenome = DinoData::new;
+
     /** What the server sent of the species of the dinosaurs; its two sexes have one size. */
     private SpeciesProjection species =
             new SpeciesProjection(Constants.modLoc("dilophosaurus"), 3, "jurassic");
@@ -68,6 +81,11 @@ final class PreviewRig implements LegacyEntityPreview.Game {
         this.species =
                 this.species.withSizeWeights(
                         Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)));
+    }
+
+    /** The next dinosaurs start with a genome. */
+    void startAs(Supplier<DinoData> genome) {
+        this.firstGenome = genome;
     }
 
     /** Returns the dinosaur that was made last. */
@@ -86,7 +104,7 @@ final class PreviewRig implements LegacyEntityPreview.Game {
             return withoutConstructor(Cow.class);
         }
         this.rex = withoutConstructor(ScreenRex.class);
-        this.rex.genome = new DinoData();
+        this.rex.genome = this.firstGenome.get();
         return this.rex;
     }
 
@@ -161,6 +179,16 @@ final class PreviewRig implements LegacyEntityPreview.Game {
 
         private String variant() {
             return this.genome.lookChoices().phenotype().modelVariant();
+        }
+
+        @Override
+        public Identifier drawnModel() {
+            return Constants.modLoc(
+                    switch (variant()) {
+                        case RAISED -> "velociraptor";
+                        case LONG_TAIL -> "tyrannosaurus_rex_male";
+                        default -> "screen_rex";
+                    });
         }
 
         @Override

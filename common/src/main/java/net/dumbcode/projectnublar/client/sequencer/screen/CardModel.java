@@ -48,7 +48,7 @@ final class CardModel {
 
     /**
      * The free room beside the animal, at both sides together. A dinosaur's tail swings past the
-     * bounds of its model.
+     * bounds of its model ({@link CardFit.Size#swing}).
      */
     private static final int ROOM_BESIDE = 16;
 
@@ -253,33 +253,46 @@ final class CardModel {
         CardFit.Size other = sizeOf(dinosaur);
         showSex(this.sex);
         CardFit.Size shown = sizeOf(dinosaur);
-        return new CardFit.Size(
-                Math.max(shown.length(), other.length()),
-                Math.max(shown.height(), other.height()),
-                0);
+        return shown.with(other);
     }
 
     /**
-     * Returns the size of an animal. A dinosaur gives the bounds of its model; a vanilla animal is
-     * measured as it draws, because its hitbox is much smaller.
+     * Returns the size of an animal. A dinosaur needs the room of its main idle ({@link
+     * PreviewFit#sizeOf}); a vanilla animal is measured as it draws, because its hitbox is much
+     * smaller.
      */
     private CardFit.Size sizeOf(LivingEntity living) {
         if (living instanceof Dinosaur dinosaur) {
-            EntityDimensions bounds = dinosaur.modelBounds().scale(dinosaur.scaleFactor());
-            return new CardFit.Size(bounds.width(), bounds.height(), 0);
+            return sizeOf(dinosaur.drawnModel(), dinosaur.modelBounds(), dinosaur.scaleFactor());
         }
         return CardFit.of(
                 this.previews.renderState(living), living.getBbWidth(), living.getBbHeight());
     }
 
+    /** Returns the size of a dinosaur: see {@link PreviewFit#sizeOf} for the parameters. */
+    static CardFit.Size sizeOf(Identifier model, EntityDimensions bounds, float scale) {
+        EntityDimensions needed = PreviewFit.sizeOf(model, bounds, scale);
+        return new CardFit.Size(bounds.width() * scale, needed.width(), needed.height(), 0);
+    }
+
     /** Sizes the animal so that it fills the area and never leaves it while it turns. */
     private void fit() {
-        this.pixelsPerBlock =
+        this.pixelsPerBlock = perBlockAt(this.area, this.size);
+    }
+
+    /**
+     * Returns the GUI pixels per block at which an animal fits an area. The free room beside its
+     * model is for a moving tail, which may reach up to the edge of the picture and not past it.
+     */
+    static float perBlockAt(Area area, CardFit.Size size) {
+        int inside = 2 * (area.width / 2);
+        float perBlock =
                 fitPixelsPerBlock(
-                        this.size.length(),
-                        this.size.height() + this.size.below(),
-                        2 * (this.area.width / 2) - ROOM_BESIDE,
-                        this.area.floorY - this.area.roomAbove);
+                        size.length(),
+                        size.height() + size.below(),
+                        inside - ROOM_BESIDE,
+                        area.floorY - area.roomAbove);
+        return Math.min(perBlock, (inside - 2) / size.swing());
     }
 
     /**

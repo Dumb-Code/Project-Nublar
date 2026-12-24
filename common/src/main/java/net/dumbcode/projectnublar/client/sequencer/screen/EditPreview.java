@@ -979,6 +979,11 @@ final class EditPreview {
         }
 
         @Override
+        public EntityDimensions size(Dinosaur animal, float scale) {
+            return PreviewFit.sizeOf(animal.drawnModel(), animal.modelBounds(), scale);
+        }
+
+        @Override
         public void setGenome(Dinosaur animal, DinoData genome) {
             this.previews.setGenome(animal, genome);
         }

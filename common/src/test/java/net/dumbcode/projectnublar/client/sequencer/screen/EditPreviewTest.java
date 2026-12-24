@@ -1075,6 +1075,11 @@ class EditPreviewTest {
         }
 
         @Override
+        public EntityDimensions size(Object animal, float scale) {
+            return STAND_IN.scale(scale);
+        }
+
+        @Override
         public void setGenome(Object animal, DinoData genome) {
             this.genome = genome;
         }

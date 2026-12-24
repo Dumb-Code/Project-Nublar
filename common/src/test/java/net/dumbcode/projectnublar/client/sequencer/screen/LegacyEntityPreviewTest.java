@@ -197,6 +197,20 @@ class LegacyEntityPreviewTest {
         assertFalse(subject.followsGeneTable());
     }
 
+    /**
+     * The bounds of its model are 4 blocks wide and 2 high. In its main idle the quills rise to
+     * 3.585 blocks, and the tail reaches 5.192 blocks to the side.
+     */
+    @Test
+    void thePreviewLeavesTheRoomOfTheMainIdle() {
+        PreviewSubject<Dinosaur> subject = subject();
+        subject.animal().setDinoData(genomeOf(PreviewRig.RAISED));
+
+        assertTrue(subject.followsGeneTable());
+        assertEquals(1.5 * 3.585, subject.size().height(), TOLERANCE);
+        assertEquals(1.5 * 2 * 5.192, subject.size().width(), TOLERANCE);
+    }
+
     /** As the Dilophosaurus. Random shows the look of the female, so it has her size too. */
     @Test
     void theFemaleOfASpeciesWithSizeWeightsIsElevenTenthsAsTall() {
@@ -270,7 +284,7 @@ class LegacyEntityPreviewTest {
         return subject;
     }
 
-    private static DinoData genomeOf(String variant) {
+    static DinoData genomeOf(String variant) {
         Phenotype pick = new Phenotype(Optional.of(variant), Optional.empty(), Optional.empty());
         return new DinoData()
                 .withLookChoices(

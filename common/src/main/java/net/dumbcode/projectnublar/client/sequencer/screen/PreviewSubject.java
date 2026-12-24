@@ -297,7 +297,7 @@ final class PreviewSubject<A> {
         }
         this.scale = now;
         this.bounds = model;
-        this.size = model.scale(now);
+        this.size = this.animals.size(shown, now);
         return true;
     }
 
@@ -347,6 +347,15 @@ final class PreviewSubject<A> {
          * Called in each frame, so it makes no object.
          */
         EntityDimensions bounds(A animal);
+
+        /**
+         * Returns the turning circle and the height that the animal needs in blocks. Called when
+         * its scale or the bounds of its model changed.
+         *
+         * @param animal the animal
+         * @param scale its scale, from {@link #followGeneTable}
+         */
+        EntityDimensions size(A animal, float scale);
 
         /** Gives the animal a genome to show. */
         void setGenome(A animal, DinoData genome);

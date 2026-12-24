@@ -346,6 +346,32 @@ class CardModelTest {
         assertEquals(40 / 3.3, scene.frame().scale(), TOLERANCE);
     }
 
+    /** The room above the ring is 40 px high. The highest point of the clip takes all of it. */
+    @Test
+    void theCardLeavesTheRoomOfTheMainIdle() {
+        CardScene scene = new CardScene();
+        scene.rig.startAs(() -> LegacyEntityPreviewTest.genomeOf(PreviewRig.RAISED));
+
+        scene.card.show(rowOf(PreviewRig.DINOSAUR), 2);
+
+        assertEquals(40 / (1.5 * 3.585), scene.frame().scale(), TOLERANCE);
+    }
+
+    /**
+     * The tail of the male Tyrannosaurus reaches 6.745 blocks at scale 1. In the Inspect view it
+     * gets all of the picture, 332 px wide. On the small card the height gives the scale.
+     */
+    @Test
+    void theCardLeavesTheRoomOfTheMovingTail() {
+        CardScene scene = new CardScene();
+        scene.rig.startAs(() -> LegacyEntityPreviewTest.genomeOf(PreviewRig.LONG_TAIL));
+        scene.card.show(rowOf(PreviewRig.DINOSAUR), 2);
+        assertEquals(40 / (1.5 * 4.195), scene.frame().scale(), TOLERANCE);
+
+        scene.card.setArea(CardModel.Area.WIDE_INSPECT);
+        assertEquals(332 / (1.5 * 2 * 6.745), scene.frame().scale(), TOLERANCE);
+    }
+
     /** A card with a dinosaur and with reduced motion, so that it has a still picture. */
     private static final class CardScene {
         private final PreviewRig rig = new PreviewRig();

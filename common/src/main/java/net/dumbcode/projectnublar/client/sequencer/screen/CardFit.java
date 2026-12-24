@@ -44,10 +44,25 @@ final class CardFit {
      * The size of an animal in blocks.
      *
      * @param length the width of its turning circle about the vertical axis through its feet
+     * @param swing the width of that circle with a tail that moves, never less than the length
      * @param height its highest point above its feet
      * @param below how far its lowest point is below its feet, 0 or more: a squid's arms hang there
      */
-    record Size(float length, float height, float below) {}
+    record Size(float length, float swing, float height, float below) {
+        /** The size of an animal that stands still. */
+        Size(float length, float height, float below) {
+            this(length, length, height, below);
+        }
+
+        /** Returns the size that holds both animals, each with its feet on the same line. */
+        Size with(Size other) {
+            return new Size(
+                    Math.max(this.length, other.length),
+                    Math.max(this.swing, other.swing),
+                    Math.max(this.height, other.height),
+                    Math.max(this.below, other.below));
+        }
+    }
 
     /**
      * Returns the size of an animal as its renderer draws it. Only a {@link LivingEntityRenderer}
