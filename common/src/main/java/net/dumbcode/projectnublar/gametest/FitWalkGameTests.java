@@ -1,0 +1,452 @@
+package net.dumbcode.projectnublar.gametest;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * GameTests that a path fits the body, proved by the walk (F2.2). One adult of each species after
+ * the other goes through a wood, a corridor, a doorway and up a path of slabs. In each tick {@link
+ * WalkVerdict} compares its body with the blocks that the test has set, so no answer comes from the
+ * search that is judged. Where the body does not fit, the search has no path and the animal stays
+ * out. Run a test with {@code /test run projectnublar:<name>}, where the name is the method name in
+ * lower case.
+ *
+ * <p>The animals have no behaviours: each goes only where the test sends it. The arena is 24 x 24
+ * blocks with walls 4 high, under the open sky, because a Brachiosaurus is higher than vanilla's
+ * barrier roof.
+ */
+public final class FitWalkGameTests {
+    private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
+
+    /** The rows and the columns of blocks between the walls of the arena. */
+    private static final int FIRST = 1;
+
+    private static final int LAST = 22;
+
+    /** The highest row of the arena; no animal steps or jumps over a wall up to it. */
+    private static final int TOP_Y = FLOOR_Y + 3;
+
+    /** The column of a wall across the arena. */
+    private static final int WALL_X = LandPathGameTests.BANK_X;
+
+    /** The leaves of a tree fall when their log is gone; these stay. */
+    private static final BlockState LEAVES =
+            Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+
+    private static final BlockState BRANCH =
+            Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
+
+    /** Half the width of a chain in the middle of its block: 3 of 16 pixels in all. */
+    private static final double HALF_CHAIN = 1.5 / 16;
+
+    private static final BlockPos GOAL = new BlockPos(19, FLOOR_Y, 12);
+
+    /** A path ends up to a block before its goal, and a body stands in the middle of a block. */
+    private static final double ARRIVAL_BLOCKS = 1.5;
+
+    /** A walk may take half as long again as the straight way at the walk of the species ... */
+    private static final double SPARE_FACTOR = 1.5;
+
+    /** ... and so many ticks more, for a turn at the start, the start and the stop. */
+    private static final int SPARE_TICKS = 60;
+
+    private static final int TICKS_PER_SECOND = 20;
+
+    private static final double TOLERANCE = 1.0E-3;
+
+    /** An animal that stays out comes so near to the wall with its front. */
+    private static final double NEAR_BLOCKS = 2;
+
+    private static final float EAST = -90;
+
+    private FitWalkGameTests() {
+        throw new AssertionError("No FitWalkGameTests instances");
+    }
+
+    /**
+     * An adult of one species.
+     *
+     * @param width the width of the box that meets blocks, in blocks
+     * @param height the height of that box, in blocks
+     * @param walkSpeed its walk, in blocks per second
+     */
+    private record Adult(
+            EntityType<? extends Dinosaur> type, double width, double height, double walkSpeed) {}
+
+    private static List<Adult> adults() {
+        return List.of(
+                new Adult(EntityInit.VELOCIRAPTOR.get(), 0.67, 1.53, 2.2),
+                new Adult(EntityInit.GALLIMIMUS.get(), 0.8, 2.39, 2.8),
+                new Adult(EntityInit.DILOPHOSAURUS.get(), 0.94, 2.43, 2.3),
+                new Adult(EntityInit.TRICERATOPS.get(), 1.45, 2.81, 1.4),
+                new Adult(EntityInit.TYRANNOSAURUS_REX.get(), 1.56, 3.81, 2.2),
+                new Adult(EntityInit.BRACHIOSAURUS.get(), 2.37, 5.74, 1.3));
+    }
+
+    // The scenes.
+
+    /**
+     * Trunks with 3 free blocks between them, under one roof of leaves 3 blocks over the ground.
+     * Leaves stop no dinosaur, so each species goes through, also with its head or its back in the
+     * leaves. A trunk stands right before the start.
+     */
+    public static void eachSpeciesWalksThroughAWoodUnderItsCanopy(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        for (int x = 10; x <= 16; x += 3) {
+            for (int z = 2; z <= LAST; z += 4) {
+                scene.fill(x, FLOOR_Y, z, x, TOP_Y, z, Blocks.OAK_LOG.defaultBlockState());
+            }
+        }
+        scene.fillLeaves(8, 18);
+        scene.walkEach(adults(), new Vec3(4.5, FLOOR_Y, 10.5), GOAL);
+        scene.end();
+    }
+
+    /**
+     * In the leaves lies a branch across the whole wood, 3 blocks over the ground. The four species
+     * that are lower walk under it. The Tyrannosaurus and the Brachiosaurus find no way and stay
+     * before it.
+     */
+    public static void aBranchThreeBlocksHighLetsOnlyTheFourLowerSpeciesThrough(
+            GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        scene.fillLeaves(8, 18);
+        scene.fill(WALL_X, TOP_Y, FIRST, WALL_X, TOP_Y, LAST, BRANCH);
+        Vec3 start = new Vec3(4.5, FLOOR_Y, 10.5);
+        for (Adult adult : adults()) {
+            if (adult.height < 3) {
+                scene.walk(adult, start, GOAL);
+            } else {
+                scene.stayOut(adult, start, GOAL, WALL_X);
+            }
+        }
+        scene.end();
+    }
+
+    /** The corridor is 6 long, and the animals come to it at a slant. */
+    public static void
+            eachSpeciesUpToTwoWideWalksThroughACorridorTwoWideAndTheBrachiosaurusStaysOut(
+                    GameTestHelper helper) {
+        int firstX = 10;
+        int lastX = 15;
+        Scene scene = new Scene(helper);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        scene.fill(firstX, FLOOR_Y, FIRST, lastX, TOP_Y, 11, stone);
+        scene.fill(firstX, FLOOR_Y, 14, lastX, TOP_Y, LAST, stone);
+        Vec3 start = new Vec3(4.5, FLOOR_Y, 9.5);
+        for (Adult adult : adults()) {
+            if (adult.width < 2) {
+                scene.walk(adult, start, GOAL);
+            } else {
+                scene.stayOut(adult, start, GOAL, firstX);
+            }
+        }
+        scene.end();
+    }
+
+    /** The doorway of the Brachiosaurus. The animals come to it at a slant. */
+    public static void eachSpeciesWalksThroughADoorwayThreeWideAndSixHigh(GameTestHelper helper) {
+        int top = FLOOR_Y + 7;
+        Scene scene = new Scene(helper);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        scene.fill(WALL_X, FLOOR_Y, FIRST, WALL_X, top, 10, stone);
+        scene.fill(WALL_X, FLOOR_Y, 14, WALL_X, top, LAST, stone);
+        scene.fill(WALL_X, FLOOR_Y + 6, 11, WALL_X, top, 13, stone);
+        scene.walkEach(adults(), new Vec3(4.5, FLOOR_Y, 8.5), GOAL);
+        scene.end();
+    }
+
+    /**
+     * Slabs and blocks in turn, each half a block higher and two blocks long, between two walls. At
+     * their end the ground lies 3 blocks higher.
+     */
+    public static void eachSpeciesWalksUpAPathOfSlabs(GameTestHelper helper) {
+        int firstX = 8;
+        int firstZ = 9;
+        int lastZ = 16;
+        Scene scene = new Scene(helper);
+        for (int x = firstX; x <= LAST; x++) {
+            int halves = Math.min((x - firstX) / 2 + 1, 6);
+            if (halves > 1) {
+                BlockState stone = Blocks.STONE.defaultBlockState();
+                scene.fill(x, FLOOR_Y, firstZ, x, FLOOR_Y + halves / 2 - 1, lastZ, stone);
+            }
+            if (halves % 2 == 1) {
+                scene.fillSlabs(x, FLOOR_Y + halves / 2, firstZ, lastZ);
+            }
+        }
+        BlockState wall = Blocks.STONE.defaultBlockState();
+        scene.fill(FIRST, FLOOR_Y, firstZ - 1, LAST, FLOOR_Y + 5, firstZ - 1, wall);
+        scene.fill(FIRST, FLOOR_Y, lastZ + 1, LAST, FLOOR_Y + 5, lastZ + 1, wall);
+        scene.walkEach(adults(), new Vec3(4.5, FLOOR_Y, 12.5), GOAL.above(3));
+        scene.end();
+    }
+
+    /**
+     * A wall with one gap. First the gap is narrower than the animal: it finds no path, goes as far
+     * as it can and stays before the wall. Then the gap is one block wider than that, or free of
+     * its chain, and the same animal walks through it.
+     *
+     * <p>Three species are narrower than a block. For them a chain hangs in a gap of one block,
+     * with 0.41 blocks free on each side of it.
+     */
+    public static void noSpeciesEntersAGapNarrowerThanItsBodyAndEachWalksThroughAWiderOne(
+            GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        Vec3 start = new Vec3(4.5, FLOOR_Y, 12.5);
+        for (Adult adult : adults()) {
+            int wide = (int) Math.ceil(adult.width);
+            int narrow = Math.max(1, wide - 1);
+            scene.change(() -> {
+                scene.fill(WALL_X, FLOOR_Y, FIRST, WALL_X, TOP_Y, 11, stone);
+                scene.fill(WALL_X, FLOOR_Y, 12 + narrow, WALL_X, TOP_Y, LAST, stone);
+                if (wide == 1) {
+                    scene.hangChain(WALL_X, 12);
+                }
+            });
+            scene.stayOut(adult, start, GOAL, WALL_X);
+            scene.change(() -> {
+                scene.fill(WALL_X, FLOOR_Y, FIRST, WALL_X, TOP_Y, 11, stone);
+                scene.fill(WALL_X, FLOOR_Y, 12 + wide, WALL_X, TOP_Y, LAST, stone);
+            });
+            scene.walk(adult, start, GOAL);
+        }
+        scene.end();
+    }
+
+    /** The blocks of a test, and its walks, one after the other. No chunk may load in it. */
+    private static final class Scene {
+        private final GameTestHelper helper;
+        private final GameTestSequence sequence;
+        private final List<AABB> solids = new ArrayList<>();
+
+        /** All blocks that the test has set. Vanilla clears only the lowest rows after a test. */
+        private final List<BlockPos> placed = new ArrayList<>();
+
+        /** The walk that goes on now. */
+        private @Nullable Walk walk;
+
+        Scene(GameTestHelper helper) {
+            HerdGameTests.removeLeftoverDinosaurs(helper);
+            this.helper = helper;
+            this.sequence = helper.startSequence();
+            helper.runBeforeTestEnd(this::clear);
+            ChunkLoadWatch.guard(helper);
+            helper.onEachTick(() -> {
+                if (this.walk != null) {
+                    this.walk.tick();
+                }
+            });
+        }
+
+        /** Sets full blocks from one corner to the other. */
+        void fill(int fromX, int fromY, int fromZ, int toX, int toY, int toZ, BlockState state) {
+            BlockPos from = new BlockPos(fromX, fromY, fromZ);
+            BlockPos to = new BlockPos(toX, toY, toZ);
+            this.place(from, to, state);
+            this.solids.add(AABB.encapsulatingFullBlocks(from, to));
+        }
+
+        /** Sets a line of bottom slabs. */
+        void fillSlabs(int x, int y, int fromZ, int toZ) {
+            this.place(
+                    new BlockPos(x, y, fromZ),
+                    new BlockPos(x, y, toZ),
+                    Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
+            this.solids.add(new AABB(x, y, fromZ, x + 1, y + 0.5, toZ + 1));
+        }
+
+        /** Hangs a chain from the top of a wall to the ground. */
+        void hangChain(int x, int z) {
+            this.place(
+                    new BlockPos(x, FLOOR_Y, z),
+                    new BlockPos(x, TOP_Y, z),
+                    Blocks.IRON_CHAIN.defaultBlockState());
+            this.solids.add(
+                    new AABB(
+                            x + 0.5 - HALF_CHAIN,
+                            FLOOR_Y,
+                            z + 0.5 - HALF_CHAIN,
+                            x + 0.5 + HALF_CHAIN,
+                            TOP_Y + 1,
+                            z + 0.5 + HALF_CHAIN));
+        }
+
+        /** Sets a roof of leaves in the highest row, round the logs that are there. */
+        void fillLeaves(int fromX, int toX) {
+            for (BlockPos pos : BlockPos.betweenClosed(fromX, TOP_Y, FIRST, toX, TOP_Y, LAST)) {
+                if (this.helper.getBlockState(pos).isAir()) {
+                    this.place(pos, pos, LEAVES);
+                }
+            }
+        }
+
+        private void place(BlockPos from, BlockPos to, BlockState state) {
+            for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+                this.helper.setBlock(pos, state);
+                this.placed.add(pos.immutable());
+            }
+        }
+
+        private void clear() {
+            this.placed.forEach(pos -> this.helper.setBlock(pos, Blocks.AIR));
+            this.placed.clear();
+            this.solids.clear();
+        }
+
+        /** Takes all blocks away, and sets others, between two walks. */
+        void change(Runnable blocks) {
+            this.sequence.thenExecute(() -> {
+                this.clear();
+                blocks.run();
+            });
+        }
+
+        void walkEach(List<Adult> adults, Vec3 start, BlockPos goal) {
+            adults.forEach(adult -> this.walk(adult, start, goal));
+        }
+
+        /** The animal finds a way to the goal and gets there in its time. */
+        void walk(Adult adult, Vec3 start, BlockPos goal) {
+            this.spawn(adult, start);
+            this.sequence
+                    .thenExecuteAfter(
+                            LandPathGameTests.STAND_TICKS,
+                            () -> {
+                                Path path = this.walk.ask(goal);
+                                this.helper.assertTrue(
+                                        path.canReach(), this.walk.name() + " finds no way");
+                                this.walk.startClock(goal);
+                            })
+                    .thenWaitUntil(() -> this.walk.assertArrived(goal))
+                    .thenExecute(this::discard);
+        }
+
+        /**
+         * The animal finds no way to the goal. It goes as far as it can, and never past the column.
+         */
+        void stayOut(Adult adult, Vec3 start, BlockPos goal, int column) {
+            this.spawn(adult, start);
+            this.sequence
+                    .thenExecuteAfter(
+                            LandPathGameTests.STAND_TICKS,
+                            () -> {
+                                Path path = this.walk.ask(goal);
+                                this.helper.assertFalse(
+                                        path.canReach(), this.walk.name() + " finds a way");
+                                this.walk.keepBefore(column);
+                            })
+                    .thenExecuteAfter(
+                            LandPathGameTests.NO_WAY_TICKS,
+                            () -> {
+                                this.walk.assertCameNear(column);
+                                this.discard();
+                            });
+        }
+
+        private void spawn(Adult adult, Vec3 start) {
+            this.sequence.thenExecute(
+                    () -> this.walk = new Walk(this.helper, adult, start, this.solids));
+        }
+
+        private void discard() {
+            this.walk.animal.discard();
+            this.walk = null;
+        }
+
+        void end() {
+            this.sequence.thenExecute(this::clear).thenSucceed();
+        }
+    }
+
+    /** One animal on its way, judged in each tick. */
+    private static final class Walk {
+        private final GameTestHelper helper;
+        private final Adult adult;
+        private final Dinosaur animal;
+        private final WalkVerdict verdict;
+
+        /** The ticks that are left for the way to the goal; it runs from {@link #startClock} on. */
+        private int ticksLeft = Integer.MAX_VALUE;
+
+        /** The front of the body may not come farther than this, in x. */
+        private double farthestFront = Double.POSITIVE_INFINITY;
+
+        /** How far the front of the body has come, in x. */
+        private double front = Double.NEGATIVE_INFINITY;
+
+        Walk(GameTestHelper helper, Adult adult, Vec3 start, List<AABB> solids) {
+            this.helper = helper;
+            this.adult = adult;
+            this.animal = LandPathGameTests.walker(helper, adult.type, LandPathGameTests.START, 1);
+            Vec3 place = helper.absoluteVec(start);
+            this.animal.snapTo(place.x, place.y, place.z, EAST, 0);
+            this.animal.setYBodyRot(EAST);
+            this.animal.setYHeadRot(EAST);
+            this.verdict = WalkVerdict.of(helper, solids);
+        }
+
+        Path ask(BlockPos goal) {
+            return LandPathGameTests.findPath(this.helper, this.animal, goal);
+        }
+
+        void startClock(BlockPos goal) {
+            double way = Vec3.atBottomCenterOf(goal).subtract(this.place()).horizontalDistance();
+            double ticks = way * TICKS_PER_SECOND / this.adult.walkSpeed;
+            this.ticksLeft = (int) (ticks * SPARE_FACTOR) + SPARE_TICKS;
+        }
+
+        void keepBefore(int column) {
+            this.farthestFront = column + TOLERANCE;
+        }
+
+        void tick() {
+            this.verdict.check(this.animal);
+            Vec3 place = this.place();
+            this.front = Math.max(this.front, place.x + this.adult.width / 2);
+            this.helper.assertTrue(
+                    this.front <= this.farthestFront,
+                    this.name() + " went in where it does not fit, to " + place);
+            this.helper.assertTrue(
+                    this.ticksLeft-- > 0, this.name() + " came only to " + place + " in its time");
+        }
+
+        /** An animal that never tried to get in shows nothing. */
+        void assertCameNear(int column) {
+            this.helper.assertTrue(
+                    this.front >= column - NEAR_BLOCKS,
+                    this.name() + " stayed " + (column - this.front) + " blocks before the wall");
+        }
+
+        void assertArrived(BlockPos goal) {
+            Vec3 left = this.place().subtract(Vec3.atBottomCenterOf(goal));
+            this.helper.assertTrue(
+                    left.horizontalDistance() < ARRIVAL_BLOCKS && Math.abs(left.y) < TOLERANCE,
+                    this.name() + " is on its way");
+        }
+
+        private Vec3 place() {
+            return LandPathGameTests.relative(this.helper, this.animal);
+        }
+
+        String name() {
+            return this.adult.type.toShortString();
+        }
+    }
+}

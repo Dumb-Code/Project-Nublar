@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
@@ -37,10 +39,10 @@ import org.jetbrains.annotations.Nullable;
  * That environment puts the species records and the day time back at its end, and sets {@code
  * ai.path_budget_per_tick} to 4. The scenes run on the GameTest server only.
  *
- * <p>With {@link PassLines#OFF} a scene measures: it passes with any numbers, also when a member
- * did not cross or stands far from its slot. It fails only when it measured something else than its
- * task: the animals form no herd, the journey does not start, no member reaches the corridor, the
- * herd travels again in the graze phase, a counter gives no number, or the mod loaded a chunk.
+ * <p>A scene writes its numbers first and judges them after that: the column in the corridor, the
+ * last crossing, the slots at the end, the path searches in one tick and the age of a heading. It
+ * also fails when it measured something else than its task: the animals form no herd, the journey
+ * does not start, the herd travels again in the graze phase, or a counter gives no number.
  */
 public final class HerdScaleGameTests {
     /**
@@ -100,22 +102,44 @@ public final class HerdScaleGameTests {
     /** The corridor is open from the first x to the second; it lies in the rows 7 and 8. */
     private static final double CORRIDOR_START_X = 48.0;
 
-    private static final double CORRIDOR_END_X = 188.0;
+    private static final int CORRIDOR_END_X = 188;
+
+    /**
+     * The end of the corridor that a scene makes 12 blocks longer. A file is longer than its rows
+     * at 2.8 blocks: each band walks about 1.4 blocks behind the slots that its lead animal gives
+     * it, and the last animals 2 to 4. So 50 animals in 5 bands need about 148 blocks.
+     */
+    private static final int LONG_CORRIDOR_END_X = 200;
+
+    /** The two free rows of the corridor, and the height of its walls. */
+    private static final int CORRIDOR_NORTH_ROW = 7;
+
+    private static final int CORRIDOR_SOUTH_ROW = 8;
+    private static final int CORRIDOR_WALL_HEIGHT = 5;
 
     /** Three blocks before the end of the ground: a leader arrives within 3 blocks. */
     private static final Vec3 STRIP_GOAL = new Vec3(474.5, FLOOR_Y, 8.5);
 
-    /** The north-west cell of the starting grid on the strip. */
-    private static final BlockPos STRIP_START = new BlockPos(3, FLOOR_Y, 1);
+    /**
+     * The north-west cell of a starting grid. Its rows lie even round the middle of the 16 blocks
+     * of width.
+     */
+    private static final BlockPos START = new BlockPos(3, FLOOR_Y, 2);
 
     /**
-     * Blocks between two neighbours at the start: more than the hard minimum of standing animals,
-     * 2.2 for the 1.2-wide box.
+     * Blocks between two neighbours at the start. Two trunks in line touch at 1.63 blocks from
+     * middle to middle, and the least gap is 1.0 more. The baseline of the old herd code was
+     * measured with 2.4.
      */
-    private static final double START_STEP = 2.4;
+    private static final double START_STEP = 3.0;
 
-    /** Six rows at {@link #START_STEP} fit the 16 blocks of width. */
-    private static final int START_ROWS = 6;
+    private static final int START_ROWS = 5;
+
+    /** 100 animals at 3.0 blocks would reach into the corridor, so they stand a little closer. */
+    private static final BlockPos LARGE_START = new BlockPos(1, FLOOR_Y, 1);
+
+    private static final double LARGE_START_STEP = 2.7;
+    private static final int LARGE_START_ROWS = 6;
 
     /** The crowded start: 10 x 10 animals half a block apart, on 5 x 5 blocks. */
     private static final BlockPos CROWDED_START = new BlockPos(20, FLOOR_Y, 5);
@@ -182,29 +206,24 @@ public final class HerdScaleGameTests {
 
     private static final long NEVER = -1L;
 
-    /** Whether a scene only measures, or judges its numbers too. */
-    private enum PassLines {
-        OFF,
-        ON
-    }
-
     private HerdScaleGameTests() {
         throw new AssertionError("no instances");
     }
 
     /** The smallest herd: 12 animals walk the strip in one column and graze after it. */
     public static void aHerdOfTwelveWalksTheStrip(GameTestHelper helper) {
-        walkTheStrip(helper, "12 on the strip", startGrid(12), 12, PassLines.OFF);
+        walkTheStrip(helper, "12 on the strip", startGrid(12), 12, CORRIDOR_END_X);
     }
 
     /** Load A: 20 animals walk the strip in one column and graze after it. */
     public static void aHerdOfTwentyWalksTheStrip(GameTestHelper helper) {
-        walkTheStrip(helper, "20 on the strip", startGrid(20), 20, PassLines.OFF);
+        walkTheStrip(helper, "20 on the strip", startGrid(20), 20, CORRIDOR_END_X);
     }
 
-    /** 50 animals: their whole column of 137 blocks is inside the corridor at one time. */
+    /** 50 animals: their whole column is inside the longer corridor at one time. */
     public static void aHerdOfFiftyWalksTheStrip(GameTestHelper helper) {
-        walkTheStrip(helper, "50 on the strip", startGrid(50), 50, PassLines.ON);
+        lengthenCorridor(helper);
+        walkTheStrip(helper, "50 on the strip", startGrid(50), 50, LONG_CORRIDOR_END_X);
     }
 
     /**
@@ -212,13 +231,14 @@ public final class HerdScaleGameTests {
      * The run proves one lane with at least 45 members in it, and a trail that holds the herd.
      */
     public static void aHerdOfOneHundredWalksTheStrip(GameTestHelper helper) {
-        walkTheStrip(
-                helper, "100 on the strip", startGrid(100), COLUMN_OF_ONE_HUNDRED, PassLines.ON);
+        List<Vec3> places = grid(LARGE_START, LARGE_START_ROWS, 100, LARGE_START_STEP);
+        walkTheStrip(helper, "100 on the strip", places, COLUMN_OF_ONE_HUNDRED, CORRIDOR_END_X);
     }
 
     /**
-     * 100 animals that start on 5 x 5 blocks. Its environment must set the game rule {@code
-     * max_entity_cramming} to 0, else vanilla hurts animals that stand in such a crowd.
+     * 100 animals that start on 5 x 5 blocks and walk through the longer corridor. Its environment
+     * must set the game rule {@code max_entity_cramming} to 0, else vanilla hurts animals that
+     * stand in such a crowd.
      */
     public static void aCrowdedStartOfOneHundredWalksTheStrip(GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
@@ -226,8 +246,13 @@ public final class HerdScaleGameTests {
                 helper.getLevel().getGameRules().get(GameRules.MAX_ENTITY_CRAMMING) == 0,
                 "the environment of this test must set max_entity_cramming to 0");
         List<Vec3> places = HerdScenes.grid(CROWDED_START, CROWDED_COLUMNS, 100, CROWDED_STEP);
+        lengthenCorridor(helper);
         walkTheStrip(
-                helper, "100 from a crowded start", places, COLUMN_OF_ONE_HUNDRED, PassLines.ON);
+                helper,
+                "100 from a crowded start",
+                places,
+                COLUMN_OF_ONE_HUNDRED,
+                LONG_CORRIDOR_END_X);
     }
 
     /**
@@ -240,21 +265,18 @@ public final class HerdScaleGameTests {
         List<HerdRun> herds = new ArrayList<>();
         for (int northRow : LANE_NORTH_ROWS) {
             buildLane(helper, northRow);
-            BlockPos corner = new BlockPos(LANE_WEST_X, 0, northRow);
+            BlockPos start = START.offset(LANE_WEST_X, 0, northRow);
             Vec3 goal =
                     new Vec3(LANE_WEST_X + LANE_LENGTH - 3.5, FLOOR_Y, northRow + WIDTH / 2 + 0.5);
             herds.add(
                     new HerdRun(
                             helper,
-                            HerdScenes.grid(
-                                    STRIP_START.offset(corner),
-                                    columnsFor(LANE_HERD),
-                                    LANE_HERD,
-                                    START_STEP),
+                            grid(start, START_ROWS, LANE_HERD, START_STEP),
                             goal,
-                            0));
+                            0,
+                            CORRIDOR_END_X));
         }
-        new Scene(helper, "5 x 20 in open ground", herds, LANE_JOURNEY_TICKS, PassLines.ON).run();
+        new Scene(helper, "5 x 20 in open ground", herds, LANE_JOURNEY_TICKS).run();
     }
 
     private static void walkTheStrip(
@@ -262,20 +284,32 @@ public final class HerdScaleGameTests {
             String name,
             List<Vec3> places,
             int columnSize,
-            PassLines passLines) {
+            int corridorEnd) {
         HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), places.size());
         HerdGameTests.removeLeftoverDinosaurs(helper);
-        HerdRun herd = new HerdRun(helper, places, STRIP_GOAL, columnSize);
-        new Scene(helper, name, List.of(herd), STRIP_JOURNEY_TICKS, passLines).run();
+        HerdRun herd = new HerdRun(helper, places, STRIP_GOAL, columnSize, corridorEnd);
+        new Scene(helper, name, List.of(herd), STRIP_JOURNEY_TICKS).run();
+    }
+
+    /** Builds more wall right behind the corridor, with the same two free rows. */
+    private static void lengthenCorridor(GameTestHelper helper) {
+        BlockPos first = new BlockPos(CORRIDOR_END_X, FLOOR_Y, 0);
+        BlockPos last =
+                new BlockPos(
+                        LONG_CORRIDOR_END_X - 1, FLOOR_Y + CORRIDOR_WALL_HEIGHT - 1, WIDTH - 1);
+        for (BlockPos pos : BlockPos.betweenClosed(first, last)) {
+            if (pos.getZ() != CORRIDOR_NORTH_ROW && pos.getZ() != CORRIDOR_SOUTH_ROW) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
     }
 
     private static List<Vec3> startGrid(int count) {
-        return HerdScenes.grid(STRIP_START, columnsFor(count), count, START_STEP);
+        return grid(START, START_ROWS, count, START_STEP);
     }
 
-    /** The columns of a starting grid with at most {@link #START_ROWS} rows. */
-    private static int columnsFor(int count) {
-        return Math.ceilDiv(count, START_ROWS);
+    private static List<Vec3> grid(BlockPos first, int rows, int count, double step) {
+        return HerdScenes.grid(first, Math.ceilDiv(count, rows), count, step);
     }
 
     /** Builds one lane with a wall round it, and keeps its chunks ticking until the batch ends. */
@@ -307,7 +341,6 @@ public final class HerdScaleGameTests {
         private final List<HerdRun> herds;
         private final List<Dinosaur> animals = new ArrayList<>();
         private final int journeyTicks;
-        private final PassLines passLines;
         private long ticks;
         private long startedAt = NEVER;
         private @Nullable HerdCounterLog counters;
@@ -316,17 +349,11 @@ public final class HerdScaleGameTests {
         /** The scene has passed or failed: a test runs its steps once more after a failed one. */
         private boolean over;
 
-        private Scene(
-                GameTestHelper helper,
-                String name,
-                List<HerdRun> herds,
-                int journeyTicks,
-                PassLines passLines) {
+        private Scene(GameTestHelper helper, String name, List<HerdRun> herds, int journeyTicks) {
             this.helper = helper;
             this.name = name;
             this.herds = List.copyOf(herds);
             this.journeyTicks = journeyTicks;
-            this.passLines = passLines;
             for (HerdRun herd : this.herds) {
                 this.animals.addAll(herd.animals);
             }
@@ -435,15 +462,14 @@ public final class HerdScaleGameTests {
             for (HerdRun herd : this.herds) {
                 herd.write(this.name);
             }
+            this.herds.forEach(HerdRun::assertAtGoal);
             this.herds.forEach(HerdRun::assertMeasured);
             List<String> silent = log.silentReadPoints();
             this.helper.assertTrue(
                     silent.isEmpty(), "these counters gave no number in the whole run: " + silent);
             // Only now, so that a chunk load does not cost the numbers of the run.
             this.chunkLoads.assertNoLoads();
-            if (this.passLines == PassLines.ON) {
-                this.judge(log);
-            }
+            this.judge(log);
             // The lanes lie outside the arena, which is all that vanilla clears.
             this.animals.forEach(Dinosaur::discard);
             this.over = true;
@@ -485,6 +511,9 @@ public final class HerdScaleGameTests {
         /** The members that must be inside the corridor at one time; 0 on ground with none. */
         private final int columnSize;
 
+        /** The first x behind the corridor. */
+        private final int corridorEnd;
+
         private final Vec3[] starts;
         private final double[] farthest;
         private final boolean[] crossed;
@@ -512,6 +541,17 @@ public final class HerdScaleGameTests {
 
         private int ticksSideBySide;
 
+        /** The same, with the members on fallback paths: a number for the table, no line. */
+        private int ticksWithAnyBeside;
+
+        /** How far the leader is from the goal, until the journey ends. */
+        private double leftToGoal;
+
+        private boolean isAtGoal;
+
+        /** The members that are not at their slots, by entity id, with their distance in blocks. */
+        private final Map<Integer, Double> lateMembers = new TreeMap<>();
+
         /** Ticks in which the herd travels again in its graze phase. */
         private int ticksTravelledAgain;
 
@@ -520,7 +560,13 @@ public final class HerdScaleGameTests {
 
         private int withoutSlot;
 
-        private HerdRun(GameTestHelper helper, List<Vec3> places, Vec3 goal, int columnSize) {
+        private HerdRun(
+                GameTestHelper helper,
+                List<Vec3> places,
+                Vec3 goal,
+                int columnSize,
+                int corridorEnd) {
+            this.corridorEnd = corridorEnd;
             this.helper = helper;
             this.goal = goal;
             this.columnSize = columnSize;
@@ -577,9 +623,14 @@ public final class HerdScaleGameTests {
 
         private void measure(long since) {
             this.metrics.tick();
-            if (horizontalDistance(this.leader.position(), this.helper.absoluteVec(this.goal))
-                    <= AT_GOAL_BLOCKS) {
-                this.metrics.reachedGoal();
+            if (this.journeyEnd == NEVER) {
+                this.leftToGoal =
+                        horizontalDistance(
+                                this.leader.position(), this.helper.absoluteVec(this.goal));
+                if (this.leftToGoal <= AT_GOAL_BLOCKS) {
+                    this.metrics.reachedGoal();
+                    this.isAtGoal = true;
+                }
             }
             if (this.columnSize > 0) {
                 this.measureCorridor(since);
@@ -589,11 +640,13 @@ public final class HerdScaleGameTests {
                 this.ticksTravelledAgain += travels ? 1 : 0;
                 return;
             }
+            // Also in the first tick after the journey: the herd ends it when it finds all members
+            // at their slots, and they have made one more step by then.
+            this.measureSlots(since);
             if (!travels) {
                 this.journeyEnd = since;
                 return;
             }
-            this.measureSlots(since);
             for (int i = 0; i < this.farthest.length; i++) {
                 double blocks = horizontalDistance(this.animals.get(i).position(), this.starts[i]);
                 this.farthest[i] = Math.max(this.farthest[i], blocks);
@@ -603,17 +656,18 @@ public final class HerdScaleGameTests {
         private void measureCorridor(long since) {
             int inside = 0;
             int crossings = 0;
+            double[] all = new double[this.animals.size()];
             double[] inLane = new double[this.animals.size()];
             int counted = 0;
             for (int i = 0; i < this.crossed.length; i++) {
                 Dinosaur animal = this.animals.get(i);
                 double x = this.helper.relativeVec(animal.position()).x;
-                this.crossed[i] |= x >= CORRIDOR_END_X;
+                this.crossed[i] |= x >= this.corridorEnd;
                 crossings += this.crossed[i] ? 1 : 0;
-                if (x < CORRIDOR_START_X || x >= CORRIDOR_END_X) {
+                if (x < CORRIDOR_START_X || x >= this.corridorEnd) {
                     continue;
                 }
-                inside++;
+                all[inside++] = x;
                 if (!passesThroughMates(animal)) {
                     inLane[counted++] = x;
                 }
@@ -623,6 +677,7 @@ public final class HerdScaleGameTests {
             } else {
                 this.ticksSideBySide++;
             }
+            this.ticksWithAnyBeside += isOneLane(all, inside) ? 0 : 1;
             // A member that only grazes into the corridor after the journey did not walk it.
             if (inside > 0 && this.firstInside == NEVER && this.journeyEnd == NEVER) {
                 this.firstInside = since;
@@ -659,6 +714,7 @@ public final class HerdScaleGameTests {
         private void measureSlots(long since) {
             this.farthestFromSlot = 0.0;
             this.withoutSlot = 0;
+            this.lateMembers.clear();
             for (Dinosaur animal : this.animals) {
                 if (animal == this.leader) {
                     continue;
@@ -668,6 +724,9 @@ public final class HerdScaleGameTests {
                     this.withoutSlot++;
                 } else {
                     this.farthestFromSlot = Math.max(this.farthestFromSlot, blocks);
+                    if (blocks > SLOT_REACHED_BLOCKS) {
+                        this.lateMembers.put(animal.getId(), blocks);
+                    }
                 }
             }
             if (this.withoutSlot > 0 || this.farthestFromSlot > SLOT_REACHED_BLOCKS) {
@@ -716,7 +775,9 @@ public final class HerdScaleGameTests {
             HerdCounterLog.writeLine(
                     "| Scene | Trail capacity | Crossed"
                             + " | Most inside the corridor: all, in one lane, on fallback paths"
-                            + " | Ticks side by side | Stood | Column formed, tick | Last crossing, tick"
+                            + " | Ticks side by side: in the lane, with fallback paths | Stood"
+                            + " | Column formed, tick"
+                            + " | Last crossing, tick"
                             + " | Slots restored, tick | Journey end, tick"
                             + " | At the end: farthest from a slot, members without a slot |");
         }
@@ -732,7 +793,9 @@ public final class HerdScaleGameTests {
                             HerdCounters.trailCapacity(this.herd),
                             hasCorridor ? this.countCrossed() + " of " + this.animals.size() : "-",
                             hasCorridor ? this.mostInsideText() : "-",
-                            hasCorridor ? String.valueOf(this.ticksSideBySide) : "-",
+                            hasCorridor
+                                    ? this.ticksSideBySide + ", " + this.ticksWithAnyBeside
+                                    : "-",
                             this.countStood(),
                             tickOf(this.columnFormed),
                             tickOf(this.lastCrossing),
@@ -747,7 +810,7 @@ public final class HerdScaleGameTests {
             return this.mostInside + ", " + this.mostInOneLane + ", " + this.mostThroughMates;
         }
 
-        /** Fails when the run did not measure what its table says, with any pass lines. */
+        /** Fails when the run did not measure what its table says. */
         private void assertMeasured() {
             this.helper.assertTrue(
                     this.columnSize == 0 || this.firstInside != NEVER,
@@ -763,6 +826,15 @@ public final class HerdScaleGameTests {
             return tick == NEVER ? "never" : String.valueOf(tick);
         }
 
+        private void assertAtGoal() {
+            this.helper.assertTrue(
+                    this.isAtGoal,
+                    String.format(
+                            Locale.ROOT,
+                            "the leader gave up %.1f blocks before the goal",
+                            this.leftToGoal));
+        }
+
         private void judge() {
             if (this.columnSize > 0) {
                 this.judgeCorridor();
@@ -775,9 +847,10 @@ public final class HerdScaleGameTests {
                     String.format(
                             Locale.ROOT,
                             "at the end of the journey a member stands %.2f blocks from its slot"
-                                    + " and %d have none",
+                                    + " and %d have none; the late ones: %s",
                             this.farthestFromSlot,
-                            this.withoutSlot));
+                            this.withoutSlot,
+                            this.lateMembers));
         }
 
         private void judgeCorridor() {
@@ -792,7 +865,8 @@ public final class HerdScaleGameTests {
                     this.ticksSideBySide == 0,
                     "members walked side by side in the corridor for "
                             + this.ticksSideBySide
-                            + " ticks");
+                            + " ticks, and with the members on fallback paths for "
+                            + this.ticksWithAnyBeside);
             double column = (this.animals.size() - 1) * COLUMN_PITCH;
             int capacity = HerdCounters.trailCapacity(this.herd);
             this.helper.assertTrue(

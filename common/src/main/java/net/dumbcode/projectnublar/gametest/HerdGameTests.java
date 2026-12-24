@@ -34,7 +34,6 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -48,6 +47,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * GameTests for herds (plan B18 and the herd movement redesign), for the size of an animal at
@@ -89,8 +89,8 @@ import java.util.Map;
  * <li>The clock guard ({@link #requireClockChangeAllowed}) covers
  * {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
  * {@code smallleadermoveskeepgraze}, {@code herdtravelsalongtrail}, {@code herdcrossesforest},
- * {@code summoneddinosaurlivespastdawn}
- * and {@code summoneddinosaurlivespastdawnafteralateclock}.</li>
+ * {@code summoneddinosaurlivespastdawn} and
+ * {@code summoneddinosaurlivespastdawnafteralateclock}.</li>
  * <li>{@link LeftoverDinosaurCleanup} guards {@code deadmemberleavesitsherdbesidealeftoverherd}
  * and {@code twentyformoneherdbesidealeftoverherd}.</li>
  * <li>{@link SpeciesRecordSwap} guards {@code specieschangereachesalivinganimal},
@@ -112,7 +112,9 @@ import java.util.Map;
  * time from the journey start, times 1.3 or more, rounded up to 100 ticks. The real ground speed is 0.138 x
  * modifier^2 blocks per tick ({@code GroundSpeed}): leader journey 0.8 = 0.088 b/t, catch-up and walk-back 1.2
  * = 0.198 b/t, graze 0.6 = 0.0496 b/t. The figures here and in the test Javadocs use the body box of
- * a Gallimimus, 1.2 wide in both size modes (graze spacing 4.2, R = 11.2 for 20). The herd's distances
+ * a Gallimimus, 1.2 wide in both size modes (graze spacing 4.2, R = 11.2 for 20, the herd area that
+ * these tests had before F2.2). The limits stay as they were; the area is now the one of the game,
+ * which is wider ({@link AfterArrival}). The herd's distances
  * count that box, and not the 0.8-wide one by which the animal walks. The
  * realistic time adds up, for the leader spawned in the farthest grid cell:
  * <ul>
@@ -128,7 +130,7 @@ import java.util.Map;
  * <li>settle 100: TRAVEL after the arrival;</li>
  * <li>walk-in: the tail stands at the wedge depth plus 1.1 blocks of lag behind the leader (open spacing 4.2,
  * tight 3.2; 19 followers fill 7 open rows, 29.4 deep, or 60.8 in single file) and walks back inside R = 11.2
- * (20 Gallimimus: 4.2 x sqrt(20 / pi) + 0.6, at the tests' area scale 1, {@link #herdOf}) at 0.198 b/t.
+ * (20 Gallimimus: 4.2 x sqrt(20 / pi) + 0.6, at area scale 1, {@link #herdOf}) at 0.198 b/t.
  * Outside R a member walks at that speed with or without a graze spot (GrazeFollow.spotWalkSpeed); only
  * the last part to its spot, inside R, is at 0.0496 b/t, and the pass conditions need it inside R (or past a
  * line), not on its spot;</li>
@@ -168,13 +170,14 @@ public final class HerdGameTests {
     private static final int GRAZE_SETTLE_TICKS = 300;
     /**
      * grazingMembersStayPut: pinned grazing ticks before counting standing members, so the first walks to the
-     * spots are over. The longest crosses the herd area, 2R = 22.4 blocks at 0.0496 b/t: 60 + 452 = 512 ticks,
-     * x 1.3 = 666, so 700 ({@link #GRAZE_SETTLE_TICKS} was sized for 0.275 b/t).
+     * spots are over. A member takes no spot farther than 24 blocks away ({@code GrazeFollow}): at
+     * 0.0496 b/t 60 + 484 = 544 ticks, x 1.28 = 700 ({@link #GRAZE_SETTLE_TICKS} was sized for
+     * 0.275 b/t).
      */
     private static final int STAND_SETTLE_TICKS = 700;
     private static final int COUNTED_TICKS = 1200;
     /** Spec T4: bodies may not stay closer than the hard minimum for more than 1 s. */
-    private static final int CLOSE_TICKS_LIMIT = 20;
+    static final int CLOSE_TICKS_LIMIT = 20;
     /**
      * Spec T1: a member moving slower than this (blocks per tick) stands: the herd's own walking threshold
      * ({@code HerdBodies.WALKING_SPEED}). It must lie under every walking speed: the walk floor (modifier 0.45)
@@ -183,19 +186,6 @@ public final class HerdGameTests {
     private static final double STILL_SPEED = 0.01D;
     private static final double STILL_FRACTION = 0.7D;
     private static final double STILL_TICK_FRACTION = 0.9D;
-    /** A follower may change its spot only after holding it this long (GrazeSchedule.STAY_MIN_TICKS). */
-    private static final int SPOT_STAY_MIN_TICKS = 600;
-    private static final int LEADER_MOVES = 4;
-    private static final int LEADER_MOVE_INTERVAL = 100;
-    private static final double LEADER_MOVE_DISTANCE = 5D;
-    /**
-     * The leader's own graze-move modifier ({@code JourneyPolicy.GRAZE_MOVE_SPEED}): 0.088 b/t, so the 3 blocks
-     * {@link #LEADER_MOVE_MIN_FRACTION} asks for take 34 ticks of the 100. The old 0.5 moves 0.0344 b/t and
-     * needs 87 ticks for them, too close to the interval.
-     */
-    private static final float LEADER_MOVE_SPEED = 0.8F;
-    /** The leader must get at least this fraction of {@link #LEADER_MOVE_DISTANCE} away from its start before the next order. */
-    private static final double LEADER_MOVE_MIN_FRACTION = 0.6D;
     /** At least this fraction of the followers must hold a graze spot on every checked tick. */
     private static final double MIN_SPOT_HOLDER_FRACTION = 0.5D;
     /** The herd size of the tests that every number of the class Javadoc was worked out for. */
@@ -222,12 +212,21 @@ public final class HerdGameTests {
             + " It runs only on the GameTest server.";
     /** Journey goals: open ground inside each arena (tools/gametest-templates/make_templates.py). */
     private static final BlockPos GOAL = new BlockPos(56, FLOOR_Y, 8);
+    /**
+     * herdTravelsAlongTrail: the first animal of the grid on {@link HerdScenes#FIELD}. The goal
+     * lies as far from it as {@link #GOAL} from the grid on the old track, and the herd area round
+     * it lies inside the field.
+     */
+    private static final BlockPos FIELD_START = new BlockPos(28, FLOOR_Y, 48);
+    private static final BlockPos FIELD_GOAL = FIELD_START.offset(53, 0, 5);
     /** Spec herdTravelsAlongTrail: all within R of the new centre this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int TRAVEL_TICKS = 1700;
     /** Spec herdCrossesForest: back in GRAZE at the goal, all within R, this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int FOREST_TRAVEL_TICKS = 2400;
     /** A journey has reached its goal when the new herd centre is within this many blocks of it. */
     private static final double GOAL_TOLERANCE = 6D;
+    /** A member that grazes is at its spot from this near on, in blocks. */
+    private static final double SPOT_TOLERANCE = 1.5;
     /** Spec herdCrossesForest: no member without progress for this many ticks. */
     private static final int NO_PROGRESS_TICKS = 100;
     /**
@@ -240,9 +239,9 @@ public final class HerdGameTests {
     /** Spec herdCrossesForest: at most this many followers start a path (a fallback) in one tick. */
     private static final int MAX_FALLBACKS_PER_TICK = 2;
     /**
-     * Herd area scale of every test herd ({@link #herdOf}; playtest fix P9): the arenas were sized for the
-     * unscaled radius. The R values in these Javadocs (11.2 for 20 Gallimimus) are for the
-     * 1.2-wide body box, which the herd area counts with the scale switch on and off.
+     * Herd area scale of the test herds that {@link #herdOf} gives (playtest fix P9): their arenas
+     * were sized for the unscaled radius. The graze tests and the travel tests of this class have
+     * the area of the game instead ({@link HerdScenes#herdOf}).
      */
     private static final double ARENA_AREA_SCALE = 1.0D;
     /** scaleFollowsGrowthStage: the T. rex spawned with the scale switch on, and the one with it off. */
@@ -520,7 +519,9 @@ public final class HerdGameTests {
     }
 
     /**
-     * Spec T4: a pinned grazing herd of 20; no pair stays closer than the hard minimum for more than 20 ticks.
+     * Spec T4: a pinned grazing herd of 20; no pair stays closer than the hard minimum for more
+     * than 20 ticks. The herd has the area of the game, 24.5 blocks round its centre. In a small
+     * pen a herd stands closer.
      */
     public static void grazingHerdHoldsHardMinimum(GameTestHelper helper) {
         requireClockChangeAllowed(helper);
@@ -533,7 +534,7 @@ public final class HerdGameTests {
             if (++clock[0] == FLOOR_CHECK_TICK) {
                 assertOnFloor(helper, animals);
             }
-            DinoGroup group = herdOf(animals);
+            DinoGroup group = HerdScenes.herdOf(animals);
             if (group == null) {
                 return;
             }
@@ -566,7 +567,7 @@ public final class HerdGameTests {
             if (++clock[0] == FLOOR_CHECK_TICK) {
                 assertOnFloor(helper, animals);
             }
-            DinoGroup group = herdOf(animals);
+            DinoGroup group = HerdScenes.herdOf(animals);
             if (group == null) {
                 return;
             }
@@ -605,15 +606,16 @@ public final class HerdGameTests {
 
     /**
      * Spec T3 and T6: after {@link #GRAZE_SETTLE_TICKS} of pinned grazing the herd is unpinned, and the leader
-     * is ordered to walk 5 blocks toward the herd centre every 100 ticks, 4 times. Unpinned, a leader move that
+     * is ordered to walk 5 blocks toward the herd centre, until it has made 4 such moves. Unpinned, a leader move that
      * left the herd area would start a journey, so the test fails if the state leaves GRAZE. A real roaming
      * journey cannot start inside the test: the first one is due at least {@code JourneyPolicy.JOURNEY_MIN_TICKS}
-     * (2400) ticks after the leader first schedules. Each order must take the leader at least
-     * {@link #LEADER_MOVE_MIN_FRACTION} of the 5 blocks away from where it got the order before the next order
-     * (the farthest it got, so a graze move back toward the start after the walk does not count against it).
+     * (2400) ticks after the leader first schedules. {@link LeaderOrders} says when an order counts as a move,
+     * and how many the leader may lose.
      * <p>
-     * No follower that holds a spot changes or loses it before holding it {@link #SPOT_STAY_MIN_TICKS} (the
-     * schedule's own minimum stay). Followers without a spot are not checked for changes: random best-of-8
+     * No follower that holds a spot changes or loses it before holding it for its least stay (the
+     * schedule's own minimum stay) because of these moves. For one of the two reasons in
+     * {@link SpotWatch} at most 2 do. Followers without a spot are not checked for changes: random
+     * best-of-8
      * sampling cannot always place 19 spots a graze spacing apart inside the herd area
      * (Review Focus 1). But at least {@link #MIN_SPOT_HOLDER_FRACTION} of the followers must hold a
      * spot on every tick after the moves begin, so the spot check cannot pass with no spots.
@@ -623,88 +625,50 @@ public final class HerdGameTests {
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwentyInField(helper);
-        double[][] spots = new double[animals.size()][];
-        Dinosaur[] ordered = new Dinosaur[1]; // the leader that got the last order
-        double[] orderedFrom = new double[3]; // its x and z when it got the order, the farthest it got from there since
-        long[] clock = {0L, 0L, -1L, 0L}; // ticks, pinned ticks, tick the leader moves began, leader moves made
+        SpotWatch spots = new SpotWatch(animals);
+        LeaderOrders orders = new LeaderOrders();
+        long[] clock = {0L, 0L}; // ticks, ticks since the herd formed
         helper.onEachTick(() -> {
             long tick = ++clock[0];
             if (tick == FLOOR_CHECK_TICK) {
                 assertOnFloor(helper, animals);
             }
-            DinoGroup group = herdOf(animals);
+            DinoGroup group = HerdScenes.herdOf(animals);
             if (group == null) {
                 return;
             }
-            boolean movesBegan = clock[2] >= 0;
+            boolean movesBegan = orders.haveBegun();
             group.pinGraze(!movesBegan);
             Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
             if (leader == null) {
                 return;
             }
-            int holders = 0;
-            for (int i = 0; i < animals.size(); i++) {
-                Dinosaur animal = animals.get(i);
-                if (animal == leader) {
-                    continue;
-                }
-                double x = group.spotX(animal.getUUID());
-                double z = group.spotZ(animal.getUUID());
-                boolean changed = spots[i] != null && (Double.isNaN(x) || spots[i][0] != x || spots[i][1] != z);
-                if (changed && movesBegan && tick - spots[i][2] < SPOT_STAY_MIN_TICKS) {
-                    helper.fail(Component.literal("a follower changed its graze spot while the leader made small moves"),
-                            animal);
-                }
-                if (Double.isNaN(x)) {
-                    spots[i] = null;
-                } else {
-                    holders++;
-                    if (spots[i] == null || changed) {
-                        spots[i] = new double[]{x, z, tick};
-                    }
-                }
-            }
+            int holders = spots.update(helper, group, leader, tick, movesBegan);
             if (movesBegan && holders < MIN_SPOT_HOLDER_FRACTION * (animals.size() - 1)) {
                 helper.fail("only " + holders + " of " + (animals.size() - 1) + " followers hold a graze spot");
             }
             if (clock[1]++ < GRAZE_SETTLE_TICKS) {
                 return;
             }
-            if (clock[2] < 0) {
-                clock[2] = tick;
-            }
             if (group.state() != HerdState.GRAZE) {
-                helper.fail(Component.literal(clock[3] == 0 ? "the herd was not grazing when the leader moves were due"
-                        : "a small leader move started a journey"), leader);
+                helper.fail(Component.literal(movesBegan ? "a small leader move started a journey"
+                        : "the herd was not grazing when the leader moves were due"), leader);
             }
-            if (clock[3] > 0) {
-                trackLeaderWalk(ordered[0], orderedFrom);
-            }
-            long since = tick - clock[2];
-            if (since % LEADER_MOVE_INTERVAL == 0 && clock[3] < LEADER_MOVES) {
-                if (clock[3] > 0) {
-                    checkLeaderMoved(helper, ordered[0], orderedFrom);
-                }
-                double direction = leader.getX() > group.centreX() ? -1D : 1D;
-                BrainUtil.setMemory(leader, MemoryModuleType.WALK_TARGET, new WalkTarget(
-                        new Vec3(leader.getX() + direction * LEADER_MOVE_DISTANCE, leader.getY(), leader.getZ()), LEADER_MOVE_SPEED, 0));
-                ordered[0] = leader;
-                orderedFrom[0] = leader.getX();
-                orderedFrom[1] = leader.getZ();
-                orderedFrom[2] = 0D;
-                clock[3]++;
-            }
-            if (clock[3] >= LEADER_MOVES && since >= (LEADER_MOVES + 1L) * LEADER_MOVE_INTERVAL) {
-                checkLeaderMoved(helper, ordered[0], orderedFrom);
+            if (orders.tick(helper, group, leader, tick)) {
+                orders.log();
+                spots.log();
                 helper.succeed();
             }
         });
     }
 
     /**
-     * Spec T4, T6: a journey along the open track to {@link #GOAL}. Passes when the herd grazes again with its
-     * centre near the goal and every member within R of it, within {@link #TRAVEL_TICKS} of the start. No pair
-     * stays under the hard minimum for more than 20 ticks; no member presses into a wall for over 40 ticks.
+     * Spec T4, T6: a journey of 53 blocks over open ground to {@link #FIELD_GOAL}. Passes when the
+     * herd grazes again with its centre near the goal and every member inside the herd area of the
+     * game or up to {@link #SPOT_TOLERANCE} outside it ({@link #herdCrossesForest} says why), within
+     * {@link #TRAVEL_TICKS} of the start. Until then no pair stays under the hard
+     * minimum for more than 20 ticks. After it the scene goes on and only logs
+     * ({@link AfterArrival}). No member presses into a wall for over 40 ticks.
      * <p>
      * Limit (class Javadoc): route 51 blocks (cell 3.5, 18.5 to 3 short of the goal); start 90 + walk
      * 51 / 0.088 = 580 + re-issues 3 x 40 = 120 + wait 100 + settle 100 + walk-in (open wedge, tail 30.5
@@ -715,24 +679,36 @@ public final class HerdGameTests {
     public static void herdTravelsAlongTrail(GameTestHelper helper) {
         requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
-        List<Dinosaur> animals = hatchTwenty(helper, 3);
+        List<Dinosaur> animals = hatchTwenty(helper, FIELD_START.getX(), FIELD_START.getZ());
         int[][] close = new int[animals.size()][animals.size()];
         boolean[] travelled = new boolean[1];
-        runJourney(helper, animals, GOAL, TRAVEL_TICKS,
-                "the herd was not together at the goal " + TRAVEL_TICKS + " ticks after the journey started", () -> { },
+        AfterArrival after = new AfterArrival("herdTravelsAlongTrail", animals, TRAVEL_TICKS);
+        Trip trip = new Trip(FIELD_GOAL, TRAVEL_TICKS,
+                "the herd was not together at the goal " + TRAVEL_TICKS
+                        + " ticks after the journey started");
+        runTrip(helper, animals, HerdScenes::herdOf, trip, () -> { },
                 (group, sinceStart) -> {
-                    checkSpacing(helper, animals, close);
-                    return arrivedTogether(helper, group, animals, GOAL, travelled);
+                    if (!after.hasBegun()) {
+                        checkSpacing(helper, animals, close);
+                        if (!arrivedTogether(
+                                helper, group, animals, FIELD_GOAL, travelled, SPOT_TOLERANCE)) {
+                            return false;
+                        }
+                    }
+                    return after.isOver(group, sinceStart);
                 });
     }
 
     /**
      * Spec T7: a journey through the natural forest to {@link #GOAL} beyond it. Passes when the herd grazes
-     * again with its centre near the goal and every member within R of it, within {@link #FOREST_TRAVEL_TICKS}
-     * of the start. While the herd travels, no idle follower goes {@link #NO_PROGRESS_TICKS} without progress.
-     * On every tick after the start, at most {@link #MAX_FALLBACKS_PER_TICK} followers start a path (seen on
-     * their navigation, not on the fallback budget's own count, which the budget caps); no wall press over 40
-     * ticks.
+     * again with its centre near the goal and every member inside the herd area of the game or up to
+     * {@link #SPOT_TOLERANCE} outside it, within {@link #FOREST_TRAVEL_TICKS} of the start. A member
+     * whose spot lies at the edge stops that near to it, also just outside, and grazes there; the
+     * game calls it back only at 1.2 times the area. While the herd travels, no idle follower goes
+     * {@link #NO_PROGRESS_TICKS} without progress. On every tick from the start to the pass, at
+     * most {@link #MAX_FALLBACKS_PER_TICK} followers start a path (seen on their navigation, not on
+     * the fallback budget's own count, which the budget caps); no wall press over 40 ticks. After
+     * the pass the scene goes on and only logs ({@link AfterArrival}).
      * <p>
      * Limit (class Javadoc): route 51 blocks straight (cell 3.5, 18.5 to 3 short of the goal), x 1.3 for the
      * turns between trunks = 66; start 90 + walk 66 / 0.088 = 750 + re-issues 5 x 40 = 200 + wait 200 + settle
@@ -749,20 +725,28 @@ public final class HerdGameTests {
         boolean[] pathing = new boolean[animals.size()];
         int[] idleTicks = new int[animals.size()];
         int[] pathStarts = new int[1]; // followers that started a path this tick
-        runJourney(helper, animals, GOAL, FOREST_TRAVEL_TICKS,
-                "the herd did not cross the forest to the goal within " + FOREST_TRAVEL_TICKS + " ticks",
+        AfterArrival after = new AfterArrival("herdCrossesForest", animals, FOREST_TRAVEL_TICKS);
+        Trip trip = new Trip(GOAL, FOREST_TRAVEL_TICKS,
+                "the herd did not cross the forest to the goal within " + FOREST_TRAVEL_TICKS
+                        + " ticks");
+        runTrip(helper, animals, HerdScenes::herdOf, trip,
                 () -> {
                     pathStarts[0] = countPathStarts(animals, pathing);
                     countIdleTicks(animals, idleTicks);
                 },
                 (group, sinceStart) -> {
+                    if (after.hasBegun()) {
+                        return after.isOver(group, sinceStart);
+                    }
                     if (group.state() == HerdState.TRAVEL && sinceStart > NO_PROGRESS_TICKS) {
                         checkProgress(helper, animals, idleTicks);
                     }
                     if (pathStarts[0] > MAX_FALLBACKS_PER_TICK) {
                         helper.fail(pathStarts[0] + " followers started a path in one tick (at most " + MAX_FALLBACKS_PER_TICK + ")");
                     }
-                    return arrivedTogether(helper, group, animals, GOAL, travelled);
+                    return arrivedTogether(
+                                    helper, group, animals, GOAL, travelled, SPOT_TOLERANCE)
+                            && after.isOver(group, sinceStart);
                 });
     }
 
@@ -867,8 +851,8 @@ public final class HerdGameTests {
     }
 
     /**
-     * Twenty adult Gallimimus in the middle of {@link HerdScenes#FIELD}, which holds the whole herd area round
-     * them: R = 11.2 at the tests' area scale 1 ({@link #herdOf}).
+     * Twenty adult Gallimimus in the middle of {@link HerdScenes#FIELD}, which holds the whole herd
+     * area of the game round each of them: 24.5 blocks.
      */
     private static List<Dinosaur> hatchTwentyInField(GameTestHelper helper) {
         return hatchTwenty(helper, 48, 48);
@@ -887,10 +871,9 @@ public final class HerdGameTests {
 
     /**
      * The herd of all the animals if they form exactly one herd of their number, else {@code null}. The herd
-     * found gets area scale 1 ({@link DinoGroup#setAreaScale}; playtest fix P9): the 64 x 24 arenas and every
-     * derived number in these tests (R = 11.2 for 20, R - 1, R + 2, the limits) were sized for that radius,
-     * and the default scale (R 27.4 for 20 Gallimimus, 54.9 across; fix P11) does not fit a 22-wide track. Every test
-     * gets the herd through here before it pins, moves or starts a journey, so the scale is set first.
+     * found gets area scale 1 ({@link DinoGroup#setAreaScale}; playtest fix P9): the 64 x 24 arenas
+     * were sized for that radius, and the default scale (fix P11) does not fit a 22-wide track. A
+     * test that wants the area of the game takes {@link HerdScenes#herdOf}.
      */
     static @Nullable DinoGroup herdOf(List<Dinosaur> animals) {
         DinoGroup group = HerdScenes.herdOf(animals);
@@ -970,31 +953,8 @@ public final class HerdGameTests {
         return holders;
     }
 
-    /**
-     * Records in {@code orderedFrom[2]} the farthest {@code leader} has been from where it got its order
-     * ({@code orderedFrom[0]}, {@code orderedFrom[1]}). A graze move back toward the start after the ordered
-     * walk then does not undo the walk.
-     */
-    private static void trackLeaderWalk(Dinosaur leader, double[] orderedFrom) {
-        double dx = leader.getX() - orderedFrom[0];
-        double dz = leader.getZ() - orderedFrom[1];
-        orderedFrom[2] = Math.max(orderedFrom[2], Math.sqrt(dx * dx + dz * dz));
-    }
-
-    /**
-     * Fails if {@code leader} never got {@link #LEADER_MOVE_MIN_FRACTION} of its ordered move away from where
-     * it got the order (the farthest distance that {@link #trackLeaderWalk} recorded).
-     */
-    private static void checkLeaderMoved(GameTestHelper helper, Dinosaur leader, double[] orderedFrom) {
-        double walked = orderedFrom[2];
-        if (walked < LEADER_MOVE_MIN_FRACTION * LEADER_MOVE_DISTANCE) {
-            helper.fail(Component.literal("the leader walked only " + walked + " of its ordered " + LEADER_MOVE_DISTANCE
-                    + " blocks"), leader);
-        }
-    }
-
     /** Whether the animal ghosts through herd mates on a fallback path, or did within the grace ({@link HerdMoveControl#ghostExempt}). */
-    private static boolean ghostExempt(Dinosaur animal) {
+    static boolean ghostExempt(Dinosaur animal) {
         return animal.getMoveControl() instanceof HerdMoveControl control && control.ghostExempt();
     }
 
@@ -1019,16 +979,40 @@ public final class HerdGameTests {
     }
 
     /**
-     * The shared run of a travel test. On every tick: checks the floor at {@link #FLOOR_CHECK_TICK} and runs
-     * {@code everyTick}. Once the animals form one herd, starts a roaming journey to {@code goal}. On each
-     * later tick: checks the walls ({@link #checkWalls}), also while the herd is split; then, while the
-     * animals are one herd, runs {@code check}. Succeeds when {@code check} passes; fails with {@code failure}
-     * if it has not passed {@code limitTicks} after the journey started (a split herd included). The day time is
-     * set to {@link #MORNING_DAY_TIME} at the start (P13a fix round 1): in its sleep window the leader lies down until
-     * the window ends and the journey pauses (ruling Q2), which would time the test out.
+     * The shared run of a travel test, with a herd area of scale 1 ({@link #herdOf}); see
+     * {@link #runTrip}.
      */
     static void runJourney(GameTestHelper helper, List<Dinosaur> animals, BlockPos goal, int limitTicks,
                                    String failure, Runnable everyTick, JourneyCheck check) {
+        Trip trip = new Trip(goal, limitTicks, failure);
+        runTrip(helper, animals, HerdGameTests::herdOf, trip, everyTick, check);
+    }
+
+    /**
+     * A journey of a travel test.
+     *
+     * @param limitTicks the ticks from its start in which the test must pass
+     * @param failure the message when it has not
+     */
+    private record Trip(BlockPos goal, int limitTicks, String failure) {
+    }
+
+    /**
+     * The shared run of a travel test. On every tick: checks the floor at {@link #FLOOR_CHECK_TICK} and runs
+     * {@code everyTick}. Once the animals form one herd, starts a roaming journey to the goal. On
+     * each
+     * later tick: checks the walls ({@link #checkWalls}), also while the herd is split; then, while the
+     * animals are one herd, runs {@code check}. Succeeds when {@code check} passes; fails with the
+     * message of the trip if it has not passed at the limit (a split herd included). The day time
+     * is
+     * set to {@link #MORNING_DAY_TIME} at the start (P13a fix round 1): in its sleep window the leader lies down until
+     * the window ends and the journey pauses (ruling Q2), which would time the test out.
+     *
+     * @param herdOf gives the one herd of the animals, or null; it settles which area they have
+     */
+    private static void runTrip(GameTestHelper helper, List<Dinosaur> animals,
+                                Function<List<Dinosaur>, @Nullable DinoGroup> herdOf, Trip trip,
+                                Runnable everyTick, JourneyCheck check) {
         helper.setTime(MORNING_DAY_TIME);
         long[] clock = {0L, -1L}; // ticks, tick the journey started
         helper.onEachTick(() -> {
@@ -1037,10 +1021,10 @@ public final class HerdGameTests {
                 assertOnFloor(helper, animals);
             }
             everyTick.run();
-            DinoGroup group = herdOf(animals);
+            DinoGroup group = herdOf.apply(animals);
             if (clock[1] < 0) {
                 if (group != null) {
-                    startJourney(helper, group, goal);
+                    startJourney(helper, group, trip.goal());
                     clock[1] = tick;
                 }
                 return;
@@ -1048,8 +1032,8 @@ public final class HerdGameTests {
             checkWalls(helper, animals);
             if (group != null && check.passed(group, tick - clock[1])) {
                 helper.succeed();
-            } else if (tick - clock[1] > limitTicks) {
-                helper.fail(failure);
+            } else if (tick - clock[1] > trip.limitTicks()) {
+                helper.fail(trip.failure());
             }
         });
     }
@@ -1129,12 +1113,19 @@ public final class HerdGameTests {
      * early (a partial path, a walk that was not re-issued) cannot pass.
      *
      * @param travelled set here once the herd is seen in TRAVEL
+     * @param outside how far outside the herd area a member may stand, in blocks
      */
-    private static boolean arrivedTogether(GameTestHelper helper, DinoGroup group, List<Dinosaur> animals,
-                                           BlockPos goal, boolean[] travelled) {
+    private static boolean arrivedTogether(
+            GameTestHelper helper,
+            DinoGroup group,
+            List<Dinosaur> animals,
+            BlockPos goal,
+            boolean[] travelled,
+            double outside) {
         travelled[0] |= group.state() == HerdState.TRAVEL;
         return travelled[0] && group.state() == HerdState.GRAZE && centreNearGoal(helper, group, goal)
-                && allWithinHerdArea(group, animals);
+                && farthestFromCentre(group, animals)
+                        <= HerdSpacing.herdRadius(group, animals.getFirst()) + outside;
     }
 
     /** The herd centre lies within {@link #GOAL_TOLERANCE} of the goal: the leader arrived there and the area recentred on it. */
@@ -1145,17 +1136,14 @@ public final class HerdGameTests {
         return dx * dx + dz * dz <= GOAL_TOLERANCE * GOAL_TOLERANCE;
     }
 
-    /** Every member within the herd radius of the herd's centre. */
-    private static boolean allWithinHerdArea(DinoGroup group, List<Dinosaur> animals) {
-        double radius = HerdSpacing.herdRadius(group, animals.get(0));
+    /** How far the farthest member is from the centre of the herd, in blocks. */
+    static double farthestFromCentre(DinoGroup group, List<Dinosaur> animals) {
+        double farthest = 0D;
         for (Dinosaur animal : animals) {
-            double dx = animal.getX() - group.centreX();
-            double dz = animal.getZ() - group.centreZ();
-            if (dx * dx + dz * dz > radius * radius) {
-                return false;
-            }
+            farthest = Math.max(farthest,
+                    Math.hypot(animal.getX() - group.centreX(), animal.getZ() - group.centreZ()));
         }
-        return true;
+        return farthest;
     }
 
     /** {@link #hatch(GameTestHelper, EntityType, Vec3, double)} at the bottom centre of a block. */
