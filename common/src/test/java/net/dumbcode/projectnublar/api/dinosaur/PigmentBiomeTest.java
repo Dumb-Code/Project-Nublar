@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.Unpooled;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -21,6 +22,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -155,7 +157,7 @@ class PigmentBiomeTest {
 
     /**
      * "Caves" alone, "Caves: Lush Caves", the id for a biome with no name, and "Desert" once for
-     * the desert of the desert group.
+     * the vanilla desert of the desert group. The desert of a mod can have another name.
      */
     @Test
     void theOriginLineNamesTheGroupAndARememberedBiome() {
@@ -181,6 +183,13 @@ class PigmentBiomeTest {
         assertEquals(
                 Component.translatable("biome_group.projectnublar.desert"),
                 PigmentBiomes.originLine(BiomeGroup.DESERT, biome("desert")));
+        assertEquals(
+                Component.translatable(
+                        "tooltip.projectnublar.group_and_biome",
+                        Component.translatable("biome_group.projectnublar.desert"),
+                        Component.translatableWithFallback(
+                                "biome.some_mod.desert", "some_mod:desert")),
+                PigmentBiomes.originLine(BiomeGroup.DESERT, Identifier.parse("some_mod:desert")));
         Component badlands = Component.translatable("biome_group.projectnublar.badlands");
         assertEquals(badlands, PigmentBiomes.originLine(BiomeGroup.BADLANDS, BADLANDS));
         assertEquals(
@@ -304,6 +313,41 @@ class PigmentBiomeTest {
         }
     }
 
+    /** A data pack changed the groups between two fossils of one biome. */
+    @Test
+    void aBiomeThatCameWithAnotherGroupBeforeCountsByItsGroup() {
+        DriveData drive =
+                DriveData.EMPTY
+                        .withSample(sample(0.3, BiomeGroup.FOREST, DARK_FOREST))
+                        .withSample(sample(0.1, BiomeGroup.TAIGA, DARK_FOREST));
+
+        assertEquals(Map.of(DARK_FOREST, 0.75), drive.pigmentBiomeShare(EntityTypes.HORSE));
+        assertEquals(
+                Map.of(BiomeGroup.FOREST, 0.75, BiomeGroup.TAIGA, 0.25),
+                drive.biomeShare(EntityTypes.HORSE));
+        assertPull(0.25, 0.75, 0, 0, 0, pull(drive));
+    }
+
+    /** A hatch, a failed egg and "Save preset" change only their own part of the drive. */
+    @Test
+    void eachOtherChangeKeepsTheBiomesAndTheConditions() {
+        DriveData drive =
+                DriveData.EMPTY
+                        .withSample(sample(0.4, BiomeGroup.CAVES, LUSH_CAVES))
+                        .withUnlockedPigment(EntityTypes.HORSE, PigmentCondition.CYAN);
+        Map<VariantLayer, LayerColour> preset =
+                Map.of(VariantLayer.ownSet("base"), LayerColour.of(0x2E5A1C));
+
+        for (DriveData changed :
+                List.of(
+                        drive.withHatch(EntityTypes.HORSE),
+                        drive.withFailedEgg(EntityTypes.HORSE),
+                        drive.withColourPreset(EntityTypes.HORSE, preset))) {
+            assertEquals(Map.of(LUSH_CAVES, 1.0), changed.pigmentBiomeShare(EntityTypes.HORSE));
+            assertEquals(Set.of(PigmentCondition.CYAN), changed.unlockedPigment(EntityTypes.HORSE));
+        }
+    }
+
     @Test
     void aNormalCopyIsNoConditionToUnlock() {
         assertThrows(
@@ -312,6 +356,19 @@ class PigmentBiomeTest {
                         DriveData.EMPTY.withUnlockedPigment(
                                 EntityTypes.HORSE, PigmentCondition.NORMAL));
         assertEquals(Set.of(), DriveData.EMPTY.unlockedPigment(EntityTypes.HORSE));
+
+        ListTag unlocked = new ListTag();
+        unlocked.add(StringTag.valueOf("normal"));
+        CompoundTag horse = new CompoundTag();
+        horse.putString("id", "minecraft:horse");
+        horse.put("unlocked_pigment", unlocked);
+        ListTag species = new ListTag();
+        species.add(horse);
+        CompoundTag saved = new CompoundTag();
+        saved.put("species", species);
+        String error =
+                DriveData.CODEC.parse(NbtOps.INSTANCE, saved).error().orElseThrow().message();
+        assertTrue(error.contains("normal is no condition to unlock"), error);
     }
 
     @Test

@@ -98,8 +98,8 @@ public final class PigmentBiomes {
     /**
      * Returns the tooltip line for the origin of a fossil, amber or DNA sample: "Caves", or "Caves:
      * Lush Caves" when it remembers its biome. So a player sees why two cave fossils do not stack.
-     * A biome with the name of its group shows once: "Desert". A biome with no name in the player's
-     * language shows its id, as in vanilla's biome list.
+     * The vanilla biome with the name of its group shows once: "Desert". A biome with no name in
+     * the player's language shows its id, as in vanilla's biome list.
      *
      * @param group the biome group
      * @param biome the id of the remembered biome, or null for none
@@ -107,7 +107,8 @@ public final class PigmentBiomes {
     public static Component originLine(BiomeGroup group, @Nullable Identifier biome) {
         Component groupName =
                 Component.translatable("biome_group.projectnublar." + group.getSerializedName());
-        if (biome == null || biome.getPath().equals(group.getSerializedName())) {
+        if (biome == null
+                || biome.equals(Identifier.withDefaultNamespace(group.getSerializedName()))) {
             return groupName;
         }
         return Component.translatable(
