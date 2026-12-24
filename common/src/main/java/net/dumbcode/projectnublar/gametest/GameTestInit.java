@@ -3077,6 +3077,8 @@ public final class GameTestInit {
                 () -> EggPrinterGameTests::aPausedPrintKeepsItsNeedleFlag);
         TEST_FUNCTIONS.register("thehitboxissetbeforethecheckoftheplaceandafterasync",
                 () -> PlacedEggGameTests::theHitBoxIsSetBeforeTheCheckOfThePlaceAndAfterASync);
+        TEST_FUNCTIONS.register("amalerexclimbsoutusingthemalebounds",
+                () -> PlacedEggGameTests::aMaleRexClimbsOutUsingTheMaleBounds);
     }
 
     private GameTestInit() {

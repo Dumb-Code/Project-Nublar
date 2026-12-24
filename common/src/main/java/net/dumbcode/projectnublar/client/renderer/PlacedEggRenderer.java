@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -13,7 +14,6 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.phys.AABB;
 
 /**
  * A placed egg that rocks about the base of its printed item model. Render thread only.
@@ -55,17 +55,13 @@ public final class PlacedEggRenderer
         }
         poses.pushPose();
         try {
-            // The bounds already include NONE's half-block shift. Centre the base before rocking.
-            AABB bounds = state.item.getModelBoundingBox();
-            poses.scale(state.eggScale, state.eggScale, state.eggScale);
             poses.mulPose(Axis.YP.rotation(state.turnRadians));
             if (state.rockDegrees != 0) {
                 poses.mulPose(Axis.ZP.rotationDegrees(state.rockDegrees));
             }
-            poses.translate(
-                    -(bounds.minX + bounds.maxX) / 2,
-                    -bounds.minY,
-                    -(bounds.minZ + bounds.maxZ) / 2);
+            // Positive uniform scale commutes with both turns and leaves the normals alone.
+            EggOpening.placeShell(
+                    poses.last().pose(), state.item.getModelBoundingBox(), state.eggScale);
             state.item.submit(
                     poses,
                     collector,

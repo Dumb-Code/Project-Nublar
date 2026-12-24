@@ -19,9 +19,9 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
@@ -187,6 +187,16 @@ final class EggOpeningTest {
         assertEquals(1.5F, look.eggScale());
         assertEquals(0.46875F, EggOpening.width(egg, look.eggScale()), EPSILON);
         assertEquals(0.6F, EggOpening.height(egg, look.eggScale()), EPSILON);
+
+        // The item in display context NONE starts half a block below the origin.
+        var bounds = new AABB(-0.15625, -0.5, -0.15625, 0.15625, -0.1, 0.15625);
+        var placed = new Matrix4f();
+        EggOpening.placeShell(placed, bounds, look.eggScale());
+        assertEquals(0, placed.transformPosition(new Vector3f(0, -0.5F, 0)).y, EPSILON);
+        assertEquals(0.6F, placed.transformPosition(new Vector3f(0, -0.1F, 0)).y, EPSILON);
+        assertEquals(0.46875F, placed.transformDirection(new Vector3f(0.3125F, 0, 0)).x, EPSILON);
+        assertEquals(0.46875F, placed.transformDirection(new Vector3f(0, 0, 0.3125F)).z, EPSILON);
+
         for (int piece = 0; piece < 7; piece++) {
             var points = corners(EggOpening.pieceItemModel(egg, piece));
             for (int tick : List.of(0, 20, 37, 60)) {
@@ -216,20 +226,6 @@ final class EggOpeningTest {
         EntityDimensions tall = EggOpening.hitBox(EggModels.TYRANNOSAURUS, 2, base);
         assertEquals(0.5F, tall.width(), EPSILON);
         assertEquals(1.575F, tall.height(), EPSILON);
-    }
-
-    @Test
-    void theEggInTheNestAndTheItemKeepTheirSize() throws IOException {
-        var look = SpeciesDataCodecTest.shipped("brachiosaurus").look();
-        var item = new EggVisual.EggLook(
-                look.eggModel().orElseThrow(), look.eggTint(), true, 0, false);
-        assertEquals(1.5F, look.eggScale());
-        var points = corners(EggVisual.itemModel(item));
-        double top = points.stream().mapToDouble(point -> point.y).max().orElseThrow();
-        double bottom = points.stream().mapToDouble(point -> point.y).min().orElseThrow();
-        assertEquals(6.4, (top - bottom) * 16, EPSILON);
-        assertEquals(3.2, (top - bottom) * 16 * IncubatorRules.EGG_SCALE, EPSILON);
-        assertEquals(9, IncubatorRules.EGG_PLACES);
     }
 
     @Test

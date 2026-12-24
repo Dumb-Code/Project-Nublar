@@ -2654,7 +2654,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anidlesequencergoesdarkwhenonlyachassisremains", 160),
             machineTest("anoverloadbesideachassisstillridesandtrips", 20),
             machineTest("asparepartopensthefinishedgenerator", 20),
-            machineTest("dyeandspongenamethemissinggeneratorpart", 20));
+            machineTest("dyeandspongenamethemissinggeneratorpart", 20),
+            speciesTest("amalerexclimbsoutusingthemalebounds"));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

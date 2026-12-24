@@ -19,6 +19,7 @@ import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.incubator.EggsInNest.PlacedEgg;
@@ -32,6 +33,7 @@ import net.dumbcode.projectnublar.incubator.rule.EggKind;
 import net.dumbcode.projectnublar.incubator.rule.EggShapes;
 import net.dumbcode.projectnublar.incubator.rule.EggSpot;
 import net.dumbcode.projectnublar.incubator.rule.HandPose;
+import net.dumbcode.projectnublar.incubator.rule.IncubatorRules;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -424,6 +426,25 @@ final class EggsInNestTest {
         }
     }
 
+    @Test
+    void theEggInTheNestAndTheItemKeepTheirSize() throws IOException {
+        SpeciesProjection large = species(EggModels.ROUND, 0xDDE8D0, 1.5F);
+        List<double[]> corners = eggCorners(EggShapes.ROUND);
+        List<EggLook> looks = new ArrayList<>();
+        List<Matrix4f> poses = draw(placedEgg(looks), new EggItems(corners), WHOLE, EGG, large);
+        assertEquals(1, poses.size());
+        assertEquals(Constants.modLoc("egg/round"), EggVisual.itemModel(looks.getFirst()));
+        assertEquals(9, IncubatorRules.EGG_PLACES);
+
+        double bottom = corners.stream().mapToDouble(point -> point[1]).min().orElseThrow();
+        double top = corners.stream().mapToDouble(point -> point[1]).max().orElseThrow();
+        assertEquals(6.4, top - bottom, 1.0E-6);
+
+        // The egg leans in the nest. Measure along its own axis in the submitted pose.
+        var axis = new Vector3f(0, (float) (top - bottom) / 16, 0);
+        assertEquals(3.2, poses.getFirst().transformDirection(axis).length() * 16, TOLERANCE_PX);
+    }
+
     /** The item model goes to the collector with its base centre on the spot, at half its size. */
     @Test
     void theSubmittedItemStandsOnItsBaseCentre() throws IOException {
@@ -457,6 +478,10 @@ final class EggsInNestTest {
     }
 
     private static SpeciesProjection species(Identifier eggModel, int tint) {
+        return species(eggModel, tint, 1F);
+    }
+
+    private static SpeciesProjection species(Identifier eggModel, int tint, float eggScale) {
         return new SpeciesProjection(
                 Constants.modLoc("test"),
                 1,
@@ -468,7 +493,8 @@ final class EggsInNestTest {
                 1,
                 10,
                 10,
-                1);
+                1,
+                eggScale);
     }
 
     private static List<Matrix4f> draw(

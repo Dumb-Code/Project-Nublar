@@ -10,9 +10,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.EggVisual.EggLook;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTraceSink;
@@ -21,6 +23,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity.HatchResult;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
@@ -42,6 +45,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -60,6 +64,8 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /** Server GameTests for an incubated egg from the player's hand to the hatch ledger. */
 public final class PlacedEggGameTests {
@@ -492,7 +498,43 @@ public final class PlacedEggGameTests {
                 baby.getEntityData().get(Dinosaur.SCALE_MODE),
                 NublarConfig.useScaleAttribute(),
                 "scale mode before first tick");
+
+        var shells = helper.getEntities(EntityInit.EGG_SHELL.get());
+        helper.assertValueEqual(shells.size(), 1, "Brachiosaurus shells");
+        EggShellEntity shell = shells.getFirst();
+        Vector3f expectedScale = new Vector3f(1.5F);
+        for (int piece = 0; piece < 7; piece++) {
+            Vector3f scale = shell.piecePose(piece, 0).getScale(new Vector3f());
+            helper.assertTrue(
+                    scale.distance(expectedScale) < 1.0E-6F,
+                    "expected scale 1.5 on piece " + piece + ", got " + scale);
+        }
+        var pose = EggOpening.baby(
+                0, EggModels.ROUND, 1.5F, baby.modelBounds(), baby.scaleFactor());
+        assertFirstClimbPose(helper, baby, pose);
         helper.succeed();
+    }
+
+    /** A male Tyrannosaurus starts the climb with room for its longer tail. */
+    public static void aMaleRexClimbsOutUsingTheMaleBounds(GameTestHelper helper) {
+        DinoData genome = DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
+                .withGenderChoice(GenderChoice.MALE, true);
+        Dinosaur baby = EggTestSupport.hatchEgg(helper, eggOf(genome));
+        helper.assertTrue(baby.isMale(), "expected a male Tyrannosaurus");
+        EntityDimensions male = EntityDimensions.scalable(13.44F, 4.15F);
+        var pose = EggOpening.baby(0, EggModels.TYRANNOSAURUS, 1F, male, baby.scaleFactor());
+        assertFirstClimbPose(helper, baby, pose);
+        helper.succeed();
+    }
+
+    private static void assertFirstClimbPose(
+            GameTestHelper helper, Dinosaur baby, EggOpening.BabyPose pose) {
+        // At hatch there is no tilt or forward travel, so the two body turns cancel.
+        Matrix4f expected = new Matrix4f().translation(0, pose.up(), 0).scale(pose.scale());
+        Matrix4f actual = baby.eggClimbPose(0);
+        helper.assertTrue(
+                actual != null && expected.equals(actual, 1.0E-6F),
+                "first climb pose for " + baby + " expected " + expected + " got " + actual);
     }
 
     /** A real duplicate UUID refuses the add. The retry must reuse the whole roll. */
