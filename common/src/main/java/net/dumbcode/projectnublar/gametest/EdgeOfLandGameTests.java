@@ -81,6 +81,9 @@ public final class EdgeOfLandGameTests {
 
     private static final int LEADER_PICKS = 200;
 
+    /** An animal comes to its spot on a curve, the widest one with this radius. */
+    private static final double CURVE_BLOCKS = 3.1;
+
     /** A leader makes its graze moves up to 8 blocks far. */
     private static final double GRAZE_MOVE_BLOCKS = 8;
 
@@ -129,7 +132,8 @@ public final class EdgeOfLandGameTests {
     /**
      * The leader stands 3 blocks before the last row that ticks, so half of the herd area lies
      * behind the edge, on ground where each of them could stand. An animal that goes there gets no
-     * more ticks, and with its leader the whole herd would stop its journeys.
+     * more ticks, and with its leader the whole herd would stop its journeys. No spot lies close to
+     * the edge either: an animal walks its turns, and a curve led a leader over the edge.
      */
     public static void aHerdThatGrazesAtTheEdgeOfTheLandPicksNoSpotThatDoesNotTick(
             GameTestHelper helper) {
@@ -327,12 +331,15 @@ public final class EdgeOfLandGameTests {
             return HerdScenes.herdOf(this.herd);
         }
 
-        /** Each spot that an animal of the herd has now lies in land that ticks. */
+        /** Each spot that an animal of the herd has now lies well inside the land that ticks. */
         void assertSpotsTick() {
             for (Dinosaur animal : this.herd) {
                 double x = this.spotX(animal);
                 if (!Double.isNaN(x)) {
-                    this.assertTicksAt(x, this.spotZ(animal), "the spot of " + animal.getId());
+                    this.assertTicksAt(
+                            x,
+                            this.spotZ(animal) + CURVE_BLOCKS,
+                            "the land behind the spot of " + animal.getId());
                 }
             }
         }
@@ -371,7 +378,10 @@ public final class EdgeOfLandGameTests {
                 Vec3 spot = LeaderJourney.grazeMoveOf(this.leader());
                 if (spot != null) {
                     found++;
-                    this.assertTicksAt(spot.x, spot.z, "a graze move of the leader");
+                    this.assertTicksAt(
+                            spot.x,
+                            spot.z + CURVE_BLOCKS,
+                            "the land behind a graze move of the leader");
                 }
             }
             this.helper.assertTrue(

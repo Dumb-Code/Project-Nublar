@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
-import java.util.Objects;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
@@ -16,6 +15,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Items;
@@ -36,8 +37,13 @@ import org.jetbrains.annotations.Nullable;
  * one reader of the mod that loaded land when the watch came: the feeder sensor.
  */
 public final class TestToolGameTests {
-    /** So long after its last ticket a chunk is gone from the memory (start value). */
-    private static final int UNLOAD_TICKS = 40;
+    /**
+     * Land so many chunks from an arena was most likely never loaded, and a watch still hears of
+     * it.
+     */
+    private static final int LEAST_CHUNKS_AWAY = 12;
+
+    private static final int MOST_CHUNKS_AWAY = 28;
 
     private static final int FLOOR_Y = 1;
     private static final BlockPos MIDDLE = new BlockPos(12, FLOOR_Y, 12);
@@ -316,29 +322,22 @@ public final class TestToolGameTests {
         ChunkLoadWatch watch = ChunkLoadWatch.arm(helper);
         ChunkPos[] ticketed = new ChunkPos[1];
         int[] others = new int[1];
-        ChunkPos[] first = new ChunkPos[1];
-        long[] since = new long[1];
+        ChunkPos[] far = new ChunkPos[1];
         helper.startSequence()
-                // Land that an earlier test left is not loaded any more and not gone yet. A read
-                // of it brings it back with no load.
+                // Not the land beside the arena: what an earlier test left there can wait for its
+                // end for long on a busy server, and a read brings it back with no load.
                 .thenWaitUntil(() -> {
-                    ChunkPos unloaded = firstUnloadedChunk(helper);
-                    if (!Objects.equals(unloaded, first[0])) {
-                        first[0] = unloaded;
-                        since[0] = helper.getTick();
-                    }
-                    assertTheLandEnds(helper);
-                    helper.assertTrue(
-                            helper.getTick() - since[0] >= UNLOAD_TICKS,
-                            "the land south of the arena is not gone long enough");
+                    far[0] = randomFarChunk(helper);
+                    helper.assertFalse(isLoaded(level, far[0]), "the far chunk is loaded already");
+                    helper.assertFalse(
+                            isLoaded(level, eastOf(far[0])), "the chunk beside is loaded already");
                 })
                 .thenExecute(() -> {
                     watch.assertNoLoads();
-                    ChunkPos unloaded = firstUnloadedChunk(helper);
-                    readABlockIn(level, unloaded);
-                    assertTheReadIsNamed(helper, watch, unloaded);
+                    readABlockIn(level, far[0]);
+                    assertTheReadIsNamed(helper, watch, far[0]);
 
-                    ticketed[0] = new ChunkPos(unloaded.x() + 1, unloaded.z());
+                    ticketed[0] = eastOf(far[0]);
                     helper.assertFalse(
                             isLoaded(level, ticketed[0]), "the chunk beside is loaded already");
                     others[0] = watch.otherLoads();
@@ -569,6 +568,24 @@ public final class TestToolGameTests {
     private static void assertTheLandEnds(GameTestHelper helper) {
         helper.assertTrue(
                 firstUnloadedChunk(helper) != null, "all land south of the arena is loaded");
+    }
+
+    /** Returns some chunk far from the arena, on any side of it. */
+    private static ChunkPos randomFarChunk(GameTestHelper helper) {
+        ChunkPos middle = ChunkPos.containing(helper.absolutePos(MIDDLE));
+        RandomSource random = helper.getLevel().getRandom();
+        int along = Mth.nextInt(random, LEAST_CHUNKS_AWAY, MOST_CHUNKS_AWAY);
+        int across = Mth.nextInt(random, -MOST_CHUNKS_AWAY, MOST_CHUNKS_AWAY);
+        return switch (random.nextInt(4)) {
+            case 0 -> new ChunkPos(middle.x() + along, middle.z() + across);
+            case 1 -> new ChunkPos(middle.x() - along, middle.z() + across);
+            case 2 -> new ChunkPos(middle.x() + across, middle.z() + along);
+            default -> new ChunkPos(middle.x() + across, middle.z() - along);
+        };
+    }
+
+    private static ChunkPos eastOf(ChunkPos chunk) {
+        return new ChunkPos(chunk.x() + 1, chunk.z());
     }
 
     /** Returns the first chunk south of the arena that is not loaded, or null with none near. */

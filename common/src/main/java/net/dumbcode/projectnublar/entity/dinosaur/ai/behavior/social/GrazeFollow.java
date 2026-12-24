@@ -28,6 +28,12 @@ final class GrazeFollow implements FollowFormation.Follower {
     /** A grazing follower within this distance of its spot stands. */
     static final double SPOT_TOLERANCE = 1.5D;
 
+    /**
+     * So many blocks of land round a graze spot tick. An animal comes to its spot on a curve, and
+     * the widest one, that of a Brachiosaurus, has a radius of 3.1 blocks.
+     */
+    private static final int EDGE_ROOM = 4;
+
     /** Spec: two failed fallback paths in graze pick a new spot. */
     private static final int FAILED_FALLBACKS_BEFORE_REPICK = 2;
 
@@ -445,8 +451,9 @@ final class GrazeFollow implements FollowFormation.Follower {
     /**
      * Returns the feet height of an animal at a graze spot, or NaN for a place that can be none:
      * its box does not reach it in a straight line from here, or it lies outside the pen. A place
-     * in land that does not tick is none either: vanilla holds each animal still that comes there,
-     * and with a leader that stands there its herd makes no journey before a player comes nearer.
+     * in land that does not tick, or near it, is none either: vanilla holds each animal still that
+     * comes there, and with a leader that stands there its herd makes no journey before a player
+     * comes nearer.
      *
      * @param pen the measured pen of the animal, or null
      */
@@ -458,12 +465,26 @@ final class GrazeFollow implements FollowFormation.Follower {
             HerdArea.Point point) {
         double x = point.x();
         double z = point.z();
-        if (!level.isPositionEntityTicking(BlockPos.containing(x, animal.getY(), z))) {
+        if (!ticksRound(level, x, animal.getY(), z)) {
             return Double.NaN;
         }
         double y = fit.reachY(level, animal, animal.getX(), animal.getY(), animal.getZ(), x, z);
         boolean isSpot = !Double.isNaN(y) && (pen == null || pen.hasFloorAt(x, y, z));
         return isSpot ? y : Double.NaN;
+    }
+
+    /** Whether the land ticks at a place and {@value #EDGE_ROOM} blocks round it. */
+    private static boolean ticksRound(ServerLevel level, double x, double y, double z) {
+        for (int east = -1; east <= 1; east += 2) {
+            for (int south = -1; south <= 1; south += 2) {
+                BlockPos corner =
+                        BlockPos.containing(x + east * EDGE_ROOM, y, z + south * EDGE_ROOM);
+                if (!level.isPositionEntityTicking(corner)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static HerdArea.Point randomPoint(

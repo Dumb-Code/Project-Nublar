@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -39,6 +40,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
@@ -100,6 +102,9 @@ public final class PathSearchGameTests {
     private static final BlockPos LEG_START = new BlockPos(9, FLOOR_Y, 12);
 
     private static final BlockPos LEG_GOAL = LEG_START.east(24);
+
+    /** Vanilla gives two places so far apart from north to south the same node number. */
+    private static final int SAME_NUMBER_BLOCKS = 256;
 
     /** The middle of a patch of cactus, snow or fire. */
     private static final BlockPos PATCH = new BlockPos(9, FLOOR_Y, 11);
@@ -1672,6 +1677,43 @@ public final class PathSearchGameTests {
                             InteractionHand.MAIN_HAND,
                             hit);
         }
+    }
+
+    // A goal far away.
+
+    /**
+     * Vanilla keeps the nodes of a search by a number that far places share. A goal with the number
+     * of the start was taken for the start: the path had one node and "reached" the goal.
+     */
+    public static void aSearchToAGoalWithTheNodeNumberOfItsStartDoesNotEndAtTheStart(
+            GameTestHelper helper) {
+        Dinosaur animal =
+                LandPathGameTests.walker(
+                        helper, EntityInit.GALLIMIMUS.get(), LandPathGameTests.START, 1);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            BlockPos start = animal.blockPosition();
+                            // Away from z = 0, where the sign and with it the number changes.
+                            int sign = start.getZ() < 0 ? -1 : 1;
+                            BlockPos goal = start.south(sign * SAME_NUMBER_BLOCKS);
+                            helper.assertValueEqual(
+                                    numberOf(goal), numberOf(start), "the node number of the goal");
+
+                            Path path = animal.getNavigation().createPath(Set.of(goal), 0);
+
+                            helper.assertTrue(path != null, "no path at all");
+                            helper.assertFalse(
+                                    path.canReach(), "the path reaches a goal far away");
+                            helper.assertTrue(path.getNodeCount() > 1, "the path ends at the start");
+                        })
+                .thenSucceed();
+    }
+
+    private static int numberOf(BlockPos place) {
+        return Node.createHash(place.getX(), place.getY(), place.getZ());
     }
 
     // The edge of the world.

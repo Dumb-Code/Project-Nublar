@@ -31,6 +31,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
+import net.minecraft.world.level.pathfinder.Target;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -87,6 +88,7 @@ import java.util.function.Predicate;
  *       launch. No animal that jumps gets a place on top of a post or a wire with power.</li>
  *   <li>Start (D387, {@link #getStart}): the search of a wide animal starts at the place that its body covers.
  *       Vanilla starts at the block of its middle, up to a block beside it, where the body can lie in a wall.</li>
+ *   <li>Goal ({@link #getTargetNodeAt}): it is its own place, also when it shares its node number with the start.</li>
  *   <li>Hazard escape (D387, {@link #openHazards}): an animal in a cactus patch, in powder snow or in fire walks out
  *       of it.</li>
  *   <li>The price of a step (F2.2, {@link Steps}): a corner with no room for the neck or the tail
@@ -648,6 +650,18 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         Node vanilla = super.getStart();
         BlockPos start = this.wideStart(vanilla.y, this::canStartAt);
         return start == null ? vanilla : this.getStartNode(start);
+    }
+
+    /**
+     * Returns the place of a goal. Vanilla looks the goal up among the nodes of the search. It keeps them by {@link
+     * Node#createHash}, and far places share that number: 128 blocks to the east or west where z is negative, 128
+     * blocks to the north or south where x is negative, and 256 blocks to the north or south everywhere. For such a
+     * goal it found the start. The search ended there as if it had reached the goal, and a herd leader gave up its
+     * journey 128 blocks before the end. The nodes of one search lie too near to each other for that.
+     */
+    @Override
+    protected Target getTargetNodeAt(double x, double y, double z) {
+        return new Target(Mth.floor(x), Mth.floor(y), Mth.floor(z));
     }
 
     /** The start of a wide animal in a row, or null for a narrow one and for one that fits nowhere. */
