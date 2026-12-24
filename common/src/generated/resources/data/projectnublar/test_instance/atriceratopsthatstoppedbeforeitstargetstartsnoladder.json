@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atriceratopsthatstoppedbeforeitstargetstartsnoladder",
+  "function": "projectnublar:atriceratopsthatstoppedbeforeitstargetstartsnoladder",
+  "max_ticks": 1800,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
