@@ -310,6 +310,27 @@ class TravelOrderTest {
     }
 
     @Test
+    void onTheWayAMateTakesTheHoleAheadOfIt() {
+        // In a line: the hole is 5.3 ahead, a mate at its slot walks in between.
+        assertTrue(TravelOrder.closesHole(5.3D, 1D, 2.6D, 3.7D));
+        // From side to side: the slot is 6.5 beside the animal, a mate in the middle lane.
+        assertTrue(TravelOrder.closesHole(6.5D, 1D, 3.8D, 3.9D));
+        // Beside each other, each in the lane of the other.
+        assertTrue(TravelOrder.closesHole(5.4D, 1.55D, 0.85D, 4.93D));
+        assertFalse(TravelOrder.closesHole(3D, 0D, 1.5D, 2D), "a small gain is no reason");
+        assertFalse(TravelOrder.closesHole(5D, Double.NaN, 0D, 0D), "the leader has no slot");
+    }
+
+    @Test
+    void lateInTheCloseUpAMemberAtItsSlotKeepsIt() {
+        long late = JourneyPolicy.CLOSE_UP_TICKS / 2;
+        assertTrue(TravelOrder.mayChangeSlots(13D, 1D, 1D, 11.8D, late - 1));
+        assertFalse(TravelOrder.mayChangeSlots(13D, 1D, 1D, 11.8D, late));
+        assertFalse(TravelOrder.mayChangeSlots(1D, 13D, 11.8D, 1D, late));
+        assertTrue(TravelOrder.mayChangeSlots(2.7D, 2.5D, 0.1D, 0.3D, late), "both come nearer");
+    }
+
+    @Test
     void lanesFollowTheSideRoom() {
         assertEquals(3, TravelOrder.lanes(5D, OPEN));
         assertEquals(2, TravelOrder.lanes(2.5D, OPEN));

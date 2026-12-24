@@ -1,9 +1,12 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -86,6 +89,17 @@ public final class HerdTravelGameTests {
      * target.
      */
     private static final double AT_SLOT_BLOCKS = 1.5;
+
+    /** The herd with a hole on the way, and the time in which it closes the hole. */
+    private static final int HOLE_HERD = 12;
+
+    private static final int HOLE_TICKS = 600;
+
+    /** On the way a member walks about so far behind its slot. */
+    private static final double WALKS_BEHIND_BLOCKS = 1;
+
+    /** On the way a member walks up to so far from its slot, and the herd has no hole. */
+    private static final double WALKS_AT_SLOT_BLOCKS = 3;
 
     /** Two members walk side by side when they are closer than this along the corridor. */
     private static final double SIDE_BY_SIDE_BLOCKS = 1;
@@ -664,6 +678,38 @@ public final class HerdTravelGameTests {
         });
     }
 
+    /**
+     * A member of the left lane walks in the right lane, and the mates behind it there are a row
+     * late each. So the herd has a hole on the left side, with mates in between. It closes on the
+     * way. Sometimes a herd closes such a hole without a change of the slots, so this is only a
+     * guard: {@code TravelOrderTest} and {@code HoleWatchTest} hold the rule.
+     */
+    public static void aHerdWithAHoleClosesItOnTheWay(GameTestHelper helper) {
+        HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), HOLE_HERD);
+        Travel travel =
+                new Travel(
+                        helper,
+                        EntityInit.GALLIMIMUS.get(),
+                        startGrid(new BlockPos(2, FLOOR_Y, MIDDLE - 5), 5, HOLE_HERD));
+        travel.startAfterStanding(at(108, MIDDLE));
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    double x = travel.relative(travel.leader()).x;
+                    helper.assertTrue(x > 35, "the leader is only at x " + x);
+                })
+                .thenExecute(travel::placeWithAHole)
+                .thenExecuteAfter(
+                        HOLE_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    travel.herd().journeyPhase() == JourneyState.Phase.WALKING,
+                                    "the journey is over");
+                            travel.assertHasNoHole();
+                            travel.end();
+                        })
+                .thenSucceed();
+    }
+
     /** At the end of the journey the last member stands beside the leader: it goes back. */
     public static void aMemberAheadOfItsSlotAtTheEndGoesBackToIt(GameTestHelper helper) {
         Travel travel =
@@ -858,6 +904,61 @@ public final class HerdTravelGameTests {
 
         Vec3 relative(Dinosaur animal) {
             return LandPathGameTests.relative(this.helper, animal);
+        }
+
+        /**
+         * Sets the followers down at their slots, but one from the left end of a row at the right
+         * end of it, and the mates in the right lane from there on one row late.
+         */
+        void placeWithAHole() {
+            DinoGroup herd = this.herd();
+            Map<Dinosaur, Vec3> slots = new LinkedHashMap<>();
+            for (Dinosaur animal : this.animals.subList(1, this.animals.size())) {
+                slots.put(animal, this.slotPlace(animal));
+            }
+            Dinosaur left =
+                    Collections.min(
+                            slots.keySet(),
+                            Comparator.comparingDouble(each -> herd.laneOffsetOf(each.getUUID())));
+            Vec3 hole = slots.get(left);
+            double laneOfHole = herd.laneOffsetOf(left.getUUID());
+            slots.forEach((animal, slot) -> {
+                double lane = herd.laneOffsetOf(animal.getUUID());
+                boolean isLate = Math.abs(lane + laneOfHole) < 0.1 && slot.x < hole.x + 1;
+                double x = slot.x - WALKS_BEHIND_BLOCKS - (isLate ? GALLIMIMUS_OPEN_PITCH : 0);
+                animal.setPos(x, slot.y, slot.z);
+            });
+            double middle = this.leader().getZ();
+            left.setPos(hole.x - WALKS_BEHIND_BLOCKS, hole.y, 2 * middle - hole.z);
+            double away = herd.blocksFromSlot(left);
+            this.helper.assertTrue(away > 5, "the hole is only " + away + " blocks away");
+        }
+
+        /**
+         * Returns the slot of a follower behind a leader that walks straight east. It sets the
+         * animal down there, because the herd tells only how far an animal is from its slot.
+         */
+        private Vec3 slotPlace(Dinosaur animal) {
+            DinoGroup herd = this.herd();
+            Vec3 front = this.leader().position();
+            double lane = herd.laneOffsetOf(animal.getUUID());
+            animal.setPos(front);
+            double away = herd.blocksFromSlot(animal);
+            double behind = Math.sqrt(Math.max(0, away * away - lane * lane));
+            animal.setPos(front.x - behind, front.y, front.z + lane);
+            if (herd.blocksFromSlot(animal) > Math.abs(lane)) {
+                animal.setPos(front.x - behind, front.y, front.z - lane);
+            }
+            return animal.position();
+        }
+
+        void assertHasNoHole() {
+            for (Dinosaur animal : this.animals.subList(1, this.animals.size())) {
+                double blocks = this.herd().blocksFromSlot(animal);
+                this.helper.assertTrue(
+                        blocks <= WALKS_AT_SLOT_BLOCKS,
+                        animal.getId() + " still walks " + blocks + " blocks from its slot");
+            }
         }
 
         void assertHasSlot(Dinosaur animal) {

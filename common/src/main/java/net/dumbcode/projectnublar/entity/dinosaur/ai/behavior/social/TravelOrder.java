@@ -76,6 +76,10 @@ final class TravelOrder {
     static final double CLOSE_UP_RANGE = 4.0D;
     /** See {@link #shouldChangeSlots}. */
     static final double CHANGE_GAIN = 1.0D;
+    /** A member this near to its slot late in the close-up does not give it away ({@link #mayChangeSlots}). */
+    static final double AT_SLOT_BLOCKS = 1.5D;
+    /** See {@link #closesHole}; in square blocks (start value). */
+    static final double HOLE_GAIN = 4.0D;
     /** Two lanes need side room of this fraction of the spacing (half a spacing: a pair sits one spacing apart, so each is half a spacing off the centre). */
     static final double TWO_LANE_ROOM = 0.5D;
 
@@ -268,6 +272,12 @@ final class TravelOrder {
         }
         int place = this.places.getInt(member);
         return place < 0 ? Integer.MAX_VALUE : place + 1;
+    }
+
+    /** Whether the member leads a band behind the first one. */
+    boolean leadsBand(UUID member) {
+        int band = bandOf(member);
+        return band > 0 && this.places.getInt(member) == this.bands.get(band).end() - this.bands.get(band).count();
     }
 
     /** How many bands the order is cut into; 0 before the first layout. */
@@ -1072,6 +1082,32 @@ final class TravelOrder {
      */
     static boolean shouldChangeSlots(double own, double mate, double ownToMateSlot, double mateToOwnSlot) {
         return own + mate - ownToMateSlot - mateToOwnSlot >= CHANGE_GAIN;
+    }
+
+    /**
+     * Whether a follower on the way closes a hole in the herd when it changes its slot with a mate: two short ways are
+     * better than a long one, so it compares the squares of the ways. In a line {@link #shouldChangeSlots} finds
+     * nothing to gain, because both ways together stay as long. But the mate ahead has a free way into the hole, and
+     * the follower takes its place. The sum of the squares gets less with each change, so it comes to an end. Not when
+     * one of the ways is NaN. The parameters are those of {@link #shouldChangeSlots}.
+     */
+    static boolean closesHole(double own, double mate, double ownToMateSlot, double mateToOwnSlot) {
+        return own * own + mate * mate - ownToMateSlot * ownToMateSlot - mateToOwnSlot * mateToOwnSlot >= HOLE_GAIN;
+    }
+
+    /**
+     * Whether two members may still change their slots at the end of a journey. Late in the close-up one that is at its
+     * slot keeps it: it would not come to a farther one in time.
+     *
+     * @param settledTicks how long the leader has stood at the end of the journey
+     */
+    static boolean mayChangeSlots(double own, double mate, double ownToMateSlot, double mateToOwnSlot, long settledTicks) {
+        return settledTicks < JourneyPolicy.CLOSE_UP_TICKS / 2
+                || !leavesItsSlot(own, ownToMateSlot) && !leavesItsSlot(mate, mateToOwnSlot);
+    }
+
+    private static boolean leavesItsSlot(double blocks, double blocksToNewSlot) {
+        return blocks <= AT_SLOT_BLOCKS && blocksToNewSlot > AT_SLOT_BLOCKS;
     }
 
     /**

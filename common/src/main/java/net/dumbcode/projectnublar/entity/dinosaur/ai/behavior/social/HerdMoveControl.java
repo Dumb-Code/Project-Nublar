@@ -305,6 +305,11 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         return this.crowdRelief.letsMatePass();
     }
 
+    /** Ends a side step for a follower that passes ({@link CrowdRelief#endMakingWay}). */
+    void endMakingWay(DinoGroup group) {
+        this.crowdRelief.endMakingWay(group);
+    }
+
     /** Steers back to make room for a mate ({@link HerdSteering#stepBackTo}). */
     void stepBackTo(double x, double z, double speed) {
         this.herdSteering.stepBackTo(x, z, speed);

@@ -218,6 +218,20 @@ final class CrowdRelief {
     }
 
     /**
+     * The animal has changed its slot with a mate. So it makes no room for a follower any more and
+     * goes to its new slot at once. A step aside for the leader, for another herd or out of the
+     * lane of a gap goes on.
+     */
+    void endMakingWay(DinoGroup group) {
+        if (this.passer != null && !group.isLeader(this.passer)) {
+            this.sideStepping = false;
+            this.leavesPath = false;
+            this.passer = null;
+            this.steering.resetHeading();
+        }
+    }
+
+    /**
      * A path, or the loss of the group, cancels every override. The heading and the counts are
      * reset as {@link HerdSteering#stopSteering} would have (it returns early during an override),
      * so a blocked count from the override does not read as stuck after the path; the operation is

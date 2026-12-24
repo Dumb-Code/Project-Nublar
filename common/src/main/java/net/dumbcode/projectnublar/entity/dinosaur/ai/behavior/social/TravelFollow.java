@@ -25,6 +25,8 @@ import org.jetbrains.annotations.Nullable;
  *       ({@link #waitsInFile}), so a herd does not block its own way.
  *   <li>While its slot lies behind the end of the trail, it follows the mates that it sees ahead
  *       ({@link #followMates}), so nobody stands because the trail is too short for its place.
+ *   <li>When mates in between keep it away from its slot, it changes slots with one of them ({@link
+ *       HoleWatch}), so the herd does not walk with a hole.
  *   <li>At the end of a journey it goes straight to its slot, also from ahead or from beside it.
  * </ul>
  *
@@ -76,7 +78,7 @@ final class TravelFollow implements FollowFormation.Follower {
      */
     private static final int LEAD_STUCK_TICKS = 100;
 
-    /** At the end of a journey a member looks this often for a mate to change slots with. */
+    /** A member looks this often for a mate to change slots with. */
     private static final int CHANGE_LOOK_TICKS = 10;
 
     /** A test of {@link MateView} whether a mate takes a place from an animal. */
@@ -127,6 +129,12 @@ final class TravelFollow implements FollowFormation.Follower {
     /** How long it has got no farther before a narrow place. */
     private final FileWait fileWait = new FileWait();
 
+    /** How long mates have kept it away from its slot on the way. */
+    private final HoleWatch hole = new HoleWatch();
+
+    /** The game time of its last look at that. */
+    private long lastHoleLook = DinoGroup.UNSET;
+
     /** For whom it waits in single file. */
     private final TravelOrder.Turn turn = new TravelOrder.Turn();
 
@@ -165,6 +173,7 @@ final class TravelFollow implements FollowFormation.Follower {
         this.lastArc = Double.NaN;
         this.madeWay = false;
         this.turn.clear();
+        this.hole.reset();
         this.lastX = Double.NaN;
         this.clearLimits(animal);
     }
@@ -321,6 +330,11 @@ final class TravelFollow implements FollowFormation.Follower {
             }
             this.headway.rest(control, Double.NaN, now);
             return;
+        }
+        if (GapTurns.isPassing(level, group) || GapTurns.isLeaderWaiting(level, leader, group)) {
+            this.hole.reset();
+        } else {
+            this.closeHole(level, animal, group, control, slot, arc, now);
         }
         control.steerTo(target.x(), target.z(), target.speed());
         // P13a: a paused journey (the leader rests) counts as a standing leader; the straggler wait
@@ -548,7 +562,17 @@ final class TravelFollow implements FollowFormation.Follower {
             return false;
         }
         if ((now + animal.getId()) % CHANGE_LOOK_TICKS == 0) {
-            this.changeSlots(level, animal, group, away);
+            // The ways of both together get shorter, so nobody has to cross the way of the other.
+            long settled = group.journey().settledTicks(now);
+            this.changeSlots(
+                    level,
+                    animal,
+                    group,
+                    away,
+                    (mate, mateAway, toMateSlot, mateToSlot) ->
+                            TravelOrder.shouldChangeSlots(away, mateAway, toMateSlot, mateToSlot)
+                                    && TravelOrder.mayChangeSlots(
+                                            away, mateAway, toMateSlot, mateToSlot, settled));
         }
         this.aimAt(Aim.SLOT_AT_THE_END, now);
         double lane = group.laneOffsetOf(animal.getUUID());
@@ -582,10 +606,71 @@ final class TravelFollow implements FollowFormation.Follower {
     }
 
     /**
-     * Looks for a mate near by with which a change of the slots makes both ways shorter together
-     * ({@link TravelOrder#shouldChangeSlots}), so that nobody has to cross the way of the other.
+     * On the way in open ground: a member that mates have kept away from its slot for some time
+     * changes slots with one of them ({@link TravelOrder#closesHole}). Not where the order must
+     * stay: in single file and before it, and while the leader stands. {@link #walkToSlot} does not
+     * ask while the herd takes its turn at a gap.
      */
-    private void changeSlots(ServerLevel level, Dinosaur animal, DinoGroup group, double away) {
+    private void closeHole(
+            ServerLevel level,
+            Dinosaur animal,
+            DinoGroup group,
+            HerdMoveControl control,
+            double slot,
+            double arc,
+            long now) {
+        if (now != this.lastHoleLook + 1) {
+            // It drank, or it was on a path: the time of the walk before does not count.
+            this.hole.reset();
+        }
+        this.lastHoleLook = now;
+        if (control.isInFile() || control.ghosting() || group.journey().leaderStands()) {
+            this.hole.reset();
+            return;
+        }
+        double away = group.blocksFromSlot(animal);
+        boolean isKeptAway = this.hole.update(away, group.rank(animal.getUUID()));
+        if (!isKeptAway || (now + animal.getId()) % CHANGE_LOOK_TICKS != 0) {
+            return;
+        }
+        double nearest = Math.min(arc, slot);
+        double farthest = Math.max(arc, slot) + TravelOrder.ROOM_AHEAD;
+        if (group.leadsBand(animal.getUUID())
+                || TravelOrder.isSingleFile(
+                        group.trail(), nearest, farthest, animal.spacingWidth())) {
+            return;
+        }
+        this.changeSlots(
+                level,
+                animal,
+                group,
+                away,
+                (mate, mateAway, toMateSlot, mateToSlot) ->
+                        TravelOrder.closesHole(away, mateAway, toMateSlot, mateToSlot)
+                                && mayGoAhead(level, animal, group, mate));
+    }
+
+    /** Whether a mate on the way can take the slot of an animal: it walks freely in its band. */
+    private static boolean mayGoAhead(
+            ServerLevel level, Dinosaur animal, DinoGroup group, LevelBodies.Body mate) {
+        return group.isSameBand(animal.getUUID(), mate.id())
+                && !group.leadsBand(mate.id())
+                && !mate.resting()
+                && !mate.onFallbackPath()
+                && level.getEntity(mate.entityId()) instanceof Dinosaur other
+                && FollowFormation.control(other) instanceof HerdMoveControl control
+                && !control.isInFile();
+    }
+
+    /** A test whether an animal should change slots with a mate. */
+    @FunctionalInterface
+    private interface ChangeTest {
+        boolean test(LevelBodies.Body mate, double mateAway, double toMateSlot, double mateToSlot);
+    }
+
+    /** Changes slots with the first mate near by that passes a test. */
+    private void changeSlots(
+            ServerLevel level, Dinosaur animal, DinoGroup group, double away, ChangeTest test) {
         UUID own = animal.getUUID();
         double width = animal.spacingWidth();
         double range = 2 * TravelOrder.openSpacing(HerdSpacing.personalSpace(width, width));
@@ -600,8 +685,8 @@ final class TravelFollow implements FollowFormation.Follower {
                             if (this.front == null
                                     && mate.herd() == group
                                     && !id.equals(own)
-                                    && TravelOrder.shouldChangeSlots(
-                                            away,
+                                    && test.test(
+                                            mate,
                                             group.blocksFromSlot(id, mate.x(), mate.z()),
                                             group.blocksFromSlot(id, animal.getX(), animal.getZ()),
                                             group.blocksFromSlot(own, mate.x(), mate.z()))) {
@@ -610,6 +695,11 @@ final class TravelFollow implements FollowFormation.Follower {
                         });
         if (this.front != null) {
             group.changePlaces(own, this.front);
+            Dinosaur mate = GroupManager.resolve(level, this.front);
+            if (mate != null
+                    && FollowFormation.control(mate) instanceof HerdMoveControl mateControl) {
+                mateControl.endMakingWay(group);
+            }
         }
     }
 

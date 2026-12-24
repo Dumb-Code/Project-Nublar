@@ -889,6 +889,11 @@ public final class DinoGroup {
         return band >= 0 && band == this.order.bandOf(b);
     }
 
+    /** Whether the member leads a band behind the first one. */
+    boolean leadsBand(UUID member) {
+        return this.order.leadsBand(member);
+    }
+
     /** Whether the member walks in the band that the herd leader leads: the leader waits for that one only. */
     boolean inLeadersBand(UUID member) {
         return this.order.bandOf(member) == 0;
