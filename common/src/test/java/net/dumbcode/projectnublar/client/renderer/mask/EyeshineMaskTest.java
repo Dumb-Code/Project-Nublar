@@ -84,21 +84,20 @@ class EyeshineMaskTest {
         assertEquals(0xFFFFB93C, shine.argb(1));
     }
 
-    /** The left eye is painted from column 932 on, the right eye from column 964 on. */
+    /** The two sexes have different texture maps, so their eyes are painted in other columns. */
     @Test
     void theEyeTexelsOfATyrannosaurusPartIntoALeftAndARightEyeWithNoEyeBone() throws IOException {
-        for (String[] file :
-                new String[][] {
-                    {"tyrannosaurus_rex", "female"}, {"tyrannosaurus_rex_male", "male"}
-                }) {
-            EyeshineMask mask = shipped(file[0], "tyrannosaurus_rex", file[1]);
+        assertTwoEyes(shipped("tyrannosaurus_rex", "tyrannosaurus_rex", "female"), 932, 964);
+        assertTwoEyes(shipped("tyrannosaurus_rex_male", "tyrannosaurus_rex", "male"), 924, 980);
+    }
 
-            assertEquals(Set.of("newcube", "newcube0"), mask.bones());
-            assertEquals(25, countInColumns(mask.eyeTexels(true), 932, 940));
-            assertEquals(25, mask.eyeTexels(true).count());
-            assertEquals(25, countInColumns(mask.eyeTexels(false), 964, 972));
-            assertEquals(25, mask.eyeTexels(false).count());
-        }
+    /** Each eye has 25 texels, all in the eight columns of the side of the head that it is on. */
+    private static void assertTwoEyes(EyeshineMask mask, int leftFrom, int rightFrom) {
+        assertEquals(Set.of("newcube", "newcube0"), mask.bones());
+        assertEquals(25, countInColumns(mask.eyeTexels(true), leftFrom, leftFrom + 8));
+        assertEquals(25, mask.eyeTexels(true).count());
+        assertEquals(25, countInColumns(mask.eyeTexels(false), rightFrom, rightFrom + 8));
+        assertEquals(25, mask.eyeTexels(false).count());
     }
 
     /** The female also has eye paint on a face of {@code headA} that no eye bone shares. */

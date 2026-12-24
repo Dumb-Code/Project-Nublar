@@ -45,17 +45,16 @@ class ModelSurfaceTest {
         assertEquals(1024, surface.textureSize());
         assertEquals(256, surface.columns());
 
-        // The eyes layer is painted at (934, 61) to (970, 66): the block of its first texel starts
-        // at (932, 60), and all 16 texels of it are on the head.
-        int number = surface.find(60 / 4 * 256 + 932 / 4);
+        // The eyes layer is painted at (926, 61) to (987, 66): the block of its first texel starts
+        // at (924, 60), and all 16 texels of it are on the head.
+        int number = surface.find(60 / 4 * 256 + 924 / 4);
         assertTrue(number >= 0);
         for (int v = 60; v < 64; v++) {
-            for (int u = 932; u < 936; u++) {
+            for (int u = 924; u < 928; u++) {
                 assertTrue(surface.covers(v * 1024 + u));
             }
         }
-        // A texel is a quarter of a unit, so neighbour blocks lie about one unit, 16 steps,
-        // apart; the artist drew the hips an eighth larger than their texture box.
+        // A texel is a quarter of a unit, so neighbour blocks lie about one unit, 16 steps, apart.
         double[] apart = new double[surface.size()];
         int pairs = 0;
         for (int i = 1; i < surface.size(); i++) {
@@ -70,7 +69,7 @@ class ModelSurfaceTest {
         }
         assertTrue(pairs > 1000);
         Arrays.sort(apart, 0, pairs);
-        assertEquals(18, apart[pairs / 2], 1);
+        assertEquals(16, apart[pairs / 2], 1);
     }
 
     @Test
