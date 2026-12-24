@@ -129,12 +129,13 @@ public final class NamedVariants {
     }
 
     /**
-     * Returns a genome without a kept pick that the drive or the species record does not allow any
-     * more, such as a saved id with no genes: the pick, its genes and its skin go away. Below 100 %
-     * DNA its layer picks go too, as the check refuses any look there; every other edit stays. A
-     * caller does this before the check, at an edit, at Begin and on the screen. A pick that the
-     * stored genome made on another drive is not kept ({@link EditRules#ownEdits}): the check tests
-     * the same id as a new pick.
+     * Returns a genome without the kept picks that the drive or the species record does not allow
+     * any more. A named variant, such as a saved id with no genes, goes with its genes and its
+     * skin; below 100 % DNA the layer picks go too, as the check refuses any look there. A pigment
+     * pick goes when the drive does not have the condition unlocked ({@link
+     * EditRules#pigmentEntries}). Every other edit stays. A caller does this before the check, at
+     * an edit, at Begin and on the screen. A pick that the stored genome made on another drive is
+     * not kept ({@link EditRules#ownEdits}): the check tests the same pick as a new one.
      *
      * @param genome the genome, such as a wish
      * @param stored the genome on the Sequencer; {@code genome} itself to test its own pick
@@ -143,6 +144,10 @@ public final class NamedVariants {
      */
     public static DinoData withoutLostPick(DinoData genome, DinoData stored, EditContext context) {
         DinoData before = EditRules.ownEdits(stored, context.drive());
+        return withoutLostPigment(withoutLostName(genome, before, context), before, context);
+    }
+
+    private static DinoData withoutLostName(DinoData genome, DinoData before, EditContext context) {
         if (!isKept(genome, before)) {
             return genome;
         }
@@ -156,11 +161,29 @@ public final class NamedVariants {
                 : withPhenotype(genome, Phenotype.NONE);
     }
 
+    private static DinoData withoutLostPigment(
+            DinoData genome, DinoData before, EditContext context) {
+        Phenotype look = phenotypeOf(genome);
+        Optional<PigmentCondition> picked = look.pigment();
+        EntityType<?> base = genome.getBaseDino();
+        boolean isKeptPick =
+                picked.isPresent()
+                        && picked.equals(phenotypeOf(before).pigment())
+                        && base == before.getBaseDino();
+        if (!isKeptPick
+                || (isPhenotypeOpen(genome, context)
+                        && EditRules.pigmentEntries(base, context.drive())
+                                .contains(picked.orElseThrow()))) {
+            return genome;
+        }
+        return withPhenotype(genome, look.withPigment(null));
+    }
+
     /**
      * Returns a wish with its named variant pick as the server stores it, never with the wish's own
      * values: a kept pick has the stored skin and gene values, and a new one the skin of the
      * species record and its genes as they act at the gene slider range of 100 % DNA ({@link
-     * NamedVariant#appliedAt}).
+     * NamedVariant#appliedAt}). The layer picks and the pigment pick are those of the wish.
      *
      * @param wish a genome that passed {@link #check}
      * @param stored the genome on the Sequencer that the check read
@@ -183,7 +206,10 @@ public final class NamedVariants {
         } else {
             return withLook(wish, null);
         }
-        return withPhenotype(wish, pick.withLayers(look.layers().orElse(null)));
+        return withPhenotype(
+                wish,
+                pick.withLayers(look.layers().orElse(null))
+                        .withPigment(look.pigment().orElse(null)));
     }
 
     /**
@@ -293,7 +319,10 @@ public final class NamedVariants {
                 && genome.getBaseDino() == stored.getBaseDino();
     }
 
-    /** The look of a new pick: the skin of the species record and its genes as they act. */
+    /**
+     * The look of a new pick: the skin of the species record and its genes as they act. It has no
+     * layer picks and no pigment pick: {@link #withServerPick} puts in those of the wish.
+     */
     private static Phenotype fresh(NamedVariant listed, EditGates gates) {
         return new Phenotype(
                 Optional.of(listed.skin()),
@@ -331,18 +360,22 @@ public final class NamedVariants {
     }
 
     /**
-     * A copy with this skin set, null for no pick, no named variant and the layer picks that the
-     * genome has.
+     * A copy with this skin set, null for no pick, no named variant, and the layer picks and the
+     * pigment pick that the genome has.
      */
     private static DinoData withLook(DinoData genome, @Nullable String variant) {
-        Optional<LayerPicks> layers = phenotypeOf(genome).layers();
+        Phenotype look = phenotypeOf(genome);
         return withPhenotype(
-                genome, new Phenotype(Optional.ofNullable(variant), Optional.empty(), layers));
+                genome,
+                new Phenotype(
+                        Optional.ofNullable(variant),
+                        Optional.empty(),
+                        look.layers(),
+                        Map.of(),
+                        look.pigment()));
     }
 
     private static DinoData withPhenotype(DinoData genome, Phenotype phenotype) {
-        LookChoices look = genome.lookChoices();
-        return genome.withLookChoices(
-                new LookChoices(phenotype, look.hornSet(), look.hornColour(), look.specialGenes()));
+        return genome.withLookChoices(genome.lookChoices().withPhenotype(phenotype));
     }
 }

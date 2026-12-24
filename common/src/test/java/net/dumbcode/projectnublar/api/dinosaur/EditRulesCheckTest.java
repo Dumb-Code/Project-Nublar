@@ -132,7 +132,10 @@ class EditRulesCheckTest {
                     ONE_SET.variants(),
                     ONE_SET.colourLayers(),
                     new BaseSpecies.LookLists(
-                            List.of("set_2"), List.of("grey"), List.of("glow", "venom", "spikes")));
+                            List.of("set_2"),
+                            List.of("grey"),
+                            HornLook.TIPS,
+                            List.of("glow", "venom", "spikes")));
 
     // The cat of the test table: three colours of its base coat and one of its stripes.
     private static final int CAT_FIRST = 0x111111;

@@ -318,8 +318,8 @@ public final class EditRules {
 
     /**
      * Returns true when a look list is open: the Phenotype gene at 100 % (D811); the Triceratops
-     * horn set and horn colour at {@link EditGates#hornListThreshold()}, for a species with horn
-     * lists only (D571); a special gene while a special slot is open.
+     * horn set, horn colour and yellow tips at {@link EditGates#hornListThreshold()}, for a species
+     * with horn lists only (D571); a special gene while a special slot is open.
      *
      * @param choice the look list
      * @param baseDnaPercent the base dinosaur's DNA percent
@@ -330,7 +330,7 @@ public final class EditRules {
             LookChoice choice, double baseDnaPercent, BaseSpecies species, EditGates gates) {
         return switch (choice) {
             case PHENOTYPE -> baseDnaPercent >= FULL_PERCENT;
-            case HORN_SET, HORN_COLOUR ->
+            case HORN_SET, HORN_COLOUR, YELLOW_TIPS ->
                     species.hornLists() && baseDnaPercent >= gates.hornListThreshold();
             case SPECIAL_GENE -> specialSlots(baseDnaPercent, gates) > 0;
         };
@@ -338,9 +338,9 @@ public final class EditRules {
 
     /**
      * Returns the ids that a look list offers, the one list of the screen and of the check: the
-     * species' skin sets for the Phenotype gene, else the species' horn sets, horn colours or
-     * special genes ({@link BaseSpecies.LookLists}). The special genes are empty until F2.7 fills
-     * them (decision 12), and the check refuses a pick that its list does not hold.
+     * species' skin sets for the Phenotype gene, else the species' horn sets, horn colours, yellow
+     * tips or special genes ({@link BaseSpecies.LookLists}). The special genes are empty until F2.7
+     * fills them (decision 12), and the check refuses a pick that its list does not hold.
      *
      * @param choice the look list
      * @param species the facts of the base species
@@ -352,8 +352,25 @@ public final class EditRules {
             case PHENOTYPE -> species.variants();
             case HORN_SET -> lists.hornSets();
             case HORN_COLOUR -> lists.hornColours();
+            case YELLOW_TIPS -> lists.yellowTips();
             case SPECIAL_GENE -> lists.specialGenes();
         };
+    }
+
+    /**
+     * Returns the pigment conditions that the Pigment row of the Phenotype gene offers beside
+     * "none", the one list of the screen and of the check: those that a hatched clone of this drive
+     * has shown ({@link DriveData#unlockedPigment}). Vitiligo and chimera are no conditions, so no
+     * list has them.
+     *
+     * @param base the base species; null for none
+     * @param drive the drive in the slot
+     * @return the conditions in the order of the genes, without {@link PigmentCondition#NORMAL};
+     *     immutable
+     */
+    public static List<PigmentCondition> pigmentEntries(
+            @Nullable EntityType<?> base, DriveData drive) {
+        return base == null ? List.of() : List.copyOf(drive.unlockedPigment(base));
     }
 
     /**
@@ -388,8 +405,8 @@ public final class EditRules {
      *       DinoData#editCount}); a Male or Female that is not sure uses none (D906);
      *   <li>more special genes than the special slots, or one special gene twice;
      *   <li>a look choice whose list is closed ({@link #isOpen}) or does not hold it ({@link
-     *       #lookEntries}), and a Phenotype pick that the species or the drive does not allow
-     *       (D811);
+     *       #lookEntries}, {@link #pigmentEntries}), and a Phenotype pick that the species or the
+     *       drive does not allow (D811);
      *   <li>a sure gender claimed below the gender threshold;
      *   <li>while the drive allows no colour of the player's own ({@link #canColourFreely}), a
      *       colour that is not a donor swatch ({@link #donorSwatchLayers}, {@link
@@ -981,10 +998,10 @@ public final class EditRules {
     }
 
     /**
-     * The horn lists, the special genes and the Phenotype gene. A horn or special pick that its
-     * list does not hold is refused as closed: only the Triceratops lists horns, and F2.7 fills the
-     * special genes (decision 12). A forged id would take an edit slot that no control can give
-     * back.
+     * The horn lists, the special genes and the Phenotype gene. A horn, special or pigment pick
+     * that its list does not hold is refused as closed: only the Triceratops lists horns, F2.7
+     * fills the special genes (decision 12), and a drive unlocks each pigment condition by a hatch.
+     * A forged id would take an edit slot that no control can give back.
      */
     private static EditVerdict checkLooks(
             DinoData wish, DinoData drawn, EditContext context, double baseDna) {
@@ -995,12 +1012,16 @@ public final class EditRules {
                 (look.hornSet().isPresent()
                                 && !isOpen(LookChoice.HORN_SET, baseDna, species, gates))
                         || (look.hornColour().isPresent()
-                                && !isOpen(LookChoice.HORN_COLOUR, baseDna, species, gates));
+                                && !isOpen(LookChoice.HORN_COLOUR, baseDna, species, gates))
+                        || (look.yellowTips().isPresent()
+                                && !isOpen(LookChoice.YELLOW_TIPS, baseDna, species, gates));
         String hornSet = look.hornSet().orElse(null);
         String hornColour = look.hornColour().orElse(null);
+        String yellowTips = look.yellowTips().map(HornLook::tipsEntry).orElse(null);
         boolean unlisted =
                 !isListed(hornSet, LookChoice.HORN_SET, species)
                         || !isListed(hornColour, LookChoice.HORN_COLOUR, species)
+                        || !isListed(yellowTips, LookChoice.YELLOW_TIPS, species)
                         || !lookEntries(LookChoice.SPECIAL_GENE, species)
                                 .containsAll(look.specialGenes());
         if (hornsClosed || unlisted) {
@@ -1010,7 +1031,11 @@ public final class EditRules {
         if (phenotype.equals(Phenotype.NONE)) {
             return EditVerdict.OK;
         }
-        if (!isOpen(LookChoice.PHENOTYPE, baseDna, species, gates)) {
+        PigmentCondition pigment = phenotype.pigment().orElse(null);
+        boolean isLocked =
+                pigment != null
+                        && !pigmentEntries(wish.getBaseDino(), context.drive()).contains(pigment);
+        if (isLocked || !isOpen(LookChoice.PHENOTYPE, baseDna, species, gates)) {
             return EditVerdict.LOOK_CLOSED;
         }
         if (!hasOnlyVariantsOf(phenotype, species)) {

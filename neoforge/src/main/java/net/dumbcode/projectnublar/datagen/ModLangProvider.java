@@ -6,6 +6,8 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
@@ -145,6 +147,12 @@ public class ModLangProvider extends LanguageProvider {
         for (BiomeGroup group : BiomeGroup.values()) {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
+        }
+        for (PigmentCondition condition : PigmentCondition.values()) {
+            if (condition != PigmentCondition.NORMAL) {
+                String name = condition.getSerializedName();
+                add("pigment_condition." + Constants.MODID + "." + name, StringUtils.capitalize(name));
+            }
         }
         add("tooltip.projectnublar.group_and_biome", "%1$s: %2$s");
         addConfigNames();
@@ -368,6 +376,7 @@ public class ModLangProvider extends LanguageProvider {
         ).forEach(this::itemLang);
         addMachineFramework();
         addDebugTools();
+        addCarriedPigment();
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
         addSyringe();
@@ -617,6 +626,34 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /** The line that names the pigment conditions that an animal carries. */
+    private void addCarriedPigment() {
+        add(PigmentGenes.CARRIES_KEY, "Carries: %s");
+        for (PigmentCondition condition : PigmentCondition.values()) {
+            add(PigmentGenes.carriedNameKey(condition), carriedName(condition));
+        }
+    }
+
+    private static String carriedName(PigmentCondition condition) {
+        return switch (condition) {
+            case NORMAL -> "nothing";
+            case ALBINO -> "albinism";
+            case AMELANISTIC -> "amelanism";
+            case INO -> "ino";
+            case HYPOMELANISTIC -> "hypomelanism";
+            case ISABELLINE -> "isabellinism";
+            case MELANISTIC -> "melanism";
+            case AXANTHIC -> "axanthism";
+            case XANTHIC -> "xanthism";
+            case CYAN -> "cyanism";
+            case ANERYTHRISTIC -> "anerythrism";
+            case ERYTHRISTIC -> "erythrism";
+            case LEUCISTIC -> "leucism";
+            case PIEBALD -> "piebaldism";
+            case ABUNDANT -> "abundism";
+        };
     }
 
     /** The status line of the Debug Stick and the answers of the {@code debug} commands. */
@@ -898,6 +935,7 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "phenotype", "Phenotype");
         add(advanced + "horn_set", "Horn set");
         add(advanced + "horn_colour", "Horn color");
+        add(advanced + "yellow_tips", "Yellow tips");
         add(advanced + "special_gene", "Special gene");
         add(advanced + "edits", "Edits");
         add(advanced + "from", "From");
@@ -913,6 +951,9 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "make_sure", "Make sure (1 slot)");
         add(advanced + "back", "‹ Phenotype");
         add(advanced + "variant", "Variant");
+        add(advanced + "pigment", "Pigment");
+        add(advanced + "pigment.none", "None");
+        add(advanced + "pigment.hatch", "Hatch an animal that shows a condition");
         add(advanced + "layers", "Layers");
         add(advanced + "details", "Detail color");
         add(advanced + "choices", "Choices");
@@ -929,12 +970,16 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "id.head", "Head");
         add(advanced + "id.blue", "Blue");
         add(advanced + "id.horn1", "Horn set 1");
+        add(advanced + "id.jw", "JW");
+        add(advanced + "id.jptg", "JPTG");
         add(advanced + "id.horn2", "Horn set 2");
         add(advanced + "id.horn3", "Horn set 3");
         add(advanced + "id.horn4", "Horn set 4");
         add(advanced + "id.brown", "Brown");
         add(advanced + "id.grey", "Gray");
         add(advanced + "id.black", "Black");
+        add(advanced + "id.on", "On");
+        add(advanced + "id.off", "Off");
         String colour = "gui." + Constants.MODID + ".sequencer.edit.colour.";
         add(colour + "title", "Color");
         add(colour + "layers", "Layers");

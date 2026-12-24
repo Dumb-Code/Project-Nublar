@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -22,8 +23,11 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
@@ -85,7 +89,19 @@ class SureGenderRandomEditsTest {
             List.of("immunity", "size", "speed", "health", "strength", "intelligence");
 
     private static final List<LookChoice> SLOT_LOOKS =
-            List.of(LookChoice.HORN_SET, LookChoice.HORN_COLOUR, LookChoice.SPECIAL_GENE);
+            List.of(
+                    LookChoice.HORN_SET,
+                    LookChoice.HORN_COLOUR,
+                    LookChoice.YELLOW_TIPS,
+                    LookChoice.SPECIAL_GENE);
+
+    /** The picks of a player at the Pigment row; no drive has the last one unlocked. */
+    private static final List<Optional<PigmentCondition>> PIGMENT_PICKS =
+            List.of(
+                    Optional.empty(),
+                    Optional.of(PigmentCondition.ALBINO),
+                    Optional.of(PigmentCondition.PIEBALD),
+                    Optional.of(PigmentCondition.CYAN));
 
     /** A dinosaur with horn and special gene lists, so that a test edit can be of every kind. */
     private static final BaseSpecies DINOSAUR =
@@ -101,6 +117,7 @@ class SureGenderRandomEditsTest {
                     new BaseSpecies.LookLists(
                             List.of("long", "short"),
                             List.of("pale", "dark"),
+                            HornLook.TIPS,
                             List.of("one", "two", "three")));
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
@@ -149,6 +166,7 @@ class SureGenderRandomEditsTest {
         int madeSure = 0;
         int otherDrives = 0;
         int otherBases = 0;
+        int withCondition = 0;
         for (int seed = 0; seed < SEQUENCES; seed++) {
             Sequence sequence = new Sequence(seed);
             sequence.play();
@@ -157,6 +175,7 @@ class SureGenderRandomEditsTest {
             madeSure += sequence.makeSureClicks;
             otherDrives += sequence.otherDriveSteps;
             otherBases += sequence.otherBaseSteps;
+            withCondition += sequence.conditionSteps;
         }
         // The sequences reach both sides of the rule; else the checks above would say nothing.
         assertTrue(reachedSure > SEQUENCES, "steps with a sure pick: " + reachedSure);
@@ -164,6 +183,7 @@ class SureGenderRandomEditsTest {
         assertTrue(madeSure > SEQUENCES / 10, "clicks on Make sure: " + madeSure);
         assertTrue(otherDrives > SEQUENCES, "steps with another drive in: " + otherDrives);
         assertTrue(otherBases > SEQUENCES / 2, "steps with its own dinosaur: " + otherBases);
+        assertTrue(withCondition > SEQUENCES / 5, "steps with a condition: " + withCondition);
     }
 
     /**
@@ -216,6 +236,8 @@ class SureGenderRandomEditsTest {
         }
         edits += genome.layerColours().isEmpty() ? 0 : 1;
         edits += genome.lookChoices().hornSet().isPresent() ? 1 : 0;
+        edits += genome.lookChoices().yellowTips().isPresent() ? 1 : 0;
+        edits += genome.lookChoices().phenotype().pigment().isPresent() ? 1 : 0;
         return edits + (genome.lookChoices().hornColour().isPresent() ? 1 : 0);
     }
 
@@ -456,6 +478,7 @@ class SureGenderRandomEditsTest {
         private int makeSureClicks;
         private int otherDriveSteps;
         private int otherBaseSteps;
+        private int conditionSteps;
 
         private Sequence(int seed) {
             this.seed = seed;
@@ -489,6 +512,7 @@ class SureGenderRandomEditsTest {
             this.otherDriveSteps += ofAnotherDrive ? 1 : 0;
             // What the drive in the slot has: the stored edits, or none of another drive's.
             DinoData own = ofAnotherDrive ? EditModel.cleanGenome(baseOn(drive, stored)) : stored;
+            this.conditionSteps += own.lookChoices().phenotype().pigment().isPresent() ? 1 : 0;
             this.otherBaseSteps += own.getBaseDino() == stored.getBaseDino() ? 0 : 1;
             if (drive != null && !ofAnotherDrive) {
                 this.sureSteps += sure ? 1 : 0;
@@ -511,13 +535,16 @@ class SureGenderRandomEditsTest {
                         this.server.check(own, drive),
                         () -> "the drive refuses what the page starts from, " + this);
             }
+            // With no drive in the slot the page keeps the edits in view, but the Phenotype gene is
+            // closed, so it shows no pick of it, as with a skin set.
+            DinoData inView = drive == null ? ChoiceList.phenotype(own, Phenotype.NONE) : own;
             for (Screen screen : this.screens) {
                 EditModel shown = screen.candidate.model();
                 checkTheScreensPick(shown, screen.shownDrive);
                 if (screen.hasNothingOnTheWay()) {
                     // The page's form leaves out gene values of 0, which are no edits.
                     assertEquals(
-                            EditForm.of(synced(own), GATES),
+                            EditForm.of(synced(inView), GATES),
                             shown.candidate(),
                             () -> "the screen against the Sequencer, " + this);
                     assertEquals(
@@ -525,7 +552,7 @@ class SureGenderRandomEditsTest {
                             shown.isGenderSure(),
                             () -> "the screen's pick, " + this);
                     assertEquals(
-                            own.editCount(),
+                            inView.editCount(),
                             shown.editsUsed(),
                             () -> "the screen's count, " + this);
                 }
@@ -662,7 +689,9 @@ class SureGenderRandomEditsTest {
                             .withSample(dna(EntityTypes.WOLF, null, FULL))
                             .withSample(dna(EntityTypes.PARROT, "blue", FULL / 2))
                             .withSample(dna(EntityTypes.PARROT, "green", FULL / 2))
-                            .withSample(dna(EntityTypes.TURTLE, null, chance(4) ? FULL / 2 : FULL));
+                            .withSample(dna(EntityTypes.TURTLE, null, chance(4) ? FULL / 2 : FULL))
+                            .withUnlockedPigment(EntityTypes.HORSE, PigmentCondition.ALBINO)
+                            .withUnlockedPigment(EntityTypes.HORSE, PigmentCondition.PIEBALD);
             if (!chance(4)) {
                 return drive;
             }
@@ -745,6 +774,9 @@ class SureGenderRandomEditsTest {
                 }
                 case 8 -> picked(screen, model);
                 default -> {
+                    if (model.isLookOpen(LookChoice.PHENOTYPE) && chance(2)) {
+                        yield PigmentPicks.pick(model, any(PIGMENT_PICKS).orElse(null));
+                    }
                     LookChoice look = any(SLOT_LOOKS);
                     yield ChoiceList.pick(model, look, any(EditRules.lookEntries(look, DINOSAUR)));
                 }

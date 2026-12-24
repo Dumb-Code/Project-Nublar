@@ -319,6 +319,7 @@ class GeneControlTest {
         layers.visible = true;
         layers.show(layerModel(male), String::length, -1);
         KeyEvent tab = new KeyEvent(GLFW.GLFW_KEY_TAB, 0, 0);
+        assertTrue(layers.keyPressed(tab)); // Pigment
         assertTrue(layers.keyPressed(tab)); // Base
         assertTrue(layers.keyPressed(tab)); // Belly
         assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, GLFW.GLFW_MOD_SHIFT)));
@@ -326,11 +327,11 @@ class GeneControlTest {
         assertEquals(belly, ChoiceList.order(layerModel(sent.get())).get(1));
         layers.show(layerModel(sent.get()), String::length, -1);
         assertEquals(
-                Component.translatable(GeneGrid.KEY + "place", layers.rows().get(4).name(), 2, 2),
+                Component.translatable(GeneGrid.KEY + "place", layers.rows().get(5).name(), 2, 2),
                 layers.getMessage());
         var button = new MouseButtonInfo(0, 0);
-        layers.onClick(new MouseButtonEvent(3, 45, button), false);
-        var up = new MouseButtonEvent(3, 35, button);
+        layers.onClick(new MouseButtonEvent(3, 55, button), false);
+        var up = new MouseButtonEvent(3, 45, button);
         layers.onDrag(up, 0, -10);
         assertEquals(belly, ChoiceList.order(layerModel(changed.get())).getFirst());
         assertEquals(belly, ChoiceList.order(layerModel(sent.get())).get(1));

@@ -550,16 +550,18 @@ public class DinoData {
      * Returns the genome that a bred young of this animal hatches from: a copy with no rolled
      * values, the gender choice Random (not sure), no old gender gene and no named variant: its
      * name and genes are this animal's alone, and the skin stays (D800). The pigment genes stay
-     * too, but not the pull of the fossil biomes, which acts on a clone from a drive only. The
-     * young's own hatch roll ({@link CloneRoll}) then gives it a gender at even odds, as for an
-     * unedited egg, whatever gender this genome picked, held or rolled.
+     * too, but not the player's picks of a pigment condition and of the yellow tips, which were for
+     * this animal ({@link LookChoices#forBredYoung}), and not the pull of the fossil biomes, which
+     * acts on a clone from a drive only. The young's own hatch roll ({@link CloneRoll}) then gives
+     * it a gender at even odds, as for an unedited egg, whatever gender this genome picked, held or
+     * rolled.
      *
      * @return the new genome; this one does not change
      */
     public DinoData toBredYoung() {
         EditFields fields = editFields;
         DinoData young = withEditFields(new EditFields(fields.layerColours(), GenderChoice.RANDOM,
-                false, fields.look(), CloneVariation.EMPTY, fields.sourceDrive(),
+                false, fields.look().forBredYoung(), CloneVariation.EMPTY, fields.sourceDrive(),
                 fields.pigment(), PigmentPull.NONE));
         // The roll keeps an old gene's gender (a creative-tab egg); with no gene it flips a coin.
         young.advancedGenes.remove(GENDER_GENE);
@@ -592,7 +594,8 @@ public class DinoData {
      * that is not 0; one for the colour gene when the player coloured any layer (all layers
      * together; the hatch's rolled colours use none); one for a sure Male or Female pick (a pick
      * that is not sure, and Random, use none); one for the horn set; one for the horn colour; one
-     * for each special gene. The Phenotype gene and a named variant use none (D811, D800).
+     * for the yellow tips, picked on or off; one for the pigment pick; one for each special gene.
+     * The other picks of the Phenotype gene and a named variant use none (D811, D800).
      */
     public int editCount() {
         int edits = 0;
@@ -614,6 +617,12 @@ public class DinoData {
             edits++;
         }
         if (look.hornColour().isPresent()) {
+            edits++;
+        }
+        if (look.yellowTips().isPresent()) {
+            edits++;
+        }
+        if (look.phenotype().pigment().isPresent()) {
             edits++;
         }
         return edits + look.specialGenes().size();

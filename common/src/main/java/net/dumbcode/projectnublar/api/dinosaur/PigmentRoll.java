@@ -28,6 +28,8 @@ import org.jetbrains.annotations.Nullable;
  *       axolotl leucistic, a black cat melanistic, a blue parrot axanthic ({@link DonorShare}).
  *   <li>An extra roll gives some clones a second condition, or two at once, so that the share of
  *       {@code pigment.combo_chance} shows two or more.
+ *   <li>A clone of an egg with a pigment pick ({@link Phenotype#pigment()}) shows that condition:
+ *       both copies of its gene. The other three genes roll, and there is no extra roll.
  * </ul>
  *
  * <p>Pure functions of their arguments but for the random.
@@ -54,11 +56,13 @@ public final class PigmentRoll {
     }
 
     /**
-     * Rolls the pigment genes of a lab clone. It draws one number for each gene, one more for a
-     * clone that then shows fewer than two conditions, and one for each condition that the extra
-     * roll adds.
+     * Rolls the pigment genes of a lab clone. It draws one number for each gene, also for the gene
+     * of a pigment pick, so that the pick changes no other gene of the clone. With no pick it draws
+     * one more for a clone that then shows fewer than two conditions, and one for each condition
+     * that the extra roll adds.
      *
-     * @param genome the genome of the egg: its donors and the pull of its fossil biomes
+     * @param genome the genome of the egg: its pigment pick, its donors and the pull of its fossil
+     *     biomes
      * @param gates the albino chance of a rabbit and the most share of one donor
      * @param rates the chances
      * @param random the random source
@@ -72,6 +76,10 @@ public final class PigmentRoll {
         PigmentGenes genes = PigmentGenes.NORMAL;
         for (PigmentGene gene : PigmentGene.values()) {
             genes = withRolled(genes, gene, show, carry, random.nextDouble());
+        }
+        PigmentCondition picked = genome.lookChoices().phenotype().pigment().orElse(null);
+        if (picked != null) {
+            return genes.with(picked.gene(), picked, picked);
         }
         return withExtraPair(genes, show, rates.comboChance(), random);
     }

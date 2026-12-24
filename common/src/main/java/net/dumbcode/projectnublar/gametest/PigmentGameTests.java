@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
@@ -44,22 +45,26 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * GameTests of the pigment genes on the server: a clone keeps the ones that its hatch rolled, the
- * egg knows the fossil biomes of its drive, and a young has one copy of each gene from each parent.
- * Run a test with {@code /test run projectnublar:<name>}, where the name is the method name in
- * lower case:
+ * egg knows the fossil biomes of its drive, a young has one copy of each gene from each parent, and
+ * a pick of the player hatches. Run a test with {@code /test run projectnublar:<name>}, where the
+ * name is the method name in lower case:
  *
  * <ul>
  *   <li>{@code aclonekeepsitscopiesanditslookoversaveandload}
  *   <li>{@code beginwritesthepullofthedriveintotheegg}
  *   <li>{@code twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth}
+ *   <li>{@code apigmentpickandatippickhatchaspickedandsurvivesaveandload}
  * </ul>
  */
 public final class PigmentGameTests {
     /** The id of the skin set that the breeding test adds to a species. */
     private static final String SECOND_SET = "test_set";
 
-    /** One clone in about 330 is piebald. */
+    /** One clone in about 330 is piebald, and about half of those also carry a hidden copy. */
     private static final int MAX_EGGS = 20_000;
+
+    /** With no pick, 1 of these clones in 10 has yellow tips and 1 in 100 is melanistic. */
+    private static final int PICKED_EGGS = 40;
 
     /** Half of the young have a belly of one parent and a pattern of the other. */
     private static final int MAX_YOUNG = 40;
@@ -69,9 +74,10 @@ public final class PigmentGameTests {
     }
 
     /**
-     * The first egg of a list of ids that hatches a piebald animal, by the chances of the loaded
-     * server file. After a save and a load the animal has the same copies of its genes, also those
-     * that it does not show, and the same strength, seed and patches.
+     * The first egg of a list of ids that hatches a piebald animal with one copy of a condition
+     * that it does not show, by the chances of the loaded server file. After a save and a load the
+     * animal has the same copies of its genes, also those that it does not show, and the same
+     * strength, seed and patches.
      */
     public static void aCloneKeepsItsCopiesAndItsLookOverSaveAndLoad(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
@@ -96,11 +102,23 @@ public final class PigmentGameTests {
         for (int i = 0; i < MAX_EGGS; i++) {
             UUID id = UUID.nameUUIDFromBytes(("piebald-" + i).getBytes(StandardCharsets.UTF_8));
             EggHatch.Result baby = EggHatch.roll(egg, species, id, EggOrigin.LAB);
-            if (baby.rolled().pigment().shown().contains(PigmentCondition.PIEBALD)) {
+            PigmentGenes genes = baby.rolled().pigment();
+            if (genes.shown().contains(PigmentCondition.PIEBALD) && hasHiddenCopy(genes)) {
                 return baby.rolled();
             }
         }
-        throw helper.assertionException("no piebald clone in " + MAX_EGGS + " eggs");
+        throw helper.assertionException(
+                "no piebald clone with a hidden copy in " + MAX_EGGS + " eggs");
+    }
+
+    private static boolean hasHiddenCopy(PigmentGenes genes) {
+        for (PigmentGene gene : PigmentGene.values()) {
+            PigmentGenes.Copies copies = genes.copies(gene);
+            if (copies.first() != copies.second()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -245,6 +263,101 @@ public final class PigmentGameTests {
             SpeciesRegistry.replace(loaded);
         }
         helper.succeed();
+    }
+
+    /**
+     * A drive whose clone hatched as a melanistic animal has that condition unlocked, and no other
+     * one. The server stores a pick of it and of yellow tips, the run prints both into the egg, and
+     * the Triceratops of each egg shows both. The pick "off" gives plain horns to each clone. After
+     * a save and a load the animal has the same picks and shows the same.
+     */
+    public static void aPigmentPickAndATipPickHatchAsPickedAndSurviveSaveAndLoad(
+            GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        BaseSpecies facts = BaseSpecies.of(type, SpeciesRegistry::get);
+        DriveData drive = drive(type, Map.of(BiomeGroup.PLAINS, 1.0));
+        HatchLedger ledger = HatchLedger.of(helper.getLevel());
+        HatchLedger.recordHatch(
+                helper.getLevel(),
+                DefaultBase.cleanGenome(type)
+                        .withPigment(
+                                darkGene(PigmentCondition.MELANISTIC, PigmentCondition.MELANISTIC))
+                        .withSourceDrive(drive.id().orElseThrow()));
+        DriveData unlocked = ledger.collect(drive);
+        SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
+        insert(sequencer, unlocked);
+
+        helper.assertValueEqual(
+                sequencer.applyEdit(picks(type, PigmentCondition.ALBINO, true), facts),
+                EditVerdict.LOOK_CLOSED,
+                "the verdict of a locked condition");
+        DinoData wish = picks(type, PigmentCondition.MELANISTIC, true);
+        helper.assertValueEqual(
+                sequencer.applyEdit(wish, facts), EditVerdict.OK, "the verdict of the picks");
+        helper.assertValueEqual(
+                sequencer.getDinoData().lookChoices(), wish.lookChoices(), "the stored picks");
+        List<DinoData> printed = new ArrayList<>();
+        helper.startSequence()
+                .thenWaitUntil(() -> begin(helper, sequencer, facts))
+                .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed))
+                .thenExecute(() -> {
+                    DinoData egg = printed.getFirst();
+                    helper.assertValueEqual(
+                            egg.pigment(), PigmentGenes.NORMAL, "the copies in the syringe");
+                    checkClonesOfPicks(helper, type, egg, true);
+                    DinoData off = picks(type, PigmentCondition.MELANISTIC, false);
+                    checkClonesOfPicks(helper, type, egg.withLookChoices(off.lookChoices()), false);
+                })
+                .thenSucceed();
+    }
+
+    /** The picks of a condition and of the yellow tips, on a clean genome. */
+    private static DinoData picks(EntityType<?> type, PigmentCondition condition, boolean tips) {
+        return DefaultBase.cleanGenome(type)
+                .withLookChoices(
+                        new LookChoices(
+                                Phenotype.NONE.withPigment(condition),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.of(tips),
+                                List.of()));
+    }
+
+    /** Hatches some eggs of a genome with a melanistic pick, and loads the first animal again. */
+    private static void checkClonesOfPicks(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            DinoData egg,
+            boolean tips) {
+        DinoData first = null;
+        for (int i = 0; i < PICKED_EGGS; i++) {
+            UUID id = UUID.nameUUIDFromBytes(("picked-" + i).getBytes(StandardCharsets.UTF_8));
+            EggHatch.Result baby = EggHatch.roll(egg, SpeciesRegistry.get(type), id, EggOrigin.LAB);
+            if (baby.hatched()) {
+                checkShowsPicks(helper, baby.rolled(), tips, "clone " + i);
+                first = first == null ? baby.rolled() : first;
+            }
+        }
+        helper.assertTrue(first != null, "no egg of " + PICKED_EGGS + " hatched");
+        Dinosaur hatched = GenomeGameTests.hatch(helper, type, genome -> {});
+        hatched.setDinoData(first);
+
+        Dinosaur loaded = GenomeHatchGameTests.reloadedAs(helper, type, hatched, UUID.randomUUID());
+
+        helper.assertValueEqual(
+                loaded.getDinoData().lookChoices(), egg.lookChoices(), "the loaded picks");
+        checkShowsPicks(helper, loaded.getDinoData(), tips, "the loaded animal");
+        hatched.discard();
+        loaded.discard();
+    }
+
+    private static void checkShowsPicks(
+            GameTestHelper helper, DinoData animal, boolean tips, String what) {
+        helper.assertValueEqual(
+                animal.pigment().copies(PigmentGene.DARK),
+                new PigmentGenes.Copies(PigmentCondition.MELANISTIC, PigmentCondition.MELANISTIC),
+                "the dark gene of " + what);
+        helper.assertValueEqual(HornLook.yellowTips(animal), tips, "the yellow tips of " + what);
     }
 
     private static PigmentGenes darkGene(PigmentCondition first, PigmentCondition second) {

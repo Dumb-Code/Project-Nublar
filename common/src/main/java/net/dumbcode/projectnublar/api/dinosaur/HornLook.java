@@ -8,12 +8,12 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The horns of one Triceratops: the horn set and the horn colour that its genome picked in the Edit
- * tab (D571), each on its own. A part with no pick is the one that the hatch saved ({@link
- * CloneVariation#horns()}). An animal with no saved horns (from a spawn egg, or from an older save)
- * takes the part from its UUID, which is random at spawn, saved with the animal and known on the
- * client (D921). The hatch saves what the UUID gives, so every animal keeps its horns, and its
- * young can inherit them.
+ * The horns of one Triceratops: the horn set, the horn colour and the yellow tips that its genome
+ * picked in the Edit tab (D571), each on its own. A part with no pick is the one that the hatch
+ * saved ({@link CloneVariation#horns()}). An animal with no saved horns (from a spawn egg, or from
+ * an older save) takes the part from its UUID, which is random at spawn, saved with the animal and
+ * known on the client (D921). The hatch saves what the UUID gives, so every animal keeps its horns,
+ * and its young can inherit them.
  *
  * <p>The ids are saved in the genome, and the UUID picks by the place in the list: a renamed or
  * moved id would give living animals other horns. The client names the textures itself.
@@ -28,8 +28,17 @@ public final class HornLook {
     /** The horn colours in the order of the Horn colour list. */
     public static final List<String> COLOURS = List.of("brown", "grey", "black");
 
+    /** The entry of the Yellow tips list for horns with yellow tips. */
+    private static final String TIPS_ON = "on";
+
+    /** The entry for horns with none, whatever the hatch rolls. */
+    private static final String TIPS_OFF = "off";
+
+    /** The entries of the Yellow tips list. With none of them picked the hatch rolls the tips. */
+    public static final List<String> TIPS = List.of(TIPS_ON, TIPS_OFF);
+
     private static final BaseSpecies.LookLists LOOK_LISTS =
-            new BaseSpecies.LookLists(SETS, COLOURS, List.of());
+            new BaseSpecies.LookLists(SETS, COLOURS, TIPS, List.of());
 
     /** The place of an id that a list does not hold, as {@link List#indexOf} gives it. */
     private static final int NOT_LISTED = -1;
@@ -38,9 +47,30 @@ public final class HornLook {
         throw new AssertionError("No HornLook instances");
     }
 
-    /** Returns what the look lists of a species with horns offer: every horn set and colour. */
+    /**
+     * Returns what the look lists of a species with horns offer: every horn set and colour, and
+     * yellow tips on or off.
+     */
     public static BaseSpecies.LookLists lookLists() {
         return LOOK_LISTS;
+    }
+
+    /**
+     * Returns the entry of {@link #TIPS} that stands for a pick.
+     *
+     * @param yellow whether the pick is yellow tips
+     */
+    public static String tipsEntry(boolean yellow) {
+        return yellow ? TIPS_ON : TIPS_OFF;
+    }
+
+    /**
+     * Returns whether an entry of {@link #TIPS} gives the horns yellow tips.
+     *
+     * @param entry the entry
+     */
+    public static boolean isYellow(String entry) {
+        return TIPS_ON.equals(entry);
     }
 
     /**
@@ -94,12 +124,14 @@ public final class HornLook {
     }
 
     /**
-     * Returns whether the horns of the animal have yellow tips. It allocates nothing.
+     * Returns whether the horns of the animal have yellow tips: the pick, else what its hatch
+     * rolled. It allocates nothing.
      *
      * @param genome the animal's genome
      */
     public static boolean yellowTips(DinoData genome) {
-        return genome.variation().yellowTips();
+        Boolean picked = genome.lookChoices().yellowTips().orElse(null);
+        return picked != null ? picked : genome.variation().yellowTips();
     }
 
     /**

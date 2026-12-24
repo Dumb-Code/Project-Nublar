@@ -350,7 +350,8 @@ class ChoiceListTest {
 
         ChoiceList.Layers oneModel = shownLayers(model(male(), drive, VARIANTS));
         assertFalse(rowNamed(oneModel, name).greyed(), "the base does not move");
-        assertTrue(oneModel.keyPressed(new KeyEvent(GLFW.GLFW_KEY_TAB, 0, 0)));
+        assertTrue(oneModel.keyPressed(new KeyEvent(GLFW.GLFW_KEY_TAB, 0, 0))); // Pigment
+        assertTrue(oneModel.keyPressed(new KeyEvent(GLFW.GLFW_KEY_TAB, 0, 0))); // Base
         assertTrue(oneModel.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
         LayerPicks picks = this.changed.lookChoices().phenotype().layers().orElseThrow();
         assertEquals(Map.of("base", "sorna"), picks.fixedLayers());

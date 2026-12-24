@@ -15,12 +15,14 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -47,7 +49,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     private static final String BELLY = "belly";
     private static final Identifier ON = Constants.modLoc("sequencer/edit/tick_box_on");
     private static final Identifier OFF = Constants.modLoc("sequencer/edit/tick_box_off");
-    private static final Component NO_SLOT = Component.translatable(KEY + "full");
+    static final Component NO_SLOT = Component.translatable(KEY + "full");
+
+    /** The widest tag of a Phenotype row. */
+    private static final int TAG_ROOM = 38;
+
     private final Consumer<DinoData> change;
     private EditModel model;
     private LookChoice choice;
@@ -70,6 +76,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     static boolean hasEntries(LookChoice choice, EditModel model) {
         return !entries(choice, model).isEmpty()
                 && (choice != LookChoice.PHENOTYPE
+                        || !PigmentPicks.entries(model).isEmpty()
                         || !model.sources().base().colourLayers().isEmpty()
                         || !model.sources().base().namedVariants().isEmpty()
                         || !model.sources()
@@ -88,6 +95,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                     switch (choice) {
                         case HORN_SET -> look.hornSet().filter(id::equals).isPresent();
                         case HORN_COLOUR -> look.hornColour().filter(id::equals).isPresent();
+                        case YELLOW_TIPS ->
+                                look.yellowTips()
+                                        .map(HornLook::tipsEntry)
+                                        .filter(id::equals)
+                                        .isPresent();
                         case SPECIAL_GENE -> look.specialGenes().contains(id);
                         case PHENOTYPE ->
                                 throw new IllegalArgumentException("Use the Phenotype editor");
@@ -152,16 +164,18 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         LookChoices old = genome.lookChoices();
         Optional<String> set = old.hornSet();
         Optional<String> colour = old.hornColour();
+        Optional<String> tips = old.yellowTips().map(HornLook::tipsEntry);
         List<String> specials = new ArrayList<>(old.specialGenes());
         switch (choice) {
             case PHENOTYPE -> {
                 if (!model.sources().base().hasVariant(id)) {
                     return genome;
                 }
-                return withPicked(model, VariantPicks.whole(id));
+                return withPicked(model, VariantPicks.whole(old.phenotype(), id));
             }
             case HORN_SET -> set = togglePick(set, id);
             case HORN_COLOUR -> colour = togglePick(colour, id);
+            case YELLOW_TIPS -> tips = togglePick(tips, id);
             case SPECIAL_GENE -> {
                 if (!specials.remove(id)) {
                     int limit =
@@ -173,8 +187,19 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 }
             }
         }
+        LookChoices picked =
+                new LookChoices(
+                        old.phenotype(), set, colour, tips.map(HornLook::isYellow), specials);
         DinoData next =
-                genome.withLookChoices(new LookChoices(old.phenotype(), set, colour, specials));
+                EditRules.withoutLockedColours(genome.withLookChoices(picked), model.context());
+        return withFreeSlot(model, next);
+    }
+
+    /**
+     * The genome after a pick; the candidate as it is when the pick needs a slot and none is free.
+     */
+    static DinoData withFreeSlot(EditModel model, DinoData next) {
+        DinoData genome = model.candidate();
         return next.editCount() > genome.editCount() && model.editSlotsFree() == 0 ? genome : next;
     }
 
@@ -183,9 +208,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     }
 
     static DinoData phenotype(DinoData genome, Phenotype next) {
-        LookChoices old = genome.lookChoices();
-        return genome.withLookChoices(
-                new LookChoices(next, old.hornSet(), old.hornColour(), old.specialGenes()));
+        return genome.withLookChoices(genome.lookChoices().withPhenotype(next));
     }
 
     /**
@@ -250,7 +273,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                         Optional.of(VariantPicks.shownVariant(genome, model.sources())),
                         old.namedVariant(),
                         Optional.of(layers),
-                        old.namedVariantGenes()));
+                        old.namedVariantGenes(),
+                        old.pigment()));
     }
 
     /**
@@ -352,6 +376,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             caption().fit(width, 84, false);
         }
 
+        /** Returns why a click on the row changes nothing, or null when the row does not say. */
+        default @Nullable Component locked() {
+            return null;
+        }
+
         /** Returns true when the row draws in the dim colour. */
         default boolean greyed() {
             return false;
@@ -374,7 +403,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         private void fit(ToIntFunction<String> width, int room, boolean besideTag) {
             String nameText = this.name.getString();
             String tagText = this.tag.getString();
-            String shortTag = TextFit.fit(tagText, 38, width);
+            String shortTag = TextFit.fit(tagText, TAG_ROOM, width);
             int available = besideTag ? room - width.applyAsInt(shortTag) : room;
             String shortened = TextFit.fit(nameText, available, width);
             this.shown = Component.literal(shortened);
@@ -462,8 +491,41 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         @Override
+        public @Nullable Component locked() {
+            return missing;
+        }
+
+        @Override
         public boolean greyed() {
             return missing != null || !enabled;
+        }
+    }
+
+    /**
+     * The Pigment row. Its entries are "none", then the conditions that the drive has unlocked.
+     *
+     * @param next the condition that a click goes to, or null for none
+     * @param locked why a click changes nothing, or null when it does
+     */
+    private record Pigment(
+            Caption caption,
+            VariantLayer key,
+            @Nullable PigmentCondition next,
+            @Nullable Component locked)
+            implements Action {
+        @Override
+        public boolean enabled() {
+            return locked == null;
+        }
+
+        @Override
+        public DinoData change(EditModel model) {
+            return PigmentPicks.pick(model, next);
+        }
+
+        @Override
+        public @Nullable Component cutText() {
+            return locked != null ? locked : Action.super.cutText();
         }
     }
 
@@ -603,6 +665,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             } else if (editable) {
                 addAlert(lines, genome);
             }
+            lines.add(pigmentRow(look));
             lines.add(heading("layers"));
             Map<String, String> fixed = look.layers().map(LayerPicks::fixedLayers).orElse(Map.of());
             lines.add(fixed(BASE, fixed, variant));
@@ -655,6 +718,21 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                     editable && cycles,
                     (place + 1) % count,
                     missing);
+        }
+
+        /** Returns the Pigment row: the picked condition, else "None". */
+        private Pigment pigmentRow(Phenotype look) {
+            PigmentCondition picked = look.pigment().orElse(null);
+            Component locked = PigmentPicks.locked(this.model, picked);
+            Component name = PigmentPicks.name(picked);
+            Component cycled = cycled(name, locked == null);
+            // The cycle marks would leave a long name two letters.
+            boolean fits = this.width.applyAsInt(cycled.getString()) <= TAG_ROOM;
+            return new Pigment(
+                    new Caption(PigmentPicks.ROW, fits ? cycled : name),
+                    VariantLayer.ownSet("pigment"),
+                    PigmentPicks.next(this.model, picked),
+                    locked);
         }
 
         private void addAlert(List<Line> lines, DinoData genome) {
@@ -888,10 +966,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             } else {
                 Component text =
                         Component.translatable(KEY + "row", line.name(), line.caption().tag);
-                setMessage(
-                        line instanceof Variant row && row.missing() != null
-                                ? CommonComponents.joinForNarration(text, row.missing())
-                                : text);
+                Component locked = line.locked();
+                setMessage(locked != null ? CommonComponents.joinForNarration(text, locked) : text);
             }
         }
 
@@ -977,6 +1053,10 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private int drawMarks(GuiGraphicsExtractor graphics, Action line, int colour) {
+            if (line instanceof Pigment) {
+                // The dot names a variant, and a condition is of none.
+                return 7;
+            }
             boolean placed = line instanceof Moving moving && moving.place() >= 0;
             if (placed) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRIP, 0, 2, 3, 5, this.dim);

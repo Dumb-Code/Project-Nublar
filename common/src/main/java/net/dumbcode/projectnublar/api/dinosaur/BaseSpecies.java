@@ -28,13 +28,13 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param dinosaur whether the species is a dinosaur of the mod; false for no species
  * @param noDonorJump whether the species takes no jump ({@link DonorEffects#NO_DONOR_JUMP}, D575)
- * @param hornLists whether the species has the horn set and horn colour lists: the Triceratops
- *     (D571)
+ * @param hornLists whether the species has the horn set, horn colour and yellow tips lists: the
+ *     Triceratops (D571)
  * @param variants the ids of the species' skin sets: {@link VariantLayer#OWN_SET}, the base set,
  *     then those of {@code look.variants}
  * @param colourLayers the species' colour layers with their sex, in the order of its file
  * @param lookLists the ids that the horn and special gene lists offer ({@link
- *     EditRules#lookEntries}): the horn sets and horn colours of {@link HornLook} for the
+ *     EditRules#lookEntries}): the horn sets, horn colours and tips of {@link HornLook} for the
  *     Triceratops, and no special gene until F2.7 fills that list (decision 12)
  * @param detailLayers the species' detail layers by variant and sex ({@link
  *     SpeciesLayers.Kind#DETAIL}): the layers that keep the artist's colour, horn layers too
@@ -546,18 +546,23 @@ public record BaseSpecies(
     }
 
     /**
-     * The ids that the Edit tab's horn set, horn colour and special gene lists offer for the
-     * species; the screen lists them and the check refuses any other pick ({@link
+     * The ids that the Edit tab's horn set, horn colour, yellow tips and special gene lists offer
+     * for the species; the screen lists them and the check refuses any other pick ({@link
      * EditRules#lookEntries}).
      *
      * @param hornSets the Triceratops horn sets (D571)
      * @param hornColours the Triceratops horn colours (D571)
+     * @param yellowTips the entries of the Triceratops yellow tips ({@link HornLook#TIPS})
      * @param specialGenes the special genes
      */
     public record LookLists(
-            List<String> hornSets, List<String> hornColours, List<String> specialGenes) {
+            List<String> hornSets,
+            List<String> hornColours,
+            List<String> yellowTips,
+            List<String> specialGenes) {
         /** No list offers anything: the lists of a species with no horns, until F2.7. */
-        public static final LookLists NONE = new LookLists(List.of(), List.of(), List.of());
+        public static final LookLists NONE =
+                new LookLists(List.of(), List.of(), List.of(), List.of());
 
         /**
          * Copies the lists.
@@ -567,6 +572,7 @@ public record BaseSpecies(
         public LookLists {
             hornSets = List.copyOf(hornSets);
             hornColours = List.copyOf(hornColours);
+            yellowTips = List.copyOf(yellowTips);
             specialGenes = List.copyOf(specialGenes);
         }
     }

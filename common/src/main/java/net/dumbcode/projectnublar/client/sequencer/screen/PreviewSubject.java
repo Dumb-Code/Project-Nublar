@@ -11,6 +11,12 @@ import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
+import net.dumbcode.projectnublar.api.dinosaur.PatchRanges;
+import net.dumbcode.projectnublar.api.dinosaur.PiebaldPattern;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Piebald;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -33,6 +39,22 @@ final class PreviewSubject<A> {
     /** No censor value shown yet: every real value, 0 to 100, differs from it. */
     private static final int NO_CENSOR_VALUE = -1;
 
+    /** How strong the preview shows a picked condition: the middle of what a clone can roll. */
+    private static final double CONDITION_STRENGTH = 0.8;
+
+    /** Any number: it only keeps the patches at one place while the player edits. */
+    private static final long PATCH_SEED = 1;
+
+    /**
+     * What the preview shows of a picked condition in place of the roll of a hatch: the same for
+     * each pick. A condition reads only its own part, so the patches are there for piebald alone.
+     */
+    private static final PigmentLook CONDITION_LOOK =
+            new PigmentLook(
+                    new HalfLook(CONDITION_STRENGTH, PATCH_SEED, Optional.of(previewPatches()), 1),
+                    Optional.empty(),
+                    Optional.empty());
+
     private final Animals<A> animals;
     private @Nullable Object model;
     private @Nullable Object drive;
@@ -53,6 +75,16 @@ final class PreviewSubject<A> {
      */
     PreviewSubject(Animals<A> animals) {
         this.animals = Objects.requireNonNull(animals, "animals");
+    }
+
+    /** The first pattern, at the middle of the ranges that a clone rolls in. */
+    private static Piebald previewPatches() {
+        PiebaldPattern pattern = PiebaldPattern.values()[0];
+        PatchRanges ranges = pattern.ranges();
+        return new Piebald(
+                pattern,
+                (ranges.minSeeds() + ranges.maxSeeds()) / 2,
+                (ranges.minCoverage() + ranges.maxCoverage()) / 2);
     }
 
     /**
@@ -111,8 +143,9 @@ final class PreviewSubject<A> {
      * DonorTint#preview}, D878) as rolled layer colours. So each layer with no colour of the
      * player's shows its donors at once, and the player's colours lie over the tints. The copy has
      * the variant that the clone gets, which the biome can decide, and the layer picks of the
-     * candidate. The candidate does not change, so the genome that the page sends holds no rolled
-     * value and no such variant.
+     * candidate. For a pigment pick it has both copies of the condition, so the animal shows it.
+     * The candidate does not change, so the genome that the page sends holds no rolled value, no
+     * such variant and no copy.
      *
      * @param candidate the candidate genome
      * @param sources what the page knows besides the candidate
@@ -120,7 +153,7 @@ final class PreviewSubject<A> {
      */
     static DinoData shownGenome(DinoData candidate, EditModel.Sources sources) {
         DinoData looked = withShownVariant(candidate, sources);
-        DinoData shown = shownGenome(looked);
+        DinoData shown = withPickedCondition(shownGenome(looked));
         Map<VariantLayer, LayerColour> tints =
                 DonorTint.preview(
                         looked,
@@ -132,6 +165,24 @@ final class PreviewSubject<A> {
             return shown;
         }
         return withRolled(shown, shown.variation().gender().orElse(null), tints);
+    }
+
+    /**
+     * The genome, or a copy that shows its pigment pick: both copies of the condition, as the clone
+     * gets them ({@code PigmentRoll}), and the fixed look of the preview.
+     */
+    private static DinoData withPickedCondition(DinoData genome) {
+        PigmentCondition picked = genome.lookChoices().phenotype().pigment().orElse(null);
+        if (picked == null) {
+            return genome;
+        }
+        CloneVariation rolled = genome.variation();
+        return withRolled(
+                genome.withPigment(genome.pigment().with(picked.gene(), picked, picked)),
+                rolled.sizeFactor(),
+                rolled.gender().orElse(null),
+                rolled.layerColours(),
+                CONDITION_LOOK);
     }
 
     /**
@@ -191,20 +242,27 @@ final class PreviewSubject<A> {
             return genome;
         }
         CloneVariation rolled = genome.variation();
-        return withRolled(genome, sizeFactor, rolled.gender().orElse(null), rolled.layerColours());
+        return withRolled(
+                genome,
+                sizeFactor,
+                rolled.gender().orElse(null),
+                rolled.layerColours(),
+                rolled.pigmentLook());
     }
 
     /** A copy of a genome with another rolled gender, null for none, and other rolled colours. */
     private static DinoData withRolled(
             DinoData genome, @Nullable Gender gender, Map<VariantLayer, LayerColour> colours) {
-        return withRolled(genome, genome.variation().sizeFactor(), gender, colours);
+        CloneVariation rolled = genome.variation();
+        return withRolled(genome, rolled.sizeFactor(), gender, colours, rolled.pigmentLook());
     }
 
     private static DinoData withRolled(
             DinoData genome,
             double sizeFactor,
             @Nullable Gender gender,
-            Map<VariantLayer, LayerColour> colours) {
+            Map<VariantLayer, LayerColour> colours,
+            PigmentLook pigmentLook) {
         CloneVariation rolled = genome.variation();
         return genome.withVariation(
                 new CloneVariation(
@@ -217,7 +275,7 @@ final class PreviewSubject<A> {
                         rolled.horns(),
                         rolled.yellowTips(),
                         rolled.coloursEdited(),
-                        rolled.pigmentLook()));
+                        pigmentLook));
     }
 
     /**

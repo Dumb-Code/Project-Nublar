@@ -34,7 +34,7 @@ public final class EditRoundTripClientGameTest implements FabricClientGameTest {
             new DinoData.EntityInfo(EntityTypes.TURTLE, null);
     private static final int MAX_SHARE = 50;
     private static final int MAX_EDIT = 30;
-    private static final int BACK_ROW_CENTRE = 45;
+    private static final int BACK_ROW_CENTRE = 55;
     private static final double PICKED_SATURATION = 0.5;
     private static final double WHEEL_TOLERANCE = 0.04;
 

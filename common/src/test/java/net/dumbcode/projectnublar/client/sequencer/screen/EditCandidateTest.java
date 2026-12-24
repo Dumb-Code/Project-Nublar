@@ -1169,7 +1169,7 @@ class EditCandidateTest {
         assertTrue(candidate.release(slider), "the edit was not sent");
         assertEquals(Phenotype.NONE, this.sent.getLast().lookChoices().phenotype());
 
-        Phenotype sorna = VariantPicks.whole("sorna");
+        Phenotype sorna = VariantPicks.whole(Phenotype.NONE, "sorna");
         DinoData picked = ChoiceList.phenotype(baseOnly(), sorna);
         assertEquals(sorna, lookOf(following(picked)), "the start lost the player's pick");
     }

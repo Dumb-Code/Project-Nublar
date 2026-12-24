@@ -28,6 +28,10 @@ import org.jetbrains.annotations.Nullable;
 final class GeneGrid extends AbstractWidget {
     static final String KEY = "gui." + Constants.MODID + ".sequencer.edit.advanced.";
     static final Identifier HOVER = Constants.modLoc("sequencer/edit/gene_bar_hover");
+
+    /** The DNA percent that opens the Phenotype gene ({@link EditRules#isOpen}). */
+    static final int PHENOTYPE_DNA = 100;
+
     private static final Identifier LOCKED = Constants.modLoc("sequencer/edit/gene_bar");
     private static final Identifier OPEN = Constants.modLoc("sequencer/edit/gene_bar_open");
     private static final Identifier SELECTED = Constants.modLoc("sequencer/edit/gene_bar_selected");
@@ -131,9 +135,11 @@ final class GeneGrid extends AbstractWidget {
             return needs(name(bar), gates.attackDefenseThreshold());
         }
         if (bar.look() == LookChoice.PHENOTYPE) {
-            return needs(name(bar), 100);
+            return needs(name(bar), PHENOTYPE_DNA);
         }
-        if (bar.look() == LookChoice.HORN_SET || bar.look() == LookChoice.HORN_COLOUR) {
+        if (bar.look() == LookChoice.HORN_SET
+                || bar.look() == LookChoice.HORN_COLOUR
+                || bar.look() == LookChoice.YELLOW_TIPS) {
             return needs(name(bar), gates.hornListThreshold());
         }
         if (gene != null && model.gainsNothing(gene)) {
@@ -142,7 +148,8 @@ final class GeneGrid extends AbstractWidget {
         return Component.translatable(KEY + "locked", name(bar));
     }
 
-    private static Component needs(Component name, int percent) {
+    /** Returns the text of a control that opens at more DNA, "Horn set · needs 75% DNA". */
+    static Component needs(Component name, int percent) {
         return Component.translatable(KEY + "needs", name, percent);
     }
 

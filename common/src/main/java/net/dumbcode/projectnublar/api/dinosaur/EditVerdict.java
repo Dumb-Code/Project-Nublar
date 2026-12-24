@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+
+
 /**
  * The result of the edit check ({@link EditRules#check}): {@link #OK}, or the one reason why the
  * server refuses an edit wish. The server logs the reason; a refused wish changes nothing. The
@@ -66,7 +68,8 @@ public enum EditVerdict {
     /**
      * A look choice whose list is not open ({@link EditRules#isOpen}), or a pick that its list does
      * not hold ({@link EditRules#lookEntries}): only the Triceratops lists horns, and F2.7 fills
-     * the special list (decision 12).
+     * the special list (decision 12). Also a pigment condition that the drive has not unlocked
+     * ({@link EditRules#pigmentEntries}).
      */
     LOOK_CLOSED,
     /** A Variant pick or a fixed layer of a variant that the species does not list. */
