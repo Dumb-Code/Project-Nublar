@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.datagen;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -26,6 +27,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.neoforged.neoforge.common.Tags;
 
@@ -85,8 +87,8 @@ public class ModTagProvider {
     }
 
     /**
-     * The block tags: sandstone ore replaceables, thin water covers, and every fossil block
-     * mineable with a pickaxe.
+     * The block tags: sandstone ore replaceables, thin water covers, every fossil block mineable
+     * with a pickaxe, and the blocks that other mods must not lift or move.
      */
     public static class BlockTag extends TagsProvider<Block>{
 
@@ -105,6 +107,13 @@ public class ModTagProvider {
             for (Block ore : FossilBlocks.fossilOres()) {
                 tag(BlockTags.MINEABLE_WITH_PICKAXE)
                         .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+            }
+            // Carry On lifts one cell of a machine and loses the machine's parts. The rule takes in
+            // each block with a block entity, so a new machine, gate or feeder needs no line here.
+            for (Supplier<Block> block : BlockInit.BLOCKS) {
+                if (block.get() instanceof EntityBlock) {
+                    populateTag(Tags.Blocks.RELOCATION_NOT_SUPPORTED, block);
+                }
             }
         }
 

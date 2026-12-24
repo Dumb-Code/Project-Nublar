@@ -36,8 +36,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       at the crosshair, in words, and no name with dots in it. Nublar's own box may be there too.
  *   <li>{@code xaero_map}: a map in a corner of the window with a mark for each of the six
  *       dinosaurs, the cow and the sheep; {@code xaero_no_hud}: the same place with no map.
- *   <li>{@code carry_<block>_<cell>_lifted}: after a sneaking right click with an empty hand: the
- *       block stands whole as before, or it is gone and the player holds it.
+ *   <li>{@code carry_<block>_<cell>_lifted}: after a sneaking right click with an empty hand: a
+ *       Nublar block stands whole as before; another block is gone and the player holds it.
  *   <li>{@code carry_<block>_<cell>_first} and {@code ..._second}: after a right click on a free
  *       floor, and on another one: the whole block stands there. No part of it alone, and no loose
  *       item.
@@ -45,8 +45,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       {@code cost_20_velociraptors}: the stage of each cost line, seen from above.
  * </ul>
  *
- * <p>The parts {@code tag_...} of Carry On run with every Nublar block in the block tag {@code
- * c:relocation_not_supported}, through a data pack of the test world only: no block may be lifted.
+ * <p>Carry On may lift no Nublar block: the mod puts each of them in the block tag {@code
+ * c:relocation_not_supported}.
  */
 public final class OtherModsBesideNublarClientGameTest implements FabricClientGameTest {
     @Override

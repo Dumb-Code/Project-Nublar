@@ -66,9 +66,9 @@ final class RaptorRecolourScene {
     private static final int MIN_MEASURABLE_BRIGHTNESS = 32;
 
     /**
-     * The raptor's outline in {@link #RAPTOR}, drawn without a shader pack: white where {@code
-     * f15_raptor_unedited} differs from {@code f15_raptor_removed} by 16 levels or more. Both
-     * {@link Setup}s see the same outline.
+     * The raptor's outline in {@link #RAPTOR} with the game's round shadow at its feet, drawn
+     * without a shader pack: white where {@code f15_raptor_unedited} differs from {@code
+     * f15_raptor_removed} by 16 levels or more. Both {@link Setup}s see the same outline.
      */
     private static final String SILHOUETTE = "templates/f15_raptor_silhouette.png";
 
@@ -77,7 +77,8 @@ final class RaptorRecolourScene {
 
     /**
      * The share of the body where the unedited picture must differ from the one without the raptor.
-     * With and without a pack the runs so far differed on 8894 or 8895 of the 8895 body pixels.
+     * Before the outline held the round shadow, the runs with and without a pack differed on 8894
+     * or 8895 of 8895 body pixels.
      */
     private static final double MIN_DRAWN_SHARE = 0.9;
 
@@ -276,7 +277,9 @@ final class RaptorRecolourScene {
      * pose are the same in every run, so the outline that the renderer draws without a shader pack
      * is the raptor's body under any pack too. A pack casts the raptor's shadow on the grass and
      * blends its edge pixels with the background; neither is the body, and neither changes with the
-     * colour. The erosion drops the edge pixels; the shadow lies outside the outline.
+     * colour. The erosion drops the edge pixels; a pack's shadow lies outside the outline. The
+     * game's own round shadow lies inside: about 250 of 9,150 pixels, which no colour changes, so
+     * the limits of the colour checks leave room for them.
      */
     static BitSet body() {
         BitSet outline = silhouette();
