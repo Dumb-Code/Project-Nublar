@@ -51,6 +51,12 @@ public final class ArmClearance {
     private static final int OPEN_POSES = 9;
     private static final float DOWN_ROLL_DEGREES = 22.5F;
 
+    /** Room for the elbow between the fit poses, including a return from part way down. */
+    private static final double SIDE_CLEAR_PX = 1;
+
+    private static final int BLOCK_PX = 16;
+    private static final int SIDE_SHIFT_X = -2 * BLOCK_PX;
+
     /** The places of the arm's bones in {@link ArmGeometry#ARM}. */
     private static final int UPPER_ARM = 0;
 
@@ -81,6 +87,7 @@ public final class ArmClearance {
 
     private static final Boxes armAtRest = Boxes.of(armCubes());
     private static final Boxes closedLid = Boxes.of(ArmGeometry.LID);
+    private static final Boxes sideGlass = sideGlass();
     private static final Boxes[] uprightEggs = uprightEggs();
 
     private static final ThreadLocal<WorkSpace> WORK_SPACES =
@@ -495,6 +502,27 @@ public final class ArmClearance {
         return cubes;
     }
 
+    /** The elbow can reach the glass on the tower side, also one block forward or back. */
+    private static Boxes sideGlass() {
+        List<ArmGeometry.Cube> domes = ArmGeometry.LID.subList(0, 2);
+        List<ArmGeometry.Cube> glass = new ArrayList<>(3 * domes.size());
+        for (int z = -BLOCK_PX; z <= BLOCK_PX; z += BLOCK_PX) {
+            for (ArmGeometry.Cube dome : domes) {
+                glass.add(
+                        new ArmGeometry.Cube(
+                                dome.x() + SIDE_SHIFT_X,
+                                dome.y(),
+                                dome.z() + z,
+                                dome.halfX(),
+                                dome.halfY(),
+                                dome.halfZ(),
+                                dome.turnX(),
+                                dome.turnZ()));
+            }
+        }
+        return Boxes.of(glass);
+    }
+
     private static List<ArmGeometry.Cube> armCubes() {
         List<ArmGeometry.Cube> cubes = new ArrayList<>(ARM_CUBES);
         for (ArmGeometry.Bone bone : ArmGeometry.ARM) {
@@ -741,7 +769,9 @@ public final class ArmClearance {
             for (int pose = 0; pose < FIT_POSES; pose++) {
                 setFitPose(asked, pose, frame);
                 placeArm(frame, arm, 0);
-                if (!armClear(others, count, NO_EGG, clearPx)) {
+                if (!armClear(others, count, NO_EGG, clearPx)
+                        || !allApart(
+                                sideGlass, 0, sideGlass.size(), arm, 0, ARM_CUBES, SIDE_CLEAR_PX)) {
                     return false;
                 }
                 boolean open = pose < OPEN_POSES;

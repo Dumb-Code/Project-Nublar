@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.incubator.rule.ArmClearance.Boxes;
 import org.junit.jupiter.api.BeforeAll;
@@ -410,6 +412,73 @@ class ArmSweepTest {
         Walk walk = new Walk(FILL_NAMES.get(kind) + " fill " + seed, eggs, null);
         walk.follow(moves(eggs));
         return walk;
+    }
+
+    @Test
+    void theArmStaysOutOfANeighboursDomeAtTheSides() {
+        List<ArmGeometry.Cube> glass = new ArrayList<>();
+        for (int x : new int[] {-32, 32}) {
+            for (int z : new int[] {-16, 0, 16}) {
+                glass.add(ArmGeometry.Cube.of(x + 6, 19, z - 10, 20, 6, 20));
+                glass.add(ArmGeometry.Cube.of(x + 7, 25, z - 9, 18, 4, 18));
+            }
+        }
+        Boxes domes = Boxes.of(glass);
+        Set<HandPose> returns = new HashSet<>();
+        for (EggSpot[] eggs : LAYOUTS.values()) {
+            checkSides(eggs, domes, returns);
+        }
+        for (List<EggSpot[]> fills : handFills) {
+            for (int seed = 0; seed < WALKED_FILLS; seed++) {
+                checkSides(fills.get(seed), domes, returns);
+            }
+        }
+    }
+
+    private static void checkSides(EggSpot[] eggs, Boxes domes, Set<HandPose> returns) {
+        ArmFrame frame = new ArmFrame();
+        Boxes arm = new Boxes(ArmClearance.ARM_CUBES);
+        for (Move move : moves(eggs)) {
+            ArmEvent event = move.event();
+            for (int tick = 0; tick <= move.ticks(); tick++) {
+                ArmTimeline.pose(event, tick, 0, frame);
+                assertOutsideGlass(frame, arm, domes, move, tick, -1);
+                if (event.kind() != ArmEvent.Kind.TURN) {
+                    continue;
+                }
+                // The return depends only on the hand at release. Many chains end alike.
+                HandPose hand = frame.toHandPose();
+                if (!returns.add(hand)) {
+                    continue;
+                }
+                ArmEvent back = event.startReturn(tick, hand, false);
+                for (int step = 0; step <= 65; step++) {
+                    ArmTimeline.pose(back, tick + step, 0, frame);
+                    assertOutsideGlass(frame, arm, domes, move, tick, step);
+                }
+            }
+        }
+    }
+
+    private static void assertOutsideGlass(
+            ArmFrame frame, Boxes arm, Boxes domes, Move move, int tick, int step) {
+        ArmClearance.placeArm(frame, arm, 0);
+        for (int part = 0; part < arm.size(); part++) {
+            for (int box = 0; box < domes.size(); box++) {
+                if (!ArmClearance.apart(arm, part, domes, box, 0)) {
+                    throw new AssertionError(
+                            move
+                                    + " tick "
+                                    + tick
+                                    + " return "
+                                    + step
+                                    + " arm box "
+                                    + part
+                                    + " glass box "
+                                    + box);
+                }
+            }
+        }
     }
 
     @Test
