@@ -2,7 +2,12 @@
     "required": true,
     "package": "net.dumbcode.projectnublar.mixin",
     "compatibilityLevel": "JAVA_25",
-    "mixins": ["EntityTypeTrackingMixin", "ItemEntityMixin"],
+    "mixins": [
+        "EntityTypeTrackingMixin",
+        "ItemEntityMixin",
+        "VehicleItemPickupMixin",
+        "VehicleMovePacketMixin"
+    ],
     "client": ["ClientLanguageMixin", "ClientPacketListenerMixin", "HudMixin"],
     "injectors": {
         "defaultRequire": 1

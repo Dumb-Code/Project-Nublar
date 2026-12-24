@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.Mixins;
  * after an update of the game fails here, and not when a player first meets the feature.
  *
  * <p>The GameTest run is a server, so the test covers only the {@code mixins} list ({@code
- * EntityTypeTrackingMixin}), not the {@code client} list ({@code ClientLanguageMixin}, {@code
+ * EntityTypeTrackingMixin}, {@code VehicleItemPickupMixin}, {@code VehicleMovePacketMixin}), not the {@code client} list ({@code ClientLanguageMixin}, {@code
  * ClientPacketListenerMixin}, {@code HudMixin}). A wrong client hook shows at the first start of a
  * client.
  */
