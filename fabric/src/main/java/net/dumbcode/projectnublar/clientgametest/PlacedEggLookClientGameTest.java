@@ -782,7 +782,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
             }
         }
 
-        private void hideHud(boolean hidden) {
+        void hideHud(boolean hidden) {
             this.context.runOnClient(client -> {
                 if (client.gui.hud.isHidden() != hidden) {
                     client.gui.hud.toggle();

@@ -71,6 +71,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * F1.8 I1. The Incubator through its open menu, from the first plant matter to an egg ready or
  * dead. The five approved panels go to the left of the matching live views. The other pictures show
  * the mouse gestures, the gauges, the two long-run readings and the narrow window.
+ *
+ * <p>{@code f18_i01_intake} shows the state after five leaves went in: 65 plant matter and the chip
+ * "Add an egg". The flying leaf and the message "+5 plant matter" of the approved panel can be gone
+ * by then. Both go by real time, and the code reads them in each tick of the fill.
  */
 public final class IncubatorScreenClientGameTest implements FabricClientGameTest {
     private static final String PREFIX = "f18_i01_";
@@ -83,6 +87,7 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
     private static final int STORAGE = 9;
     private static final int SPARE = 10;
     private static final int MAX_RETURN_ATTEMPTS = 3;
+    private static final int MAX_INTAKE_ATTEMPTS = 3;
     private static final int SECOND_X = 100;
     private static final int BASE_RUN = 36_000;
     private static final String PROMPT = "Press shift for DNA breakdown";
@@ -337,6 +342,10 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
             }
         }
 
+        /**
+         * Five leaves go in one by one. The leaf that flies to the bar is there for 0.4 seconds of
+         * real time from the first one on, so the frames are read from before that.
+         */
         private void intake() {
             ModConfigSpec.BooleanValue reduced =
                     context.computeOnClient(client ->
@@ -344,33 +353,27 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
             boolean before = context.computeOnClient(client -> reduced.get());
             try {
                 context.runOnClient(client -> reduced.set(false));
-                change(machine ->
-                        machine.setItem(SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, 5)));
-                await(menu ->
-                        menu.plantMatter() == 65
-                                && menu.plantCapacity() == 100
-                                && menu.intakeItem() == Items.OAK_LEAVES);
-                context.waitFor(
-                        client -> {
-                            var state = frame(client);
-                            if (!texts(state).contains("+5 plant matter")) {
-                                return false;
-                            }
-                            var corner = PlayerInput.corner(screen(client));
-                            List<Integer> icons = new ArrayList<>();
-                            state.forEachItem(item -> {
-                                if (item.x() > corner.x() + 7
-                                        && item.x() < corner.x() + 24
-                                        && item.y() > corner.y() + 95
-                                        && item.y() < corner.y() + 110) {
-                                    icons.add(item.x());
-                                }
-                            });
-                            return !icons.isEmpty();
-                        },
-                        20);
-                chip("Add an egg", "warn");
-                sheet("intake", 633, 132);
+                for (int attempt = 1; ; attempt++) {
+                    IntakeWatch watch = new IntakeWatch(context);
+                    change(machine ->
+                            machine.setItem(SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, 5)));
+                    watch.untilUnits(65);
+                    await(menu ->
+                            menu.plantMatter() == 65
+                                    && menu.plantCapacity() == 100
+                                    && !menu.getSlot(SLOT_PLANT_MATTER).hasItem()
+                                    && menu.intakeItem() == Items.OAK_LEAVES);
+                    chip("Add an egg", "warn");
+                    if (attempt == 1) {
+                        sheet("intake", 633, 132);
+                    }
+                    watch.untilNoMessage();
+                    watch.requireOneMessage("+5 plant matter", 60);
+                    if (watch.sawLeaf(attempt < MAX_INTAKE_ATTEMPTS)) {
+                        break;
+                    }
+                    gauge(60, 100);
+                }
             } finally {
                 context.runOnClient(client -> reduced.set(before));
             }
@@ -911,8 +914,7 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
     }
 
     /** Sets only the starting readings. The machine ticks, sends its clock and finishes the run. */
-    private static void load(
-            IncubatorBlockEntity machine, int units, int energy, int progress, int stall) {
+    static void load(IncubatorBlockEntity machine, int units, int energy, int progress, int stall) {
         var registries = machine.getLevel().registryAccess();
         var save = machine.saveWithFullMetadata(registries);
         save.putInt("energy", energy);
@@ -941,14 +943,14 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                 && menu.incubator().eggSpot(0) != null;
     }
 
-    private static IncubatorScreen screen(Minecraft client) {
+    static IncubatorScreen screen(Minecraft client) {
         require(
                 client.gui.screen() instanceof IncubatorScreen,
                 "Expected the Incubator, found " + client.gui.screen());
         return (IncubatorScreen) client.gui.screen();
     }
 
-    private static GuiRenderState frame(Minecraft client) {
+    static GuiRenderState frame(Minecraft client) {
         var window = client.getWindow();
         return GuiProbe.screen(
                 client,
@@ -957,7 +959,7 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                 (int) client.mouseHandler.getScaledYPos(window));
     }
 
-    private static List<String> texts(GuiRenderState frame) {
+    static List<String> texts(GuiRenderState frame) {
         return GuiProbe.text(frame).stream().map(GuiProbe.DrawnText::value).toList();
     }
 

@@ -56,7 +56,7 @@ import org.joml.Matrix4f;
  * </ul>
  */
 public final class PlacedEggOpeningClientGameTest implements FabricClientGameTest {
-    private static final Vec3 SPOT = new Vec3(8.5, EggScene.FLOOR_Y, -6.5);
+    static final Vec3 SPOT = new Vec3(8.5, EggScene.FLOOR_Y, -6.5);
     private static final WindowSize OPENING_WINDOW = new WindowSize(1280, 720, 2);
 
     /** Ticks into a crack stage at which no rock turns the egg. */
@@ -163,7 +163,7 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
     }
 
     /** Runs real ticks until this many have passed since the hatch; the client follows. */
-    private static void stepTo(EggScene scene, Opening opening, int ticks) {
+    static void stepTo(EggScene scene, Opening opening, int ticks) {
         long target = opening.start() + ticks;
         long left = target - scene.onServer(Level::getGameTime);
         require(left >= 0, "The opening is already past tick " + ticks);
@@ -249,7 +249,7 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
      * @param shown the space that the pictures show
      * @param view the direction from the egg to the camera
      */
-    private record Opening(Egg egg, UUID baby, long start, AABB hitbox, AABB shown, Vec3 view) {
+    record Opening(Egg egg, UUID baby, long start, AABB hitbox, AABB shown, Vec3 view) {
         /** Reads the hatch that has just happened. Server thread only. */
         static Opening start(ServerLevel level, Egg egg) {
             UUID id = EggHatch.babyId(egg.id());

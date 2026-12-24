@@ -120,7 +120,7 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     }
 
     /** Drags the preview's animal from the middle of its picture, a degree per GUI pixel. */
-    private static void drag(Playtest test, int pixels) {
+    static void drag(Playtest test, int pixels) {
         var area = test.context.computeOnClient(client -> preview(Playtest.frame(client)).bounds());
         require(area != null, "The preview has no picture bounds");
         int x = area.left() + area.width() / 2;
@@ -217,7 +217,7 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     }
 
     /** Returns the animal's turn in degrees: its rotation is rotationZ(PI), then rotateY. */
-    private static double degrees(GuiEntityGroupRenderState group) {
+    static double degrees(GuiEntityGroupRenderState group) {
         var turn = group.entities().getFirst().rotation();
         return Math.toDegrees(2 * Math.atan2(-turn.x(), turn.z()));
     }

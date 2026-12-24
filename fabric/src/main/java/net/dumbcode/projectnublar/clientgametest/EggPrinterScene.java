@@ -472,7 +472,7 @@ final class EggPrinterScene {
         });
     }
 
-    private static Vec3 onPicture(Minecraft client, Vec3 point) {
+    static Vec3 onPicture(Minecraft client, Vec3 point) {
         Vec3 place = client.gameRenderer.projectPointToScreen(point);
         return new Vec3(
                 (place.x + 1) / 2 * client.getWindow().getWidth(),

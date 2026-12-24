@@ -43,9 +43,9 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
     private static final String GLASS = "2026-12-08-dyes-incubator-glass.png";
     private static final Vec3 COPPER = ORIGIN.add(-0.47, 0.53, 0.947);
     private static final Vec3 FRAME = ORIGIN.add(-0.53, 0.594, 1);
-    private static final int PORT_TOLERANCE = 10;
+    static final int PORT_TOLERANCE = 10;
     private static final int FULL = EggPrinterScene.FULL_ENERGY_FE;
-    private static final AABB SCREEN = new AABB(0.35, 0.55, 0.13, 0.85, 1.2, 0.38).move(MASTER);
+    static final AABB SCREEN = new AABB(0.35, 0.55, 0.13, 0.85, 1.2, 0.38).move(MASTER);
     private static final AABB STAMP = new AABB(-0.58, 1.08, -0.14, -0.1, 1.64, 0.32).move(MASTER);
     private static final AABB GROUND = new AABB(-2, 0, -2, 2, 2.2, 1.5).move(MASTER);
     private static final List<Integer> LIGHTS = List.of(9, 11, 13, 15);

@@ -44,6 +44,9 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -66,10 +69,10 @@ import org.lwjgl.glfw.GLFW;
  *   <li>{@code f19_p11_item_survival} and {@code f19_p11_item_creative}: the egg item lies on the
  *       floor where the egg stood, and no egg model stands there.
  *   <li>{@code f19_p12_item}: one Cracked Artificial Egg item on the floor, and no broken egg.
- *   <li>{@code f19_p14_no_room}: a whole egg under a stone block, with the line "The egg has no
- *       room to hatch" above the hotbar.
- *   <li>{@code f19_p14_after}: one baby Brachiosaurus on that place, with no stone block and no
- *       whole egg.
+ *   <li>{@code f19_p14_no_room}: a whole egg close under a wooden trapdoor, with the line "The egg
+ *       has no room to hatch" above the hotbar.
+ *   <li>{@code f19_p14_after}: one baby Brachiosaurus on that place, with no trapdoor and no whole
+ *       egg.
  * </ul>
  */
 public final class PlacedEggHatchClientGameTest implements FabricClientGameTest {
@@ -403,11 +406,17 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         scene.clear();
     }
 
-    /** P14: under a block the egg waits and says so; with the block gone, it hatches. */
+    /**
+     * P14: under a low roof the egg waits and says so; with the roof gone, it hatches. The young is
+     * 0.91 to 1.07 blocks high, so a block over the egg leaves room for some of them. A trapdoor at
+     * the top of the egg's own block leaves 0.81: enough for the egg only.
+     */
     private static void noRoom(EggScene scene) {
         Egg egg = scene.sure(scene.place(Species.BRACHIOSAURUS, SPOT));
-        BlockPos roof = FLOOR.above(2);
-        scene.onServer(level -> level.setBlockAndUpdate(roof, Blocks.STONE.defaultBlockState()));
+        BlockPos roof = FLOOR.above();
+        BlockState trapdoor =
+                Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP);
+        scene.onServer(level -> level.setBlockAndUpdate(roof, trapdoor));
         scene.input.gameMode(GameType.CREATIVE);
         scene.input.give(Map.of());
         scene.input.stand(PLACE_FEET, SPOT.add(0, 0.8, 0));

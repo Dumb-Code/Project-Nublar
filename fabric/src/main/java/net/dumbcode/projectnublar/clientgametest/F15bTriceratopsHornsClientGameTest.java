@@ -37,7 +37,7 @@ import net.minecraft.world.phys.AABB;
  */
 public final class F15bTriceratopsHornsClientGameTest implements FabricClientGameTest {
     // Read the same per-layer visibility ticket as DinosaurPasses.
-    private static final DataTicket<boolean[]> LAYER_VISIBLE =
+    static final DataTicket<boolean[]> LAYER_VISIBLE =
             DataTicket.create("projectnublar_dinosaur_layer_visible", boolean[].class);
     // ChoiceList uses the default ListScroll spacing.
     private static final int CHOICE_ROW_PITCH = 16;
@@ -117,7 +117,7 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
         require(found, "The preview did not show " + expected);
     }
 
-    private static void pickRow(Playtest test, int index) {
+    static void pickRow(Playtest test, int index) {
         var list = test.box("ChoiceList");
         int row = CHOICE_TOP_PADDING + index * CHOICE_ROW_PITCH + CHOICE_ROW_PITCH / 2;
         require(
