@@ -7,7 +7,18 @@
         "VehicleItemPickupMixin",
         "VehicleMovePacketMixin"
     ],
-    "client": ["ClientLanguageMixin", "ClientPacketListenerMixin", "HudMixin"],
+    "client": [
+        "AbstractClientPlayerMixin",
+        "AvatarRendererMixin",
+        "CameraMixin",
+        "ClientLanguageMixin",
+        "ClientPacketListenerMixin",
+        "HudMixin",
+        "HumanoidModelMixin",
+        "InventoryScreenMixin",
+        "ItemInHandRendererMixin",
+        "LivingEntityRendererMixin"
+    ],
     "injectors": {
         "defaultRequire": 1
     }

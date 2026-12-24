@@ -1,15 +1,251 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import java.util.function.Consumer;
+import net.dumbcode.projectnublar.config.VehicleConfig;
+import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
+import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
+import net.minecraft.SharedConstants;
+import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
-/** How the body of one vehicle moves on its springs. Client thread only. */
+/**
+ * How one vehicle stands and moves on screen: the tilt of the ground or of the flight, each wheel
+ * on its own ground, the body on its springs and the shake of the engine. Nothing here moves the
+ * vehicle itself or its solid parts.
+ *
+ * <p>The drawn tilt follows the ground by a few degrees per tick, and the height is always the one
+ * that fits the drawn tilt. So a wheel that loses the ground beside a ramp, a landing on one corner
+ * and the change between ground and air give no jerk.
+ *
+ * <p>Client thread only.
+ */
 public final class BodyMotion {
+    /** The drawn pitch and the drawn roll change by at most this many degrees in a tick. */
+    static final double MAX_TURN = 4.9;
+
+    /**
+     * On the ground the last degrees go by this share per tick. Slabs and stairs under the wheels
+     * then do not rattle the body.
+     */
+    private static final double SETTLE_SHARE = 0.5;
+
+    /** A turn that is this near to its end, in degrees, is over. */
+    private static final double SETTLED = 0.05;
+
+    /** A car that tips over an edge, or flies, turns faster by this in each tick, in degrees. */
+    private static final double TIP_GROWTH = 1.6;
+
+    /**
+     * A body that turns one way must first stop before it turns back, so it starts with this step,
+     * in degrees. A wheel that finds and loses the jagged edge of a ramp then rocks nothing.
+     */
+    private static final double TURN_BACK = 0.8;
+
+    /** A turn that is slower than this, in degrees per tick, needs no stop. */
+    private static final double SLOW_TURN = 0.5;
+
+    /** After a wheel has lost its ground the body turns this softly for so many ticks. */
+    private static final int LOOSE_TICKS = 4;
+
+    /** A sinking body falls faster by this in each tick, in blocks: about as things fall. */
+    private static final double FALL_GROWTH = 0.08;
+
+    /** The body rises by at most this and the way of the tick, in blocks. */
+    private static final double MAX_RISE = 0.5;
+
+    /** With a new driver the speed can be unknown for a tick or two. No push comes from that. */
+    private static final int HAND_OVER_TICKS = 3;
+
+    /** A model that is further than this from its height was teleported, in blocks. */
+    private static final double TELEPORT = 3.0;
+
+    /**
+     * With no wheel on the ground a vehicle that stands is drawn at most this far down, in blocks.
+     */
+    private static final double LOWEST_ON_EDGE = 1.5;
+
+    /** In the air the model comes to the place of the vehicle by at most this per tick. */
+    private static final double AIR_HEIGHT_STEP = 0.1;
+
+    /** The same as a share of the fall of the tick, so that a falling car never rises. */
+    private static final double AIR_HEIGHT_SHARE = 0.5;
+
+    /** A wheel goes to its ground by at most this many blocks in a tick. */
+    private static final double WHEEL_STEP = 0.1;
+
+    /** The part of the travel at which a wheel counts as hanging. */
+    private static final double HANGING = 1.0 - 1.0E-6;
+
+    /** A parked vehicle looks at its ground once in this many ticks. */
+    private static final int GROUND_CHECK_TICKS = 20;
+
+    /** Another player's client sends the pitch in the air, and it takes this long to be here. */
+    private static final int PITCH_DELAY_TICKS = 3;
+
+    /** The weakest landing presses the body down as a fall with this speed, in blocks per tick. */
+    private static final double SOFTEST_LANDING = 0.36;
+
+    private static final double SECONDS_PER_TICK = 1.0 / SharedConstants.TICKS_PER_SECOND;
+
+    private final BodySprings.State springs = new BodySprings.State();
+    private final Tick now = new Tick();
+    private final Pose drawn = new Pose();
+    private final Pose asked = new Pose();
+
+    /** The ground under this vehicle; null before the first tick. It keeps its last tilt. */
+    private @Nullable GroundPose ground;
+
+    /** Asks the terrain for {@link #ground}. One object per vehicle, so a tick makes none. */
+    private @Nullable Consumer<GroundPose> probe;
+
+    private VehicleKind kind = VehicleKind.JEEP;
+
+    /** Per wheel: the height of its ground in the world, and whether it has one. */
+    private double[] wheelGround = {};
+
+    private boolean[] wheelTouches = {};
+
+    /** Per wheel: how far it moves up from its place in the tilted model, in blocks. */
+    private double[] wheelOffset = {};
+
+    private double[] oldWheelOffset = {};
+
+    /** The drawn tilt in degrees, as {@link GroundPose} counts it, now and one tick ago. */
+    private double pitch;
+
+    private double oldPitch;
+    private double roll;
+    private double oldRoll;
+
+    /** The tilt that the drawn one goes to, and the last steps toward it. */
+    private double wantedPitch;
+
+    private double wantedRoll;
+    private double pitchStep;
+    private double rollStep;
+
+    /** How far the model stands above the vehicle's place, now and one tick ago. */
+    private double height;
+
+    private double oldHeight;
+
+    /** How far the model sank in the last tick, in blocks. */
+    private double sinking;
+
+    private int looseTicks;
+    private int airTicks;
+
+    /** Whether the model still turns onto its wheels after a flight. */
+    private boolean settles;
+
+    /** The rise of the model in the last tick, for the bumps of the springs. */
+    private double climb;
+
+    private double seenSpeed;
+    private double seenHeading;
+    private double seenFall;
+    private @Nullable GroundKind seenGround;
+    private boolean landingEvent;
+
+    /** Whether this client ran the car in the last tick, and the ticks since that has changed. */
+    private boolean drove;
+
+    private int handOverTicks;
+
+    /** The strength of the engine shake and of the road rumble, now and one tick ago. */
+    private double revs;
+
+    private double oldRevs;
+    private double rumble;
+    private double oldRumble;
+    private long ticks;
+
+    /**
+     * What one tick of a vehicle says about its movement. The driver's client reads his own car
+     * state, every other client what it sees of the car. One object is reused.
+     */
+    static final class Tick {
+        /** Spreads the looks of parked vehicles at their ground over the ticks. */
+        int count;
+
+        /** The height of the vehicle's place, before and after this tick. */
+        double oldY;
+
+        double y;
+
+        /** The way over the ground in this tick, in blocks. */
+        double way;
+
+        /** Whether the vehicle turned. */
+        boolean turned;
+
+        /** Whether it is in a flight, and its tilt there, as {@link GroundPose} counts it. */
+        boolean air;
+
+        double airPitch;
+        double airRoll;
+
+        /** Whether the pitch in the air comes from another client. */
+        boolean pitchComesLate;
+
+        /** Whether the vehicle stands on something. */
+        boolean stands;
+
+        /** The fall speed of a landing in this tick, in blocks per tick; below 0 for none. */
+        double landing;
+
+        /** Blocks per second, below 0 in reverse, and radians that grow to the left. */
+        double speed;
+
+        double heading;
+        double topSpeed;
+        boolean drifting;
+        boolean braking;
+        boolean burnout;
+
+        /** Whether the car has just gone to another driver or to another side. */
+        boolean handedOver;
+
+        boolean engineOn;
+        GroundKind ground = GroundKind.ROAD;
+        BodySprings.Setting setting = BodySprings.Setting.STRONG;
+
+        /** Whether the ground under the vehicle can be another one than a tick ago. */
+        private boolean moves() {
+            return way > 1.0E-4 || turned || air || Math.abs(y - oldY) > 1.0E-4;
+        }
+
+        /**
+         * Whether the vehicle is off the ground. What stands does not fly, whatever its flight
+         * says: beside the edge of a ramp the two can change in turns.
+         */
+        private boolean flies() {
+            return air && !stands;
+        }
+    }
+
     /**
      * Runs at the end of each client tick of the vehicle.
      *
      * @param vehicle the vehicle
      */
-    void tick(VehicleEntity vehicle) {}
+    void tick(VehicleEntity vehicle) {
+        if (probe == null) {
+            probe = pose -> VehicleTerrain.groundPose(vehicle, pose);
+        }
+        read(vehicle);
+        step(vehicle.kind(), now, probe);
+    }
 
     /**
      * Takes a door or a landing event of the vehicle.
@@ -17,5 +253,553 @@ public final class BodyMotion {
      * @param vehicle the vehicle
      * @param id {@link VehicleEntity#EVENT_LANDING} or one of the three beside it
      */
-    void event(VehicleEntity vehicle, byte id) {}
+    void event(VehicleEntity vehicle, byte id) {
+        landingEvent |= id == VehicleEntity.EVENT_LANDING || id == VehicleEntity.EVENT_BAD_LANDING;
+    }
+
+    private void read(VehicleEntity vehicle) {
+        now.count = vehicle.tickCount + vehicle.getId();
+        now.oldY = vehicle.yo;
+        now.y = vehicle.getY();
+        now.way = Math.hypot(vehicle.getX() - vehicle.xo, vehicle.getZ() - vehicle.zo);
+        now.turned = vehicle.getYRot() != vehicle.yRotO;
+        now.topSpeed = vehicle.topSpeedBlocksPerSecond();
+        now.engineOn = vehicle.isEngineOn();
+        now.setting = VehicleConfig.looks().bodyMovement();
+        if (now.way > 0.0 || seenGround == null) {
+            now.ground = VehicleTerrain.kind(vehicle);
+        }
+
+        boolean drives = vehicle.isLocalInstanceAuthoritative();
+        handOverTicks = drives == drove ? Math.max(0, handOverTicks - 1) : HAND_OVER_TICKS;
+        drove = drives;
+        now.handedOver = handOverTicks > 0;
+        if (drives) {
+            CarState car = vehicle.car();
+            now.air = car.airTicks > 0;
+            now.airPitch = car.airPitch;
+            now.airRoll = car.airRoll;
+            now.pitchComesLate = false;
+            now.stands = car.standing;
+            now.landing = car.landingSpeed > 0.0 ? car.landingSpeed : -1.0;
+            now.speed = car.speed;
+            now.heading = car.heading;
+            now.drifting = car.drift != 0;
+            now.braking = car.braking;
+            now.burnout = car.burnTicks > 0;
+        } else {
+            now.air = vehicle.flag(CarModel.AIR);
+            now.airPitch = -vehicle.getXRot();
+            now.airRoll = vehicle.roll();
+            now.pitchComesLate = true;
+            now.stands = vehicle.onGround();
+            now.landing = landingEvent ? seenFall : -1.0;
+            now.speed = WheelSpin.wayForward(vehicle) * SharedConstants.TICKS_PER_SECOND;
+            now.heading = -Math.toRadians(vehicle.getYRot());
+            now.drifting = vehicle.flag(CarModel.DRIFT_LEFT) || vehicle.flag(CarModel.DRIFT_RIGHT);
+            now.braking = vehicle.flag(CarModel.BRAKING);
+            now.burnout = vehicle.flag(CarModel.BURNOUT);
+        }
+        landingEvent = false;
+        seenFall = Math.max(0.0, now.oldY - now.y);
+    }
+
+    /**
+     * Moves the picture on by one tick.
+     *
+     * @param vehicleKind the kind of the vehicle, always the same one
+     * @param tick what the vehicle did in this tick
+     * @param terrain writes the pose on the ground under the wheels; asked in each tick of a
+     *     vehicle that moves, and once in 20 ticks of a parked one
+     */
+    void step(VehicleKind vehicleKind, Tick tick, Consumer<GroundPose> terrain) {
+        boolean first = ground == null;
+        if (first) {
+            start(vehicleKind, tick);
+        }
+        // Between two ticks a packet can set the vehicle to another place. The model goes along.
+        double drawnY = tick.oldY + height;
+        oldHeight = height;
+        oldPitch = pitch;
+        oldRoll = roll;
+        System.arraycopy(wheelOffset, 0, oldWheelOffset, 0, wheelOffset.length);
+
+        if (first || tick.moves() || Math.floorMod(tick.count, GROUND_CHECK_TICKS) == 0) {
+            terrain.accept(ground);
+        }
+        readWheels(tick.y);
+        findWantedTilt(tick, first);
+        if (first) {
+            pitch = wantedPitch;
+            roll = wantedRoll;
+            height = ground.chassisHeight();
+        } else {
+            turn(tick.flies());
+            height = nextHeight(tick, drawnY) - tick.y;
+        }
+        moveWheels(tick, first);
+        moveSprings(tick, first, drawnY);
+        shake(tick);
+        if (first) {
+            keepAsOld();
+        }
+        sinking = Math.max(0.0, drawnY - tick.y - height);
+        ticks++;
+    }
+
+    private void start(VehicleKind vehicleKind, Tick tick) {
+        kind = vehicleKind;
+        int wheels = vehicleKind.spec().wheelCount();
+        ground = new GroundPose(wheels);
+        wheelGround = new double[wheels];
+        wheelTouches = new boolean[wheels];
+        wheelOffset = new double[wheels];
+        oldWheelOffset = new double[wheels];
+        seenSpeed = tick.speed;
+        seenHeading = tick.heading;
+        seenGround = tick.ground;
+    }
+
+    /** A vehicle that has just come into view does not move there from the zero of its fields. */
+    private void keepAsOld() {
+        oldPitch = pitch;
+        oldRoll = roll;
+        oldHeight = height;
+        System.arraycopy(wheelOffset, 0, oldWheelOffset, 0, wheelOffset.length);
+        oldRevs = revs;
+        oldRumble = rumble;
+    }
+
+    private boolean heavy() {
+        return kind == VehicleKind.TRUCK;
+    }
+
+    // ---- The ground under the wheels ----
+
+    /** Works the height of each wheel's ground out of the pose, which holds them only together. */
+    private void readWheels(double y) {
+        double travel = BodySprings.Setting.STRONG.travel(heavy());
+        for (int wheel = 0; wheel < wheelGround.length; wheel++) {
+            double offset = ground.wheelOffset(wheel);
+            wheelTouches[wheel] = offset > -travel * HANGING;
+            wheelGround[wheel] =
+                    y
+                            + ground.chassisHeight()
+                            + offset
+                            + rise(wheel, ground.pitchDegrees(), ground.rollDegrees());
+        }
+    }
+
+    /** Returns how much higher a tilt brings a wheel, in blocks from the point of the turn. */
+    private double rise(int wheel, double pitchDegrees, double rollDegrees) {
+        VehicleSpec spec = kind.spec();
+        double along = spec.wheelForward()[wheel] - ground.pivotForward();
+        double pitchRadians = Math.toRadians(pitchDegrees);
+        return along * Math.sin(pitchRadians)
+                - spec.wheelLeft()[wheel]
+                        * Math.sin(Math.toRadians(rollDegrees))
+                        * Math.cos(pitchRadians);
+    }
+
+    /** Only the wheels of the first and the last axle tilt a vehicle. */
+    private boolean aCornerHangs() {
+        int perSide = wheelTouches.length / 2;
+        return !wheelTouches[0]
+                || !wheelTouches[perSide - 1]
+                || !wheelTouches[perSide]
+                || !wheelTouches[2 * perSide - 1];
+    }
+
+    // ---- The tilt ----
+
+    private void findWantedTilt(Tick tick, boolean first) {
+        boolean flight = tick.flies();
+        airTicks = flight ? airTicks + 1 : 0;
+        looseTicks = aCornerHangs() ? LOOSE_TICKS : Math.max(0, looseTicks - 1);
+        if (first || !flight) {
+            wantedPitch = ground.pitchDegrees();
+            wantedRoll = ground.rollDegrees();
+        } else if (!tick.pitchComesLate || airTicks > PITCH_DELAY_TICKS) {
+            wantedPitch = tick.airPitch;
+            wantedRoll = tick.airRoll;
+        }
+    }
+
+    private void turn(boolean flies) {
+        boolean tilted =
+                Math.abs(wantedPitch - pitch) > SETTLED || Math.abs(wantedRoll - roll) > SETTLED;
+        settles = flies || (settles && tilted);
+        boolean soft = flies || looseTicks > 0;
+        double most = settles && !flies ? MAX_TURN : 0.0;
+        pitchStep = nextStep(wantedPitch - pitch, pitchStep, flies, soft, most);
+        // A slope ahead comes fast, but nothing beside a car does.
+        rollStep = nextStep(wantedRoll - roll, rollStep, flies, true, most);
+        pitch += pitchStep;
+        roll += rollStep;
+    }
+
+    /**
+     * Returns the turn of one tick.
+     *
+     * @param rest what is left to the wanted angle, in degrees
+     * @param lastStep the turn of the tick before
+     * @param flies whether the vehicle is in the air
+     * @param soft whether the turn starts slowly, as that of a car that tips over
+     * @param free the turn that is always allowed: all of it after a landing
+     */
+    private static double nextStep(
+            double rest, double lastStep, boolean flies, boolean soft, double free) {
+        double size = Math.min(Math.abs(rest), MAX_TURN);
+        if (!flies && size < MAX_TURN && size > SETTLED) {
+            size *= SETTLE_SHARE;
+        }
+        boolean turnsBack = rest * lastStep < 0.0 && Math.abs(lastStep) > SLOW_TURN;
+        if (turnsBack) {
+            size = Math.min(size, Math.max(free, TURN_BACK));
+        } else if (soft) {
+            double before = rest * lastStep > 0.0 ? Math.abs(lastStep) : 0.0;
+            size = Math.min(size, Math.max(free, before + TIP_GROWTH));
+        }
+        return Math.copySign(size, rest);
+    }
+
+    // ---- The height ----
+
+    /**
+     * Returns the height of the model in the world. On the ground it stands on the wheels that fit
+     * the drawn tilt, as near to its last height as they allow. In the air it goes with the
+     * vehicle, and no wheel goes into the ground.
+     */
+    private double nextHeight(Tick tick, double drawnY) {
+        double lowest = Double.POSITIVE_INFINITY;
+        double highest = Double.NEGATIVE_INFINITY;
+        for (int wheel = 0; wheel < wheelGround.length; wheel++) {
+            if (wheelTouches[wheel]) {
+                double needed = wheelGround[wheel] - rise(wheel, pitch, roll);
+                lowest = Math.min(lowest, needed);
+                highest = Math.max(highest, needed);
+            }
+        }
+
+        double way = tick.y - tick.oldY;
+        if (tick.flies()) {
+            double step = Math.min(AIR_HEIGHT_STEP, AIR_HEIGHT_SHARE * Math.abs(way));
+            double next = drawnY + way + Math.clamp(-height, -step, step);
+            return Math.max(next, Math.min(highest, drawnY + tick.way + MAX_RISE));
+        }
+        if (highest == Double.NEGATIVE_INFINITY) {
+            // The body lies on an edge. The vehicle's place hops there with each slab that it finds
+            // and loses, and the model does not.
+            lowest = tick.y - LOWEST_ON_EDGE;
+            highest = tick.y;
+        }
+        // After a flight the lowest corner carries the car until it is on all its wheels.
+        double wanted = settles ? highest : Math.clamp(drawnY, lowest, highest);
+        if (Math.abs(wanted - drawnY) > TELEPORT) {
+            return wanted;
+        }
+        double fall = Math.max(tick.way, sinking + FALL_GROWTH);
+        return Math.clamp(wanted, drawnY - fall, drawnY + tick.way + MAX_RISE);
+    }
+
+    // ---- The wheels ----
+
+    /** Each wheel goes to its own ground, up or down, as far as the springs let it. */
+    private void moveWheels(Tick tick, boolean first) {
+        BodySprings.Setting setting =
+                tick.setting == BodySprings.Setting.OFF ? BodySprings.Setting.STRONG : tick.setting;
+        double travel = setting.travel(heavy());
+        for (int wheel = 0; wheel < wheelOffset.length; wheel++) {
+            double wanted = -travel;
+            if (wheelTouches[wheel]) {
+                double place = tick.y + height + rise(wheel, pitch, roll);
+                wanted = Math.clamp(wheelGround[wheel] - place, -travel, travel);
+            }
+            double step = first ? 2.0 * travel : WHEEL_STEP;
+            wheelOffset[wheel] += Math.clamp(wanted - wheelOffset[wheel], -step, step);
+        }
+    }
+
+    // ---- The body ----
+
+    private void moveSprings(Tick tick, boolean first, double drawnY) {
+        boolean lands = tick.landing >= 0.0;
+        double rise = first || tick.flies() || lands ? 0.0 : tick.y + height - drawnY;
+        double landing = lands ? 2.0 * Math.max(tick.landing, SOFTEST_LANDING) : 0.0;
+        if (tick.handedOver) {
+            seenSpeed = tick.speed;
+            seenHeading = tick.heading;
+        }
+        BodySprings.step(
+                springs,
+                tick.setting,
+                heavy(),
+                BodySprings.accel(tick.speed, seenSpeed),
+                BodySprings.side(tick.speed, tick.heading, seenHeading, tick.drifting),
+                tick.flies(),
+                tick.braking,
+                landing,
+                BodySprings.rough(rise, climb, tick.ground != seenGround));
+        climb = rise;
+        seenSpeed = tick.speed;
+        seenHeading = tick.heading;
+        seenGround = tick.ground;
+    }
+
+    /** The engine shakes the body most at idle and in a burnout; the road adds to it with speed. */
+    private void shake(Tick tick) {
+        oldRevs = revs;
+        oldRumble = rumble;
+        revs = 0.0;
+        rumble = 0.0;
+        if (!tick.engineOn || tick.setting == BodySprings.Setting.OFF) {
+            return;
+        }
+        double speedShare = Math.min(1.0, Math.abs(tick.speed) / tick.topSpeed);
+        revs = tick.burnout ? 1.5 : 1.0 - 0.75 * Math.min(1.0, 4.0 * speedShare);
+        rumble = tick.flies() ? 0.0 : speedShare * roughness(tick.ground);
+    }
+
+    private static double roughness(GroundKind ground) {
+        return switch (ground) {
+            case ROAD -> 0.35;
+            case SAND -> 0.7;
+            case GRASS, DIRT, MUD, ICE -> 1.0;
+        };
+    }
+
+    // ---- What a frame reads ----
+
+    /** Returns the drawn tilt along the length in degrees; above 0 the nose is up. */
+    double pitchDegrees() {
+        return pitch;
+    }
+
+    /** Returns the drawn tilt to the side in degrees; above 0 the right side is up. */
+    double rollDegrees() {
+        return roll;
+    }
+
+    /** Returns how many blocks the model stands above the vehicle's place. */
+    double height() {
+        return height;
+    }
+
+    /** Returns how many blocks a wheel stands above its place in the tilted model. */
+    double wheelOffset(int wheel) {
+        return wheelOffset[wheel];
+    }
+
+    /** Returns the springs, without the shake of the engine. */
+    BodySprings.State springs() {
+        return springs;
+    }
+
+    /**
+     * Returns the pose for the renderer of this frame. The object is reused, so only the renderer
+     * asks here: it draws after others have asked for a pose of their own.
+     *
+     * @param partialTick the part of the running tick, 0 to 1
+     */
+    Pose drawnPose(float partialTick) {
+        return pose(drawn, partialTick);
+    }
+
+    /**
+     * Returns the pose for the camera or a rider. The object is reused: read it at once and do not
+     * keep it.
+     *
+     * @param partialTick the part of the running tick, 0 to 1
+     */
+    Pose pose(float partialTick) {
+        return pose(asked, partialTick);
+    }
+
+    /**
+     * Returns the pose at the end of this tick without the shake of the engine and of the road: the
+     * riders themselves sit in it. The object is reused, as that of {@link #pose(float)}.
+     */
+    Pose seatPose() {
+        return pose(asked, 1.0F, 0.0, 0.0);
+    }
+
+    private Pose pose(Pose out, float partialTick) {
+        return pose(
+                out,
+                partialTick,
+                Mth.lerp(partialTick, oldRevs, revs),
+                Mth.lerp(partialTick, oldRumble, rumble));
+    }
+
+    private Pose pose(Pose out, float partialTick, double engine, double road) {
+        double seconds = (ticks + partialTick) * SECONDS_PER_TICK;
+        double shakeLean = Math.toRadians(shakeDegrees(engine, road, seconds, heavy()));
+        double hop = hop(engine, road, seconds, heavy());
+
+        out.kind = kind;
+        out.pivotForward = ground == null ? 0.0 : ground.pivotForward();
+        out.pitch = Math.toRadians(Mth.lerp(partialTick, oldPitch, pitch));
+        out.roll = Math.toRadians(Mth.lerp(partialTick, oldRoll, roll));
+        out.height = Mth.lerp(partialTick, oldHeight, height);
+        out.nose = Mth.lerp(partialTick, springs.oldNoseRadians(), springs.noseRadians());
+        out.lean =
+                Mth.lerp(partialTick, springs.oldLeanRadians(), springs.leanRadians()) + shakeLean;
+        // The body hops by as much as its edge sinks in the shake, so the shake never presses it.
+        out.lift =
+                Mth.lerp(partialTick, springs.oldLiftBlocks(), springs.liftBlocks())
+                        + hop
+                        + Math.abs(shakeLean) * (heavy() ? 1.8 : 1.4);
+        if (out.wheels.length != wheelOffset.length) {
+            out.wheels = new double[wheelOffset.length];
+        }
+        for (int wheel = 0; wheel < wheelOffset.length; wheel++) {
+            out.wheels[wheel] = Mth.lerp(partialTick, oldWheelOffset[wheel], wheelOffset[wheel]);
+        }
+        out.update();
+        return out;
+    }
+
+    /** Returns the roll of the engine shake and of the road at a moment, in degrees. */
+    private static double shakeDegrees(double engine, double road, double seconds, boolean heavy) {
+        return engine * (heavy ? 0.08 : 0.1375) * Math.sin(engineAngle(seconds, heavy))
+                + road * 0.1125 * Math.sin(23.0 * seconds) * Math.sin(37.7 * seconds + 1.0);
+    }
+
+    /** Returns how far the engine and the road lift the body at a moment, in blocks. */
+    private static double hop(double engine, double road, double seconds, boolean heavy) {
+        return engine
+                        * (heavy ? 0.003 : 0.00225)
+                        * (1.0 + Math.sin(2.0 * engineAngle(seconds, heavy)))
+                + road * 0.0075 * (1.0 + Math.sin(41.0 * seconds) * Math.sin(29.3 * seconds + 2.0));
+    }
+
+    /** The engine of the Jeep shakes 9 times in a second, that of the truck 6.5 times. */
+    private static double engineAngle(double seconds, boolean heavy) {
+        return 2.0 * Math.PI * (heavy ? 6.5 : 9.0) * seconds;
+    }
+
+    /**
+     * How a vehicle is drawn at one moment. The numbers count in blocks of the game and in the
+     * frame of GeckoLib's models: x to the right, y up and z to the rear, from the vehicle's place.
+     *
+     * <p>The whole model turns about the point between its first and last axle at the height of the
+     * ground, first by the roll and then by the pitch. The body turns on its springs in the same
+     * order, about a point inside it.
+     */
+    static final class Pose {
+        private VehicleKind kind = VehicleKind.JEEP;
+        private double pivotForward;
+        private double pitch;
+        private double roll;
+        private double height;
+        private double nose;
+        private double lean;
+        private double lift;
+        private double[] wheels = {};
+
+        private final Matrix4f ground = new Matrix4f();
+        private final Matrix4f spring = new Matrix4f();
+        private final Matrix4f body = new Matrix4f();
+        private final Quaternionf turn = new Quaternionf();
+        private final Vector3f springAngles = new Vector3f();
+        private final Vector3f springWay = new Vector3f();
+        private final Vector3f worldUp = new Vector3f(0.0F, 1.0F, 0.0F);
+
+        private void update() {
+            float pivot = (float) pivotForward;
+            ground.translation(0.0F, (float) height, -pivot)
+                    .rotateX((float) pitch)
+                    .rotateZ((float) roll)
+                    .translate(0.0F, 0.0F, pivot);
+            float middleUp = kind == VehicleKind.TRUCK ? 1.8F : 1.4F;
+            float middleForward = kind == VehicleKind.TRUCK ? -3.16F : 0.0F;
+            spring.translation(0.0F, middleUp + (float) lift, -middleForward)
+                    .rotateX((float) nose)
+                    .rotateZ((float) lean)
+                    .translate(0.0F, -middleUp, middleForward);
+            ground.mul(spring, body);
+            spring.getUnnormalizedRotation(turn).getEulerAnglesZYX(springAngles);
+            ground.getUnnormalizedRotation(turn).transformInverse(worldUp.set(0.0F, 1.0F, 0.0F));
+        }
+
+        /** Returns the tilt of the whole model along its length in radians; above 0 = nose up. */
+        double groundPitch() {
+            return pitch;
+        }
+
+        /** Returns the pitch of the body with its springs in radians; above 0 = nose up. */
+        double bodyPitch() {
+            return pitch + nose;
+        }
+
+        /** Returns the roll of the body with its springs in radians; above 0 = right side up. */
+        double bodyRoll() {
+            return roll + lean;
+        }
+
+        /** Returns how many blocks the model stands above the vehicle's place. */
+        double height() {
+            return height;
+        }
+
+        /**
+         * Returns how far a wheel stands above its place in the tilted model, in blocks; 0 before
+         * the first tick of the vehicle.
+         */
+        double wheel(int wheel) {
+            return wheel < wheels.length ? wheels[wheel] : 0.0;
+        }
+
+        /** Returns the move of the whole model; nobody may write it. */
+        Matrix4f ground() {
+            return ground;
+        }
+
+        /**
+         * Returns the turn of the body on its springs, inside the model: the angles about x, y and
+         * z in radians, for a bone that turns about z, then y, then x. Nobody may write it.
+         */
+        Vector3f springAngles() {
+            return springAngles;
+        }
+
+        /**
+         * Returns how far the springs carry a point in the middle of the vehicle, at the height of
+         * the ground, inside the model. The object is reused.
+         *
+         * @param forward the point, in blocks ahead of the vehicle's place
+         */
+        Vector3f springWay(double forward) {
+            float rear = (float) -forward;
+            return spring.transformPosition(0.0F, 0.0F, rear, springWay).sub(0.0F, 0.0F, rear);
+        }
+
+        /** Returns the direction straight up in the world, inside the model; do not write it. */
+        Vector3f worldUp() {
+            return worldUp;
+        }
+
+        /**
+         * Moves a point of the body with the body.
+         *
+         * @param forward blocks ahead of the vehicle's place
+         * @param left blocks to the left of it
+         * @param up blocks above it
+         * @param out takes the moved point: x to the right, y up, z to the rear
+         * @return {@code out}
+         */
+        Vector3f moveWithBody(double forward, double left, double up, Vector3f out) {
+            return body.transformPosition((float) -left, (float) up, (float) -forward, out);
+        }
+
+        /** As {@link #moveWithBody}, for a point that does not feel the springs. */
+        Vector3f moveWithGround(double forward, double left, double up, Vector3f out) {
+            return ground.transformPosition((float) -left, (float) up, (float) -forward, out);
+        }
+
+        /** Writes the turn of the body, springs and all, into a quaternion and returns it. */
+        Quaternionf turnOfBody(Quaternionf out) {
+            return body.getUnnormalizedRotation(out);
+        }
+    }
 }

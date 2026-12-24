@@ -4,5 +4,11 @@
  * ClientPacketListenerMixin}), the selected item's name colour above the hotbar ({@code HudMixin}),
  * the server's check of a park vehicle's moves ({@code VehicleMovePacketMixin}) and what its riders
  * pick up ({@code VehicleItemPickupMixin}).
+ *
+ * <p>Seven client hooks belong to the riders of a park vehicle: the camera ({@code CameraMixin}),
+ * the wider view in a boost ({@code AbstractClientPlayerMixin}), no empty hand of the game over the
+ * steering wheel ({@code ItemInHandRendererMixin}), the drawn rider, who tilts with the seat and
+ * holds the wheel ({@code AvatarRendererMixin}, {@code LivingEntityRendererMixin}, {@code
+ * HumanoidModelMixin}), and his upright figure in the inventory ({@code InventoryScreenMixin}).
  */
 package net.dumbcode.projectnublar.mixin;

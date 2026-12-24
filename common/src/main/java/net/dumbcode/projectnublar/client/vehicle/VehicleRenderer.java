@@ -6,6 +6,8 @@ import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.phys.AABB;
@@ -19,6 +21,12 @@ import org.jetbrains.annotations.Nullable;
  * <p>Client render thread only.
  */
 public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, EntityRenderState> {
+    /** The round shadow that the game lays under each entity: its radius in blocks. */
+    private static final float JEEP_SHADOW = 1.8F;
+
+    /** The shadow stands at the seats, so it lies under the cab and not under the deck. */
+    private static final float TRUCK_SHADOW = 2.2F;
+
     private final VehicleKind kind;
     private final VehicleBones bones;
 
@@ -33,12 +41,23 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
         this.kind = kind;
         this.bones = VehicleBones.of(kind);
         withScale((float) kind.spec().scale());
-        addLayers();
+        shadowRadius =
+                switch (kind) {
+                    case JEEP -> JEEP_SHADOW;
+                    case TRUCK -> TRUCK_SHADOW;
+                };
+        addLayers(context);
     }
 
     /** Adds what is drawn on top of the model, in this order. */
-    private void addLayers() {
+    private void addLayers(EntityRendererProvider.Context context) {
         withRenderLayer(new VehicleDyeLayer(this, kind));
+        withRenderLayer(
+                new DriverHandsLayer(
+                        this,
+                        bones,
+                        new PlayerModel(context.bakeLayer(ModelLayers.PLAYER), false),
+                        new PlayerModel(context.bakeLayer(ModelLayers.PLAYER_SLIM), true)));
         withRenderLayer(new GhostPartLayer(this, bones));
     }
 
@@ -51,10 +70,15 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
         state.addGeckolibData(VehicleRenderKeys.PARTS, vehicle.parts());
         state.addGeckolibData(VehicleRenderKeys.VARIATION, vehicle.variation());
         state.addGeckolibData(VehicleRenderKeys.DYE, vehicle.dye());
+        state.addGeckolibData(VehicleRenderKeys.PAINT, vehicle.paint());
         state.addGeckolibData(VehicleRenderKeys.FLAGS, vehicle.flags());
         state.addGeckolibData(VehicleRenderKeys.GHOST_PART, GhostPart.shownOn(vehicle));
 
-        WheelSpin wheels = VehicleClientState.of(vehicle).wheels;
+        VehicleClientState client = VehicleClientState.of(vehicle);
+        state.addGeckolibData(VehicleRenderKeys.BODY_POSE, client.body.drawnPose(partialTick));
+        state.addGeckolibData(VehicleRenderKeys.WHEEL_MODE, VehicleView.wheelModeIn(vehicle));
+
+        WheelSpin wheels = client.wheels;
         state.addGeckolibData(VehicleRenderKeys.WHEEL_SPIN, wheels.front(partialTick));
         state.addGeckolibData(VehicleRenderKeys.REAR_WHEEL_SPIN, wheels.rear(partialTick));
         state.addGeckolibData(VehicleRenderKeys.STEER, wheels.steer(partialTick));
@@ -71,7 +95,8 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
     }
 
     /**
-     * Puts the entity's place on the model over the entity, and a body with no wheel on the ground.
+     * Puts the entity's place on the model over the entity, tilts the model with the ground or the
+     * flight, and puts a body with no wheel on the ground.
      */
     @Override
     public void adjustRenderPose(RenderPassInfo<EntityRenderState> pass) {
@@ -80,8 +105,8 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
     }
 
     /**
-     * Hides the parts that are not on and turns the wheels. The ghost pass runs this too and then
-     * decides itself what shows.
+     * Hides the parts that are not on, turns the wheels and moves the body on its springs. The
+     * ghost pass runs this too and then decides itself what shows.
      */
     @Override
     public void adjustModelBonesForRender(

@@ -4,6 +4,7 @@ import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -11,10 +12,12 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 
 /**
  * The bones of one kind of vehicle: which of them show with which part, how low the body rests
- * without wheels, and how the wheels and the steering wheel turn. No vehicle has an animation clip.
+ * without wheels, how the wheels and the steering wheel turn, and how the body and each wheel move
+ * on the springs. No vehicle has an animation clip.
  *
  * <p>In GeckoLib's model space the nose points to −z, up is +y and the left side of the vehicle is
  * −x (the model file has it at +x). A turn above 0 goes against the clock for a viewer at the
@@ -24,10 +27,12 @@ import org.jetbrains.annotations.Nullable;
  * <p>Immutable.
  */
 final class VehicleBones {
-    private static final String STEERING_WHEEL = "steering_wheel";
+    static final String BODY = "body";
+    static final String STEERING_WHEEL = "steering_wheel";
+    private static final String BACKREST = "backrest_driver";
 
     /** The steering wheel turns by this angle from the middle to full lock. */
-    private static final double FULL_LOCK_DEGREES = 200.0;
+    static final double FULL_LOCK_DEGREES = 200.0;
 
     private static final float PIXELS_PER_BLOCK = 16.0F;
 
@@ -101,7 +106,7 @@ final class VehicleBones {
             byBit.set(spec.cabBit(), List.of("cab"));
             byBit.set(spec.deckBit(), List.of("deck"));
         }
-        byBit.set(spec.seatsBit(), List.of("seats", "backrest_driver"));
+        byBit.set(spec.seatsBit(), List.of("seats", BACKREST));
         bonesOfPart = List.copyOf(byBit);
         allWheels = wheelBits;
     }
@@ -114,16 +119,41 @@ final class VehicleBones {
         };
     }
 
+    /** Returns the measures of the vehicle. */
+    VehicleSpec spec() {
+        return spec;
+    }
+
     /**
-     * Moves the model so that the entity's place on it is over the entity, and lets a body with no
-     * wheel rest on the ground.
+     * Moves the model so that the entity's place on it is over the entity, tilts it with the ground
+     * or the flight, and lets a body with no wheel rest on the ground.
      *
      * @param pass the pass, already turned and scaled: its pose counts blocks of the model file
      */
     void place(RenderPassInfo<EntityRenderState> pass) {
         float scale = (float) spec.scale();
         int parts = pass.getGeckolibData(VehicleRenderKeys.PARTS);
-        pass.poseStack().translate(0.0F, -drop(parts) / scale, placeForward / scale);
+        PoseStack poses = pass.poseStack();
+
+        // The move of the pose counts blocks of the game.
+        poses.scale(1.0F / scale, 1.0F / scale, 1.0F / scale);
+        poses.mulPose(pass.getGeckolibData(VehicleRenderKeys.BODY_POSE).ground());
+        poses.scale(scale, scale, scale);
+        poses.translate(0.0F, -drop(parts) / scale, placeForward / scale);
+    }
+
+    /**
+     * Returns a place on the vehicle as a point of the model file.
+     *
+     * @param forward blocks of the game ahead of the entity's place
+     * @param left blocks to the left of it
+     * @param up blocks above it
+     * @param out takes the point, in blocks of the file: x to the right, y up, z to the rear
+     * @return {@code out}
+     */
+    Vector3f inFile(double forward, double left, double up, Vector3f out) {
+        double scale = spec.scale();
+        return out.set(-left / scale, up / scale, (-forward - placeForward) / scale);
     }
 
     /**
@@ -137,13 +167,24 @@ final class VehicleBones {
     }
 
     /**
-     * Sets the bones of a pass: the parts that are not on hide, and the wheels turn.
+     * Sets the bones of a pass: the parts that are not on hide, the wheels turn, and the body and
+     * the wheels move on the springs.
      *
      * @param pass the pass; it holds the values of {@link VehicleRenderKeys}
      * @param bones its bones
      */
     void pose(RenderPassInfo<EntityRenderState> pass, BoneSnapshots bones) {
         showParts(bones, pass.getGeckolibData(VehicleRenderKeys.PARTS));
+        if (pass.getGeckolibData(VehicleRenderKeys.WHEEL_MODE)) {
+            // It stands between the driver's camera and his hands.
+            BoneSnapshot backrest = bone(bones, BACKREST);
+            if (backrest != null) {
+                backrest.skipRender(true).skipChildrenRender(true);
+            }
+        }
+        BodyMotion.Pose pose = pass.getGeckolibData(VehicleRenderKeys.BODY_POSE);
+        moveBody(bones, pose);
+        moveWheels(bones, pose);
         turnWheels(
                 bones,
                 pass.getGeckolibData(VehicleRenderKeys.WHEEL_SPIN),
@@ -169,6 +210,39 @@ final class VehicleBones {
                 if (bone != null) {
                     bone.skipRender(hidden).skipChildrenRender(hidden);
                 }
+            }
+        }
+    }
+
+    /**
+     * Moves the body on its springs, with all that hangs on it. The wheels are no part of it.
+     *
+     * @param bones the bones of this frame
+     * @param pose the pose of the vehicle
+     */
+    private void moveBody(BoneSnapshots bones, BodyMotion.Pose pose) {
+        BoneSnapshot body = bone(bones, BODY);
+        if (body == null) {
+            return;
+        }
+        // The bone turns about the origin of the file, so it moves by the way of that point.
+        // GeckoLib counts the way of a bone to the left, against its own model space.
+        float pixels = PIXELS_PER_BLOCK / (float) spec.scale();
+        Vector3f way = pose.springWay(-placeForward);
+        Vector3f angles = pose.springAngles();
+        body.setTranslation(-way.x * pixels, way.y * pixels, way.z * pixels)
+                .setRotation(angles.x, angles.y, angles.z);
+    }
+
+    /** Moves each wheel to its own ground: straight up or down in the world, also on a slope. */
+    private void moveWheels(BoneSnapshots bones, BodyMotion.Pose pose) {
+        float pixels = PIXELS_PER_BLOCK / (float) spec.scale();
+        Vector3f up = pose.worldUp();
+        for (int wheel = 0; wheel < spec.wheelCount(); wheel++) {
+            BoneSnapshot bone = bone(bones, bonesOfPart.get(spec.wheelBit(wheel)).getFirst());
+            if (bone != null) {
+                float offset = (float) pose.wheel(wheel) * pixels;
+                bone.setTranslation(-up.x * offset, up.y * offset, up.z * offset);
             }
         }
     }

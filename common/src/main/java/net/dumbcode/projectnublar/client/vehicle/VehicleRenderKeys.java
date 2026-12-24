@@ -16,8 +16,11 @@ final class VehicleRenderKeys {
     /** The variation, from 1. */
     static final DataTicket<Integer> VARIATION = ticket("variation", Integer.class);
 
-    /** The two dyes. The entity keeps the object, so a frame makes none. */
+    /** The dyes of the body and the stripes. The entity keeps the object, so a frame makes none. */
     static final DataTicket<MachineDye> DYE = ticket("dye", MachineDye.class);
+
+    /** The colours of all four zones in one number, as {@code VehiclePaint} packs them. */
+    static final DataTicket<Integer> PAINT = ticket("paint", Integer.class);
 
     /** The bit of the part that shows see-through, or {@link GhostPart#NONE}. */
     static final DataTicket<Integer> GHOST_PART = ticket("ghost_part", Integer.class);
@@ -37,14 +40,13 @@ final class VehicleRenderKeys {
     /** The state bits of the vehicle: brake, lights, boost and the others. */
     static final DataTicket<Integer> FLAGS = ticket("flags", Integer.class);
 
-    // Nothing writes the next five yet: they are for the body movement, the driver's view, the
-    // wipers, the doors and the speed needle.
-
-    /** The body on its springs. The vehicle keeps the object, so a frame makes none. */
-    static final DataTicket<BodyMotion> BODY_POSE = ticket("body_pose", BodyMotion.class);
+    /** The tilt, the height, the wheels and the springs. The vehicle keeps the object. */
+    static final DataTicket<BodyMotion.Pose> BODY_POSE = ticket("body_pose", BodyMotion.Pose.class);
 
     /** Whether the local driver looks over the wheel with his hands on it. */
     static final DataTicket<Boolean> WHEEL_MODE = ticket("wheel_mode", Boolean.class);
+
+    // Nothing writes the next three yet: they are for the wipers, the doors and the speed needle.
 
     /** The stroke of the wipers. */
     static final DataTicket<Float> WIPER = ticket("wiper", Float.class);

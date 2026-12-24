@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,14 +31,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -409,6 +413,383 @@ class VehicleBonesTest {
         return vehicle;
     }
 
+    // ---- The body on the ground, in the air and on its springs ----
+
+    /**
+     * Two wheels of a Jeep, front right and rear left, stand 0.1 block lower than the others and
+     * then roll over a step of that height. The car stays level on the other two all the time.
+     */
+    @Test
+    void aWheelOverAStepRisesAndTheBodyDoesNot() throws IOException {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = standing();
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        run(motion, tick, 5, pose -> onHeights(VehicleKind.JEEP, pose, 0.1, 0.0, 0.0, 0.1));
+        jeep.draw(frame(motion, 1.0F));
+        double low = jeep.place("wheel_front_right", 0, 0, 0).y;
+        double other = jeep.place("wheel_front_left", 0, 0, 0).y;
+        double seat = jeep.place("seats", 0, 0, 0).y;
+        assertEquals(0.1, other - low, 0.001);
+
+        tick.way = 0.2;
+        run(motion, tick, 5, pose -> onHeights(VehicleKind.JEEP, pose, 0.1, 0.1, 0.1, 0.1));
+        jeep.draw(frame(motion, 1.0F));
+        assertEquals(low + 0.1, jeep.place("wheel_front_right", 0, 0, 0).y, 0.001);
+        assertEquals(low + 0.1, jeep.place("wheel_rear_left", 0, 0, 0).y, 0.001);
+        assertEquals(other, jeep.place("wheel_front_left", 0, 0, 0).y, 0.001);
+        assertEquals(seat, jeep.place("seats", 0, 0, 0).y, 0.001);
+    }
+
+    @Test
+    void aWheelHangsStraightDownAlsoOnASlope() throws IOException {
+        BodyMotion motion = new BodyMotion();
+        double front = 1.685 * Math.sin(Math.toRadians(20.0));
+        run(
+                motion,
+                standing(),
+                5,
+                pose ->
+                        onHeights(
+                                VehicleKind.TRUCK, pose, front, -9.0, -front, front, -9.0, -front),
+                VehicleKind.TRUCK);
+        Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
+        truck.draw(frame(motion, 1.0F));
+
+        // The middle axle has no ground. Its wheels hang 0.223 block below the line of the others.
+        Vector3f first = truck.place("wheel_front_left", 0, 0, 0);
+        Vector3f middle = truck.place("wheel_middle_left", 0, 0, 0);
+        Vector3f last = truck.place("wheel_rear_left", 0, 0, 0);
+        double share = 5.50 / 7.32;
+        assertEquals(first.y + (last.y - first.y) * share - 0.223, middle.y, 0.01);
+        assertEquals(first.z + (last.z - first.z) * share, middle.z, 0.01);
+    }
+
+    /** The nose up by 20 degrees: the front axle is 1.15 blocks higher than the rear one. */
+    @Test
+    void theModelTurnsWithTheGroundAboutTheMiddleOfItsAxles() throws IOException {
+        BodyMotion climbs = new BodyMotion();
+        run(climbs, standing(), 1, pose -> tilted(VehicleKind.JEEP, pose, 20.0, 0.0));
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        jeep.draw(frame(climbs, 1.0F));
+        // The hub is 0.55 above the ground: 1.69 cos − 0.55 sin ahead, 1.69 sin + 0.55 cos up.
+        assertPlace(1.40, 1.08, 1.09, jeep.place("wheel_front_left", 0, 0, 0));
+        assertPlace(-1.77, 1.08, -0.06, jeep.place("wheel_rear_left", 0, 0, 0));
+
+        BodyMotion banks = new BodyMotion();
+        run(banks, standing(), 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 20.0));
+        jeep.draw(frame(banks, 1.0F));
+        // The right side is up, so both wheels lean to the left.
+        assertPlace(
+                1.69, 1.08 * 0.94 + 0.55 * 0.342, 0.15, jeep.place("wheel_front_left", 0, 0, 0));
+        assertPlace(
+                1.69, -1.08 * 0.94 + 0.55 * 0.342, 0.89, jeep.place("wheel_front_right", 0, 0, 0));
+    }
+
+    /** Nose up and right side up together: the roll turns the model first, then the pitch. */
+    @Test
+    void theRollComesBeforeThePitch() throws IOException {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = flying(20.0, 20.0);
+        run(motion, tick, 40, pose -> {});
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_open");
+        jeep.draw(frame(motion, 1.0F));
+
+        // One block to the right of the pivot of the body: up by sin 20 × cos 20, and by sin 20 ×
+        // sin 20 to the rear. The other order would leave it at the same place along the car.
+        Vector3f right = jeep.place("body", 1.0 / 1.4, 0, 0).sub(jeep.place("body", 0, 0, 0));
+        assertPlace(-0.117, -0.940, 0.321, right);
+    }
+
+    @Test
+    void aParkedCarProbesOnceInTwentyTicks() {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = standing();
+        int[] probes = {0};
+        run(motion, tick, 1, pose -> probes[0]++);
+        assertEquals(1, probes[0], "it asks when it comes into view");
+        run(motion, tick, 60, pose -> probes[0]++);
+        assertEquals(4, probes[0], "three times in sixty ticks");
+
+        tick.way = 0.5;
+        run(motion, tick, 10, pose -> probes[0]++);
+        assertEquals(14, probes[0], "in each tick while it moves");
+    }
+
+    @Test
+    void atACliffEdgeTheBodyStaysLevel() throws IOException {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = standing();
+        tick.way = 0.2;
+        double none = Double.NaN;
+        run(motion, tick, 5, pose -> onHeights(VehicleKind.JEEP, pose, 0.0, 0.0, 0.0, 0.0));
+        run(motion, tick, 20, pose -> onHeights(VehicleKind.JEEP, pose, none, 0.0, none, 0.0));
+
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        jeep.draw(frame(motion, 1.0F));
+        assertEquals(0.0, motion.pitchDegrees(), 1.0E-9);
+        assertEquals(0.0, motion.rollDegrees(), 1.0E-9);
+        assertPlace(1.69, 1.08, 0.55 - 0.17, jeep.place("wheel_front_left", 0, 0, 0));
+        assertPlace(-1.69, 1.08, 0.55, jeep.place("wheel_rear_left", 0, 0, 0));
+    }
+
+    @Test
+    void anotherPlayersCarInTheAirIsDrawnWithItsPitchAndRollAndLevelAgainAfterTheLanding()
+            throws IOException {
+        BodyMotion motion = new BodyMotion();
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        run(motion, standing(), 2, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        BodyMotion.Tick flight = flying(15.0, -10.0);
+        flight.pitchComesLate = true;
+        run(motion, flight, 12, pose -> {});
+        assertEquals(15.0, motion.pitchDegrees(), 0.01);
+        assertEquals(-10.0, motion.rollDegrees(), 0.01);
+        jeep.draw(frame(motion, 1.0F));
+        double left = jeep.place("wheel_front_left", 0, 0, 0).y;
+        double right = jeep.place("wheel_front_right", 0, 0, 0).y;
+        double rear = jeep.place("wheel_rear_left", 0, 0, 0).y;
+        assertTrue(left > rear + 0.8, "the nose is up");
+        assertTrue(left > right + 0.3, "the left side is up");
+
+        run(motion, standing(), 12, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        jeep.draw(frame(motion, 1.0F));
+        assertPlace(1.69, 1.08, 0.55, jeep.place("wheel_front_left", 0, 0, 0));
+        assertPlace(-1.69, -1.08, 0.55, jeep.place("wheel_rear_right", 0, 0, 0));
+    }
+
+    @Test
+    void aCarThatLandsTiltedTurnsOntoItsWheelsByFiveDegreesPerTick() {
+        BodyMotion motion = new BodyMotion();
+        run(motion, flying(-30.0, 20.0), 30, pose -> {});
+        assertEquals(-30.0, motion.pitchDegrees(), 0.01);
+        assertEquals(20.0, motion.rollDegrees(), 0.01);
+
+        double[] pitch = {-25.1, -20.2, -15.3, -10.4, -5.5, -0.6};
+        double[] roll = {15.1, 10.2, 5.3, 0.4};
+        BodyMotion.Tick tick = standing();
+        tick.way = 0.5;
+        tick.landing = 0.5;
+        for (int i = 0; i < pitch.length; i++) {
+            run(motion, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+            tick.landing = -1.0;
+            assertEquals(pitch[i], motion.pitchDegrees(), 0.01, "tick " + i);
+            assertEquals(i < roll.length ? roll[i] : 0.0, motion.rollDegrees(), 0.21, "tick " + i);
+            assertLowestWheelOnGround(motion);
+        }
+    }
+
+    /** No wheel goes into the ground and one stands on it. */
+    private static void assertLowestWheelOnGround(BodyMotion motion) {
+        double lowest = Double.POSITIVE_INFINITY;
+        for (int side = -1; side <= 1; side += 2) {
+            for (int end = -1; end <= 1; end += 2) {
+                Vector3f foot =
+                        motion.pose(1.0F)
+                                .moveWithGround(1.69 * end, 1.08 * side, 0, new Vector3f());
+                lowest = Math.min(lowest, foot.y);
+            }
+        }
+        assertEquals(0.0, lowest, 0.01);
+    }
+
+    @Test
+    void theEngineShakesTheBodyOfAJeepWithADriverByOneHundredthOfABlockAtIdleAndNotItsWheels()
+            throws IOException {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = standing();
+        tick.engineOn = true;
+        run(motion, tick, 3, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+
+        double[] body = movementInASecond(motion, tick, "body", 1.0);
+        double[] wheel = movementInASecond(motion, tick, "wheel_front_right", 0.0);
+        assertEquals(0.010, body[1], 0.001, "the edge of the body goes up and down");
+        assertEquals(0.0, wheel[1], 1.0E-6);
+        assertTrue(body[0] > 9.0 * 2.0 - 3.0, "nine times in a second: " + body[0]);
+    }
+
+    @Test
+    void withNoDriverAndWithBodyMovementOffNothingShakes() throws IOException {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = standing();
+        run(motion, tick, 3, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        assertEquals(0.0, movementInASecond(motion, tick, "body", 1.0)[1], 1.0E-6);
+
+        tick.engineOn = true;
+        tick.speed = 28.0;
+        tick.way = 1.4;
+        tick.setting = BodySprings.Setting.OFF;
+        run(motion, tick, 3, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        assertEquals(0.0, movementInASecond(motion, tick, "body", 1.0)[1], 1.0E-6);
+    }
+
+    /**
+     * Draws one second in steps of a hundredth, and returns how often a point changes between up
+     * and down and how far it moves in height.
+     */
+    private static double[] movementInASecond(
+            BodyMotion motion, BodyMotion.Tick tick, String bone, double right) throws IOException {
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_open");
+        double lowest = Double.POSITIVE_INFINITY;
+        double highest = Double.NEGATIVE_INFINITY;
+        double before = Double.NaN;
+        double way = 0.0;
+        int turns = 0;
+        for (int i = 0; i < 100; i++) {
+            if (i % 5 == 0) {
+                run(motion, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+            }
+            jeep.draw(frame(motion, i % 5 / 5.0F));
+            double now = jeep.place(bone, right, 0, 0).y;
+            lowest = Math.min(lowest, now);
+            highest = Math.max(highest, now);
+            if ((now - before) * way < 0.0) {
+                turns++;
+            }
+            if (now != before && !Double.isNaN(before)) {
+                way = now - before;
+            }
+            before = now;
+        }
+        return new double[] {turns, highest - lowest};
+    }
+
+    /** In the springs, the wheels stay where they are and all that hangs on the body moves. */
+    @Test
+    void pullingAwayLiftsTheNoseOfTheBodyAndALeftTurnLeansItToTheRight() throws IOException {
+        BodyMotion pullsAway = new BodyMotion();
+        BodyMotion.Tick tick = standing();
+        run(pullsAway, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        for (int i = 0; i < 6; i++) {
+            tick.speed += 1.0;
+            run(pullsAway, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        }
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_open");
+        jeep.draw(frame(pullsAway, 1.0F));
+        double front = jeep.place("body", 0, 0, -1).y;
+        double rear = jeep.place("body", 0, 0, 1).y;
+        assertTrue(front > rear + 0.10, "nose " + front + ", tail " + rear);
+        assertPlace(1.69, 1.08, 0.55, jeep.place("wheel_front_left", 0, 0, 0));
+
+        BodyMotion turnsLeft = new BodyMotion();
+        tick = standing();
+        tick.speed = 14.0;
+        run(turnsLeft, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        for (int i = 0; i < 6; i++) {
+            tick.heading += 0.07;
+            run(turnsLeft, tick, 1, pose -> tilted(VehicleKind.JEEP, pose, 0.0, 0.0));
+        }
+        jeep.draw(frame(turnsLeft, 1.0F));
+        double left = jeep.place("body", -1, 0, 0).y;
+        double right = jeep.place("body", 1, 0, 0).y;
+        assertTrue(left > right + 0.10, "left " + left + ", right " + right);
+        assertPlace(1.69, 1.08, 0.55, jeep.place("wheel_front_left", 0, 0, 0));
+    }
+
+    @Test
+    void theDriversBackrestHidesOnlyWithTheHandsOnTheWheel() throws IOException {
+        Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
+        EntityRenderState frame = frame(TRUCK_ALL);
+        assertTrue(truck.draw(frame).contains("backrest_driver"));
+        frame.addGeckolibData(VehicleRenderKeys.WHEEL_MODE, true);
+        Set<String> drawn = truck.draw(frame);
+        assertFalse(drawn.contains("backrest_driver"));
+        assertTrue(drawn.contains("seats"));
+    }
+
+    // ---- Helpers of the tests above ----
+
+    /** Returns a tick of a vehicle that stands still on something. */
+    static BodyMotion.Tick standing() {
+        BodyMotion.Tick tick = new BodyMotion.Tick();
+        tick.stands = true;
+        tick.landing = -1.0;
+        tick.topSpeed = 28.0;
+        return tick;
+    }
+
+    /** Returns a tick of a vehicle in the air, with the nose and the right side up by an angle. */
+    private static BodyMotion.Tick flying(double pitch, double roll) {
+        BodyMotion.Tick tick = standing();
+        tick.stands = false;
+        tick.air = true;
+        tick.airPitch = pitch;
+        tick.airRoll = roll;
+        return tick;
+    }
+
+    private static void run(
+            BodyMotion motion, BodyMotion.Tick tick, int ticks, Consumer<GroundPose> terrain) {
+        run(motion, tick, ticks, terrain, VehicleKind.JEEP);
+    }
+
+    private static void run(
+            BodyMotion motion,
+            BodyMotion.Tick tick,
+            int ticks,
+            Consumer<GroundPose> terrain,
+            VehicleKind kind) {
+        for (int i = 0; i < ticks; i++) {
+            tick.count++;
+            motion.step(kind, tick, terrain);
+        }
+    }
+
+    /** Sets a vehicle on a plane that tilts it by the two angles and holds its place at 0. */
+    static void tilted(VehicleKind kind, GroundPose pose, double pitch, double roll) {
+        VehicleSpec spec = kind.spec();
+        double front = spec.baseline() / 2.0 * Math.sin(Math.toRadians(pitch));
+        double right = spec.track() / 2.0 * Math.sin(Math.toRadians(roll));
+        double[] forward = spec.wheelForward();
+        double middle = (forward[0] + forward[forward.length / 2 - 1]) / 2.0;
+        solve(
+                kind,
+                pose,
+                (along, left) ->
+                        front * Math.clamp((along - middle) * 100.0, -1.0, 1.0)
+                                - right * Math.signum(left));
+    }
+
+    /**
+     * Sets a vehicle on one height per wheel.
+     *
+     * @param heights the ground under each wheel, in the order of the wheels; NaN = none
+     */
+    static void onHeights(VehicleKind kind, GroundPose pose, double... heights) {
+        double[] forward = kind.spec().wheelForward();
+        double[] left = kind.spec().wheelLeft();
+        solve(
+                kind,
+                pose,
+                (along, aside) -> {
+                    int nearest = 0;
+                    for (int wheel = 1; wheel < forward.length; wheel++) {
+                        double way = Math.hypot(along - forward[wheel], aside - left[wheel]);
+                        if (way < Math.hypot(along - forward[nearest], aside - left[nearest])) {
+                            nearest = wheel;
+                        }
+                    }
+                    return heights[nearest];
+                });
+    }
+
+    private static void solve(VehicleKind kind, GroundPose pose, GroundPose.Heights ground) {
+        VehicleSpec spec = kind.spec();
+        GroundPose.solve(
+                pose,
+                ground,
+                spec.wheelForward(),
+                spec.wheelLeft(),
+                spec.baseline(),
+                spec.track(),
+                BodySprings.Setting.STRONG.travel(kind == VehicleKind.TRUCK));
+    }
+
+    /** Returns a frame of a finished vehicle whose body moves. */
+    private static EntityRenderState frame(BodyMotion motion, float partialTick) {
+        EntityRenderState frame = frame(TRUCK_ALL);
+        frame.addGeckolibData(VehicleRenderKeys.BODY_POSE, motion.drawnPose(partialTick));
+        return frame;
+    }
+
     @Test
     void theCullingBoxOfATruckHoldsItsTailAtEveryYawAndItsCabRoofAtThirtySevenDegreesOfPitch() {
         AABB box = VehicleBones.cullingBox(VehicleSpec.TRUCK, 1, 100.0, 64.0, -30.0);
@@ -478,6 +859,57 @@ class VehicleBonesTest {
     }
 
     @Test
+    void aNumberDyeAndASeatDyeAreAPassEachInTheirOwnColour() throws IOException {
+        Drawing jeep = new Drawing(VehicleKind.JEEP, "jeep_open");
+        EntityRenderState frame = frame(BODY | JEEP_WHEELS | JEEP_SEATS);
+        frame.addGeckolibData(VehicleRenderKeys.VARIATION, 3);
+        VehicleDyeLayer layer = new VehicleDyeLayer(jeep.renderer, VehicleKind.JEEP);
+        String folder = "textures/entity/vehicle/";
+        var blueNumber =
+                new Pass(
+                        RenderTypes.entityCutout(
+                                Constants.modLoc(folder + "jeep_open_dye_number.png")),
+                        0xFF3C44AA);
+        var yellowSeats =
+                new Pass(
+                        RenderTypes.entityCutout(
+                                Constants.modLoc(folder + "jeep_open_dye_seats.png")),
+                        0xFFFED83D);
+
+        // Blue is dye 11 and yellow 4, each as its id + 1: the number from bit 10, the seats 15.
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, 12 << 10);
+        assertEquals(List.of(blueNumber), jeep.passes(layer, frame));
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, 5 << 15);
+        assertEquals(List.of(yellowSeats), jeep.passes(layer, frame));
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, 12 << 10 | 5 << 15);
+        // No pixel is in both masks, so the game draws the two in any order.
+        List<Pass> both = jeep.passes(layer, frame);
+        assertEquals(2, both.size());
+        assertEquals(Set.of(blueNumber, yellowSeats), Set.copyOf(both));
+
+        // The seats are off: their colour stays, but there is nothing to draw it on.
+        frame.addGeckolibData(VehicleRenderKeys.PARTS, BODY | JEEP_WHEELS);
+        assertEquals(List.of(blueNumber), jeep.passes(layer, frame));
+    }
+
+    @Test
+    void aTruckTakesASeatDyeAndHasNoNumberToDye() throws IOException {
+        Drawing truck = new Drawing(VehicleKind.TRUCK, "truck_fmtv");
+        EntityRenderState frame = frame(TRUCK_ALL);
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, 12 << 10 | 5 << 15);
+
+        var yellowSeats =
+                new Pass(
+                        RenderTypes.entityCutout(
+                                Constants.modLoc(
+                                        "textures/entity/vehicle/truck_fmtv_dye_seats.png")),
+                        0xFFFED83D);
+        assertEquals(
+                List.of(yellowSeats),
+                truck.passes(new VehicleDyeLayer(truck.renderer, VehicleKind.TRUCK), frame));
+    }
+
+    @Test
     void eachVariationHasItsOwnModelAndTexture() {
         VehicleGeoModel jeep = new VehicleGeoModel(VehicleKind.JEEP);
         List<String> names = List.of("jeep_roll_bar", "jeep_soft_top", "jeep_open");
@@ -497,13 +929,16 @@ class VehicleBonesTest {
     @Test
     void everyTextureAndDyeMaskThatTheRendererNamesIsAFile() {
         List<Identifier> files = new ArrayList<>();
-        for (String ending : List.of("", "_dye_body", "_dye_stripes")) {
+        List<String> endings =
+                List.of("", "_dye_body", "_dye_stripes", "_dye_number", "_dye_seats");
+        for (String ending : endings) {
             files.addAll(VehicleGeoModel.textures(VehicleKind.JEEP, ending));
         }
         files.addAll(VehicleGeoModel.textures(VehicleKind.TRUCK, ""));
         files.addAll(VehicleGeoModel.textures(VehicleKind.TRUCK, "_dye_body"));
+        files.addAll(VehicleGeoModel.textures(VehicleKind.TRUCK, "_dye_seats"));
 
-        assertEquals(11, files.size());
+        assertEquals(18, files.size());
         for (Identifier file : files) {
             String path = "/assets/projectnublar/" + file.getPath();
             assertNotNull(VehicleBonesTest.class.getResource(path), path);
@@ -525,6 +960,8 @@ class VehicleBonesTest {
         frame.addGeckolibData(VehicleRenderKeys.REAR_WHEEL_SPIN, 0.0F);
         frame.addGeckolibData(VehicleRenderKeys.STEER, 0.0F);
         frame.addGeckolibData(VehicleRenderKeys.LOCK, 0.0F);
+        frame.addGeckolibData(VehicleRenderKeys.BODY_POSE, new BodyMotion().drawnPose(1.0F));
+        frame.addGeckolibData(VehicleRenderKeys.WHEEL_MODE, false);
         return frame;
     }
 
@@ -597,7 +1034,7 @@ class VehicleBonesTest {
         }
 
         /** Makes the main pass and poses it, in the order of GeckoLib's performRenderPass. */
-        private RenderPassInfo<EntityRenderState> pass(EntityRenderState frame) {
+        RenderPassInfo<EntityRenderState> pass(EntityRenderState frame) {
             var pass =
                     new RenderPassInfo<EntityRenderState>(
                             renderer, frame, new PoseStack(), noting, null, true) {};
