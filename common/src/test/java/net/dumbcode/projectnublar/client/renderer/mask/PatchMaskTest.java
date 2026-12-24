@@ -604,7 +604,7 @@ class PatchMaskTest {
         String file =
                 switch (model) {
                     case "tyrannosaurus_rex_male" -> "tyrannosaurus_rex/male/eyes";
-                    case "gallimimus" -> "gallimimus/female/eyes";
+                    case "gallimimus" -> "gallimimus/shared/eyes";
                     default -> "brachiosaurus/female/eyes";
                 };
         return Occupancy.of(ShippedSurface.layer(file), 1024, 1024);

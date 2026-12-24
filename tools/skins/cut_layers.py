@@ -5,7 +5,8 @@ Sets: see SETS. With no set it cuts all of them. Then run cut_sheets.py for the 
 
 base.png is the whole painted animal, so a layer that is not drawn never leaves a hole. Every other layer holds exact
 copies of its texels, and a texel is in one of them at most. The head quills of the Sorna raptor and the open frill of
-the Dilophosaurus are in their own layers only. Texels of the flat skin that no face of the model shows are left out.
+the Dilophosaurus are in their own layers only. Texels of the flat skin that no face of the mod's model shows are left
+out. A layer that is the same for both sexes goes once into the folder shared.
 A block (4 x 4 texels) goes to a layer by its colour (OKLab) and by the body part that shows it.
 """
 import argparse
@@ -169,12 +170,14 @@ SETS = {
         title="Velociraptor Sorna, female",
         model=RAPTOR + "models/velociraptor_adult_JP3.bbmodel", rule=raptor_female,
         flat=RAPTOR + "textures/showcase/JP3/velociraptor_adult_female_JP3.png", out=TX / "velociraptor/sorna/female",
+        geo="velociraptor_sorna", shared=("claws", "mouth"),
         small=8,
         layers=["belly", "stripes", "eyesockets", "feet", "claws", "mouth", "nostrils", "eyes"]),
     "velociraptor-sorna-male": dict(
         title="Velociraptor Sorna, male",
         model=RAPTOR + "models/velociraptor_adult_JP3.bbmodel", rule=raptor_male,
         flat=RAPTOR + "textures/showcase/JP3/velociraptor_adult_male_JP3.png", out=TX / "velociraptor/sorna/male",
+        geo="velociraptor_sorna", shared=("claws", "mouth"),
         layers=["belly", "red", "stripes", "blue", "eyesockets", "claws", "mouth", "nostrils", "eyes", "quills"]),
     "dilophosaurus-jptg": dict(
         title="Dilophosaurus JPTG, one body for both sexes",
@@ -198,6 +201,22 @@ def model_faces(spec, assets):
     else:
         faces = load_geo(RES / f"geckolib/models/entity/{spec['model']}.geo.json")
     return [f for f in faces if f["rect"][2] and f["rect"][3]]
+
+
+def layer_file(spec, layer):
+    """Where a layer of a set lies: in the folder of the set and sex, or in the folder shared beside it"""
+    folder = spec["out"].parent / "shared" if layer in spec.get("shared", ()) else spec["out"]
+    return folder / f"{layer}.png"
+
+
+def on_model(spec):
+    """True for a texel that a face of the mod's own model shows. The model of the artist has some faces more."""
+    shown = np.zeros((1024, 1024), bool)
+    for f in load_geo(RES / f"geckolib/models/entity/{spec.get('geo', spec['model'])}.geo.json"):
+        u, v, w, h = (4 * x for x in f["rect"])
+        (left, right), (top, bottom) = sorted((u, u + w)), sorted((v, v + h))
+        shown[math.floor(top + 1e-4):math.ceil(bottom - 1e-4), math.floor(left + 1e-4):math.ceil(right - 1e-4)] = True
+    return shown
 
 
 def painted(spec, assets):
@@ -317,11 +336,14 @@ def main():
         spec = SETS[name]
         tex = painted(spec, args.assets)
         take, base = cut(spec, tex, model_faces(spec, args.assets))
-        spec["out"].mkdir(parents=True, exist_ok=True)
+        shown = on_model(spec)
         for layer, mask in [("base", base), *take.items()]:
+            mask = mask & shown
             out = np.zeros_like(tex)
             out[mask] = tex[mask]
-            Image.fromarray(out).save(spec["out"] / f"{layer}.png")
+            file = layer_file(spec, layer)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(out).save(file)
             print(name, layer, int(mask.sum()), "texels")
 
 

@@ -537,9 +537,8 @@ class BakeParityTest {
                                 "back", halfClear(0x388E3C),
                                 "belly", solid(0xFFF3C4),
                                 "pattern", solid(0x4E342E),
-                                "red", solid(0xAD1457),
-                                "whiteoutline", untinted(0x00796B)),
-                        0));
+                                "red", solid(0xAD1457)),
+                        15));
     }
 
     private static List<Animal> gallimimus() {

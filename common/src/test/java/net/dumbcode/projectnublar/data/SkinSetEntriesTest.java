@@ -445,12 +445,17 @@ class SkinSetEntriesTest {
         assertTrue(line.contains("(jp)") && line.contains("hills, desert"), line);
     }
 
-    /** Only a list of 1 to 16 entries is read entry by entry. */
+    /**
+     * Only a list of 1 to 16 entries is read entry by entry. Without its file the species has the
+     * built-in one of the mod, with the Sorna set of that file and none of the broken list.
+     */
     @Test
     void aListThatIsNoListOrTooLongStopsTheFile() {
         JsonObject noList = fileWith();
         noList.getAsJsonObject("look").add("variants", json(SORNA));
-        assertEquals(SHIPPED_HEALTH, load(noList).stats().maxHealth(), DELTA);
+        SpeciesData builtIn = load(noList);
+        assertEquals(SHIPPED_HEALTH, builtIn.stats().maxHealth(), DELTA);
+        assertEquals(List.of("", "sorna"), idsOf(builtIn));
         assertEquals(1, errors.size(), errors.toString());
 
         for (int count : new int[] {16, 17}) {
@@ -464,7 +469,15 @@ class SkinSetEntriesTest {
 
             boolean loads = count == 16;
             assertEquals(loads ? PACK_HEALTH : SHIPPED_HEALTH, species.stats().maxHealth(), DELTA);
-            assertEquals(loads ? 17 : 1, SkinSets.of(species).size());
+            List<String> expected = new ArrayList<>(List.of(""));
+            if (loads) {
+                for (int i = 0; i < count; i++) {
+                    expected.add("set_" + i);
+                }
+            } else {
+                expected.add("sorna");
+            }
+            assertEquals(expected, idsOf(species));
             assertEquals(loads ? 0 : 1, errors.size(), errors.toString());
         }
     }

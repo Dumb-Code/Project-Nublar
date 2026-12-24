@@ -305,6 +305,18 @@ class ShippedSpeciesFilesTest {
         assertEquals(new SkinNumbers(2.1, 2.2, 7.5, 10, 20), sets.getFirst().numbers());
     }
 
+    /** The male of the JPTG Dilophosaurus is paler than the female; no other set names a strength. */
+    @Test
+    void onlyTheMaleOfTheJptgDilophosaurusHasWeakerColours() throws IOException {
+        for (String name : SPECIES) {
+            for (SkinSet set : SkinSets.of(species(name))) {
+                double expected = set.id().equals("jptg") ? 0.65 : 1;
+                assertEquals(expected, set.maleColourStrength(), DELTA, name + " " + set.id());
+            }
+        }
+        assertEquals("jptg", SkinSets.of(species("dilophosaurus")).getLast().id());
+    }
+
     /** D964: the view distance of every species is 160 blocks. */
     @Test
     void everySpeciesIsTrackedFromTenChunks() throws IOException {

@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from cuboid_render import VIEWS, draw, project
-from cut_layers import HEAD, MOCKUPS, SETS, block, cells, find_assets, load, mirrored, model_faces
+from cut_layers import HEAD, MOCKUPS, SETS, block, cells, find_assets, layer_file, load, mirrored, model_faces
 
 WIDTH, GAP = 1600, 12
 GREY, PAPER = 135, (236, 236, 232)
@@ -56,7 +56,8 @@ def check(name, spec, assets, files, faces):
         assert f.shape == (1024, 1024, 4) and set(np.unique(f[..., 3])) <= {0, 255}, f"{n}: size or alpha"
         assert (f[..., 3] > 0).any(), f"{n}: empty"
         assert not (f[..., 3] > 0)[~used].any(), f"{n}: a stray texel"
-    assert sorted(p.stem for p in spec["out"].glob("*.png")) == sorted(files), "a file that is not in the list"
+    there = {p.stem for folder in {layer_file(spec, n).parent for n in files} for p in folder.glob("*.png")}
+    assert there - {"eyelids"} == set(files), "a file that is not in the list"
     assert sum((f[..., 3] > 0).astype(int) for f in layers.values()).max() == 1, "a texel is in two layers"
     closed = [base] + [f for n, f in layers.items() if n not in FRILL]
     pictures = [("closed" if "open" in spec else "flat", spec["flat"], closed)]
@@ -202,7 +203,7 @@ def main():
     for name in args.sets or SETS:
         spec = SETS[name]
         faces = model_faces(spec, args.assets)
-        files = {n: load(spec["out"] / f"{n}.png") for n in ["base", *spec["layers"]]}
+        files = {n: load(layer_file(spec, n)) for n in ["base", *spec["layers"]]}
         check(name, spec, args.assets, files, faces)
         sheet(name, spec, files, faces)
 

@@ -71,12 +71,13 @@ public final class EditRoundTripClientGameTest implements FabricClientGameTest {
         var rex = EntityInit.TYRANNOSAURUS_REX.get();
         var brachiosaurus = EntityInit.BRACHIOSAURUS.get();
         var drive = Playtest.sample(EditToHatchClientGameTest.colourDrive(), rex, 1.0);
-        // Three clones earn the third slot for Immunity, gender and colour.
+        // Three clones earn the third slot for Immunity, gender and colour. The layers open only
+        // after a hatch of each skin set.
         drive =
                 Playtest.sample(drive, brachiosaurus, 1.0)
                         .withHatch(brachiosaurus)
                         .withHatch(brachiosaurus)
-                        .withHatch(brachiosaurus);
+                        .withHatch(brachiosaurus, "sorna");
         for (var source : GeneTable.current().donors(GeneInit.IMMUNITY.get())) {
             drive = Playtest.sample(drive, source, 1.0);
         }
@@ -104,17 +105,22 @@ public final class EditRoundTripClientGameTest implements FabricClientGameTest {
         test.look(LookChoice.PHENOTYPE);
         var layers = test.box("Layers");
         test.click(layers.left() + layers.width() / 2, layers.top() + BACK_ROW_CENTRE);
-        test.syncGenome(EditRoundTripClientGameTest::hasBellyOnly);
+        test.syncGenome(EditRoundTripClientGameTest::hasNoBack);
         test.escape();
         EditToHatchClientGameTest.applyBaseColour(test);
         test.named("Basic");
     }
 
-    private static boolean hasBellyOnly(DinoData genome) {
+    /** The male has his belly and his blue left. */
+    private static boolean hasNoBack(DinoData genome) {
         return genome.lookChoices()
                 .phenotype()
                 .layers()
-                .map(picks -> picks.order().equals(List.of(VariantLayer.ownSet("belly"))))
+                .map(picks -> picks.order()
+                                .equals(
+                                        List.of(
+                                                VariantLayer.ownSet("belly"),
+                                                VariantLayer.ownSet("blue"))))
                 .orElse(false);
     }
 
@@ -146,9 +152,12 @@ public final class EditRoundTripClientGameTest implements FabricClientGameTest {
                         "The gender control lost its sure Male edit"));
         test.escape();
         test.look(LookChoice.PHENOTYPE);
+        // The blue is on. The back is off, and so are the red and the stripes of the Sorna set.
         test.check(frame ->
                 require(
-                        frame.count("tick_box_off") == 1 && frame.hasText("Back"),
+                        frame.count("tick_box_on") == 1
+                                && frame.count("tick_box_off") == 3
+                                && frame.hasText("Back"),
                         "Phenotype did not restore the disabled Back pattern"));
         test.escape();
         test.gene(GeneInit.COLOR.get());
