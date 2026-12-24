@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrachiosauruswithnopreycirclesnoplaceroundtheendofawall",
+  "function": "projectnublar:abrachiosauruswithnopreycirclesnoplaceroundtheendofawall",
+  "max_ticks": 1600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

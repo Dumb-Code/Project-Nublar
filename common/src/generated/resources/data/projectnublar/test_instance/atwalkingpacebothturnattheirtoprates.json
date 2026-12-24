@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:atwalkingpacebothturnattheirtoprates",
-  "function": "projectnublar:atwalkingpacebothturnattheirtoprates",
-  "max_ticks": 400,
-  "sky_access": true,
-  "structure": "projectnublar:herd_arena"
-}

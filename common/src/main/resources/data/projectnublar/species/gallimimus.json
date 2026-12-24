@@ -80,12 +80,13 @@
     "lead_snap_distance": 12
   },
   "movement": {
-    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. two_block_jump: D754. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1105, leaves never stop a dinosaur, and this species does not break them.",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. two_block_jump: D754. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. walk_turn_radius_blocks: F2.2 (2026-12-24), a start value for the playtest: small and nimble, a half turn at its walk takes about 1.5 seconds. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1105, leaves never stop a dinosaur, and this species does not break them.",
     "walk_speed": 2.8,
     "run_speed": 8.6,
     "hatchling_turn_rate_deg_per_tick": 20,
     "two_block_jump": true,
     "turn_radius_blocks": 2.5,
+    "walk_turn_radius_blocks": 1.1,
     "path_node_cap": 200,
     "leaves": {
       "mode": "pass"

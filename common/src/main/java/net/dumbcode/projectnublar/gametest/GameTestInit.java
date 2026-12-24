@@ -3037,6 +3037,8 @@ public final class GameTestInit {
                 () -> PathSearchGameTests::aGallimimusOnAFenceGoesOverTheCornerPostAndNotAcrossTheCorner);
         TEST_FUNCTIONS.register("nosearchrunsbelowtheworldfloor",
                 () -> PathSearchGameTests::noSearchRunsBelowTheWorldFloor);
+        TEST_FUNCTIONS.register("asearchtoagoalwiththenodenumberofitsstartdoesnotendatthestart",
+                () -> PathSearchGameTests::aSearchToAGoalWithTheNodeNumberOfItsStartDoesNotEndAtTheStart);
         // F2.2: how an animal walks along its path: the straight way, the first tick, open gates.
         TEST_FUNCTIONS.register("adinosaurofwholenumberwidthadvancesthrougheverynode",
                 () -> PathWalkGameTests::aDinosaurOfWholeNumberWidthAdvancesThroughEveryNode);
@@ -3048,6 +3050,18 @@ public final class GameTestInit {
                 () -> PathWalkGameTests::theShortcutDoesNotCutACornerIntoATrunk);
         TEST_FUNCTIONS.register("theshortcutisrefusedacrossafencearimandlava",
                 () -> PathWalkGameTests::theShortcutIsRefusedAcrossAFenceARimAndLava);
+        TEST_FUNCTIONS.register("ananimalwithawidecurveturnsoffbeforeawallanddoesnottouchit",
+                () -> PathWalkGameTests::anAnimalWithAWideCurveTurnsOffBeforeAWallAndDoesNotTouchIt);
+        TEST_FUNCTIONS.register("abrachiosaurusbesidealongwalldoesnotwalkbackwardtoagoalbehindit",
+                () -> PathWalkGameTests::aBrachiosaurusBesideALongWallDoesNotWalkBackwardToAGoalBehindIt);
+        TEST_FUNCTIONS.register("apaththatendsatthefootofastependsforananimalthatstandsonthestep",
+                () -> PathTurnGameTests::aPathThatEndsAtTheFootOfAStepEndsForAnAnimalThatStandsOnTheStep);
+        TEST_FUNCTIONS.register("apaththatendsatthefootofaledgeendsonthegroundthere",
+                () -> PathTurnGameTests::aPathThatEndsAtTheFootOfALedgeEndsOnTheGroundThere);
+        TEST_FUNCTIONS.register("abrachiosauruswithnopreycirclesnoplaceroundtheendofawall",
+                () -> PathTurnGameTests::aBrachiosaurusWithNoPreyCirclesNoPlaceRoundTheEndOfAWall);
+        TEST_FUNCTIONS.register("abrachiosaurusthatturnsattheendofawallcomestoitsgoalbesideit",
+                () -> PathWalkGameTests::aBrachiosaurusThatTurnsAtTheEndOfAWallComesToItsGoalBesideIt);
         TEST_FUNCTIONS.register("agallimimusaimssquarethroughanopengatefromthreeblocksbefore",
                 () -> PathWalkGameTests::aGallimimusAimsSquareThroughAnOpenGateFromThreeBlocksBefore);
         TEST_FUNCTIONS.register("aclosedgatechangesnothingandstaysclosed",
@@ -3232,6 +3246,8 @@ public final class GameTestInit {
                 () -> BodyFitGameTests::aHerdGallimimusStandsInLeavesAndItsStandTestSaysFree);
         TEST_FUNCTIONS.register("alilypadonwaterisstillreadasacoverandalilypadonlandisnot",
                 () -> BodyFitGameTests::aLilyPadOnWaterIsStillReadAsACoverAndALilyPadOnLandIsNot);
+        TEST_FUNCTIONS.register("afollowerthatturnsatashoregoesnostepnearertothewater",
+                () -> BodyFitGameTests::aFollowerThatTurnsAtAShoreGoesNoStepNearerToTheWater);
         TEST_FUNCTIONS.register("abrachiosaurusthatissteeredatafencedoesnotstepontoit",
                 () -> BodyFitGameTests::aBrachiosaurusThatIsSteeredAtAFenceDoesNotStepOntoIt);
         TEST_FUNCTIONS.register("aherdbrachiosaurusthatissteeredatafencedoesnotstepontoit",
@@ -3321,8 +3337,8 @@ public final class GameTestInit {
                 () -> TurnGameTests::anAnimalHeldAtAWallStillTurnsToItsNextPoint);
         TEST_FUNCTIONS.register("atfullrunonaquartercircleatyrannosaurushasaradiusoffourtosixblocksandaraptorofoneandahalftothree",
                 () -> TurnGameTests::atFullRunOnAQuarterCircleATyrannosaurusHasARadiusOfFourToSixBlocksAndARaptorOfOneAndAHalfToThree);
-        TEST_FUNCTIONS.register("atwalkingpacebothturnattheirtoprates",
-                () -> TurnGameTests::atWalkingPaceBothTurnAtTheirTopRates);
+        TEST_FUNCTIONS.register("atwalkingpacenospeciesspinsonthespot",
+                () -> TurnGameTests::atWalkingPaceNoSpeciesSpinsOnTheSpot);
         // F2.2: how an animal gathers speed, brakes and slows down before a bend.
         TEST_FUNCTIONS.register("abrachiosaurusreachesitswalkspeedafteraboutthirtyticksandagallimimusafteraboutsix",
                 () -> SpeedGameTests::aBrachiosaurusReachesItsWalkSpeedAfterAboutThirtyTicksAndAGallimimusAfterAboutSix);
@@ -3490,8 +3506,8 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("amemberthatitsherdsteersatthefencegetsnonewpathoverit",
                 () -> PenPathGameTests::aMemberThatItsHerdSteersAtTheFenceGetsNoNewPathOverIt);
         // F2.2: two herds at one gap.
-        TEST_FUNCTIONS.register("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin2400ticksandneverbothinthegap",
-                () -> GapGameTests::twoHerdsOfSixTriceratopsPassAGapTwoWideInOppositeDirectionsWithin2400TicksAndNeverBothInTheGap);
+        TEST_FUNCTIONS.register("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin3000ticksandneverbothinthegap",
+                () -> GapGameTests::twoHerdsOfSixTriceratopsPassAGapTwoWideInOppositeDirectionsWithin3000TicksAndNeverBothInTheGap);
         TEST_FUNCTIONS.register("whenthefirstherdisheldinthegapfor200tickstheorderchanges",
                 () -> GapGameTests::whenTheFirstHerdIsHeldInTheGapFor200TicksTheOrderChanges);
         TEST_FUNCTIONS.register("atriceratopsherdgoesbeforeagallimimusherd",

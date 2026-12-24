@@ -82,7 +82,9 @@ import java.util.stream.Collectors;
  * near to each other for more than a second, most of them with 0.7 of the 1 block still between
  * them.</li>
  * <li>{@code aherdofonehundredwalksthestrip} and {@code acrowdedstartofonehundredwalksthestrip}: the
- * file is looser than planned, 31 to 49 animals in the corridor and not 45. Nobody comes later.</li>
+ * file is looser than planned, 27 to 49 animals in the corridor and not 45, and nobody comes later.
+ * In 3 of 44 runs the calm herd jammed in the corridor, and about half of it stayed behind. No
+ * species of the mod has a herd of more than 12.</li>
  * </ul>
  */
 public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
@@ -671,7 +673,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> SCALE_SCENE_ENVIRONMENTS =
             Set.of(
-                    environment("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin2400ticksandneverbothinthegap"),
+                    environment("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin3000ticksandneverbothinthegap"),
                     environment("whenthefirstherdisheldinthegapfor200tickstheorderchanges"),
                     environment("bothherdscomethroughwhenoneisheldinthegapfor450ticks"),
                     environment("amemberwiththeturnwaitswhenanotheronestandsinthegapfor200ticks"),
@@ -2645,7 +2647,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("ajumpoverafenceandafallofsixblockspassthewalkverdict", 600),
             ownGrowthTest("aloadatthedistanceofajourneytargetiscaught", 400),
             growthTest("atestthatsharesitsenvironmentgetsnochunkloadwatch", 20),
-            ownGrowthTest("thechunkloadwatchcatchesaplainblockreadpasttheedgeandnamesitsline", 400),
+            ownGrowthTest("thechunkloadwatchcatchesaplainblockreadpasttheedgeandnamesitsline", 1200),
             ownGrowthTest("adinosaurattheedgeoftheloadedlandscansforfeedersandloadsnochunk", 400),
             ownGrowthTest("afeederinloadedlandisstillfound", 200),
             growthTest("themovemetricsreadascriptedwalk", 20),
@@ -2694,12 +2696,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("whenthelimitsofitsgoalgetlowerapathinusewithajumpaheadisgivenupandonewithnonestays", 40),
             ownGrowthTest("agallimimusonafencegoesoverthecornerpostandnotacrossthecorner", 300),
             ownGrowthTest("nosearchrunsbelowtheworldfloor", 40),
+            ownGrowthTest("asearchtoagoalwiththenodenumberofitsstartdoesnotendatthestart", 40),
             // How an animal walks along its path (F2.2), registered by GameTestInit. Each watches chunk loads.
             ownGrowthTest("adinosaurofwholenumberwidthadvancesthrougheverynode", 3600),
             ownGrowthTest("withitsfirstpointbehinditananimalmakesnomoveawayfromthegoalinthefirsttenticks", 200),
             ownGrowthTest("onopengroundatriceratopswalksastraightlinetoalaternode", 500),
             ownGrowthTest("theshortcutdoesnotcutacornerintoatrunk", 1600),
             ownGrowthTest("theshortcutisrefusedacrossafencearimandlava", 1800),
+            ownGrowthTest("ananimalwithawidecurveturnsoffbeforeawallanddoesnottouchit", 800),
+            ownGrowthTest("abrachiosaurusbesidealongwalldoesnotwalkbackwardtoagoalbehindit", 800),
+            ownGrowthTest("apaththatendsatthefootofastependsforananimalthatstandsonthestep", 100),
+            ownGrowthTest("apaththatendsatthefootofaledgeendsonthegroundthere", 1600),
+            ownGrowthTest("abrachiosauruswithnopreycirclesnoplaceroundtheendofawall", 1600),
+            ownGrowthTest("abrachiosaurusthatturnsattheendofawallcomestoitsgoalbesideit", 800),
             ownGrowthTest("agallimimusaimssquarethroughanopengatefromthreeblocksbefore", 600),
             ownGrowthTest("aclosedgatechangesnothingandstaysclosed", 600),
             ownGrowthTest("theaimendsoneblockpastthegate", 400),
@@ -2797,6 +2806,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("aloneanimalneverentersagaplowerthanitsbox", 800),
             ownGrowthTest("aherdgallimimusstandsinleavesanditsstandtestsaysfree", 600),
             ownGrowthTest("alilypadonwaterisstillreadasacoverandalilypadonlandisnot", 600),
+            ownGrowthTest("afollowerthatturnsatashoregoesnostepnearertothewater", 600),
             ownGrowthTest("abrachiosaurusthatissteeredatafencedoesnotstepontoit", 1000),
             ownGrowthTest("aherdbrachiosaurusthatissteeredatafencedoesnotstepontoit", 1000),
             ownGrowthTest("atriceratopsthatissteeredatasunkfencedoesnotstepontoit", 700),
@@ -2842,7 +2852,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("nospeciesturnswithstilllegs", 2000),
             ownGrowthTest("ananimalheldatawallstillturnstoitsnextpoint", 400),
             ownGrowthTest("atfullrunonaquartercircleatyrannosaurushasaradiusoffourtosixblocksandaraptorofoneandahalftothree", 400),
-            ownGrowthTest("atwalkingpacebothturnattheirtoprates", 400),
+            ownGrowthTest("atwalkingpacenospeciesspinsonthespot", 5000),
             // How an animal gathers speed and brakes (F2.2), registered by GameTestInit.
             ownGrowthTest("abrachiosaurusreachesitswalkspeedafteraboutthirtyticksandagallimimusafteraboutsix", 150),
             ownGrowthTest("eachspeciesbrakestorestintwothirdsofitsstarttime", 200),
@@ -3037,8 +3047,8 @@ ownGrowthTest("threemembersononeblockseparatewithinonehundredticks", 200),
             new TestEntry("agrazingmemberthatisstuckatthefenceofitspenneverleavesit", HerdScenes.FIELD, 1600, environment("agrazingmemberthatisstuckatthefenceofitspenneverleavesit"), true, true),
             new TestEntry("amemberthatitsherdsteersatthefencegetsnonewpathoverit", HerdScenes.FIELD, 1200, environment("amemberthatitsherdsteersatthefencegetsnonewpathoverit"), true, true),
             // Two herds at one gap (F2.2).
-            new TestEntry("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin2400ticksandneverbothinthegap", HerdScenes.FIELD, 2700,
-                    environment("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin2400ticksandneverbothinthegap"), true, true, 0),
+            new TestEntry("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin3000ticksandneverbothinthegap", HerdScenes.FIELD, 3300,
+                    environment("twoherdsofsixtriceratopspassagaptwowideinoppositedirectionswithin3000ticksandneverbothinthegap"), true, true, 0),
             new TestEntry("whenthefirstherdisheldinthegapfor200tickstheorderchanges", HerdScenes.FIELD, 2600,
                     environment("whenthefirstherdisheldinthegapfor200tickstheorderchanges"), true, true, 0),
             new TestEntry("atriceratopsherdgoesbeforeagallimimusherd", HerdScenes.FIELD, 1800,

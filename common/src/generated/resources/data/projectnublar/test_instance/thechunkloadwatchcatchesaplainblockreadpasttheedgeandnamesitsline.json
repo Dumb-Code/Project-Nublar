@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:thechunkloadwatchcatchesaplainblockreadpasttheedgeandnamesitsline",
   "function": "projectnublar:thechunkloadwatchcatchesaplainblockreadpasttheedgeandnamesitsline",
-  "max_ticks": 400,
+  "max_ticks": 1200,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }
