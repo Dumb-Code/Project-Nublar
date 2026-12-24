@@ -55,11 +55,14 @@ import org.jetbrains.annotations.Nullable;
  *       Two things are taken out of it: the work of the test itself, and the <b>wait</b>. A client
  *       test runs at most one tick in a frame, and in a frame with a tick the client waits for the
  *       server's tick and for the test. This wait is a number of its own in the line, and the step
- *       of the animated block textures is in it. The frames per second are 1000 divided by the
- *       frame, but only from 20 on, and only then the line has them: below that the game runs more
- *       than one tick in a frame and a test does not, so the game is slower than the frame says. A
- *       frame limit would be a wait too: {@link #fixedSettings} switches it off, with V-Sync and
- *       the lower limit of an idle player, and the line has a warning when a frame had a limit.
+ *       of the animated block textures is in it. A frame limit would be a wait too: {@link
+ *       #fixedSettings} switches it off, with V-Sync and the lower limit of an idle player, and the
+ *       line has a warning when a frame had a limit.
+ *   <li><b>fps</b>: the pictures in a second of the game itself. It runs 20 client ticks in a
+ *       second at any rate, and a slow one runs several in one frame, which a test does not. So the
+ *       ticks take 20 times the mean tick of each second, and the frames share the rest: {@code
+ *       (1000 - 20 x mean tick) / mean of (frame - tick)}, in milliseconds. 0 stands for a computer
+ *       that cannot run the ticks alone in time.
  *   <li><b>client tick</b>: the part of the frame that a client tick takes, over the frames that
  *       had one, and how many those are.
  *   <li><b>dinosaurs</b>: the part of the frame that the render thread spends in the renderer of
@@ -480,8 +483,7 @@ final class FramePerformance implements AutoCloseable {
     private static final class Stage {
         private static final int FIRST_ROOM = 1024;
 
-        /** In milliseconds: the game ticks 20 times in a second. */
-        private static final double LONGEST_FRAME = 50;
+        private static final int TICKS_PER_SECOND = 20;
 
         private final String name;
         private long[] whole = new long[FIRST_ROOM];
@@ -548,11 +550,7 @@ final class FramePerformance implements AutoCloseable {
             var line = new StringBuilder(this.name);
             line.append(": ").append(this.frames).append(" frames; ms as median / 95 % / 99 % /");
             line.append(" longest: frame ").append(times(this.whole, this.frames));
-            double median = milliseconds(sorted(this.whole, this.frames)[this.frames / 2]);
-            line.append(
-                    median <= LONGEST_FRAME
-                            ? String.format(Locale.ROOT, " (%.0f fps)", 1000 / median)
-                            : " (below 20 fps, where the game would also run more ticks)");
+            line.append(String.format(Locale.ROOT, " (%.1f fps)", framesPerSecond()));
             line.append(", with no wait of ").append(times(this.waits, this.frames));
             line.append("; a client tick in ").append(this.ticked).append(" frames");
             if (this.ticked > 0) {
@@ -585,6 +583,15 @@ final class FramePerformance implements AutoCloseable {
                 line.append("; WARNING: a frame limit of ").append(this.lowestLimit);
             }
             Constants.LOG.info("Performance: {}", line);
+        }
+
+        /** By the formula in the comment of the class. */
+        private double framesPerSecond() {
+            double ticks = milliseconds(Arrays.stream(this.ticks, 0, this.ticked).sum());
+            double all = milliseconds(Arrays.stream(this.whole, 0, this.frames).sum());
+            double tick = this.ticked > 0 ? ticks / this.ticked : 0;
+            double left = Math.max(0, 1000 - TICKS_PER_SECOND * tick);
+            return left * this.frames / (all - ticks);
         }
 
         private double mean(int part) {

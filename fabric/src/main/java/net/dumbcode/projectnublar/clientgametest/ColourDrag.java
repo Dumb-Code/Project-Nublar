@@ -93,13 +93,19 @@ final class ColourDrag {
                 true);
     }
 
-    /** Returns the skin of the animal in the Edit preview of this frame, or null for none. */
+    /**
+     * Returns the skin of the animal in the Edit preview of this frame, or null for none. Ask in a
+     * frame, as {@link PresentedFrames} does: between two frames the answer is always null.
+     */
     static @Nullable BakeKey previewKey(Minecraft client) {
         LivingEntityRenderState animal = previewState(client);
         return animal == null ? null : BakedSkins.keyOf(animal);
     }
 
-    /** Returns the animal in the Edit preview of this frame, or null for none. */
+    /**
+     * Returns the animal in the Edit preview of this frame, or null for none. Between two frames
+     * the answer is always null, as in {@link #previewKey}.
+     */
     static @Nullable LivingEntityRenderState previewState(Minecraft client) {
         List<GuiEntityGroupRenderState> groups = new ArrayList<>();
         client.gameRenderer

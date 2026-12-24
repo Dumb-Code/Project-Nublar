@@ -431,18 +431,24 @@ final class LookSets {
         Gender sex = genome.gender();
         SkinSet worn = SkinSets.resolve(sets(body), look.variant().orElse(SkinSets.BASE));
 
+        // The renderer hides the crest of the other sex, so this is not every cube of the model.
+        DinoData normal = TestSpecies.ofSet(HerdCostCases.genome(body, sex, Map.of()), worn.id());
+        UUID other = this.studio.show(body, normal);
+        int corners = this.studio.portrait(other, "a normal Brachiosaurus").drawn().vertices(0);
+        this.scene.discard(other);
+
         UUID id = this.studio.show(body, genome);
         Portrait portrait = this.studio.portrait(id, "the bred young");
         Identifier ownModel = worn.model().map(SkinModel::files).orElse(null);
         this.scene.check(
                 portrait.model().equals(ownModel == null ? species : ownModel),
                 "The bred young of the set '" + worn.id() + "' has the model " + portrait.model());
-        int corners =
-                this.studio.context.computeOnClient(
-                        _ -> ModelBones.of(portrait.model()).vertices());
         this.scene.check(
                 portrait.drawn().vertices(0) == corners,
-                "The bred young draws " + portrait.drawn().vertices(0) + " vertices");
+                "The bred young draws "
+                        + portrait.drawn().vertices(0)
+                        + " vertices, and a normal one of its set "
+                        + corners);
 
         List<Identifier> expected =
                 this.studio.context.computeOnClient(

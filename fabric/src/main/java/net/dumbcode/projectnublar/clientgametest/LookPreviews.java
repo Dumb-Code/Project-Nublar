@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
@@ -61,6 +62,10 @@ final class LookPreviews {
 
     private static final int PREVIEW_FRAMES = 1200;
     private static final int SETTLE_FRAMES = 20;
+
+    /** A new skin takes one frame of the baker, and its files a few more. */
+    private static final int READ_FRAMES = 600;
+
     private static final int MOVING_FRAMES = 60;
 
     /** The breathing sway of the code turns neither of these bones, and the idle clip does. */
@@ -339,17 +344,46 @@ final class LookPreviews {
                         SkinSets.BASE,
                         new LayerPicks(Map.of(BaseSpecies.BASE_LAYER, SkinSets.BASE), reversed));
         load(test, drive, genome, now -> now.lookChoices().equals(genome.lookChoices()));
-        List<String> drawn =
-                this.context.computeOnClient(client -> {
-                    BakeKey key = ColourDrag.previewKey(client);
-                    require(key != null, "The preview draws no finished skin");
-                    return key.layers().stream().map(SkinWatch::nameOf).toList();
-                });
         List<String> expected = reversed.stream().map(VariantLayer::layer).toList();
+        // The preview keeps the skin before until the new one is finished.
+        List<String> drawn =
+                lastRead(
+                        client -> {
+                            BakeKey key = ColourDrag.previewKey(client);
+                            return key == null
+                                    ? List.of()
+                                    : key.layers().stream().map(SkinWatch::nameOf).toList();
+                        },
+                        layers -> startsWith(layers, expected));
+        Constants.LOG.info("Playtest: the preview of the reversed order draws {}", drawn);
         this.scene.check(
-                drawn.size() > expected.size()
-                        && drawn.subList(1, 1 + expected.size()).equals(expected),
+                startsWith(drawn, expected),
                 "The preview draws " + drawn + ", and the saved order is " + expected);
+    }
+
+    /** Whether the picked layers come right after the base, in this order. */
+    private static boolean startsWith(List<String> layers, List<String> picked) {
+        return layers.size() > picked.size() && layers.subList(1, 1 + picked.size()).equals(picked);
+    }
+
+    /**
+     * Reads something of the preview in each frame until it is as wanted, and returns the last one.
+     * It must be in a frame: the game forgets what a screen draws at the end of each one, so
+     * between two frames there is no preview.
+     */
+    private <T> T lastRead(Function<Minecraft, T> read, Predicate<T> isWanted) {
+        List<T> last = new ArrayList<>();
+        int[] frames = {0};
+        PresentedFrames.until(
+                this.context,
+                PREVIEW_FRAMES,
+                "the preview in " + READ_FRAMES + " frames",
+                (client, _) -> {
+                    last.clear();
+                    last.add(read.apply(client));
+                    return isWanted.test(last.getFirst()) || ++frames[0] >= READ_FRAMES;
+                });
+        return last.getFirst();
     }
 
     private void aTallerSetIsPreviewedTaller(Playtest test, DriveData drive) {
@@ -358,10 +392,12 @@ final class LookPreviews {
         DinoData tall = TestSpecies.ofSet(base, TALL_SET);
         try (Restore _ = tallSet()) {
             load(test, drive, base, now -> now.lookChoices().equals(base.lookChoices()));
-            DrawnAnimal before = this.context.computeOnClient(LookPreviews::drawnPreview);
+            DrawnAnimal before = lastRead(LookPreviews::drawnPreview, _ -> true);
             load(test, drive, tall, now -> now.lookChoices().equals(tall.lookChoices()));
-            DrawnAnimal after = this.context.computeOnClient(LookPreviews::drawnPreview);
-            double ratio = after.sizeAgainst(before);
+            double ratio =
+                    lastRead(
+                            client -> drawnPreview(client).sizeAgainst(before),
+                            LookPreviews::isTall);
             Constants.LOG.info("Playtest: the preview of the taller set is x {}", ratio);
             this.scene.check(isTall(ratio), "The preview of a taller set is " + ratio + " as tall");
         }
