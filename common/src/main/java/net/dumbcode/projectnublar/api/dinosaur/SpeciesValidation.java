@@ -257,8 +257,8 @@ public final class SpeciesValidation {
      * no link follower in a family or as the lead of a link; each {@code look.named_variants} id
      * listed once, with at least one gene and with the skin of a {@code look.variants} entry or the
      * own set ({@link #unknownSkins}). When the palettes, families and links break no rule, each
-     * layer must also have a shade of its own for each sex ({@link ColourSolve}), with each
-     * repeated palette counted one time.
+     * layer that a whole animal of the base set draws must also have a shade of its own for each
+     * sex ({@link ColourSolve}), with each repeated palette counted one time.
      *
      * <p>Each text that {@link SpeciesProjection} sends to the clients is at most as long as its
      * wire codec allows, in UTF-8 bytes: {@code entity_type} 64, {@code fossil.period} 32,
@@ -908,11 +908,12 @@ public final class SpeciesValidation {
     private static void checkShades(SpeciesData data, ColourGates colours, Breaks breaks) {
         SpeciesData.Look look = data.look().withoutRepeats();
         for (Gender sex : Gender.values()) {
-            ColourSolve.unsolvedLayer(look, sex, colours).ifPresent(layer -> breaks.add(
-                    PALETTES_FIELD, nameOf(layer), "a palette color of this layer of a "
-                            + sex.getSerializedName() + " " + data.entityType() + " is at least "
-                            + colours.minDifference()
-                            + " (delta E 2000) from the layers before it"));
+            ColourSolve.unsolvedLayer(data.entityType(), look, sex, colours).ifPresent(
+                    layer -> breaks.add(PALETTES_FIELD, nameOf(layer),
+                            "a palette color of this layer of a " + sex.getSerializedName() + " "
+                                    + data.entityType() + " is at least "
+                                    + colours.minDifference()
+                                    + " (delta E 2000) from the layers before it"));
         }
     }
 

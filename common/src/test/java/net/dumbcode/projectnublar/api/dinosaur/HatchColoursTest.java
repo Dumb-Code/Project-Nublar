@@ -14,7 +14,9 @@ import java.io.InputStreamReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,6 +39,7 @@ import net.minecraft.world.entity.EntityTypes;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.WriterAppender;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +73,8 @@ class HatchColoursTest {
     private static final VariantLayer STRIPES = VariantLayer.ownSet("stripes");
     private static final VariantLayer CREST = VariantLayer.ownSet("crest");
     private static final VariantLayer TIP = VariantLayer.ownSet("tip");
+    private static final VariantLayer SORNA_BELLY = new VariantLayer("sorna", "belly");
+    private static final VariantLayer SORNA_RED = new VariantLayer("sorna", "red");
 
     private static final Palette WARM = palette(20, 60, 40, 60, 35, 55, 10);
 
@@ -634,7 +639,9 @@ class HatchColoursTest {
     @Test
     void onlyTheDrawnVariantGetsColours() {
         VariantLayer sornaBase = new VariantLayer("sorna", "base");
-        Look look = look(layer(BASE, WARM), layer(BELLY, ANY), layer(sornaBase, WARM));
+        Look look =
+                look(layer(BASE, WARM), layer(BELLY, ANY), layer(sornaBase, WARM))
+                        .withVariants(List.of(LookRowsTest.SORNA));
         Phenotype sorna = new Phenotype(Optional.of("sorna"), Optional.empty(), Optional.empty());
         DinoData genome =
                 egg().withLookChoices(
@@ -643,6 +650,235 @@ class HatchColoursTest {
 
         assertEquals(Set.of(sornaBase), lab(look, genome, gates(1), 1).rolled().keySet());
         assertEquals(Set.of(BASE, BELLY), lab(look, egg(), gates(1), 1).rolled().keySet());
+    }
+
+    // Mixed looks
+
+    /**
+     * Young of a Nublar and a Sorna Brachiosaurus: each layer that a young draws has a colour of
+     * its own, also the layers that are not of the set of its model.
+     */
+    @Test
+    void aMixedLookHatchesWithAColourOnEveryDrawnLayer() {
+        SpeciesData species = SpeciesData.FALLBACK.withLook(brachiosaurus(ANY, ANY));
+        List<SkinSet> sets = SkinSets.of(species);
+        DinoData mother = MixedLookTest.whole("", Gender.FEMALE);
+        DinoData father = MixedLookTest.whole("sorna", Gender.MALE);
+        int mixed = 0;
+        for (int seed = 0; seed < 200; seed++) {
+            RandomSource random = randomOf(seed);
+            Phenotype young =
+                    MixedLook.ofParents(
+                            MixedLookTest.BRACHIOSAURUS, sets, mother, father, Gender.MALE, random);
+            Set<VariantLayer> drawn = new HashSet<>();
+            drawn.add(new VariantLayer(young.modelVariant(), "base"));
+            drawn.addAll(
+                    young.layers()
+                            .map(LayerPicks::order)
+                            .orElseGet(() ->
+                                    LookRows.defaultOrder(
+                                            MixedLookTest.BRACHIOSAURUS,
+                                            sets,
+                                            young.modelVariant(),
+                                            Gender.MALE)));
+
+            HatchColours.Result hatch = rollLook(species, MixedLookTest.BRACHIOSAURUS, young, seed);
+
+            assertEquals(drawn, hatch.rolled().keySet(), "seed " + seed);
+            assertTrue(smallestDistance(hatch.rolled().values()) >= MIN_DIFFERENCE, "seed " + seed);
+            mixed += young.layers().isPresent() ? 1 : 0;
+        }
+        assertTrue(mixed > 100, "young of a mixed look: " + mixed);
+    }
+
+    /** The Nublar palettes are blue and the Sorna ones orange. */
+    @Test
+    void aLayerOfAnotherSetRollsFromThatSetsPalette() {
+        Palette blue = palette(200, 220, 40, 60, 20, 80, 10);
+        Palette orange = palette(20, 40, 40, 60, 20, 80, 10);
+        SpeciesData species = SpeciesData.FALLBACK.withLook(brachiosaurus(blue, orange));
+        Phenotype look = sornaBellyAndRed();
+
+        for (int seed = 0; seed < 200; seed++) {
+            Map<VariantLayer, LayerColour> rolled =
+                    rollLook(species, MixedLookTest.BRACHIOSAURUS, look, seed).rolled();
+            assertEquals(Set.of(BASE, SORNA_BELLY, SORNA_RED, BACK), rolled.keySet());
+            rolled.forEach((layer, colour) ->
+                    assertEquals(
+                            layer.variant().isEmpty() ? 210 : 30,
+                            hueOf(colour),
+                            10 + HUE_ROUNDING,
+                            layer.toString()));
+        }
+    }
+
+    /** Every layer of both sets has one palette of one colour, so each roll needs the nudge. */
+    @Test
+    void twoEqualDrawnColoursOfLayersOfTwoSetsAreNudgedApartToThreePointFive() {
+        Palette one = palette(100, 100, 50, 50, 40, 40, 10);
+        SpeciesData species = SpeciesData.FALLBACK.withLook(brachiosaurus(one, one));
+
+        for (int seed = 0; seed < 50; seed++) {
+            Map<VariantLayer, LayerColour> rolled =
+                    rollLook(species, MixedLookTest.BRACHIOSAURUS, sornaBellyAndRed(), seed)
+                            .rolled();
+            assertEquals(4, Set.copyOf(rolled.values()).size(), rolled.toString());
+            assertTrue(smallestDistance(rolled.values()) >= 3.5, "seed " + seed);
+        }
+        // The player gave the base and the Sorna belly one colour: the clone has them apart.
+        LayerColour green = LayerColour.of(0x4D9933);
+        DinoData picked =
+                withLook(egg(), sornaBellyAndRed())
+                        .withLayerColours(Map.of(BASE, green, SORNA_BELLY, green));
+        HatchColours.Result clone =
+                roll(species, MixedLookTest.BRACHIOSAURUS, picked, EggOrigin.LAB, gates(0), 1);
+        assertEquals(Set.of(SORNA_BELLY), clone.nudgedFixed().keySet());
+        assertTrue(smallestDistance(List.of(green, clone.nudgedFixed().get(SORNA_BELLY))) >= 3.5);
+    }
+
+    /** With a chance of 1 the Sorna belly and red always match the base that the young draws. */
+    @Test
+    void aMemberOfAnotherSetMatchesTheBaseOfTheAnimal() {
+        SpeciesData species = SpeciesData.FALLBACK.withLook(brachiosaurus(WARM, ANY));
+        DinoData egg = withLook(egg(), sornaBellyAndRed());
+        for (int seed = 0; seed < 200; seed++) {
+            Map<VariantLayer, LayerColour> rolled =
+                    roll(species, MixedLookTest.BRACHIOSAURUS, egg, EggOrigin.LAB, gates(1), seed)
+                            .rolled();
+            Window window = windowOf(rolled.get(BASE));
+            assertTrue(window.contains(rolled.get(SORNA_BELLY).rgb()), "seed " + seed);
+            assertTrue(window.contains(rolled.get(SORNA_RED).rgb()), "seed " + seed);
+        }
+    }
+
+    /** Every colour layer of the six files is a row of its sex, so the table changes no hatch. */
+    @Test
+    void theLayerTableChangesNoColourOfAShippedSpecies() {
+        for (String name : SpeciesDataCodecTest.SHIPPED) {
+            SpeciesData species = SpeciesDataCodecTest.shipped(name);
+            var rows = new SpeciesLayers.OfSpecies(Constants.modLoc(name));
+            for (int seed = 0; seed < 20; seed++) {
+                HatchColours.Result hatch =
+                        roll(species, rows, egg(), EggOrigin.LAB, gates(0.5), seed);
+                assertFalse(hatch.rolled().isEmpty(), name);
+                assertEquals(
+                        roll(species, null, egg(), EggOrigin.LAB, gates(0.5), seed), hatch, name);
+            }
+        }
+    }
+
+    /** The file has a colour for the fitted crest, and a whole raptor shows none of it. */
+    @Test
+    void aWholeRaptorGetsNoColourForTheCrestOfAnotherModel() {
+        VariantLayer sornaCrest = new VariantLayer("sorna", "crest");
+        Look look =
+                look(
+                                layer(BASE, WARM),
+                                layer(BELLY, ANY),
+                                layer(STRIPES, ANY),
+                                layer(CREST, ANY),
+                                layer(sornaCrest, ANY))
+                        .withVariants(List.of(LookRowsTest.SORNA));
+        SpeciesData species = SpeciesData.FALLBACK.withLook(look);
+        Phenotype whole = MixedLookTest.whole("", Gender.MALE).lookChoices().phenotype();
+        Phenotype crested =
+                whole.withLayers(new LayerPicks(Map.of(), List.of(BELLY, STRIPES, sornaCrest)));
+
+        assertEquals(
+                Set.of(BASE, BELLY, STRIPES),
+                rollLook(species, LookRowsTest.RAPTOR_ROWS, whole, 1).rolled().keySet());
+        assertEquals(
+                Set.of(BASE, BELLY, STRIPES, sornaCrest),
+                rollLook(species, LookRowsTest.RAPTOR_ROWS, crested, 1).rolled().keySet());
+    }
+
+    /**
+     * An albino saves the colours that it would have with no condition, and these are apart. The
+     * white of its look is only drawn, so its layers are not moved for it.
+     */
+    @Test
+    void theShadeCheckReadsTheColourBeforeAPigmentCondition() {
+        Palette one = palette(100, 100, 50, 50, 40, 40, 10);
+        SpeciesData species = SpeciesData.FALLBACK.withLook(brachiosaurus(one, one));
+        PigmentGenes albino =
+                PigmentGenes.NORMAL.with(
+                        PigmentGene.DARK, PigmentCondition.ALBINO, PigmentCondition.ALBINO);
+        DinoData normal = withLook(egg(), sornaBellyAndRed());
+        DinoData white = normal.withPigment(albino);
+        assertEquals(List.of(PigmentCondition.ALBINO), white.pigment().shown());
+
+        for (int seed = 0; seed < 50; seed++) {
+            HatchColours.Result hatch =
+                    roll(
+                            species,
+                            MixedLookTest.BRACHIOSAURUS,
+                            white,
+                            EggOrigin.LAB,
+                            gates(0),
+                            seed);
+            assertEquals(
+                    roll(
+                            species,
+                            MixedLookTest.BRACHIOSAURUS,
+                            normal,
+                            EggOrigin.LAB,
+                            gates(0),
+                            seed),
+                    hatch);
+            assertTrue(smallestDistance(hatch.rolled().values()) >= 3.5, "seed " + seed);
+        }
+    }
+
+    /** The colour layers of both Brachiosaurus sets, each set with one palette for all. */
+    private static Look brachiosaurus(Palette nublar, Palette sorna) {
+        return look(
+                        layer(BASE, nublar),
+                        layer(BACK, nublar),
+                        layer(BELLY, nublar),
+                        layer(VariantLayer.ownSet("blue"), nublar),
+                        layer(new VariantLayer("sorna", "base"), sorna),
+                        layer(SORNA_RED, sorna),
+                        layer(SORNA_BELLY, sorna),
+                        layer(new VariantLayer("sorna", "stripes"), sorna))
+                .withVariants(List.of(LookRowsTest.SORNA));
+    }
+
+    /** A Nublar body with its back, and the red and the belly of Sorna. */
+    private static Phenotype sornaBellyAndRed() {
+        return new Phenotype(
+                Optional.of(""),
+                Optional.empty(),
+                Optional.of(
+                        new LayerPicks(Map.of("base", ""), List.of(SORNA_RED, SORNA_BELLY, BACK))));
+    }
+
+    private static DinoData withLook(DinoData genome, Phenotype look) {
+        return genome.withLookChoices(
+                new LookChoices(look, Optional.empty(), Optional.empty(), List.of()));
+    }
+
+    /** A lab clone of this look, with no family match. */
+    private static HatchColours.Result rollLook(
+            SpeciesData species, LookRows.Fitted rows, Phenotype look, long seed) {
+        return roll(species, rows, withLook(egg(), look), EggOrigin.LAB, gates(0), seed);
+    }
+
+    /** The smallest distance of any two colours. The layers of these tests are painted alike. */
+    private static double smallestDistance(Collection<LayerColour> colours) {
+        List<Integer> drawn =
+                colours.stream()
+                        .map(colour -> LayerTint.drawn(colour, layer(BASE, ANY), null))
+                        .toList();
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int first = 0; first < drawn.size(); first++) {
+            for (int second = first + 1; second < drawn.size(); second++) {
+                smallest =
+                        Math.min(
+                                smallest,
+                                ColourDistance.deltaE00(drawn.get(first), drawn.get(second)));
+            }
+        }
+        return smallest;
     }
 
     // Helpers
@@ -668,10 +904,22 @@ class HatchColoursTest {
         return roll(look, genome, EggOrigin.NEST, gates, seed);
     }
 
+    /** A roll with no layer table: these looks name their layers as they like. */
     private static HatchColours.Result roll(
             Look look, DinoData genome, EggOrigin origin, ColourGates gates, long seed) {
+        return roll(SpeciesData.FALLBACK.withLook(look), null, genome, origin, gates, seed);
+    }
+
+    private static HatchColours.Result roll(
+            SpeciesData species,
+            LookRows.@Nullable Fitted rows,
+            DinoData genome,
+            EggOrigin origin,
+            ColourGates gates,
+            long seed) {
         return HatchColours.roll(
-                look,
+                species,
+                rows,
                 Gender.MALE,
                 genome,
                 origin,

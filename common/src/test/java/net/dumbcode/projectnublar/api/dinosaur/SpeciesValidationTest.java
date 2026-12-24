@@ -401,12 +401,23 @@ class SpeciesValidationTest {
     void twoLayersOfOneShadeNameTheSpeciesTheSexAndTheLayer() {
         SpeciesData data = withPalettes("""
                 [{"layer": "base", "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]},
-                 {"layer": "crest", "sex": "male",
+                 {"layer": "feet", "sex": "male",
                   "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]}]""");
 
-        assertOneBreak(data, "look.palettes", "crest");
+        assertOneBreak(data, "look.palettes", "feet");
         String message = SpeciesValidation.ruleBreaks(data).getFirst();
         assertTrue(message.contains("male projectnublar:tyrannosaurus_rex"), message);
+    }
+
+    /** The layer table has no crest of a Tyrannosaurus, so none is drawn and none can be alike. */
+    @Test
+    void aLayerThatNoWholeAnimalDrawsIsInNoShadeCheck() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "base", "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]},
+                 {"layer": "crest",
+                  "palettes": [{"hue": 30, "saturation": 20, "lightness": 30}]}]""");
+
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
     }
 
     @Test

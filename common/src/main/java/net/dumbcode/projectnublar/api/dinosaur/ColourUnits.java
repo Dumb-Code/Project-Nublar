@@ -4,11 +4,13 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData.ColourFamily;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData.ColourLink;
 import org.jetbrains.annotations.Nullable;
@@ -18,8 +20,11 @@ import org.jetbrains.annotations.Nullable;
  * rule tests and moves them together (D796). A unit is a layer with palettes, its link follower and
  * the offset layers of the two. A follower and an offset layer are never a unit alone.
  *
+ * <p>An animal of a mixed look draws layers of more than one skin set (D810, D811). Its units hold
+ * all of them, each with the palettes of its own set.
+ *
  * <p>The load check ({@link ColourSolve}), the hatch roll, an edit and the "Too close" note all
- * take their units from {@link #of} and their distances from {@link #smallestDistance}, so they
+ * take their units from this class and their distances from {@link #smallestDistance}, so they
  * agree.
  *
  * <p>Pure functions of their arguments; no state.
@@ -33,14 +38,9 @@ public final class ColourUnits {
     }
 
     /**
-     * Returns the units of one variant and sex in roll order: the family leads, the family members,
-     * the link leads in no family, then the other layers; each group in the order of the species
-     * file. A layer that follows another one so comes after it.
-     *
-     * <p>The families are the listed ones. Only a species that lists none has the family of D925:
-     * its lead is the layer {@code base}, else {@code body}, and its members are all other units. A
-     * family or a link holds only where this variant and sex have its lead: without it, a member or
-     * a follower is a layer like any other.
+     * Returns the units of every layer that the species file lists for one variant and sex, in roll
+     * order ({@link #of(SpeciesData.Look, Collection, Gender)}). A whole animal can draw fewer: the
+     * file also lists a layer that only another model draws, such as a raptor's second crest.
      *
      * @param look the species' look; it breaks no rule of {@link SpeciesValidation}
      * @param variant the variant id; {@link VariantLayer#OWN_SET} for the animal's own set
@@ -50,11 +50,43 @@ public final class ColourUnits {
      */
     public static List<Unit> of(SpeciesData.Look look, String variant, Gender sex) {
         Objects.requireNonNull(variant, "variant");
+        Set<VariantLayer> listed = new HashSet<>();
+        for (Palette.Layer layer : look.palettes()) {
+            if (layer.key().variant().equals(variant)) {
+                listed.add(layer.key());
+            }
+        }
+        return of(look, listed, sex);
+    }
+
+    /**
+     * Returns the units of the layers that an animal draws, whatever their skin sets, in roll
+     * order: the family leads, the family members, the link leads in no family, then the other
+     * layers; each group in the order of the species file. A layer that follows another one so
+     * comes after it.
+     *
+     * <p>The families are the listed ones. Only a species that lists none has the family of D925:
+     * its lead is the layer {@code base}, else {@code body}, and its members are all other units.
+     *
+     * <p>A family, a link and an offset hold by the names of the layers, so in a mixed look the
+     * belly of one set follows the base of another. They hold only where the animal draws the lead:
+     * without it, a member or a follower is a layer like any other, and an offset layer is in no
+     * unit and keeps the artist's colour.
+     *
+     * @param look the species' look; it breaks no rule of {@link SpeciesValidation}
+     * @param drawn the layers that the animal draws, no two of one name; one that the file does not
+     *     list has no colour and is in no unit
+     * @param sex the animal's sex
+     * @return the units, unmodifiable
+     * @throws NullPointerException if an argument is null
+     */
+    public static List<Unit> of(SpeciesData.Look look, Collection<VariantLayer> drawn, Gender sex) {
+        Objects.requireNonNull(drawn, "drawn");
         Objects.requireNonNull(sex, "sex");
         Map<String, Palette.Layer> leads = new LinkedHashMap<>();
         List<Palette.Layer> offsets = new ArrayList<>();
         for (Palette.Layer layer : look.palettes()) {
-            if (!layer.key().variant().equals(variant) || !layer.isFor(sex)) {
+            if (!drawn.contains(layer.key()) || !layer.isFor(sex)) {
                 continue;
             }
             if (!layer.palettes().isEmpty()) {
@@ -77,11 +109,50 @@ public final class ColourUnits {
                             follower,
                             offsetsOf(name, follower, offsets),
                             family,
-                            family != null && family.lead().equals(name)));
+                            family != null && family.lead().equals(name),
+                            look));
         }
         // The sort is stable, so each group keeps the order of the file.
         units.sort(Comparator.comparingInt(ColourUnits::rollGroup));
         return List.copyOf(units);
+    }
+
+    /**
+     * Returns the units of the layers that an animal with some picks draws, in roll order. With
+     * layer picks these are the base that they name and the layers of their order. With none they
+     * are the own rows of the skin set, so never a crest that was fitted to another model.
+     *
+     * @param look the species' look; it breaks no rule of {@link SpeciesValidation}
+     * @param sets the skin sets of the species, the base set first; empty when they are not known
+     * @param rows the layers with a file for a model; null when they are not known. With no sets or
+     *     no rows a whole animal draws every layer that the file lists for its set
+     * @param phenotype the picks of the animal; an id that is no skin set counts as the base set
+     * @param sex the animal's sex
+     * @return the units, unmodifiable
+     */
+    static List<Unit> ofAnimal(
+            SpeciesData.Look look,
+            List<SkinSet> sets,
+            LookRows.@Nullable Fitted rows,
+            Phenotype phenotype,
+            Gender sex) {
+        String model = resolved(sets, phenotype.modelVariant());
+        LayerPicks picks = phenotype.layers().orElse(null);
+        if (picks == null && (sets.isEmpty() || rows == null)) {
+            return of(look, model, sex);
+        }
+        String base =
+                picks == null
+                        ? model
+                        : picks.fixedLayers().getOrDefault(BaseSpecies.BASE_LAYER, model);
+        Set<VariantLayer> drawn = new HashSet<>();
+        drawn.add(new VariantLayer(resolved(sets, base), BaseSpecies.BASE_LAYER));
+        drawn.addAll(picks == null ? LookRows.defaultOrder(rows, sets, model, sex) : picks.order());
+        return of(look, drawn, sex);
+    }
+
+    private static String resolved(List<SkinSet> sets, String variant) {
+        return sets.isEmpty() ? variant : SkinSets.resolve(sets, variant).id();
     }
 
     /**
@@ -212,27 +283,32 @@ public final class ColourUnits {
      * @param offsets the offset layers of the lead and of the follower
      * @param family the family of the lead layer, as its lead or a member; null for none
      * @param familyLead whether the lead layer leads {@code family}
+     * @param look the look of the species that the unit is of: the facts of a species ({@link
+     *     BaseSpecies#colourUnits()}) hold the units of whole sets, and the units of a mixed look
+     *     are made from it
      */
     public record Unit(
             Palette.Layer lead,
             Palette.@Nullable Layer follower,
             List<Palette.Layer> offsets,
             @Nullable ColourFamily family,
-            boolean familyLead) {
+            boolean familyLead,
+            SpeciesData.Look look) {
         /**
-         * Checks the lead and copies the offset layers.
+         * Checks the lead and the look and copies the offset layers.
          *
-         * @throws NullPointerException if the lead, the list or an offset layer is null
+         * @throws NullPointerException if the lead, the list, an offset layer or the look is null
          */
         public Unit {
             Objects.requireNonNull(lead, "lead");
             offsets = List.copyOf(offsets);
+            Objects.requireNonNull(look, "look");
         }
 
-        /** The layer of this unit that one of its offset layers follows. */
+        /** The layer of this unit that one of its offset layers follows, by its name. */
         Palette.Layer sourceOf(Palette.Layer offsetLayer) {
-            VariantLayer source = offsetLayer.offset().orElseThrow().source(offsetLayer.key());
-            return follower != null && follower.key().equals(source) ? follower : lead;
+            String source = offsetLayer.offset().orElseThrow().from();
+            return follower != null && follower.key().layer().equals(source) ? follower : lead;
         }
 
         /**

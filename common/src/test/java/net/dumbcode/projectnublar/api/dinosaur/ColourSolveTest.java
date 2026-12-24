@@ -8,8 +8,10 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData.ColourLink;
 import net.dumbcode.projectnublar.config.ColourGates;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
 import org.junit.jupiter.api.Test;
 
@@ -22,12 +24,15 @@ class ColourSolveTest {
     private static final ColourGates GATES = ColourGates.DEFAULTS;
     private static final int MEDIAN_LIGHTNESS = 40;
 
+    /** A species with no rows in the layer table: every layer of its file counts. */
+    private static final Identifier NO_ROWS = Identifier.withDefaultNamespace("pig");
+
     @Test
     void twoLayersWithTheSameSingleColourFailTheFile() {
         SpeciesData.Look look = look(List.of(), single("base", 30), single("belly", 30));
 
         assertUnsolved("belly", look);
-        assertFalse(ColourSolve.hasSolution(look, Gender.MALE, GATES));
+        assertFalse(ColourSolve.hasSolution(NO_ROWS, look, Gender.MALE, GATES));
         List<String> breaks = SpeciesValidation.ruleBreaks(withLook(look));
         assertEquals(2, breaks.size(), "one for each sex: " + breaks);
         for (Gender sex : Gender.values()) {
@@ -129,6 +134,25 @@ class ColourSolveTest {
         assertUnsolved("belly", look(List.of(), single("base", 30), single("belly", 33)));
     }
 
+    /**
+     * The file of a raptor lists the crest that only the model of another set draws. A whole raptor
+     * never draws it, so it cannot stop the file. Its stripes can.
+     */
+    @Test
+    void aLayerThatAWholeAnimalNeverDrawsPlaysNoPart() {
+        Identifier raptor = Constants.modLoc("velociraptor");
+        SpeciesData.Look crest = look(List.of(), single("base", 30), single("crest", 30));
+        SpeciesData.Look stripes = look(List.of(), single("base", 30), single("stripes", 30));
+
+        assertUnsolved("crest", crest);
+        for (Gender sex : Gender.values()) {
+            assertEquals(Optional.empty(), ColourSolve.unsolvedLayer(raptor, crest, sex, GATES));
+            assertEquals(
+                    Optional.of(VariantLayer.ownSet("stripes")),
+                    ColourSolve.unsolvedLayer(raptor, stripes, sex, GATES));
+        }
+    }
+
     @Test
     void theSixFilesHaveASolutionForBothSexes() {
         for (String species : SpeciesDataCodecTest.SHIPPED) {
@@ -136,21 +160,22 @@ class ColourSolveTest {
             for (Gender sex : Gender.values()) {
                 assertEquals(
                         Optional.empty(),
-                        ColourSolve.unsolvedLayer(look, sex, GATES),
+                        ColourSolve.unsolvedLayer(Constants.modLoc(species), look, sex, GATES),
                         species + " " + sex.getSerializedName());
             }
         }
     }
 
     private static void assertSolved(SpeciesData.Look look) {
-        assertEquals(Optional.empty(), ColourSolve.unsolvedLayer(look, Gender.FEMALE, GATES));
-        assertTrue(ColourSolve.hasSolution(look, Gender.FEMALE, GATES));
+        assertEquals(
+                Optional.empty(), ColourSolve.unsolvedLayer(NO_ROWS, look, Gender.FEMALE, GATES));
+        assertTrue(ColourSolve.hasSolution(NO_ROWS, look, Gender.FEMALE, GATES));
     }
 
     private static void assertUnsolved(String layer, SpeciesData.Look look) {
         assertEquals(
                 Optional.of(VariantLayer.ownSet(layer)),
-                ColourSolve.unsolvedLayer(look, Gender.FEMALE, GATES));
+                ColourSolve.unsolvedLayer(NO_ROWS, look, Gender.FEMALE, GATES));
     }
 
     /** {@link SpeciesDataCodecTest#full()} with another look. */

@@ -21,8 +21,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The colours of one hatching animal: the one place where a clone gets them. It walks the {@link
- * ColourUnits} of the animal's drawn variant and sex, so that no two layers hatch in the same shade
- * (D796).
+ * ColourUnits} of the layers that the animal draws, so that no two layers hatch in the same shade
+ * (D796). In a mixed look each layer rolls the palettes of its own skin set, and the layers of all
+ * sets are tested against each other. The colours are those before a pigment condition, which only
+ * changes how the animal looks.
  *
  * <ol>
  *   <li>The player's colours stand first. In a lab egg, a unit of them that is too close to one
@@ -64,10 +66,12 @@ public final class HatchColours {
      * Rolls the colours of one hatch. A species lists at most {@link DinoData#MAX_LAYER_COLOURS}
      * layers, so a genome has room for the result.
      *
-     * @param look the species' look; it breaks no rule of {@link SpeciesValidation}
+     * @param species the species record; its look breaks no rule of {@link SpeciesValidation}
+     * @param rows the layers with a file for a model, so that a whole animal gets no colour for a
+     *     layer that only another model draws; null for a species with no layer table
      * @param gender the animal's rolled gender
-     * @param genome the egg's genome: the player's colours, the donors and the drawn variant
-     *     ({@link Phenotype#modelVariant()}); it does not change
+     * @param genome the egg's genome: the player's colours, the donors and the look ({@link
+     *     Phenotype}); it does not change
      * @param origin the egg's origin: a nest egg never draws a family match and keeps every colour
      *     that it has
      * @param table the gene table with the donors' coats
@@ -75,10 +79,11 @@ public final class HatchColours {
      * @param colours the values of the colour rules
      * @param random the random source
      * @return the rolled colours and the moved colours of the player
-     * @throws NullPointerException if an argument is null
+     * @throws NullPointerException if an argument but {@code rows} is null
      */
     public static Result roll(
-            SpeciesData.Look look,
+            SpeciesData species,
+            LookRows.@Nullable Fitted rows,
             Gender gender,
             DinoData genome,
             EggOrigin origin,
@@ -88,8 +93,10 @@ public final class HatchColours {
             RandomSource random) {
         Objects.requireNonNull(origin, "origin");
         Objects.requireNonNull(random, "random");
-        String variant = genome.lookChoices().phenotype().modelVariant();
-        List<Unit> units = ColourUnits.of(look, variant, gender);
+        SpeciesData.Look look = species.look();
+        Phenotype phenotype = genome.lookChoices().phenotype();
+        List<Unit> units =
+                ColourUnits.ofAnimal(look, SkinSets.of(species), rows, phenotype, gender);
         var shift = donorShift(look, genome, table, gates, colours);
         var roll =
                 new Roll(look.colourRange(), genome.layerColours(), origin, shift, colours, random);
@@ -234,8 +241,11 @@ public final class HatchColours {
         /** The final colour of each layer that has one. */
         private final Map<VariantLayer, LayerColour> colours = new HashMap<>();
 
-        /** The drawn colour of each layer in {@link #colours}. */
+        /** The drawn colour of each layer in {@link #colours}, of every skin set. */
         private final List<Integer> drawn = new ArrayList<>();
+
+        /** The colour of each family lead that has one, by the layer's name. */
+        private final Map<String, LayerColour> familyLeads = new HashMap<>();
 
         private Roll(
                 double colourRange,
@@ -412,9 +422,9 @@ public final class HatchColours {
             return palettesIn(unit.lead(), window).isEmpty() ? null : window;
         }
 
+        /** The colour of the lead of a unit's family, which can be of another skin set. */
         private @Nullable LayerColour familyLeadOf(Unit unit) {
-            String variant = unit.lead().key().variant();
-            return colours.get(new VariantLayer(variant, unit.family().lead()));
+            return familyLeads.get(unit.family().lead());
         }
 
         // The match draw
@@ -530,6 +540,10 @@ public final class HatchColours {
         private void take(Unit unit, Map<VariantLayer, LayerColour> unitColours) {
             colours.putAll(unitColours);
             drawn.addAll(ColourUnits.drawn(unit, unitColours));
+            VariantLayer lead = unit.lead().key();
+            if (unit.familyLead() && unitColours.containsKey(lead)) {
+                familyLeads.put(lead.layer(), unitColours.get(lead));
+            }
         }
 
         /**
