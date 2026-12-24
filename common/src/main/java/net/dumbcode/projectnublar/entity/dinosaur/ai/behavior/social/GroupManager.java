@@ -1,12 +1,18 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import com.mojang.serialization.Codec;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
+import net.dumbcode.projectnublar.entity.dinosaur.NublarSaveContainer;
+import net.dumbcode.projectnublar.world.LevelWork;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,15 +22,24 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 
 /**
- * The only record of who is in which group (plan B18). One instance per level, indexed by member UUID.
- * Nothing is stored on the entity, so there is no second copy to drift out of step.
+ * The record of who is in which group (plan B18). One instance per level, indexed by member UUID.
+ * <p>
+ * <b>What an animal saves (F2.2).</b> A group has one id ({@link DinoGroup#id}). Each member saves it, with the
+ * Social factor of the founder, so a herd is the same herd after a restart: the first member that ticks makes the
+ * herd of the id again, and each other one comes back into it ({@link #returnToHerd}), at any distance and also over
+ * the capacity, which limits only newcomers and merges. For these the members that are not back yet count too
+ * ({@link HerdReserve}). While the server runs, this record goes before the saved id:
+ * an animal that was not loaded when its herd merged is in the merged herd when it loads. The id, the factor and
+ * the stamp change only when the herd of the animal changes, never at a save, and a save writes the number of places
+ * only for an animal that is in this record. So an animal that is saved before its first tick keeps all keys.
+ * <p>
+ * <b>A part that stays apart</b> gets a stamp on each member, and after 3 Minecraft days it is a group of its own
+ * ({@link ApartRule}). Each group is looked at every {@value ApartRule#CHECK_TICKS} ticks.
  * <p>
  * A member leaves its group only when it dies, is discarded or changes dimension: {@code Dinosaur.onRemoval}
  * calls {@link #leave}. An animal that unloads keeps its place (its graze spot and its place in the travel
- * order), and is in its group again when it loads.
- * Groups are not saved: after a restart every animal is groupless and the groups form again within
- * seconds. The leader is then the best of each group again, because {@link DinoGroup#add} promotes a
- * newcomer that outranks the leader and the rank order is total.
+ * order), and is in its group again when it loads. After a restart the leader is the best of each group again,
+ * because {@link DinoGroup#add} promotes a member that outranks the leader and the rank order is total.
  * <p>
  * The instance methods work on UUIDs and a {@link DinoGroup.Roster}, so a unit test can drive them.
  * The static methods are the entity-facing entry points. Lookups never change state. Server thread only.
@@ -40,7 +55,32 @@ public final class GroupManager {
     /** The listeners of {@link #onJoin}. Each is a part of the mod, so none leaves. */
     private static final List<JoinListener> JOIN_LISTENERS = new CopyOnWriteArrayList<>();
 
+    /** The saved id of the herd of an animal, in its {@link NublarSaveContainer}. */
+    private static final String HERD_KEY = "herd";
+
+    /** The saved factor of the Social gene of the animal that started the herd. */
+    private static final String SOCIAL_FACTOR_KEY = "herd_social_factor";
+
+    /** The saved game time since which an animal is apart from its herd. It has no key while it is not. */
+    private static final String APART_SINCE_KEY = "herd_apart_since";
+
+    /** The saved number of places that the herd had taken at the save ({@link DinoGroup#places}). */
+    private static final String SIZE_KEY = "herd_size";
+
+    /** The saved game time since which places wait for members ({@link HerdReserve#since}). No key while none do. */
+    private static final String RESERVED_SINCE_KEY = "herd_reserved_since";
+
+    static {
+        LevelWork.everyTick(GroupManager::lookForParts);
+    }
+
     private final Map<UUID, DinoGroup> groupByMember = new HashMap<>();
+
+    /**
+     * Each group that has members, by its id. The id of a group that merged gives the group that took it, for a
+     * member that was never loaded since the server started.
+     */
+    private final Map<UUID, DinoGroup> groupById = new HashMap<>();
     private final LiveRoster roster;
 
     /** Hears of newcomers in the herds ({@link #onJoin}). */
@@ -108,7 +148,8 @@ public final class GroupManager {
 
     /**
      * Tells a listener of each join, each merge and each new group of all levels from now on, once and after it is
-     * done. A refused join tells nobody.
+     * done. A refused join tells nobody, and neither does a member that comes back into its herd or a part that
+     * becomes a herd of its own: nobody there is new.
      */
     static void onJoin(JoinListener listener) {
         JOIN_LISTENERS.add(listener);
@@ -141,15 +182,106 @@ public final class GroupManager {
     }
 
     /**
-     * Takes the animal out of its group, and ends the bonds between it and the animals that it follows or that
-     * follow it ({@link HerdYoung#forget}), also when it is in no group. Call it on death, discard, change of
-     * dimension and taming (B19).
+     * Takes the animal out of its group and the group out of what it saves, and ends the bonds between it and the
+     * animals that it follows or that follow it ({@link HerdYoung#forget}), also when it is in no group. Call it on
+     * death, discard, change of dimension and taming (B19).
      */
     public static void leave(Dinosaur dinosaur) {
         if (dinosaur.level() instanceof ServerLevel level) {
             of(level).remove(dinosaur.getUUID());
+            forgetSavedHerd(dinosaur);
         }
         HerdYoung.forget(dinosaur);
+    }
+
+    /**
+     * Puts an animal that was loaded back into its herd: the one that this record gives, else the one whose id it
+     * saved. {@code Dinosaur} calls it in the first server tick. Does nothing for an animal with neither, and nothing
+     * for one that may not be in a herd now ({@link JoinGroup#canBeGrouped}).
+     */
+    public static void returnToHerd(Dinosaur dinosaur) {
+        if (!(dinosaur.level() instanceof ServerLevel level) || !JoinGroup.canBeGrouped(dinosaur)) {
+            return;
+        }
+        GroupManager manager = of(level);
+        UUID member = dinosaur.getUUID();
+        DinoGroup group = manager.groupOf(member);
+        if (group != null) {
+            saveHerd(dinosaur, group);
+            return;
+        }
+        NublarSaveContainer saved = dinosaur.saveContainer();
+        UUID id = saved.get(HERD_KEY, UUIDUtil.CODEC).orElse(null);
+        if (id != null) {
+            SavedHerd herd = new SavedHerd(id,
+                    saved.get(SOCIAL_FACTOR_KEY, Codec.DOUBLE).orElse(1D),
+                    saved.get(SIZE_KEY, Codec.INT).orElse(0),
+                    saved.get(RESERVED_SINCE_KEY, Codec.LONG).orElse(DinoGroup.UNSET));
+            manager.putBack(herd, member, manager.roster, level.getGameTime());
+        }
+    }
+
+    /**
+     * What a member saves of its herd.
+     *
+     * @param id            the id of the herd
+     * @param socialFactor  the factor of the founder, which a herd that is made again takes
+     * @param places        the places that the herd had taken; 0 for an animal saved without the number
+     * @param reservedSince the game time since which places waited for members, or {@link DinoGroup#UNSET}
+     */
+    record SavedHerd(UUID id, double socialFactor, int places, long reservedSince) {
+    }
+
+    /**
+     * Writes how many places the herd of an animal has taken into what the animal saves. {@code Dinosaur} calls it at
+     * each save. It changes nothing for an animal with no herd in this record, and for one whose herd merged while it
+     * was not loaded and that has not ticked since: both keep what they saved before, number and id of one herd.
+     */
+    public static void saveHerdSize(Dinosaur dinosaur) {
+        DinoGroup group = groupOf(dinosaur);
+        NublarSaveContainer saved = dinosaur.saveContainer();
+        if (group != null && group.id().equals(saved.get(HERD_KEY, UUIDUtil.CODEC).orElse(null))) {
+            long since = group.reserve().since();
+            saved.put(SIZE_KEY, Codec.INT, group.places());
+            saved.put(RESERVED_SINCE_KEY, Codec.LONG, since == DinoGroup.UNSET ? null : since);
+        }
+    }
+
+    /**
+     * Takes the herd out of what an animal saves. {@link #leave} does it; {@code Dinosaur.restoreFrom} calls it for
+     * the copy of an animal that arrives in another dimension, which is made before the animal leaves its herd.
+     */
+    public static void forgetSavedHerd(Dinosaur dinosaur) {
+        NublarSaveContainer saved = dinosaur.saveContainer();
+        saved.put(HERD_KEY, UUIDUtil.CODEC, null);
+        saved.put(SOCIAL_FACTOR_KEY, Codec.DOUBLE, null);
+        saved.put(SIZE_KEY, Codec.INT, null);
+        saved.put(RESERVED_SINCE_KEY, Codec.LONG, null);
+        setApartSince(dinosaur, ApartRule.NO_STAMP);
+    }
+
+    /**
+     * For a GameTest that restarts the world for one herd: drops the group from the record and leaves what its
+     * members saved, as a stop of the server does.
+     */
+    public static void dropRecord(DinoGroup group, ServerLevel level) {
+        GroupManager manager = of(level);
+        manager.groupByMember.values().removeIf(other -> other == group);
+        manager.dropIds(group);
+    }
+
+    private static void saveHerd(Dinosaur member, DinoGroup group) {
+        NublarSaveContainer saved = member.saveContainer();
+        saved.put(HERD_KEY, UUIDUtil.CODEC, group.id());
+        saved.put(SOCIAL_FACTOR_KEY, Codec.DOUBLE, group.socialFactor());
+    }
+
+    private static long apartSince(Dinosaur member) {
+        return member.saveContainer().get(APART_SINCE_KEY, Codec.LONG).orElse(ApartRule.NO_STAMP);
+    }
+
+    private static void setApartSince(Dinosaur member, long gameTime) {
+        member.saveContainer().put(APART_SINCE_KEY, Codec.LONG, gameTime == ApartRule.NO_STAMP ? null : gameTime);
     }
 
     /**
@@ -228,12 +360,12 @@ public final class GroupManager {
     }
 
     /**
-     * Adds a groupless animal if the group has room for it now ({@link DinoGroup#capacity}).
+     * Adds a groupless animal if the group has room for it now ({@link DinoGroup#places}, {@link DinoGroup#capacity}).
      *
      * @return {@code true} if the animal joined
      */
     boolean tryJoin(DinoGroup group, UUID member, DinoGroup.Roster roster) {
-        if (group.size() + 1 > group.capacity(member, roster)) {
+        if (group.places() + 1 > group.capacity(member, roster)) {
             return false;
         }
         List<UUID> residents = List.copyOf(group.memberIds());
@@ -250,7 +382,7 @@ public final class GroupManager {
      */
     boolean tryMerge(DinoGroup from, DinoGroup into, DinoGroup.Roster roster) {
         UUID asker = from.leader(roster);
-        if (asker == null || into.size() + from.size() > into.capacity(asker, roster)) {
+        if (asker == null || into.places() + from.places() > into.capacity(asker, roster)) {
             return false;
         }
         List<UUID> entrants = List.copyOf(from.memberIds());
@@ -259,6 +391,9 @@ public final class GroupManager {
             from.remove(member);
             put(into, member, roster);
         }
+        // A member of it that was not loaded since the start of the server asks with the old id.
+        this.groupById.replaceAll((id, group) -> group == from ? into : group);
+        into.reserve().takeOver(from.reserve());
         // Nobody settles the emptied group: its old leader's walk is reset with the merged herd's.
         into.takeDeposed(from);
         tellJoined(entrants, residents);
@@ -269,7 +404,113 @@ public final class GroupManager {
         DinoGroup group = this.groupByMember.remove(member);
         if (group != null) {
             group.remove(member);
+            dropIfEmpty(group);
         }
+    }
+
+    /**
+     * Puts an animal into the herd that it saved, over the capacity too, and tells no listener. The first one makes
+     * the herd again.
+     *
+     * @param now the game time
+     */
+    void putBack(SavedHerd saved, UUID member, DinoGroup.Roster roster, long now) {
+        DinoGroup group = this.groupById.get(saved.id());
+        if (group == null) {
+            group = DinoGroup.ofSaved(saved.id(), saved.socialFactor());
+            group.reserve().open(now);
+        }
+        put(group, member, roster);
+        group.reserve().memberIsBack(group.size(), saved.places(), saved.reservedSince(), now);
+    }
+
+    /**
+     * Makes a part of a group a group of its own, with a new id, the limit of the old group and the strongest of the
+     * part as its leader. Tells no listener.
+     *
+     * @return the new group
+     */
+    DinoGroup splitOff(DinoGroup group, List<UUID> part, DinoGroup.Roster roster) {
+        DinoGroup own = group.emptyPart();
+        for (UUID member : part) {
+            group.remove(member);
+            put(own, member, roster);
+        }
+        dropIfEmpty(group);
+        return own;
+    }
+
+    /** The step of each level tick: the groups whose turn it is look for parts that are apart. */
+    private static void lookForParts(ServerLevel level) {
+        GroupManager manager = BY_LEVEL.get(level);
+        if (manager != null) {
+            long now = level.getGameTime();
+            for (DinoGroup group : manager.dueForLook(now)) {
+                manager.lookForParts(level, group, now);
+            }
+        }
+    }
+
+    /** The groups whose turn it is. Their ids spread them over the ticks. */
+    private List<DinoGroup> dueForLook(long now) {
+        List<DinoGroup> due = List.of();
+        for (Map.Entry<UUID, DinoGroup> entry : this.groupById.entrySet()) {
+            UUID id = entry.getKey();
+            // The second test leaves out the old id of a group that merged.
+            if (Math.floorMod(now + id.hashCode(), ApartRule.CHECK_TICKS) == 0 && id.equals(entry.getValue().id())) {
+                if (due.isEmpty()) {
+                    due = new ArrayList<>();
+                }
+                due.add(entry.getValue());
+            }
+        }
+        return due;
+    }
+
+    /**
+     * One look at a group: gives free the places that waited too long, sets and takes off the stamps of the
+     * {@link ApartRule}, and splits off a part that is due.
+     */
+    private void lookForParts(ServerLevel level, DinoGroup group, long now) {
+        group.reserve().endWhenOver(now);
+        Object2LongOpenHashMap<UUID> apartSince = new Object2LongOpenHashMap<>(group.size());
+        for (UUID member : group.memberIds()) {
+            Dinosaur animal = animal(member);
+            if (animal != null) {
+                apartSince.put(member, apartSince(animal));
+            }
+        }
+        if (apartSince.isEmpty()) {
+            return;
+        }
+        ApartRule.Verdict verdict =
+                ApartRule.look(LevelBodies.of(level), apartSince, group.leader(this.roster), now);
+        stamp(verdict.rejoined(), ApartRule.NO_STAMP);
+        stamp(verdict.strayed(), now);
+        for (List<UUID> part : verdict.ownHerds()) {
+            splitOff(group, part, this.roster);
+            stamp(part, ApartRule.NO_STAMP);
+        }
+    }
+
+    private void stamp(List<UUID> members, long gameTime) {
+        for (UUID member : members) {
+            Dinosaur animal = animal(member);
+            if (animal != null) {
+                setApartSince(animal, gameTime);
+            }
+        }
+    }
+
+    private void dropIfEmpty(DinoGroup group) {
+        if (group.size() == 0) {
+            dropIds(group);
+        }
+    }
+
+    /** Drops the id of a group, and the ids of those that merged into it. */
+    private void dropIds(DinoGroup group) {
+        this.groupById.values().removeIf(other -> other == group);
     }
 
     private void tellJoined(List<UUID> entrants, List<UUID> residents) {
@@ -278,9 +519,15 @@ public final class GroupManager {
         }
     }
 
+    /** The one way into a group. A loaded member saves the group now, another one when it loads. */
     private void put(DinoGroup group, UUID member, DinoGroup.Roster roster) {
         group.add(member, roster);
         this.groupByMember.put(member, group);
+        this.groupById.put(group.id(), group);
+        Dinosaur animal = animal(member);
+        if (animal != null) {
+            saveHerd(animal, group);
+        }
     }
 
     /** The living, loaded animal with this UUID, or {@code null}. */

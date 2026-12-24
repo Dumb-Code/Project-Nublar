@@ -16,6 +16,9 @@ import org.jetbrains.annotations.Nullable;
  * contract of each call. It works on UUIDs only and asks a {@link DinoGroup.Roster} which members
  * are present and how dominant they are.
  *
+ * <p>The id and the Social factor of the founder stay as long as the herd: each member saves them
+ * ({@link GroupManager}).
+ *
  * <p>The capacity of a herd in play follows the species record (F2.2): a {@code /reload} that
  * changes {@code group_size_max} reaches the herds that exist at their next newcomer. A herd that
  * is over a lowered capacity stays as it is.
@@ -36,6 +39,7 @@ final class HerdRoster {
 
     private static final int NO_MEMBER = -1;
 
+    private final UUID id;
     private final int fixedCapacity;
 
     /** The factor of the Social gene of the animal that started the herd. */
@@ -71,16 +75,31 @@ final class HerdRoster {
     /**
      * Makes an empty roster.
      *
+     * @param id the id of the herd ({@link DinoGroup#id})
      * @param fixedCapacity the most members, or {@link #LIMIT_OF_RECORD}
      * @param socialFactor the factor of the Social gene of the founder; the maximum of the species
      *     record is multiplied by it
      * @param onLeaderChange gets the leader before each change
      */
-    HerdRoster(int fixedCapacity, double socialFactor, Consumer<UUID> onLeaderChange) {
+    HerdRoster(UUID id, int fixedCapacity, double socialFactor, Consumer<UUID> onLeaderChange) {
+        this.id = id;
         this.fixedCapacity = fixedCapacity;
         this.socialFactor = socialFactor;
         this.onLeaderChange = onLeaderChange;
         this.indexes.defaultReturnValue(NO_MEMBER);
+    }
+
+    UUID id() {
+        return this.id;
+    }
+
+    /** The fixed capacity, or {@link #LIMIT_OF_RECORD}. */
+    int fixedCapacity() {
+        return this.fixedCapacity;
+    }
+
+    double socialFactor() {
+        return this.socialFactor;
     }
 
     /**
@@ -240,6 +259,14 @@ final class HerdRoster {
     void noteLeaderChange(UUID previous) {
         this.leaderChanged = true;
         depose(previous);
+    }
+
+    /**
+     * Notes that the first leader of this herd followed another one until now ({@link
+     * DinoGroup#emptyPart}).
+     */
+    void noteNewLead() {
+        this.leaderChanged = true;
     }
 
     boolean leaderChanged() {

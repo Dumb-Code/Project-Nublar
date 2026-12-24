@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -16,7 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The members of a herd by their index, the number that tells when a table of them is old, the
- * capacity that follows the species record, and the news of a join.
+ * capacity that follows the species record, the news of a join, and the way back into a herd by its
+ * saved id.
  */
 class HerdRosterTest {
     private static final UUID A = new UUID(0L, 1L);
@@ -47,7 +49,7 @@ class HerdRosterTest {
             };
 
     private HerdRoster rosterOf(UUID... members) {
-        HerdRoster herd = new HerdRoster(10, 1, previous -> {});
+        HerdRoster herd = new HerdRoster(UUID.randomUUID(), 10, 1, previous -> {});
         for (UUID member : members) {
             this.present.add(member);
             herd.add(member);
@@ -183,5 +185,143 @@ class HerdRosterTest {
         events.clear();
         assertTrue(this.manager.tryMerge(this.manager.groupOf(C), herd, this.roster));
         assertEquals(List.of(List.of(Set.of(C, D), Set.of(A))), events);
+    }
+
+    // The saved herd.
+
+    /** An animal of an old save, which holds no number of places. */
+    private void putBack(UUID id, double socialFactor, UUID member) {
+        putBack(id, socialFactor, 0, member);
+    }
+
+    private void putBack(UUID id, double socialFactor, int places, UUID member) {
+        this.manager.putBack(
+                new GroupManager.SavedHerd(id, socialFactor, places, DinoGroup.UNSET),
+                member,
+                this.roster,
+                1000);
+    }
+
+    @Test
+    void aSavedIdMakesTheHerdAgainWithItsLimitAndTakesInMembersOverIt() {
+        setSpeciesMax(2);
+        UUID id = new UUID(7L, 7L);
+        // 2 x 1.5 = 3. The factor of the first one counts.
+        putBack(id, 1.5, D);
+        putBack(id, 1, C);
+        DinoGroup herd = this.manager.groupOf(D);
+        assertEquals(id, herd.id());
+        assertEquals(C, herd.leader(this.roster), "the strongest");
+        assertTrue(this.manager.tryJoin(herd, B, this.roster));
+        assertFalse(this.manager.tryJoin(herd, A, this.roster));
+        putBack(id, 1, A);
+        assertEquals(Set.of(A, B, C, D), herd.memberIds());
+    }
+
+    @Test
+    void aMergeKeepsTheIdAndTheFactorOfTheHerdThatTakesTheOtherAndTheOldIdLeadsToIt() {
+        setSpeciesMax(3);
+        this.manager.createLive(A, B, 1, this.roster);
+        putBack(new UUID(7L, 7L), 2, C);
+        DinoGroup into = this.manager.groupOf(A);
+        UUID id = into.id();
+        assertTrue(this.manager.tryMerge(this.manager.groupOf(C), into, this.roster));
+        assertEquals(id, into.id());
+        assertEquals(1, into.socialFactor());
+
+        putBack(new UUID(7L, 7L), 2, D);
+        assertSame(into, this.manager.groupOf(D));
+
+        // With its last member the herd and both ids go.
+        List.of(A, B, C, D).forEach(this.manager::remove);
+        putBack(new UUID(7L, 7L), 2, D);
+        assertNotEquals(id, this.manager.groupOf(D).id());
+    }
+
+    @Test
+    void aPartThatSplitsOffHasANewIdItsStrongestAsLeaderAndTheFactorOfItsOldHerd() {
+        setSpeciesMax(2);
+        this.manager.createLive(A, B, 2, this.roster);
+        DinoGroup herd = this.manager.groupOf(A);
+        this.manager.tryJoin(herd, C, this.roster);
+        this.manager.tryJoin(herd, D, this.roster);
+
+        DinoGroup own = this.manager.splitOff(herd, List.of(D, C), this.roster);
+        assertNotEquals(herd.id(), own.id());
+        assertEquals(Set.of(C, D), own.memberIds());
+        assertEquals(Set.of(A, B), herd.memberIds());
+        assertSame(own, this.manager.groupOf(C));
+        assertEquals(C, own.leader(this.roster));
+        assertTrue(own.leaderChanged(), "the new leader keeps the walk of a follower");
+        assertEquals(A, herd.leader(this.roster));
+        assertEquals(4, own.capacity(C, this.roster));
+    }
+
+    @Test
+    void aMemberThatComesBackAndAPartThatSplitsOffAreNoNewcomers() {
+        List<UUID> newcomers = new ArrayList<>();
+        GroupManager.onJoin((herds, entrants, residents) -> {
+            if (herds == this.manager) {
+                newcomers.addAll(entrants);
+            }
+        });
+        setSpeciesMax(4);
+        UUID id = new UUID(7L, 7L);
+        for (UUID animal : List.of(A, B, C)) {
+            putBack(id, 1, animal);
+        }
+        this.manager.splitOff(this.manager.groupOf(A), List.of(B, C), this.roster);
+        assertEquals(List.of(), newcomers);
+        this.manager.tryJoin(this.manager.groupOf(A), D, this.roster);
+        assertEquals(List.of(D), newcomers);
+    }
+
+    @Test
+    void theMembersThatAreNotBackYetHoldTheirPlacesAgainstANewcomerAndAMerge() {
+        setSpeciesMax(3);
+        UUID id = new UUID(7L, 7L);
+        putBack(id, 1, 3, A);
+        DinoGroup herd = this.manager.groupOf(A);
+        assertEquals(3, herd.places());
+        assertFalse(this.manager.tryJoin(herd, D, this.roster), "a newcomer");
+
+        putBack(new UUID(8L, 8L), 1, 1, D);
+        assertFalse(this.manager.tryMerge(this.manager.groupOf(D), herd, this.roster));
+        this.manager.remove(D);
+
+        putBack(id, 1, 3, B);
+        putBack(id, 1, 3, C);
+        assertEquals(3, herd.places());
+        this.manager.remove(C);
+        assertTrue(this.manager.tryJoin(herd, D, this.roster), "the place of a dead member");
+    }
+
+    @Test
+    void aMemberThatDiesBeforeTheRestIsBackLeavesAPlaceForANewcomer() {
+        setSpeciesMax(3);
+        UUID id = new UUID(7L, 7L);
+        putBack(id, 1, 3, A);
+        putBack(id, 1, 3, B);
+        this.manager.remove(B);
+        putBack(id, 1, 3, C);
+        DinoGroup herd = this.manager.groupOf(A);
+        assertEquals(2, herd.places());
+        assertTrue(this.manager.tryJoin(herd, D, this.roster));
+    }
+
+    @Test
+    void aMergeTakesOverThePlacesThatWait() {
+        setSpeciesMax(4);
+        putBack(new UUID(7L, 7L), 1, 2, A);
+        putBack(new UUID(8L, 8L), 1, 2, C);
+        DinoGroup into = this.manager.groupOf(A);
+        assertTrue(this.manager.tryMerge(this.manager.groupOf(C), into, this.roster));
+        assertEquals(2, into.size());
+        assertEquals(4, into.places());
+        assertFalse(this.manager.tryJoin(into, B, this.roster));
+
+        putBack(new UUID(8L, 8L), 1, 2, D);
+        assertEquals(3, into.size());
+        assertEquals(4, into.places());
     }
 }

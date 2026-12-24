@@ -26,6 +26,7 @@ import java.util.UUID;
  *   <li>A leader merges its group into a nearby group of its species if that group's leader outranks it
  *       and all its members fit. Only the lower-ranked leader acts, so two groups never swap back and forth.</li>
  *   <li>Followers do nothing here.</li>
+ *   <li>A herd that is made again after a restart is left alone for its first ticks ({@link HerdReserve}).</li>
  * </ul>
  * Young animals, up to half grown, stay out of groups because they follow an adult ({@link CalfFollow},
  * {@link HerdYoung}). Tamed animals stay out because they follow their owner. A lab hatchling that is
@@ -69,7 +70,8 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
         ServerLevel level = (ServerLevel) entity.level();
         GroupManager manager = GroupManager.of(level);
         DinoGroup own = manager.groupOf(entity.getUUID());
-        if (own != null && !own.isLeader(entity.getUUID())) {
+        long now = level.getGameTime();
+        if (own != null && (!own.isLeader(entity.getUUID()) || own.reserve().isGathering(now))) {
             return;
         }
 
@@ -80,12 +82,19 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
         List<Dinosaur> nearby = EntityRetrievalUtil.getEntities(level, search, Dinosaur.class,
                 other -> other != entity && other.getType() == entity.getType() && canBeGrouped(other)
                         && other.bodyBoxInWorld().intersects(range));
+        for (Dinosaur other : nearby) {
+            if (manager.groupOf(other.getUUID()) == null) {
+                // One that has not ticked since it loaded is no loner: its herd is the one that it saved.
+                GroupManager.returnToHerd(other);
+            }
+        }
         nearby.sort(Comparator.comparingDouble(entity::distanceToSqr));
 
         DinoGroup.Roster roster = GroupManager.roster(level);
         if (own == null) {
             joinNearest(manager, roster, entity, raisedIn, nearby);
-        } else {
+        } else if (own.isLeader(entity.getUUID())) {
+            // Asked again: a member that came back in this step can have the lead now.
             mergeIntoStronger(manager, roster, entity, own, nearby);
         }
     }
@@ -94,7 +103,8 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private static void joinNearest(GroupManager manager, DinoGroup.Roster roster, Dinosaur entity,
                                     @Nullable DinoGroup raisedIn, List<Dinosaur> nearby) {
         Set<DinoGroup> tried = new HashSet<>();
-        if (raisedIn != null && isNear(manager, raisedIn, nearby)) {
+        long now = entity.level().getGameTime();
+        if (raisedIn != null && !raisedIn.reserve().isGathering(now) && isNear(manager, raisedIn, nearby)) {
             tried.add(raisedIn);
             if (manager.tryJoin(raisedIn, entity.getUUID(), roster)) {
                 return;
@@ -107,7 +117,8 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 if (partner == null) {
                     partner = other;
                 }
-            } else if (tried.add(group) && manager.tryJoin(group, entity.getUUID(), roster)) {
+            } else if (tried.add(group) && !group.reserve().isGathering(now)
+                    && manager.tryJoin(group, entity.getUUID(), roster)) {
                 return;
             }
         }
@@ -134,10 +145,11 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private static void mergeIntoStronger(GroupManager manager, DinoGroup.Roster roster, Dinosaur leader,
                                           DinoGroup own, List<Dinosaur> nearby) {
         float dominance = Dominance.of(leader);
+        long now = leader.level().getGameTime();
         Set<DinoGroup> tried = new HashSet<>();
         for (Dinosaur other : nearby) {
             DinoGroup group = manager.groupOf(other.getUUID());
-            if (group == null || group == own || !tried.add(group)) {
+            if (group == null || group == own || !tried.add(group) || group.reserve().isGathering(now)) {
                 continue;
             }
             UUID otherLeader = group.leader(roster);
@@ -149,6 +161,7 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
+    /** Whether the animal may be a member of a group. */
     static boolean canBeGrouped(Dinosaur dinosaur) {
         return dinosaur.isAlive() && !dinosaur.isYoung() && !dinosaur.isTame()
                 && !dinosaur.isAlone()
