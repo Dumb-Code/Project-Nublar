@@ -2917,6 +2917,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             drivingTest("aChangeOfSeatsInAFallDoesNotSaveTheDriver", HerdGameTests.ARENA, 400),
             drivingTest(
                     "aJeepOverATrenchStaysThereAndDrivesOutWithTheGas", HerdGameTests.TRACK, 400),
+            drivingTest("aSlowCarKeepsToItsLineOnABridgeWithGaps", HerdGameTests.TRACK, 400),
+            drivingTest("aJeepDrivesOnToTheDeckOfATruckAndParksThere", HerdGameTests.TRACK, 400),
+            drivingTest(
+                    "aDriverWhoGetsOutInASlideLeavesACarThatComesToRest", HerdGameTests.TRACK, 400),
+            drivingTest(
+                    "aCarThatRollsBackAtADiagonalSideSlidesOffAndDoesNotShake",
+                    HerdGameTests.TRACK,
+                    100),
+            drivingTest("aCarWaitsWhereTheWorldIsNotLoaded", HerdGameTests.TRACK, 100),
             drivingTest("nobodyCanStopACarThatHasNoWheelOnTheGround", HerdGameTests.TRACK, 100),
             drivingTest("aParkedJeepOnAPillarUnderItsBellySlidesOffIt", HerdGameTests.TRACK, 400),
             drivingTest("aConnectedTruckThatBrakesWithItsLastAxleOverTheEdgeIsDownInFortyTicks",
@@ -2955,7 +2964,32 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             vehicleTest("theRoofKeyClosesAnOpenJeepAndOpensItToTheOpenFormAgain", 100),
             vehicleTest("theRoofStaysOpenUnderALowCeiling", 100),
             vehicleTest("theRoofKeyDoesNothingOnATruck", 100),
-            vehicleTest("aClosedSoftTopStopsABite", 100));
+            vehicleTest("aClosedSoftTopStopsABite", 100),
+            drivingTest("aCableThatIsTooLongLetsGo",
+                    HerdGameTests.TRACK, 100),
+            vehicleTest("aNewDriverInTheSameTickDoesNotKeepTheHook", 100),
+            vehicleTest("aPassengerWithTheRoofKeyDoesNotKeepTheWinchFromTheDriver", 100),
+            drivingTest("aTrunkInTheThirdRowBehindTheEdgeBringsTheJeepOut",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aFenceAtTheEdgeIsPassedOverForATreeBehindIt",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aFenceAtTheEdgeAloneHoldsTheJeepUntilTheGasGoes",
+                    HerdGameTests.ARENA, 600),
+            drivingTest("aJeepOnItsCableDoesNotRiseOverAVehicleAtTheEdge",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("anHonestDriverWhoseGameStandsStillThenIsNotSetBack",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aFastJeepWithALooseCableDoesNotCountAsHanging",
+                    HerdGameTests.ARENA, 100),
+            drivingTest("aJeepThatIsOutDoesNotClimbTheTreeToItsHook",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aLogOnAPillarIsNoBankToClimb",
+                    HerdGameTests.ARENA, 400),
+            drivingTest("aJeepThatHasPassedItsStumpDrivesOn",
+                    HerdGameTests.ARENA, 400),
+            vehicleTest("theOldFormOfTheRoofStaysAfterAReload", 100));
 
     /** Every test of the mod. */
     private static final List<TestEntry> ALL_TESTS =

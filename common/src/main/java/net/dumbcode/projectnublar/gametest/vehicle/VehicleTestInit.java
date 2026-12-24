@@ -1127,6 +1127,21 @@ public final class VehicleTestInit {
                 "aJeepOverATrenchStaysThereAndDrivesOutWithTheGas",
                 VehicleEdgeGameTests::aJeepOverATrenchStaysThereAndDrivesOutWithTheGas);
         test(
+                "aSlowCarKeepsToItsLineOnABridgeWithGaps",
+                VehicleEdgeGameTests::aSlowCarKeepsToItsLineOnABridgeWithGaps);
+        test(
+                "aJeepDrivesOnToTheDeckOfATruckAndParksThere",
+                VehicleEdgeGameTests::aJeepDrivesOnToTheDeckOfATruckAndParksThere);
+        test(
+                "aDriverWhoGetsOutInASlideLeavesACarThatComesToRest",
+                VehicleEdgeGameTests::aDriverWhoGetsOutInASlideLeavesACarThatComesToRest);
+        test(
+                "aCarThatRollsBackAtADiagonalSideSlidesOffAndDoesNotShake",
+                VehicleEdgeGameTests::aCarThatRollsBackAtADiagonalSideSlidesOffAndDoesNotShake);
+        test(
+                "aCarWaitsWhereTheWorldIsNotLoaded",
+                VehicleEdgeGameTests::aCarWaitsWhereTheWorldIsNotLoaded);
+        test(
                 "nobodyCanStopACarThatHasNoWheelOnTheGround",
                 VehicleEdgeGameTests::nobodyCanStopACarThatHasNoWheelOnTheGround);
         test(
@@ -1140,42 +1155,42 @@ public final class VehicleTestInit {
         // The winch, the car radio and the soft top key (Task 16).
         test(
                 "theWinchHooksTheNearestLogAheadAndNotOneBehind",
-                VehicleExtrasGameTests::theWinchHooksTheNearestLogAheadAndNotOneBehind);
-        test("noAnchorBeyondSixteenBlocks", VehicleExtrasGameTests::noAnchorBeyondSixteenBlocks);
-        test("theHookDoesNotGoThroughAWall", VehicleExtrasGameTests::theHookDoesNotGoThroughAWall);
-        test("theTruckHasNoWinch", VehicleExtrasGameTests::theTruckHasNoWinch);
-        test("onlyTheDriverCanHook", VehicleExtrasGameTests::onlyTheDriverCanHook);
+                VehicleWinchGameTests::theWinchHooksTheNearestLogAheadAndNotOneBehind);
+        test("noAnchorBeyondSixteenBlocks", VehicleWinchGameTests::noAnchorBeyondSixteenBlocks);
+        test("theHookDoesNotGoThroughAWall", VehicleWinchGameTests::theHookDoesNotGoThroughAWall);
+        test("theTruckHasNoWinch", VehicleWinchGameTests::theTruckHasNoWinch);
+        test("onlyTheDriverCanHook", VehicleWinchGameTests::onlyTheDriverCanHook);
         test(
                 "theCableLetsGoWhenTheLogIsBroken",
-                VehicleExtrasGameTests::theCableLetsGoWhenTheLogIsBroken);
+                VehicleWinchGameTests::theCableLetsGoWhenTheLogIsBroken);
         test(
                 "aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved",
-                VehicleExtrasGameTests::aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved);
+                VehicleWinchGameTests::aCableOnAMovingVehicleFollowsItAndLetsGoWhenItIsRemoved);
         test(
                 "theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas",
-                VehicleExtrasGameTests::theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas);
+                VehicleWinchGameTests::theWinchPullBitIsOnOnlyWhileTheDriverHoldsGas);
         test(
                 "theWinchPullsAJeepToALogAndStopsBeforeIt",
-                VehicleExtrasGameTests::theWinchPullsAJeepToALogAndStopsBeforeIt);
+                VehicleWinchGameTests::theWinchPullsAJeepToALogAndStopsBeforeIt);
         test(
                 "theWinchPullsAJeepOutOfATwoBlockHoleToAPost",
-                VehicleExtrasGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToAPost);
+                VehicleWinchGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToAPost);
         test(
                 "theWinchPullsAJeepOutOfATwoBlockHoleToALowTreeTrunk",
-                VehicleExtrasGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToALowTreeTrunk);
+                VehicleWinchGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToALowTreeTrunk);
         test(
                 "aConnectedHonestWinchLiftIsNeverSetBackAndARiseWithNoWinchIs",
-                VehicleExtrasGameTests
+                VehicleWinchGameTests
                         ::aConnectedHonestWinchLiftIsNeverSetBackAndARiseWithNoWinchIs);
         test(
                 "anHonestDriverWhoseAnchorBreaksInTheLiftIsNotSetBack",
-                VehicleExtrasGameTests::anHonestDriverWhoseAnchorBreaksInTheLiftIsNotSetBack);
+                VehicleWinchGameTests::anHonestDriverWhoseAnchorBreaksInTheLiftIsNotSetBack);
         test(
                 "anHonestDriverWhoLetsTheGasGoInTheLiftIsNotSetBack",
-                VehicleExtrasGameTests::anHonestDriverWhoLetsTheGasGoInTheLiftIsNotSetBack);
+                VehicleWinchGameTests::anHonestDriverWhoLetsTheGasGoInTheLiftIsNotSetBack);
         test(
                 "aChangedClientOnACableNeitherFliesNorHoversAway",
-                VehicleExtrasGameTests::aChangedClientOnACableNeitherFliesNorHoversAway);
+                VehicleWinchGameTests::aChangedClientOnACableNeitherFliesNorHoversAway);
         test(
                 "aDiscGoesInAndASecondDiscOfTheSameKindStartsTheSongAgain",
                 VehicleExtrasGameTests::aDiscGoesInAndASecondDiscOfTheSameKindStartsTheSongAgain);
@@ -1208,6 +1223,44 @@ public final class VehicleTestInit {
                 "theRoofKeyDoesNothingOnATruck",
                 VehicleExtrasGameTests::theRoofKeyDoesNothingOnATruck);
         test("aClosedSoftTopStopsABite", VehicleExtrasGameTests::aClosedSoftTopStopsABite);
+        test("aCableThatIsTooLongLetsGo", VehicleWinchGameTests::aCableThatIsTooLongLetsGo);
+        test(
+                "aNewDriverInTheSameTickDoesNotKeepTheHook",
+                VehicleWinchGameTests::aNewDriverInTheSameTickDoesNotKeepTheHook);
+        test(
+                "aPassengerWithTheRoofKeyDoesNotKeepTheWinchFromTheDriver",
+                VehicleWinchGameTests::aPassengerWithTheRoofKeyDoesNotKeepTheWinchFromTheDriver);
+        test(
+                "aTrunkInTheThirdRowBehindTheEdgeBringsTheJeepOut",
+                VehicleWinchGameTests::aTrunkInTheThirdRowBehindTheEdgeBringsTheJeepOut);
+        test(
+                "aFenceAtTheEdgeIsPassedOverForATreeBehindIt",
+                VehicleWinchGameTests::aFenceAtTheEdgeIsPassedOverForATreeBehindIt);
+        test(
+                "theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle",
+                VehicleWinchGameTests::theWinchPullsAJeepOutOfATwoBlockHoleToAVehicle);
+        test(
+                "aFenceAtTheEdgeAloneHoldsTheJeepUntilTheGasGoes",
+                VehicleWinchGameTests::aFenceAtTheEdgeAloneHoldsTheJeepUntilTheGasGoes);
+        test(
+                "aJeepOnItsCableDoesNotRiseOverAVehicleAtTheEdge",
+                VehicleWinchGameTests::aJeepOnItsCableDoesNotRiseOverAVehicleAtTheEdge);
+        test(
+                "anHonestDriverWhoseGameStandsStillThenIsNotSetBack",
+                VehicleWinchGameTests::anHonestDriverWhoseGameStandsStillThenIsNotSetBack);
+        test(
+                "aFastJeepWithALooseCableDoesNotCountAsHanging",
+                VehicleWinchGameTests::aFastJeepWithALooseCableDoesNotCountAsHanging);
+        test(
+                "aJeepThatIsOutDoesNotClimbTheTreeToItsHook",
+                VehicleWinchGameTests::aJeepThatIsOutDoesNotClimbTheTreeToItsHook);
+        test("aLogOnAPillarIsNoBankToClimb", VehicleWinchGameTests::aLogOnAPillarIsNoBankToClimb);
+        test(
+                "aJeepThatHasPassedItsStumpDrivesOn",
+                VehicleWinchGameTests::aJeepThatHasPassedItsStumpDrivesOn);
+        test(
+                "theOldFormOfTheRoofStaysAfterAReload",
+                VehicleExtrasGameTests::theOldFormOfTheRoofStaysAfterAReload);
     }
 
     private VehicleTestInit() {

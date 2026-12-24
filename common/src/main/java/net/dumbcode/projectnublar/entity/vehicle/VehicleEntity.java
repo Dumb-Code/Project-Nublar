@@ -134,6 +134,9 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     private static final List<EntityDataAccessor<Integer>> SEATS =
             List.of(SEAT_0, SEAT_1, SEAT_2, SEAT_3);
 
+    /** No vehicle has more seats than this. */
+    static final int MOST_SEATS = SEATS.size();
+
     /** The held keys that a GameTest gives a car that the server runs, as {@code CarInput} bits. */
     public int testKeys;
 
