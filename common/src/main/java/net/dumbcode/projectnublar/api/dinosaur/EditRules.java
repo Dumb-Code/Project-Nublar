@@ -1077,9 +1077,9 @@ public final class EditRules {
      * The layer picks of a mixed look (D811), whose variants {@link #hasOnlyVariantsOf} checked: a
      * sure sex, every variant hatched on the drive, and only layers with a file for the model that
      * the animal draws ({@link BaseSpecies#availableLayers}): an order of belly and pattern layers,
-     * no two of one name and never the base, and as the fixed layers a base, or a detail layer of
-     * its variant for the sex ({@link BaseSpecies#isDetailLayer}). So a pattern of either sex and
-     * an unknown name are refused among the fixed layers.
+     * no two of one name and never the base, and as the fixed layers a base, or a detail layer that
+     * the animal draws, in the colour of a variant that has it ({@link BaseSpecies#isDetailPick}).
+     * So a pattern of either sex and an unknown name are refused among the fixed layers.
      *
      * @param drawn the wish on the server's skin: its Variant pick, or the biome with no pick,
      *     gives the model
@@ -1095,7 +1095,8 @@ public final class EditRules {
             return EditVerdict.PHENOTYPE_NOT_HATCHED;
         }
         Phenotype look = NamedVariants.withBiomeVariant(drawn, context).lookChoices().phenotype();
-        List<VariantLayer> available = species.availableLayers(look.modelVariant(), choice);
+        String worn = look.modelVariant();
+        List<VariantLayer> available = species.availableLayers(worn, choice);
         Set<String> names = new HashSet<>();
         for (VariantLayer layer : picks.order()) {
             if (BaseSpecies.BASE_LAYER.equals(layer.layer())
@@ -1109,7 +1110,7 @@ public final class EditRules {
             boolean allowed =
                     BaseSpecies.BASE_LAYER.equals(fixed.getKey())
                             ? available.contains(layer)
-                            : species.isDetailLayer(layer, choice);
+                            : species.isDetailPick(worn, layer, choice);
             if (!allowed) {
                 return EditVerdict.PHENOTYPE_LAYER_INVALID;
             }

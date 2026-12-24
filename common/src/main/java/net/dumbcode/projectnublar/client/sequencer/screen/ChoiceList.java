@@ -23,10 +23,7 @@ import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
-import net.dumbcode.projectnublar.client.CommonClientClass;
-import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.minecraft.client.gui.Font;
@@ -335,6 +332,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
      */
     private static @Nullable VariantLayer nextLayer(EditModel model, VariantLayer key) {
         BaseSpecies species = model.sources().base();
+        DinoData genome = model.candidate();
+        String worn = VariantPicks.shownVariant(genome, model.sources());
         List<String> variants = species.variants();
         boolean drawn = BASE.equals(key.layer()) || BELLY.equals(key.layer());
         List<VariantLayer> available = drawn ? available(model) : List.of();
@@ -344,7 +343,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             boolean allowed =
                     drawn
                             ? available.contains(next)
-                            : species.isDetailLayer(next, model.candidate().genderChoice());
+                            : species.isDetailPick(worn, next, genome.genderChoice());
             if (allowed) {
                 return next;
             }
@@ -808,16 +807,16 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             }
         }
 
+        /**
+         * Adds a row for each detail layer that the shown animal draws. The horns have lists of
+         * their own.
+         */
         private void addDetails(
                 List<Line> lines, DinoData genome, Map<String, String> fixed, String variant) {
-            boolean male = genome.genderChoice() == GenderChoice.MALE;
-            Gender sex = male ? Gender.MALE : Gender.FEMALE;
-            Identifier species = EntityType.getKey(genome.getBaseDino());
+            Gender sex = genome.genderChoice() == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
             boolean first = true;
-            for (DinoLayer layer : CommonClientClass.getDinoLayers(genome.getBaseDino(), male)) {
-                String name = layer.getLayerName();
-                if (!SpeciesLayers.isDetail(species, VariantLayer.OWN_SET, sex, name)
-                        || name.startsWith("horn")) {
+            for (String name : this.model.sources().base().detailNames(variant, sex)) {
+                if (name.startsWith("horn")) {
                     continue;
                 }
                 if (first) {

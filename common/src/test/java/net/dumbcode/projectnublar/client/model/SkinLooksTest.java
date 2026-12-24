@@ -500,7 +500,7 @@ class SkinLooksTest {
 
         assertEquals(
                 List.of(alone, low, middle, top),
-                SkinLooks.inDrawingOrder(List.of(low, alone, top, middle)));
+                LookRows.inDrawingOrder(List.of(low, alone, top, middle)));
     }
 
     @Test

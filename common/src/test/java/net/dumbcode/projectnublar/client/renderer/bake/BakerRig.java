@@ -35,11 +35,15 @@ public final class BakerRig {
     /** The names that have a texture now. */
     public final Set<Identifier> textures = new HashSet<>();
 
-    /** The threads that freed the textures, one entry for each time. */
+    /** The time that the baker reads, in milliseconds. */
+    public long millis = 1_000;
+
+    /** The threads that freed all textures, one entry for each time. */
     public final List<Thread> releasedOn = new ArrayList<>();
 
     /** The baker under test, with room for 32 skins and up to 128 edited ones. */
-    public final SkinBaker baker = new SkinBaker(new SkinSlots(new NotingGpu()), this.background);
+    public final SkinBaker baker =
+            new SkinBaker(new SkinSlots(new NotingGpu()), this.background, () -> this.millis);
 
     /** Creates the rig. */
     public BakerRig() {
@@ -182,6 +186,13 @@ public final class BakerRig {
         public void upload(Identifier name, int[] argb, int width, int height) {
             BakerRig.this.uploads.add(new Upload(name, argb[0], width * height));
             BakerRig.this.textures.add(name);
+        }
+
+        @Override
+        public void release(Identifier name) {
+            if (!BakerRig.this.textures.remove(name)) {
+                throw new IllegalStateException(name + " has no texture");
+            }
         }
 
         @Override

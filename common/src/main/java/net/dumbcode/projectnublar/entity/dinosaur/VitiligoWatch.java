@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
-import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Vitiligo;
 import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll.AdultAge;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -85,20 +84,19 @@ final class VitiligoWatch {
                 && rules == this.askedRules) {
             return;
         }
-        Vitiligo started =
-                VitiligoRoll.start(
+        DinoData now =
+                VitiligoRoll.ofNow(
                         genome,
                         animal.getUUID(),
                         new AdultAge(adultTicks, GrowthClock.now(animal.level())),
                         factor,
                         gates(),
                         NublarConfig.appearance().pigmentRates());
-        if (started != null) {
-            genome = VitiligoRoll.with(genome, started);
+        if (now != genome) {
             // The value alone: no stat follows from it, so no rebuild and no growth step.
-            animal.getEntityData().set(Dinosaur.DINO_DATA, genome);
+            animal.getEntityData().set(Dinosaur.DINO_DATA, now);
         }
-        this.askedGenome = genome;
+        this.askedGenome = now;
         this.askedDay = day;
         this.askedFactor = factor;
         this.askedRules = rules;

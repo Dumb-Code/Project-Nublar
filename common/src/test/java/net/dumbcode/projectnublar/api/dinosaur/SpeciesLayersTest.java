@@ -13,7 +13,6 @@ import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.entity.dinosaur.DinoLayerLists;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -21,18 +20,17 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The layer table ({@link SpeciesLayers}) and the client's lists made from it ({@link
- * DinoLayerLists.BySex}, which {@code CommonClientClass} keeps per species and picks from by the
- * animal's sex) against the renderer's lists of {@code CommonClientClass.registerLayerNames} before
- * the table (F1.5b Task 14): for each species and sex, the layers that draw for that sex, with
- * their names, their order, their colour index and the layer that each is drawn below. A unit test
- * has no registered entity type, so the lists of that day are written out here. Before the table,
- * the male Tyrannosaurus layers {@code feet} and {@code yellow} and the male Brachiosaurus layer
- * {@code blue} stood in the shared list behind a gender test, so the female lists here do not hold
- * them. Some things are newer than that day: the male Brachiosaurus {@code blue} drew fixed and is
- * a colour layer at the same place; the Velociraptor had only its {@code base}; every species has
- * eyelids; a Triceratops has the yellow tips of its horns; and the male Dilophosaurus has a skin of
- * its own, with three layers fewer than the female.
+ * The layer table ({@link SpeciesLayers}) and the order in which the client lays its rows ({@link
+ * LookRows#inDrawingOrder}) against the lists that the renderer had before the table: for each
+ * species and sex, the layers that draw for that sex, with their names, their order, their colour
+ * index and the layer that each is drawn below. A unit test has no registered entity type, so the
+ * lists of that day are written out here. Before the table, the male Tyrannosaurus layers {@code
+ * feet} and {@code yellow} and the male Brachiosaurus layer {@code blue} stood in the shared list
+ * behind a gender test, so the female lists here do not hold them. Some things are newer than that
+ * day: the male Brachiosaurus {@code blue} drew fixed and is a colour layer at the same place; the
+ * Velociraptor had only its {@code base}; every species has eyelids; a Triceratops has the yellow
+ * tips of its horns; and the male Dilophosaurus has a skin of its own, with three layers fewer than
+ * the female.
  */
 class SpeciesLayersTest {
     private static final int FIXED = -1;
@@ -196,8 +194,7 @@ class SpeciesLayersTest {
     /**
      * The proof that the move changed nothing: for each species and sex, the table holds the layers
      * that drew for that sex before it, each with its colour index, the layer it is drawn below and
-     * the kind of its rule, and the list that the client picks for an animal of that sex has the
-     * same names, colour indices and draw order.
+     * the kind of its rule, and the client lays them in the same order.
      */
     @Test
     void theClientListsEqualTheTable() {
@@ -219,8 +216,8 @@ class SpeciesLayersTest {
                 }
                 assertEquals(
                         drawn(dinoLayersOf(before)),
-                        drawn(DinoLayerLists.bySex(id).forAnimal(sex == Gender.MALE)),
-                        where + ": the client's list");
+                        rowsOf(LookRows.inDrawingOrder(table)).stream().map(Row::name).toList(),
+                        where + ": the client's order");
             }
         }
     }
@@ -412,7 +409,6 @@ class SpeciesLayersTest {
                         VariantLayer.OWN_SET,
                         Gender.MALE));
         assertFalse(SpeciesLayers.isDetail(stegosaurus, VariantLayer.OWN_SET, Gender.MALE, "eyes"));
-        assertEquals(List.of(), DinoLayerLists.bySex(stegosaurus).forAnimal(true));
     }
 
     /** The male skin has no paint for the white outline and two layers of the frill. */
@@ -502,15 +498,14 @@ class SpeciesLayersTest {
         return layers;
     }
 
-    /** Each layer of a list as "name colour-index rank", rank 0 drawn first. */
+    /** The names of the layers of a list, the one that is drawn first in front. */
     private static List<String> drawn(List<DinoLayer> layers) {
         int[] ranks = DinoLayer.drawOrder(layers);
-        List<String> drawn = new ArrayList<>(layers.size());
-        for (int i = 0; i < layers.size(); i++) {
-            DinoLayer layer = layers.get(i);
-            drawn.add(layer.getLayerName() + " " + layer.getBasicLayer() + " " + ranks[i]);
+        String[] drawn = new String[ranks.length];
+        for (int i = 0; i < ranks.length; i++) {
+            drawn[ranks[i]] = layers.get(i).getLayerName();
         }
-        return drawn;
+        return List.of(drawn);
     }
 
     /** One layer of a list: its name, its colour index (-1: fixed) and the layer it is below. */

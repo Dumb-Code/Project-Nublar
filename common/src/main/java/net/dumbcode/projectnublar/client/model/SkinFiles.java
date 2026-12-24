@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.client.model;
 
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -9,6 +11,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -21,12 +25,15 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerSources;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
+import net.dumbcode.projectnublar.entity.dinosaur.BrokenSkinSets;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The texture files of every skin set, checked once. A set that lacks a file would draw an animal
- * with holes, so its animals wear the base set of their species, and the log names the file.
+ * with holes, so its animals wear the base set of their species, and the log names the file. So do
+ * the animals of a set with a model of its own when the model or its clips are not there ({@link
+ * OfSpecies#drawable}).
  *
  * <p>A layer of the base set is {@code textures/entity/<species>/<male|female>/<layer>.png}. One of
  * another set lies in the folder of the set in front of the sex folder, a layer painted for another
@@ -67,9 +74,15 @@ public final class SkinFiles {
         return files.of(setId, sex);
     }
 
-    /** Puts the checked files of every species in place of those before. */
+    /**
+     * Puts the checked files of every species in place of those before, and tells the animals which
+     * sets they cannot draw.
+     */
     static void install(Map<Identifier, OfSpecies> files) {
         checked = Map.copyOf(files);
+        Map<Identifier, Map<Gender, Set<String>>> broken = new HashMap<>();
+        files.forEach((species, sets) -> broken.put(species, sets.brokenModels()));
+        BrokenSkinSets.replace(broken);
     }
 
     /** Returns the checked files of every species that the server sent, by its id. */
@@ -123,8 +136,17 @@ public final class SkinFiles {
         Map<String, Map<Gender, Resolved>> files = new HashMap<>();
         for (SkinSet set : sets) {
             Map<Gender, Resolved> bySex = new HashMap<>();
+            Map<Gender, List<Identifier>> missing = new EnumMap<>(Gender.class);
             for (Gender sex : Gender.values()) {
-                bySex.put(sex, check.resolve(set, sex, baseSet.get(sex)));
+                Map<String, Identifier> own = check.ownFiles(set, sex);
+                List<Identifier> gone = own.values().stream().filter(exists.negate()).toList();
+                if (!gone.isEmpty()) {
+                    missing.put(sex, gone);
+                }
+                bySex.put(sex, check.resolve(set, sex, own, !gone.isEmpty(), baseSet.get(sex)));
+            }
+            if (!missing.isEmpty()) {
+                reportBroken(check.describe(set, missing));
             }
             files.put(set.id(), Map.copyOf(bySex));
             if (baseSet.isEmpty()) {
@@ -132,6 +154,15 @@ public final class SkinFiles {
             }
         }
         return new OfSpecies(files);
+    }
+
+    /** Logs once that a set cannot be used, until the resource packs load again. */
+    static void reportBroken(String line) {
+        RenderNotices.once(RenderNotices.Reason.BROKEN_SKIN_SET, line);
+    }
+
+    private static String nameOf(String setId) {
+        return (setId.isEmpty() ? "base" : setId) + " set";
     }
 
     private static @Nullable Identifier modelOf(SkinSet set) {
@@ -157,6 +188,66 @@ public final class SkinFiles {
             return (bySex == null ? this.sets.get(SkinSets.BASE) : bySex).get(sex);
         }
 
+        /**
+         * Returns the files that the animals of the species can draw: these, but the ones of the
+         * base set for a set whose own model GeckoLib does not have. Without it GeckoLib would draw
+         * a cube and log an error for each animal in each frame.
+         *
+         * @param species the species id, for the log
+         * @param missingOf gives the files of a model that GeckoLib could not load: the model and
+         *     its clips; empty for a whole one
+         * @param broken takes one line for each set that cannot be drawn
+         * @return this object when every model is there
+         */
+        OfSpecies drawable(
+                Identifier species,
+                Function<Identifier, List<Identifier>> missingOf,
+                Consumer<String> broken) {
+            Map<Gender, Resolved> baseSet = this.sets.get(SkinSets.BASE);
+            Map<String, Map<Gender, Resolved>> drawable = new HashMap<>(this.sets);
+            for (Map.Entry<String, Map<Gender, Resolved>> set : this.sets.entrySet()) {
+                Identifier model = ownModelOf(set.getValue());
+                List<Identifier> missing = model == null ? List.of() : missingOf.apply(model);
+                if (missing.isEmpty()) {
+                    continue;
+                }
+                broken.accept(
+                        "%s, %s: cannot load %s"
+                                .formatted(species, nameOf(set.getKey()), joined(missing)));
+                Map<Gender, Resolved> standIns = new HashMap<>(set.getValue());
+                standIns.replaceAll((sex, files) ->
+                        files.model() == null ? files : baseSet.get(sex).inPlaceOf(model));
+                drawable.put(set.getKey(), Map.copyOf(standIns));
+            }
+            return drawable.equals(this.sets) ? this : new OfSpecies(drawable);
+        }
+
+        /** The model of a set, or null for the one of the species. A broken sex has none. */
+        private static @Nullable Identifier ownModelOf(Map<Gender, Resolved> bySex) {
+            for (Resolved files : bySex.values()) {
+                if (files.model() != null) {
+                    return files.model();
+                }
+            }
+            return null;
+        }
+
+        private static String joined(List<Identifier> files) {
+            return String.join(" and ", files.stream().map(Identifier::toString).toList());
+        }
+
+        /** The ids of the sets with a model of their own whose animals wear the base set. */
+        private Map<Gender, Set<String>> brokenModels() {
+            Map<Gender, Set<String>> broken = new EnumMap<>(Gender.class);
+            this.sets.forEach((id, bySex) ->
+                    bySex.forEach((sex, files) -> {
+                        if (files.replacesModel) {
+                            broken.computeIfAbsent(sex, _ -> new HashSet<>()).add(id);
+                        }
+                    }));
+            return broken;
+        }
+
         /** Returns what the bake must read to draw every animal of the species. */
         Collection<LayerSources.Skin> skins() {
             Set<LayerSources.Skin> skins = new LinkedHashSet<>();
@@ -175,13 +266,18 @@ public final class SkinFiles {
         private final @Nullable Identifier model;
         private final boolean ofMod;
 
+        /** Whether these are the base files for a set that has a model of its own. */
+        private final boolean replacesModel;
+
         private Resolved(
                 Map<@Nullable Identifier, Map<String, Identifier>> byModel,
                 @Nullable Identifier model,
-                boolean ofMod) {
+                boolean ofMod,
+                boolean replacesModel) {
             this.byModel = byModel;
             this.model = model;
             this.ofMod = ofMod;
+            this.replacesModel = replacesModel;
         }
 
         /**
@@ -211,7 +307,7 @@ public final class SkinFiles {
             }
             Map<@Nullable Identifier, Map<String, Identifier>> files = new HashMap<>(this.byModel);
             files.put(brokenModel, this.byModel.get(this.model));
-            return new Resolved(files, this.model, this.ofMod);
+            return new Resolved(files, this.model, this.ofMod, true);
         }
 
         private LayerSources.Skin skin() {
@@ -235,34 +331,41 @@ public final class SkinFiles {
             Set<@Nullable Identifier> models,
             LookRows.Fitted rows,
             Predicate<Identifier> exists) {
-        /**
-         * Checks one skin.
-         *
-         * @param baseSet the files of the base set, or null when {@code set} is the base set
-         */
-        private Resolved resolve(SkinSet set, Gender sex, @Nullable Resolved baseSet) {
-            Identifier model = modelOf(set);
+        /** The file of each layer of a set for its own model, also one that does not exist. */
+        private Map<String, Identifier> ownFiles(SkinSet set, Gender sex) {
             Map<String, Identifier> own = new LinkedHashMap<>();
             String folder = folderOf(this.species) + inFolder(set.textureSet());
             own.put(
                     BaseSpecies.BASE_LAYER,
                     file(folder, sex.getSerializedName(), BaseSpecies.BASE_LAYER));
-            for (SpeciesLayers.Layer row : this.rows.rows(set, model, sex)) {
+            for (SpeciesLayers.Layer row : this.rows.rows(set, modelOf(set), sex)) {
                 own.put(row.name(), file(folder, row, sex));
             }
-            List<Identifier> missing = own.values().stream().filter(this.exists.negate()).toList();
-            if (!missing.isEmpty()) {
-                RenderNotices.once(
-                        RenderNotices.Reason.BROKEN_SKIN_SET, describe(set, sex, missing));
-                if (baseSet != null) {
-                    return baseSet.inPlaceOf(model);
-                }
+            return own;
+        }
+
+        /**
+         * Returns the files that an animal of a set and sex draws.
+         *
+         * @param own the files of the set for its own model
+         * @param isBroken whether one of them is missing
+         * @param baseSet the files of the base set, or null when {@code set} is the base set
+         */
+        private Resolved resolve(
+                SkinSet set,
+                Gender sex,
+                Map<String, Identifier> own,
+                boolean isBroken,
+                @Nullable Resolved baseSet) {
+            Identifier model = modelOf(set);
+            if (isBroken && baseSet != null) {
+                return baseSet.inPlaceOf(model);
             }
             Map<@Nullable Identifier, Map<String, Identifier>> byModel = new HashMap<>();
             for (Identifier other : this.models) {
                 byModel.put(other, Objects.equals(other, model) ? own : fitted(set, sex, other));
             }
-            return new Resolved(byModel, model, !missing.isEmpty());
+            return new Resolved(byModel, model, isBroken, false);
         }
 
         /** The layers of a set that are painted for the model of another one. */
@@ -296,15 +399,18 @@ public final class SkinFiles {
             return name.isEmpty() ? "" : name + "/";
         }
 
-        private String describe(SkinSet set, Gender sex, List<Identifier> missing) {
-            String others = missing.size() == 1 ? "" : " and " + (missing.size() - 1) + " more";
-            return "%s, %s set, %s: no file %s%s"
+        /** One line for a set, also when both sexes lack files. */
+        private String describe(SkinSet set, Map<Gender, List<Identifier>> missing) {
+            Set<Identifier> files = new LinkedHashSet<>();
+            missing.values().forEach(files::addAll);
+            Gender only = missing.size() == 1 ? missing.keySet().iterator().next() : null;
+            return "%s, %s%s: no file %s%s"
                     .formatted(
                             this.species,
-                            set.id().isEmpty() ? "base" : set.id(),
-                            sex.getSerializedName(),
-                            missing.getFirst(),
-                            others);
+                            nameOf(set.id()),
+                            only == null ? "" : ", " + only.getSerializedName(),
+                            files.iterator().next(),
+                            files.size() == 1 ? "" : " and " + (files.size() - 1) + " more");
         }
     }
 }

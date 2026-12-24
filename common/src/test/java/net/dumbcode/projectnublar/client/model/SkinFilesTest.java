@@ -203,6 +203,65 @@ class SkinFilesTest {
                 bases);
     }
 
+    /** A server's data pack has a set, and the client has no resource pack for it. */
+    @Test
+    void aSetThatLacksTheFilesOfBothSexesIsNamedInOneLine() {
+        List<String> lines =
+                BakerRig.linesOf(
+                        () -> install(file -> !file.getPath().contains("/sorna/"), BASE, SORNA));
+
+        for (Gender sex : Gender.values()) {
+            assertNull(SkinFiles.of(RAPTOR, "sorna", sex).model(), sex + "");
+        }
+        assertEquals(
+                List.of(
+                        "Broken skin set: projectnublar:velociraptor, sorna set: no file"
+                                + " projectnublar:textures/entity/velociraptor/sorna/male/base.png"
+                                + " and 4 more"),
+                lines);
+    }
+
+    @Test
+    void aSetWhoseModelIsNotLoadedAnswersWithTheBaseFiles() {
+        SkinFiles.OfSpecies files = install(allBut(), BASE, JP, SORNA);
+        Identifier geo = file("geckolib/models/entity/velociraptor_sorna.geo.json");
+        Identifier clips = file("geckolib/animations/entity/velociraptor_sorna.animation.json");
+        List<Identifier> asked = new ArrayList<>();
+        List<String> lines = new ArrayList<>();
+
+        SkinFiles.OfSpecies drawable =
+                files.drawable(
+                        RAPTOR,
+                        model -> {
+                            asked.add(model);
+                            return List.of(geo, clips);
+                        },
+                        lines::add);
+
+        assertEquals(List.of(SORNA_MODEL), asked, "one look for the one model of a set");
+        assertEquals(
+                List.of(
+                        "projectnublar:velociraptor, sorna set: cannot load "
+                                + geo
+                                + " and "
+                                + clips),
+                lines);
+        SkinFiles.install(Map.of(RAPTOR, drawable));
+        for (Gender sex : Gender.values()) {
+            Resolved sorna = SkinFiles.of(RAPTOR, "sorna", sex);
+            Identifier base = SkinFiles.of(RAPTOR, "", sex).file("base", null);
+            assertNull(sorna.model(), "the files are painted for the model of the species");
+            assertEquals(base, sorna.file("base", null));
+            assertEquals(base, sorna.file("base", SORNA_MODEL));
+            assertEquals(
+                    file(FOLDER + "park/" + sex.getSerializedName() + "/base.png"),
+                    SkinFiles.of(RAPTOR, "jp", sex).file("base", null),
+                    "a set on the model of the species");
+        }
+        assertSame(files, files.drawable(RAPTOR, _ -> List.of(), lines::add));
+        assertEquals(1, lines.size(), "a model that is there needs no line");
+    }
+
     @Test
     void aSecondAskMakesNoLookup() {
         List<Identifier> lookups = new ArrayList<>();

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -41,7 +43,8 @@ import org.jetbrains.annotations.Nullable;
  *       look changed lose their finished skins and their glow masks, and only files that are not
  *       here yet are read.
  *   <li>GeckoLib loads its models, before or after this listener: the skins and the masks that were
- *       made on the old models go.
+ *       made on the old models go, and a skin set whose own model is not there draws as the base
+ *       set.
  * </ul>
  *
  * <p>The files are read off the render thread. Until those of a species are there, its animals draw
@@ -65,6 +68,9 @@ public final class SkinReload implements PreparableReloadListener {
 
     /** The species that the files are for. */
     private Map<EntityType<?>, SpeciesProjection> seen = Map.of();
+
+    /** The checked files of each species, also of a set whose model GeckoLib does not have. */
+    private Map<Identifier, SkinFiles.OfSpecies> files = Map.of();
 
     /**
      * The files that are being read for {@link #seen}, or null. Each other snapshot and each reload
@@ -109,6 +115,14 @@ public final class SkinReload implements PreparableReloadListener {
 
         /** Returns the models that GeckoLib loaded: another object after each load. */
         Object models();
+
+        /**
+         * Returns the files of a model that GeckoLib does not have: the model and its clips. A file
+         * that is not there and one that cannot be read count alike.
+         *
+         * @param model the name of the model, such as {@code projectnublar:velociraptor}
+         */
+        List<Identifier> missingFilesOf(Identifier model);
 
         /** Forgets the glow masks of one species. */
         void forgetMasks(Identifier species);
@@ -208,10 +222,20 @@ public final class SkinReload implements PreparableReloadListener {
         if (this.models != null) {
             this.game.forgetAllMasks();
             this.baker.clear();
+            SkinFiles.install(drawable(this.files, SkinFiles::reportBroken));
             this.loads = new Object();
             this.isAuditDue = true;
         }
         this.models = now;
+    }
+
+    /** The files that the animals can draw with the models that GeckoLib has now. */
+    private Map<Identifier, SkinFiles.OfSpecies> drawable(
+            Map<Identifier, SkinFiles.OfSpecies> files, Consumer<String> broken) {
+        Map<Identifier, SkinFiles.OfSpecies> drawable = HashMap.newHashMap(files.size());
+        files.forEach((id, sets) ->
+                drawable.put(id, sets.drawable(id, this.game::missingFilesOf, broken)));
+        return drawable;
     }
 
     private void forgetOutdatedMasks() {
@@ -229,22 +253,28 @@ public final class SkinReload implements PreparableReloadListener {
         LayerFiles files = this.game.files();
         Map<Identifier, SpeciesProjection> before = byId(this.seen);
         Map<Identifier, SkinFiles.OfSpecies> checked = new HashMap<>();
+        Map<Identifier, SkinFiles.OfSpecies> found = new HashMap<>();
         Set<Identifier> changed = new HashSet<>(before.keySet());
         for (SpeciesProjection species : now.values()) {
             Identifier id = species.entityType();
             if (looksTheSame(before.get(id), species)) {
-                checked.put(id, SkinFiles.installed().get(id));
+                checked.put(id, this.files.get(id));
                 changed.remove(id);
             } else {
-                checked.put(id, SkinFiles.check(species, files::exists));
+                found.put(id, SkinFiles.check(species, files::exists));
                 changed.add(id);
             }
         }
+        Map<Identifier, SkinFiles.OfSpecies> drawable = drawable(found, SkinFiles::reportBroken);
+        // The masks of a species that did not change are kept by its files, so these stay.
+        checked.keySet().forEach(id -> drawable.put(id, SkinFiles.installed().get(id)));
+        checked.putAll(found);
         this.seen = now;
-        SkinFiles.install(checked);
+        this.files = checked;
+        SkinFiles.install(drawable);
         this.baker.forget(key -> isOfAny(changed, key));
 
-        List<LayerSources.Skin> skins = skinsOf(checked.values());
+        List<LayerSources.Skin> skins = skinsOf(drawable.values());
         LayerSources sources = this.baker.sources();
         sources.keepOnly(skins);
         this.reading =
@@ -288,6 +318,7 @@ public final class SkinReload implements PreparableReloadListener {
     private void forgetServer() {
         this.seen = Map.of();
         this.reading = null;
+        this.files = Map.of();
         SkinFiles.install(Map.of());
         this.baker.clear();
         this.baker.sources().clear();
@@ -305,6 +336,7 @@ public final class SkinReload implements PreparableReloadListener {
         // The packs of a read that still runs are closed by now.
         this.reading = null;
         RenderNotices.clear();
+        Object models = this.game.models();
         Map<EntityType<?>, SpeciesProjection> species = this.game.species();
         ResourceManager packs = currentReload.resourceManager();
         LayerFiles files = this.game.filesOf(packs);
@@ -316,7 +348,7 @@ public final class SkinReload implements PreparableReloadListener {
                                 .thenCombine(
                                         tables,
                                         (layers, read) ->
-                                                new Loaded(species, checked, layers, read)))
+                                                new Loaded(species, checked, layers, read, models)))
                 .thenCompose(preparationBarrier::wait)
                 .thenAcceptAsync(this::install, reloadExecutor);
     }
@@ -336,7 +368,11 @@ public final class SkinReload implements PreparableReloadListener {
     private void install(Loaded loaded) {
         this.seen = loaded.species();
         this.reading = null;
-        SkinFiles.install(loaded.files());
+        this.files = loaded.files();
+        // The models can still be those of the old packs. Then the frame that sees the new ones
+        // looks again, and only it may write into the log.
+        boolean hasNewModels = this.game.models() != loaded.oldModels();
+        SkinFiles.install(drawable(this.files, hasNewModels ? SkinFiles::reportBroken : _ -> {}));
         PigmentTables.install(loaded.tables());
         this.baker.clear();
         this.baker.sources().replace(loaded.layers());
@@ -353,12 +389,14 @@ public final class SkinReload implements PreparableReloadListener {
      * @param files the checked files
      * @param layers their layers
      * @param tables the pigment tables of the packs
+     * @param oldModels the models that GeckoLib had when the reload began
      */
     private record Loaded(
             Map<EntityType<?>, SpeciesProjection> species,
             Map<Identifier, SkinFiles.OfSpecies> files,
             LayerSources.Decoded layers,
-            Map<Identifier, PigmentTable> tables) {}
+            Map<Identifier, PigmentTable> tables,
+            Object oldModels) {}
 
     /** The running client. */
     private static final class RunningGame implements Game {
@@ -380,6 +418,19 @@ public final class SkinReload implements PreparableReloadListener {
         @Override
         public Object models() {
             return GeckoLibResources.getBakedModels();
+        }
+
+        @Override
+        public List<Identifier> missingFilesOf(Identifier model) {
+            Identifier name = model.withPrefix("entity/");
+            List<Identifier> missing = new ArrayList<>(2);
+            if (!GeckoLibResources.getBakedModels().cache().containsKey(name)) {
+                missing.add(name.withPath("geckolib/models/%s.geo.json"::formatted));
+            }
+            if (!GeckoLibResources.getBakedAnimations().cache().containsKey(name)) {
+                missing.add(name.withPath("geckolib/animations/%s.animation.json"::formatted));
+            }
+            return missing;
         }
 
         @Override

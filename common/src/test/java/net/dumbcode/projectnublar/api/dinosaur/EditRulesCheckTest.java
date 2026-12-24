@@ -1084,6 +1084,34 @@ class EditRulesCheckTest {
     }
 
     /**
+     * An animal draws the detail layers of the set that it wears, so a colour for any other one is
+     * refused: a JPTG Dilophosaurus has no white frills, and a JP male no green ones. A colour of a
+     * set that lacks the layer for the sex is refused too.
+     */
+    @Test
+    void aDetailLayerThatTheWornSetDoesNotHaveIsRefused() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("dilophosaurus");
+        DriveData hatched = drive(100).withHatch(base).withHatch(base, "jptg");
+        EditVerdict refused = EditVerdict.PHENOTYPE_LAYER_INVALID;
+
+        assertEquals(refused, check(female(detailOf("jptg", "frillswhite", "")), hatched, facts));
+        assertEquals(refused, check(male(detailOf("", "frillsgreen", "jptg")), hatched, facts));
+        assertEquals(refused, check(male(detailOf("jptg", "frillsgreen", "")), hatched, facts));
+
+        assertEquals(
+                EditVerdict.OK, check(female(detailOf("", "frillswhite", "")), hatched, facts));
+        assertEquals(
+                EditVerdict.OK, check(female(detailOf("jptg", "frillsgreen", "")), hatched, facts));
+        assertEquals(EditVerdict.OK, check(male(detailOf("", "eyes", "jptg")), hatched, facts));
+    }
+
+    /** The look of an animal that wears a set, with one detail layer in the colour of a set. */
+    private static Phenotype detailOf(String wornSet, String layer, String colourOf) {
+        LayerPicks picks = new LayerPicks(Map.of(layer, colourOf), List.of());
+        return new Phenotype(Optional.of(wornSet), Optional.empty(), Optional.of(picks));
+    }
+
+    /**
      * A fixed layer of a variant that the species does not have is named first, as the Variant pick
      * is: before a Random gender and before an invalid layer in the order or among the fixed
      * layers, whatever the order of the map.

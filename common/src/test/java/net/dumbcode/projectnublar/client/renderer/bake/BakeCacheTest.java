@@ -31,6 +31,9 @@ class BakeCacheTest {
     /** The number of the last frame that {@link #frame} ran. */
     private long frame;
 
+    /** The time of the last {@link #freedIn}. */
+    private long millis = 1_000;
+
     private static BakeKey key(String species, int colour) {
         Identifier model = Identifier.fromNamespaceAndPath("projectnublar", species);
         return BakeKey.of(
@@ -662,6 +665,144 @@ class BakeCacheTest {
         frames(20, Room.PLAIN, List.of());
 
         assertFalse(this.cache.laid(slow, Room.PREVIEW));
+    }
+
+    // The textures of slots that nobody needs
+
+    /** Runs some frames in which some animals are in view, and returns the slots to free. */
+    private List<Integer> freedIn(int count, long millisPerFrame, List<BakeKey> inView) {
+        List<Integer> freed = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            frame(Room.PRIORITY, inView);
+            this.millis += millisPerFrame;
+            int unused = this.cache.dropUnused(this.frame, this.millis);
+            if (unused != BakeCache.NO_SLOT) {
+                freed.add(unused);
+            }
+        }
+        return freed;
+    }
+
+    @Test
+    void aGrownHerdThatLeftGivesBackItsTexturesDownToTheCacheSize() {
+        List<BakeKey> edited = keys("edited", 128);
+        bakeAll(Room.PRIORITY, edited);
+        List<Slot> slots =
+                edited.stream()
+                        .map(key -> this.cache.slotOf(key, Room.PRIORITY, this.frame))
+                        .toList();
+        assertEquals(List.of(), freedIn(1, 0, edited));
+
+        // For 19 frames more they count as in view.
+        assertEquals(List.of(), freedIn(19 + 599, 100, List.of()), "in the first 59.9 seconds");
+        for (int i = 0; i < 96; i++) {
+            assertEquals(1, freedIn(1, 100, List.of()).size(), "textures in frame " + i);
+        }
+        assertEquals(List.of(), freedIn(10_000, 100, List.of()), "at the size of the cache");
+
+        assertEquals(32, this.cache.bakedIn(Room.PRIORITY));
+        int held = 0;
+        for (int i = 0; i < 128; i++) {
+            held += this.cache.holds(slots.get(i), edited.get(i)) ? 1 : 0;
+        }
+        assertEquals(32, held, "an animal whose texture went asks again");
+        assertEquals(0, this.cache.evictions(), "no skin went for another one");
+    }
+
+    /** A herd larger than the size of the cache stands in view, also over one very long frame. */
+    @Test
+    void aTextureThatAnAnimalStillDrawsIsNeverFreed() {
+        List<BakeKey> edited = keys("edited", 40);
+        bakeAll(Room.PRIORITY, edited);
+
+        assertEquals(List.of(), freedIn(5_000, 200, edited), "a herd in view for long");
+        assertEquals(List.of(), freedIn(1, 500_000, edited));
+        assertEquals(List.of(), freedIn(1, 500_000, edited.subList(0, 35)));
+        assertEquals(40, this.cache.bakedIn(Room.PRIORITY));
+    }
+
+    /**
+     * 33 animals stand at the size of 32. A player looks away from one of them for 50 seconds, and
+     * back for a moment, for an hour: no texture is freed and made again. When it is out of view
+     * for 70 seconds each time, one texture goes each time, and never more.
+     */
+    @Test
+    void aHerdAtTheEdgeOfTheSizeFreesAndMakesNoTextureInTurns() {
+        List<BakeKey> edited = keys("edited", 33);
+        bakeAll(Room.PRIORITY, edited);
+        List<BakeKey> others = edited.subList(0, 32);
+
+        for (int turn = 0; turn < 72; turn++) {
+            assertEquals(List.of(), freedIn(500, 100, others), "turn " + turn);
+            assertEquals(List.of(), freedIn(1, 100, edited), "turn " + turn);
+            assertEquals(33, this.cache.bakedIn(Room.PRIORITY), "turn " + turn);
+        }
+        for (int turn = 0; turn < 10; turn++) {
+            assertEquals(1, freedIn(700, 100, others).size(), "long turn " + turn);
+            assertEquals(List.of(), freedIn(2, 100, edited), "long turn " + turn);
+            assertEquals(33, this.cache.bakedIn(Room.PRIORITY), "long turn " + turn);
+        }
+    }
+
+    @Test
+    void aSlotWithNoSkinIsFreedBeforeASkinThatIsOnlyOutOfView() {
+        List<BakeKey> edited = keys("edited", 30);
+        List<BakeKey> changed = keys("changed", 10);
+        bakeAll(Room.PRIORITY, edited);
+        bakeAll(Room.PRIORITY, changed);
+        assertEquals(List.of(), freedIn(30, 100, changed), "the changed ones are drawn last");
+
+        this.cache.forget(key -> key.model().getPath().equals("changed"));
+        List<Integer> freed = freedIn(1_000, 100, List.of());
+
+        assertEquals(Set.of(30, 31, 32, 33, 34, 35, 36, 37), Set.copyOf(freed));
+        assertEquals(8, freed.size());
+        assertEquals(30, this.cache.bakedIn(Room.PRIORITY), "the skins out of view stay");
+    }
+
+    @Test
+    void theSkinOutOfViewLongestIsFreedFirst() {
+        List<BakeKey> edited = keys("edited", 34);
+        bakeAll(Room.PRIORITY, edited);
+        freedIn(1, 0, edited);
+        List<BakeKey> without = new ArrayList<>(edited);
+        without.remove(20);
+        freedIn(100, 100, without);
+        without.remove(7);
+        freedIn(100, 100, without);
+        without.remove(3);
+
+        assertEquals(List.of(20, 7), freedIn(2_000, 100, without));
+        assertEquals(edited.get(3), this.cache.keyAt(3));
+    }
+
+    /** A new skin makes a texture only when no free slot has one. */
+    @Test
+    void aNewSkinTakesASlotThatStillHasItsTexture() {
+        List<BakeKey> edited = keys("edited", 40);
+        bakeAll(Room.PRIORITY, edited);
+        List<Integer> freed = freedIn(700, 100, edited.subList(8, 40));
+        assertEquals(Set.of(0, 1, 2, 3, 4, 5, 6, 7), Set.copyOf(freed));
+
+        this.cache.forget(edited.get(35)::equals);
+
+        assertEquals(35, bake(Room.PRIORITY, key("new", 0)).index());
+        assertEquals(0, bake(Room.PRIORITY, key("new", 1)).index());
+    }
+
+    @Test
+    void insideTheCacheSizeNoTextureIsFreed() {
+        bakeAll(Room.PLAIN, keys("plain", 32));
+        frames(16, Room.UNCOLOURED, keys("mixed", 16));
+        frames(66, Room.WHOLE_SET, keys("set", 66));
+        assertEquals(List.of(), freedIn(5_000, 1_000, List.of()));
+        assertEquals(32, this.cache.bakedIn(Room.PLAIN));
+
+        // A cleared cache has no texture, so its next skins count from the start.
+        bakeAll(Room.PRIORITY, keys("edited", 60));
+        this.cache.clear();
+        bakeAll(Room.PRIORITY, keys("edited", 32));
+        assertEquals(List.of(), freedIn(5_000, 1_000, List.of()));
     }
 
     @Test

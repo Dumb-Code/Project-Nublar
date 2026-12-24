@@ -269,9 +269,9 @@ A skin set is one look of a species, for example the Sorna skin of the Velocirap
 | `texture_set` | string | Required. The texture folder of the set, inside the folder of the species. 1 to 32 bytes: small letters, digits, `/`, `.`, `_` and `-` |
 | `biome_groups` | list of biome groups | Optional, default empty. The biome groups whose fossils give the set. The base set has every group that no entry names |
 | `biome_group` | biome group | Optional. The older key for one group. It counts as one more entry of `biome_groups` |
-| `male_colour_strength` | number | Optional, default 1. 0.1 to 1. How strong the colours of a male are. At 0.65 they have 65 % of the chroma of a female's |
+| `male_colour_strength` | number | Optional, default 1. 0.1 to 1. How strong the colours of a male are. At 0.65 they have 65 % of the chroma of a female's. The frill fades with them; eyes, mouth, teeth and claws do not |
 | `model` | object (see below) | Optional. The model of the set. Without the key, the set draws on the model of the species |
-| `files` | id, in `model` | Required in the object. At most 64 bytes in UTF-8. `projectnublar:velociraptor_sorna` names `geckolib/models/entity/velociraptor_sorna.geo.json` and `geckolib/animations/entity/velociraptor_sorna.animation.json` |
+| `files` | id, in `model` | Required in the object. At most 64 bytes in UTF-8. `projectnublar:velociraptor_sorna` names `geckolib/models/entity/velociraptor_sorna.geo.json` and `geckolib/animations/entity/velociraptor_sorna.animation.json`. The server reads the lengths of the clips from the files of the mod. For a model of a resource pack it uses fixed lengths |
 | `height_blocks` | number, in `model` | Required in the object. 0.01 to 15. The height of the model at rest, as measured, in blocks |
 | `bounds_width`, `bounds_height` | numbers, in `model` | Required in the object. Above 0, at most 64. The space that the model needs, in blocks. The game draws the animal while a part of that space is on the screen |
 | `overrides` | object | Optional. The values that the animals of the set have in place of those of the species |
@@ -317,7 +317,7 @@ The class `SpeciesLayers` lists the layers of each set of the mod. A set that it
 | `shared/<layer>.png` in place of the folder of the sex | A layer with one file for both sexes. Its row in `SpeciesLayers` says so |
 | `on_<model>/` in front of the folder of the sex | A layer that was painted again for the model of another set, so a young of two sets can wear it. For example `sorna/on_velociraptor/male/quills.png` |
 
-A set that lacks a file draws as the base set, and the log names the file. The layer `crest` of a Velociraptor set has files for the other model only, because the body layers paint the crest of their own model.
+A player whose game lacks a file of a set sees its animals in the base set, and the log of that game names the set and the file once. This holds for a texture, and for the model file and the animation file of a set with its own `model`, also when GeckoLib cannot read them. The animals then have the model and the clips of the species, at the height that the set gives them. The layer `crest` of a Velociraptor set has files for the other model only, because the body layers paint the crest of their own model.
 
 ### Colours of a pigment condition
 

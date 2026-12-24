@@ -4,13 +4,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DonorShare.Donor;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Vitiligo;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.PigmentRates;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.RandomSupport;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Which grown animals get vitiligo, white flecks that spread over the body in some days: about 1 in
@@ -45,18 +45,23 @@ public final class VitiligoRoll {
     }
 
     /**
-     * Returns the vitiligo that an animal has got by now, with all its rolled values. They follow
-     * from the id of the animal and the day of the hit.
+     * Returns the genome that an animal has by now: with vitiligo when one of its days as an adult
+     * has hit. Every rolled value follows from the id of the animal and the day of the hit.
      *
-     * @param genome the genome of the animal
+     * <p>The flecks lie by the patch seed of the animal, and its eyes change by its strength. A
+     * hatch rolls both. An animal with no hatch roll, such as one of a spawn egg or of an older
+     * world, gets its own here, so that two of them do not have the same flecks.
+     *
+     * @param genome the genome of the animal; it does not change
      * @param animal the id of the animal
      * @param age how long it has been fully grown
      * @param todayFactor the factor on the chance of the present day; a past day has none
      * @param gates the most share of one donor
      * @param rates the chances and the ranges
-     * @return the vitiligo; null when the animal gets none by now, cannot get it or has it already
+     * @return a new genome with the vitiligo; {@code genome} itself when the animal gets none by
+     *     now, cannot get it or has it already
      */
-    public static @Nullable Vitiligo start(
+    public static DinoData ofNow(
             DinoData genome,
             UUID animal,
             AdultAge age,
@@ -64,7 +69,17 @@ public final class VitiligoRoll {
             EditGates gates,
             PigmentRates rates) {
         int day = hitDay(genome, animal, age.day(), todayFactor, gates, rates);
-        return day == NO_DAY ? null : rolled(seed(animal, day), age.startOfDay(day), rates);
+        if (day == NO_DAY) {
+            return genome;
+        }
+        RandomSource random = RandomSource.create(seed(animal, day));
+        Vitiligo vitiligo = rolled(random, age.startOfDay(day), rates);
+        HalfLook main = genome.variation().pigmentLook().main();
+        if (main.equals(HalfLook.NONE)) {
+            // Last, so that the vitiligo is the one of an animal with a hatch roll.
+            main = PigmentRoll.look(genome.pigment(), rates, random);
+        }
+        return with(genome, main, vitiligo);
     }
 
     /**
@@ -125,9 +140,12 @@ public final class VitiligoRoll {
      * @throws NullPointerException if an argument is null
      */
     public static DinoData with(DinoData genome, Vitiligo vitiligo) {
+        return with(genome, genome.variation().pigmentLook().main(), vitiligo);
+    }
+
+    private static DinoData with(DinoData genome, HalfLook main, Vitiligo vitiligo) {
         Objects.requireNonNull(vitiligo, "vitiligo");
         CloneVariation rolled = genome.variation();
-        PigmentLook look = rolled.pigmentLook();
         return genome.withVariation(
                 new CloneVariation(
                         rolled.statFactors(),
@@ -139,7 +157,8 @@ public final class VitiligoRoll {
                         rolled.horns(),
                         rolled.yellowTips(),
                         rolled.coloursEdited(),
-                        new PigmentLook(look.main(), Optional.of(vitiligo), look.chimera())));
+                        new PigmentLook(
+                                main, Optional.of(vitiligo), rolled.pigmentLook().chimera())));
     }
 
     /**
@@ -194,8 +213,7 @@ public final class VitiligoRoll {
         return RandomSupport.mixStafford13(id) + day * RandomSupport.GOLDEN_RATIO_64;
     }
 
-    private static Vitiligo rolled(long seed, long startTick, PigmentRates rates) {
-        RandomSource random = RandomSource.create(seed);
+    private static Vitiligo rolled(RandomSource random, long startTick, PigmentRates rates) {
         VitiligoPattern[] patterns = VitiligoPattern.values();
         VitiligoPattern pattern = patterns[random.nextInt(patterns.length)];
         PatchRanges ranges = pattern.ranges();

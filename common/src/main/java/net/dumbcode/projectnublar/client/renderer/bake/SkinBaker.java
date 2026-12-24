@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
@@ -24,6 +25,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>A look with patches (piebald, vitiligo, a chimera) or grown layers is laid on another thread,
  * one at a time, and only its upload is a job of the frame.
  *
+ * <p>After a herd with edited colours left, the textures that the cache no longer needs are freed,
+ * at most one per frame ({@link BakeCache#dropUnused}).
+ *
  * <p>Render thread only, but for {@link #lookups} and {@link #countLookup}.
  */
 public final class SkinBaker {
@@ -35,10 +39,12 @@ public final class SkinBaker {
     private static final SkinBaker INSTANCE =
             new SkinBaker(
                     new SkinSlots(new SkinSlots.GameTextures()),
-                    Util.backgroundExecutor().forName("dinosaurSkin"));
+                    Util.backgroundExecutor().forName("dinosaurSkin"),
+                    Util::getMillis);
 
     private final SkinSlots slots;
     private final Executor background;
+    private final LongSupplier clock;
     private final LayerSources sources = new LayerSources();
     private final AtomicInteger lookups = new AtomicInteger();
 
@@ -69,10 +75,12 @@ public final class SkinBaker {
      *
      * @param slots the textures
      * @param background runs the looks that take too long for one frame
+     * @param clock gives the time in milliseconds; it never goes back
      */
-    SkinBaker(SkinSlots slots, Executor background) {
+    SkinBaker(SkinSlots slots, Executor background, LongSupplier clock) {
         this.slots = slots;
         this.background = background;
+        this.clock = clock;
     }
 
     /** Returns the baker of the running client. */
@@ -154,8 +162,9 @@ public final class SkinBaker {
     }
 
     /**
-     * Makes at most one skin of those that the animals asked for. Call it once per presented frame,
-     * after the world and the screen are extracted and before they are drawn.
+     * Makes at most one skin of those that the animals asked for, and frees at most one texture
+     * that nobody needs. Call it once per presented frame, after the world and the screen are
+     * extracted and before they are drawn.
      */
     public void runJob() {
         Laying laying = this.laying;
@@ -170,6 +179,10 @@ public final class SkinBaker {
         }
         if (!this.asked.isEmpty()) {
             this.asked.keySet().removeIf(this.isDone);
+        }
+        int unused = this.cache.dropUnused(FrameCount.now(), this.clock.getAsLong());
+        if (unused != BakeCache.NO_SLOT) {
+            this.slots.free(unused);
         }
     }
 

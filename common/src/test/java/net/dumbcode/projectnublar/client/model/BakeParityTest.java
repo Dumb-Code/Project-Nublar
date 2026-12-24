@@ -40,7 +40,6 @@ import net.dumbcode.projectnublar.client.renderer.bake.LayerCompositor;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerSources;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
-import net.dumbcode.projectnublar.entity.dinosaur.DinoLayerLists;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.GsonHelper;
@@ -186,9 +185,13 @@ class BakeParityTest {
         }
     }
 
-    /** The layers of the client's list, each at its place or under the layer that it names. */
+    /** The layers of the base set, each at its place or under the layer that it names. */
     private static List<DinoLayer> inDrawingOrder(String species, Gender sex) {
-        List<DinoLayer> layers = DinoLayerLists.of(id(species), sex);
+        List<DinoLayer> layers = new ArrayList<>();
+        for (SpeciesLayers.Layer row : SpeciesLayers.of(id(species), SkinSets.BASE, sex)) {
+            DinoLayer layer = new DinoLayer(row.name(), row.colourIndex());
+            layers.add(row.below() == null ? layer : layer.below(row.below()));
+        }
         int[] ranks = DinoLayer.drawOrder(layers);
         DinoLayer[] drawn = new DinoLayer[ranks.length];
         for (int i = 0; i < ranks.length; i++) {

@@ -462,6 +462,79 @@ class VitiligoRollTest {
         assertEquals(Set.of(5, 6, 7, 8, 9, 10, 11, 12), faceSeeds);
     }
 
+    /**
+     * An animal of a spawn egg or of an older world has no roll of its hatch. Its eyes change as
+     * those of every other animal, and no two such animals have the same flecks.
+     */
+    @Test
+    void anAnimalWithNoHatchRollGetsAStrengthAndAPatchSeedOfItsOwn() {
+        PigmentRates sure = rates(1, 10, 10, 40, 0.333);
+        Set<Long> seeds = new HashSet<>();
+        double least = 1;
+        double most = 0;
+        for (int i = 0; i < 2_000; i++) {
+            UUID animal = new UUID(11, i);
+            DinoData started = ofNow(normal, animal, adultAge(0), sure);
+            HalfLook main = started.variation().pigmentLook().main();
+            least = Math.min(least, main.strength());
+            most = Math.max(most, main.strength());
+            seeds.add(main.patchSeed());
+            assertEquals(Optional.empty(), main.piebald(), "animal " + i);
+            assertEquals(0, main.abundantGrowth(), "animal " + i);
+
+            // The same day gives the same values, whenever the animal is asked for it.
+            assertEquals(started, ofNow(normal, animal, adultAge(0), sure), "animal " + i);
+            AdultAge late = new AdultAge(9 * DAY + 77, NOW + 9 * DAY + 77);
+            assertEquals(started, ofNow(normal, animal, late, sure), "animal " + i);
+        }
+        assertEquals(2_000, seeds.size(), "the layouts of 2,000 animals");
+        assertTrue(least >= 0.6 && least < 0.61, "the least strength: " + least);
+        assertTrue(most <= 1 && most > 0.99, "the most strength: " + most);
+    }
+
+    /** The values were read from the game before an animal with no hatch roll had its own look. */
+    @Test
+    void anAnimalWithAHatchRollKeepsEachOfItsValues() {
+        PigmentRates sure = rates(1, 10, 10, 40, 0.333);
+        Vitiligo frosting =
+                new Vitiligo(
+                        VitiligoPattern.FROSTING,
+                        NOW,
+                        131,
+                        0.3579643338918686,
+                        596_579,
+                        0.21708027366548777);
+        Vitiligo faceFirst =
+                new Vitiligo(VitiligoPattern.FACE_FIRST, NOW, 10, 0.17622796177864075, 479_105, 1);
+        HalfLook hatched = new HalfLook(0.7, 4, Optional.empty(), 0);
+        DinoData animal = withLook(new PigmentLook(hatched, Optional.empty(), Optional.empty()));
+
+        assertEquals(
+                withLook(new PigmentLook(hatched, Optional.of(frosting), Optional.empty())),
+                ofNow(animal, new UUID(11, 0), adultAge(0), sure));
+        assertEquals(
+                withLook(new PigmentLook(hatched, Optional.of(faceFirst), Optional.empty())),
+                ofNow(animal, new UUID(11, 2), adultAge(0), sure));
+        // An animal with no hatch roll gets the same vitiligo.
+        assertEquals(frosting, start(normal, new UUID(11, 0), adultAge(0), sure));
+        assertEquals(faceFirst, start(normal, new UUID(11, 2), adultAge(0), sure));
+    }
+
+    /** Test worlds hold such animals: nothing rolls for them again, in life or at the death. */
+    @Test
+    void aSavedVitiligoWithNoStrengthStaysAsItIs() {
+        PigmentRates sure = rates(1, 10, 10, 40, 0.333);
+        Vitiligo saved = new Vitiligo(VitiligoPattern.FACE_FIRST, NOW, 9, 0.2, 240_000, 1);
+        PigmentLook look = new PigmentLook(HalfLook.NONE, Optional.of(saved), Optional.empty());
+        DinoData animal = withLook(look);
+
+        for (int day = 0; day < WINDOW_DAYS; day++) {
+            assertSame(animal, ofNow(animal, new UUID(11, 0), adultAge(day * DAY), sure));
+        }
+        DinoData dead = VitiligoRoll.stopped(animal, NOW + 120_000);
+        assertEquals(HalfLook.NONE, dead.variation().pigmentLook().main());
+    }
+
     /** The vitiligo of an animal that surely gets it on day 0. */
     private static Vitiligo sure(int number) {
         PigmentRates rates = rates(1, 10, 10, 40, 0.333);
@@ -543,8 +616,14 @@ class VitiligoRollTest {
         return start(genome, animal, age, PigmentRates.DEFAULTS);
     }
 
+    /** The vitiligo that an animal has got by now, or null when its genome stays as it is. */
     private static Vitiligo start(DinoData genome, UUID animal, AdultAge age, PigmentRates rates) {
-        return VitiligoRoll.start(genome, animal, age, 1, EditGates.DEFAULTS, rates);
+        DinoData now = ofNow(genome, animal, age, rates);
+        return now == genome ? null : now.variation().pigmentLook().vitiligo().orElseThrow();
+    }
+
+    private static DinoData ofNow(DinoData genome, UUID animal, AdultAge age, PigmentRates rates) {
+        return VitiligoRoll.ofNow(genome, animal, age, 1, EditGates.DEFAULTS, rates);
     }
 
     private static AdultAge adultAge(long ticks) {

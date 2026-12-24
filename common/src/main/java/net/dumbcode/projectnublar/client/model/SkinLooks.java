@@ -202,33 +202,6 @@ public final class SkinLooks {
         return !isDetail && LayerTint.isSolid(packedColour) ? 2 : 1;
     }
 
-    /**
-     * Returns the rows of a skin set from the bottom to the top: in list order, but a row that
-     * names another one lies directly under it. A row under one that is not in the list keeps its
-     * place.
-     */
-    static List<SpeciesLayers.Layer> inDrawingOrder(List<SpeciesLayers.Layer> rows) {
-        List<SpeciesLayers.Layer> drawn = new ArrayList<>(rows.size());
-        for (SpeciesLayers.Layer row : rows) {
-            if (rowNamed(rows, row.below()) == null) {
-                addWithRowsUnder(row, rows, drawn);
-            }
-        }
-        return drawn;
-    }
-
-    private static void addWithRowsUnder(
-            SpeciesLayers.Layer row,
-            List<SpeciesLayers.Layer> rows,
-            List<SpeciesLayers.Layer> drawn) {
-        for (SpeciesLayers.Layer other : rows) {
-            if (row.name().equals(other.below())) {
-                addWithRowsUnder(other, rows, drawn);
-            }
-        }
-        drawn.add(row);
-    }
-
     private static SpeciesLayers.@Nullable Layer rowNamed(
             List<SpeciesLayers.Layer> rows, @Nullable String name) {
         for (SpeciesLayers.Layer row : rows) {
@@ -706,7 +679,7 @@ public final class SkinLooks {
         private List<Row> wholeSet(boolean hasYellowTips) {
             List<Row> layers = new ArrayList<>();
             layers.add(base(this.set));
-            for (SpeciesLayers.Layer row : inDrawingOrder(ownRows(this.set))) {
+            for (SpeciesLayers.Layer row : LookRows.inDrawingOrder(ownRows(this.set))) {
                 if (row.kind() == SpeciesLayers.Kind.DETAIL) {
                     addDetail(layers, row, Map.of(), hasYellowTips);
                 } else if (row.kind() != SpeciesLayers.Kind.BASE) {
@@ -729,7 +702,7 @@ public final class SkinLooks {
                     layers.add(colourLayer(entry, from, row));
                 }
             }
-            for (SpeciesLayers.Layer row : inDrawingOrder(ownRows(this.set))) {
+            for (SpeciesLayers.Layer row : LookRows.inDrawingOrder(ownRows(this.set))) {
                 if (row.kind() == SpeciesLayers.Kind.DETAIL) {
                     addDetail(layers, row, detailSetsOf(picks), hasYellowTips);
                 }

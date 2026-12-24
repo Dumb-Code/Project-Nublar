@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Chimera;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Vitiligo;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VitiligoPattern;
@@ -59,7 +60,8 @@ public final class VitiligoGameTests {
 
     /**
      * An adult that gets vitiligo on day 2 has it from the start of that day, with the values of
-     * its id, and the same one after a save and a load and on each later day.
+     * its id, and the same one after a save and a load and on each later day. It did not hatch, so
+     * it gets the strength for its eyes on that day too.
      */
     public static void anAdultWithAStartedVitiligoKeepsItOverSaveAndLoad(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -71,10 +73,14 @@ public final class VitiligoGameTests {
         Vitiligo started = theVitiligoOf(helper, adult, "on day 2");
         helper.assertValueEqual(
                 started.startTick(), GrowthClock.now(helper.getLevel()) - 700, "the start");
+        HalfLook look = adult.getDinoData().variation().pigmentLook().main();
+        helper.assertTrue(look.strength() > 0, "an animal with no strength");
         Dinosaur loaded = GenomeHatchGameTests.reloadedAs(helper, type, adult, adult.getUUID());
         // Before its first growth pass, which would roll a lost vitiligo again with equal values.
         helper.assertValueEqual(
                 theVitiligoOf(helper, loaded, "in the save"), started, "the saved vitiligo");
+        helper.assertValueEqual(
+                loaded.getDinoData().variation().pigmentLook().main(), look, "the saved look");
 
         helper.startSequence()
                 .thenExecuteAfter(

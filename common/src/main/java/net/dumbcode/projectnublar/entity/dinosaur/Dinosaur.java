@@ -508,7 +508,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private int loadedDaysWithoutFood = NO_COUNT;
     private int loadedDaysWithoutWater = NO_COUNT;
     public  DinosaurPart head;
-    public @Nullable Vec3 headBonePos;
     private int staminaDrainTick;
     private int lastEatTime;
     private int daysSincelastAte;
@@ -1708,17 +1707,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.getDinoData().lookChoices().phenotype().modelVariant();
     }
 
-    /** The model of the skin set; null when the set draws on the model of the species. */
+    /**
+     * The model of the skin set; null when the set draws on the model of the species. A client that lacks a file of the
+     * set draws the base set in its place ({@link BrokenSkinSets}), so it has null then too: the size, the space and
+     * the clips are always those of the model that is drawn.
+     */
     private SkinState.@Nullable OwnModel modelOfSkinSet() {
-        this.skinSet();
-        return this.skin.ownModel();
+        String set = this.skinSet().id();
+        SkinState.OwnModel own = this.skin.ownModel();
+        boolean isBroken = own != null && this.level().isClientSide()
+                && BrokenSkinSets.has(EntityType.getKey(this.getType()), this.getDinoData().gender(), set);
+        return isBroken ? null : own;
     }
 
     /**
      * Returns the name of the model file and of the animation file that this animal draws, such as
      * {@code projectnublar:velociraptor}: the model of its skin set, else the one of its species
-     * ({@link #speciesModel()}). Whoever asks for a clip or for the length of a clip asks by this name. Both sides,
-     * with no allocation.
+     * ({@link #speciesModel()}), as on a client that lacks a file of the set. Whoever asks for a clip or for the
+     * length of a clip asks by this name. Both sides, with no allocation.
      */
     public Identifier drawnModel() {
         SkinState.OwnModel own = this.modelOfSkinSet();
@@ -1854,12 +1860,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 SWIMMING_KEY, Codec.BOOL, this.entityData.get(IS_SWIMMING_STATE) ? true : null);
         this.saveContainer.write(output);
 
-        if(headBonePos != null){
-            output.putDouble("headx",headBonePos.x);
-            output.putDouble("heady",headBonePos.y);
-            output.putDouble("headz",headBonePos.z);
-        }
-
         // UUIDUtil.CODEC is the int-array form that 1.20.1's putUUID wrote.
         this.entityData.get(DINO_MATE).ifPresent(uuid -> output.store("mate_uuid", UUIDUtil.CODEC, uuid));
         this.entityData.get(DINO_FAMILY_UUID).ifPresent(uuid -> output.store("family_uuid", UUIDUtil.CODEC, uuid));
@@ -1907,13 +1907,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.needs.setSize(input.getFloatOr("dino_size", 0F));
         this.needs.setIntelligence(input.getFloatOr("dino_intelligence", 0F));
         this.needs.setImmunity(input.getFloatOr("dino_immunity", 0F));
-
-        Optional<Double> headX = input.read("headx", Codec.DOUBLE);
-        Optional<Double> headY = input.read("heady", Codec.DOUBLE);
-        Optional<Double> headZ = input.read("headz", Codec.DOUBLE);
-        if(headX.isPresent() && headY.isPresent() && headZ.isPresent()){
-           headBonePos = new Vec3(headX.get(),headY.get(),headZ.get());
-        }
 
         this.entityData.set(DINO_MATE, input.read("mate_uuid", UUIDUtil.CODEC));
         this.entityData.set(DINO_FAMILY_UUID, input.read("family_uuid", UUIDUtil.CODEC));

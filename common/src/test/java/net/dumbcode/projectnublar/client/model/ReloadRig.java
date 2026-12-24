@@ -46,6 +46,9 @@ public final class ReloadRig implements SkinReload.Game {
     /** The models that GeckoLib loaded; the test puts another object here for a reload. */
     public Object loadedModels = new Object();
 
+    /** The files of each model that GeckoLib could not load, by the name of the model. */
+    public Map<Identifier, List<Identifier>> missingModelFiles = Map.of();
+
     /** What waits for the render thread. */
     public final HandExecutor renderThread = new HandExecutor();
 
@@ -167,6 +170,11 @@ public final class ReloadRig implements SkinReload.Game {
     @Override
     public Object models() {
         return this.loadedModels;
+    }
+
+    @Override
+    public List<Identifier> missingFilesOf(Identifier model) {
+        return this.missingModelFiles.getOrDefault(model, List.of());
     }
 
     @Override

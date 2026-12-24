@@ -115,10 +115,14 @@ public final class LookRows {
     }
 
     /**
-     * The rows from the bottom to the top: in list order, but a row that names another one lies
-     * directly under it. A row under one that the list does not have keeps its place.
+     * Returns the rows of a skin set from the bottom to the top: in list order, but a row that
+     * names another one lies directly under it. A row under one that the list does not have keeps
+     * its place.
+     *
+     * @param rows the rows of the set for one model and sex
+     * @return the same rows, a new list
      */
-    private static List<SpeciesLayers.Layer> inDrawingOrder(List<SpeciesLayers.Layer> rows) {
+    public static List<SpeciesLayers.Layer> inDrawingOrder(List<SpeciesLayers.Layer> rows) {
         List<SpeciesLayers.Layer> drawn = new ArrayList<>(rows.size());
         for (SpeciesLayers.Layer row : rows) {
             if (rows.stream().noneMatch(other -> other.name().equals(row.below()))) {

@@ -15,12 +15,12 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The texture layers of each species of the mod, by skin set and sex, in list order: the one table
- * of the client's renderer, which makes its lists from it ({@code DinoLayerLists}), and of the
- * server's edit check ({@link BaseSpecies#detailLayers()}). The texture of a layer of the base set
- * is {@code textures/entity/<species>/<male|female>/<name>.png}, and one of another set lies in the
- * folder of that set, so the names are frozen texture-path contracts. A layer that both sexes share
- * has one file, in the folder {@code shared} in place of the folder of the sex. The base pass draws
- * {@code base.png} of the sex under every layer.
+ * of the client, which draws the skins and fills the Edit page from it, and of the server's edit
+ * check ({@link BaseSpecies#detailLayers()}). The texture of a layer of the base set is {@code
+ * textures/entity/<species>/<male|female>/<name>.png}, and one of another set lies in the folder of
+ * that set, so the names are frozen texture-path contracts. A layer that both sexes share has one
+ * file, in the folder {@code shared} in place of the folder of the sex. The base pass draws {@code
+ * base.png} of the sex under every layer.
  *
  * <p>Some layers were painted again for the model of another set, so a young of two sets can mix
  * them ({@link #fitted}). Their files lie in {@code on_<model>} in front of the sex folder.

@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -22,6 +23,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -31,9 +33,11 @@ import net.dumbcode.projectnublar.api.dinosaur.LookRowsTest;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.SkinData;
+import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
@@ -45,9 +49,11 @@ import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
@@ -483,6 +489,135 @@ class ChoiceListTest {
                 }
             }
         }
+    }
+
+    /**
+     * The detail rows are those of the set that the animal wears. Of the Dilophosaurus a JPTG
+     * animal has the green frills and no white ones, and a JP male has neither.
+     */
+    @Test
+    void theDetailRowsAreThoseOfTheWornSet() {
+        String shared = "mouth nostrils teeth eyes frills ";
+        assertDetailRows("", GenderChoice.MALE, shared + "frillsred claws eyelids");
+        assertDetailRows(
+                "",
+                GenderChoice.FEMALE,
+                shared + "frillsgreen frillswhite frillsred claws eyelids");
+        String jptg = shared + "frillsgreen frillsred claws eyelids";
+        assertDetailRows("jptg", GenderChoice.MALE, jptg);
+        assertDetailRows("jptg", GenderChoice.FEMALE, jptg);
+    }
+
+    private void assertDetailRows(String set, GenderChoice sex, String names) {
+        BaseSpecies facts = LookRowsTest.shippedFacts("dilophosaurus");
+        EditModel model = modelOf(wearing(set, sex), hatchedDrive(facts), facts);
+        assertEquals(
+                Stream.of(names.split(" ")).map(ChoiceListTest::label).toList(),
+                detailRowsOf(shownLayers(model)).stream().map(ChoiceList.Line::name).toList(),
+                sex + " with the set " + set);
+    }
+
+    /**
+     * For each species, set and sex the page has a row for each detail that the skin is laid with,
+     * but the horns, which have lists of their own. The server takes a click on each row, and the
+     * skin of the set that the row goes to has the layer.
+     */
+    @Test
+    void eachDetailRowIsALayerOfTheSkinAndItsClickPassesTheServerCheck() {
+        int clicks = 0;
+        for (var dinosaur : EntityInit.DINOSAURS) {
+            String species = dinosaur.getId().getPath();
+            BaseSpecies facts = LookRowsTest.shippedFacts(species);
+            for (SkinSet set : facts.sets()) {
+                for (GenderChoice choice : List.of(GenderChoice.MALE, GenderChoice.FEMALE)) {
+                    String where = species + " " + set.id() + " " + choice;
+                    Gender sex = choice == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
+                    DinoData whole = wearing(set.id(), choice);
+                    EditModel model = modelOf(whole, hatchedDrive(facts), facts);
+                    ChoiceList.Layers layers = shownLayers(model);
+                    List<ChoiceList.Line> rows = detailRowsOf(layers);
+
+                    List<String> drawn = detailsOfTheSkin(facts, set, sex);
+                    assertEquals(
+                            drawn.stream().map(ChoiceListTest::label).toList(),
+                            rows.stream().map(ChoiceList.Line::name).toList(),
+                            where);
+                    for (int i = 0; i < rows.size(); i++) {
+                        this.changed = whole;
+                        layers.clickRow(rows.get(i));
+                        assertEquals(rows.get(i).greyed(), this.changed.equals(whole), where);
+                        if (rows.get(i).greyed()) {
+                            continue;
+                        }
+                        clicks++;
+                        String name = drawn.get(i);
+                        Phenotype look = this.changed.lookChoices().phenotype();
+                        Map<String, String> fixed = look.layers().orElseThrow().fixedLayers();
+                        assertEquals(Set.of(name), fixed.keySet(), where);
+                        SkinSet from = SkinSets.resolve(facts.sets(), fixed.get(name));
+                        assertNotEquals(set, from, where + " " + name);
+                        assertTrue(detailsOfTheSkin(facts, from, sex).contains(name), where);
+                        assertEquals(
+                                EditVerdict.OK,
+                                modelOf(this.changed, hatchedDrive(facts), facts)
+                                        .verdictAgainst(whole),
+                                where + " " + name);
+                    }
+                }
+            }
+        }
+        assertTrue(clicks > 50, clicks + " rows took a click");
+    }
+
+    /**
+     * A JPTG female has the eyes and the green frills of the JP set. A JP male has no green frills,
+     * so with a click on Male that colour goes, and the other picks stay.
+     */
+    @Test
+    void aSexClickDropsTheDetailColourThatTheOtherSexDoesNotHave() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("dilophosaurus");
+        DriveData drive = hatchedDrive(facts);
+        DinoData female = wearing("jptg", GenderChoice.FEMALE);
+        List<VariantLayer> order = ChoiceList.order(modelOf(female, drive, facts));
+        Phenotype whole = female.lookChoices().phenotype();
+        LayerPicks picks = new LayerPicks(Map.of("eyes", "", "frillsgreen", ""), order);
+        DinoData mixed = ChoiceList.phenotype(female, whole.withLayers(picks));
+        EditModel model = modelOf(mixed, drive, facts);
+        assertEquals(EditVerdict.OK, model.verdict(), "the female");
+
+        DinoData male = GeneControl.gender(model, GenderChoice.MALE);
+
+        assertEquals(
+                Optional.of(new LayerPicks(Map.of("eyes", ""), order)),
+                male.lookChoices().phenotype().layers());
+        assertEquals(EditVerdict.OK, modelOf(male, drive, facts).verdictAgainst(mixed));
+        DinoData random = GeneControl.gender(model, GenderChoice.RANDOM);
+        assertEquals(Optional.empty(), random.lookChoices().phenotype().layers());
+    }
+
+    /** A whole animal of a set, with a sure sex. */
+    private static DinoData wearing(String set, GenderChoice sex) {
+        return ChoiceList.phenotype(
+                genome().withGenderChoice(sex, true),
+                new Phenotype(Optional.of(set), Optional.empty(), Optional.empty()));
+    }
+
+    /** The names of the detail layers that the skin of a set is laid with, but the horns. */
+    private static List<String> detailsOfTheSkin(BaseSpecies facts, SkinSet set, Gender sex) {
+        Identifier model = set.model().map(SkinModel::files).orElse(null);
+        return facts.rows().rows(set, model, sex).stream()
+                .filter(row -> row.kind() == SpeciesLayers.Kind.DETAIL)
+                .map(SpeciesLayers.Layer::name)
+                .filter(name -> !name.startsWith("horn"))
+                .toList();
+    }
+
+    /** The rows under the heading of the details: the last ones of the list. */
+    private static List<ChoiceList.Line> detailRowsOf(ChoiceList.Layers layers) {
+        Component heading = Component.translatable(GeneGrid.KEY + "details");
+        int place = rowNames(layers).indexOf(heading);
+        assertTrue(place >= 0, "no heading");
+        return layers.rows().subList(place + 1, layers.rows().size());
     }
 
     /** The screen's own check knows the variants of the sync, so a pick of one can be sent. */

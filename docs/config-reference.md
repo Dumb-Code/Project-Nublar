@@ -377,7 +377,7 @@ Notes:
 - `screen.reduced_motion` makes screen changes appear at once. Slides, fades and waves stop, the rings stand still and the glow holds steady.
 - `screen.contrast` selects a fixed colour palette. Use `medium` or `high` for brighter dim text, borders, tracks and lines.
 - `render.bake_cache_size` sets how many finished dinosaur skins the game keeps. When more different dinosaurs are in view, some show the plain colors of their kind. A higher value uses more video memory.
-- `render.bake_edited_ceiling` sets how far that number can grow for dinosaurs with colors that a player chose or with a pigment condition. A value below `render.bake_cache_size` counts as `render.bake_cache_size`.
+- `render.bake_edited_ceiling` sets how far that number can grow for dinosaurs with colors that a player chose or with a pigment condition. A value below `render.bake_cache_size` counts as `render.bake_cache_size`. When such a herd has been out of view for one minute, the skins above `render.bake_cache_size` go and their video memory is free again.
 - `detail.added_gap_blocks` is a margin in blocks on each side of a distance at which a dinosaur changes its detail. A far dinosaur moves in fewer frames, and the margin stops it from switching to and fro.
 - `debug.render_counts` logs every 600 frames how many dinosaurs the game draws, and how many it draws more than once in a frame. It changes no picture.
 

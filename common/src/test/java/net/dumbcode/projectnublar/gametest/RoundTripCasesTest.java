@@ -26,8 +26,7 @@ class RoundTripCasesTest {
      * GlobalPos} must be added here. The test does not see a position in another type, or one in
      * separate numbers.
      */
-    private static final Set<String> POSITIONS =
-            Set.of("headx, heady, headz", "projectnublar.hatch_pos");
+    private static final Set<String> POSITIONS = Set.of("projectnublar.hatch_pos");
 
     @BeforeAll
     static void bootstrap() {

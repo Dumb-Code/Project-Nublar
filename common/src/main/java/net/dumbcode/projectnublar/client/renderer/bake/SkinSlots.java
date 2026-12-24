@@ -14,7 +14,8 @@ import net.minecraft.resources.Identifier;
  * each skin would fill the memory.
  *
  * <p>A slot takes memory on the graphics card (4 MB for a skin of 1024 × 1024) from its first skin
- * until {@link #clear}. Render thread only.
+ * until {@link #free} or {@link #clear}. A later skin makes a new texture under the same name.
+ * Render thread only.
  */
 final class SkinSlots {
     private static final String NAMESPACE = "projectnublar";
@@ -46,6 +47,14 @@ final class SkinSlots {
          */
         void upload(Identifier name, int[] argb, int width, int height);
 
+        /**
+         * Frees the texture of a name. No frame may draw the name until {@link #upload} makes the
+         * texture again.
+         *
+         * @param name a name that has a texture
+         */
+        void release(Identifier name);
+
         /** Frees every texture that {@link #upload} made. */
         void releaseAll();
     }
@@ -68,6 +77,11 @@ final class SkinSlots {
         this.gpu.upload(name(index), argb, width, height);
     }
 
+    /** Frees the texture of one slot. Its name stays. */
+    void free(int index) {
+        this.gpu.release(name(index));
+    }
+
     /** Frees the texture of every slot. The names stay. */
     void clear() {
         this.gpu.releaseAll();
@@ -88,6 +102,14 @@ final class SkinSlots {
             texture.upload(argb, width, height);
             this.textures.put(name, texture);
             manager().register(name, texture);
+        }
+
+        @Override
+        public void release(Identifier name) {
+            if (this.textures.remove(name) != null) {
+                // The manager closes the texture.
+                manager().release(name);
+            }
         }
 
         @Override

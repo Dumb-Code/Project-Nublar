@@ -442,19 +442,51 @@ public record BaseSpecies(
     }
 
     /**
-     * Returns true when {@code key} is a detail layer of the species for an animal of the gender
-     * choice; for Random, of either sex.
+     * Returns the names of the detail layers that an animal draws: those of the skin set that it
+     * wears, in list order. The Edit page has a row for each of them and for no other.
      *
-     * @param key the variant and layer
+     * @param wornSet the id of the set that the animal wears; an unknown one counts as the base set
+     * @param sex the sex of the animal
+     * @return the names, a new list
+     */
+    public List<String> detailNames(String wornSet, Gender sex) {
+        String worn = wornId(wornSet);
+        List<String> names = new ArrayList<>();
+        for (DetailLayer layer : this.detailLayers) {
+            if (layer.sex() == sex && layer.key().variant().equals(worn)) {
+                names.add(layer.key().layer());
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Returns true when an animal of the gender choice can have the colour that a detail layer has
+     * in a skin set: the set has the layer, and so has the set that the animal wears. A male of the
+     * JP Dilophosaurus has no green frills, so he cannot have the green of the JPTG ones either.
+     *
+     * @param wornSet the id of the set that the animal wears; an unknown one counts as the base set
+     * @param pick the layer and the set of its colour
      * @param choice the genome's gender choice
      */
-    public boolean isDetailLayer(VariantLayer key, GenderChoice choice) {
+    public boolean isDetailPick(String wornSet, VariantLayer pick, GenderChoice choice) {
+        return isDetailLayer(new VariantLayer(wornId(wornSet), pick.layer()), choice)
+                && isDetailLayer(pick, choice);
+    }
+
+    /** Whether a set has a detail layer for an animal of the gender choice; Random: either sex. */
+    private boolean isDetailLayer(VariantLayer key, GenderChoice choice) {
         for (DetailLayer layer : this.detailLayers) {
             if (layer.key().equals(key) && isFor(layer.sex(), choice)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** The id of the set that an animal with this saved id wears. */
+    private String wornId(String set) {
+        return hasVariant(set) ? set : VariantLayer.OWN_SET;
     }
 
     /**

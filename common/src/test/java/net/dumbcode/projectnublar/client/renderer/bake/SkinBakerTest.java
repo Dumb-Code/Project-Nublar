@@ -21,8 +21,10 @@ import java.lang.classfile.instruction.InvokeInstruction;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -34,6 +36,7 @@ import net.dumbcode.projectnublar.client.renderer.bake.BakerRig.Upload;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -769,6 +772,88 @@ class SkinBakerTest {
         this.rig.frame(request);
         assertEquals(back, this.baker.keyOf(name));
         assertEquals(2, this.rig.uploads.size(), "the look of the other model is never uploaded");
+    }
+
+    /**
+     * 12 animals walk in and out of view for some hours, in a cache of 3 skins that grows to 8.
+     * Whatever texture an animal gets in a frame, that frame draws it with the skin of this animal:
+     * no texture that it holds was freed, and none has the skin of another one.
+     */
+    @Test
+    void noAnimalEverDrawsATextureThatWasFreedOrHasAnotherSkin() {
+        this.rig.withFilesOf("rex");
+        this.baker.sizes(3, 8);
+        RandomSource random = RandomSource.create(7);
+        DrawnSkin[] animals = new DrawnSkin[12];
+        boolean[] isInView = new boolean[animals.length];
+        for (int i = 0; i < animals.length; i++) {
+            animals[i] = new DrawnSkin();
+        }
+        Map<Identifier, Integer> colourOf = new HashMap<>();
+        int seen = 0;
+        int freed = 0;
+        for (int i = 0; i < 20_000; i++) {
+            Map<Identifier, Integer> drawn = new HashMap<>();
+            // Long stays and long absences, so that the cache is over its size with idle skins.
+            for (int animal = 0; animal < animals.length; animal++) {
+                isInView[animal] ^= random.nextInt(isInView[animal] ? 60 : 300) == 0;
+            }
+            Set<Identifier> before = Set.copyOf(this.rig.textures);
+            this.rig.millis += 500;
+            this.rig.frame(() -> {
+                for (int animal = 0; animal < animals.length; animal++) {
+                    if (isInView[animal]) {
+                        BakeKey key = key("rex", animal + 1);
+                        Identifier texture = this.rig.ask(animals[animal], key, Room.PRIORITY);
+                        if (texture == null) {
+                            texture = this.baker.skinBefore(animals[animal], key.model());
+                        }
+                        if (texture != null) {
+                            drawn.put(texture, 0xFF000000 | animal + 1);
+                        }
+                    }
+                }
+            });
+            this.rig.uploads.forEach(upload -> colourOf.put(upload.texture(), upload.colour()));
+            this.rig.uploads.clear();
+            for (Map.Entry<Identifier, Integer> texture : drawn.entrySet()) {
+                String where = texture.getKey() + " in frame " + i;
+                assertTrue(this.rig.textures.contains(texture.getKey()), where);
+                assertEquals(texture.getValue(), colourOf.get(texture.getKey()), where);
+            }
+            seen += drawn.size();
+            Set<Identifier> gone = new HashSet<>(before);
+            gone.removeAll(this.rig.textures);
+            assertTrue(gone.size() <= 1, "freed in one frame: " + gone);
+            freed += gone.size();
+        }
+        assertTrue(seen > 10_000, seen + " drawn skins");
+        assertTrue(freed > 50, freed + " freed textures");
+    }
+
+    /** An animal that comes back draws nothing of its own until its skin is made again. */
+    @Test
+    void anAnimalWhoseTextureWasFreedGetsItsSkinAgain() {
+        this.rig.withFilesOf("rex");
+        this.baker.sizes(1, 2);
+        DrawnSkin other = new DrawnSkin();
+        this.rig.bake(this.animal, key("rex", RED), Room.PRIORITY);
+        this.rig.bake(other, key("rex", BLUE), Room.PRIORITY);
+        assertEquals(Set.of(slot(0), slot(1)), this.rig.textures);
+
+        for (int i = 0; i < 100; i++) {
+            this.rig.millis += 1_000;
+            this.rig.frame(() -> this.rig.ask(other, key("rex", BLUE), Room.PRIORITY));
+        }
+        assertEquals(Set.of(slot(1)), this.rig.textures, "the texture of the animal is freed");
+        assertNull(this.baker.keyOf(slot(0)));
+
+        this.rig.frame(() -> {
+            assertNull(this.rig.ask(this.animal, key("rex", RED), Room.PRIORITY));
+            assertNull(this.baker.skinBefore(this.animal, key("rex", RED).model()));
+        });
+        assertEquals(new Upload(slot(0), 0xFF000000 | RED, TEXELS), this.rig.uploads.getLast());
+        assertEquals(Set.of(slot(0), slot(1)), this.rig.textures);
     }
 
     @Test

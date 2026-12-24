@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer.bake;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -21,6 +22,10 @@ import org.jetbrains.annotations.Nullable;
  * Room#PLAIN} and {@link Room#PRIORITY} together, those of {@link Room#UNCOLOURED}, the one of
  * {@link Room#PREVIEW}, and then those of {@link Room#WHOLE_SET}, which grow on need.
  *
+ * <p>Animals with edited colours can take many more slots than the size of the cache. After they
+ * left, {@link #dropUnused} names the slots above the size one by one, so that the caller frees
+ * their textures.
+ *
  * <p>A look with a patch or a grown layer takes too long for one frame, so its job has two parts:
  * the first one tells the caller to lay the look on another thread, and a job of a later frame
  * gives the finished skin its slot. Until then the slots keep what they have. An Edit preview that
@@ -33,7 +38,16 @@ public final class BakeCache {
     /** A skin drawn in this many last frames is never evicted; a request lives as long. */
     static final int KEPT_FRAMES = 20;
 
-    private static final int NO_SLOT = -1;
+    /**
+     * How long no animal drew the skin of a slot above the size of the cache before its texture is
+     * freed. A player who turns away from a herd, or works at a machine beside it, is mostly back
+     * within this time and finds every skin as it was. It is also the least time between two makes
+     * of one texture, so a herd at the edge of the size never frees and makes textures in turns.
+     */
+    static final long UNUSED_MILLIS = 60_000;
+
+    /** The answer of {@link #dropUnused} when no texture is to be freed. */
+    static final int NO_SLOT = -1;
 
     /** What the notices name. A constant, so that a waiting animal makes no text per frame. */
     private static final String NOTICE_ASSET = "dinosaur skins";
@@ -49,6 +63,15 @@ public final class BakeCache {
     private final Part uncoloured;
     private final Part preview;
     private final Part wholeSets;
+
+    /** Which slots of PLAIN and PRIORITY have a texture, by index: also one with no skin now. */
+    private final boolean[] hasTexture;
+
+    /** When an animal last drew each of these slots; kept only while {@link #isOverSize}. */
+    private final long[] usedAt;
+
+    private int textures;
+    private boolean isOverSize;
 
     private long lastGeneration;
     private long lastJobFrame = Long.MIN_VALUE;
@@ -93,6 +116,8 @@ public final class BakeCache {
         this.uncoloured = new Part(this.coloured.end, this.coloured.end + uncolouredSlots);
         this.preview = new Part(this.uncoloured.end, this.uncoloured.end + 1);
         this.wholeSets = new Part(this.preview.end, Integer.MAX_VALUE);
+        this.hasTexture = new boolean[this.priorityCeiling];
+        this.usedAt = new long[this.priorityCeiling];
     }
 
     /**
@@ -344,7 +369,64 @@ public final class BakeCache {
             this.slots.add(null);
         }
         this.slots.set(index, skin);
+        if (part == this.coloured && !this.hasTexture[index]) {
+            this.hasTexture[index] = true;
+            this.textures++;
+        }
         return new Job(key, room, skin.slot);
+    }
+
+    /**
+     * Returns a slot whose texture the caller must free now, at most one in a frame, so that a herd
+     * that left costs no frame much. Only the slots of PLAIN and PRIORITY above the size of the
+     * cache go, and each only after no animal drew it for {@link #UNUSED_MILLIS}: first those with
+     * no skin, then the one that is unused longest. Its skin is forgotten, so {@link #holds} is
+     * false for it and its animal asks again.
+     *
+     * <p>Ask once per frame, after {@link #nextJob}: what an animal draws in this frame has its
+     * note by then. While the cache is inside its size this is one comparison.
+     *
+     * @param frame the number of this frame
+     * @param nowMillis the time now, from a clock that never goes back
+     * @return the number of the slot, or {@link #NO_SLOT}
+     */
+    int dropUnused(long frame, long nowMillis) {
+        if (this.textures <= this.size) {
+            this.isOverSize = false;
+            return NO_SLOT;
+        }
+        if (!this.isOverSize) {
+            // Until now nobody noted the times.
+            this.isOverSize = true;
+            Arrays.fill(this.usedAt, nowMillis);
+        }
+        int first = NO_SLOT;
+        for (int index = 0; index < this.hasTexture.length; index++) {
+            if (!this.hasTexture[index]) {
+                continue;
+            }
+            Skin skin = skinAt(index);
+            if (skin != null && isRecent(skin.lastDrawn, frame)) {
+                this.usedAt[index] = nowMillis;
+            } else if (first == NO_SLOT || goesBefore(index, first)) {
+                first = index;
+            }
+        }
+        if (first == NO_SLOT || nowMillis - this.usedAt[first] < UNUSED_MILLIS) {
+            return NO_SLOT;
+        }
+        drop(skinAt(first));
+        this.hasTexture[first] = false;
+        this.textures--;
+        return first;
+    }
+
+    /** Whether a slot out of view is freed before another: one with no skin, else the older. */
+    private boolean goesBefore(int index, int other) {
+        boolean isEmpty = skinAt(index) == null;
+        return isEmpty == (skinAt(other) == null)
+                ? this.usedAt[index] < this.usedAt[other]
+                : isEmpty;
     }
 
     /** Whether a room has a slot for one more skin now. It evicts nothing. */
@@ -450,15 +532,25 @@ public final class BakeCache {
         return skin.slot.index();
     }
 
-    /** The lowest free index of a part, or none when every slot that it has now has a skin. */
+    /**
+     * The lowest free index of a part, or none when every slot that it has now has a skin. A slot
+     * that has its texture still goes before one whose texture was freed.
+     */
     private int freeIndex(Part part) {
         int end = part == this.wholeSets ? this.slots.size() : part.end;
+        int freed = NO_SLOT;
         for (int index = part.start; index < end; index++) {
-            if (skinAt(index) == null) {
+            if (skinAt(index) != null) {
+                continue;
+            }
+            if (part != this.coloured || this.hasTexture[index]) {
                 return index;
             }
+            if (freed == NO_SLOT) {
+                freed = index;
+            }
         }
-        return NO_SLOT;
+        return freed;
     }
 
     /**
@@ -480,9 +572,14 @@ public final class BakeCache {
         this.wholeSets.waiting.keySet().removeIf(which);
     }
 
-    /** Forgets every skin and every waiting key, and lets each notice come again. */
+    /**
+     * Forgets every skin and every waiting key, and lets each notice come again. The caller frees
+     * every texture with it.
+     */
     public void clear() {
         forget(key -> true);
+        Arrays.fill(this.hasTexture, false);
+        this.textures = 0;
         this.ceilingNoticed = false;
         this.uncolouredNoticed = false;
     }

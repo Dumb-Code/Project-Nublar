@@ -87,7 +87,6 @@ class DinosaurFieldsTest {
                     // The fields of the animal.
                     saved("Dinosaur.diedCooked", "projectnublar.died_cooked"),
                     saved("Dinosaur.hiddenColours", "hidden_colours"),
-                    saved("Dinosaur.headBonePos", "headx", "heady", "headz"),
                     saved("Dinosaur.cachedDayTime", "day_count"),
                     saved("Dinosaur.hungerSchedule", "hunger_times"),
                     saved("Dinosaur.thirstSchedule", "thirst_times"),
