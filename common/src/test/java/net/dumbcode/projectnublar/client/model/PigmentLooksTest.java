@@ -72,6 +72,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.ChimeraSplit;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -84,14 +85,15 @@ import net.dumbcode.projectnublar.api.dinosaur.PiebaldPattern;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
-import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Chimera;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Piebald;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Vitiligo;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.dinosaur.VitiligoPattern;
 import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
@@ -99,8 +101,8 @@ import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
-import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin.Look;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerCompositor;
 import net.dumbcode.projectnublar.client.renderer.bake.LookPart;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
@@ -629,6 +631,28 @@ class PigmentLooksTest {
 
         assertColour(0x725F45, skin[at(BASE_ROW, 0)], "the base");
         assertColour(LEAF, skin[at(EYES_ROW, IRIS)], "a detail keeps its colour");
+    }
+
+    /** The approved sheet of the male Dilophosaurus: the red of his frill fades, his eye does not. */
+    @Test
+    void theFrillOfAPalerMaleFadesAndNoOtherDetailDoes() {
+        List<String> fading = new ArrayList<>();
+        for (Gender sex : Gender.values()) {
+            for (SpeciesLayers.Layer layer :
+                    SpeciesLayers.of(Constants.modLoc("dilophosaurus"), "jptg", sex)) {
+                if (layer.kind() == SpeciesLayers.Kind.DETAIL
+                        && LookSources.isPaintedSkin(true, layer.name())) {
+                    fading.add(sex + " " + layer.name());
+                }
+            }
+        }
+
+        assertEquals(
+                List.of(
+                        "MALE frills", "MALE frillsgreen", "MALE frillsred",
+                        "FEMALE frills", "FEMALE frillsgreen", "FEMALE frillsred"),
+                fading);
+        assertTrue(LookSources.isPaintedSkin(false, "pattern"));
     }
 
     // What is not there

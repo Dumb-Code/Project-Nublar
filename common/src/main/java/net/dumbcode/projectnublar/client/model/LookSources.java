@@ -50,6 +50,12 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
     /** The name of the layer of the eyes. */
     private static final String EYES = "eyes";
 
+    /**
+     * The start of the names of the frill layers. No colour of a player lies on them, but they are
+     * skin and no eye, mouth or claw, so a paler male has a paler frill too.
+     */
+    private static final String FRILL = "frills";
+
     /** Turns a split from nose to tail round, so that the halves change places. */
     private static final double HALF_TURN_DEGREES = 180;
 
@@ -282,10 +288,15 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
     /** The factor of the colour strength of a layer, with what the decay of a carcass takes. */
     private double chroma(Row row) {
         LookPart look = this.key.look();
-        double chroma = row.isDetail() ? 1 : look.chromaFactor();
+        double chroma = isPaintedSkin(row.isDetail(), row.name()) ? look.chromaFactor() : 1;
         return look.darkensWhole()
                 ? chroma * CarcassRules.saturation(this.key.carcassStep())
                 : chroma;
+    }
+
+    /** Returns whether a layer fades with the colours of a paler sex: all skin, and no detail. */
+    static boolean isPaintedSkin(boolean isDetail, String layer) {
+        return !isDetail || layer.startsWith(FRILL);
     }
 
     /** The recolour with the darkness of a carcass, on a layer that its genome does not darken. */
