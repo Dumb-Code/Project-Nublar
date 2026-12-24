@@ -33,3 +33,5 @@ Built as: no edits carry over to any other drive (Task 13, round 1).
 - 2026-12-24, lead on the measurements: "no GPU means worse performance right? it'll give us a baseline to ensure we get the mod working smoothly on low end computers". So the numbers of scene 4 also go into docs/performance-baseline.md as a baseline of this machine (software drawing), with what they can and cannot show.
 
 - 2026-12-24 (07:0x UTC), AskUserQuestion on the male JPTG Dilophosaurus: "Fade it too (Recommended)": the frill goes to 65 % like the body, as on the approved sheet; eyes, mouth, teeth and claws stay as painted. Changes B16 ("detail layers untouched").
+
+- 2026-12-24 (07:3x UTC), lead: "push" (answer to: may I push m1/f2.4 to GitHub as a backup, with no merge and no pull request).
