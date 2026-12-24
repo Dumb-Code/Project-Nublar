@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
@@ -772,9 +773,6 @@ public final class EffectState {
         /** A wheel that is farther than this from the ground is in the air, in blocks. */
         private static final double REACH = 0.6;
 
-        /** A cover as thin as a carpet: the kind is that of the block under it, in blocks. */
-        private static final double THIN_COVER = 0.125;
-
         private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
 
         /** The blocks of the level; set only while a tick runs. */
@@ -826,7 +824,9 @@ public final class EffectState {
                     // A plant or a carpet does not count, a thin layer of snow does.
                     kind = GroundKind.of(state);
                     tint = SmokeRule.tint(state.getMapColor(blocks, cell).col);
-                    known = kind != GroundKind.GRASS || shape.max(Direction.Axis.Y) > THIN_COVER;
+                    known =
+                            kind != GroundKind.GRASS
+                                    || shape.max(Direction.Axis.Y) > VehicleTerrain.THIN_COVER;
                 }
                 if (known && !Double.isNaN(top)) {
                     break;

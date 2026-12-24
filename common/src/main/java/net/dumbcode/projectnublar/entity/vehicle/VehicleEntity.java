@@ -4,10 +4,8 @@ import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
-import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -19,7 +17,6 @@ import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -37,7 +34,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -99,8 +95,6 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /** As vanilla: a client draws a new place over three ticks. */
     private static final int INTERPOLATION_STEPS = 3;
 
-    private static final Codec<List<Byte>> PART_ORDER_CODEC = Codec.BYTE.listOf();
-
     private static final EntityDataAccessor<Integer> PARTS =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Byte> VARIATION =
@@ -151,6 +145,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     final VehicleDriverLink.State link = new VehicleDriverLink.State();
     private final VehicleExactPose exactPose = new VehicleExactPose();
     final VehicleContacts.State contacts = new VehicleContacts.State();
+    final VehicleSeats.State seats = new VehicleSeats.State();
     final VehicleRiders.State riders = new VehicleRiders.State();
     final VehicleDeck.State deck = new VehicleDeck.State();
     final VehicleTerrain.State terrain = new VehicleTerrain.State();
@@ -192,9 +187,6 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     private MachineDye dye = MachineDye.NONE;
     private int decodedDye;
     private boolean carFacesYaw;
-
-    /** True while a new rider gets in before the old one on his seat gets out. */
-    private boolean seatChangesHands;
 
     /** The place up to which plates and wires have felt this vehicle; null = start anew. */
     private @Nullable Vec3 pressedUpTo;
@@ -292,6 +284,26 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         if (partOrder.size() > 1) {
             entityData.set(PARTS, parts() & ~(1 << partOrder.removeLast()));
         }
+    }
+
+    /** Returns a copy of the part bits in the order in which the parts went on, the body first. */
+    List<Byte> partOrder() {
+        return List.copyOf(partOrder);
+    }
+
+    /**
+     * Takes the parts of a save file.
+     *
+     * @param order the bit of each part that is on, the body first
+     */
+    void setParts(List<Byte> order) {
+        partOrder.clear();
+        partOrder.addAll(order);
+        int parts = 0;
+        for (byte bit : order) {
+            parts |= 1 << bit;
+        }
+        entityData.set(PARTS, parts);
     }
 
     /** Puts every missing part on, in the order of the part bits. */
@@ -494,49 +506,28 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         return entityData.get(SEATS.get(seat));
     }
 
+    /** Writes the entity id of the rider on a seat. Only {@link VehicleSeats} calls it. */
+    void writeRiderId(int seat, int riderId) {
+        entityData.set(SEATS.get(seat), riderId);
+    }
+
     /**
      * Returns the rider on a seat, or null.
      *
      * @param seat the seat, from 0; the driver has seat 0
      */
     public @Nullable Entity rider(int seat) {
-        int id = riderId(seat);
-        if (id == NO_RIDER) {
-            return null;
-        }
-        List<Entity> passengers = getPassengers();
-        for (int i = 0; i < passengers.size(); i++) {
-            Entity passenger = passengers.get(i);
-            if (passenger.getId() == id) {
-                return passenger;
-            }
-        }
-        return null;
+        return VehicleSeats.rider(this, seat);
     }
 
     /** Returns the seat of a rider, or -1 when he has none here. */
     public int seatOf(Entity rider) {
-        for (int seat = 0; seat < seatCount(); seat++) {
-            if (riderId(seat) == rider.getId()) {
-                return seat;
-            }
-        }
-        return SavedSeats.NONE;
+        return VehicleSeats.seatOf(this, rider);
     }
 
     /** Returns the number of seats. */
     public int seatCount() {
         return spec().seats().size();
-    }
-
-    /** Returns the first seat with nobody on it, the driver's seat first, or -1. */
-    int firstFreeSeat() {
-        for (int seat = 0; seat < seatCount(); seat++) {
-            if (riderId(seat) == NO_RIDER) {
-                return seat;
-            }
-        }
-        return SavedSeats.NONE;
     }
 
     /**
@@ -549,115 +540,24 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
      * @throws IndexOutOfBoundsException if this vehicle has no such seat
      */
     public void setRider(int seat, @Nullable Entity rider) {
-        Objects.checkIndex(seat, seatCount());
-        if (level().isClientSide()) {
-            return;
-        }
-
-        Entity before = rider(seat);
-        if (before != null && before == rider) {
-            return;
-        }
-        if (rider == null) {
-            if (before != null) {
-                before.stopRiding();
-            }
-            writeSeat(seat, NO_RIDER);
-            return;
-        }
-
-        int oldSeat = seatOf(rider);
-        int idBefore = riderId(seat);
-        writeSeat(seat, rider.getId());
-        if (rider.getVehicle() != this && !getsIn(rider, before != null)) {
-            writeSeat(seat, idBefore);
-            return;
-        }
-        if (oldSeat != SavedSeats.NONE && oldSeat != seat) {
-            writeSeat(oldSeat, NO_RIDER);
-        }
-        if (before != null) {
-            savedSeats.forget(before.getUUID());
-            // The seat has the new rider's name already, so nobody can look the old one up.
-            riders.lastSeat = seat;
-            before.stopRiding();
-        }
-        savedSeats.put(rider.getUUID(), seat);
+        VehicleSeats.setRider(this, seat, rider);
     }
 
-    private boolean getsIn(Entity rider, boolean forAnother) {
-        seatChangesHands = forAnother;
-        try {
-            return rider.startRiding(this);
-        } finally {
-            seatChangesHands = false;
-        }
-    }
-
-    /** Writes who sits on a seat. When the driver leaves the wheel, the server runs the car on. */
-    private void writeSeat(int seat, int riderId) {
-        int before = riderId(seat);
-        if (before == riderId) {
-            return;
-        }
-        entityData.set(SEATS.get(seat), riderId);
-        if (seat == 0 && riderId == NO_RIDER && !isRemoved()) {
-            VehicleDrive.takeOver(this);
-        }
-    }
-
-    /**
-     * Seats a player who came in by another way than {@link #setRider}: after a trip to another
-     * dimension, or by a command. He gets his saved seat, else the first free one.
-     */
     @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
-        if (level().isClientSide()) {
-            return;
-        }
-        VehicleRiders.gotIn(this, passenger);
-        if (!(passenger instanceof Player) || seatOf(passenger) != SavedSeats.NONE) {
-            return;
-        }
-
-        int seat = savedSeats.seatOf(passenger.getUUID());
-        if (seat == SavedSeats.NONE || riderId(seat) != NO_RIDER) {
-            seat = firstFreeSeat();
-        }
-        if (seat != SavedSeats.NONE) {
-            writeSeat(seat, passenger.getId());
-            savedSeats.put(passenger.getUUID(), seat);
-        }
+        VehicleSeats.gotIn(this, passenger);
     }
 
-    /**
-     * Frees the seat of a rider who gets out, in whatever way. The client changes nothing: it puts
-     * every rider out and in again with each packet about the riders.
-     */
     @Override
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
-        if (level().isClientSide() || travelling) {
-            return;
-        }
-
-        int seat = seatOf(passenger);
-        VehicleRiders.gotOut(this, passenger, seat);
-        if (seat != SavedSeats.NONE) {
-            savedSeats.forget(passenger.getUUID());
-            writeSeat(seat, NO_RIDER);
-            if (!isRemoved()) {
-                VehicleSeats.slamDoor(this, seat);
-            }
-        }
+        VehicleSeats.gotOut(this, passenger);
     }
 
-    /** Takes players only, never an animal, and only into a finished vehicle with a free seat. */
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        int places = seatChangesHands ? seatCount() + 1 : seatCount();
-        return passenger instanceof Player && isComplete() && getPassengers().size() < places;
+        return VehicleSeats.takes(this, passenger);
     }
 
     /**
@@ -1054,76 +954,12 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
-        output.putInt("Parts", parts());
-        output.store("PartOrder", PART_ORDER_CODEC, List.copyOf(partOrder));
-        output.putByte("Variation", (byte) variation());
-        output.putByte("OpenVariation", (byte) openVariation);
-        MachineDye colours = dye();
-        output.storeNullable(MachineDye.BODY_KEY, DyeColor.CODEC, colours.body());
-        output.storeNullable(MachineDye.GLASS_KEY, DyeColor.CODEC, colours.glass());
-        VehiclePaint.save(output, paint());
-        if (!savedSeats.isEmpty()) {
-            output.store("Seats", SavedSeats.codec(), savedSeats.copy());
-        }
-        output.storeNullable("DotOwner", UUIDUtil.CODEC, dotOwner);
-        if (!disc().isEmpty()) {
-            output.store("Disc", ItemStack.CODEC, disc());
-        }
-        output.putBoolean("ManualLights", manualLights);
-        output.putBoolean("Lights", flag(LIGHTS));
+        VehicleSave.write(this, output);
     }
 
-    /**
-     * Reads the vehicle back. A value that is missing or wrong takes its start value and never
-     * stops the load. A vehicle with no parts in its data is a summoned one: it has every part.
-     */
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
-        readParts(
-                input.getIntOr("Parts", spec().allParts()),
-                input.read("PartOrder", PART_ORDER_CODEC).orElse(List.of()));
-        entityData.set(VARIATION, (byte) readVariation(input, "Variation", FIRST_VARIATION));
-        openVariation = readVariation(input, "OpenVariation", 0);
-        setDye(
-                new MachineDye(
-                        input.read(MachineDye.BODY_KEY, DyeColor.CODEC).orElse(null),
-                        input.read(MachineDye.GLASS_KEY, DyeColor.CODEC).orElse(null)));
-        setPaint(VehiclePaint.load(input, paint()));
-        savedSeats.replaceWith(
-                input.read("Seats", SavedSeats.codec()).orElse(Map.of()), seatCount());
-        dotOwner = input.read("DotOwner", UUIDUtil.CODEC).orElse(null);
-        setDisc(input.read("Disc", ItemStack.CODEC).orElse(ItemStack.EMPTY));
-        manualLights = input.getBooleanOr("ManualLights", false);
-        setFlag(LIGHTS, input.getBooleanOr("Lights", false));
+        VehicleSave.read(this, input);
         relocated();
-    }
-
-    /**
-     * Takes the parts of a save file. The body is always on, a bit of no part is dropped, and a
-     * part that the saved order does not name counts as put on last.
-     */
-    private void readParts(int savedParts, List<Byte> savedOrder) {
-        int parts = (savedParts & spec().allParts()) | (1 << VehicleSpec.BODY);
-        partOrder.clear();
-        partOrder.add((byte) VehicleSpec.BODY);
-        int listed = 1 << VehicleSpec.BODY;
-        for (byte bit : savedOrder) {
-            int mask = bit >= 0 && bit < spec().partCount() ? 1 << bit : 0;
-            if ((parts & ~listed & mask) != 0) {
-                partOrder.add(bit);
-                listed |= mask;
-            }
-        }
-        for (int bit = 0; bit < spec().partCount(); bit++) {
-            if ((parts & ~listed & (1 << bit)) != 0) {
-                partOrder.add((byte) bit);
-            }
-        }
-        entityData.set(PARTS, parts);
-    }
-
-    private int readVariation(ValueInput input, String key, int fallback) {
-        int saved = input.getByteOr(key, (byte) fallback);
-        return saved >= FIRST_VARIATION && saved <= spec().variationCount() ? saved : fallback;
     }
 }

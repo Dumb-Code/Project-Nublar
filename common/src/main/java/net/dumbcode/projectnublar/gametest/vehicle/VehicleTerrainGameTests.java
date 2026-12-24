@@ -11,7 +11,6 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleMoveCheck;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
-import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -617,7 +616,7 @@ public final class VehicleTerrainGameTests {
 
     /**
      * The driver lets the nose drop with the gas and lifts it with the brake. His client tells the
-     * state as {@code VehicleDrive} does on a client: in the air exactly while the car has a pitch.
+     * bit of a car in the air and the landing.
      */
     public static void
             anObserverOfAConnectedJumpGetsTheAirBitThePitchDownUpAndBackToZeroAndTheLandingEvent(
@@ -645,15 +644,7 @@ public final class VehicleTerrainGameTests {
                                             ? CarInput.BRAKE
                                             : CarInput.GAS;
                             driver.honestTicks(jeep.onGround() ? 0 : keys, 1);
-                            boolean flies = jeep.getXRot() != 0.0F;
-                            byte landing =
-                                    airTicks[0] > 0 && !flies
-                                            ? VehicleStatePayload.GOOD_LANDING
-                                            : VehicleStatePayload.NO_LANDING;
-                            airTicks[0] = flies ? airTicks[0] + 1 : 0;
-                            new VehicleStatePayload(
-                                            jeep.getId(), flies ? CarModel.AIR : 0, 0.0F, landing)
-                                    .handle(driver.player());
+                            airTicks[0] = jeep.getXRot() != 0.0F ? airTicks[0] + 1 : 0;
                         })
                 .thenExecuteAfter(3, () -> assertSawTheJump(helper, observer, jeep))
                 .thenSucceed();

@@ -34,15 +34,6 @@ public final class VehicleSlipstream {
     }
 
     /**
-     * Returns whether a car is in the slipstream of a moving vehicle now.
-     *
-     * @param vehicle the vehicle that follows, on the side that runs it
-     */
-    public static boolean behindLeader(VehicleEntity vehicle) {
-        return behindLeader(vehicle, vehicle.car());
-    }
-
-    /**
      * Returns whether a car is in the slipstream of a moving vehicle now. A slow car looks for no
      * leader at all, so a parked one costs nothing.
      *

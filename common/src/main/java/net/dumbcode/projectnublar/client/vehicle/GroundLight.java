@@ -12,13 +12,13 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.LightPool;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -49,10 +49,10 @@ public final class GroundLight {
     private static final double BRAKING_SHINE_ALPHA = 0.22;
 
     /**
-     * With a shader pack both lights have this share of their strength. A pack takes them for
-     * glowing things and makes them brighter, and the road would vanish under them. The value is
-     * worked out for BSL 10.1.9: there the light is then as strong against the night road as in the
-     * plain game. It holds for every pack.
+     * With a shader pack both lights, and the beam in the air, have this share of their strength. A
+     * pack takes them for glowing things and makes them brighter, and the road would vanish under
+     * them. The value is worked out for BSL 10.1.9: there the light on the ground is then as strong
+     * against the night road as in the plain game. It holds for every pack.
      */
     private static final double PACK_SHARE = 0.27;
 
@@ -275,14 +275,15 @@ public final class GroundLight {
         VehicleConfig.Looks looks = VehicleConfig.looks();
         now.softLight = now.lights && looks.headlightSoftLight() && HeadlightField.ranked(vehicle);
         now.tailGlow = looks.tailLightGlow();
-        LocalPlayer player = Minecraft.getInstance().player;
+        // As in HeadlightField.seen: a spectator can look through the eyes of another player.
+        Entity viewer = Minecraft.getInstance().getCameraEntity();
         now.redShine =
                 now.tailGlow
-                        && player != null
+                        && viewer != null
                         && SHINES.note(
                                 vehicle.getId(),
                                 vehicle.spec().headlight(),
-                                player.distanceTo(vehicle));
+                                viewer.distanceTo(vehicle));
         now.count = vehicle.tickCount + vehicle.getId();
         now.x = vehicle.getX();
         now.y = vehicle.getY();
@@ -408,7 +409,7 @@ public final class GroundLight {
         if (light == null) {
             return;
         }
-        light.dimForPack(IrisHook.mode() == RecolourMode.PACK_TINT);
+        light.dimForPack(isPackInUse());
         if (light.road != null) {
             tasks.order(UNDER_ALL)
                     .submitCustomGeometry(
@@ -430,13 +431,29 @@ public final class GroundLight {
     }
 
     /**
-     * Sets how strong the two lights are drawn. It is asked in each frame, for a player can switch
-     * his shader pack on and off while he plays.
+     * Returns whether a shader pack draws this frame. Ask it in each frame, for a player can switch
+     * his pack on and off while he plays.
+     */
+    static boolean isPackInUse() {
+        return IrisHook.mode() == RecolourMode.PACK_TINT;
+    }
+
+    /**
+     * Returns the share of its strength that a light of the lamps keeps.
      *
      * @param packInUse whether a shader pack draws this frame
      */
+    static double packShare(boolean packInUse) {
+        return packInUse ? PACK_SHARE : 1.0;
+    }
+
+    /**
+     * Sets how strong the two lights are drawn in this frame.
+     *
+     * @param packInUse whether a shader pack draws it
+     */
     void dimForPack(boolean packInUse) {
-        packShare = packInUse ? PACK_SHARE : 1.0;
+        packShare = packShare(packInUse);
     }
 
     private final SubmitNodeCollector.CustomGeometryRenderer drawRoad = this::drawRoad;

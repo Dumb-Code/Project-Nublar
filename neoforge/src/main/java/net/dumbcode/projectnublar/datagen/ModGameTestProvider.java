@@ -2477,7 +2477,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             vehicleTest("aFifthHitThreeSecondsLateDoesNotBreakIt", 200),
             vehicleTest("oneSwingThroughTwoSectionsCountsOnce", 100),
             vehicleTest("hitsOfTwoPlayersCountTogether", 100),
-            vehicleTest("aCreativeHitRemovesALoadedTruckWithNoItemAtAll", 20),
+            vehicleTest("aCreativeHitDropsTheGoodsAndTheDiscOfATruckAndNoPart", 20),
             vehicleTest("aTruckDropsItsGoodsBeforeItsParts", 100),
             vehicleTest("fiveHitsGiveTheGoodsAlwaysAndThePartsOnlyWithEntityDropsOn", 100),
             vehicleTest("killDropsTheGoodsAndNoPartWithEntityDropsOnAndOff", 20),

@@ -311,7 +311,7 @@ public record VehicleHandling(
     /**
      * The kinds of ground, and water.
      *
-     * @param road stone and paths
+     * @param road building blocks and paths
      * @param grass grass, and every block with no kind of its own
      * @param dirt dirt
      * @param sand sand

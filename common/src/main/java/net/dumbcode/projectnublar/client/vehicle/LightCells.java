@@ -92,10 +92,10 @@ final class LightCells {
     static final class Car {
         final int id;
 
-        /** Whether the local player rides it. */
+        /** Whether the player rides it, or the one whose eyes he looks through. */
         boolean own;
 
-        /** The way to the local player, in blocks. */
+        /** The way to him, in blocks. */
         double distance;
 
         /** One for each cell. */

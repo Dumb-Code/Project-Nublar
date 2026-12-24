@@ -40,7 +40,11 @@ public final class RiderSeats {
     /** A vehicle that goes up or down by more than this in one tick was teleported, in blocks. */
     private static final double TELEPORT = 3.0;
 
-    /** In the air the body comes to the place of the vehicle by this per tick, as it is drawn. */
+    /**
+     * In the air the body comes to the place of the vehicle by this per tick. This number and
+     * {@link #TELEPORT} are those of the picture ({@code BodyMotion}), which also comes by no more
+     * than half of the way of the tick: near the top of a jump a seat here is a little ahead of it.
+     */
     private static final double AIR_HEIGHT_STEP = 0.1;
 
     /** A parked vehicle looks at its ground once in this many ticks: somebody can dig there. */
@@ -77,7 +81,7 @@ public final class RiderSeats {
      */
     public static int seatOf(VehicleEntity vehicle, Entity rider) {
         int known = vehicle.seatOf(rider);
-        return Math.max(0, known == SavedSeats.NONE ? vehicle.firstFreeSeat() : known);
+        return Math.max(0, known == SavedSeats.NONE ? VehicleSeats.firstFreeSeat(vehicle) : known);
     }
 
     /**

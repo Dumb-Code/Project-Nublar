@@ -12,10 +12,10 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
@@ -29,10 +29,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The real light of the headlights: it falls on the road, the walls and the animals ahead, for
- * every player who sees the vehicle. It comes from a few invisible light blocks in the air ahead of
- * the lamps ({@link LightCells}), and only this client has them. The server and the other players
- * never know them.
+ * The real light of the headlights: it falls on the road, the walls and the animals ahead. Only the
+ * two vehicles that are nearest to the player have it, his own one first. It comes from a few
+ * invisible light blocks in the air ahead of the lamps ({@link LightCells}), and only this client
+ * has them. The server and the other players never know them.
  *
  * <p>The field owns each cell that it has laid. In each tick it compares what the vehicles want
  * with what it owns, and a cell that no vehicle wants goes back to air, whatever the reason: the
@@ -205,13 +205,14 @@ public final class HeadlightField {
      * @param vehicle the vehicle
      */
     public static void seen(VehicleEntity vehicle) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || !vehicle.flag(VehicleEntity.LIGHTS)) {
+        // A spectator can look through the eyes of a player who is far from his own place.
+        Entity viewer = Minecraft.getInstance().getCameraEntity();
+        if (viewer == null || !vehicle.flag(VehicleEntity.LIGHTS)) {
             return;
         }
         LightCells.Car car = FIELD.car(vehicle.getId(), vehicle.spec().headlight());
-        car.own = player.getVehicle() == vehicle;
-        car.distance = player.distanceTo(vehicle);
+        car.own = viewer.getVehicle() == vehicle;
+        car.distance = viewer.distanceTo(vehicle);
         car.x = vehicle.getX();
         car.y = vehicle.getY();
         car.z = vehicle.getZ();

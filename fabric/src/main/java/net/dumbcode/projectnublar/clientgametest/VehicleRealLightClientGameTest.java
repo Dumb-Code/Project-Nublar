@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
@@ -66,7 +67,8 @@ import java.util.UUID;
  * <p>The code reads the block light of the client: on the road, across the border of a chunk
  * section, before a wall, behind it, behind a hill and at the eyes of a cow, with each setting and
  * after the driver and the vehicle are gone. It also takes light blocks away as a server can, and
- * requires that none is left behind in the end.
+ * requires that none is left behind in the end. A spectator gets the light of the vehicle that is
+ * nearest to the player whose eyes he looks through.
  */
 public final class VehicleRealLightClientGameTest implements FabricClientGameTest {
     /** The real light alone lights a place with 8 or more, under the soft light with 5 or more. */
@@ -112,6 +114,7 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
             RealLight jeep = new RealLight(scene, VehicleKind.JEEP);
             jeep.part("cells that the game takes away", jeep::heal);
             jeep.part("no light is left behind", jeep::leaveNothing);
+            jeep.part("the eyes of another player", jeep::throughOtherEyes);
             scene.report();
         }
     }
@@ -546,6 +549,50 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
                 takeApart(id, driver);
             }
             checkNoLightBlocks("after the vehicle was taken apart");
+        }
+
+        /**
+         * Only one vehicle may have light. The player stays beside the first Jeep, but looks
+         * through the eyes of the driver of the second one, 40 blocks away: his client learns
+         * nothing else when a spectator does so.
+         */
+        void throughOtherEyes() {
+            try (Restore _ = scene.setting("headlight_real_light", true);
+                    Restore _ = scene.setting("headlight_cars", 1)) {
+                UUID watched = litWithGuest("Faraway", START.add(0, 0, 40));
+                litWithGuest("Nearby", START);
+                checkWhoIsLit(3, 0, "with his own eyes");
+
+                scene.context.runOnClient(client ->
+                        client.setCameraEntity(
+                                VehicleScene.vehicle(client.level, watched).driver()));
+                checkWhoIsLit(0, 3, "through the eyes of the other driver");
+
+                scene.ownView(CameraType.FIRST_PERSON);
+                checkWhoIsLit(3, 0, "with his own eyes again");
+            }
+        }
+
+        private UUID litWithGuest(String driver, Vec3 at) {
+            UUID id = NightRoads.place(scene, kind, at);
+            scene.seat(id, 0, scene.guest(driver, scene.point(id, 0, 6, 0)));
+            NightRoads.awaitLights(scene, id, true);
+            return id;
+        }
+
+        /** Checks the light blocks ahead of the vehicle beside the player and of the far one. */
+        private void checkWhoIsLit(int near, int far, String when) {
+            scene.context.waitTicks(SETTLE_TICKS);
+            List<BlockPos> ofTheNearOne = NightRoads.lightBlocks(scene, -10, 30);
+            List<BlockPos> ofTheFarOne = NightRoads.lightBlocks(scene, 31, 90);
+            scene.check(
+                    ofTheNearOne.size() == near && ofTheFarOne.size() == far,
+                    "He looks "
+                            + when
+                            + ": the near vehicle has the light "
+                            + ofTheNearOne
+                            + ", the far one "
+                            + ofTheFarOne);
         }
 
         private void comeBack(UUID id) {

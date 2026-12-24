@@ -104,6 +104,7 @@ public final class VehicleExtrasGameTests {
                                     jeep.flag(VehicleEntity.RADIO_ON), "the song never ends");
                             helper.assertTrue(jeep.disc().is(Items.MUSIC_DISC_CAT), "no disc");
                         })
+                .thenExecute(() -> takeShortDiscAway(helper, player, jeep))
                 .thenSucceed();
     }
 
@@ -128,7 +129,8 @@ public final class VehicleExtrasGameTests {
 
     public static void aPlayerWhoStartsToTrackAfterTheEndGetsTheBitOff(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, SOUTH);
-        putIn(player(helper, BESIDE), jeep, shortDisc());
+        Player player = player(helper, BESIDE);
+        putIn(player, jeep, shortDisc());
         VehicleTestRig.Connected[] newcomer = new VehicleTestRig.Connected[1];
         helper.startSequence()
                 .thenExecuteAfter(
@@ -142,6 +144,7 @@ public final class VehicleExtrasGameTests {
                         helper.assertFalse(
                                 hearsRadio(newcomer[0], jeep),
                                 "the song starts for him after its end"))
+                .thenExecute(() -> takeShortDiscAway(helper, player, jeep))
                 .thenSucceed();
     }
 
@@ -333,7 +336,10 @@ public final class VehicleExtrasGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
     }
 
-    /** A disc with a song of half a second. */
+    /**
+     * A disc with a song of half a second. No registry knows the song, so the game cannot save the
+     * disc: a test that uses it ends with {@link #takeShortDiscAway}.
+     */
     private static ItemStack shortDisc() {
         ItemStack disc = new ItemStack(Items.MUSIC_DISC_CAT);
         JukeboxSong song =
@@ -341,6 +347,18 @@ public final class VehicleExtrasGameTests {
                         SoundEvents.NOTE_BLOCK_BELL, Component.literal("A short song"), 0.5F, 1);
         disc.set(DataComponents.JUKEBOX_PLAYABLE, new JukeboxPlayable(Holder.direct(song)));
         return disc;
+    }
+
+    /**
+     * Takes the disc of {@link #shortDisc} out of the world. The game clears the place of a test
+     * later: the disc would then drop, and the log would show an error when its chunk is saved.
+     */
+    private static void takeShortDiscAway(
+            GameTestHelper helper, Player player, VehicleEntity vehicle) {
+        player.setShiftKeyDown(true);
+        click(player, vehicle);
+        player.setShiftKeyDown(false);
+        helper.assertTrue(vehicle.disc().isEmpty(), "the disc is still in");
     }
 
     private static void assertSees(

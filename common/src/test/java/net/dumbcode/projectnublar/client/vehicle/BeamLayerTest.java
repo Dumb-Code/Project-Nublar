@@ -98,10 +98,17 @@ class BeamLayerTest {
 
     @Test
     void theBeamShowsMoreInRainAndInSmoke() {
-        assertEquals(16, BeamLayer.alpha(0.0F), "0.064 of 255");
-        assertEquals(29, BeamLayer.alpha(1.0F), "0.115 of 255");
-        int half = BeamLayer.alpha(0.5F);
+        assertEquals(16, BeamLayer.alpha(0.0F, false), "0.064 of 255");
+        assertEquals(29, BeamLayer.alpha(1.0F, false), "0.115 of 255");
+        int half = BeamLayer.alpha(0.5F, false);
         assertTrue(half > 21 && half < 24, "half way: " + half);
+    }
+
+    /** A pack makes the beam much brighter: with its full strength it was a streak on the road. */
+    @Test
+    void withAShaderPackTheBeamIsWeakerInClearAirAndInRain() {
+        assertEquals(4, BeamLayer.alpha(0.0F, true), "0.27 of 0.064 of 255");
+        assertEquals(7, BeamLayer.alpha(1.0F, true), "0.27 of 0.115 of 255");
     }
 
     @Test

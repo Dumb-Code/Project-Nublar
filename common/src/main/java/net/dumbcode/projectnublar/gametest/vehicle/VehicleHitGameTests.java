@@ -138,7 +138,8 @@ public final class VehicleHitGameTests {
                 .thenSucceed();
     }
 
-    public static void aCreativeHitRemovesALoadedTruckWithNoItemAtAll(GameTestHelper helper) {
+    /** As a vanilla chest boat: what somebody has put in is not lost, only the parts are. */
+    public static void aCreativeHitDropsTheGoodsAndTheDiscOfATruckAndNoPart(GameTestHelper helper) {
         TruckEntity truck = loadedTruck(helper, TRUCK_PLACE);
         putDiscIn(helper, truck);
         Player player = player(helper, BESIDE);
@@ -147,12 +148,16 @@ public final class VehicleHitGameTests {
         player.attack(section);
         helper.assertTrue(truck.isRemoved(), "the truck stayed");
         helper.assertTrue(section.isRemoved(), "a section stayed");
-        helper.assertValueEqual(allDropped(helper), 0, "items on the ground");
+        assertGoodsOnce(helper);
+        assertDropped(helper, Items.MUSIC_DISC_CAT, 1);
+        // 81 goods and the disc, so no part of the truck.
+        helper.assertValueEqual(allDropped(helper), 82, "items on the ground");
         helper.succeed();
     }
 
     public static void aTruckDropsItsGoodsBeforeItsParts(GameTestHelper helper) {
         TruckEntity truck = loadedTruck(helper, TRUCK_PLACE);
+        putDiscIn(helper, truck);
         VehicleSectionEntity section = truck.section(13);
         Player player = player(helper, BESIDE);
         hits(helper.startSequence(), 4, () -> player.attack(section))
@@ -168,8 +173,9 @@ public final class VehicleHitGameTests {
                             assertDropped(helper, VehicleInit.TRUCK_CAB.get(), 1);
                             assertDropped(helper, VehicleInit.TRUCK_DECK.get(), 1);
                             assertDropped(helper, VehicleInit.SEATS.get(), 1);
-                            // 81 goods and 10 parts.
-                            helper.assertValueEqual(allDropped(helper), 91, "items in all");
+                            assertDropped(helper, Items.MUSIC_DISC_CAT, 1);
+                            // 81 goods, the disc and 10 parts.
+                            helper.assertValueEqual(allDropped(helper), 92, "items in all");
                             assertGoodsCameFirst(helper);
                         })
                 .thenSucceed();

@@ -11,7 +11,10 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.StateSender;
+import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -208,6 +211,9 @@ public final class VehicleTestRig {
         /** The car as his client has it, apart from the car state of the server. */
         private final CarState clientCar = new CarState();
 
+        /** Says when his client tells the server how the car looks. */
+        private final StateSender stateSender = new StateSender();
+
         private @Nullable VehicleEntity clientCarOf;
 
         /** Whether the server has moved this car for him, or answered him, at least once. */
@@ -290,8 +296,8 @@ public final class VehicleTestRig {
          * <ul>
          *   <li>Wait two ticks after the vehicle was built, so that it stands on its floor.
          *   <li>If he has sent moves before, wait {@code vehicles.server_check.budget_ticks} ticks
-         *       (4) with no move, so that his allowance is full again. A new driver starts with a
-         *       full one.
+         *       with no move, so that his allowance is full again. A new driver starts with a full
+         *       one.
          *   <li>Then send one client tick per server tick. Late ticks that come together need as
          *       many quiet server ticks before them, and no more than that budget.
          *   <li>Take no speed above the boosted top speed of the vehicle: the guard sets that back,
@@ -316,6 +322,7 @@ public final class VehicleTestRig {
                 clientCarOf = vehicle;
                 serverReacts = false;
                 silentGasTicks = 0;
+                stateSender.forget();
                 stopClientCar(vehicle);
             }
             return vehicle;
@@ -323,10 +330,11 @@ public final class VehicleTestRig {
 
         /**
          * Drives as a client that does not cheat: each tick runs {@link VehicleDrive#moveCar}, the
-         * same step that a real client runs, on his own copy of the car state, and sends where the
-         * car came out. All of it happens in the present server tick, so more than one tick here is
-         * a client whose packets come late and together. When the server refuses a move, he stops
-         * and goes on from the server's place, as a real client does.
+         * same step that a real client runs, on his own copy of the car state. Then he tells the
+         * state of the car, when a real client tells it, and sends where the car came out. All of
+         * it happens in the present server tick, so more than one tick here is a client whose
+         * packets come late and together. When the server refuses a move, he stops and goes on from
+         * the server's place, as a real client does.
          *
          * <p>A test that he is never set back must also check the way: a car that the server never
          * moves is never set back either.
@@ -356,6 +364,7 @@ public final class VehicleTestRig {
                 vehicle.setOnGround(server.stands);
                 vehicle.removeLatestMovementRecording();
                 vehicle.placeSections();
+                tellState(vehicle, input);
 
                 Vec3 before = vehicle.position();
                 int packetsBefore = listener.sent.size();
@@ -369,6 +378,21 @@ public final class VehicleTestRig {
                 failIfNothingHappens(heldBits);
             }
             return vehicle.position().subtract(start);
+        }
+
+        /**
+         * Tells the server how the car looks after a client tick, before its move, as {@link
+         * VehicleDrive#tick} does on a client. The server needs some of it: the gas pushes and
+         * pulls, and a car in the air keeps its hook.
+         */
+        private void tellState(VehicleEntity vehicle, CarInput input) {
+            int bits = CarModel.bits(clientCar, input);
+            float roll = (float) clientCar.airRoll;
+            byte landing = VehicleDrive.landing(vehicle);
+            boolean landed = landing != VehicleStatePayload.NO_LANDING;
+            if (stateSender.isDue(vehicle.riderId(0), bits, roll, landed)) {
+                new VehicleStatePayload(vehicle.getId(), bits, roll, landing).handle(player);
+            }
         }
 
         /** Fails for a car that does not drive at all, and for packets that the server drops. */

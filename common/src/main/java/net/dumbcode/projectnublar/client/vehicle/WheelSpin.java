@@ -59,14 +59,6 @@ public final class WheelSpin {
         }
     }
 
-    /**
-     * Takes a door or a landing event of the vehicle.
-     *
-     * @param vehicle the vehicle
-     * @param id {@link VehicleEntity#EVENT_LANDING} or one of the three beside it
-     */
-    void event(VehicleEntity vehicle, byte id) {}
-
     /** Returns the way of the last tick along the nose, in blocks; below 0 in reverse. */
     static double wayForward(VehicleEntity vehicle) {
         return VehicleSpec.forwardOf(

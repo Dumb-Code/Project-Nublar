@@ -505,7 +505,11 @@ public final class VehicleWinchGameTests {
         return block == null ? -1 : block.getZ() - helper.absolutePos(BlockPos.ZERO).getZ();
     }
 
-    /** It cannot get past the fence, so it hangs there. It must not drop back again and again. */
+    /**
+     * It cannot get past the fence, so it hangs there. It must not drop back again and again. The
+     * driver's client says that the Jeep is in the air; else the server takes a Jeep near the
+     * height of the bank for one that stands on it, and the hook lets go.
+     */
     public static void aFenceAtTheEdgeAloneHoldsTheJeepUntilTheGasGoes(GameTestHelper helper) {
         bank(helper, 2);
         helper.setBlock(new BlockPos(12, 3, 12), Blocks.OAK_FENCE);
@@ -519,18 +523,17 @@ public final class VehicleWinchGameTests {
                         () -> {
                             press(jeep, VehicleActionPayload.WINCH);
                             helper.assertValueEqual(hookZ(helper, jeep), 12, "the row");
-                            tellGas(driver, jeep, true);
                         })
-                .thenExecuteFor(140, () -> hangHonestly(driver, jeep, floor, CarInput.GAS))
+                .thenExecuteFor(140, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecuteFor(
                         100,
                         () -> {
-                            hangHonestly(driver, jeep, floor, CarInput.GAS);
+                            driver.honestTicks(CarInput.GAS, 1);
                             helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook let go");
                             double up = jeep.getY() - floor;
                             helper.assertTrue(up > 2.0 && up < 3.1, "it hangs " + up + " up");
                         })
-                .thenExecuteFor(40, () -> hangHonestly(driver, jeep, floor, 0))
+                .thenExecuteFor(40, () -> driver.honestTicks(0, 1))
                 .thenExecute(() -> {
                     helper.assertValueEqual(setBacks(driver), 0, "the times it was set back");
                     helper.assertTrue(
@@ -578,7 +581,6 @@ public final class VehicleWinchGameTests {
                             press(jeep, VehicleActionPayload.WINCH);
                             helper.assertTrue(
                                     VehicleWinch.isHooked(jeep), "nothing holds the hook");
-                            tellGas(driver, jeep, true);
                         })
                 .thenExecuteFor(240, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecute(() -> {
@@ -609,12 +611,7 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
         helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            tellGas(driver, jeep, true);
-                        })
+                .thenExecuteAfter(2, () -> press(jeep, VehicleActionPayload.WINCH))
                 .thenWaitUntil(() -> {
                     driver.honestTicks(CarInput.GAS, 1);
                     helper.assertTrue(jeep.getY() - floor > 1.0, "it does not hang yet");
@@ -645,12 +642,7 @@ public final class VehicleWinchGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
         helper.startSequence()
-                .thenExecuteAfter(
-                        2,
-                        () -> {
-                            press(jeep, VehicleActionPayload.WINCH);
-                            tellGas(driver, jeep, true);
-                        })
+                .thenExecuteAfter(2, () -> press(jeep, VehicleActionPayload.WINCH))
                 .thenWaitUntil(() -> {
                     driver.honestTicks(CarInput.GAS, 1);
                     helper.assertTrue(jeep.getY() - floor > 1.2, "it does not hang yet");
@@ -722,18 +714,12 @@ public final class VehicleWinchGameTests {
                                     press(jeep, VehicleActionPayload.WINCH);
                                     helper.assertTrue(
                                             VehicleWinch.isHooked(jeep), "nothing holds the hook");
-                                    tellGas(driver, jeep, true);
                                 })
                         .thenExecuteFor(60, () -> driver.honestTicks(CarInput.GAS, 1))
-                        .thenExecute(() -> tellGas(driver, jeep, false))
                         .thenExecuteFor(30, () -> driver.honestTicks(0, 1));
         for (int ticks = 34; ticks <= 40; ticks += 2) {
-            sequence.thenExecute(() -> tellGas(driver, jeep, true))
-                    .thenExecuteFor(ticks, () -> driver.honestTicks(CarInput.GAS, 1))
-                    .thenExecute(() -> {
-                        highest[0] = Math.max(highest[0], jeep.getY() - floor);
-                        tellGas(driver, jeep, false);
-                    })
+            sequence.thenExecuteFor(ticks, () -> driver.honestTicks(CarInput.GAS, 1))
+                    .thenExecute(() -> highest[0] = Math.max(highest[0], jeep.getY() - floor))
                     .thenExecuteFor(30, () -> driver.honestTicks(0, 1));
         }
         sequence.thenExecute(
@@ -810,27 +796,10 @@ public final class VehicleWinchGameTests {
         return jeep.getZ() + 2.8;
     }
 
-    /**
-     * Drives one tick at a bank to which the Jeep cannot get up, and tells the server the bits that
-     * a real client tells, which {@code honestTicks} does not do. With the gas held the Jeep hangs
-     * in the air when it is above its floor, also while its nose lies on the edge. Without that bit
-     * the server takes a Jeep near the height of the bank for one that stands on it, and the hook
-     * lets go.
-     */
-    private static void hangHonestly(
-            VehicleTestRig.Connected driver, VehicleEntity jeep, double floor, int keys) {
-        driver.honestTicks(keys, 1);
-        boolean hasGas = keys == CarInput.GAS;
-        boolean isInTheAir = jeep.getY() > floor + 1.0E-3 && (hasGas || !jeep.onGround());
-        tell(driver, jeep, (hasGas ? CarModel.GAS : 0) | (isInTheAir ? CarModel.AIR : 0));
-    }
-
+    /** Tells the server the gas for a client that then sends its own moves. */
     private static void tellGas(
             VehicleTestRig.Connected driver, VehicleEntity vehicle, boolean gas) {
-        tell(driver, vehicle, gas ? CarModel.GAS : 0);
-    }
-
-    private static void tell(VehicleTestRig.Connected driver, VehicleEntity vehicle, int bits) {
+        int bits = gas ? CarModel.GAS : 0;
         new VehicleStatePayload(vehicle.getId(), bits, 0.0F, VehicleStatePayload.NO_LANDING)
                 .handle(driver.player());
     }

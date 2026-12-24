@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "projectnublar:vehicles",
-  "function": "projectnublar:vehicle_acreativehitremovesaloadedtruckwithnoitematall",
+  "function": "projectnublar:vehicle_acreativehitdropsthegoodsandthediscofatruckandnopart",
   "max_ticks": 20,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"

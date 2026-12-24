@@ -59,9 +59,8 @@ public final class VehicleClientState {
         ground.tick(vehicle);
     }
 
-    /** Passes a door or a landing event on to every part. */
+    /** Passes a door or a landing event on to every part that shows or plays it. */
     void event(VehicleEntity vehicle, byte id) {
-        wheels.event(vehicle, id);
         body.event(vehicle, id);
         loops.event(vehicle, id);
         effects.event(vehicle, id);

@@ -95,7 +95,8 @@ final class BeamLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderSt
             EntityRenderState state,
             float partialTick) {
         if (vehicle.flag(VehicleEntity.LIGHTS) && VehicleConfig.looks().headlightBeam()) {
-            state.addGeckolibData(ALPHA, alpha(HeadlightField.haze(vehicle, partialTick)));
+            float haze = HeadlightField.haze(vehicle, partialTick);
+            state.addGeckolibData(ALPHA, alpha(haze, GroundLight.isPackInUse()));
         }
     }
 
@@ -103,9 +104,12 @@ final class BeamLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRenderSt
      * Returns the strength of the beam as an alpha, 0 to 255.
      *
      * @param haze how thick the air is, 0 to 1
+     * @param packInUse whether a shader pack draws this frame; the beam is then as much weaker as
+     *     the light on the ground
      */
-    static int alpha(float haze) {
-        return ARGB.as8BitChannel(Mth.lerp(haze, CLEAR, HAZY));
+    static int alpha(float haze, boolean packInUse) {
+        double strength = Mth.lerp(haze, CLEAR, HAZY) * GroundLight.packShare(packInUse);
+        return ARGB.as8BitChannel((float) strength);
     }
 
     @Override

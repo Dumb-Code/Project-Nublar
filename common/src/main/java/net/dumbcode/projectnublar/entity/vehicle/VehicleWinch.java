@@ -4,7 +4,6 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
@@ -257,7 +256,7 @@ public final class VehicleWinch {
                     continue;
                 }
                 if (chunk == null) {
-                    chunk = chunkAt(level, x, z);
+                    chunk = VehicleTerrain.chunkAt(level, x, z);
                 }
                 if (chunk == null) {
                     return;
@@ -465,7 +464,7 @@ public final class VehicleWinch {
      * that is not above a height.
      */
     private static double groundUnder(Level level, BlockPos anchor, double lowest) {
-        BlockGetter chunk = chunkAt(level, anchor.getX(), anchor.getZ());
+        BlockGetter chunk = VehicleTerrain.chunkAt(level, anchor.getX(), anchor.getZ());
         BlockPos.MutableBlockPos cell = anchor.mutable();
         for (int y = anchor.getY() - 1; chunk != null && y >= Mth.floor(lowest); y--) {
             cell.setY(y);
@@ -479,7 +478,7 @@ public final class VehicleWinch {
 
     /** Returns whether a column has ground about as high as a bank, or is not loaded. */
     private static boolean hasGround(Level level, double x, double z, double bank) {
-        BlockGetter chunk = chunkAt(level, Mth.floor(x), Mth.floor(z));
+        BlockGetter chunk = VehicleTerrain.chunkAt(level, Mth.floor(x), Mth.floor(z));
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         for (int y = Mth.floor(bank + CLIMBS); chunk != null && y > bank - 2.0 * CLIMBS; y--) {
             cell.set(Mth.floor(x), y, Mth.floor(z));
@@ -495,11 +494,6 @@ public final class VehicleWinch {
     private static double topOf(BlockGetter chunk, BlockPos cell) {
         VoxelShape shape = chunk.getBlockState(cell).getCollisionShape(chunk, cell);
         return shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y);
-    }
-
-    private static @Nullable BlockGetter chunkAt(Level level, int x, int z) {
-        return level.getChunkForCollisions(
-                SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
     }
 
     // ---- Each tick ----

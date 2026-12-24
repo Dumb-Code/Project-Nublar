@@ -25,7 +25,7 @@ final class ShineRank {
      *
      * @param id its entity id
      * @param lamp its left headlight
-     * @param distance the way to the local player, in blocks
+     * @param distance the way to the player, or to the one whose eyes he looks through, in blocks
      * @return whether it lays a shine on the road
      */
     boolean note(int id, VehicleSpec.Point lamp, double distance) {

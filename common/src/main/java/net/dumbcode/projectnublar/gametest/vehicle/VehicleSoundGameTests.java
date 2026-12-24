@@ -284,19 +284,25 @@ public final class VehicleSoundGameTests {
                 .thenSucceed();
     }
 
-    /** The fast Jeep then pushes the parked one along, which is no crash. */
+    /**
+     * The driver holds the gas on, so the fast Jeep then pushes the parked one along, which is no
+     * crash.
+     */
     public static void aJeepThatHitsAParkedOneGivesOneCrashSound(GameTestHelper helper) {
         pave(helper);
         VehicleEntity parked = jeepAt(helper, 34.5, LANE);
         VehicleEntity jeep = jeepAt(helper, 8.0, LANE);
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         Ear ear = new Ear(helper, new BlockPos(30, 1, 18));
+        double start = parked.getX();
         helper.startSequence()
                 .thenExecuteAfter(START_TICKS, () -> driver.rollAt(28.0))
                 .thenExecuteFor(40, () -> driver.honestTicks(CarInput.GAS, 1))
                 .thenExecuteAfter(
                         2,
                         () -> {
+                            double way = parked.getX() - start;
+                            helper.assertTrue(way > 1.0, "it is pushed by " + way);
                             double gap = gapBetween(jeep, parked);
                             helper.assertTrue(gap < 0.5, "they are " + gap + " blocks apart");
                             assertNames(helper, ear, jeep, List.of(CRASH));

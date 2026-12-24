@@ -560,7 +560,9 @@ public final class VehicleConfig {
         private final ModConfigSpec.DoubleValue deepWaterSpeed;
 
         private GroundKeys(ModConfigSpec.Builder builder, VehicleHandling.GroundTable start) {
-            road = SurfaceKeys.define(builder, "road", "a road (stone and paths)", start.road());
+            road =
+                    SurfaceKeys.define(
+                            builder, "road", "a road (building blocks and paths)", start.road());
             grass =
                     SurfaceKeys.define(
                             builder, "grass", "grass and on each other ground", start.grass());

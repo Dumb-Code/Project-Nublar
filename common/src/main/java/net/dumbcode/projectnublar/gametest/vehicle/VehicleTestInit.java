@@ -181,8 +181,8 @@ public final class VehicleTestInit {
                 VehicleHitGameTests::oneSwingThroughTwoSectionsCountsOnce);
         test("hitsOfTwoPlayersCountTogether", VehicleHitGameTests::hitsOfTwoPlayersCountTogether);
         test(
-                "aCreativeHitRemovesALoadedTruckWithNoItemAtAll",
-                VehicleHitGameTests::aCreativeHitRemovesALoadedTruckWithNoItemAtAll);
+                "aCreativeHitDropsTheGoodsAndTheDiscOfATruckAndNoPart",
+                VehicleHitGameTests::aCreativeHitDropsTheGoodsAndTheDiscOfATruckAndNoPart);
         test(
                 "aTruckDropsItsGoodsBeforeItsParts",
                 VehicleHitGameTests::aTruckDropsItsGoodsBeforeItsParts);

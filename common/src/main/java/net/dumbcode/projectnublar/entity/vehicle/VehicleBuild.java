@@ -17,8 +17,9 @@ import net.minecraft.world.level.gamerules.GameRules;
 
 /**
  * How a vehicle is placed, and how the Wrench and the hits of a player take it apart. Each stack
- * leaves the vehicle before it drops, so nothing can drop twice; {@code /kill} and the void drop
- * the goods through {@link TruckEntity#remove}.
+ * leaves the vehicle before it drops, so nothing can drop twice; {@code /kill}, the void and the
+ * hit of a creative player drop the goods and the disc through {@link TruckEntity#remove} and
+ * {@link VehicleEntity#remove}.
  */
 public final class VehicleBuild {
     /** So many hits in a row break a parked vehicle. */
@@ -149,7 +150,8 @@ public final class VehicleBuild {
     /**
      * Counts a hit on a vehicle and breaks it into its parts after enough of them. Only a player
      * who hits it with his own hand counts, whatever he holds and however hard he hits. In creative
-     * mode one hit removes the vehicle with all that is in it, and nothing drops.
+     * mode one hit removes the vehicle. As with a chest boat, what is inside then drops, for it can
+     * belong to somebody else, but no part of the vehicle.
      *
      * @param vehicle the vehicle that was hit, itself or through a section
      * @param level its level
@@ -165,7 +167,7 @@ public final class VehicleBuild {
             return false;
         }
         if (player.hasInfiniteMaterials()) {
-            removeWithEverything(vehicle);
+            vehicle.discard();
             return true;
         }
         if (!vehicle.build.countHit(player, level.getGameTime())) {
@@ -175,15 +177,6 @@ public final class VehicleBuild {
             breakApart(vehicle, level);
         }
         return true;
-    }
-
-    private static void removeWithEverything(VehicleEntity vehicle) {
-        // What is still in a vehicle drops when it goes, so it is emptied before.
-        if (vehicle instanceof TruckEntity truck) {
-            truck.clearContent();
-        }
-        vehicle.setDisc(ItemStack.EMPTY);
-        vehicle.discard();
     }
 
     /**

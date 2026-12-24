@@ -223,7 +223,10 @@ public final class VehicleInit {
     public static final ResourceKey<DamageType> VEHICLE_HIT =
             ResourceKey.create(Registries.DAMAGE_TYPE, Constants.modLoc("vehicle_hit"));
 
-    /** Stone, planks, concrete, bricks, paths, slabs and stairs: full speed and full grip. */
+    /**
+     * Building blocks and paths: stone of every kind, planks, concrete, bricks, terracotta, copper,
+     * netherrack, quartz, purpur, slabs and stairs. Full speed and full grip.
+     */
     public static final TagKey<Block> GROUND_ROAD = blockTag("ground_road");
 
     /** Grass and moss. A block that is in no ground tag counts as grass too. */
