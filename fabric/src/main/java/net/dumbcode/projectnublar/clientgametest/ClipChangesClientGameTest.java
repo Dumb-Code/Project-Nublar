@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import com.geckolib.animation.RawAnimation;
 import com.geckolib.renderer.GeoBlockRenderer;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.UUID;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.renderer.CarnivoreFeederRenderer;
@@ -236,6 +238,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         private final Vec3 toCamera;
         private final PoseLog bones;
         private final ClipSteps steps = new ClipSteps(BonePose.ALL);
+        private final List<String> clipTimes = new ArrayList<>(List.of("no tick yet"));
         private int tick;
 
         /** The first tick of the clip that plays now. */
@@ -270,7 +273,14 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                         return null;
                     });
             this.tick++;
-            this.steps.add(this.tick, drawnPose(this.scene, this.bones));
+            BonePose pose = drawnPose(this.scene, this.bones);
+            this.steps.add(this.tick, pose);
+            this.clipTimes.add(
+                    "age %.2f: %s"
+                            .formatted(
+                                    pose.age(),
+                                    this.scene.onClient(
+                                            this.id, ClipChangesClientGameTest::clipTimes)));
             return this.scene.onClient(this.id, AnimalScene::clips).contains(gait.clip);
         }
 
@@ -336,6 +346,15 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         private void report(String name, int previous, int first) {
             GapParts.log(
                     "G2",
+                    "%s: the clock of the clips round tick %d: %s"
+                            .formatted(
+                                    name,
+                                    first,
+                                    String.join(
+                                            "; then ",
+                                            this.clipTimes.subList(first - 1, first + 2))));
+            GapParts.log(
+                    "G2",
                     name
                             + ": "
                             + this.steps.compare(
@@ -353,6 +372,28 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         public void close() {
             this.scene.context.runOnClient(_ -> this.bones.stop());
         }
+    }
+
+    /** Returns each controller with its clip and its place on the timeline. */
+    private static String clipTimes(Dinosaur animal) {
+        StringJoiner times = new StringJoiner(", ");
+        animal.getAnimatableInstanceCache()
+                .getManagerForId(animal.getId())
+                .getAnimationControllers()
+                .forEach((name, controller) -> {
+                    RawAnimation clip = controller.getCurrentRawAnimation();
+                    times.add(
+                            clip == null
+                                    ? name + " stands"
+                                    : "%s plays %s at %.4f s"
+                                            .formatted(
+                                                    name,
+                                                    clip.getAnimationStages()
+                                                            .getFirst()
+                                                            .animationName(),
+                                                    controller.getCurrentTimelineTime()));
+                });
+        return times.toString();
     }
 
     /** Returns the bones that the game draws of the present tick of a stopped world. */
@@ -638,7 +679,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         List<BonePose> poses = new ArrayList<>();
         BonePose shown = null;
         for (int tick = 0; tick < FEEDER_WATCH_TICKS; tick++) {
-            stopped.step(1);
+            stopped.step(1, FILLED_FEEDER);
             scene.context.runOnClient(_ -> bones.takeLast());
             scene.context.waitTick();
             BonePose pose =

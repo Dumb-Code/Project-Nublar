@@ -45,6 +45,9 @@ final class DrawnFaces {
     /** Two faces nearer than this to each other are one: the two sides of a flat cube. */
     private static final double SAME_DEPTH = 1.0e-4;
 
+    /** What the rounding of three channels adds to a dark pixel at the most. */
+    private static final int ROUNDING = 12;
+
     private final List<Face> faces;
     private final BufferedImage texture;
 
@@ -127,13 +130,16 @@ final class DrawnFaces {
 
     /**
      * Finds the pixels that each face has in a picture of the present view, and compares their
-     * brightness with that of the texture there. Only faces with enough pixels are in the answer.
-     * Client thread only.
+     * brightness with that of the texture there. Only faces with enough pixels are in the answer,
+     * those with enough covered ones too. Client thread only.
      *
      * @param picture a picture of this frame, with the shape of the window
      * @param leastPixels the pixels that a face needs
+     * @param mostShare a pixel that is brighter than this many times its texel, which no light of
+     *     the game does, shows something in front of the face and counts only as covered
      */
-    List<Shade> measure(Minecraft client, BufferedImage picture, int leastPixels) {
+    List<Shade> measure(
+            Minecraft client, BufferedImage picture, int leastPixels, double mostShare) {
         int width = picture.getWidth();
         int height = picture.getHeight();
         double[] nearness = new double[width * height];
@@ -156,25 +162,35 @@ final class DrawnFaces {
         long[] seen = new long[this.faces.size()];
         long[] painted = new long[this.faces.size()];
         int[] pixels = new int[this.faces.size()];
+        int[] covered = new int[this.faces.size()];
         for (int pixel = 0; pixel < owner.length; pixel++) {
             int face = owner[pixel];
-            if (face >= 0) {
-                seen[face] += channels(picture.getRGB(pixel % width, pixel / width));
-                painted[face] += channels(texels[pixel]);
+            if (face < 0) {
+                continue;
+            }
+            int bright = channels(picture.getRGB(pixel % width, pixel / width));
+            int paint = channels(texels[pixel]);
+            if (bright > paint * mostShare + ROUNDING) {
+                covered[face]++;
+            } else {
+                seen[face] += bright;
+                painted[face] += paint;
                 pixels[face]++;
             }
         }
         List<Shade> shades = new ArrayList<>();
         for (int index = 0; index < pixels.length; index++) {
-            if (pixels[index] >= leastPixels && painted[index] > 0) {
+            boolean isLit = pixels[index] >= leastPixels && painted[index] > 0;
+            if (isLit || covered[index] >= leastPixels) {
                 Face face = this.faces.get(index);
                 Vec3 toEye = camera.position().subtract(face.centre());
                 shades.add(
                         new Shade(
                                 face,
                                 face.towards(toEye),
-                                (double) seen[index] / painted[index],
-                                pixels[index]));
+                                isLit ? (double) seen[index] / painted[index] : Double.NaN,
+                                pixels[index],
+                                covered[index]));
             }
         }
         return List.copyOf(shades);
@@ -339,10 +355,12 @@ final class DrawnFaces {
      *
      * @param face the face
      * @param towards the direction of the side that shows
-     * @param share the brightness of its pixels against that of its texels
+     * @param share the brightness of its pixels against that of its texels; not a number when
+     *     nearly all of it is covered
      * @param pixels how many pixels it has
+     * @param covered how many more have something in front of them
      */
-    record Shade(Face face, Vec3 towards, double share, int pixels) {}
+    record Shade(Face face, Vec3 towards, double share, int pixels, int covered) {}
 
     /** Keeps the faces of each submitted draw; the first draw is the base pass. */
     private static final class Passes extends SubmitNodeStorage {

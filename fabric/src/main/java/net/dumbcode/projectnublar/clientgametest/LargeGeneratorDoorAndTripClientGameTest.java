@@ -222,6 +222,9 @@ public final class LargeGeneratorDoorAndTripClientGameTest implements FabricClie
                         server -> server.overworld().getGameTime() == target,
                         ticks + STATE_TIMEOUT_TICKS);
         site.world.getConnection().waitForClientboundPackets();
+        // The client runs its own ticks of the step. A clock that is set before them goes on by
+        // them, and until the frame after them the partial tick is not that of a stopped world.
+        StoppedWorld.awaitStill(site.context);
         site.scene.freeze();
     }
 
@@ -509,6 +512,14 @@ public final class LargeGeneratorDoorAndTripClientGameTest implements FabricClie
         site.scene.picture(name);
     }
 
+    /**
+     * What the client shows of the door at one time.
+     *
+     * @param age the ticks since the state changed
+     * @param look each part and its state
+     */
+    private record Moment(int age, Map<String, String> look) {}
+
     /** Takes a frame each time a part of the door switches. GameTest thread only. */
     private static final class DoorWatch {
         private final Site site;
@@ -523,8 +534,10 @@ public final class LargeGeneratorDoorAndTripClientGameTest implements FabricClie
         DoorWatch(Site site, String name) {
             this.site = site;
             this.name = name;
-            this.look = site.context.computeOnClient(client -> doorLook(client));
-            this.last = site.still(name + "_000");
+            StoppedWorld.awaitStill(site.context);
+            Moment before = moment();
+            this.look = before.look();
+            this.last = picture(before, name + "_000");
             this.strip.add(this.last, 1);
             GapParts.log("F3", name + " before the click: " + this.look);
         }
@@ -532,18 +545,31 @@ public final class LargeGeneratorDoorAndTripClientGameTest implements FabricClie
         void follow(int ticks) {
             for (int tick = 1; tick <= ticks; tick++) {
                 step(this.site, 1);
-                Map<String, String> now =
-                        this.site.context.computeOnClient(client -> doorLook(client));
-                if (!now.equals(this.look)) {
+                Moment now = moment();
+                if (!now.look().equals(this.look)) {
                     take(now);
                 }
             }
         }
 
-        private void take(Map<String, String> now) {
-            int age =
-                    this.site.context.computeOnClient(
-                            client -> (int) shownReading(client).stateAge());
+        private Moment moment() {
+            return this.site.context.computeOnClient(
+                    client -> new Moment((int) shownReading(client).stateAge(), doorLook(client)));
+        }
+
+        /** Saves a picture that shows this moment and no other. */
+        private Path picture(Moment shown, String file) {
+            Path picture = this.site.still(file);
+            Moment after = moment();
+            require(
+                    after.equals(shown),
+                    "The world went on round the picture " + file + ": " + shown + ", " + after);
+            return picture;
+        }
+
+        private void take(Moment moment) {
+            int age = moment.age();
+            Map<String, String> now = moment.look();
             StringJoiner changes = new StringJoiner(", ");
             now.forEach((part, state) -> {
                 if (!state.equals(this.look.get(part))) {
@@ -551,7 +577,7 @@ public final class LargeGeneratorDoorAndTripClientGameTest implements FabricClie
                     this.switches++;
                 }
             });
-            Path picture = this.site.still("%s_%03d".formatted(this.name, age));
+            Path picture = picture(moment, "%s_%03d".formatted(this.name, age));
             BufferedImage before = Pictures.read(this.last);
             BufferedImage after = Pictures.read(picture);
             if (age < SHAKE_FROM || age > SHAKE_TO) {

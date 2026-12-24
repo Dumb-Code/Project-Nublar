@@ -52,8 +52,9 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code w34_g5_high_day_1} to {@code w34_g5_high_near_night_2}: the same of one High
  *       Security Fence Post, 8 blocks high.
  *   <li>{@code w34_g5_low_diagonal_day_1} to {@code w34_g5_high_diagonal_night_2}: the middle of a
- *       post that a wire turns by 45 degrees. The wires go out of the picture. The rings that hold
- *       them have the same light on both sides of the post as the other parts that face that way.
+ *       post that a wire turns by 45 degrees. {@code _1} shows the first post of the run and {@code
+ *       _2} the other one, each from the side with no wire in front. The rings that hold the wires
+ *       have the same light on both sides of the post as the other parts that face that way.
  *   <li>{@code w34_g5_cheek_left} and {@code w34_g5_cheek_right}: the head of an adult Velociraptor
  *       that roars, from each side. The skin between the upper and the lower jaw, behind the teeth,
  *       has the light of the head round it, and looks the same in both pictures. {@code
@@ -74,6 +75,15 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
 
     /** A face this much brighter or darker than the middle one of its direction is a finding. */
     private static final double FAR_OFF = 0.12;
+
+    /**
+     * The straight posts show at most 1.1 times the brightness of their texture, a white wire in
+     * front of a post 3 times and more.
+     */
+    private static final double MOST_LIT_SHARE = 1.5;
+
+    /** For a picture with nothing in front of the faces: each pixel counts. */
+    private static final double ANY_SHARE = Double.POSITIVE_INFINITY;
 
     private static final double SAME_DIRECTION_DEGREES = 8;
     private static final double LIGHT_ERROR_DEGREES = 5;
@@ -173,13 +183,20 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
             setTime(scene, time);
             for (int side = 0; side < SIDES.size(); side++) {
                 String end = time + "_" + (side + 1);
-                picture(scene, base, whole, SIDES.get(side), "w34_g5_" + name + "_" + end);
+                picture(
+                        scene,
+                        base,
+                        whole,
+                        SIDES.get(side),
+                        "w34_g5_" + name + "_" + end,
+                        ANY_SHARE);
                 picture(
                         scene,
                         base,
                         middle(base, block),
                         SIDES.get(side),
-                        "w34_g5_" + name + "_near_" + end);
+                        "w34_g5_" + name + "_near_" + end,
+                        ANY_SHARE);
             }
         }
     }
@@ -202,24 +219,31 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
         scene.input.give(Map.of());
         scene.input.gameMode(GameType.SPECTATOR);
         scene.context.waitFor(
-                client -> {
-                    double turn = Math.abs(pole(client.level, base).getCachedRotation()) % 90;
-                    return Math.abs(turn - DIAGONAL) < SAME_DIRECTION_DEGREES;
-                },
+                client -> isDiagonal(client.level, base) && isDiagonal(client.level, other),
                 LINK_TIMEOUT_TICKS);
 
         logLight(name + " post at 45 degrees", faces(scene, base));
+        // Each side of the post that has no wire in front of it: the wires go from the first post
+        // to the south-east, and from the other one to the north-west.
+        List<BlockPos> posts = List.of(base, other);
         for (String time : List.of("day", "night")) {
             setTime(scene, time);
             for (int side = 0; side < SIDES.size(); side++) {
+                BlockPos post = posts.get(side);
                 picture(
                         scene,
-                        base,
-                        middle(base, block),
+                        post,
+                        middle(post, block),
                         SIDES.get(side),
-                        "w34_g5_" + name + "_diagonal_" + time + "_" + (side + 1));
+                        "w34_g5_" + name + "_diagonal_" + time + "_" + (side + 1),
+                        MOST_LIT_SHARE);
             }
         }
+    }
+
+    private static boolean isDiagonal(BlockGetter level, BlockPos base) {
+        double turn = Math.abs(pole(level, base).getCachedRotation()) % 90;
+        return Math.abs(turn - DIAGONAL) < SAME_DIRECTION_DEGREES;
     }
 
     private static void place(EggScene scene, String name, BlockPos base, Block block) {
@@ -246,12 +270,14 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
 
     /** Clicks the lowest block of a post with the held item. */
     private static void useOnPost(EggScene scene, BlockPos base) {
-        // The outline stands beside the middle of the block and turns with the post.
+        // The outline stands beside the middle of the block. That of a High post reaches out of the
+        // block's own cell, and the crosshair meets a block only inside its cell.
         Vec3 target =
                 scene.context.computeOnClient(client ->
                         pole(client.level, base)
                                 .getCachedShape()
                                 .bounds()
+                                .intersect(new AABB(BlockPos.ZERO))
                                 .getCenter()
                                 .add(Vec3.atLowerCornerOf(base)));
         scene.input.useAt(
@@ -278,12 +304,15 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
         scene.world.getServer().waitFor(server -> server.overworld().isDarkOutside() == isNight);
     }
 
-    private static void picture(EggScene scene, BlockPos base, AABB box, Vec3 side, String name) {
+    /** Shows a post and compares its faces; {@code mostShare} is that of {@link DrawnFaces}. */
+    private static void picture(
+            EggScene scene, BlockPos base, AABB box, Vec3 side, String name, double mostShare) {
         scene.look(box, side);
         BufferedImage picture = Pictures.read(scene.picture(name));
         List<Shade> shades =
                 scene.context.computeOnClient(client ->
-                        DrawnFaces.ofPost(client, base).measure(client, picture, LEAST_PIXELS));
+                        DrawnFaces.ofPost(client, base)
+                                .measure(client, picture, LEAST_PIXELS, mostShare));
         compare(name, shades);
     }
 
@@ -323,10 +352,12 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
         PoseLog bones = scene.onClient(id, DinosaurBones::start);
         try {
             BonePose shut = drawnPose(scene, bones);
+            double widest = 0;
             for (int tick = 0; tick < ROAR_TICKS; tick++) {
                 stopped.step(1, id);
                 BonePose now = drawnPose(scene, bones);
                 double jaw = now.largestTurn(shut, JAW::equals).amount();
+                widest = Math.max(widest, jaw);
                 if (jaw >= OPEN_JAW_DEGREES) {
                     require(
                             scene.onClient(id, (_, animal) -> AnimalScene.clips(animal))
@@ -334,11 +365,17 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
                             "Something other than the roar opens the mouth");
                     GapParts.log(
                             "G5",
-                            "the jaw is %.1f degrees open after %d ticks".formatted(jaw, tick));
+                            "the jaw is %.1f degrees open after %d ticks".formatted(jaw, tick + 1));
                     return;
                 }
             }
-            throw new IllegalStateException("The Velociraptor does not open its mouth");
+            throw new IllegalStateException(
+                    "The Velociraptor opens its mouth by %.1f degrees at the most in %d ticks: %s"
+                            .formatted(
+                                    widest,
+                                    ROAR_TICKS,
+                                    scene.onClient(
+                                            id, (_, animal) -> AnimalScene.describe(animal))));
         } finally {
             scene.eggs.context.runOnClient(_ -> bones.stop());
         }
@@ -420,7 +457,7 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
                         id,
                         (client, animal) ->
                                 DrawnFaces.ofDinosaur(client, animal)
-                                        .measure(client, picture, LEAST_PIXELS));
+                                        .measure(client, picture, LEAST_PIXELS, ANY_SHARE));
         List<Shade> shown = shades.stream().filter(shade -> isCheek(shade.face(), leftU)).toList();
         int pixels = 0;
         for (Shade shade : shown) {
@@ -468,7 +505,7 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
     /** Compares each face with the middle one of those that point the same way. */
     private static void compare(String name, List<Shade> shades) {
         require(!shades.isEmpty(), name + " shows no face that is large enough");
-        List<Shade> left = new ArrayList<>(shades);
+        List<Shade> left = withoutHidden(name, shades);
         int findings = 0;
         int directions = 0;
         while (!left.isEmpty()) {
@@ -513,6 +550,32 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
                 "G5",
                 "%s: %d of %d faces in %d directions are far brighter or darker than their neighbours"
                         .formatted(name, findings, shades.size(), directions));
+    }
+
+    /** Logs what lies in front of the faces; returns the faces that still show enough of them. */
+    private static List<Shade> withoutHidden(String name, List<Shade> shades) {
+        List<Shade> left = new ArrayList<>(shades);
+        int covered = shades.stream().mapToInt(Shade::covered).sum();
+        if (covered > 0) {
+            GapParts.log(
+                    "G5",
+                    "%s: left out %d pixels of %d faces, far brighter than their texture: a wire"
+                            .formatted(
+                                    name,
+                                    covered,
+                                    shades.stream().filter(shade -> shade.covered() > 0).count()));
+            left.removeIf(shade -> {
+                boolean isHidden = Double.isNaN(shade.share());
+                if (isHidden) {
+                    GapParts.log(
+                            "G5",
+                            "FINDING %s: nearly all of the face at %s is so bright; look for a wire"
+                                    .formatted(name, text(shade.face().centre())));
+                }
+                return isHidden;
+            });
+        }
+        return left;
     }
 
     private static double degrees(Vec3 a, Vec3 b) {

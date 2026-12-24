@@ -4,9 +4,13 @@ import static net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.
 import static net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.sliders;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
@@ -104,18 +108,44 @@ public final class EditRoundTripClientGameTest implements FabricClientGameTest {
         test.look(LookChoice.PHENOTYPE);
         var layers = test.box("Layers");
         test.click(layers.left() + layers.width() / 2, layers.top() + BACK_ROW_CENTRE);
-        test.syncGenome(EditRoundTripClientGameTest::hasBellyOnly);
+        test.syncGenome(EditRoundTripClientGameTest::hasEveryLayerButBack);
         test.escape();
         EditToHatchClientGameTest.applyBaseColour(test);
         test.named("Basic");
     }
 
-    private static boolean hasBellyOnly(DinoData genome) {
+    private static boolean hasEveryLayerButBack(DinoData genome) {
+        List<VariantLayer> expected = maleLayersWithoutBack();
         return genome.lookChoices()
                 .phenotype()
                 .layers()
-                .map(picks -> picks.order().equals(List.of(VariantLayer.ownSet("belly"))))
+                .map(picks -> picks.order().equals(expected))
                 .orElse(false);
+    }
+
+    /**
+     * Returns the layers that stay on, in the order of the Phenotype list: Belly at its start, then
+     * the patterns of the male in the order of the layer table.
+     */
+    private static List<VariantLayer> maleLayersWithoutBack() {
+        List<VariantLayer> layers = new ArrayList<>();
+        for (var layer :
+                SpeciesLayers.of(
+                        Constants.modLoc("brachiosaurus"), VariantLayer.OWN_SET, Gender.MALE)) {
+            VariantLayer key = VariantLayer.ownSet(layer.name());
+            switch (layer.kind()) {
+                case BELLY -> layers.addFirst(key);
+                case PATTERN -> layers.add(key);
+                case BASE, DETAIL -> {
+                    // Always on: the list has no tick box for them.
+                }
+            }
+        }
+        require(
+                layers.getFirst().equals(VariantLayer.ownSet("belly"))
+                        && layers.remove(VariantLayer.ownSet("back")),
+                "The male Brachiosaurus has no Belly and Back layer: " + layers);
+        return List.copyOf(layers);
     }
 
     private static void checkBasic(Playtest test, DinoData expected) {
