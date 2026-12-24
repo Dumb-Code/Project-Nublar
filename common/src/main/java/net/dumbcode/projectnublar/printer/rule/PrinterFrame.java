@@ -4,6 +4,9 @@ import net.dumbcode.projectnublar.machine.rule.RunClock;
 
 /** The mutable pose of one printer. Each view reuses its own instance on one thread. */
 public final class PrinterFrame {
+    /** Start value for a five-tick clock correction plus sync delay and player latency. */
+    private static final int MAX_CORRECTION_TICKS = 20;
+
     /** The distance the platform has moved down from its rest position. */
     public float dropPx;
 
@@ -60,11 +63,12 @@ public final class PrinterFrame {
 
         if (egg == EggShow.PRINTING) {
             float progress = clock.fractionAt(gameTime, partialTick);
-            // Unpaid ticks can put the clock ahead. Only a new job restarts the platform
-            // blend during a print, even when a syringe swap keeps the needle active.
+            // Settled prints share a start tick. A load or speed change can put the new
+            // pose much farther back than a clock correction.
             if (this.egg == EggShow.PRINTING
                     && runStart == platform.flipGameTime()
-                    && progress < drawnProgress) {
+                    && progress < drawnProgress
+                    && (drawnProgress - progress) * clock.runTimeTicks() <= MAX_CORRECTION_TICKS) {
                 return;
             }
             runStart = platform.flipGameTime();

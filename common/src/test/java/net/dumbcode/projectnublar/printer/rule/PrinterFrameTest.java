@@ -260,13 +260,36 @@ class PrinterFrameTest {
     }
 
     @Test
+    void aStepBackOfTwentyTicksHoldsButTwentyOneTakesTheNewPose() {
+        print(new RunClock(100, 0, 10, true), 105, 0);
+        assertEquals(-5, frame.dropPx);
+        assertEquals(0, frame.eggCutPx);
+
+        // After a speed change the drawn half of the run counts as 64 of 128 ticks.
+        print(new RunClock(106, 44, 128, true), 106, 0);
+        assertEquals(-5, frame.dropPx);
+        assertEquals(0, frame.eggCutPx);
+        assertEquals(0, frame.needleXPx);
+        assertEquals(0, frame.railZPx);
+
+        RunClock earlier = new RunClock(107, 43, 128, true);
+        print(earlier, 107, 0);
+        assertEquals(-6.640625F, frame.dropPx);
+        assertEquals(3.359375F, frame.eggCutPx);
+        assertEquals(1.2F, frame.needleXPx, 0.00001F);
+        assertEquals(-1.5F, frame.railZPx);
+        print(earlier, 108, 0);
+        assertEquals(3.4375F, frame.eggCutPx);
+    }
+
+    @Test
     void aReplacementPrintStartsItsOwnRiseEvenIfTheNeedleStaysActive() {
         print(new RunClock(100, 0, 100, true), 125, 0);
         Blend replacement = START.restarted(true, 125, frame.dropPx);
         RunClock next = new RunClock(125, 0, 100, true);
-        frame.set(replacement, START, Blend.REST, next, EggShow.PRINTING, 10, 127, 0);
+        frame.set(replacement, START, Blend.REST, next, EggShow.PRINTING, 10, 130, 0);
         frame.setReach(4, 3);
-        assertEquals(-8, frame.dropPx);
+        assertEquals(-8.75F, frame.dropPx);
         assertEquals(0, frame.eggCutPx);
         assertEquals(0, frame.needleXPx);
         assertEquals(0, frame.railZPx);
@@ -320,6 +343,29 @@ class PrinterFrameTest {
         Blend printing = Blend.settled(true, -7.5F);
         frame.set(printing, live, Blend.REST, later, EggShow.PRINTING, 10, 0, 0);
         frame.setReach(4, 3);
+        assertEquals(-7.5F, frame.dropPx);
+        assertEquals(2, frame.needleXPx);
+        assertEquals(1.5F, frame.railZPx);
+    }
+
+    @Test
+    void aSecondSettledPrintShowsItsLowerProgressAtOnce() {
+        Blend live = Blend.settled(true, 1);
+        Blend first = Blend.settled(true, -2.5F);
+        RunClock later = new RunClock(100, 75, 100, false);
+        frame.set(first, live, Blend.REST, later, EggShow.PRINTING, 10, 100, 0);
+        frame.setReach(4, 3);
+        assertEquals(7.5F, frame.eggCutPx);
+        assertEquals(-2.5F, frame.dropPx);
+        assertEquals(-2, frame.needleXPx);
+        assertEquals(-1.5F, frame.railZPx);
+
+        Blend second = Blend.settled(true, -7.5F);
+        assertEquals(first.flipGameTime(), second.flipGameTime());
+        RunClock earlier = new RunClock(101, 25, 100, false);
+        frame.set(second, live, Blend.REST, earlier, EggShow.PRINTING, 10, 101, 0);
+        frame.setReach(4, 3);
+        assertEquals(2.5F, frame.eggCutPx);
         assertEquals(-7.5F, frame.dropPx);
         assertEquals(2, frame.needleXPx);
         assertEquals(1.5F, frame.railZPx);
