@@ -470,6 +470,9 @@ public final class GameTestInit {
                 () -> FossilGameTests::everyBiomeGroupHoldsABiome);
         TEST_FUNCTIONS.register("vanillabiomesresolvetothespecgroups",
                 () -> FossilGameTests::vanillaBiomesResolveToTheSpecGroups);
+        TEST_FUNCTIONS.register(
+                "thedebugsticknamestheskinsetthecopiesandthelook",
+                () -> GenomeHatchGameTests::theDebugStickNamesTheSkinSetTheCopiesAndTheLook);
         TEST_FUNCTIONS.register("thefivepigmenttagsholdtheirvanillabiomes",
                 () -> FossilGameTests::theFivePigmentTagsHoldTheirVanillaBiomes);
         TEST_FUNCTIONS.register(
@@ -2435,6 +2438,8 @@ public final class GameTestInit {
                 () -> CarcassGameTests::aCarcassSurvivesSaveAndLoad);
         TEST_FUNCTIONS.register("adarkenedcarcasshasdarkerlayercolours",
                 () -> CarcassGameTests::aDarkenedCarcassHasDarkerLayerColours);
+        TEST_FUNCTIONS.register("acarcasskeepsthepigmentgenesandtheskinsetoversaveandload",
+                () -> CarcassGameTests::aCarcassKeepsThePigmentGenesAndTheSkinSetOverSaveAndLoad);
         TEST_FUNCTIONS.register("nobloworblastusesupacarcass",
                 () -> CarcassGameTests::noBlowOrBlastUsesUpACarcass);
         TEST_FUNCTIONS.register("aburningcarcasslosesnomeat",

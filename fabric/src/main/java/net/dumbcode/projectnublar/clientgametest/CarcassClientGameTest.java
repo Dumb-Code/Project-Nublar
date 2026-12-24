@@ -2,7 +2,12 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import java.awt.image.BufferedImage;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,12 +18,18 @@ import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.model.SkinLooks;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.clientgametest.DrawnFrames.Frame;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -31,8 +42,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -42,6 +56,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -108,6 +123,19 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
     private static final int CARCASS_TICKS = 24_000;
     private static final int STEPS = 4;
     private static final int[] BRIGHTNESS = {255, 217, 179, 140};
+
+    /**
+     * How far a texel of a darkened skin may be off, 0 to 255: each layer is rounded when it gets
+     * darker and again when it is laid.
+     */
+    private static final int TEXEL_ROUNDING = 3;
+
+    /** A green carcass loses at least this share of its brightness and saturation in each step. */
+    private static final double MIN_LOSS = 0.02;
+
+    /** The frames that a new skin and its way back from the graphics card may take, in ticks. */
+    private static final int SKIN_TIMEOUT_TICKS = 100;
+
     private static final double TINT_SPACING_BLOCKS = 5.5;
 
     /** What a carcass has left until its next tint step when it comes into the world. */
@@ -540,42 +568,165 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Each pass has another colour in each step. The base pass of a skin with no colour is white,
-     * and darker by 15 % for each step; the one of a green skin has a colour in every step.
+     * The finished skin gets darker in each step, and nothing else does: the one pass draws it in
+     * white. In a skin with no saved colour each texel has the brightness of its step, 15 % less
+     * for each; a green skin also gets greyer.
      */
     private static void checkColours(StillAnimalScene scene, List<UUID> ids, boolean isWhite) {
-        List<List<Set<Integer>>> steps =
-                scene.eggs.context.computeOnClient(client ->
-                        ids.stream()
-                                .map(id -> DrawnAnimal.of(client, carcass(client, id)).colours())
-                                .toList());
-        Constants.LOG.info("Playtest: the tint colours are {}", steps);
-        int passes = steps.getFirst().size();
-        for (int index = 0; index < passes; index++) {
-            int pass = index;
-            Set<Set<Integer>> different =
-                    steps.stream().map(step -> step.get(pass)).collect(Collectors.toSet());
-            scene.check(
-                    different.size() == STEPS,
-                    "Two tint steps have one colour in pass " + pass + ": " + steps);
-        }
+        List<int[]> skins = new ArrayList<>();
         for (int step = 0; step < STEPS; step++) {
-            require(steps.get(step).size() == passes, "The steps draw other passes: " + steps);
-            for (int colour : steps.get(step).getFirst()) {
-                scene.check(
-                        isWhite ? isGrey(colour, BRIGHTNESS[step]) : !isGrey(colour, colour & 0xFF),
-                        "Step " + step + " draws the skin with " + Integer.toHexString(colour));
+            skins.add(texels(scene, awaitSkin(scene, ids.get(step), step)));
+        }
+        for (int step = 1; step < STEPS; step++) {
+            if (isWhite) {
+                checkBrightness(scene, skins.getFirst(), skins.get(step), step);
+            } else {
+                checkLoss(scene, Tone.of(skins.get(step - 1)), Tone.of(skins.get(step)), step);
             }
         }
     }
 
-    private static boolean isGrey(int colour, int brightness) {
-        for (int shift = 0; shift < 24; shift += 8) {
-            if (Math.abs(((colour >> shift) & 0xFF) - brightness) > 1) {
-                return false;
+    /**
+     * Waits until a carcass draws the finished skin of a tint step, and checks that it draws it in
+     * one white pass.
+     *
+     * @return the texture of the skin
+     */
+    private static Identifier awaitSkin(StillAnimalScene scene, UUID id, int step) {
+        ClientGameTestContext context = scene.eggs.context;
+        context.waitFor(client -> finishedSkin(client, id, step) != null, SKIN_TIMEOUT_TICKS);
+        return context.computeOnClient(client -> {
+            Identifier skin = finishedSkin(client, id, step);
+            DrawnAnimal drawn = DrawnAnimal.of(client, carcass(client, id));
+            scene.check(
+                    drawn.types().equals(List.of(RenderTypes.entityCutout(skin))),
+                    "Step " + step + " draws " + drawn.types() + ", not only " + skin);
+            scene.check(
+                    drawn.colours().equals(List.of(Set.of(ARGB.white(1F)))),
+                    "Step " + step + " draws its skin in the colours " + drawn.colours());
+            return skin;
+        });
+    }
+
+    /** Returns the skin that a carcass draws, or null while it is not the one of the tint step. */
+    private static @Nullable Identifier finishedSkin(Minecraft client, UUID id, int step) {
+        Dinosaur animal = carcass(client, id).displayAnimal();
+        if (animal == null) {
+            return null;
+        }
+        Identifier skin = SkinLooks.skinOf(animal, FrameCount.now());
+        BakeKey key = SkinBaker.get().keyOf(skin);
+        DrawnSkin state = animal.drawnSkin();
+        boolean isFinished = state.waitingFor() == null && !state.isStandIn();
+        return isFinished && key != null && key.carcassStep() == step ? skin : null;
+    }
+
+    /** Reads the texels of a texture back from the graphics card, as ARGB. */
+    private static int[] texels(StillAnimalScene scene, Identifier texture) {
+        AtomicReference<int[]> read = new AtomicReference<>();
+        scene.eggs.context.runOnClient(client ->
+                readBack(client.getTextureManager().getTexture(texture).getTexture(), read::set));
+        scene.eggs.context.waitFor(_ -> read.get() != null, SKIN_TIMEOUT_TICKS);
+        return read.get();
+    }
+
+    /**
+     * Asks for the texels of a texture, as {@code TextureUtil.writeAsPNG} does: the graphics card
+     * gives them in a later frame.
+     */
+    private static void readBack(GpuTexture texture, Consumer<int[]> result) {
+        int count = texture.getWidth(0) * texture.getHeight(0);
+        GpuBuffer buffer =
+                RenderSystem.getDevice()
+                        .createBuffer(
+                                () -> "Skin of a carcass",
+                                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+                                (long) count * Integer.BYTES);
+        Runnable copied =
+                () -> {
+                    int[] argb = new int[count];
+                    try (GpuBufferSlice.MappedView view = buffer.map(true, false)) {
+                        ByteBuffer data = view.data();
+                        for (int texel = 0; texel < count; texel++) {
+                            argb[texel] = ARGB.fromABGR(data.getInt(texel * Integer.BYTES));
+                        }
+                    }
+                    buffer.close();
+                    result.accept(argb);
+                };
+        RenderSystem.getDevice()
+                .createCommandEncoder()
+                .copyTextureToBuffer(texture, buffer, 0, copied, 0);
+    }
+
+    /** Each texel of a skin with no saved colour is the fresh one times the brightness. */
+    private static void checkBrightness(StillAnimalScene scene, int[] fresh, int[] dark, int step) {
+        require(fresh.length == dark.length, "The skins of two steps have two sizes");
+        int solid = 0;
+        int most = 0;
+        int cutouts = 0;
+        for (int texel = 0; texel < fresh.length; texel++) {
+            if (ARGB.alpha(fresh[texel]) != ARGB.alpha(dark[texel])) {
+                cutouts++;
+            } else if (ARGB.alpha(fresh[texel]) != 0) {
+                solid++;
+                most = Math.max(most, farthest(fresh[texel], dark[texel], BRIGHTNESS[step]));
             }
         }
-        return true;
+        Constants.LOG.info("Playtest: step {} is off by {} in {} texels", step, most, solid);
+        require(solid > 0, "The skin of a carcass is clear");
+        scene.check(
+                most <= TEXEL_ROUNDING,
+                "A texel of step " + step + " is " + most + " off its brightness");
+        scene.check(cutouts == 0, cutouts + " texels of step " + step + " show or hide");
+    }
+
+    /** Returns how far a texel is from the fresh one times a brightness of 0 to 255. */
+    private static int farthest(int fresh, int dark, int brightness) {
+        int farthest = 0;
+        for (int shift = 0; shift < 24; shift += 8) {
+            int wanted = Math.round(((fresh >> shift) & 0xFF) * brightness / 255F);
+            farthest = Math.max(farthest, Math.abs(((dark >> shift) & 0xFF) - wanted));
+        }
+        return farthest;
+    }
+
+    private static void checkLoss(StillAnimalScene scene, Tone before, Tone after, int step) {
+        Constants.LOG.info("Playtest: from {} to {} in step {}", before, after, step);
+        scene.check(
+                after.brightness() < before.brightness() * (1 - MIN_LOSS),
+                "The green skin is not darker in step " + step + ": " + before + ", " + after);
+        scene.check(
+                after.saturation() < before.saturation() * (1 - MIN_LOSS),
+                "The green skin is not greyer in step " + step + ": " + before + ", " + after);
+        scene.check(after.saturation() > 0, "The green skin is grey in step " + step);
+    }
+
+    /**
+     * The mean colour strength of a skin.
+     *
+     * @param brightness the mean of the highest channel of each texel, 0 to 255
+     * @param saturation how far the highest and the lowest channel are apart, as a share of the
+     *     highest one: 0 for a grey skin
+     */
+    private record Tone(double brightness, double saturation) {
+        static Tone of(int[] skin) {
+            long highest = 0;
+            long lowest = 0;
+            int solid = 0;
+            for (int argb : skin) {
+                if (ARGB.alpha(argb) != 0) {
+                    int red = ARGB.red(argb);
+                    int green = ARGB.green(argb);
+                    int blue = ARGB.blue(argb);
+                    highest += Math.max(red, Math.max(green, blue));
+                    lowest += Math.min(red, Math.min(green, blue));
+                    solid++;
+                }
+            }
+            require(solid > 0 && highest > 0, "The skin of a carcass is clear or black");
+            return new Tone((double) highest / solid, (double) (highest - lowest) / highest);
+        }
     }
 
     // The harvest.
