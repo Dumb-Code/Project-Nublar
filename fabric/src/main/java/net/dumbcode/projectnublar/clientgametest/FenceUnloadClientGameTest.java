@@ -45,6 +45,10 @@ import org.jetbrains.annotations.Nullable;
  * The change is newer than the last save, so old data shows. The scene sets the changes on the
  * server, as a player's hands would take ticks in which the game can save again.
  *
+ * <p>Then the place {@code no_power} shows how much a player loses in play: the scene saves nothing
+ * itself, the player stays for a time after the change, and only the game's own saves count. The
+ * line {@code fence_unload_stay | round | stay ticks} comes before each such round.
+ *
  * <p>The lines of the log:
  *
  * <ul>
@@ -65,11 +69,17 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class FenceUnloadClientGameTest implements FabricClientGameTest {
     private static final String C2ME_MOD = "c2me";
-    private static final int ROUNDS = 14;
+    private static final int ROUNDS = 7;
     private static final int POWER_ROUNDS = 2;
 
     /** The ticks between the unload and the return, one after the other. */
     private static final int[] DELAYS = {0, 1, 2, 5, 20, 100, 400};
+
+    /** How long the player stays after the change, when only the game itself saves. */
+    private static final int[] STAYS = {0, 100, 300, 600, 1200};
+
+    /** One second between the unload and the return after such a stay. */
+    private static final int STAY_DELAY = 20;
 
     private static final int GROUND_Y = -60;
 
@@ -115,6 +125,15 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
                     parts.run(
                             "fence_unload " + place.label() + " round " + round,
                             () -> visit.play(number));
+                }
+                if (place == Place.NO_POWER) {
+                    for (int i = 0; i < STAYS.length; i++) {
+                        int number = place.rounds + 1 + i;
+                        int stay = STAYS[i];
+                        parts.run(
+                                "fence_unload stay of " + stay + " ticks",
+                                () -> visit.stay(number, stay));
+                    }
                 }
             }
         }
@@ -282,16 +301,10 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
 
         /** Runs one round. The player is at the place before and after it. */
         void play(int round) {
-            arrive();
-            if (isGone()) {
-                Constants.LOG.info(
-                        "fence_unload_rebuild | {} | round {}", this.place.label(), round);
-                build();
-            }
+            arriveAndRepair(round);
             set(this.place.firstChange(), round % 2 == 0 ? "minecraft:stone" : "minecraft:dirt");
             this.input.context.waitTicks(OWN_SAVE_TICKS);
-            String label = "%s | round %d".formatted(this.place.label(), round);
-            Constants.LOG.info("fence_unload_save | {}", label);
+            Constants.LOG.info("fence_unload_save | {}", label(round));
             // The command save-all is only there on a dedicated server.
             this.input
                     .world
@@ -300,12 +313,38 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
                             require(
                                     server.saveEverything(true, true, true),
                                     "The world did not save"));
-            int delay = DELAYS[(round - 1) % DELAYS.length];
-            try (ChunkUnloadWatch watch = new ChunkUnloadWatch(this.place.chunk, label)) {
+            leaveAndReturn(round, 0, DELAYS[(round - 1) % DELAYS.length]);
+        }
+
+        /** Runs one round in which only the game itself saves, as in play. */
+        void stay(int round, int stayTicks) {
+            arriveAndRepair(round);
+            Constants.LOG.info("fence_unload_stay | round {} | {}", round, stayTicks);
+            leaveAndReturn(round, stayTicks, STAY_DELAY);
+        }
+
+        private String label(int round) {
+            return "%s | round %d".formatted(this.place.label(), round);
+        }
+
+        private void arriveAndRepair(int round) {
+            arrive();
+            if (isGone()) {
+                Constants.LOG.info(
+                        "fence_unload_rebuild | {} | round {}", this.place.label(), round);
+                build();
+            }
+        }
+
+        private void leaveAndReturn(int round, int stayTicks, int delay) {
+            try (ChunkUnloadWatch watch = new ChunkUnloadWatch(this.place.chunk, label(round))) {
                 Marks before = change(round);
+                if (stayTicks > 0) {
+                    this.input.context.waitTicks(stayTicks);
+                }
                 Constants.LOG.info(
                         "fence_unload_leave | {} | delay {} | nanoTime {}",
-                        label,
+                        label(round),
                         delay,
                         System.nanoTime());
                 teleport(HOME);
