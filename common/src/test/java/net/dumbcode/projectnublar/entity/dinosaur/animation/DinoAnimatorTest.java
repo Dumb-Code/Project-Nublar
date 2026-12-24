@@ -283,6 +283,45 @@ class DinoAnimatorTest {
         assertFalse(this.body.isTransitioning());
     }
 
+    /** The death clip lasts 0.96 seconds: after 15 ticks the animal is three quarters down. */
+    @Test
+    void anAnimalThatDiedOutOfViewIsOnItsWayDownWhenItComesBack() throws IOException {
+        walkInView();
+        this.animal.dead = true;
+        assertInTheMiddleAfterFifteenTicks("dead");
+    }
+
+    @Test
+    void anAnimalThatGetsUpOutOfViewIsOnItsWayWhenItComesBack() throws IOException {
+        walkInView();
+        this.animal.setState(Dinosaur.IS_RISING_STATE, true);
+        assertInTheMiddleAfterFifteenTicks("getup");
+    }
+
+    @Test
+    void aCallThatBeganOutOfViewIsInItsMiddleWhenTheAnimalComesBack() throws IOException {
+        walkInView();
+        this.animal.getEntityData().set(Dinosaur.ONE_SHOT, OneShotAction.CALLING.id());
+        assertInTheMiddleAfterFifteenTicks("call");
+    }
+
+    /** A Tyrannosaurus that walks, awake, before the player looks away. */
+    private void walkInView() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        play(40);
+    }
+
+    /** The state begins as the player looks away, and he looks back 15 ticks later. */
+    private void assertInTheMiddleAfterFifteenTicks(String clip) {
+        tickOutOfView(15);
+        drawFrameAfterAGap();
+        assertPlays(this.body, FEMALE, clip);
+        assertEquals(0.75, this.body.getCurrentAnimationTime(), 0.05);
+    }
+
     /** A flinch in between starts the lie-down again, as it does in view. */
     @Test
     void aStateThatAnotherOneInterruptedBeginsAgain() throws IOException {

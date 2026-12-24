@@ -201,6 +201,27 @@ class FarPoseTest {
         assertEquals(20, animal.sampledIn(183, 242));
     }
 
+    /**
+     * The first line of a Tyrannosaurus is at 40 blocks. One that walks over it changes only 4
+     * blocks past it, in each direction.
+     */
+    @Test
+    void theSkipChangesFourBlocksPastItsLine() {
+        Animal animal = new Animal(0, TYRANNOSAURUS);
+        animal.distance = 39;
+        animal.draw(1, 2);
+        assertEquals(60, animal.sampledIn(3, 62));
+        animal.distance = 43.9;
+        assertEquals(60, animal.sampledIn(63, 122), "past the line, inside the margin");
+        animal.distance = 44;
+        assertEquals(30, animal.sampledIn(123, 182));
+
+        animal.distance = 36.1;
+        assertEquals(30, animal.sampledIn(183, 242), "back over the line, inside the margin");
+        animal.distance = 36;
+        assertEquals(60, animal.sampledIn(243, 302));
+    }
+
     /** The line is at 32 blocks, with 4 blocks on each side in which nothing changes. */
     @Test
     void theSwayRunsAtTwentyEightBlocksAndNotAtThirtySix() {
@@ -241,6 +262,30 @@ class FarPoseTest {
         animal.fov = SPYGLASS_FOV;
         animal.drawFrame(160);
         assertEquals(1, animal.drawn.swayStrength());
+    }
+
+    /** The fade lasts 5 ticks: 7.5 frames at 30 frames per second, and 60 frames at 240. */
+    @Test
+    void theSwayFadesInTheSameTimeAtEveryFrameRate() {
+        assertFadeLasts(7.5, 1.5);
+        assertFadeLasts(60, 12);
+    }
+
+    private void assertFadeLasts(double frames, double framesPerTick) {
+        Animal animal = new Animal(0, TYRANNOSAURUS);
+        animal.framesPerTick = framesPerTick;
+        animal.distance = 28;
+        animal.draw(1, 10);
+        animal.distance = 36;
+        for (int i = 1; i <= 70; i++) {
+            animal.drawFrame(10 + i);
+            float expected = (float) Math.max(0, 1 - i / frames);
+            assertEquals(
+                    expected,
+                    animal.drawn.swayStrength(),
+                    DELTA,
+                    "frame " + i + " at " + framesPerTick + " frames per tick");
+        }
     }
 
     private float swayOfNewAnimalAt(double distance) {
@@ -418,6 +463,7 @@ class FarPoseTest {
         private double distance;
         private float fov = NORMAL_FOV;
         private double age;
+        private double framesPerTick = FRAMES_PER_TICK;
 
         /** How often the clips posed the bones. */
         private int sampled;
@@ -465,7 +511,7 @@ class FarPoseTest {
 
         /** What the renderer and then GeckoLib take from the animal for a frame. */
         private State extract(int frame) {
-            this.age += 1D / FRAMES_PER_TICK;
+            this.age += 1 / this.framesPerTick;
             State state = new State(this.age);
             FarPose.decide(
                     this.drawn,

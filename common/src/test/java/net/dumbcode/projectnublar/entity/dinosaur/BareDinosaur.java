@@ -36,6 +36,9 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
     /** The genome; the default one shows no pigment condition. */
     public DinoData genome;
 
+    /** Whether the animal is dead. */
+    public boolean dead;
+
     /** The level, or null. */
     public Level level;
 
@@ -157,7 +160,7 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
 
     @Override
     public boolean isDeadOrDying() {
-        return false;
+        return this.dead;
     }
 
     @Override
