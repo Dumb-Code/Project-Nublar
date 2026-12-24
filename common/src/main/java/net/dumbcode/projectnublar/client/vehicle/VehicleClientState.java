@@ -17,6 +17,9 @@ public final class VehicleClientState {
     /** The engine and the other sounds. */
     public final LoopSet loops = new LoopSet();
 
+    /** The song of the car radio. */
+    public final CarRadio radio = new CarRadio();
+
     /** The smoke, sparks and tyre marks. */
     public final EffectState effects = new EffectState();
 
@@ -49,6 +52,7 @@ public final class VehicleClientState {
         wheels.tick(vehicle);
         body.tick(vehicle);
         loops.tick(vehicle);
+        radio.tick(vehicle);
         effects.tick(vehicle);
         wipers.tick(vehicle);
         // The light lies on the plane of the drawn vehicle, so the body has to have its tick first.

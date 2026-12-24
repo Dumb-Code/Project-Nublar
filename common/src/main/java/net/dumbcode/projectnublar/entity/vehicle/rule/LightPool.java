@@ -141,8 +141,8 @@ public final class LightPool {
     }
 
     /**
-     * Returns the strength in the middle of a pixel of the picture. The pixels at the four edges
-     * are dark, so that the light goes on as nothing beyond the picture.
+     * Returns the strength in the middle of a pixel of the picture. The picture is a little larger
+     * than the light, so the pixels at its four edges are dark, and what lies beyond is dark too.
      *
      * @param column the pixel across the light, from 0 at the right side of the vehicle
      * @param row the pixel along the light, from 0 at {@link #start}
@@ -150,11 +150,6 @@ public final class LightPool {
     public double pixel(int column, int row) {
         Objects.checkIndex(column, PICTURE_WIDTH);
         Objects.checkIndex(row, PICTURE_LENGTH);
-        boolean edge =
-                column == 0 || column == PICTURE_WIDTH - 1 || row == 0 || row == PICTURE_LENGTH - 1;
-        if (edge) {
-            return 0.0;
-        }
         double along = start + (end - start) * (row + 0.5) / PICTURE_LENGTH;
         double side = halfWidth * (2.0 * (column + 0.5) / PICTURE_WIDTH - 1.0);
         return strength(along, side);

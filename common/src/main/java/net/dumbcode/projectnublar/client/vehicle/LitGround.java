@@ -36,6 +36,8 @@ final class LitGround {
     /** A share of light changes by at most this in a tick, so no top and no wall jumps. */
     private static final double MOST_CHANGE = 0.2;
 
+    private static final double ROUNDING = 1.0E-9;
+
     /** In full daylight the light loses this share. */
     private static final double LOST_BY_DAY = 0.75;
 
@@ -95,6 +97,9 @@ final class LitGround {
 
     /** A few blocks make new shapes all the time, so the old ones go at this number. */
     private static final int MOST_SHAPES = 512;
+
+    /** No corner is farther from the middle of its block than this. */
+    private static final double HALF_DIAGONAL = 0.71;
 
     /** Distances are sorted by this many parts of a square block. */
     private static final double SORT_PARTS = 64.0;
@@ -409,8 +414,7 @@ final class LitGround {
     /**
      * Finds the top of one column, seen along the road from the lamps: the search starts at the
      * height of the lamps over the ground of the column one block nearer to them. So a road under a
-     * bridge, over a cave or on a viaduct is always the same top, however the vehicle tilts on a
-     * kerb.
+     * bridge or on a viaduct is always the same top, however the vehicle tilts on a kerb.
      */
     private void readColumn(GroundLight.Ground ground, int x, int z) {
         columns.put(x, z);
@@ -656,9 +660,7 @@ final class LitGround {
         for (int quad = 0; quad < columns.quads; quad++) {
             int x = columns.quadX[quad];
             int z = columns.quadZ[quad];
-            double middleX = x + 0.5;
-            double middleZ = z + 0.5;
-            double wanted = columns.wanted[quad] * offRoad(columns.top[quad], middleX, middleZ);
+            double wanted = columns.wanted[quad] * offRoad(columns.top[quad], x + 0.5, z + 0.5);
             if (wallSeen && wanted > 0.0) {
                 wanted *= 1.0 - shade(quad, x, z);
             }
@@ -689,7 +691,9 @@ final class LitGround {
 
     /** Returns a share of light one tick later, on its way to another one. */
     static double ease(double share, double goal) {
-        return share + Math.clamp(goal - share, -MOST_CHANGE, MOST_CHANGE);
+        double rest = goal - share;
+        boolean arrives = Math.abs(rest) <= MOST_CHANGE + ROUNDING;
+        return arrives ? goal : share + Math.copySign(MOST_CHANGE, rest);
     }
 
     private void easeShares() {
@@ -865,11 +869,9 @@ final class LitGround {
         }
         double x = columns.quadX[quad] + 0.5;
         double z = columns.quadZ[quad] + 0.5;
-        // No corner is farther from the middle of its block than this.
-        double most = 0.71;
         double along = along(drawn.forwardOf(x, z), lightLength);
-        double reach = most / lightLength;
-        return Math.abs(drawn.leftOf(x, z)) < light.halfWidth() + most
+        double reach = HALF_DIAGONAL / lightLength;
+        return Math.abs(drawn.leftOf(x, z)) < light.halfWidth() + HALF_DIAGONAL
                 && along > light.start() - reach
                 && along < light.end() + reach;
     }

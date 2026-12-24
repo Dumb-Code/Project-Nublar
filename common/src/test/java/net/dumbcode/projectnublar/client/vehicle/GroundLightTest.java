@@ -236,6 +236,21 @@ class GroundLightTest {
         }
     }
 
+    /** Two terraces down, and a wall far to the side. The edges of the terraces darken nothing. */
+    @Test
+    void onlyWhatStandsAboveTheLampsThrowsAShade() {
+        World world =
+                new World()
+                        .fill(-30, 62, 5, 30, 63, 60, Blocks.AIR)
+                        .fill(-30, 60, 16, 30, 61, 60, Blocks.AIR)
+                        .fill(-6, 62, 14, -5, 66, 15, Blocks.STONE);
+        Car car = new Car(VehicleKind.JEEP, world, 0.5, 0.5, 0.0F);
+        car.tick();
+        // 2 blocks down three quarters of the light, 4 blocks down one quarter.
+        assertEquals(0.225, car.light(9.0), 0.01);
+        assertEquals(0.075, car.lightAt(0.5, 17.5, 1.0F) / car.strengthAhead(14.62), 0.01);
+    }
+
     /** A fence stops a cow and no light. */
     @Test
     void theRoadBehindAFenceOfThreeBlocksIsLit() {
@@ -459,6 +474,44 @@ class GroundLightTest {
         assertEquals(0.246, car.light(12.0), 0.01);
     }
 
+    /** The plane of a car that levels out leaves a cliff far ahead faster than its light fades. */
+    @Test
+    void aTopThatGoesOutOfReachFadesAndDoesNotVanish() {
+        World world = new World().fill(-30, 64, 34, 30, 79, 60, Blocks.STONE);
+        Car car = new Car(VehicleKind.JEEP, world, 0.5, 0.5, 0.0F);
+        car.tilt(26.0, 0.0);
+        car.tick();
+        car.tilt(0.0, 0.0);
+        for (double alpha : new double[] {0.24, 0.18, 0.12, 0.06, 0.0}) {
+            car.tick();
+            Quad edge =
+                    car.road(1.0F).stream()
+                            .filter(quad -> quad.column() == BlockPos.asLong(0, 0, 34))
+                            .findFirst()
+                            .orElseThrow();
+            assertEquals(80.0, edge.top(), EXACT);
+            assertEquals(alpha, edge.corners[0].alpha, STEP);
+        }
+        car.tick();
+        assertEquals(List.of(), tops(car.road(1.0F), 0, 34));
+    }
+
+    /** The road ahead of a fast car can come late. */
+    @Test
+    void aChunkThatArrivesBrightensAndDoesNotFlash() {
+        World world = new World();
+        world.unloadedFrom = 16;
+        Car car = new Car(VehicleKind.JEEP, world, 0.5, 0.5, 0.0F);
+        car.tick();
+        assertEquals(0.30, car.lightAt(0.5, 14.5, 1.0F), 0.01);
+        assertEquals(0.0, car.lightAt(0.5, 18.5, 1.0F), EXACT);
+        world.unloadedFrom = Integer.MAX_VALUE;
+        car.moveALittle();
+        assertEquals(0.06, cornerAt(car.road(1.0F), 0.0, 18.0).alpha, STEP);
+        car.moveALittle();
+        assertEquals(0.12, cornerAt(car.road(1.0F), 0.0, 18.0).alpha, STEP);
+    }
+
     /** A wall that somebody builds in one tick takes the light away in five. */
     @Test
     void aColumnChangesByAtMostAFifthOfItsShareInATick() {
@@ -482,20 +535,40 @@ class GroundLightTest {
     @Test
     void overKerbsSlabsStairsAndHillsNoPlaceOfTheRoadFlickers() {
         for (VehicleKind kind : VehicleKind.values()) {
-            Car car = new Car(kind, new World(GroundLightTest::roughRoad), 0.5, 6.0, 0.0F);
-            car.tick();
-            double worst = 0.0;
-            for (int tick = 0; tick < 100; tick++) {
-                Map<Long, Double> before = car.shares(1.0F);
-                car.drive(1.4);
-                Map<Long, Double> after = car.shares(1.0F);
-                for (Map.Entry<Long, Double> share : before.entrySet()) {
-                    double now = after.getOrDefault(share.getKey(), share.getValue());
-                    worst = Math.max(worst, Math.abs(now - share.getValue()));
+            assertNothingFlickers(kind, GroundLightTest::roughRoad);
+            assertNothingFlickers(kind, GroundLightTest::steepHills);
+        }
+    }
+
+    /** Checks that no piece of the road changes by more than a fifth of the light in a tick. */
+    private static void assertNothingFlickers(VehicleKind kind, Land land) {
+        Car car = new Car(kind, new World(land), 0.5, 6.0, 0.0F);
+        car.tick();
+        double worst = 0.0;
+        for (int tick = 0; tick < 100; tick++) {
+            Map<Long, Double> before = car.shares(1.0F);
+            car.drive(1.4);
+            Map<Long, Double> after = car.shares(1.0F);
+            Set<Long> pieces = new HashSet<>(before.keySet());
+            pieces.addAll(after.keySet());
+            for (long piece : pieces) {
+                double x = BlockPos.getX(piece) + 0.5;
+                double z = BlockPos.getZ(piece) + 0.5;
+                // A piece at the end of the picture comes and goes with the way of the car.
+                if (Math.min(car.strength(x, z, 0.0F), car.strength(x, z, 1.0F)) > 0.1) {
+                    double change =
+                            after.getOrDefault(piece, 0.0) - before.getOrDefault(piece, 0.0);
+                    worst = Math.max(worst, Math.abs(change));
                 }
             }
-            assertTrue(worst <= 0.06 + STEP, kind + " changes by " + worst);
         }
+        assertTrue(worst <= 0.06 + STEP, kind + " changes by " + worst);
+    }
+
+    /** Hills of 20 blocks from foot to top, with steps of one block. */
+    static BlockState steepHills(int x, int y, int z) {
+        double top = Math.floor(5.0 * Math.sin(x * 0.10 + 1.0) + 5.0 * Math.cos(z * 0.13));
+        return (y < GROUND + top ? Blocks.STONE : Blocks.AIR).defaultBlockState();
     }
 
     /** Kerbs of one block, slabs, a flight of stairs, and hills of 1 in 2 and 1 in 3. */
@@ -701,6 +774,9 @@ class GroundLightTest {
         int sky;
         int reads;
 
+        /** The chunks from this z on are not loaded. */
+        int unloadedFrom = Integer.MAX_VALUE;
+
         World() {
             this((x, y, z) -> (y < GROUND ? Blocks.STONE : Blocks.AIR).defaultBlockState());
         }
@@ -773,9 +849,9 @@ class GroundLightTest {
         }
 
         @Override
-        public BlockGetter blocks(int x, int z) {
+        public @Nullable BlockGetter blocks(int x, int z) {
             reads++;
-            return this;
+            return z < unloadedFrom ? this : null;
         }
 
         @Override
