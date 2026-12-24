@@ -72,6 +72,9 @@ public final class VitiligoGameTests {
         helper.assertValueEqual(
                 started.startTick(), GrowthClock.now(helper.getLevel()) - 700, "the start");
         Dinosaur loaded = GenomeHatchGameTests.reloadedAs(helper, type, adult, adult.getUUID());
+        // Before its first growth pass, which would roll a lost vitiligo again with equal values.
+        helper.assertValueEqual(
+                theVitiligoOf(helper, loaded, "in the save"), started, "the saved vitiligo");
 
         helper.startSequence()
                 .thenExecuteAfter(
@@ -192,8 +195,9 @@ public final class VitiligoGameTests {
     }
 
     /**
-     * An animal dies at step 5 of a spread with a step in each 100 ticks. Its body keeps that step
-     * after the death clip, after 300 more ticks and after a save and a load.
+     * An animal dies at step 5 of a spread with a step in each 100 ticks. It keeps that step from
+     * its death on, also when many nights pass in its death clip. Its body has it after the clip,
+     * after 300 more ticks and after a save and a load.
      */
     public static void aCarcassKeepsTheVitiligoStepOfTheDeath(GameTestHelper helper) {
         Dinosaur adult = spreading(helper, EntityInit.VELOCIRAPTOR.get(), "carcass", 590, 1_600);
@@ -201,6 +205,13 @@ public final class VitiligoGameTests {
         ServerLevel level = helper.getLevel();
         adult.hurtServer(level, level.damageSources().genericKill(), DEADLY);
         helper.assertTrue(adult.isDeadOrDying(), "the animal lives");
+        helper.assertValueEqual(
+                adult.getDinoData()
+                        .variation()
+                        .pigmentLook()
+                        .vitiligoStep(GrowthClock.now(level) + 10 * DAY),
+                5,
+                "the step of the dying animal ten nights later");
 
         helper.startSequence()
                 .thenWaitUntil(() ->

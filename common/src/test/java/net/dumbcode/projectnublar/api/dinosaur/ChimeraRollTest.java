@@ -150,6 +150,28 @@ class ChimeraRollTest {
         assertTrue(onlyOne > 20, onlyOne + " of 300 have one normal half");
     }
 
+    /** The player picks a look for the whole animal. With no pick these eggs show nothing. */
+    @Test
+    void aPigmentPickShowsOnBothHalvesOfAChimera() {
+        PigmentRates rates = sure(NO_CONDITION);
+        HatchInput lab = HatchInput.of(BABY, EggOrigin.LAB);
+        for (PigmentCondition picked : PigmentCondition.values()) {
+            if (picked == PigmentCondition.NORMAL) {
+                continue;
+            }
+            Phenotype look = egg.lookChoices().phenotype().withPigment(picked);
+            DinoData withPick = egg.withLookChoices(egg.lookChoices().withPhenotype(look));
+            for (int seed = 0; seed < 20; seed++) {
+                DinoData clone = hatch(withPick, lab, rates, seed);
+                assertEquals(List.of(picked), clone.pigment().shown(), "the main half");
+                assertEquals(List.of(picked), chimeraOf(clone).genes().shown(), "the second half");
+                DinoData plain = hatch(egg, lab, rates, seed);
+                assertEquals(List.of(), plain.pigment().shown());
+                assertEquals(List.of(), chimeraOf(plain).genes().shown());
+            }
+        }
+    }
+
     @Test
     void aNormalMainHalfWithAPiebaldSecondHalfHasThePatchNumbersOfTheSecondHalf() {
         Set<PiebaldPattern> patterns = new HashSet<>();

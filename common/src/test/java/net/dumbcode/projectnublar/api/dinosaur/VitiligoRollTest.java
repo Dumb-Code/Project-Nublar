@@ -483,8 +483,15 @@ class VitiligoRollTest {
                 long death = NOW + step * spread / 16 + 7;
                 int atDeath = Math.min(step, (int) (16 * stopPoint));
 
-                PigmentLook body =
-                        reloaded(VitiligoRoll.stopped(animal, death)).variation().pigmentLook();
+                DinoData dead = reloaded(VitiligoRoll.stopped(animal, death));
+                PigmentLook body = dead.variation().pigmentLook();
+                // The body is made after the death clip, and stops it once more.
+                assertEquals(
+                        body.vitiligo(),
+                        VitiligoRoll.stopped(dead, death + 1_000 * DAY)
+                                .variation()
+                                .pigmentLook()
+                                .vitiligo());
 
                 for (long later : new long[] {0, 1, spread / 16, spread, 1_000 * DAY}) {
                     assertEquals(atDeath, body.vitiligoStep(death + later), step + ", " + later);

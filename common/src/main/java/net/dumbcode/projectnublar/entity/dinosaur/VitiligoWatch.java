@@ -9,7 +9,6 @@ import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll.AdultAge;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
-import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -50,17 +49,29 @@ final class VitiligoWatch {
     }
 
     /**
-     * Server: returns the genome of the body of a dead animal: its vitiligo stays at the step that
-     * it had when the animal died, whatever the growth clock says later.
+     * Server: ends the spread of the vitiligo of an animal that dies. Its genome holds the step of
+     * the death from then on, so neither a night that the players sleep through nor a save in the
+     * death clip adds white. It sends the genome once, and nothing for an animal with no vitiligo.
+     *
+     * @param dying the animal, at its death
+     */
+    static void stop(Dinosaur dying) {
+        DinoData genome = dying.getDinoData();
+        DinoData stopped = VitiligoRoll.stopped(genome, GrowthClock.now(dying.level()));
+        if (stopped != genome) {
+            dying.getEntityData().set(Dinosaur.DINO_DATA, stopped);
+        }
+    }
+
+    /**
+     * Server: returns the genome of the body of a dead animal, with the vitiligo step of its death.
+     * An animal that a command killed with no death has the step of now.
      *
      * @param dead the dead animal
      * @return a genome of its own, which the body may keep
      */
     static DinoData genomeOfBody(Dinosaur dead) {
-        Level level = dead.level();
-        long ticksSinceDeath = level.getGameTime() - dead.deathGameTime();
-        return VitiligoRoll.stopped(
-                dead.getDinoData().copy(), GrowthClock.now(level) - ticksSinceDeath);
+        return VitiligoRoll.stopped(dead.getDinoData().copy(), GrowthClock.now(dead.level()));
     }
 
     private void ask(Dinosaur animal, long adultTicks) {

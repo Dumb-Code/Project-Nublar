@@ -3250,6 +3250,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.diedCooked = this.diesCooked(source);
             if (!this.level().isClientSide()) {
                 GrowthPass.stopAge(this);
+                VitiligoWatch.stop(this);
                 this.saveContainer.put(DEATH_GAME_TIME_KEY, Codec.LONG, this.level().getGameTime());
             }
         }

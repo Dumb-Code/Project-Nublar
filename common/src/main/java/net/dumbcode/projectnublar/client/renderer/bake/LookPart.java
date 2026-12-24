@@ -21,8 +21,9 @@ import org.jetbrains.annotations.Nullable;
  * @param second the second half of a chimera, or null for any other animal
  * @param darkensWhole which rule darkens the carcass of the animal. True: every layer gets darker
  *     and duller, after its pigment look. False: only a layer with no saved colour gets darker,
- *     because the genome of the carcass has darker colours. A living animal has it too, so its
- *     carcass differs from it in the step alone
+ *     because the genome of the carcass has darker colours. A living animal has it only when it
+ *     shows a condition. One with vitiligo and a chimera with no condition get it at their death,
+ *     so a vitiligo that does not show yet needs no skin of its own
  */
 public record LookPart(
         double chromaFactor,
