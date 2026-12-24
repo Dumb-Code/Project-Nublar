@@ -207,7 +207,7 @@ final class MachineDyeItemFilesTest {
                         "incubator_lid",
                         "671da2635a5ec5a7da297d92601404091cdefc14ef217cd334c6b4decaa65bbd",
                         "processor_base",
-                        "d3510c729dab47d9e841c820580cc6403fcb9636e32703d154c849bd091cd1d1",
+                        "9088b6af76faccd3fa8f34668f1e33e435923dcc4358acd2c68e0f28696d1a74",
                         "egg_printer_base",
                         "e79f9a9bf7df6488dbb3eeefe68b2089e03aed1cb0b6b35abea14657f99d0e1f",
                         "egg_printer_body",

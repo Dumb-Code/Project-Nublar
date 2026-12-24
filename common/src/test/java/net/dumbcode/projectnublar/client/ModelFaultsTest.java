@@ -18,8 +18,11 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreens;
 import org.joml.Matrix4d;
+import org.joml.Matrix4f;
 import org.joml.Vector3d;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /** Checks the model faces in pixels, before the renderer divides lengths by sixteen. */
@@ -53,43 +56,50 @@ class ModelFaultsTest {
     }
 
     @Test
-    void theProcessorPicturesSpanBothOpeningsInTheGlassPlane() throws IOException {
+    void theLeftPaperCoversTheFossilAndClearsTheFrame() throws IOException {
         var model = bones(PROCESSOR);
         var body = cubes(model.get("body"));
-        // ProcessorScreens uses the fossil face on the left and the glass on the right.
-        checkScreen(model, body.get(5), body.get(6), -1, 10);
-        checkScreen(model, body.get(2), body.get(2), 11, 6);
-    }
+        var fossil = body.get(5);
+        Box face = box(fossil);
+        var north = fossil.getAsJsonObject("uv").getAsJsonObject("north");
+        assertEquals(JsonParser.parseString("[83,76]"), north.get("uv"));
+        assertEquals(JsonParser.parseString("[10,8]"), north.get("uv_size"));
+        assertEquals(JsonParser.parseString("[10,0,0]"), fossil.get("rotation"));
+        var pose = new Matrix4f();
+        ProcessorScreens.fitLeftPaper(pose);
+        var start = pose.transformPosition(new Vector3f());
+        var end = pose.transformPosition(new Vector3f(10, 8, 0));
+        double front = face.z - 0.01;
+        Box paper =
+                new Box(
+                        face.x + start.x,
+                        face.top - end.y,
+                        front,
+                        face.x + end.x,
+                        face.top - start.y,
+                        front);
+        assertTrue(paper.covers(face, 0.04));
+        assertEquals(10.08, paper.right - paper.x, EPSILON);
+        assertEquals(8.08, paper.top - paper.y, EPSILON);
 
-    private static void checkScreen(
-            Map<String, JsonObject> model, JsonObject picture, JsonObject glass, int x, int width) {
-        assertEquals(glass.get("pivot"), picture.get("pivot"));
-        assertEquals(glass.get("rotation"), picture.get("rotation"));
-        assertEquals(JsonParser.parseString("[10,0,0]"), picture.get("rotation"));
-        var face = picture.getAsJsonObject("uv").getAsJsonObject("north");
-        assertEquals(width, value(face, "uv_size", 0), EPSILON);
-        assertEquals(8, value(face, "uv_size", 1), EPSILON);
-        Box opening = box(glass);
-        Box paper = box(picture);
-        assertEquals(x, opening.x, EPSILON);
-        assertEquals(x + width, opening.right, EPSILON);
-        assertEquals(24, opening.y, EPSILON);
-        assertEquals(32, opening.top, EPSILON);
-        assertTrue(paper.covers(opening, 0));
-        // The right cover moves out to the two columns. ScreenLayer adds 0.01 px.
-        double front = paper.z - (width == 6 ? 0.075 : 0) - 0.01;
+        // The frame is part of the hull. Check the tilted paper against its outer edges.
+        Box hull = box(body.getFirst());
         double angle = Math.toRadians(10);
-        double pivot = value(picture, "pivot", 1);
-        double depth = value(picture, "pivot", 2);
-        double far =
-                depth + (front - depth) * Math.cos(angle) - (paper.y - pivot) * Math.sin(angle);
+        double pivot = value(fossil, "pivot", 1);
+        double depth = value(fossil, "pivot", 2);
+        double offset = pivot + (front - depth) * Math.sin(angle);
+        double bottom = offset + (paper.y - pivot) * Math.cos(angle);
+        double top = offset + (paper.top - pivot) * Math.cos(angle);
+        double far = depth + (front - depth) * Math.cos(angle) - (paper.y - pivot) * Math.sin(angle);
+        Box projected = new Box(paper.x, bottom, front, paper.right, top, far);
+        assertTrue(hull.covers(projected, 0));
         for (var bone : model.values()) {
             for (var cube : cubes(bone)) {
                 Box part = box(cube);
-                if (part.overlaps(opening)) {
+                if (part.overlaps(projected)) {
                     if (cube.has("rotation")) {
-                        assertEquals(picture.get("rotation"), cube.get("rotation"));
-                        assertEquals(picture.get("pivot"), cube.get("pivot"));
+                        assertEquals(fossil.get("rotation"), cube.get("rotation"));
+                        assertEquals(fossil.get("pivot"), cube.get("pivot"));
                         assertTrue(part.z > front, cube::toString);
                     } else {
                         assertTrue(part.z > far, cube::toString);
@@ -100,9 +110,13 @@ class ModelFaultsTest {
     }
 
     @Test
-    void theForearmEndsAreSeparateInsideTheElbow() throws IOException {
-        var arm = cubes(bones(INCUBATOR).get("RoboticHand3"));
-        assertEquals(0.02, box(arm.get(3)).rear - box(arm.get(2)).rear, EPSILON);
+    void bothSidesOfTheForearmClearTheUpperArm() throws IOException {
+        var model = bones(INCUBATOR);
+        Box upper = first(model, "RoboticHand2");
+        Box shaft = box(cubes(model.get("RoboticHand3")).get(3));
+        // The elbow turns only around X. Both distances stay constant as it bends.
+        assertEquals(0.02, shaft.x - upper.x, EPSILON);
+        assertEquals(0.02, upper.right - shaft.right, EPSILON);
     }
 
     @Test
@@ -137,7 +151,10 @@ class ModelFaultsTest {
         var names = List.of("stored", "output", "fuel");
         for (int i = 0; i < names.size(); i++) {
             Box panel = box(door.get(5 + 6 * i));
-            Box plate = box(door.get(6 + 6 * i));
+            var backing = door.get(6 + 6 * i);
+            Box plate = box(backing);
+            assertTrue(backing.getAsJsonObject("uv").has("south"));
+            assertEquals(plate.z, plate.rear, EPSILON);
             Box bar = first(model, "meter_" + names.get(i));
             // The clear texels are the rightmost model pixel, from 0.5 to 4 px up.
             Box slot =
@@ -151,8 +168,24 @@ class ModelFaultsTest {
             assertTrue(bar.covers(slot, 0), names.get(i));
             assertTrue(plate.z > box(door.getFirst()).rear);
             assertTrue(plate.z < bar.z && bar.z < panel.z);
-            // A 45 degree sight line shifts by one pixel per pixel of depth.
-            assertTrue(plate.covers(slot, panel.z - plate.z), names.get(i));
+            // The frame hides the extra width at the open ends of the slots.
+            Box rim = box(door.get(1 + 6 * i));
+            assertTrue(plate.covers(panel, 0), names.get(i));
+            assertEquals(panel.x, plate.x, EPSILON);
+            assertEquals(panel.right + 0.3, plate.right, EPSILON);
+            assertEquals(panel.y, plate.y, EPSILON);
+            assertEquals(panel.top, plate.top, EPSILON);
+            assertEquals(panel.right, rim.x, EPSILON);
+            assertTrue(plate.right < rim.right && rim.z < plate.z && plate.z < rim.rear);
+            for (var bone : model.values()) {
+                for (var cube : cubes(bone)) {
+                    Box part = box(cube);
+                    if (cube != backing && part.overlaps(plate)) {
+                        assertTrue(Math.abs(part.z - plate.z) > EPSILON, cube::toString);
+                        assertTrue(Math.abs(part.rear - plate.z) > EPSILON, cube::toString);
+                    }
+                }
+            }
             if (i == 1) {
                 Box overload = first(model, "meter_output_overload");
                 assertTrue(overload.covers(slot, 0));
@@ -198,7 +231,7 @@ class ModelFaultsTest {
     }
 
     @Test
-    void theUpperLegCornersStayBelowTheBackAtEveryRunKey() throws IOException {
+    void theUndertailStaysBelowTheTailTopAtEveryRunKey() throws IOException {
         var model = bones(GALLIMIMUS);
         var run =
                 read("animations/entity/gallimimus.animation.json")
@@ -212,19 +245,22 @@ class ModelFaultsTest {
                 assertTrue(times.containsAll(channel.getValue().getAsJsonObject().keySet()));
             }
         }
-        // The hips form the back. The legs extend below it and out at the sides.
-        double top = first(model, "hips").top;
+        double top = first(model, "tail1").top;
+        List<String> above = new ArrayList<>();
         for (String time : times) {
-            Matrix4d back = pose(model, run, "hips", time).invert();
-            for (String leg : List.of("legUpperLeft", "legUpperRight")) {
-                Matrix4d relative = new Matrix4d(back).mul(pose(model, run, leg, time));
-                Box thigh = first(model, leg);
-                for (int corner = 0; corner < 8; corner++) {
-                    Vector3d point = relative.transformPosition(thigh.corner(corner));
-                    assertTrue(point.y < top, leg + " at " + time + " s, corner " + point);
+            Matrix4d relative =
+                    pose(model, run, "tail1", time).invert().mul(pose(model, run, "undertail", time));
+            for (var cube : cubes(model.get("undertail"))) {
+                Box part = box(cube);
+                for (double x : new double[] {part.x, part.right}) {
+                    var corner = new Vector3d(x, part.top, part.rear);
+                    if (relative.transformPosition(corner).y >= top) {
+                        above.add(time + " s at " + corner);
+                    }
                 }
             }
         }
+        assertTrue(above.isEmpty(), above::toString);
     }
 
     // In file coordinates GeckoLib's X mirror reverses the Y and Z turns.
@@ -318,7 +354,45 @@ class ModelFaultsTest {
         checkTexture(
                 GALLIMIMUS,
                 256,
-                "6199ce21762cfd0460966284d159ad9f9d269fe975c9f789e8effbb6a607b569");
+                "3f513d79fc999a6191e5094125fbcac59958995481457578fa5e3aafbdd20796");
+        var parts = cubes(bones(GALLIMIMUS).get("undertail"));
+        assertEquals(2, parts.size());
+        checkTailSkin(parts.getFirst(), 28.88, 30.98, 10.05);
+        checkTailSkin(parts.getLast(), 30.98, 32.88, 9.2);
+        checkFace(parts.getFirst().getAsJsonObject("uv"), "down", 78, 212, 4, -9);
+        // The lower cube closes the step. A second face here would share its plane.
+        assertFalse(parts.getLast().getAsJsonObject("uv").has("down"));
+    }
+
+    // The original 8.8 px depth takes nine texture units. Each face maps linearly, so
+    // matching both ends of each axis keeps every surviving texel in its old position.
+    private static void checkTailSkin(JsonObject cube, double bottom, double top, double rear) {
+        Box part = box(cube);
+        assertEquals(-2, part.x, EPSILON);
+        assertEquals(2, part.right, EPSILON);
+        assertEquals(1.25, part.z, EPSILON);
+        assertEquals(bottom, part.y, EPSILON);
+        assertEquals(top, part.top, EPSILON);
+        assertEquals(rear, part.rear, EPSILON);
+        double v = 212 + (32.88 - top);
+        double height = top - bottom;
+        double crop = (10.05 - rear) * 9 / 8.8;
+        var uv = cube.getAsJsonObject("uv");
+        checkFace(uv, "north", 74, v, 4, height);
+        checkFace(uv, "south", 87, v, 4, height);
+        checkFace(uv, "east", 65 + crop, v, 9 - crop, height);
+        checkFace(uv, "west", 78, v, 9 - crop, height);
+        checkFace(uv, "up", 74, 203 + crop, 4, 9 - crop);
+    }
+
+    private static void checkFace(
+            JsonObject uv, String name, double u, double v, double width, double height) {
+        JsonObject face = uv.getAsJsonObject(name);
+        assertNotNull(face, name);
+        assertEquals(u, value(face, "uv", 0), EPSILON, name);
+        assertEquals(v, value(face, "uv", 1), EPSILON, name);
+        assertEquals(width, value(face, "uv_size", 0), EPSILON, name);
+        assertEquals(height, value(face, "uv_size", 1), EPSILON, name);
     }
 
     // The original face rectangles in file order, with the spout next to its Diamond tank.
@@ -414,13 +488,6 @@ class ModelFaultsTest {
                     && right >= other.right + margin - EPSILON
                     && y <= other.y - margin + EPSILON
                     && top >= other.top + margin - EPSILON;
-        }
-
-        private Vector3d corner(int index) {
-            return new Vector3d(
-                    (index & 1) == 0 ? x : right,
-                    (index & 2) == 0 ? y : top,
-                    (index & 4) == 0 ? z : rear);
         }
     }
 }

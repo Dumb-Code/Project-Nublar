@@ -24,9 +24,10 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
+import org.joml.Matrix4f;
 
 /** Four meters and three screen pictures of one Processor in view. Render thread only. */
-final class ProcessorScreens extends ScreenState {
+public final class ProcessorScreens extends ScreenState {
     static final int PROGRESS = 0;
     static final int WATER = 1;
     private static final int COLUMN_A = 2;
@@ -38,6 +39,8 @@ final class ProcessorScreens extends ScreenState {
     private static final int PAINTED_B = 3;
     private static final int COLUMN_STEP = 10; // D568 guess, in ticks.
     private static final int TEXTURE_SIZE = 128;
+    // Cover the fossil at an angle across the 0.01 pixel gap between the two faces.
+    private static final float PAPER_MARGIN = 0.04f;
     private static final float GHOST_ALPHA =
             0.6f; // Guess: at 0.35 nobody saw a skull. The lead asked for "translucent".
 
@@ -303,6 +306,12 @@ final class ProcessorScreens extends ScreenState {
                         Constants.modLoc("textures/machine/processor_readout.png"));
     }
 
+    /** Extends the paper past all four fossil edges in the local pixel plane. */
+    public static void fitLeftPaper(Matrix4f pose) {
+        pose.translate(-PAPER_MARGIN, -PAPER_MARGIN, 0)
+                .scale(1 + 2 * PAPER_MARGIN / LEFT.width(), 1 + 2 * PAPER_MARGIN / LEFT.height(), 1);
+    }
+
     private final class Display extends ScreenLayer.Picture {
         private final Box glass;
         private final CustomGeometryRenderer paper = this::paper;
@@ -315,7 +324,18 @@ final class ProcessorScreens extends ScreenState {
 
         @Override
         protected void paint(PoseStack poses, SubmitNodeCollector tasks, int order) {
-            tasks.order(order).submitCustomGeometry(poses, Textures.PAINT, this.paper);
+            if (this.glass == LEFT) {
+                // Only the paper grows. Keep the original UVs and the size of the skull and item.
+                poses.pushPose();
+                try {
+                    fitLeftPaper(poses.last().pose());
+                    tasks.order(order).submitCustomGeometry(poses, Textures.PAINT, this.paper);
+                } finally {
+                    poses.popPose();
+                }
+            } else {
+                tasks.order(order).submitCustomGeometry(poses, Textures.PAINT, this.paper);
+            }
             advanceLayer(poses);
             if (this.glass == LEFT && picture == LeftPicture.ITEM) {
                 submitInput(poses, tasks);

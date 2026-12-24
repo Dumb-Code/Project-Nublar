@@ -164,14 +164,10 @@ final class IncubatorGeoBonesTest {
     private static final List<Integer> STRIPS = List.of(1, 2, 3, 4, 5, 6, 7, 10);
     private static final List<Integer> TRAY_AND_BUTTON = List.of(0, 8, 9);
 
-    /**
-     * The artist's own cubes that share a plane. Each pair was there before the longer arm. The two
-     * pairs of the elbow lie beside the joint, the others are inside or under other cubes.
-     */
+    /** Only the hidden faces inside the joint and the body still share a plane. */
     private static final Set<String> OLD_SHARED_PLANES =
             Set.of(
-                    "RoboticHand2.0 RoboticHand3.3 east",
-                    "RoboticHand2.0 RoboticHand3.3 west",
+                    "RoboticHand3.2 RoboticHand3.3 south",
                     "body.0 body.1 down",
                     "body.3 body.4 down",
                     "body.3 body.4 up");
@@ -248,8 +244,8 @@ final class IncubatorGeoBonesTest {
         OLD_ARM_SIZES.forEach((name, sizes) -> changed.addAll(resizedCubes(name, sizes)));
         assertEquals(new TreeSet<>(SHAFTS), changed);
         assertSize(cubes("RoboticHand2").getFirst(), 3, 9.230_77, 3);
-        assertSize(cubes("RoboticHand3").get(2), 3.5, 2, 7.667_86);
-        assertSize(cubes("RoboticHand3").get(3), 3, 3, 9.225_43);
+        assertSize(cubes("RoboticHand3").get(2), 3.5, 2, 7.687_86);
+        assertSize(cubes("RoboticHand3").get(3), 2.96, 3, 9.225_43);
     }
 
     private List<String> resizedCubes(String name, String oldSizes) {
@@ -280,9 +276,10 @@ final class IncubatorGeoBonesTest {
         for (int index : List.of(2, 3)) {
             JsonObject forearm = cubes("RoboticHand3").get(index).deepCopy();
             shift(forearm, "origin", 1, -ELBOW_LIFT);
-            if (index == 2) {
-                // Its hidden end stands 0.02 short of cube 3 inside the elbow.
-                shift(forearm, "size", 2, 0.02);
+            if (index == 3) {
+                // Undo the inset on both sides before comparing with the original shaft.
+                shift(forearm, "origin", 0, -0.02);
+                shift(forearm, "size", 0, 0.04);
             }
             shrink(forearm, 2, -2.012_5, OLD_FOREARM_REACH / FOREARM_REACH);
             assertEquals(FOREARM.get(index), cubeHash(forearm));
