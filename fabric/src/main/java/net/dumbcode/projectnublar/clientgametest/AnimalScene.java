@@ -347,7 +347,9 @@ final class AnimalScene {
         for (AnimationController<Dinosaur> controller :
                 manager.getAnimationControllers().values()) {
             RawAnimation raw = controller.getCurrentRawAnimation();
-            if (controller.getPlayState() == PlayState.CONTINUE && raw != null) {
+            // The stance holds the legs of a standing animal. It plays no clip of the files.
+            boolean isStance = controller.getName().equals("stance");
+            if (controller.getPlayState() == PlayState.CONTINUE && raw != null && !isStance) {
                 names.add(raw.getAnimationStages().getFirst().animationName());
             }
         }

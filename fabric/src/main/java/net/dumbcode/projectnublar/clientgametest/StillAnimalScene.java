@@ -116,7 +116,7 @@ final class StillAnimalScene {
      * Hands the lines of the hitboxes to the next frame. Fabric draws its picture outside of the
      * game's frame loop, where the game's own lines are kept for the tick and never drawn.
      */
-    private static void showHitboxes(Minecraft client) {
+    static void showHitboxes(Minecraft client) {
         if (!client.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)) {
             return;
         }
