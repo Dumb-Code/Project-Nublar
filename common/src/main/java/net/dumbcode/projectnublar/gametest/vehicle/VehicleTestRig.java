@@ -48,6 +48,14 @@ import org.jetbrains.annotations.Nullable;
  * <b>connected</b> player has a real packet listener that keeps each packet in place of sending it,
  * so the server takes his moves as those of a client: {@link Connected#move} sends any move, and
  * {@link Connected#honestTicks} plays a client that does not cheat.
+ *
+ * <p>Every one of them plays in <b>survival</b>. The GameTest server starts a connected player in
+ * creative, so the rig changes that. A test that needs creative sets it itself after the call.
+ *
+ * <p>A test on damage: a connected player can be hurt at once. Minecraft protects a player only
+ * until his client has loaded, and the rig says that it has. Read his health in the tick of the
+ * hit: with full food he heals within 10 ticks. After a hit he takes no second one that is not
+ * harder for 10 ticks. A player with his head in a block loses health too, also in a vehicle.
  */
 public final class VehicleTestRig {
     private VehicleTestRig() {
@@ -119,8 +127,8 @@ public final class VehicleTestRig {
     }
 
     /**
-     * Seats a player with a real packet listener behind the wheel, so his client runs the car. The
-     * server takes his vehicle moves at once.
+     * Seats a survival player with a real packet listener behind the wheel, so his client runs the
+     * car. The server takes his vehicle moves at once.
      *
      * @param helper the test
      * @param vehicle a finished vehicle
@@ -135,8 +143,12 @@ public final class VehicleTestRig {
     }
 
     /**
-     * Puts a player with a real packet listener on foot into the test. He sees the vehicles near
-     * him, so {@link Connected#sent} tells what another player's client would get.
+     * Puts a survival player with a real packet listener on foot into the test. He sees the
+     * vehicles near him, so {@link Connected#sent} tells what another player's client would get.
+     *
+     * <p>He stays where he is put, also in the air: only a client lets its player fall. But after a
+     * {@link Connected#walk} to a place with nothing under him the server kicks him for flying in
+     * 80 ticks, so give him a floor.
      *
      * @param helper the test
      * @param at the block that he stands in, inside the test's template
@@ -152,6 +164,12 @@ public final class VehicleTestRig {
         RigPlayer player = new RigPlayer(level);
         player.setPos(place);
         RecordingListener listener = new RecordingListener(player);
+        player.setGameMode(GameType.SURVIVAL);
+        helper.assertTrue(
+                player.gameMode() == GameType.SURVIVAL
+                        && !player.hasInfiniteMaterials()
+                        && !player.getAbilities().invulnerable,
+                "the connected player does not play in survival");
         level.addNewPlayer(player);
         listener.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
 
@@ -246,6 +264,49 @@ public final class VehicleTestRig {
         }
 
         /**
+         * Gives the car that he drives a speed at once, as his client has it, so that a short track
+         * is long enough for a run at full speed. The car rolls straight along its nose. Call it
+         * before he steers or drifts: only the speed changes, so a car in a curve or a slide stays
+         * in it. The vehicle moves with the next {@link #honestTicks}.
+         *
+         * <p>The server's guard sees no speed, only the way of each move, and gives him one tick's
+         * worth of way per server tick. So that it does not refuse the first step at full speed:
+         *
+         * <ul>
+         *   <li>Wait two ticks after the vehicle was built, so that it stands on its floor.
+         *   <li>If he has sent moves before, wait {@code vehicles.server_check.budget_ticks} ticks
+         *       (4) with no move, so that his allowance is full again. A new driver starts with a
+         *       full one.
+         *   <li>Then send one client tick per server tick. Late ticks that come together need as
+         *       many quiet server ticks before them, and no more than that budget.
+         *   <li>Take no speed above the boosted top speed of the vehicle: the guard sets that back,
+         *       as it should.
+         * </ul>
+         *
+         * @param blocksPerSecond the speed; below 0 in reverse
+         * @throws IllegalStateException if he drives no vehicle
+         */
+        public void rollAt(double blocksPerSecond) {
+            vehicleOfClientCar();
+            clientCar.speed = blocksPerSecond;
+            clientCar.oldSpeed = blocksPerSecond;
+        }
+
+        /** Returns the vehicle that he rides. His client starts anew, at rest, with another one. */
+        private VehicleEntity vehicleOfClientCar() {
+            if (!(player.getVehicle() instanceof VehicleEntity vehicle)) {
+                throw new IllegalStateException("The player drives no vehicle");
+            }
+            if (clientCarOf != vehicle) {
+                clientCarOf = vehicle;
+                serverReacts = false;
+                silentGasTicks = 0;
+                stopClientCar(vehicle);
+            }
+            return vehicle;
+        }
+
+        /**
          * Drives as a client that does not cheat: each tick runs {@link VehicleDrive#moveCar}, the
          * same step that a real client runs, on his own copy of the car state, and sends where the
          * car came out. All of it happens in the present server tick, so more than one tick here is
@@ -264,15 +325,7 @@ public final class VehicleTestRig {
          *     moved the vehicle nor answered him
          */
         public Vec3 honestTicks(int heldBits, int ticks) {
-            if (!(player.getVehicle() instanceof VehicleEntity vehicle)) {
-                throw new IllegalStateException("The player drives no vehicle");
-            }
-            if (clientCarOf != vehicle) {
-                clientCarOf = vehicle;
-                serverReacts = false;
-                silentGasTicks = 0;
-                stopClientCar(vehicle);
-            }
+            VehicleEntity vehicle = vehicleOfClientCar();
             Vec3 start = vehicle.position();
 
             CarInput input = CarInput.ofBits(heldBits);
