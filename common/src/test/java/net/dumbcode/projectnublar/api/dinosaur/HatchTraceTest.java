@@ -134,8 +134,105 @@ class HatchTraceTest {
                         + " colours={plain/body=#012ABC saturation=80 opacity=90 tint=70"
                         + " FROM_DRIVE,"
                         + " sorna/body=#503020 saturation=100 opacity=100 tint=100 ROLLED}"
-                        + " riskBehaviour=LONER",
+                        + " riskBehaviour=LONER"
+                        + " skinSet=<own>"
+                        + " pigmentCopies={dark=normal/normal, yellow=normal/normal,"
+                        + " red=normal/normal, cells=normal/normal}"
+                        + " shown=[] strength=0.0 patches=none patchSeed=0"
+                        + " vitiligo=none chimera=none",
                 trace.line());
+    }
+
+    /**
+     * An animal of the Sorna set that shows two conditions, carries a third one, and has patches,
+     * vitiligo and a second half: the trace names each. The vitiligo has not spread at the hatch.
+     */
+    @Test
+    void theTraceNamesTheCopiesTheLookAndTheSkinSet() {
+        PigmentGenes genes =
+                PigmentGenes.NORMAL
+                        .with(
+                                PigmentGene.DARK,
+                                PigmentCondition.ALBINO,
+                                PigmentCondition.MELANISTIC)
+                        .with(
+                                PigmentGene.RED,
+                                PigmentCondition.NORMAL,
+                                PigmentCondition.ERYTHRISTIC)
+                        .with(
+                                PigmentGene.CELLS,
+                                PigmentCondition.PIEBALD,
+                                PigmentCondition.PIEBALD);
+        String look =
+                "pigmentCopies={dark=albino/melanistic, yellow=normal/normal,"
+                        + " red=normal/erythristic, cells=piebald/piebald}"
+                        + " shown=[albino, piebald] strength=0.75 patches=mottled patchSeed=42"
+                        + " vitiligo={pattern=face_first, step=%d/16}"
+                        + " chimera={split=slanted, shown=[xanthic], eye=right #00FF7F}";
+        DinoData baby = lookOf("sorna", genes, twoHalves());
+        HatchTrace trace =
+                HatchTrace.from(
+                        SpeciesDataCodecTest.full().entityType(),
+                        FIRST,
+                        genome(),
+                        EggHatch.babyId(FIRST),
+                        baby);
+        String line = trace.line();
+        String end = " riskBehaviour=NONE skinSet=sorna " + look.formatted(0);
+        assertTrue(line.endsWith(end), line);
+        // The Debug Stick asks later in the life of the animal, with the set that it wears.
+        assertEquals("skinSet=<own> " + look.formatted(5), HatchTrace.lookText("", baby, 5));
+        assertTrue(
+                HatchTrace.lookText("a\r\nb", baby, 5).startsWith("skinSet=a\\r\\nb "),
+                "a saved id cannot break the line");
+    }
+
+    private static PigmentLook twoHalves() {
+        PigmentLook.HalfLook main =
+                new PigmentLook.HalfLook(
+                        0.75,
+                        42,
+                        Optional.of(new PigmentLook.Piebald(PiebaldPattern.MOTTLED, 9, 0.5)),
+                        0);
+        PigmentLook.Chimera second =
+                new PigmentLook.Chimera(
+                        Map.of(),
+                        PigmentGenes.NORMAL.with(
+                                PigmentGene.YELLOW,
+                                PigmentCondition.XANTHIC,
+                                PigmentCondition.XANTHIC),
+                        PigmentLook.HalfLook.NONE,
+                        ChimeraSplit.SLANTED,
+                        30,
+                        0x00FF7F,
+                        EyeSide.RIGHT);
+        return new PigmentLook(
+                main,
+                Optional.of(
+                        new PigmentLook.Vitiligo(
+                                VitiligoPattern.FACE_FIRST, 100, 3, 0.4, 1_600, 1)),
+                Optional.of(second));
+    }
+
+    /** A genome that wears a skin set and has these pigment genes and this rolled look. */
+    private static DinoData lookOf(String set, PigmentGenes genes, PigmentLook look) {
+        Phenotype skin = new Phenotype(Optional.of(set), Optional.empty(), Optional.empty());
+        CloneVariation variation =
+                new CloneVariation(
+                        Map.of(),
+                        1,
+                        Optional.of(Gender.MALE),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of(),
+                        Optional.empty(),
+                        false,
+                        false,
+                        look);
+        return genome().withPigment(genes)
+                .withVariation(variation)
+                .withLookChoices(
+                        new LookChoices(skin, Optional.empty(), Optional.empty(), List.of()));
     }
 
     private static DinoData genome() {

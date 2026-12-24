@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 
@@ -213,6 +215,41 @@ class PigmentGenesTest {
                 genes.shown(),
                 "in gene order, without the one copy of the red gene");
         assertEquals(PigmentCondition.NORMAL, genes.shown(PigmentGene.RED));
+    }
+
+    /** One hidden copy of two genes: neither shows, and the line of a sample names both. */
+    @Test
+    void aCarrierOfTwoConditionsNamesBoth() {
+        PigmentGenes carrier =
+                dark(PigmentCondition.NORMAL, PigmentCondition.ALBINO)
+                        .with(
+                                PigmentGene.CELLS,
+                                PigmentCondition.LEUCISTIC,
+                                PigmentCondition.NORMAL);
+        assertEquals(List.of(), carrier.shown());
+        assertCarries(
+                carrier,
+                "pigment.projectnublar.carries.albino, pigment.projectnublar.carries.leucistic");
+        assertCarries(
+                dark(PigmentCondition.MELANISTIC, PigmentCondition.INO),
+                "pigment.projectnublar.carries.melanistic, pigment.projectnublar.carries.ino");
+        assertCarries(
+                dark(PigmentCondition.ALBINO, PigmentCondition.ALBINO),
+                "pigment.projectnublar.carries.albino");
+    }
+
+    @Test
+    void aNormalAnimalCarriesNothing() {
+        assertCarries(PigmentGenes.NORMAL, "pigment.projectnublar.carries.normal");
+    }
+
+    /** A test has no mod language file, so each name reads as its translation key. */
+    private static void assertCarries(PigmentGenes genes, String names) {
+        TranslatableContents line =
+                (TranslatableContents) PigmentGenes.carriedText(genes).getContents();
+        assertEquals("pigment.projectnublar.carries", line.getKey());
+        assertEquals(1, line.getArgs().length);
+        assertEquals(names, ((Component) line.getArgs()[0]).getString());
     }
 
     @Test

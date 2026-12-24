@@ -9,6 +9,9 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import net.dumbcode.projectnublar.Constants;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.util.RandomSource;
 
 /**
@@ -21,6 +24,9 @@ import net.minecraft.util.RandomSource;
 public final class PigmentGenes {
     /** An animal with no condition: every copy is normal. */
     public static final PigmentGenes NORMAL = new PigmentGenes(Map.of());
+
+    /** The line {@link #carriedText}; its argument is the list of the names. */
+    public static final String CARRIES_KEY = "pigment." + Constants.MODID + ".carries";
 
     /**
      * The saved form: under each gene's name the {@code first} and the {@code second} copy, by
@@ -137,6 +143,45 @@ public final class PigmentGenes {
      */
     public List<PigmentCondition> shown() {
         return shown;
+    }
+
+    /**
+     * Returns the line that tells a player what an animal can pass on, such as {@code Carries:
+     * albinism, leucism}. It names each condition of which the animal has a copy one time, in the
+     * order of the genes, also one that the animal shows. An animal with normal copies alone gets
+     * {@code Carries: nothing}.
+     *
+     * @param genes the genes of the animal
+     * @return the translated line
+     */
+    public static Component carriedText(PigmentGenes genes) {
+        List<PigmentCondition> carried = new ArrayList<>();
+        for (PigmentGene gene : PigmentGene.values()) {
+            Copies ofGene = genes.copies(gene);
+            if (ofGene.first() != PigmentCondition.NORMAL) {
+                carried.add(ofGene.first());
+            }
+            if (ofGene.second() != PigmentCondition.NORMAL && ofGene.second() != ofGene.first()) {
+                carried.add(ofGene.second());
+            }
+        }
+        if (carried.isEmpty()) {
+            carried.add(PigmentCondition.NORMAL);
+        }
+        return Component.translatable(
+                CARRIES_KEY,
+                ComponentUtils.formatList(
+                        carried,
+                        ComponentUtils.DEFAULT_NO_STYLE_SEPARATOR,
+                        condition -> Component.translatable(carriedNameKey(condition))));
+    }
+
+    /**
+     * Returns the translation key of a condition's name in {@link #carriedText}, such as {@code
+     * albinism}; for {@link PigmentCondition#NORMAL} that of {@code nothing}.
+     */
+    public static String carriedNameKey(PigmentCondition condition) {
+        return CARRIES_KEY + "." + condition.getSerializedName();
     }
 
     @Override

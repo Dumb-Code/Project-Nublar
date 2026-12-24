@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.ChimeraSplit;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.ColourDistance;
@@ -19,16 +20,26 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
+import net.dumbcode.projectnublar.api.dinosaur.EyeSide;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.HatchInput;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
+import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PiebaldPattern;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.dinosaur.VitiligoPattern;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -64,6 +75,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code twoeggsofonegenomehatchanimalswithdifferentvalues}
  *   <li>{@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance}
  *   <li>{@code thedebugsticknamestheriskbehaviour}
+ *   <li>{@code thedebugsticknamestheskinsetthecopiesandthelook}
  *   <li>{@code aneggitemcarriesnorolledvalue}
  *   <li>{@code abredyoungrollsitsownvalues}
  *   <li>{@code ahatchlingstartswithfullstaminaatitseditedmaximum}
@@ -78,9 +90,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * </ul>
  *
  * {@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance} sets one risk number of the
- * server file for its run and puts it back at the end. {@code abredyoungneverrunsthefamilydraw}
- * does the same with the Velociraptor's species record, so it runs only on the GameTest server
- * ({@link SpeciesRecordSwap}).
+ * server file for its run and puts it back at the end. {@code abredyoungneverrunsthefamilydraw} and
+ * {@code thedebugsticknamestheskinsetthecopiesandthelook} do the same with the Velociraptor's
+ * species record, so they run only on the GameTest server ({@link SpeciesRecordSwap}).
  */
 public final class GenomeHatchGameTests {
     /** The risky eggs of the risk behaviour test: each must hatch with a risk behaviour. */
@@ -119,6 +131,9 @@ public final class GenomeHatchGameTests {
 
     /** The young of the family test. */
     private static final int FAMILY_YOUNG = 50;
+
+    /** The second skin set of the Velociraptor in the Debug Stick's look test. */
+    private static final String LOOK_SET = "debug_set";
 
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
@@ -215,6 +230,100 @@ public final class GenomeHatchGameTests {
         helper.assertValueEqual(
                 DebugStick.riskBehaviourLine(calm), "Risk behaviour: none", "a calm animal's line");
         helper.succeed();
+    }
+
+    /**
+     * The Debug Stick's info dump names the skin set that an animal wears, its pigment copies and
+     * its pigment look. The vitiligo of the animal started 500 ticks ago and takes 1600 ticks, so
+     * it is at step 5 of 16. An animal with nothing rolled has the base set and normal copies.
+     */
+    public static void theDebugStickNamesTheSkinSetTheCopiesAndTheLook(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        SpeciesData record = loaded.get(type);
+        SpeciesData.Variant set = new SpeciesData.Variant(LOOK_SET, "badlands", LOOK_SET);
+        SpeciesData twoSets = record.withLook(record.look().withVariants(List.of(set)));
+        try {
+            SpeciesRegistry.replace(HerdGameTests.withRecord(loaded, type, twoSets));
+            Dinosaur animal = GenomeGameTests.hatch(helper, type, genome -> {});
+            animal.setDinoData(
+                    withPigmentLook(
+                            animal.getDinoData(), GrowthClock.now(helper.getLevel()) - 500));
+            helper.assertValueEqual(
+                    DebugStick.lookLine(animal),
+                    "Look: skinSet=debug_set pigmentCopies={dark=albino/albino,"
+                            + " yellow=normal/normal, red=normal/erythristic,"
+                            + " cells=piebald/piebald} shown=[albino, piebald] strength=0.75"
+                            + " patches=mottled patchSeed=42"
+                            + " vitiligo={pattern=face_first, step=5/16}"
+                            + " chimera={split=slanted, shown=[xanthic], eye=right #00FF7F}",
+                    "the line of an animal with every pigment value");
+
+            Dinosaur plain = GenomeGameTests.hatch(helper, type, genome -> {});
+            helper.assertValueEqual(
+                    DebugStick.lookLine(plain),
+                    "Look: skinSet=<own> pigmentCopies={dark=normal/normal,"
+                            + " yellow=normal/normal, red=normal/normal, cells=normal/normal}"
+                            + " shown=[] strength=0.0 patches=none patchSeed=0"
+                            + " vitiligo=none chimera=none",
+                    "the line of an animal with nothing rolled");
+        } finally {
+            SpeciesRegistry.replace(loaded);
+        }
+        helper.succeed();
+    }
+
+    /** A genome of the test's skin set with a value for each part of the Debug Stick's line. */
+    private static DinoData withPigmentLook(DinoData genome, long vitiligoStart) {
+        PigmentLook.HalfLook main =
+                new PigmentLook.HalfLook(
+                        0.75,
+                        42,
+                        Optional.of(new PigmentLook.Piebald(PiebaldPattern.MOTTLED, 9, 0.5)),
+                        0);
+        PigmentLook.Vitiligo vitiligo =
+                new PigmentLook.Vitiligo(
+                        VitiligoPattern.FACE_FIRST, vitiligoStart, 3, 0.4, 1_600, 1);
+        PigmentLook.Chimera second =
+                new PigmentLook.Chimera(
+                        Map.of(),
+                        showing(PigmentGenes.NORMAL, PigmentGene.YELLOW, PigmentCondition.XANTHIC),
+                        PigmentLook.HalfLook.NONE,
+                        ChimeraSplit.SLANTED,
+                        30,
+                        0x00FF7F,
+                        EyeSide.RIGHT);
+        PigmentGenes albino =
+                showing(PigmentGenes.NORMAL, PigmentGene.DARK, PigmentCondition.ALBINO);
+        PigmentGenes genes =
+                showing(albino, PigmentGene.CELLS, PigmentCondition.PIEBALD)
+                        .with(
+                                PigmentGene.RED,
+                                PigmentCondition.NORMAL,
+                                PigmentCondition.ERYTHRISTIC);
+        CloneVariation variation =
+                new CloneVariation(
+                        Map.of(),
+                        1,
+                        Optional.of(Gender.FEMALE),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of(),
+                        Optional.empty(),
+                        false,
+                        false,
+                        new PigmentLook(main, Optional.of(vitiligo), Optional.of(second)));
+        Phenotype skin = new Phenotype(Optional.of(LOOK_SET), Optional.empty(), Optional.empty());
+        return genome.withPigment(genes)
+                .withVariation(variation)
+                .withLookChoices(
+                        new LookChoices(skin, Optional.empty(), Optional.empty(), List.of()));
+    }
+
+    private static PigmentGenes showing(
+            PigmentGenes genes, PigmentGene gene, PigmentCondition condition) {
+        return genes.with(gene, condition, condition);
     }
 
     /**
