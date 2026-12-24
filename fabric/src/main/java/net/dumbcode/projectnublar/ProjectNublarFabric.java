@@ -40,6 +40,7 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.IdAliases;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.dumbcode.projectnublar.world.ChunkLoads;
+import net.dumbcode.projectnublar.world.LevelWork;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -70,8 +71,8 @@ import net.neoforged.fml.config.ModConfig;
  * animal card and gene data sync, the wire-spool repair and the power network tick, the
  * Sequencer's view and answer hooks and the count of the server file's loads, the growth clock's
  * tick and join sync, the hook of each server data load, the reset of the weight classes at each
- * server stop, the path budget of the GameTest server and its chunk load hook, plus the Fabric-only
- * Team Reborn Energy switch. The client entry point is
+ * server stop, the work queue of each server level, the path budget of the GameTest server and its
+ * chunk load hook, plus the Fabric-only Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
@@ -201,6 +202,9 @@ public class ProjectNublarFabric implements ModInitializer {
         // The growth clock looks at the overworld's day time only; it skips the other levels.
         ServerTickEvents.END_LEVEL_TICK.register(
                 level -> GrowthClock.get(level.getServer()).tick(level));
+        // Each tick some units of the work queue; at the stop, before the last save, all of them.
+        ServerTickEvents.END_LEVEL_TICK.register(LevelWork::endLevelTick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(LevelWork::finishAll);
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
     }
 

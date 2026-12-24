@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.world.ChunkLoads;
+import net.dumbcode.projectnublar.world.LevelWork;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
@@ -42,6 +43,7 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
@@ -50,8 +52,8 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  * fence repair, fossil pouch pickup, pouch use on the Processor, the registration of the machine
  * tester commands ({@link MachineCommand}), the machine turbo reset at each server start, the
  * power network tick of each server level, the growth clock's tick and join sync, the hook of each
- * server data load, the reset of the weight classes at each server stop, the path budget of the
- * GameTest server and its chunk load hook.
+ * server data load, the reset of the weight classes at each server stop, the work queue of each
+ * server level, the path budget of the GameTest server and its chunk load hook.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -293,6 +295,30 @@ public final class NeoForgeGameEvents {
         if (event.getLevel() instanceof ServerLevel level) {
             GrowthClock.get(level.getServer()).tick(level);
         }
+    }
+
+    /**
+     * Runs the per-level steps and some units of the work queue at the end of each server level's
+     * tick ({@link LevelWork#endLevelTick}).
+     *
+     * @param event the end of one level's tick, on the client or the server
+     */
+    @SubscribeEvent
+    public static void tickLevelWork(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            LevelWork.endLevelTick(level);
+        }
+    }
+
+    /**
+     * Runs the work queues to their end when the server stops ({@link LevelWork#finishAll}), so no
+     * drop is lost. NeoForge does not post this event when a server crashes.
+     *
+     * @param event the stop of a server, before its last save
+     */
+    @SubscribeEvent
+    public static void finishLevelWork(ServerStoppingEvent event) {
+        LevelWork.finishAll(event.getServer());
     }
 
     private NeoForgeGameEvents() {

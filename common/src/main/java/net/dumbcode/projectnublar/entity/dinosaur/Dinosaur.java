@@ -480,6 +480,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private boolean charging;
     /** Server: what blocks are for the body ({@link #blockFilter()}). */
     private final BlockFilter.OfAnimal blockFilter = new BlockFilter.OfAnimal(this);
+    /** Server: the leaves and logs that the body breaks on its way. */
+    private final BodyBreaks bodyBreaks = new BodyBreaks(this);
     /**
      * Server: the game time of the next natural heal ({@link GenomeEffects#tickRegen}, D922), or
      * {@link GenomeEffects#REGEN_NOT_SET}. Not saved: after a load the first heal comes one
@@ -1437,9 +1439,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
-    /** Each move of the body, also a push. The control settles whether it may step up. */
+    /**
+     * Each move of the body, also a push. The control settles whether it may step up. A charge takes the logs in its
+     * way away before both look at the blocks, and the leaves that the body touches break after the move ({@link
+     * BodyBreaks}).
+     */
     @Override
     public void move(MoverType type, Vec3 motion) {
+        this.bodyBreaks.beforeMove(type, motion);
         HerdMoveControl control = this.ownMoveControl();
         boolean refusedBefore = control.beginMove(type, motion);
         try {
@@ -1447,6 +1454,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         } finally {
             control.endMove(refusedBefore);
         }
+        this.bodyBreaks.afterMove(type);
     }
 
     /** This animal's own control. {@link #getMoveControl} gives that of a mob that it rides. */
@@ -3132,6 +3140,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public boolean isIdle(){return !this.isDrinking() && !this.isEating() && !this.isResting() && !this.isRoaring() && !this.isAttacking();}
 
     /**
+     * Returns whether something keeps this animal at its place on purpose, so that it is not stuck: it eats, drinks,
+     * attacks, breaks a fence (which has the pose of an attack), sits, rests or gets up, or a move operation has its
+     * body. The server's only.
+     */
+    public boolean isStandingOnPurpose() {
+        return this.isEating() || this.isDrinking() || this.isAttacking()
+                || this.ownMoveControl().moveOperation() != MoveOperation.NONE
+                || HerdNeeds.isDown(this);
+    }
+
+    /**
      * Gets the gender, {@code "male"} or {@code "female"}, by {@link DinoData#gender()}: the rolled
      * gender, else the old gene value 2.0 for male; with neither it is female.
      *
@@ -3400,18 +3419,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         super.die(source);
     }
 
-    @Override
-    public void remove(RemovalReason reason) {
-        if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) {
-            GroupManager.leave(this);
-        }
-        super.remove(reason);
-    }
-
     /**
-     * The parts of the body box go with the animal. Vanilla does not call {@link #remove} for an animal whose chunk
-     * unloads or that changes the dimension, but it calls this for each removal. A client keeps what the server still
-     * shows it: a part with no animal there takes no click.
+     * The parts of the body box go with the animal, and one that does not come back leaves its herd. Vanilla does not
+     * call {@link #remove} for an animal whose chunk unloads or that changes the dimension, but it calls this for each
+     * removal. A client keeps what the server still shows it: a part with no animal there takes no click.
      */
     @Override
     public void onRemoval(RemovalReason reason) {
@@ -3420,6 +3431,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.bodyParts.clear();
         } else {
             DinosaurPart.discardAll(this.bodyParts);
+            // An animal that unloads keeps its herd. The level is still the old one after a trip.
+            if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) {
+                GroupManager.leave(this);
+            }
         }
     }
 
