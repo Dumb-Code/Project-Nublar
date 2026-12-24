@@ -19,6 +19,7 @@ import java.util.Objects;
  * @param gripDegrees the opening of each finger that holds the egg
  * @param spinAtStart the egg's turn about its long axis at the start, in degrees
  * @param turnedMask a bit for each egg place that this chain has turned
+ * @param movedEgg whether the egg still in this place must settle during the return
  */
 public record ArmEvent(
         Kind kind,
@@ -29,7 +30,8 @@ public record ArmEvent(
         HandPose to,
         float gripDegrees,
         float spinAtStart,
-        int turnedMask) {
+        int turnedMask,
+        boolean movedEgg) {
     /** The place of an event that has no egg. */
     public static final int NO_PLACE = -1;
 
@@ -62,15 +64,39 @@ public record ArmEvent(
                                             .forGetter(ArmEvent::turnedMask))
                             .apply(instance, ArmEvent::fromSave));
 
+    /** Makes a move with no egg to settle. */
+    public ArmEvent(
+            Kind kind,
+            int place,
+            long startGameTime,
+            int chainStep,
+            HandPose from,
+            HandPose to,
+            float gripDegrees,
+            float spinAtStart,
+            int turnedMask) {
+        this(
+                kind,
+                place,
+                startGameTime,
+                chainStep,
+                from,
+                to,
+                gripDegrees,
+                spinAtStart,
+                turnedMask,
+                false);
+    }
+
     /**
      * Checks the values against the kind.
      *
      * @throws IllegalArgumentException if an arm at rest has an egg place or a chain step, if
-     *     another event has none, or if an angle is not finite
+     *     another event has none, if a moved egg has no return, or if an angle is not finite
      * @throws IndexOutOfBoundsException if the mask has a bit for no egg place
      */
     public ArmEvent {
-        if (!isStep(kind, place, chainStep)) {
+        if (!isStep(kind, place, chainStep, movedEgg)) {
             throw new IllegalArgumentException(
                     "no " + kind + " with place " + place + " and chain step " + chainStep);
         }
@@ -82,7 +108,10 @@ public record ArmEvent(
     }
 
     /** Only an arm at rest has no egg place and no chain step. */
-    private static boolean isStep(Kind kind, int place, int chainStep) {
+    private static boolean isStep(Kind kind, int place, int chainStep, boolean movedEgg) {
+        if (movedEgg && kind != Kind.RETURN) {
+            return false;
+        }
         return kind == Kind.REST
                 ? place == NO_PLACE && chainStep == 0
                 : place >= 0 && place < IncubatorRules.EGG_PLACES && chainStep >= 1;
@@ -95,7 +124,28 @@ public record ArmEvent(
     }
 
     private Step step() {
-        return new Step(kind, place, chainStep);
+        return new Step(kind, place, chainStep, movedEgg);
+    }
+
+    /** Returns the move back from this turn. Only a drag keeps the egg's shown angle. */
+    public ArmEvent startReturn(long gameTime, HandPose hand, boolean moved) {
+        return new ArmEvent(
+                Kind.RETURN,
+                place,
+                gameTime,
+                chainStep,
+                hand,
+                to,
+                gripDegrees,
+                moved ? ArmTimeline.eggSpin(this, gameTime, 0) : 0,
+                0,
+                moved);
+    }
+
+    /** Keeps the arm on the same path when the player takes a moved egg out. */
+    public ArmEvent withoutMovedEgg() {
+        return new ArmEvent(
+                kind, place, startGameTime, chainStep, from, to, gripDegrees, 0, turnedMask);
     }
 
     private static ArmEvent fromSave(
@@ -115,23 +165,27 @@ public record ArmEvent(
                 to,
                 gripDegrees,
                 spinAtStart,
-                turnedMask);
+                turnedMask,
+                step.movedEgg);
     }
 
-    /** The three saved values that depend on each other, checked before an event is made. */
-    private record Step(Kind kind, int place, int chainStep) {
+    /** The saved values that depend on each other, checked before an event is made. */
+    private record Step(Kind kind, int place, int chainStep, boolean movedEgg) {
         private static final MapCodec<Step> UNCHECKED =
                 RecordCodecBuilder.mapCodec(instance ->
                         instance.group(
                                         Kind.CODEC.fieldOf("kind").forGetter(Step::kind),
                                         Codec.INT.fieldOf("place").forGetter(Step::place),
-                                        Codec.INT.fieldOf("chain_step").forGetter(Step::chainStep))
+                                        Codec.INT.fieldOf("chain_step").forGetter(Step::chainStep),
+                                        Codec.BOOL
+                                                .optionalFieldOf("moved_egg", false)
+                                                .forGetter(Step::movedEgg))
                                 .apply(instance, Step::new));
 
         private static final MapCodec<Step> CODEC = UNCHECKED.validate(Step::checked);
 
         private DataResult<Step> checked() {
-            return isStep(kind, place, chainStep)
+            return isStep(kind, place, chainStep, movedEgg)
                     ? DataResult.success(this)
                     : DataResult.error(() -> "Not a step of the arm: " + this);
         }

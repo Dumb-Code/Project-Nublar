@@ -3045,6 +3045,8 @@ public final class GameTestInit {
                 () -> IncubatorSupplyGameTests::aSaveWithOnlyTheOldDrainKeyLoadsItsShare);
         TEST_FUNCTIONS.register("adestroyedpouchwith3stacksdropsexactlythese3stacksonceandnopouch",
                 () -> FossilGameTests::aDestroyedPouchWith3StacksDropsExactlyThese3StacksOnceAndNoPouch);
+        TEST_FUNCTIONS.register("amoveduringaturnsendstheshownangleandaremovaldoesnot",
+                () -> IncubatorArmGameTests::aMoveDuringATurnSendsTheShownAngleAndARemovalDoesNot);
     }
 
     private GameTestInit() {

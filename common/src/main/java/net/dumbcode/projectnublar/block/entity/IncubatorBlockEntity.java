@@ -443,7 +443,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         if (spot == null) {
             return false;
         }
-        arm.placeChanged(place, player.level().getGameTime());
+        arm.eggMoved(place, player.level().getGameTime());
         bed[place].spot = spot;
         markSyncDirty();
         player.level().blockEntityChanged(worldPosition);

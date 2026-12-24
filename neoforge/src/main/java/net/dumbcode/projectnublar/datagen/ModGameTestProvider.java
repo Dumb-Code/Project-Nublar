@@ -2508,7 +2508,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("aprocessorthatwaitsfor250mbstartswhentheneedgoesdownto200", 40),
             configuredMachineTest("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed", 40),
             configuredMachineTest("areloadwithnochangestartsnothingandcostsonecheck", 80),
-            fossilTest("adestroyedpouchwith3stacksdropsexactlythese3stacksonceandnopouch", 20));
+            fossilTest("adestroyedpouchwith3stacksdropsexactlythese3stacksonceandnopouch", 20),
+            machineTest("amoveduringaturnsendstheshownangleandaremovaldoesnot", 1100));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

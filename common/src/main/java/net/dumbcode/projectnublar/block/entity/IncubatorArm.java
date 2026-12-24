@@ -102,15 +102,27 @@ final class IncubatorArm {
     }
 
     /**
-     * Ends a turn of this place at once: the arm lets go and goes back from where it is. The
-     * Incubator calls it before it clears what the place holds.
+     * Ends a turn before the stack changes. A new egg must not finish the old egg's move.
      *
-     * @param place the egg place that lost or changed its stack, or whose egg moved
+     * @param place the egg place that lost or changed its stack
      * @param gameTime the game tick of the change
      */
     void placeChanged(int place, long gameTime) {
+        if (event.place() != place) {
+            return;
+        }
+        if (event.kind() == ArmEvent.Kind.TURN) {
+            startReturn(gameTime, false);
+        } else if (event.movedEgg()) {
+            event = event.withoutMovedEgg();
+            incubator.poseChanged();
+        }
+    }
+
+    /** Releases the same egg at its shown angle when the player moves it. */
+    void eggMoved(int place, long gameTime) {
         if (event.kind() == ArmEvent.Kind.TURN && event.place() == place) {
-            startReturn(gameTime);
+            startReturn(gameTime, true);
         }
     }
 
@@ -120,7 +132,7 @@ final class IncubatorArm {
         egg.turnWait = 0;
         int turnedMask = event.turnedMask() | 1 << event.place();
         if (!startTurn(gameTime, advancedMask, turnedMask)) {
-            startReturn(gameTime);
+            startReturn(gameTime, false);
         }
     }
 
@@ -153,19 +165,9 @@ final class IncubatorArm {
         return true;
     }
 
-    private void startReturn(long gameTime) {
+    private void startReturn(long gameTime, boolean movedEgg) {
         searchFrom = gameTime + ArmTimeline.SEARCH_AFTER_RETURN_TICKS;
-        begin(
-                new ArmEvent(
-                        ArmEvent.Kind.RETURN,
-                        event.place(),
-                        gameTime,
-                        event.chainStep(),
-                        handAt(gameTime),
-                        event.to(),
-                        event.gripDegrees(),
-                        ArmTimeline.eggSpin(event, gameTime, 0),
-                        0));
+        begin(event.startReturn(gameTime, handAt(gameTime), movedEgg));
     }
 
     /** Starts a turn or a return, which is heard once. */

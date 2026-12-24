@@ -68,6 +68,7 @@ public final class ArmTimeline {
     private static final double FULL_TURN = 360;
     private static final double HALF_TURN = 180;
     private static final double QUARTER_TURN = 90;
+    private static final double DEGREES_PER_TICK = HALF_TURN / SPIN;
 
     /** The size of the settle shake in degrees, and the full swings in its time. */
     private static final double SETTLE_DEGREES = 6;
@@ -102,6 +103,65 @@ public final class ArmTimeline {
         }
         double ticks = elapsed(event, gameTime, partialTick) - downStart(event);
         return (float) (event.spinAtStart() + sense(event) * HALF_TURN * spun(ticks));
+    }
+
+    /** Returns the spin of a moved egg as it goes back to its own stored angle. */
+    public static float returnSpin(ArmEvent event, float rest, long gameTime, float partialTick) {
+        double distance = event.spinAtStart() - rest;
+        double travel = elapsed(event, gameTime, partialTick) * DEGREES_PER_TICK;
+        return (float) (rest + Math.copySign(Math.max(0, Math.abs(distance) - travel), distance));
+    }
+
+    /** The direction and height of one egg in a frame. Reuse one per egg on the render thread. */
+    public static final class EggLean {
+        private double side;
+        private double tilt;
+        private float baseY;
+
+        /** Sets the lean for this spot. After a move the old grip gives the starting direction. */
+        public void set(EggSpot spot, ArmEvent event, int place, long gameTime, float partialTick) {
+            side = Math.atan2(-spot.dirX(), spot.dirZ());
+            tilt = Math.atan2(Math.hypot(spot.dirX(), spot.dirZ()), spot.dirY());
+            if (event.movedEgg() && event.place() == place && !over(event, gameTime)) {
+                HandPose grip = event.to();
+                double oldSide = Math.atan2(grip.dirX(), -grip.dirZ());
+                double oldTilt = Math.atan2(Math.hypot(grip.dirX(), grip.dirZ()), -grip.dirY());
+                // Turn the short way. Mixing the two axes as vectors can stand the egg upright.
+                double yaw = shortWay(Math.toDegrees(oldSide - side));
+                double pitch = Math.toDegrees(oldTilt - tilt);
+                double length = Math.hypot(yaw, pitch);
+                double travel = elapsed(event, gameTime, partialTick) * DEGREES_PER_TICK;
+                if (travel < length) {
+                    double left = 1 - travel / length;
+                    side += Math.toRadians(yaw * left);
+                    tilt += Math.toRadians(pitch * left);
+                    // The tray height depends on tilt alone.
+                    baseY =
+                            ArmSolver.baseY(
+                                    (float) Math.sin(tilt),
+                                    (float) Math.cos(tilt),
+                                    0,
+                                    spot.shape());
+                    return;
+                }
+            }
+            baseY = ArmSolver.baseY(spot);
+        }
+
+        /** Returns the side of the lean in the renderer's mirrored space, in radians. */
+        public float sideRadians() {
+            return (float) side;
+        }
+
+        /** Returns the angle from upright. */
+        public float tiltRadians() {
+            return (float) tilt;
+        }
+
+        /** Returns the height of the base centre in model pixels. */
+        public float baseY() {
+            return baseY;
+        }
     }
 
     /** Returns whether all ticks of a turn or of a return are done. An arm at rest has none. */

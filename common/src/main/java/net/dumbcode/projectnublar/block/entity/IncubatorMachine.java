@@ -221,12 +221,13 @@ public final class IncubatorMachine {
                             Shapes.box(-1.0625, 1.5625, -0.0625, 0.0625, 1.8125, 1.0625),
                             Shapes.box(-0.8125, 1.8125, 0.1875, -0.1875, 1.9375, 0.8125));
             case ARM_BASE ->
-                    // The last two follow the brace that leans from the tower to the pedestal.
+                    // Two boxes follow the brace. The screen uses the existing grid planes.
                     List.of(
                             Shapes.box(-0.0625, 0, 0.25, 0.8125, 0.25, 0.75),
                             Shapes.box(0.4375, 0.25, 0.3125, 0.75, 1.1875, 0.6875),
                             Shapes.box(0.125, 0.25, 0.3125, 0.4375, 0.5625, 0.6875),
-                            Shapes.box(0.3125, 0.5625, 0.3125, 0.4375, 1, 0.6875));
+                            Shapes.box(0.3125, 0.5625, 0.3125, 0.4375, 1, 0.6875),
+                            Shapes.box(0.4375, 0.5625, 0.0625, 0.75, 1.0625, 0.3125));
             case ARM ->
                     List.of(
                             Shapes.box(0.4375, 1.1875, 0.25, 0.75, 1.4375, 0.875),
