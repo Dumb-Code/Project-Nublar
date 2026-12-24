@@ -15,7 +15,8 @@ GENES = (
 )
 # Only the first condition that has an entry for them moves these: a second shift would cloud an eye.
 ONCE = ("eyes", "iris_light", "pupil", "highlight", "mouth", "nostrils")
-PALE = ("hypomelanistic", "isabelline")  # they soften the animal's own colour; every other look is a colour to go to
+PALE = ("hypomelanistic", "isabelline")  # they soften a colour that is not natural; every other look is a colour to go to
+NATURAL, OWN = 0.10, 0.15  # up to this shift of the coat the animal has its natural colour, from this one its own
 PATCH_B = 0.0032  # the white of a patch: neutral, a trace warm, never blue
 
 
@@ -133,9 +134,29 @@ def player_colour(rgb, packed):
     return np.floor((c * (1 - tint) + out * tint) * 255 + f(0.5)).astype(int)
 
 
-def recolour(skin, layer, rgb, shown, strength=1.0, packed=None):
+def drawn_middle(middle, packed):
+    """The middle colour that a paint draws: its painted one as 8-bit RGB through LayerTint.apply, as in the game."""
+    if packed is None:
+        return np.array(middle)
+    return oklab(player_colour(np.rint(np.clip(to_rgb(np.array(middle)[None]), 0, 1) * 255), packed) / 255.0)[0]
+
+
+def coat_shift(skin, layer, packed):
+    """How far the colour of one colour layer lies from its paint: the distance in a and b of its middle colours."""
+    entry = skin["layers"].get(layer)
+    if entry is None or packed is None:
+        return 0.0
+    return float(np.hypot(*(drawn_middle(entry["middle"], packed) - entry["middle"])[1:]))
+
+
+def own_colour(largest_shift):
+    """0: a natural coat. 1: another colour. largest_shift: the largest coat_shift of the animal's colour layers."""
+    return float(np.clip((largest_shift - NATURAL) / (OWN - NATURAL), 0, 1))
+
+
+def recolour(skin, layer, rgb, shown, strength=1.0, packed=None, own=0.0):
     """The texels (n x 3, 0 to 255) of one painted layer under the shown conditions, as doubles of 0 to 255.
-    packed: the player's colour of the layer, or None."""
+    packed: the rolled or picked colour of the layer, or None. own: own_colour of the animal; 0 for a detail layer."""
     entry = skin["layers"].get(layer)
     drawn = rgb if packed is None else player_colour(rgb, packed)
     if entry is None:
@@ -146,20 +167,18 @@ def recolour(skin, layer, rgb, shown, strength=1.0, packed=None):
     for role, middle, at in parts_of(entry, rgb):
         if not at.any():
             continue
-        x, first, stacked, own = source[at], True, False, middle
-        if packed is not None:  # the middle colour that the paint draws, by way of 8-bit RGB as in the game
-            own = oklab(player_colour(np.rint(np.clip(to_rgb(middle[None]), 0, 1) * 255), packed) / 255.0)[0]
+        x, first, stacked, drawn_now = source[at], True, False, drawn_middle(middle, packed)
         for condition in in_order(shown):
             look = skin["looks"].get(condition, {}).get(role)
             if look is None or (not first and role in ONCE):
                 continue
             step = np.array(look) - middle
             if first or condition == "leucistic":
-                now = own if first else stacked_middle
+                now = drawn_now if first else stacked_middle
                 goal = np.array(look)
-                if first and condition in PALE and packed is not None:  # as much lighter as the paint, and never more colourful
+                if first and condition in PALE:  # as much lighter as the paint, and never more colourful
                     share = min(1, np.hypot(*goal[1:]) / max(np.hypot(*middle[1:]), 1e-6))
-                    goal = np.array([own[0] + step[0], *(own[1:] * share)])
+                    goal = np.array([now[0] + step[0], *((1 - own) * goal[1:] + own * share * now[1:])])
                 move = strength * (goal - now)
                 x = x + move
                 if role not in skin.get("straight", ()):
