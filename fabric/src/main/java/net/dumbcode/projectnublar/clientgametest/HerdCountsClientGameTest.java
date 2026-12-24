@@ -111,7 +111,7 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
     private static final int LEAST_SAMPLES = 100;
 
     /** So often the recording must show the one box that each animal makes in each round. */
-    private static final int LEAST_ALLOWED = 4;
+    private static final int LEAST_ALLOWED = 12;
 
     private static final String RECORDING = "f24_herd_garbage.jfr";
     private static final int RESTING = 5;
@@ -467,7 +467,7 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
      * animal does. Client thread only.
      */
     private static final class HerdLoad {
-        private static final int ROUNDS = 20;
+        private static final int ROUNDS = 30;
         private static final int VIEWS = 2;
         private static final int MOST_FILL_BYTES = 4096;
 

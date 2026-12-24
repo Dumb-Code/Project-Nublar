@@ -1,0 +1,718 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.lang.management.ManagementFactory;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.GraphicsPreset;
+import net.minecraft.client.InactivityFpsLimit;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeCollector.CustomGeometryRenderer;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Times the frames of a client test and logs one line per stage, which starts with "Performance:".
+ * It only logs. No number here passes or fails a test: they depend on the computer and on what else
+ * runs on it. It names nothing of the baked skins, and the mod has no timing code for it.
+ *
+ * <p>Each time has four values over the frames of the stage: the median, the value that 95 % and
+ * the one that 99 % of the frames do not pass, and the longest.
+ *
+ * <ul>
+ *   <li><b>frame</b>: from one picture to the next one, so the frames per second are 1000 divided
+ *       by it. It is the whole loop of the client thread: a client tick when one is due, the
+ *       extraction, the drawing and the hand-over to the screen. Two things are taken out of it:
+ *       the work of the test itself, and the <b>wait</b>. A client test runs at most one tick in a
+ *       frame, and in a frame with a tick the client waits for the server's tick and for the test.
+ *       This wait is a number of its own in the line. A frame limit would be a wait too: {@link
+ *       #fixedSettings} switches it off, with V-Sync and the lower limit of an idle player, and the
+ *       line has a warning when a frame had a limit.
+ *   <li><b>dinosaurs</b>: the part of the frame that the render thread spends in the renderer of
+ *       the animals: to ask whether each is in view, to extract its state, to submit it and to
+ *       write its vertices. What the graphics card or its driver does with them is not in it.
+ *       Without a graphics card that work runs on other threads of the processor, and shows only in
+ *       the frame. The clock itself adds less than 1 microsecond per pass.
+ *   <li><b>skin job</b>: what the test gives as {@link #timeInFrames}.
+ *   <li><b>animals, passes and vertices</b>: what one frame draws of the animals. The passes are
+ *       the median of the frames, the vertices those at the end of the stage.
+ *   <li><b>heap</b>: the Java heap in use after a full collection at the end of the stage, of the
+ *       client and the server together.
+ * </ul>
+ *
+ * <p>GameTest thread only, but for the checks, which run on the client thread.
+ */
+final class FramePerformance implements AutoCloseable {
+    private static final int UNLIMITED = 260;
+    private static final int DISTANCE_CHUNKS = 12;
+    private static final long LONGEST_STAGE_MINUTES = 40;
+    private static final int BYTES_PER_MB = 1 << 20;
+
+    /** The events have no way to leave them, so they are entered once. Client thread only. */
+    private static boolean isRegistered;
+
+    private static @Nullable FramePerformance running;
+
+    private final ClientGameTestContext context;
+    private final EntityRenderDispatcher dispatcher;
+    private final Map<EntityType<?>, EntityRenderer<?, ?>> renderersBefore;
+
+    // Of the present frame. Client thread only.
+    private long resumedNanos;
+    private long tasksNanos;
+    private long tickNanos;
+    private long extractNanos;
+    private long submitNanos;
+    private long drawNanos;
+    private long jobNanos;
+    private int passes;
+    private int drawnAnimals;
+    private long kinds;
+
+    /** Whether the present frame began in the middle: it does not count. */
+    private boolean isCut;
+
+    private long kindsBefore;
+    private int sameFrames;
+    private @Nullable Runnable job;
+    private boolean isJobAfterScreen;
+    private @Nullable Stage stage;
+    private @Nullable Check check;
+    private @Nullable Throwable failure;
+
+    private FramePerformance(
+            ClientGameTestContext context, Minecraft client, List<EntityType<?>> animals) {
+        this.context = context;
+        this.dispatcher = client.getEntityRenderDispatcher();
+        this.renderersBefore = Renderers.of(this.dispatcher);
+        Map<EntityType<?>, EntityRenderer<?, ?>> timed = new HashMap<>(this.renderersBefore);
+        var rendering =
+                new EntityRendererProvider.Context(
+                        this.dispatcher,
+                        null,
+                        null,
+                        null,
+                        client.getResourceManager(),
+                        null,
+                        null,
+                        client.getAtlasManager(),
+                        client.font,
+                        null);
+        for (EntityType<?> type : animals) {
+            timed.computeIfPresent(
+                    type, (_, renderer) -> new TimedRenderer<>(this, rendering, renderer));
+        }
+        Renderers.set(this.dispatcher, timed);
+    }
+
+    /** Asks something after a frame. Its time does not count. */
+    @FunctionalInterface
+    interface Check {
+        /**
+         * Returns whether the stage is over.
+         *
+         * @param client the client
+         * @param frames the frames of this stage so far, this one included
+         */
+        boolean isOver(Minecraft client, int frames);
+    }
+
+    /**
+     * Starts to time the renderers of some animals. The resources must not load again before the
+     * end.
+     *
+     * @param animals the types whose drawing counts as that of the dinosaurs
+     */
+    static FramePerformance start(ClientGameTestContext context, List<EntityType<?>> animals) {
+        return context.computeOnClient(client -> {
+            require(running == null, "The frames are timed already");
+            if (!isRegistered) {
+                isRegistered = true;
+                LevelRenderEvents.END_MAIN.register(_ -> onFrame(Minecraft.getInstance()));
+                ClientTickEvents.START_CLIENT_TICK.register(_ -> onTick());
+                LevelExtractionEvents.END_EXTRACTION.register(_ -> onExtracted());
+            }
+            running = new FramePerformance(context, client, animals);
+            return running;
+        });
+    }
+
+    @Override
+    public void close() {
+        this.context.runOnClient(_ -> {
+            running = null;
+            Renderers.set(this.dispatcher, this.renderersBefore);
+        });
+    }
+
+    // The settings.
+
+    /**
+     * Sets the client settings of {@code docs/performance-baseline.md} that make no frame wait:
+     * V-Sync off, no frame limit, and none for an idle player.
+     */
+    static Restore fixedSettings(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            var options = client.options;
+            Runnable vsync = kept(options.enableVsync());
+            Runnable limit = kept(options.framerateLimit());
+            Runnable idle = kept(options.inactivityFpsLimit());
+            options.enableVsync().set(false);
+            options.framerateLimit().set(UNLIMITED);
+            options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
+            return () ->
+                    context.runOnClient(_ -> List.of(vsync, limit, idle).forEach(Runnable::run));
+        });
+    }
+
+    /**
+     * Sets a graphics preset, and then the render and the simulation distance of {@code
+     * docs/performance-baseline.md}, 12 chunks each, which the presets have otherwise. Wait for the
+     * chunks after it, but not for their download: from 7 chunks on the server sends a round area,
+     * and that wait wants a square.
+     *
+     * @param preset the preset, or null for the graphics that the client test has
+     */
+    static Restore graphics(ClientGameTestContext context, @Nullable GraphicsPreset preset) {
+        return context.computeOnClient(client -> {
+            var options = client.options;
+            List<Runnable> before =
+                    List.of(
+                            kept(options.biomeBlendRadius()),
+                            kept(options.renderDistance()),
+                            kept(options.prioritizeChunkUpdates()),
+                            kept(options.simulationDistance()),
+                            kept(options.ambientOcclusion()),
+                            kept(options.cloudStatus()),
+                            kept(options.particles()),
+                            kept(options.mipmapLevels()),
+                            kept(options.entityShadows()),
+                            kept(options.entityDistanceScaling()),
+                            kept(options.menuBackgroundBlurriness()),
+                            kept(options.cloudRange()),
+                            kept(options.cutoutLeaves()),
+                            kept(options.improvedTransparency()),
+                            kept(options.weatherRadius()),
+                            kept(options.maxAnisotropyBit()),
+                            kept(options.textureFiltering()));
+            if (preset != null) {
+                options.applyGraphicsPreset(preset);
+            }
+            options.renderDistance().set(DISTANCE_CHUNKS);
+            options.simulationDistance().set(DISTANCE_CHUNKS);
+            return () -> context.runOnClient(_ -> before.forEach(Runnable::run));
+        });
+    }
+
+    private static <T> Runnable kept(OptionInstance<T> option) {
+        T before = option.get();
+        return () -> option.set(before);
+    }
+
+    /**
+     * Logs the settings that are in force, with the window and the computer.
+     *
+     * @param what what they are the settings of
+     */
+    static void logSettings(ClientGameTestContext context, String what) {
+        context.runOnClient(client -> {
+            var options = client.options;
+            var window = client.getWindow();
+            Constants.LOG.info(
+                    "Performance: settings of {}: window {} x {}, GUI scale {}; {} processors, Java"
+                        + " heap up to {} MB; V-Sync {}, frame limit {} (260 is none), limit when"
+                        + " idle: {}; render distance {}, simulation distance {}, entity distance"
+                        + " {}; clouds {}, smooth light {}, entity shadows {}, mipmaps {}, texture"
+                        + " filter {}; no shader pack, no optimization mod",
+                    what,
+                    window.getWidth(),
+                    window.getHeight(),
+                    window.getGuiScale(),
+                    Runtime.getRuntime().availableProcessors(),
+                    Runtime.getRuntime().maxMemory() / BYTES_PER_MB,
+                    options.enableVsync().get() ? "on" : "off",
+                    client.getFramerateLimitTracker().getFramerateLimit(),
+                    options.inactivityFpsLimit().get().getSerializedName(),
+                    options.renderDistance().get(),
+                    options.simulationDistance().get(),
+                    options.entityDistanceScaling().get(),
+                    options.cloudStatus().get(),
+                    options.ambientOcclusion().get(),
+                    options.entityShadows().get(),
+                    options.mipmapLevels().get(),
+                    options.textureFiltering().get());
+        });
+    }
+
+    // The stages.
+
+    /**
+     * Times a piece of work in each frame of the next stages, right after the level is extracted.
+     * With a screen open the caller runs it with {@link #runJob} when the screen is extracted.
+     *
+     * @param work the work, or null for none
+     * @param isAfterScreen whether the caller runs it
+     */
+    void timeInFrames(@Nullable Runnable work, boolean isAfterScreen) {
+        this.context.runOnClient(_ -> {
+            this.job = work;
+            this.isJobAfterScreen = isAfterScreen;
+        });
+    }
+
+    /** Runs the work of {@link #timeInFrames} now, once per frame. Client thread only. */
+    void runJob() {
+        if (this.job != null) {
+            long start = System.nanoTime();
+            this.job.run();
+            this.jobNanos += System.nanoTime() - start;
+        }
+    }
+
+    /** Starts a stage with the next frame. */
+    void begin(String name) {
+        this.context.runOnClient(_ -> {
+            require(this.stage == null, "A stage is still running");
+            this.stage = new Stage(name);
+            this.isCut = true;
+            resume();
+        });
+    }
+
+    /** Lets the stage run until a check says that it is over. */
+    void until(Check over) {
+        this.context.runOnClient(_ -> this.check = over);
+        long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(LONGEST_STAGE_MINUTES);
+        while (this.context.computeOnClient(_ -> this.check != null && this.failure == null)) {
+            require(System.nanoTime() < end, "A stage took " + LONGEST_STAGE_MINUTES + " minutes");
+            this.context.waitTick();
+        }
+        this.context.runOnClient(_ -> {
+            if (this.failure != null) {
+                throw new IllegalStateException("A stage failed", this.failure);
+            }
+        });
+    }
+
+    /** Ends the stage with no line. */
+    void drop() {
+        this.context.runOnClient(_ -> this.stage = null);
+    }
+
+    /**
+     * Ends the stage and logs its line.
+     *
+     * @param more what the caller knows of the stage, or an empty text; asked on the client thread
+     */
+    void end(Supplier<String> more) {
+        this.context.runOnClient(client -> {
+            Stage ended = this.stage;
+            this.stage = null;
+            require(ended != null && ended.frames > 0, "No stage ran");
+            long vertices = verticesOf(client);
+            System.gc();
+            long heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
+            ended.log(vertices, heap, more.get());
+        });
+    }
+
+    /**
+     * Times a view in which nothing changes any more. First it waits for {@code warmUp} frames in a
+     * row that draw the same passes with the same textures.
+     *
+     * @param warmUp frames before the first timed one
+     * @param frames the timed frames
+     * @param animals how many of the timed animals each frame must draw
+     * @param more what the caller knows of the stage, or an empty text; asked on the client thread
+     */
+    void settled(String name, int warmUp, int frames, int animals, Supplier<String> more) {
+        begin(name);
+        this.context.runOnClient(_ -> this.sameFrames = 0);
+        until((_, _) -> this.sameFrames >= warmUp);
+        drop();
+        begin(name);
+        until((_, count) -> count >= frames);
+        this.context.runOnClient(_ ->
+                require(
+                        this.stage.fewestAnimals == animals && this.stage.mostAnimals == animals,
+                        "%s: the frames draw %d to %d animals, not %d"
+                                .formatted(
+                                        name,
+                                        this.stage.fewestAnimals,
+                                        this.stage.mostAnimals,
+                                        animals)));
+        end(more);
+    }
+
+    /** Counts the vertices of every dinosaur of the level: each stage has all in view. */
+    private static long verticesOf(Minecraft client) {
+        long vertices = 0;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (entity instanceof Dinosaur) {
+                vertices += DrawnAnimal.of(client, entity).vertices();
+            }
+        }
+        return vertices;
+    }
+
+    // The frames. Client thread only.
+
+    private static void onFrame(Minecraft client) {
+        FramePerformance timer = running;
+        if (timer != null && timer.stage != null && timer.failure == null) {
+            timer.endFrame(client, System.nanoTime());
+        }
+    }
+
+    private void endFrame(Minecraft client, long now) {
+        if (this.isCut) {
+            this.isCut = false;
+            resume();
+            return;
+        }
+        long wait = this.tickNanos > this.tasksNanos ? this.tickNanos - this.tasksNanos : 0;
+        this.stage.add(
+                now - this.resumedNanos - wait,
+                wait,
+                new long[] {this.extractNanos, this.submitNanos, this.drawNanos},
+                this.jobNanos,
+                this.passes,
+                this.drawnAnimals,
+                client.getFramerateLimitTracker().getFramerateLimit());
+        this.sameFrames = this.kinds == this.kindsBefore ? this.sameFrames + 1 : 0;
+        this.kindsBefore = this.kinds;
+        try {
+            if (this.check != null && this.check.isOver(client, this.stage.frames)) {
+                this.check = null;
+            }
+        } catch (RuntimeException | AssertionError thrown) {
+            this.failure = thrown;
+        }
+        resume();
+    }
+
+    /** Starts the clock of the next frame. */
+    private void resume() {
+        this.extractNanos = 0;
+        this.submitNanos = 0;
+        this.drawNanos = 0;
+        this.jobNanos = 0;
+        this.passes = 0;
+        this.drawnAnimals = 0;
+        this.kinds = 0;
+        this.tickNanos = 0;
+        this.tasksNanos = Long.MAX_VALUE;
+        // The client runs its tasks, then waits for the server and the test, then ticks.
+        Minecraft.getInstance().schedule(() -> this.tasksNanos = System.nanoTime());
+        this.resumedNanos = System.nanoTime();
+    }
+
+    private static void onTick() {
+        if (running != null) {
+            running.tickNanos = System.nanoTime();
+        }
+    }
+
+    private static void onExtracted() {
+        if (running != null && !running.isJobAfterScreen) {
+            running.runJob();
+        }
+    }
+
+    /** The frames of one stage. Client thread only. */
+    private static final class Stage {
+        private static final int FIRST_ROOM = 1024;
+
+        private final String name;
+        private long[] whole = new long[FIRST_ROOM];
+        private long[] waits = new long[FIRST_ROOM];
+        private long[] animals = new long[FIRST_ROOM];
+        private long[] jobs = new long[FIRST_ROOM];
+        private long[] passes = new long[FIRST_ROOM];
+        private final long[] parts = new long[3];
+        private int frames;
+        private int fewestAnimals = Integer.MAX_VALUE;
+        private int mostAnimals;
+        private int lowestLimit = Integer.MAX_VALUE;
+
+        Stage(String name) {
+            this.name = name;
+        }
+
+        void add(
+                long frame,
+                long wait,
+                long[] ofAnimals,
+                long job,
+                int passCount,
+                int animalCount,
+                int limit) {
+            if (this.frames == this.whole.length) {
+                int room = 2 * this.frames;
+                this.whole = Arrays.copyOf(this.whole, room);
+                this.waits = Arrays.copyOf(this.waits, room);
+                this.animals = Arrays.copyOf(this.animals, room);
+                this.jobs = Arrays.copyOf(this.jobs, room);
+                this.passes = Arrays.copyOf(this.passes, room);
+            }
+            this.whole[this.frames] = frame;
+            this.waits[this.frames] = wait;
+            for (int part = 0; part < ofAnimals.length; part++) {
+                this.animals[this.frames] += ofAnimals[part];
+                this.parts[part] += ofAnimals[part];
+            }
+            this.jobs[this.frames] = job;
+            this.passes[this.frames] = passCount;
+            this.fewestAnimals = Math.min(this.fewestAnimals, animalCount);
+            this.mostAnimals = Math.max(this.mostAnimals, animalCount);
+            this.lowestLimit = Math.min(this.lowestLimit, limit);
+            this.frames++;
+        }
+
+        void log(long vertices, long heap, String more) {
+            var line = new StringBuilder(this.name);
+            line.append(": ").append(this.frames).append(" frames; ms as median / 95 % / 99 % /");
+            line.append(" longest: frame ").append(times(this.whole));
+            line.append(", with no wait of ").append(times(this.waits));
+            long drawn = sorted(this.passes)[this.frames / 2];
+            if (drawn > 0) {
+                line.append("; dinosaurs ").append(times(this.animals));
+                line.append(
+                        String.format(
+                                Locale.ROOT,
+                                " (mean: extract %.3f, submit %.3f, vertices %.3f)",
+                                mean(0),
+                                mean(1),
+                                mean(2)));
+            }
+            if (Arrays.stream(this.jobs).anyMatch(time -> time > 0)) {
+                line.append("; skin job ").append(times(this.jobs));
+            }
+            line.append("; ").append(this.mostAnimals).append(" animals, ");
+            line.append(drawn).append(" passes and ");
+            line.append(vertices)
+                    .append(" vertices in a frame; heap ")
+                    .append(heap / BYTES_PER_MB)
+                    .append(" MB");
+            if (!more.isEmpty()) {
+                line.append("; ").append(more);
+            }
+            if (this.lowestLimit < UNLIMITED) {
+                line.append("; WARNING: a frame limit of ").append(this.lowestLimit);
+            }
+            Constants.LOG.info("Performance: {}", line);
+        }
+
+        private double mean(int part) {
+            return milliseconds(this.parts[part]) / this.frames;
+        }
+
+        private String times(long[] nanos) {
+            long[] sorted = sorted(nanos);
+            return String.format(
+                    Locale.ROOT,
+                    "%.3f / %.3f / %.3f / %.3f",
+                    milliseconds(sorted[this.frames / 2]),
+                    milliseconds(sorted[place(95)]),
+                    milliseconds(sorted[place(99)]),
+                    milliseconds(sorted[this.frames - 1]));
+        }
+
+        /** The place of the value that a percent of the frames do not pass. */
+        private int place(int percent) {
+            return Math.max(0, (int) Math.ceil(this.frames * percent / 100.0) - 1);
+        }
+
+        private long[] sorted(long[] values) {
+            long[] sorted = Arrays.copyOf(values, this.frames);
+            Arrays.sort(sorted);
+            return sorted;
+        }
+
+        private static double milliseconds(long nanos) {
+            return nanos / 1e6;
+        }
+    }
+
+    /** The renderers of the game by entity type, which have no public way in. */
+    private static final class Renderers {
+        private static final Field FIELD = field();
+
+        private Renderers() {
+            throw new AssertionError("No instances");
+        }
+
+        private static Field field() {
+            try {
+                Field field = EntityRenderDispatcher.class.getDeclaredField("renderers");
+                field.setAccessible(true);
+                return field;
+            } catch (NoSuchFieldException missing) {
+                throw new IllegalStateException("The game has no map of renderers", missing);
+            }
+        }
+
+        @SuppressWarnings("unchecked") // The type of the field.
+        static Map<EntityType<?>, EntityRenderer<?, ?>> of(EntityRenderDispatcher dispatcher) {
+            try {
+                return (Map<EntityType<?>, EntityRenderer<?, ?>>) FIELD.get(dispatcher);
+            } catch (IllegalAccessException refused) {
+                throw new IllegalStateException(refused);
+            }
+        }
+
+        static void set(
+                EntityRenderDispatcher dispatcher,
+                Map<EntityType<?>, EntityRenderer<?, ?>> renderers) {
+            try {
+                FIELD.set(dispatcher, renderers);
+            } catch (IllegalAccessException refused) {
+                throw new IllegalStateException(refused);
+            }
+        }
+    }
+
+    /** Hands each call of the game on to the renderer of an animal, and takes the time. */
+    private static final class TimedRenderer<T extends Entity, S extends EntityRenderState>
+            extends EntityRenderer<T, S> {
+        private static final Method FINALIZE = finalizeMethod();
+
+        private final FramePerformance timer;
+        private final EntityRenderer<T, S> renderer;
+
+        TimedRenderer(
+                FramePerformance timer,
+                EntityRendererProvider.Context context,
+                EntityRenderer<T, S> renderer) {
+            super(context);
+            this.timer = timer;
+            this.renderer = renderer;
+        }
+
+        /** The method is protected, and that of another object. */
+        private static Method finalizeMethod() {
+            try {
+                Method method =
+                        EntityRenderer.class.getDeclaredMethod(
+                                "finalizeRenderState", Entity.class, EntityRenderState.class);
+                method.setAccessible(true);
+                return method;
+            } catch (NoSuchMethodException missing) {
+                throw new IllegalStateException("A renderer has another last step", missing);
+            }
+        }
+
+        @Override
+        public boolean shouldRender(T entity, Frustum culler, double x, double y, double z) {
+            long start = System.nanoTime();
+            boolean isInView = this.renderer.shouldRender(entity, culler, x, y, z);
+            this.timer.extractNanos += System.nanoTime() - start;
+            return isInView;
+        }
+
+        @Override
+        public S createRenderState() {
+            return this.renderer.createRenderState();
+        }
+
+        @Override
+        public void extractRenderState(T entity, S state, float partialTicks) {
+            this.timer.drawnAnimals++;
+            long start = System.nanoTime();
+            this.renderer.extractRenderState(entity, state, partialTicks);
+            this.timer.extractNanos += System.nanoTime() - start;
+        }
+
+        @Override
+        protected void finalizeRenderState(T entity, S state) {
+            long start = System.nanoTime();
+            invoke(FINALIZE, this.renderer, entity, state);
+            this.timer.extractNanos += System.nanoTime() - start;
+        }
+
+        @Override
+        public Vec3 getRenderOffset(S state) {
+            return this.renderer.getRenderOffset(state);
+        }
+
+        @Override
+        public void submit(
+                S state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+            long start = System.nanoTime();
+            this.renderer.submit(state, pose, timed(SubmitNodeCollector.class, collector), camera);
+            this.timer.submitNanos += System.nanoTime() - start;
+        }
+
+        /** Returns the same collector, but one that takes the time of each vertex writer. */
+        private <C extends OrderedSubmitNodeCollector> C timed(Class<C> type, C collector) {
+            return type.cast(
+                    Proxy.newProxyInstance(
+                            type.getClassLoader(),
+                            new Class<?>[] {type},
+                            (_, method, arguments) -> {
+                                if (method.getName().equals("submitCustomGeometry")) {
+                                    count(arguments);
+                                }
+                                Object result = invoke(method, collector, arguments);
+                                return result instanceof OrderedSubmitNodeCollector ordered
+                                        ? timed(OrderedSubmitNodeCollector.class, ordered)
+                                        : result;
+                            }));
+        }
+
+        /** The arguments are the pose, the render type and what writes the vertices. */
+        private void count(Object[] arguments) {
+            this.timer.passes++;
+            // A sum, so the order of the animals does not matter. The game keeps one object for
+            // each render type.
+            this.timer.kinds += System.identityHashCode(arguments[1]);
+            CustomGeometryRenderer writer = (CustomGeometryRenderer) arguments[2];
+            arguments[2] =
+                    (CustomGeometryRenderer)
+                            (pose, buffer) -> {
+                                long start = System.nanoTime();
+                                writer.render(pose, buffer);
+                                this.timer.drawNanos += System.nanoTime() - start;
+                            };
+        }
+
+        private static Object invoke(Method method, Object target, Object... arguments) {
+            try {
+                return method.invoke(target, arguments);
+            } catch (IllegalAccessException refused) {
+                throw new IllegalStateException(refused);
+            } catch (InvocationTargetException thrown) {
+                throw new IllegalStateException(method.getName() + " failed", thrown.getCause());
+            }
+        }
+    }
+}

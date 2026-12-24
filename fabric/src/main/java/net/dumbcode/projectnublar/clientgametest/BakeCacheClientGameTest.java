@@ -6,54 +6,39 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
-import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation.RolledHorns;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
-import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
-import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
-import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
-import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
-import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.clientgametest.SkinWatch.Seen;
 import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.gui.widget.BrightnessStrip;
-import net.dumbcode.projectnublar.gui.widget.ColourWheel;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -62,8 +47,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The finished skins of crowds: how many are kept, when they come, and that no animal ever wears
  * the skin of another one. Up to 140 Gallimimus stand on a light blue floor at noon. {@link
- * SkinWatch} looks at every animal in every frame. The skins of this scene take up to 0.8 GB of
- * memory, so run it alone.
+ * SkinWatch} looks at every animal, from its first frame on. The skins of this scene take up to 0.8
+ * GB of memory, so run it alone. After the checks {@link SkinCosts} times the crowds, and logs
+ * lines that start with "Performance:".
  *
  * <ul>
  *   <li>{@code f24_cache_crowd}: 100 Gallimimus from above, in rows, in all colours of the rainbow.
@@ -75,8 +61,6 @@ import org.jetbrains.annotations.Nullable;
  * </ul>
  */
 public final class BakeCacheClientGameTest implements FabricClientGameTest {
-    private static final WindowSize WINDOW = new WindowSize(1280, 720, 2);
-
     /** The start values of {@code render.bake_cache_size} and {@code bake_edited_ceiling}. */
     private static final int KEPT = 32;
 
@@ -97,29 +81,11 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
     private static final int DRAGGED_FRAMES = 200;
     private static final int TIMEOUT_TICKS = 200;
 
-    // The crowd stands in rows south of the camera.
-    private static final Vec3 CROWD_EYE = new Vec3(8.5, EggScene.FLOOR_Y + 28, -50);
-    private static final Vec3 CROWD_MIDDLE = new Vec3(8.5, EggScene.FLOOR_Y, -8);
-    private static final int CROWD_COLUMNS = 14;
-    private static final double CROWD_COLUMN_BLOCKS = 5;
-    private static final double CROWD_ROW_BLOCKS = 2.8;
-    private static final double CROWD_NORTH = -16;
-
-    // The Triceratops stand before it.
-    private static final int HORN_COLUMNS = 8;
-    private static final double HORN_COLUMN_BLOCKS = 6.5;
-    private static final double HORN_ROW_BLOCKS = 4;
-    private static final double HORN_NORTH = -30;
-
     // Two groups, one west and one east of the camera.
     private static final Vec3 GROUPS_EYE = new Vec3(8.5, EggScene.FLOOR_Y + 6, -7);
     private static final float WEST = 90;
     private static final float EAST = -90;
     private static final float LOOK_DOWN = 10;
-
-    private static final double GOLDEN_STEP = 0.38;
-    private static final float SATURATION = 0.75F;
-    private static final float BRIGHTNESS = 0.85F;
 
     private static final String BASE = "base";
     private static final String TEST_SET = "test_set";
@@ -132,6 +98,10 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
     private static final int MALE_TYRANNOSAURUS = 2232;
 
     private static final int FEMALE_TYRANNOSAURUS = 2112;
+
+    /** What midnight takes from the light of the sky, of 15. */
+    private static final int MIDNIGHT_DARK = 11;
+
     private static final int OLD_SHINE = 0xC8F03C;
     private static final int NEW_SHINE = 0x3CC8F0;
 
@@ -142,10 +112,11 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         }
         int lookupsBefore = context.computeOnClient(client -> SkinBaker.get().lookups());
         try (LogLines log = LogLines.start();
+                Restore _ = FramePerformance.fixedSettings(context);
                 TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
             StillAnimalScene scene = new StillAnimalScene(context, world);
             Run run = new Run(scene, log);
-            try (Restore _ = scene.eggs.processor.window(WINDOW);
+            try (Restore _ = scene.eggs.processor.window(Crowd.WINDOW);
                     Restore _ = scene.noHud()) {
                 run.theLayersComeWithTheJoin(lookupsBefore);
                 run.aCrowdSharesThirtyTwoSkins();
@@ -155,14 +126,21 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                 run.growingTakesOneSkin();
                 run.aSetThatLacksAFileWearsTheBaseSet();
                 run.aNewModelAndANewEyeshineShowOnAnAnimalInView();
+                run.standAt(Crowd.EYE, Crowd.MIDDLE);
+                run.costs.ofTheCrowds();
             }
             run.oneSkinInAFrameWhileAColourIsDragged();
             scene.check(run.watch.faults().isEmpty(), "In a frame: " + run.watch.faults());
-            scene.check(
-                    log.with("Error while rendering GeckoLib model").isEmpty(),
-                    "GeckoLib could not draw a model; the log says why");
+            checkModels(scene, log);
             scene.report();
         }
+    }
+
+    /** GeckoLib catches the error of a model that it cannot draw, and writes a line. */
+    private static void checkModels(StillAnimalScene scene, LogLines log) {
+        scene.check(
+                log.with("Error while rendering GeckoLib model").isEmpty(),
+                "GeckoLib could not draw a model; the log says why");
     }
 
     /** The steps with their scene. GameTest thread only. */
@@ -171,11 +149,13 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         private final ClientGameTestContext context;
         private final LogLines log;
         private final SkinWatch watch = new SkinWatch();
+        private final SkinCosts costs;
 
         private Run(StillAnimalScene scene, LogLines log) {
             this.scene = scene;
             this.context = scene.eggs.context;
             this.log = log;
+            this.costs = new SkinCosts(scene, this.watch);
         }
 
         /** Waits for a frame, and lets the watch see each one on the way. */
@@ -203,18 +183,18 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
 
         // The join.
 
-        /** An animal of each species comes into view as soon as the player is there. */
+        /** The watch sees an animal of each species from its first frame on. */
         void theLayersComeWithTheJoin(int lookupsBefore) {
-            List<Animal> animals = new ArrayList<>();
+            List<Crowd.Animal> animals = new ArrayList<>();
             for (Body body : Body.values()) {
                 Vec3 place =
-                        CROWD_MIDDLE.add((body.ordinal() - 2.5) * 10, 0, body.ordinal() % 2 * 8);
+                        Crowd.MIDDLE.add((body.ordinal() - 2.5) * 10, 0, body.ordinal() % 2 * 8);
                 animals.add(
-                        new Animal(
+                        new Crowd.Animal(
                                 body, HerdCostCases.genome(body, Gender.FEMALE, Map.of()), place));
             }
+            standAt(Crowd.EYE, Crowd.MIDDLE);
             Set<UUID> ids = spawn(animals);
-            standAt(CROWD_EYE, CROWD_MIDDLE);
             until(
                     READ_FRAMES,
                     "a finished skin on one animal of each species",
@@ -240,7 +220,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         // The crowds.
 
         void aCrowdSharesThirtyTwoSkins() {
-            spawn(crowd(0, CROWD, false));
+            spawn(Crowd.rows(0, CROWD, false));
             until(
                     SKIN_FRAMES,
                     KEPT + " skins for " + CROWD + " animals",
@@ -259,35 +239,14 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
 
         /** The crowd still fills the cache. */
         void hornsShowInAFullCache() {
-            Map<UUID, String> horns = new HashMap<>();
-            List<Animal> animals = new ArrayList<>();
-            List<String> names = new ArrayList<>();
-            for (Gender sex : Gender.values()) {
-                for (String set : HornLook.SETS) {
-                    for (String colour : HornLook.COLOURS) {
-                        int number = animals.size();
-                        Vec3 place =
-                                new Vec3(
-                                        CROWD_MIDDLE.x
-                                                + (number % HORN_COLUMNS - (HORN_COLUMNS - 1) / 2.0)
-                                                        * HORN_COLUMN_BLOCKS,
-                                        EggScene.FLOOR_Y,
-                                        HORN_NORTH + number / HORN_COLUMNS * HORN_ROW_BLOCKS);
-                        DinoData genome =
-                                coloured(Body.TRICERATOPS, sex, number, HornLook.SETS.size() * 6)
-                                        .withVariation(
-                                                rolled(
-                                                        Optional.of(new RolledHorns(set, colour)),
-                                                        false));
-                        animals.add(new Animal(Body.TRICERATOPS, genome, place));
-                        // The files of the brown horns have no colour in their names.
-                        names.add(colour.equals("brown") ? set : set + "_" + colour);
-                    }
-                }
-            }
+            List<Crowd.Animal> animals = Crowd.hornLooks();
             List<UUID> ids = List.copyOf(spawn(animals));
+            Map<UUID, String> horns = new HashMap<>();
             for (int i = 0; i < ids.size(); i++) {
-                horns.put(ids.get(i), names.get(i));
+                RolledHorns look = animals.get(i).genome().variation().horns().orElseThrow();
+                // The files of the brown horns have no colour in their names.
+                String colour = look.colour().equals("brown") ? "" : "_" + look.colour();
+                horns.put(ids.get(i), look.set() + colour);
             }
             until(
                     SKIN_FRAMES,
@@ -390,8 +349,8 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         }
 
         void editedAnimalsAlwaysGetTheirOwnSkin() {
-            standAt(CROWD_EYE, CROWD_MIDDLE);
-            Set<UUID> edited = spawn(crowd(0, CROWD, true));
+            standAt(Crowd.EYE, Crowd.MIDDLE);
+            Set<UUID> edited = spawn(Crowd.rows(0, CROWD, true));
             until(SKIN_FRAMES, CROWD + " animals in view", seen -> seen.drawn() == CROWD);
             int frames =
                     until(
@@ -402,7 +361,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
             this.scene.picture("f24_cache_crowd");
 
             int evictions = this.context.computeOnClient(client -> SkinBaker.get().evictions());
-            Set<UUID> unedited = spawn(crowd(CROWD, WALK_IN, false));
+            Set<UUID> unedited = spawn(Crowd.rows(CROWD, WALK_IN, false));
             until(
                     SKIN_FRAMES,
                     "whole skins on " + WALK_IN + " animals that walk in",
@@ -423,7 +382,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
             require(
                     this.log.with(CEILING_NOTICE).isEmpty(),
                     "The ceiling was reached before: " + this.log.with(CEILING_NOTICE));
-            spawn(crowd(CROWD, OVER_CEILING - CROWD, true));
+            spawn(Crowd.rows(CROWD, OVER_CEILING - CROWD, true));
             until(
                     SKIN_FRAMES,
                     CEILING + " skins for " + OVER_CEILING + " edited animals",
@@ -482,7 +441,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                     "An animal that grew up took " + (grown - before) + " skins");
 
             Map<VariantLayer, LayerColour> colours =
-                    coloured(Body.VELOCIRAPTOR, Gender.FEMALE, 1, 3).layerColours();
+                    Crowd.coloured(Body.VELOCIRAPTOR, Gender.FEMALE, 1, 3).layerColours();
             this.scene.change(
                     id,
                     animal -> animal.setDinoData(animal.getDinoData().withLayerColours(colours)));
@@ -514,13 +473,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         }
 
         private void forget(Body body) {
-            this.context.runOnClient(client -> forgetNow(body));
-        }
-
-        private static void forgetNow(Body body) {
-            String folder = "textures/entity/" + EntityType.getKey(body.type()).getPath() + "/";
-            SkinBaker.get()
-                    .forget(key -> key.layers().getFirst().texture().getPath().startsWith(folder));
+            this.context.runOnClient(client -> SkinCosts.forget(body));
         }
 
         // The packs and the species.
@@ -532,28 +485,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         void aSetThatLacksAFileWearsTheBaseSet() {
             Vec3 spot = StillAnimalScene.SPOT;
             standAt(spot.add(0, 5, -16), spot);
-            DinoData ofTestSet =
-                    TestSpecies.ofSet(
-                            HerdCostCases.genome(Body.GALLIMIMUS, Gender.FEMALE, Map.of()),
-                            TEST_SET);
-            List<UUID> ids =
-                    List.copyOf(
-                            spawn(
-                                    List.of(
-                                            new Animal(
-                                                    Body.GALLIMIMUS, ofTestSet, spot.add(-8, 0, 0)),
-                                            new Animal(
-                                                    Body.GALLIMIMUS,
-                                                    coloured(Body.GALLIMIMUS, Gender.FEMALE, 0, 3),
-                                                    spot.add(-2.5, 0, 0)),
-                                            new Animal(
-                                                    Body.VELOCIRAPTOR,
-                                                    coloured(Body.VELOCIRAPTOR, Gender.MALE, 1, 3),
-                                                    spot.add(3, 0, 0)),
-                                            new Animal(
-                                                    Body.VELOCIRAPTOR,
-                                                    coloured(Body.VELOCIRAPTOR, Gender.MALE, 2, 3),
-                                                    spot.add(8, 0, 0)))));
+            List<UUID> ids = List.copyOf(spawn(animalsOfTwoSpecies(spot)));
             List<UUID> gallimimus = ids.subList(0, 2);
             List<UUID> velociraptors = ids.subList(2, 4);
             UUID tested = ids.getFirst();
@@ -576,6 +508,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                 Map<UUID, BakeCache.Slot> reloaded = settledSlots(ids, "after a resource reload");
                 requireNewSkins(ids, atFirst, reloaded, "A resource reload");
 
+                checkModels(this.scene, this.log);
                 this.log.clear();
                 try (Restore _ =
                         TestSpecies.change(
@@ -596,6 +529,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                     }
                     checkBrokenSet(tested, missing);
 
+                    checkModels(this.scene, this.log);
                     this.log.clear();
                     try (Restore _ = lastOne.select(this.context)) {
                         settledSlots(ids, "after the complete pack");
@@ -604,6 +538,28 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                 }
             }
             this.scene.eggs.clear();
+        }
+
+        /** Two Gallimimus, the first of the test set, and two Velociraptors. */
+        private static List<Crowd.Animal> animalsOfTwoSpecies(Vec3 spot) {
+            DinoData ofTestSet =
+                    TestSpecies.ofSet(
+                            HerdCostCases.genome(Body.GALLIMIMUS, Gender.FEMALE, Map.of()),
+                            TEST_SET);
+            return List.of(
+                    new Crowd.Animal(Body.GALLIMIMUS, ofTestSet, spot.add(-8, 0, 0)),
+                    new Crowd.Animal(
+                            Body.GALLIMIMUS,
+                            Crowd.coloured(Body.GALLIMIMUS, Gender.FEMALE, 0, 3),
+                            spot.add(-2.5, 0, 0)),
+                    new Crowd.Animal(
+                            Body.VELOCIRAPTOR,
+                            Crowd.coloured(Body.VELOCIRAPTOR, Gender.MALE, 1, 3),
+                            spot.add(3, 0, 0)),
+                    new Crowd.Animal(
+                            Body.VELOCIRAPTOR,
+                            Crowd.coloured(Body.VELOCIRAPTOR, Gender.MALE, 2, 3),
+                            spot.add(8, 0, 0)));
         }
 
         /**
@@ -707,27 +663,11 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         void aNewModelAndANewEyeshineShowOnAnAnimalInView() {
             Vec3 spot = StillAnimalScene.SPOT;
             standAt(spot.add(0, 5, -20), spot);
+            this.scene.eggs.input.command("time set midnight");
+            this.context.waitFor(
+                    client -> client.level.getSkyDarken() >= MIDNIGHT_DARK, TIMEOUT_TICKS);
             try (Restore _ = testModel(null, OLD_SHINE)) {
-                List<UUID> ids =
-                        List.copyOf(
-                                spawn(
-                                        List.of(
-                                                new Animal(
-                                                        Body.TYRANNOSAURUS,
-                                                        TestSpecies.ofSet(
-                                                                HerdCostCases.genome(
-                                                                        Body.TYRANNOSAURUS,
-                                                                        Gender.FEMALE,
-                                                                        Map.of()),
-                                                                TEST_MODEL),
-                                                        spot.add(-6, 0, 0)),
-                                                new Animal(
-                                                        Body.DILOPHOSAURUS,
-                                                        HerdCostCases.genome(
-                                                                Body.DILOPHOSAURUS,
-                                                                Gender.FEMALE,
-                                                                Map.of()),
-                                                        spot.add(6, 0, 0)))));
+                List<UUID> ids = List.copyOf(spawn(animalsWithShiningEyes(spot)));
                 UUID tyrannosaurus = ids.getFirst();
                 UUID dilophosaurus = ids.getLast();
                 GlowMasks.Pass old = awaitEyes(tyrannosaurus, null);
@@ -757,6 +697,20 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                 }
             }
             this.scene.eggs.clear();
+            this.scene.eggs.input.command("time set noon");
+        }
+
+        /** A Tyrannosaurus with the test set of another model, and a Dilophosaurus. */
+        private static List<Crowd.Animal> animalsWithShiningEyes(Vec3 spot) {
+            DinoData ofTestModel =
+                    TestSpecies.ofSet(
+                            HerdCostCases.genome(Body.TYRANNOSAURUS, Gender.FEMALE, Map.of()),
+                            TEST_MODEL);
+            DinoData dilophosaurus =
+                    HerdCostCases.genome(Body.DILOPHOSAURUS, Gender.FEMALE, Map.of());
+            return List.of(
+                    new Crowd.Animal(Body.TYRANNOSAURUS, ofTestModel, spot.add(-6, 0, 0)),
+                    new Crowd.Animal(Body.DILOPHOSAURUS, dilophosaurus, spot.add(6, 0, 0)));
         }
 
         /** Gives the Tyrannosaurus the test set with this model, and this colour of the eyes. */
@@ -782,22 +736,32 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                     drawn -> drawn.vertices(0) == vertices);
         }
 
-        /** Waits for the shining eyes of an animal: other ones than those before. */
+        /**
+         * Waits for a frame that draws the shining eyes of an animal: other ones than those before.
+         */
         private GlowMasks.Pass awaitEyes(UUID id, GlowMasks.@Nullable Pass before) {
             GlowMasks.Pass[] found = {null};
-            PresentedFrames.until(
+            GameDraws.until(
                     this.context,
+                    id,
                     READ_FRAMES,
-                    "the mask of the shining eyes",
-                    (client, number) -> {
+                    "the shining eyes of the animal",
+                    drawn -> {
+                        // This call makes the mask when there is none, so the renderer goes first.
+                        if (GameDraws.passes(drawn, GameDraws::isGlow).isEmpty()) {
+                            return false;
+                        }
+                        Minecraft client = Minecraft.getInstance();
                         found[0] = GlowMasks.eyeshine(EggScene.dinosaur(client.level, id));
-                        return found[0] != null && found[0] != before;
+                        return found[0] != null
+                                && found[0] != before
+                                && drawn.types().contains(RenderTypes.eyes(found[0].texture()));
                     });
             return found[0];
         }
 
         private void checkShine(GlowMasks.Pass eyes, int colour, int other) {
-            int[] texels = CarcassClientGameTest.texels(this.scene, eyes.texture());
+            int[] texels = BakedSkins.texels(this.context, eyes.texture());
             long right = IntStream.of(texels).filter(at -> at == ARGB.opaque(colour)).count();
             long wrong = IntStream.of(texels).filter(at -> at == ARGB.opaque(other)).count();
             this.scene.check(
@@ -837,29 +801,25 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                         this.context,
                         SKIN_FRAMES,
                         "a finished skin in the Edit preview",
-                        (client, number) -> previewKey(client) != null);
+                        (client, number) -> ColourDrag.previewKey(client) != null);
 
-                Drag drag = new Drag(this.watch);
-                PresentedFrames.each(this.context, DRAGGED_FRAMES + 1, drag::step);
-                this.scene.check(drag.wrong.isEmpty(), "While a colour is dragged: " + drag.wrong);
-                Constants.LOG.info("Playtest: {} dragged colours, each in its frame", drag.right);
-                this.scene.check(
-                        drag.right == DRAGGED_FRAMES,
-                        "Only " + drag.right + " dragged colours showed in their frame");
+                ColourDrag mouse = new ColourDrag(DRAGGED_FRAMES);
+                Set<String> wrong = this.costs.drag(mouse, DRAGGED_FRAMES, GROUP);
+                this.scene.check(wrong.isEmpty(), "While a colour is dragged: " + wrong);
                 until(
                         EDITED_FRAMES,
                         "the skins of the herd after the drag",
                         seen -> seen.own().size() == KEPT && seen.file().isEmpty());
-                this.context.runOnClient(client -> drag.end(client));
+                this.context.runOnClient(mouse::release);
                 test.close();
             }
         }
 
-        private static List<Animal> behindTheSequencer() {
-            List<Animal> herd = new ArrayList<>();
+        private static List<Crowd.Animal> behindTheSequencer() {
+            List<Crowd.Animal> herd = new ArrayList<>();
             for (int number = 0; number < GROUP; number++) {
                 herd.add(
-                        gallimimus(
+                        Crowd.gallimimus(
                                 number,
                                 GROUP,
                                 false,
@@ -873,26 +833,24 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
 
         // The animals.
 
-        /** Adds animals and waits until the client has them; their ids in the same order. */
-        private Set<UUID> spawn(List<Animal> animals) {
-            List<UUID> ids =
-                    this.scene.eggs.onServer(level ->
-                            animals.stream()
-                                    .map(animal ->
-                                            HerdCostCases.addStill(
-                                                    level,
-                                                    animal.body(),
-                                                    animal.genome(),
-                                                    animal.place()))
-                                    .toList());
-            this.context.waitFor(
-                    client ->
-                            ids.stream()
-                                    .allMatch(id -> client.level.getEntity(id) instanceof Dinosaur),
-                    TIMEOUT_TICKS);
-            Set<UUID> ordered = new LinkedHashSet<>(ids);
-            require(ordered.size() == animals.size(), "Two animals have one id");
-            return ordered;
+        /**
+         * Adds animals and waits until the client has them. The watch sees them from their first
+         * frame on.
+         *
+         * @return their ids in the same order
+         */
+        private Set<UUID> spawn(List<Crowd.Animal> animals) {
+            Set<UUID> ids = Crowd.add(this.scene, animals);
+            PresentedFrames.until(
+                    this.context,
+                    READ_FRAMES,
+                    ids.size() + " new animals on the client",
+                    (client, number) -> {
+                        this.watch.look(client, number);
+                        return ids.stream()
+                                .allMatch(id -> client.level.getEntity(id) instanceof Dinosaur);
+                    });
+            return ids;
         }
 
         private void standAt(Vec3 eye, Vec3 target) {
@@ -902,32 +860,13 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
             this.scene.eggs.world.getConnection().waitForChunksRender();
         }
 
-        private static List<Animal> crowd(int first, int count, boolean isEdited) {
-            return numbered(
-                    first,
-                    count,
-                    number ->
-                            gallimimus(
-                                    number,
-                                    OVER_CEILING + WALK_IN,
-                                    isEdited,
-                                    new Vec3(
-                                            CROWD_MIDDLE.x
-                                                    + (number % CROWD_COLUMNS
-                                                                    - (CROWD_COLUMNS - 1) / 2.0)
-                                                            * CROWD_COLUMN_BLOCKS,
-                                            EggScene.FLOOR_Y,
-                                            CROWD_NORTH
-                                                    + number / CROWD_COLUMNS * CROWD_ROW_BLOCKS)));
-        }
-
         /** A group of 8 rows and 5 columns beside the camera of the two groups. */
-        private static List<Animal> group(int first, int side) {
-            return numbered(
+        private static List<Crowd.Animal> group(int first, int side) {
+            return Crowd.numbered(
                     first,
                     GROUP,
                     number ->
-                            gallimimus(
+                            Crowd.gallimimus(
                                     number,
                                     2 * GROUP,
                                     false,
@@ -936,45 +875,6 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
                                             EggScene.FLOOR_Y,
                                             GROUPS_EYE.z + ((number - first) / 5 - 3.5) * 2.5)));
         }
-
-        private static List<Animal> numbered(int first, int count, IntFunction<Animal> maker) {
-            return IntStream.range(first, first + count).mapToObj(maker).toList();
-        }
-
-        private static Animal gallimimus(int number, int of, boolean isEdited, Vec3 place) {
-            Gender sex = number % 2 == 0 ? Gender.FEMALE : Gender.MALE;
-            DinoData genome =
-                    coloured(Body.GALLIMIMUS, sex, number, of)
-                            .withVariation(rolled(Optional.empty(), isEdited));
-            return new Animal(Body.GALLIMIMUS, genome, place);
-        }
-
-        /** Returns a genome with a colour on each layer: no two numbers have one on the base. */
-        private static DinoData coloured(Body body, Gender sex, int number, int of) {
-            Map<String, LayerColour> colours = new LinkedHashMap<>();
-            for (String layer : HerdCostCases.colourLayers(body, sex)) {
-                double hue = Mth.frac((double) number / of + colours.size() * GOLDEN_STEP);
-                colours.put(
-                        layer, LayerColour.of(Mth.hsvToRgb((float) hue, SATURATION, BRIGHTNESS)));
-            }
-            return HerdCostCases.genome(body, sex, colours);
-        }
-
-        /** What a hatch rolled: maybe horns, and whether a player had coloured the egg. */
-        private static CloneVariation rolled(Optional<RolledHorns> horns, boolean isEdited) {
-            CloneVariation none = CloneVariation.EMPTY;
-            return new CloneVariation(
-                    none.statFactors(),
-                    none.sizeFactor(),
-                    none.gender(),
-                    none.riskBehaviour(),
-                    none.randomGenePercents(),
-                    none.layerColours(),
-                    horns,
-                    false,
-                    isEdited,
-                    none.pigmentLook());
-        }
     }
 
     /** Asks something of a frame. */
@@ -982,15 +882,6 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
     private interface SeenCheck {
         boolean test(Seen seen);
     }
-
-    /**
-     * An animal to add: an adult that stands side-on.
-     *
-     * @param body its species
-     * @param genome its genome
-     * @param place where it stands
-     */
-    private record Animal(Body body, DinoData genome, Vec3 place) {}
 
     /**
      * What the skin baker did since the client started.
@@ -1011,117 +902,5 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         BakeKey key = animal.drawnSkin().key();
         require(key != null, animal + " draws no finished skin");
         return key;
-    }
-
-    /** Returns the skin of the animal in the Edit preview of this frame, or null for none. */
-    private static @Nullable BakeKey previewKey(Minecraft client) {
-        List<GuiEntityGroupRenderState> groups = new ArrayList<>();
-        client.gameRenderer
-                .gameRenderState()
-                .guiRenderState
-                .forEachPictureInPicture(state -> {
-                    if (state instanceof GuiEntityGroupRenderState group) {
-                        groups.add(group);
-                    }
-                });
-        if (groups.isEmpty()
-                || !(groups.getLast().entities().getFirst().renderState()
-                        instanceof LivingEntityRenderState animal)) {
-            return null;
-        }
-        Identifier texture = animal.getGeckolibData(DinosaurRenderer.TEXTURE);
-        return texture == null ? null : SkinBaker.get().keyOf(texture);
-    }
-
-    /**
-     * Moves the colour once round the wheel, one step after each frame, and looks in the next frame
-     * whether the preview has it. Client thread only.
-     */
-    private static final class Drag {
-        private static final double HOW_FAR_OUT = 0.8;
-        private static final MouseButtonInfo LEFT = new MouseButtonInfo(0, 0);
-
-        private final SkinWatch watch;
-        private final Set<String> wrong = new TreeSet<>();
-        private int right;
-        private int steps;
-        private int wanted;
-
-        private Drag(SkinWatch watch) {
-            this.watch = watch;
-        }
-
-        void step(Minecraft client, long number) {
-            Seen seen = this.watch.look(client, number);
-            if (this.steps > 0) {
-                checkPreview(client);
-                if (seen.uploads() != 1) {
-                    this.wrong.add("a frame with " + seen.uploads() + " skins");
-                }
-                // The preview takes the one skin of each of these frames.
-                if (seen.drawn() != GROUP || !seen.own().isEmpty()) {
-                    this.wrong.add("the herd has " + seen);
-                }
-            }
-            if (this.steps < DRAGGED_FRAMES) {
-                if (this.steps == 0) {
-                    Run.forgetNow(Body.GALLIMIMUS);
-                }
-                move(client);
-            }
-            this.steps++;
-        }
-
-        private void checkPreview(Minecraft client) {
-            BakeKey key = previewKey(client);
-            int shown = key == null ? LayerTint.NONE : key.layers().getFirst().packedColour();
-            if (shown == this.wanted) {
-                this.right++;
-            } else {
-                this.wrong.add("the preview shows another colour than the wheel");
-            }
-        }
-
-        private void move(Minecraft client) {
-            ColourWheel wheel = Playtest.widgets(client, ColourWheel.class).getFirst();
-            double angle = 2 * Math.PI * this.steps / DRAGGED_FRAMES;
-            double radius = wheel.getWidth() / 2.0 * HOW_FAR_OUT;
-            MouseButtonEvent mouse =
-                    new MouseButtonEvent(
-                            wheel.getX() + wheel.getWidth() / 2.0 + Math.cos(angle) * radius,
-                            wheel.getY() + wheel.getHeight() / 2.0 - Math.sin(angle) * radius,
-                            LEFT);
-            if (this.steps == 0) {
-                require(wheel.mouseClicked(mouse, false), "The wheel took no click");
-            } else {
-                require(wheel.mouseDragged(mouse, 0, 0), "The wheel took no drag");
-            }
-            this.wanted = wanted(client, wheel);
-        }
-
-        /** The colour of the wheel and the strip, as a skin has it. */
-        private static int wanted(Minecraft client, ColourWheel wheel) {
-            var strip = Playtest.widgets(client, BrightnessStrip.class).getFirst();
-            int rgb =
-                    Mth.hsvToRgb(
-                                    (float) wheel.hue(),
-                                    (float) wheel.saturation(),
-                                    (float) strip.brightness())
-                            & LayerColour.MAX_RGB;
-            BakeKey key = previewKey(client);
-            require(key != null, "The Edit preview draws no finished skin");
-            boolean isMale = key.layers().getFirst().texture().getPath().contains("/male/");
-            var species = Dinosaur.speciesProjection(Body.BRACHIOSAURUS.type());
-            return LayerTint.pack(
-                    LayerColour.of(rgb),
-                    species.medianOf(
-                            VariantLayer.ownSet(BASE), isMale ? Gender.MALE : Gender.FEMALE),
-                    true);
-        }
-
-        void end(Minecraft client) {
-            ColourWheel wheel = Playtest.widgets(client, ColourWheel.class).getFirst();
-            wheel.onRelease(new MouseButtonEvent(wheel.getX(), wheel.getY(), LEFT));
-        }
     }
 }

@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import com.geckolib.constant.DataTickets;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,26 +14,36 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Looks at the skin of every dinosaur in every frame: whose skin it is, by the colours of the
- * animal's own genome, and how many skins came. It asks the baker what each texture shows, and
- * never what the animal believes that it draws. Client thread only, once per presented frame.
+ * Looks at the skin of every dinosaur that a frame draws: whose skin it is, by the colours of the
+ * animal's own genome, and how many skins came. It takes the texture from what the game extracted
+ * for the frame, asks the baker after the skin job of the frame what that texture shows, and never
+ * asks what the animal remembers. Client thread only, once per presented frame.
  */
 final class SkinWatch {
     private static final String BASE = "base";
 
     /** The ends of the names of the horn files, in the order of {@link HornLook#COLOURS}. */
     static final List<String> HORN_COLOURS = List.of("", "_grey", "_black");
+
+    /** The event has no way to leave it, so it is entered once. */
+    private static boolean isRegistered;
+
+    /** The textures of the level's dinosaurs in the present frame, by entity id. */
+    private static final Map<Integer, Identifier> DRAWN = new LinkedHashMap<>();
 
     private final Set<String> faults = new TreeSet<>();
     private long lastNumber = -1;
@@ -89,6 +101,10 @@ final class SkinWatch {
         this.lastNumber = number;
         this.lastBakes = bakes;
 
+        if (!isRegistered) {
+            isRegistered = true;
+            LevelExtractionEvents.END_EXTRACTION.register(_ -> takeTextures());
+        }
         Seen seen =
                 new Seen(
                         new ArrayList<>(),
@@ -96,11 +112,13 @@ final class SkinWatch {
                         new ArrayList<>(),
                         new HashSet<>(),
                         uploads);
-        for (Dinosaur animal : dinosaurs(client)) {
-            Identifier texture = animal.drawnSkin().textureOf(number);
-            if (texture == null) {
+        for (Map.Entry<Integer, Identifier> one : DRAWN.entrySet()) {
+            // A packet can have taken the animal away since.
+            if (!(client.level.getEntity(one.getKey()) instanceof Dinosaur animal)
+                    || !animal.isAlive()) {
                 continue;
             }
+            Identifier texture = one.getValue();
             switch (kindOf(client, animal, texture)) {
                 case OWN -> {
                     seen.own().add(animal);
@@ -119,15 +137,20 @@ final class SkinWatch {
         return Set.copyOf(this.faults);
     }
 
-    /** Returns the living dinosaurs of the level, drawn or not. */
-    static List<Dinosaur> dinosaurs(Minecraft client) {
-        List<Dinosaur> found = new ArrayList<>();
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (entity instanceof Dinosaur animal && animal.isAlive()) {
-                found.add(animal);
+    /** Keeps the texture of each dinosaur that the frame will draw. The game drops them soon. */
+    private static void takeTextures() {
+        DRAWN.clear();
+        Minecraft client = Minecraft.getInstance();
+        for (EntityRenderState state :
+                client.gameRenderer.gameRenderState().levelRenderState.entityRenderStates) {
+            if (state instanceof LivingEntityRenderState animal) {
+                Identifier texture = animal.getGeckolibData(DinosaurRenderer.TEXTURE);
+                Long id = animal.getGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID);
+                if (texture != null && id != null) {
+                    DRAWN.put(id.intValue(), texture);
+                }
             }
         }
-        return found;
     }
 
     /** Tells whose skin a texture is, for an animal whose saved colours lie on the base set. */
