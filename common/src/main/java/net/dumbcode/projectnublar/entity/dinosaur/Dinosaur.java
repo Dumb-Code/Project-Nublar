@@ -2971,18 +2971,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public boolean isIdle(){return !this.isDrinking() && !this.isEating() && !this.isResting() && !this.isRoaring() && !this.isAttacking();}
 
     /**
-     * Gets the gender, {@code "male"} or {@code "female"}, by {@link DinoData#gender()}: the rolled
-     * gender, else the old gene value 2.0 for male; with neither it is female.
+     * Returns whether the animal is male, by {@link DinoData#gender()}: the rolled gender, else the
+     * old gene value 2.0 for male; with neither it is female.
      *
      * <p>TODO(BUG): gender encoding is inconsistent across the codebase: the breeding initiator
      * checks {@link #getDinoGender()} {@code == 1.0F} and mother selection checks {@code == 1}
      * (the breeding lines are F2.5's).
      */
-    public String getStringDinoGender() {
-        return isMale() ? "male" : "female";
-    }
-
-    /** Same rule as {@link #getStringDinoGender()}: true when {@link DinoData#gender()} is male. */
     public boolean isMale() {
         return this.getDinoData().gender() == Gender.MALE;
     }
@@ -3063,7 +3058,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public void spawnChildFromBreeding(ServerLevel level, Animal mate) {
         @Nullable Dinosaur dinosaur = (Dinosaur) this.getBreedOffspring(level, mate);
         Dinosaur mother;
-        // TODO(BUG): part of the inconsistent gender encoding (see getStringDinoGender).
+        // TODO(BUG): part of the inconsistent gender encoding (see isMale).
         if(this.getDinoGender() == 1){
             mother = this;
         } else mother = (Dinosaur) mate;

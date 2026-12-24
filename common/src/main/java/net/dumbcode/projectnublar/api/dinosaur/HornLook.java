@@ -94,8 +94,7 @@ public final class HornLook {
 
     /**
      * Returns the horn set that the animal shows: the pick, else the one that its hatch saved, else
-     * the one of its UUID. The renderer calls it each frame for each horn layer: it allocates
-     * nothing.
+     * the one of its UUID.
      *
      * @param genome the animal's genome; an id that is no horn set counts as none
      * @param animal the animal's UUID
@@ -109,8 +108,7 @@ public final class HornLook {
 
     /**
      * Returns the horn colour that the animal shows: the pick, else the one that its hatch saved,
-     * else the one of its UUID. The renderer calls it each frame for each horn layer: it allocates
-     * nothing.
+     * else the one of its UUID.
      *
      * @param genome the animal's genome; an id that is no horn colour counts as none
      * @param animal the animal's UUID
