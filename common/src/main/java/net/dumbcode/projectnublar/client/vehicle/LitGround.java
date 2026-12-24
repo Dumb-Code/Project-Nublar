@@ -17,6 +17,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -53,7 +54,7 @@ final class LitGround {
     private static final double LEAST = 0.02;
 
     /** A top this far off the plane and the level of the vehicle has no light, in blocks. */
-    private static final double REACH = 5.0;
+    private static final double REACH = 9.0;
 
     /** Up to this far off it has all its light. */
     private static final double FULL_REACH = 1.0;
@@ -63,9 +64,6 @@ final class LitGround {
 
     /** What stands higher over the road than this is a wall and no step of it, in blocks. */
     private static final double LEDGE = 1.5;
-
-    /** A top this far under the edge of a shade is still lit; at twice of it it is dark. */
-    private static final double SHADE_EDGE = 0.5;
 
     /**
      * Two tops of neighbours that are this near belong to one ground, in blocks. The top of a wall
@@ -118,8 +116,8 @@ final class LitGround {
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private final Vector3f corner = new Vector3f();
 
-    private Columns columns;
-    private Columns oldColumns;
+    private LitColumns columns;
+    private LitColumns oldColumns;
 
     /** Per cell: whether the light needs this column. */
     private final boolean[] needed;
@@ -127,10 +125,8 @@ final class LitGround {
     /** The needed columns, from the lamps outward: the distance, then the cell. */
     private final int[] order;
 
-    /** Per cell: the ground there, and the road on the way there without its pits and walls. */
+    /** Per cell: the ground there, from which the search for the next one starts. */
     private final double[] lastGround;
-
-    private final double[] roadHeight;
 
     /** Per quad and corner: its share of the light, now and one tick ago. */
     private final float[] cornerShare;
@@ -143,7 +139,7 @@ final class LitGround {
     private final double[] oldBlend = new double[4];
     private boolean known;
     private boolean settled;
-    private boolean wallSeen;
+    private boolean shadeSeen;
     private double length;
     private double oldLength;
     private double lampX;
@@ -182,13 +178,12 @@ final class LitGround {
         this.lampUp = lamps.up();
         this.direction = direction;
         this.mostQuads = mostQuads;
-        columns = new Columns(gridSize, mostQuads);
-        oldColumns = new Columns(gridSize, mostQuads);
+        columns = new LitColumns(gridSize, mostQuads);
+        oldColumns = new LitColumns(gridSize, mostQuads);
         int cells = gridSize * gridSize;
         needed = new boolean[cells];
         order = new int[cells];
         lastGround = new double[cells];
-        roadHeight = new double[cells];
         cornerShare = new float[4 * mostQuads];
         oldCornerShare = new float[4 * mostQuads];
     }
@@ -273,14 +268,14 @@ final class LitGround {
         }
 
         /**
-         * Returns how far a height is above or below all that the vehicle could stand on there: the
-         * plane, the level and what lies between them. So the light stays on the road while a car
-         * tips over the top of a climb.
+         * Returns how far a height is over all that the vehicle could stand on there: the plane, the
+         * level and what lies between them. Under all of that it is below 0. So the light stays on
+         * the road while a car tips over the top of a climb.
          */
-        private double off(double height, double forward, double left) {
+        private double over(double height, double forward, double left) {
             double flat = at(forward, left);
-            double near = Math.clamp(height, Math.min(flat, lowLevel), Math.max(flat, highLevel));
-            return Math.abs(height - near);
+            return height
+                    - Math.clamp(height, Math.min(flat, lowLevel), Math.max(flat, highLevel));
         }
     }
 
@@ -300,7 +295,7 @@ final class LitGround {
                         || length != oldLength
                         || Math.floorMod(tick.count, PARKED_TICKS) == 0;
         if (looks) {
-            Columns last = oldColumns;
+            LitColumns last = oldColumns;
             oldColumns = columns;
             columns = last;
             columns.clear();
@@ -396,7 +391,7 @@ final class LitGround {
     // ---- The tops of the columns ----
 
     private void readColumns(GroundLight.Ground ground, int found) {
-        wallSeen = false;
+        shadeSeen = false;
         cut = Double.POSITIVE_INFINITY;
         int cells = (1 << 2 * columns.shift) - 1;
         for (int i = 0; i < found; i++) {
@@ -417,20 +412,21 @@ final class LitGround {
      * bridge or on a viaduct is always the same top, however the vehicle tilts on a kerb.
      */
     private void readColumn(GroundLight.Ground ground, int x, int z) {
-        columns.put(x, z);
         int cell = columns.cell(x, z);
         int before = columnBefore(x, z);
         boolean first = before < 0;
         double near = first ? plane.at(lampForward, 0.0) : lastGround[before];
-        double road = first ? near : roadHeight[before];
+        double road = first ? near : columns.road[before];
+        columns.put(x, z, road);
         lastGround[cell] = near;
-        roadHeight[cell] = road;
         BlockGetter blocks = ground.blocks(x, z);
         if (blocks == null) {
             return;
         }
 
-        double flat = plane.at(place.forwardOf(x + 0.5, z + 0.5), place.leftOf(x + 0.5, z + 0.5));
+        double forward = place.forwardOf(x + 0.5, z + 0.5);
+        double left = place.leftOf(x + 0.5, z + 0.5);
+        double flat = plane.at(forward, left);
         lowest = Math.min(flat, plane.lowLevel) - SEARCH_REACH;
         highest = Math.max(flat, plane.highLevel) + SEARCH_REACH;
         holdLastTops(x, z);
@@ -447,8 +443,7 @@ final class LitGround {
             return;
         }
         if (block == WALL) {
-            columns.stands[cell] = TALL;
-            wallSeen = true;
+            findShade(blocks, cell, road + TALL, forward, left);
             return;
         }
         double surface = addPieces(ground, blocks, cell, block);
@@ -457,14 +452,62 @@ final class LitGround {
         }
         boolean ledge = Math.abs(surface - road) <= LEDGE;
         if (first || ledge) {
-            roadHeight[cell] = surface;
-        } else {
-            columns.stands[cell] = surface - road;
-            wallSeen |= surface - road > lampUp;
+            columns.road[cell] = surface;
         }
         if (first || ledge || surface - near <= LEDGE) {
             lastGround[cell] = surface;
         }
+        findShade(blocks, cell, surface, forward, left);
+    }
+
+    /**
+     * Notes how high a column stands in the way of the light. Only what stops light counts, so the
+     * road behind a glass front or under a tree is lit, as by the real light.
+     */
+    private void findShade(
+            BlockGetter blocks, int cell, double surface, double forward, double left) {
+        double road = columns.road[cell];
+        double dark = surface;
+        if (surface - road > LEDGE) {
+            dark = wallTop(blocks, road, surface);
+        } else if (plane.over(surface, forward, left) > lampUp) {
+            dark = darkTop(blocks, surface);
+        }
+        columns.stands[cell] = dark - road;
+        columns.over[cell] = plane.over(dark, forward, left);
+        shadeSeen |= columns.isHigh(cell, lampUp);
+    }
+
+    /**
+     * Returns the top of a wall: the light meets it at the height of the lamps, and the wall ends
+     * at the first block above that which lets light through. With such a block at that height there
+     * is no wall, and the answer is the height of the road.
+     */
+    private double wallTop(BlockGetter blocks, double road, double surface) {
+        int ceiling = Mth.floor(highest);
+        int start = Mth.floor(road + lampUp);
+        int y = start;
+        while (y < surface && y <= ceiling && stopsLight(blocks, y)) {
+            y++;
+        }
+        if (y == start && start <= ceiling) {
+            return road;
+        }
+        return y > ceiling ? surface : Math.min(y, surface);
+    }
+
+    /** Returns the top of the highest block of a hill that stops light. */
+    private double darkTop(BlockGetter blocks, double surface) {
+        int y = Mth.ceil(surface) - 1;
+        while (y >= lowest && !stopsLight(blocks, y)) {
+            y--;
+        }
+        return Math.min(y + 1, surface);
+    }
+
+    /** Leaves, glass and fences let light through. */
+    private boolean stopsLight(BlockGetter blocks, int y) {
+        return blocks.getBlockState(cursor.setY(y)).getLightDampening() >= LightEngine.MAX_LEVEL;
     }
 
     /** A top that goes out of reach keeps its place until its light has faded out. */
@@ -660,9 +703,14 @@ final class LitGround {
         for (int quad = 0; quad < columns.quads; quad++) {
             int x = columns.quadX[quad];
             int z = columns.quadZ[quad];
-            double wanted = columns.wanted[quad] * offRoad(columns.top[quad], x + 0.5, z + 0.5);
-            if (wallSeen && wanted > 0.0) {
-                wanted *= 1.0 - shade(quad, x, z);
+            double over =
+                    plane.over(
+                            columns.top[quad],
+                            place.forwardOf(x + 0.5, z + 0.5),
+                            place.leftOf(x + 0.5, z + 0.5));
+            double wanted = columns.wanted[quad] * offRoad(Math.abs(over));
+            if (shadeSeen && wanted > 0.0) {
+                wanted *= 1.0 - columns.shade(quad, over, lampX, lampZ, lampUp);
             }
             if (cut < Double.POSITIVE_INFINITY) {
                 wanted *= Math.clamp((cut - wayToLamps(x, z)) / LIMIT_FADE, 0.0, 1.0);
@@ -673,11 +721,9 @@ final class LitGround {
         easeShares();
     }
 
-    /** Returns what the height of a top leaves of its light. */
-    private double offRoad(double top, double middleX, double middleZ) {
-        double rise =
-                plane.off(top, place.forwardOf(middleX, middleZ), place.leftOf(middleX, middleZ));
-        return Math.clamp((REACH - rise) / (REACH - FULL_REACH), 0.0, 1.0);
+    /** Returns what the way of a top off the road, up or down, leaves of its light. */
+    private static double offRoad(double way) {
+        return Math.clamp((REACH - way) / (REACH - FULL_REACH), 0.0, 1.0);
     }
 
     /** Returns the share that a top had in the tick before; a new column starts as it is. */
@@ -704,52 +750,6 @@ final class LitGround {
             columns.share[quad] = next;
             settled &= next == last;
         }
-    }
-
-    /**
-     * Returns how dark a top is behind the walls between the lamps and it, 0 to 1. Only what stands
-     * higher over the road than the lamps throws a shade: a line goes from the lamps over it, and
-     * what lies well under that line gets no light. A block that leaves a part of its column open,
-     * as a fence, lets the light through.
-     */
-    private double shade(int quad, int x, int z) {
-        double wayX = lampX - (x + 0.5);
-        double wayZ = lampZ - (z + 0.5);
-        double way = Math.sqrt(square(wayX) + square(wayZ));
-        if (way <= 1.0) {
-            return 0.0;
-        }
-        int cell = columns.cell(x, z);
-        int highestQuad = columns.first[cell] + columns.count[cell] - 1;
-        double own = columns.stands[cell] + columns.top[quad] - columns.top[highestQuad];
-
-        // The way from border to border of the columns, in blocks from the middle of this one.
-        int stepX = wayX > 0.0 ? 1 : -1;
-        int stepZ = wayZ > 0.0 ? 1 : -1;
-        double perX = way / Math.abs(wayX);
-        double perZ = way / Math.abs(wayZ);
-        double nextX = 0.5 * perX;
-        double nextZ = 0.5 * perZ;
-        double dark = 0.0;
-        while (Math.min(nextX, nextZ) < way) {
-            double enters = Math.min(nextX, nextZ);
-            if (nextX < nextZ) {
-                x += stepX;
-                nextX += perX;
-            } else {
-                z += stepZ;
-                nextZ += perZ;
-            }
-            int between = columns.find(x, z);
-            if (between >= 0 && columns.stands[between] > lampUp) {
-                double leaves = Math.min(way, Math.min(nextX, nextZ));
-                double distance = way - (enters + leaves) / 2.0;
-                double line = lampUp + (columns.stands[between] - lampUp) * way / distance;
-                double under = (line - own) / SHADE_EDGE;
-                dark = Math.max(dark, Math.clamp(under - 1.0, 0.0, 1.0));
-            }
-        }
-        return dark;
     }
 
     // ---- The corners ----
@@ -891,106 +891,5 @@ final class LitGround {
 
     private static double square(double value) {
         return value * value;
-    }
-
-    /**
-     * Block columns by their place, and the pieces of their tops that the player sees from above.
-     * The grid is a torus: it is larger than the light, so no two columns share a cell.
-     */
-    private static final class Columns {
-        /** Stands for a cell with no column; no block has this place. */
-        private static final long NONE = Long.MIN_VALUE;
-
-        private final int mask;
-        private final int shift;
-        private final long[] place;
-
-        /** Per cell: its first quad and the number of its quads. */
-        private final int[] first;
-
-        private final int[] count;
-
-        /** Per cell: how high the column stands over the road before it, in blocks. */
-        private final double[] stands;
-
-        private int quads;
-        private final int[] quadX;
-        private final int[] quadZ;
-
-        /** Per quad: its sides inside its block, 0 to 1. */
-        private final float[] west;
-
-        private final float[] east;
-        private final float[] north;
-        private final float[] south;
-        private final double[] top;
-
-        /** Per quad: the share of light that it goes to, that it has, and that it had. */
-        private final double[] wanted;
-
-        private final double[] share;
-        private final double[] oldShare;
-
-        private Columns(int size, int mostQuads) {
-            mask = size - 1;
-            shift = Integer.numberOfTrailingZeros(size);
-            int cells = size * size;
-            place = new long[cells];
-            first = new int[cells];
-            count = new int[cells];
-            stands = new double[cells];
-            quadX = new int[mostQuads];
-            quadZ = new int[mostQuads];
-            west = new float[mostQuads];
-            east = new float[mostQuads];
-            north = new float[mostQuads];
-            south = new float[mostQuads];
-            top = new double[mostQuads];
-            wanted = new double[mostQuads];
-            share = new double[mostQuads];
-            oldShare = new double[mostQuads];
-            clear();
-        }
-
-        private void clear() {
-            Arrays.fill(place, NONE);
-            quads = 0;
-        }
-
-        private static long key(int x, int z) {
-            return (long) x << 32 | z & 0xFFFFFFFFL;
-        }
-
-        private int cell(int x, int z) {
-            return (z & mask) << shift | x & mask;
-        }
-
-        private void put(int x, int z) {
-            int cell = cell(x, z);
-            place[cell] = key(x, z);
-            first[cell] = quads;
-            count[cell] = 0;
-            stands[cell] = 0.0;
-        }
-
-        /** Returns the cell of a column that was read, or −1. */
-        private int find(int x, int z) {
-            int cell = cell(x, z);
-            return place[cell] == key(x, z) ? cell : -1;
-        }
-
-        /** Returns the quad of a column whose top is the nearest to a height, or −1. */
-        private int nearest(int x, int z, double height) {
-            int cell = find(x, z);
-            int best = -1;
-            if (cell >= 0) {
-                for (int quad = first[cell]; quad < first[cell] + count[cell]; quad++) {
-                    if (best < 0 || Math.abs(top[quad] - height) < Math.abs(top[best] - height)) {
-                        best = quad;
-                    }
-                }
-            }
-            return best;
-        }
     }
 }

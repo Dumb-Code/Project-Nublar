@@ -5,9 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import org.joml.Matrix4fc;
@@ -22,10 +20,6 @@ import org.joml.Vector3f;
  * <p>Client render thread only. One object per vehicle; the numbers hold for one frame.
  */
 final class TailHalo {
-    /** Vanilla's soft round spot, white with a clear edge. */
-    private static final Identifier SPOT =
-            Identifier.withDefaultNamespace("textures/particle/flash.png");
-
     private static final int COLOUR = 0xFF2010;
 
     private static final double ALPHA = 0.28;
@@ -121,7 +115,7 @@ final class TailHalo {
             double z,
             Quaternionfc turn) {
         look(x, y, z, turn);
-        tasks.order(OVER_THE_CAR).submitCustomGeometry(poses, RenderTypes.eyes(SPOT), draw);
+        tasks.order(OVER_THE_CAR).submitCustomGeometry(poses, LightPicture.halo(), draw);
     }
 
     /** Notes from where the frame looks at the lamps. */

@@ -134,6 +134,33 @@ class TailHaloTest {
                 middles(corners).getFirst());
     }
 
+    /** With a hard edge the square of the picture would show on a dark night. */
+    @Test
+    void theSpotIsRoundAndFadesToNothingBeforeItsEdges() {
+        assertEquals(255, spot(32, 32), 1);
+        // Half of the way out: (1 − 0.516²)² of 255.
+        assertEquals(137, spot(48, 32), 1);
+        assertEquals(spot(48, 32), spot(32, 48));
+        assertEquals(spot(48, 32), spot(15, 31));
+        for (int i = 0; i < 64; i++) {
+            assertEquals(0, spot(i, 0));
+            assertEquals(0, spot(i, 63));
+            assertEquals(0, spot(0, i));
+            assertEquals(0, spot(63, i));
+            // White also where it is clear: no dark rim.
+            assertEquals(0xFFFFFF, LightPicture.spotPixel(i, i) & 0xFFFFFF);
+        }
+        for (int column = 33; column < 64; column++) {
+            int step = spot(column - 1, 32) - spot(column, 32);
+            int most = column < 60 ? 13 : 3;
+            assertTrue(step >= 0 && step <= most, "a step of " + step + " at " + column);
+        }
+    }
+
+    private static int spot(int column, int row) {
+        return LightPicture.spotPixel(column, row) >>> 24;
+    }
+
     private static List<Corner> behind(VehicleKind kind, double red, double way) {
         TailHalo halo = extracted(kind, 0.0F, red);
         halo.look(0.0, 1.3, -way, TO_THE_SOUTH);

@@ -9,6 +9,8 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.LightPool;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -55,6 +57,9 @@ public final class GroundLight {
     /** The picture lies under everything else that is see-through, as glass, slime and shadows. */
     private static final int UNDER_ALL = -1;
 
+    /** Which vehicles of this client have a red shine. */
+    private static final ShineRank SHINES = new ShineRank();
+
     private final Tick now = new Tick();
     private final LevelGround level = new LevelGround();
     private final Placement drawn = new Placement();
@@ -67,10 +72,10 @@ public final class GroundLight {
     private VehicleKind kind = VehicleKind.JEEP;
     private boolean started;
 
-    /** The share of the headlights, now and one tick ago: a car that gets its light brightens. */
-    private double glow;
+    /** How much of the two lights the vehicle has: only the nearest vehicles have them. */
+    private final Fade roadFade = new Fade();
 
-    private double oldGlow;
+    private final Fade shineFade = new Fade();
 
     /** The rear lamps, now and one tick ago: 0 = off, 1 = lights on, 2 = the driver brakes. */
     private double red;
@@ -90,8 +95,10 @@ public final class GroundLight {
         /** Whether the soft light is on for this player and this vehicle gets one. */
         boolean softLight;
 
-        /** Whether the rear lamps glow for this player. */
+        /** Whether the rear lamps glow for this player, and whether this vehicle gets a shine. */
         boolean tailGlow;
+
+        boolean redShine;
 
         /** The place of the vehicle at the end of the tick. */
         double x;
@@ -112,6 +119,36 @@ public final class GroundLight {
 
         boolean moves() {
             return x != oldX || y != oldY || z != oldZ || yaw != oldYaw;
+        }
+    }
+
+    /**
+     * The share that a vehicle has of a light. It comes and goes within 5 ticks: a car that passes
+     * another one in the count of the nearest cars then does not flash.
+     */
+    private static final class Fade {
+        private double share;
+        private double oldShare;
+
+        /**
+         * Moves the share on by one tick.
+         *
+         * @param on whether the lamps are on; a switch puts the light out at once
+         * @param wanted whether the vehicle is one of those that get the light
+         * @param known whether the light had a tick before this one; else it starts as it is
+         */
+        private void step(boolean on, boolean wanted, boolean known) {
+            double goal = on && wanted ? 1.0 : 0.0;
+            oldShare = on && known ? share : goal;
+            share = LitGround.ease(oldShare, goal);
+        }
+
+        private boolean isDark() {
+            return share == 0.0 && oldShare == 0.0;
+        }
+
+        private double at(float partialTick) {
+            return Mth.lerp(partialTick, oldShare, share);
         }
     }
 
@@ -225,6 +262,14 @@ public final class GroundLight {
         VehicleConfig.Looks looks = VehicleConfig.looks();
         now.softLight = now.lights && looks.headlightSoftLight() && HeadlightField.ranked(vehicle);
         now.tailGlow = looks.tailLightGlow();
+        LocalPlayer player = Minecraft.getInstance().player;
+        now.redShine =
+                now.tailGlow
+                        && player != null
+                        && SHINES.note(
+                                vehicle.getId(),
+                                vehicle.spec().headlight(),
+                                player.distanceTo(vehicle));
         now.count = vehicle.tickCount + vehicle.getId();
         now.x = vehicle.getX();
         now.y = vehicle.getY();
@@ -246,9 +291,8 @@ public final class GroundLight {
      */
     void step(VehicleKind vehicleKind, Tick tick, Ground ground) {
         kind = vehicleKind;
-        oldGlow = glow;
-        glow = nextGlow(tick);
-        if (glow > 0.0 || oldGlow > 0.0) {
+        roadFade.step(tick.lights, tick.softLight, started);
+        if (!roadFade.isDark()) {
             if (road == null) {
                 VehicleSpec.Point lamp = vehicleKind.spec().headlight();
                 road =
@@ -266,9 +310,11 @@ public final class GroundLight {
 
         double wantedRed = tick.braking ? 2.0 : 1.0;
         boolean glows = tick.tailGlow && (tick.lights || tick.braking);
-        oldRed = started || !glows ? red : wantedRed;
+        // Who brakes with his lights off has the whole shine at once.
+        shineFade.step(glows, tick.redShine, red > 0.0);
+        oldRed = glows ? started ? red : wantedRed : 0.0;
         red = glows ? wantedRed : 0.0;
-        if (glows) {
+        if (!shineFade.isDark()) {
             if (shine == null) {
                 VehicleSpec.Point lamp = outerTailLamp(vehicleKind.spec());
                 shine =
@@ -281,27 +327,9 @@ public final class GroundLight {
             }
             shine.step(tick, ground, LightPool.tailLength(red - 1.0));
         } else {
-            oldRed = 0.0;
             shine = null;
         }
         started = true;
-    }
-
-    /**
-     * A switch puts the light out at once. Else it comes and goes within 5 ticks: another car that
-     * passes ours in the count of the nearest cars then does not flash.
-     */
-    private double nextGlow(Tick tick) {
-        if (!tick.lights) {
-            oldGlow = 0.0;
-            return 0.0;
-        }
-        double wanted = tick.softLight ? 1.0 : 0.0;
-        if (!started) {
-            oldGlow = wanted;
-            return wanted;
-        }
-        return LitGround.ease(glow, wanted);
     }
 
     /** Returns the outer rear lamp on the left side of a vehicle. */
@@ -328,12 +356,12 @@ public final class GroundLight {
     public static void extract(VehicleEntity vehicle, EntityRenderState state, float partialTick) {
         VehicleClientState client = VehicleClientState.of(vehicle);
         GroundLight light = client.ground;
-        if (light.road == null && light.shine == null) {
+        if (light.road == null && !light.hasHalos()) {
             return;
         }
         float yaw = vehicle.getYRot(partialTick);
         light.place(state.x, state.y, state.z, yaw, partialTick);
-        if (light.shine != null) {
+        if (light.hasHalos()) {
             light.halo.extract(vehicle.spec(), client.body.pose(partialTick), yaw, light.redNow());
         }
         state.addGeckolibData(LIGHT, light);
@@ -370,6 +398,8 @@ public final class GroundLight {
         if (light.shine != null) {
             tasks.order(UNDER_ALL)
                     .submitCustomGeometry(poses, LightPicture.tail(light.kind), light.drawShine);
+        }
+        if (light.hasHalos()) {
             light.halo.submit(
                     poses,
                     tasks,
@@ -395,7 +425,7 @@ public final class GroundLight {
                     pose.pose(),
                     buffer,
                     drawn,
-                    ROAD_ALPHA * Mth.lerp(drawn.partialTick, oldGlow, glow));
+                    ROAD_ALPHA * roadFade.at(drawn.partialTick));
         }
     }
 
@@ -407,7 +437,11 @@ public final class GroundLight {
      */
     public void drawShine(PoseStack.Pose pose, VertexConsumer buffer) {
         if (shine != null) {
-            shine.draw(pose.pose(), buffer, drawn, shineAlpha(redNow()));
+            shine.draw(
+                    pose.pose(),
+                    buffer,
+                    drawn,
+                    shineAlpha(redNow()) * shineFade.at(drawn.partialTick));
         }
     }
 
@@ -434,6 +468,11 @@ public final class GroundLight {
     @Nullable
     LitGround road() {
         return road;
+    }
+
+    /** Returns whether the rear lamps glow. A far car has its halos also with no shine. */
+    boolean hasHalos() {
+        return red > 0.0;
     }
 
     /** Returns the red shine, or null while there is none. */
