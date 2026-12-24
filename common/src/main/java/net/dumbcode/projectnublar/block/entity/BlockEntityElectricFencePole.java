@@ -494,7 +494,9 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     }
 
     private BlockEntityElectricFencePole getBasePoleForEnergyStorage() {
-        if (this.level == null) {
+        // A chunk is saved after it left the level, and the save asks for the energy: a read of the
+        // level would then load the chunk again. All posts of a pole lie in one chunk.
+        if (this.level == null || !this.level.isLoaded(this.getBlockPos())) {
             return this;
         }
         BlockState state = this.level.getBlockState(this.getBlockPos());
