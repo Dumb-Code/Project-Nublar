@@ -21,20 +21,24 @@ public class DinoBodyRotationControl extends BodyRotationControl {
     private static @Nullable BiConsumer<Dinosaur, DinoBodyRotationControl> clientTickObserver;
 
     private final Dinosaur dinosaur;
-    private final Turn turn = new Turn();
+    private final Turn turn;
 
     /** Controls the body and head of one dinosaur on its game thread. */
     public DinoBodyRotationControl(Dinosaur dinosaur) {
         super(dinosaur);
         this.dinosaur = dinosaur;
+        this.turn = new Turn(dinosaur.tickCount);
     }
 
     @Override
     public void clientTick() {
         float before = this.dinosaur.yBodyRot;
         boolean client = this.dinosaur.level().isClientSide();
-        this.turn.beginTick(this.dinosaur.level().getGameTime(), client, this.dinosaur.yHeadRot,
-                client ? this.dinosaur.clientHeadTarget() : Float.NaN);
+        if (client) {
+            this.turn.readHead(this.dinosaur.yHeadRot, this.dinosaur.clientHeadTarget(),
+                    this.dinosaur.clientHeadSteps());
+        }
+        this.turn.beginTick(this.dinosaur.tickCount, this.dinosaur.level().getGameTime(), client);
         super.clientTick();
         this.turn.finishTick(before, this.dinosaur.yBodyRot, this.dinosaur.yHeadRot,
                 this.dinosaur.maxTurnDegrees(), this.dinosaur.getMaxHeadYRot());
@@ -65,28 +69,41 @@ public class DinoBodyRotationControl extends BodyRotationControl {
         return this.turn.recoveriesStarted;
     }
 
-    /** The turn of one animal. Vanilla can change both angles between the two calls. */
+    /** The turn of one animal. Vanilla can change both angles before the turn ends. */
     static final class Turn {
         long lastTickTime = Long.MIN_VALUE;
         int recoveriesStarted;
+        private int lastTickCount;
         private int ticksLeft;
-        private float serverHead;
+        private float serverHead = Float.NaN;
+        private boolean packetHeadKnown;
         float body;
         float head;
 
-        void beginTick(long gameTime, boolean client, float currentHead, float packetHead) {
-            if (client) {
-                // Keep the target even if the ordinary clamp moves the head on the last step.
-                if (!Float.isNaN(packetHead)) {
-                    serverHead = packetHead;
-                } else if (lastTickTime == Long.MIN_VALUE) {
-                    serverHead = currentHead;
-                }
-                if (lastTickTime != Long.MIN_VALUE && gameTime - lastTickTime > 1) {
-                    ticksLeft = RECOVERY_TICKS;
-                    recoveriesStarted++;
-                }
+        Turn(int tickCount) {
+            // Short ticks can start at spawn, before the first call to the control.
+            lastTickCount = tickCount;
+        }
+
+        void readHead(float currentHead, float packetHead, int stepsLeft) {
+            // Spawn sets the head directly and leaves the packet field at zero. A packet to
+            // zero either has steps left or already brought the head to zero in a short tick.
+            if (packetHeadKnown || stepsLeft > 0 || packetHead != 0
+                    || Mth.wrapDegrees(currentHead) == 0) {
+                serverHead = packetHead;
+                packetHeadKnown = true;
+            } else if (Float.isNaN(serverHead)) {
+                serverHead = currentHead;
             }
+        }
+
+        void beginTick(int tickCount, long gameTime, boolean client) {
+            // A time packet can change the level clock. Only the animal counts its short ticks.
+            if (client && tickCount - lastTickCount > 1) {
+                ticksLeft = RECOVERY_TICKS;
+                recoveriesStarted++;
+            }
+            lastTickCount = tickCount;
             lastTickTime = gameTime;
         }
 

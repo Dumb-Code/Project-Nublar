@@ -2464,7 +2464,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("ahundredprinterchipswapsandasavekeeponlypaidwork", 20),
             machineTest("aneggat25percentneeds75percentofthenewtime", 240),
             machineTest("ahundredbulbswapsandasavekeeponlypaidwork", 20),
-            machineTest("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone", 400));
+            machineTest("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone", 400),
+            growthTest("aclientcopyrecoverstheheadturncompletedwhileculled", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

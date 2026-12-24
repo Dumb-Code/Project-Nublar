@@ -2997,6 +2997,8 @@ public final class GameTestInit {
                 () -> IncubatorRunGameTests::aHundredBulbSwapsAndASaveKeepOnlyPaidWork);
         TEST_FUNCTIONS.register("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone",
                 () -> IncubatorRunGameTests::manySwapsWithASaveAndALoadAtHalfATickGiveNoProgressAndLoseNone);
+        TEST_FUNCTIONS.register("aclientcopyrecoverstheheadturncompletedwhileculled",
+                () -> BodyRuleGameTests::aClientCopyRecoversTheHeadTurnCompletedWhileCulled);
     }
 
     private GameTestInit() {

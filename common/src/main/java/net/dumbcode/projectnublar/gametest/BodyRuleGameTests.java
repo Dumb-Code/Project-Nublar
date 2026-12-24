@@ -29,6 +29,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
@@ -375,6 +376,49 @@ public final class BodyRuleGameTests {
             SpeciesRegistry.acceptProjections(previous);
         }
         helper.succeed();
+    }
+
+    /** A standing animal sees the whole head turn while Entity Culling skips the body control. */
+    public static void aClientCopyRecoversTheHeadTurnCompletedWhileCulled(GameTestHelper helper) {
+        Dinosaur original = raptor(helper, 1);
+        original.setYHeadRot(90);
+        Dinosaur copy = clientCopy(helper, original);
+        copy.recreateFromPacket(new ClientboundAddEntityPacket(original, 0, BlockPos.ZERO));
+        DinoBodyRotationControl control = new DinoBodyRotationControl(copy);
+        shortClientTick(copy);
+        control.clientTick();
+        helper.assertValueEqual(control.recoveriesStarted(), 0, "recoveries at spawn");
+        helper.assertValueEqual(copy.yBodyRot, 90F, "the spawn direction");
+
+        original.setYHeadRot(-90);
+        copy.lerpHeadTo(original.getYHeadRot(), 3);
+        for (int tick = 0; tick < 40; tick++) {
+            shortClientTick(copy);
+        }
+        helper.assertValueEqual(copy.yHeadRot, -90F, "the head after the three steps");
+        helper.assertValueEqual(copy.yBodyRot, 90F, "the body before the control runs again");
+
+        for (int tick = 1; tick <= 20; tick++) {
+            shortClientTick(copy);
+            control.clientTick();
+            if (tick == 1) {
+                helper.assertValueEqual(copy.yHeadRot, -90F, "the head on the first full tick");
+                helper.assertValueEqual(copy.yBodyRot, 75F, "the first step of the adult body");
+            }
+        }
+        helper.assertValueEqual(control.recoveriesStarted(), 1, "recoveries after one gap");
+        helper.assertTrue(
+                Mth.degreesDifferenceAbs(copy.yBodyRot, original.getYHeadRot()) <= 2,
+                "the body still faces " + copy.yBodyRot + " after 20 ticks");
+        helper.assertValueEqual(copy.yHeadRot, -90F, "the final head direction");
+        helper.succeed();
+    }
+
+    /** Entity Culling advances the head and the animal's tick count even out of view. */
+    private static void shortClientTick(Dinosaur copy) {
+        copy.setOldPosAndRot();
+        copy.tickCount++;
+        copy.aiStep();
     }
 
     /**
