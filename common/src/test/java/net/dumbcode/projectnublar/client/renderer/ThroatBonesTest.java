@@ -96,13 +96,24 @@ class ThroatBonesTest {
                                 "arm hips 4 2"));
         pose.of("tail1").setRotX(1);
 
-        pose.throats.sway(pose.snapshots, 0.9);
+        pose.throats.sway(pose.snapshots, 0.9, 1);
 
         pose.assertTurn("neck1", radians(1), 0);
         pose.assertTurn("throat1", radians(1), 0);
         pose.assertTurn("head", radians(-2.954423), 0);
         pose.assertTurn("tail1", 1 + radians(-1.732051), radians(1.931852));
         pose.assertTurn("arm", 0, 0);
+    }
+
+    /** The sway fades while an animal walks out of its range. */
+    @Test
+    void halfASwayTurnsEachBoneHalfAsFar() {
+        Pose pose = new Pose(this.rig.model("half", "tail1 - 0 0", "neck1 tail1 4 0"));
+
+        pose.throats.sway(pose.snapshots, 0.9, 0.5F);
+
+        pose.assertTurn("neck1", radians(0.5), 0);
+        pose.assertTurn("tail1", radians(-0.866025), radians(0.965926));
     }
 
     private static float radians(double degrees) {

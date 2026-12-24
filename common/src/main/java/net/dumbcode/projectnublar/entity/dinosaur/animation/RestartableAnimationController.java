@@ -8,10 +8,12 @@ import com.geckolib.animation.object.EasingType;
 import com.geckolib.animation.object.LoopType;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.animation.state.AnimationPoint;
+import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.Keyframe;
 import com.geckolib.cache.animation.KeyframeStack;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
@@ -70,6 +72,11 @@ import java.util.Objects;
  * <p>
  * A stop of this controller must go through {@code reset()} or {@link #blendToRest}: after a bare
  * {@code STOP} GeckoLib 5.5.8 takes the same clip again, and this class would not see that start.
+ * <p>
+ * Back in view: GeckoLib moves a clip on only in a frame that draws the animal. An animal that did
+ * something else while no frame drew it would blend from its old pose in view of the player. In a
+ * frame with the ticket {@link #BACK_IN_VIEW} the controller ends every blend at once, and a clip
+ * that holds its last frame stands where it would stand by now ({@link #setStateSeconds}).
  *
  * @param <T> the animatable type
  */
@@ -82,6 +89,17 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      * controller's transition ticks); the blend ends before the clip itself plays.
      */
     private static final RawAnimation REST_BLEND = RawAnimation.begin().thenWait(1);
+
+    /**
+     * True in the first frame that draws an animal of the world again, after at least one frame that did not. The
+     * renderer sets it before GeckoLib takes the state of the clips. An animal on a screen or of a carcass never has
+     * it: its owner sets the time of its clips.
+     */
+    public static final DataTicket<Boolean> BACK_IN_VIEW =
+            DataTicket.create("projectnublar_dinosaur_back_in_view", Boolean.class);
+
+    /** The {@link #stateSeconds} of a state whose clip does not hold its last frame. */
+    static final double NOT_HELD = -1D;
 
     /** Which bones of the old pose a new clip blends from. */
     enum HandOver {
@@ -103,6 +121,8 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     private @Nullable AnimationPoint easeInPoint;
     /** GeckoLib's own point during that ease-in, given back to GeckoLib before each frame step. */
     private @Nullable AnimationPoint clipPoint;
+    /** The age of the state that the clip shows, in seconds, or {@link #NOT_HELD}. */
+    private double stateSeconds = NOT_HELD;
 
     /**
      * Same as {@link AnimationController#AnimationController(String, int, AnimationStateHandler)}.
@@ -117,6 +137,17 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      */
     public void forceAnimationReset() {
         this.currentRawAnimation = null;
+    }
+
+    /**
+     * Says how long the state lasts that the clip of this frame shows. It counts only in a frame with
+     * {@link #BACK_IN_VIEW}: the clip then stands at this time, at most at its last frame, and a clip that loops at
+     * this time of its loop. The state handler calls it on every frame.
+     *
+     * @param seconds the age of the state, or {@link #NOT_HELD} for a clip that starts at its first frame then
+     */
+    void setStateSeconds(double seconds) {
+        this.stateSeconds = seconds;
     }
 
     /** GeckoLib's {@code setAnimation}; a new animation with no pose to blend from blends from {@link #REST}. */
@@ -213,9 +244,50 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             this.animationPoint = this.clipPoint;
         }
         boolean animating = super.checkControllerState(animatable, renderState, manager, model);
+        if (renderState.getGeckolibData(BACK_IN_VIEW) != null) {
+            showPresentPose();
+            return isAnimatingBones();
+        }
         copyHandOverPoints();
         showEaseInPoint();
         return animating;
+    }
+
+    /**
+     * Ends the blend that runs, or that starts in this frame, and drops the pose that it comes from: the bones stand
+     * as the present clip has them, or at rest when the controller blends to rest. A clip that holds its last frame
+     * goes to the age of its state. Any other new clip starts at its first frame, and one that is past its blend
+     * keeps the time that GeckoLib gave it for the whole gap.
+     */
+    private void showPresentPose() {
+        if (this.currentRawAnimation == REST_BLEND) {
+            reset();
+            return;
+        }
+        this.handOverBones = null;
+        this.easeInPoint = null;
+        this.clipPoint = null;
+        if (this.timeline == null || this.animationPoint == null) {
+            return;
+        }
+        this.transitionFromPoint = null;
+        boolean isBlendingIn = isTransitioning() && isInFirstStage();
+        if (this.stateSeconds == NOT_HELD && !isBlendingIn) {
+            return;
+        }
+        AnimationTimeline.Stage clip = this.timeline.getAnimationStage(0D);
+        this.timelineTime = clip.startTime() + presentTime(clip);
+        this.animationPoint = this.timeline.createAnimationPoint(this.timelineTime, null, this.easingOverride);
+    }
+
+    /** The time of a clip at the age of its state, in seconds; 0 for one that does not hold its last frame. */
+    private double presentTime(AnimationTimeline.Stage clip) {
+        double length = clip.animation().length();
+        if (this.stateSeconds == NOT_HELD || length <= 0D) {
+            return 0D;
+        }
+        LoopType loop = clip.loopType() == LoopType.DEFAULT ? clip.animation().loopType() : clip.loopType();
+        return loop == LoopType.LOOP ? this.stateSeconds % length : Math.min(this.stateSeconds, length);
     }
 
     /**

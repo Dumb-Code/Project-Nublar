@@ -13,20 +13,24 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderCounts;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.RenderKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimationController;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -67,6 +71,8 @@ import org.jspecify.annotations.Nullable;
  * eyelids ({@link DinoEyelidLayer}) and with shining eyes or glow marks ({@link DinoGlowLayer}), and the outline of the
  * Glowing effect. The head look of GeckoLib 4 ({@code turnsHead}) was off for every species, so no bone pass turns the
  * head.
+ *
+ * <p>A far animal takes a new pose only in some of the frames, and does not sway ({@link FarPose}).
  */
 public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRenderState> {
     /** The animal is male (gender gene 2.0, as {@link Dinosaur#isMale()}); the Brachiosaurus crests read it. */
@@ -115,13 +121,16 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private static final Integer SOLID_BLACK = 0xFF000000;
 
     /**
-     * The bones that this renderer moves itself, for each model that an animal of the species drew. The game makes new
+     * The bones that this renderer needs, for each model that an animal of the species drew. The game makes new
      * renderers at a resource reload, so no old model stays here.
      */
     private final Map<BakedGeoModel, CodeBones> bonesByModel = new Reference2ObjectOpenHashMap<>();
 
     /** Submits the body of an animal, and its outline while it glows. */
     private final Outline outline = new Outline(super::submitRenderTasks);
+
+    /** Poses an animal from its clips, or as in its last pose while it is far away. */
+    private final FarPose farPose = new FarPose(super::applyAnimationControllers);
 
     /**
      * A renderer for one species, drawing {@code model}.
@@ -179,6 +188,23 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         }
         renderState.addGeckolibData(GROUP_LEADER, animatable.isGroupLeader());
         addMaskedPasses(animatable, renderState);
+        addPose(animatable, renderState);
+    }
+
+    /**
+     * Decides whether the animal takes a new pose in this frame, and tells its clips when it comes back into view. Its
+     * size is the box of its species at its size ratio in both size modes, never the live box.
+     */
+    private void addPose(Dinosaur animal, LivingEntityRenderState state) {
+        DrawnSkin drawn = animal.drawnSkin();
+        FarPose.decide(drawn, animal.getId(), Math.sqrt(state.distanceToCameraSq),
+                this.entityRenderDispatcher.camera.getFov(),
+                FarPose.largestSide(animal.correctedBaseBox(), BodyMass.sizeRatio(animal)),
+                state.ageInTicks, FrameCount.now());
+        state.addGeckolibData(FarPose.DRAWN, drawn);
+        if (drawn.view() == DrawnSkin.View.BACK) {
+            state.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);
+        }
     }
 
     /**
@@ -301,14 +327,20 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         super.scaleModelForRender(renderPassInfo, widthScale * factor, heightScale * factor);
     }
 
+    /** From the clips, or as in the last pose of a far animal ({@link FarPose#pose}). */
+    @Override
+    public void applyAnimationControllers(RenderPassInfo<LivingEntityRenderState> renderPassInfo, BoneSnapshots snapshots) {
+        this.farPose.pose(renderPassInfo, bonesOf(renderPassInfo.model()).all(), snapshots);
+    }
+
     /**
      * Shows only the animal's own gender's crest: the Brachiosaurus model carries both, and without this every
      * Brachiosaurus drew the two on top of each other (on 1.20.1 too).
      *
      * <p>Then adds the always-on breathing sway ({@link ThroatBones#sway}, fix P12a) to the bones the species' model
      * has, after GeckoLib applied the keyframed animations, so the sway shows under every animation. A dead animal does
-     * not sway. The time is the one Molang's {@code query.life_time} uses for this animal (GeckoLib 5
-     * {@code AnimationProcessor.extractControllerStates}: {@code getAnimatableAge()} minus the manager's
+     * not sway, and a far one does not either. The time is the one Molang's {@code query.life_time} uses for this animal
+     * (GeckoLib 5 {@code AnimationProcessor.extractControllerStates}: {@code getAnimatableAge()} minus the manager's
      * {@code getFirstRenderTick()}, in ticks), so the sway runs in step with the file's {@code misc.idle}. The
      * snapshots are new for every render pass, so adding to them does not build up.
      */
@@ -318,13 +350,14 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         boolean male = renderPassInfo.getGeckolibData(MALE);
         setHidden(snapshots, bones.maleCrest(), !male);
         setHidden(snapshots, bones.femaleCrest(), male);
-        if (renderPassInfo.getGeckolibData(DataTickets.IS_DEAD_OR_DYING)) {
+        float strength = renderPassInfo.getGeckolibData(FarPose.DRAWN).swayStrength();
+        if (strength == 0 || renderPassInfo.getGeckolibData(DataTickets.IS_DEAD_OR_DYING)) {
             return;
         }
         LivingEntityRenderState state = renderPassInfo.renderState();
         AnimatableManager<?> manager = state.getGeckolibData(DataTickets.ANIMATABLE_MANAGER);
         double seconds = (state.getAnimatableAge() - manager.getFirstRenderTick()) / AnimationChoice.TICKS_PER_SECOND;
-        bones.throats().sway(snapshots, seconds);
+        bones.throats().sway(snapshots, seconds, strength);
     }
 
     private CodeBones bonesOf(BakedGeoModel model) {
@@ -344,17 +377,17 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * The bones of one model that this renderer moves itself, looked up once, because each animal needs them in each
-     * frame.
+     * The bones of one model, looked up once, because each animal needs them in each frame.
      *
+     * @param all         every bone, in the order of the stored poses
      * @param maleCrest   the first bone of the male crest, or null
      * @param femaleCrest the first bone of the female crest, or null
      * @param throats     the bones that code turns
      */
-    private record CodeBones(@Nullable GeoBone maleCrest, @Nullable GeoBone femaleCrest, ThroatBones throats) {
+    private record CodeBones(List<GeoBone> all, @Nullable GeoBone maleCrest, @Nullable GeoBone femaleCrest, ThroatBones throats) {
         private static CodeBones of(BakedGeoModel model) {
             Map<String, GeoBone> bones = model.boneLookup().get();
-            return new CodeBones(bones.get(MALE_CREST), bones.get(FEMALE_CREST), ThroatBones.of(model));
+            return new CodeBones(List.copyOf(bones.values()), bones.get(MALE_CREST), bones.get(FEMALE_CREST), ThroatBones.of(model));
         }
     }
 

@@ -15,6 +15,7 @@ import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.GeoLocator;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.loader.GeckoLibGsonLoader;
 import com.geckolib.loading.math.MathParser;
 import com.geckolib.loading.math.MolangQueries;
@@ -28,6 +29,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
@@ -115,6 +118,22 @@ class MissingClipPoseTest {
             brachiosaurus.frame(ModelClips::rest);
             assertEquals(-19, raptor.height(), DELTA, "the raptor in frame " + frame);
             assertEquals(0.9, brachiosaurus.height(), DELTA, "the other in frame " + frame);
+        }
+    }
+
+    /** One that stood when the player looked away lies in the first frame that shows it again. */
+    @Test
+    void anAnimalThatComesBackIntoViewAtRestLiesInTheFirstFrame() throws IOException {
+        Animal raptor = new Animal(RAPTOR, "hips");
+        raptor.play(_ -> idleNamed("sniffair"), 90);
+
+        raptor.frameAfterAGap(clips -> clips.idle(false, raptor.ticks(), this.random));
+        raptor.frameAfterAGap(ModelClips::rest);
+
+        assertEquals(-19, raptor.height(), DELTA, "the first frame");
+        for (int frame = 1; frame < 200; frame++) {
+            raptor.frame(ModelClips::rest);
+            assertEquals(-19, raptor.height(), DELTA, "frame " + frame);
         }
     }
 
@@ -254,6 +273,14 @@ class MissingClipPoseTest {
             }
         }
 
+        /** Draws the first frame after 10 seconds in which no frame drew the animal. */
+        private void frameAfterAGap(Function<ModelClips, RawAnimation> state) {
+            this.age += 200;
+            this.renderState.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);
+            frame(state);
+            this.renderState.getDataMap().clear();
+        }
+
         /** Draws one frame in which the animal is asked for this clip. */
         private void frame(Function<ModelClips, RawAnimation> state) {
             this.state = state;
@@ -305,6 +332,14 @@ class MissingClipPoseTest {
 
         /** A partial tick of 1 would ask the Minecraft client for its clock. */
         private final class Frame implements GeoRenderState {
+            private final Map<DataTicket<?>, Object> data = new IdentityHashMap<>();
+
+            /** In the game GeckoLib gives each state its data. */
+            @Override
+            public Map<DataTicket<?>, Object> getDataMap() {
+                return this.data;
+            }
+
             @Override
             public float getPartialTick() {
                 return 0.5F;

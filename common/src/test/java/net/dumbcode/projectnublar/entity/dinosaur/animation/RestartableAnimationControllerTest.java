@@ -17,6 +17,7 @@ import com.geckolib.cache.animation.Keyframe;
 import com.geckolib.cache.animation.KeyframeStack;
 import com.geckolib.cache.model.GeoBone;
 import com.geckolib.cache.model.GeoLocator;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
@@ -27,6 +28,8 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,6 +65,15 @@ class RestartableAnimationControllerTest {
                     new BoneAnimation("leg", new KeyframeStack(ramp(STRIDE_START, 0D), ramp(0D, 0D), ramp(0D, 0D)),
                             KeyframeStack.EMPTY, KeyframeStack.EMPTY)},
             Animation.KeyframeMarkers.EMPTY);
+    private static final RawAnimation DEAD = RawAnimation.begin().thenPlayAndHold("dead");
+    /** The leg's angle on the last frame of {@link #DEAD_CLIP}, in radians. */
+    private static final double DEAD_END = 0.9D;
+    /** A clip of two seconds that turns the leg linearly from 0 to {@link #DEAD_END} and holds it. */
+    private static final Animation DEAD_CLIP = Animation.create("dead", 2D, LoopType.HOLD_ON_LAST_FRAME,
+            new BoneAnimation[] {
+                    new BoneAnimation("leg", new KeyframeStack(ramp(0D, 2D, DEAD_END), ramp(0D, 0D), ramp(0D, 0D)),
+                            KeyframeStack.EMPTY, KeyframeStack.EMPTY)},
+            Animation.KeyframeMarkers.EMPTY);
     /** The leg rate of a long-stride walk in a graze ({@link MovementGait#MIN_ANIMATION_SPEED}): about 0.25. */
     private static final double GRAZE_RATE = 0.25D;
     /** Frames of walk that pass the first loop wrap: the blend (15 frames) plus the one-second clip (60 frames). */
@@ -79,6 +91,9 @@ class RestartableAnimationControllerTest {
     private boolean easeInAtGaitRate;
     /** Stops with GeckoLib's own {@code STOP}, not the blend to rest, to show the difference. */
     private boolean bareStop;
+    /** A state that plays this clip in place of the walk, or null, and the age at which the state began. */
+    private @Nullable RawAnimation stateClip;
+    private double stateBegan;
     /** Animatable age in ticks; each frame is a third of a tick (60 fps). */
     private double age;
     private final Animatable animatable = new Animatable();
@@ -102,11 +117,22 @@ class RestartableAnimationControllerTest {
 
         @Override
         public Animation getBakedAnimation(Animatable animatable, String name) {
+            if (name.equals(DEAD_CLIP.name())) {
+                return DEAD_CLIP;
+            }
             return name.equals(STRIDE_CLIP.name()) ? STRIDE_CLIP : CLIP;
         }
     };
     /** Partial tick 0.5: at 1.0 GeckoLib asks the Minecraft client for its delta tracker. */
     private final GeoRenderState renderState = new GeoRenderState() {
+        private final Map<DataTicket<?>, Object> data = new IdentityHashMap<>();
+
+        /** In the game GeckoLib gives each state its data. */
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return this.data;
+        }
+
         @Override
         public float getPartialTick() {
             return 0.5F;
@@ -126,9 +152,13 @@ class RestartableAnimationControllerTest {
 
     /** The clip's keyframes for one axis: {@code start} at the start, {@code end} after one second, linear. */
     private static Keyframe[] ramp(double start, double end) {
+        return ramp(start, 1D, end);
+    }
+
+    private static Keyframe[] ramp(double start, double seconds, double end) {
         return new Keyframe[] {
                 new Keyframe(0D, 0D, new Constant(start), new Constant(start), EasingType.LINEAR),
-                new Keyframe(1D, 1D, new Constant(start), new Constant(end), EasingType.LINEAR)};
+                new Keyframe(seconds, seconds, new Constant(start), new Constant(end), EasingType.LINEAR)};
     }
 
     /**
@@ -137,6 +167,11 @@ class RestartableAnimationControllerTest {
      * (or, with {@link #bareStop}, GeckoLib's own stop).
      */
     private PlayState handle(AnimationTest<Animatable> test) {
+        if (this.stateClip != null) {
+            this.controller.setStateSeconds((this.age - this.stateBegan) / 20D);
+            return test.setAndContinue(this.stateClip);
+        }
+        this.controller.setStateSeconds(RestartableAnimationController.NOT_HELD);
         if (!this.moving) {
             return this.bareStop ? PlayState.STOP : DinoAnimator.blendToRest(test);
         }
@@ -365,6 +400,129 @@ class RestartableAnimationControllerTest {
         ControllerState playing = frame();
         assertNotNull(playing);
         assertNull(playing.prevAnimationPoint());
+    }
+
+    /** The first frame of an animal of the world after {@code ticks} ticks in which no frame drew it. */
+    private @Nullable ControllerState frameAfterAGap(int ticks) {
+        this.age += ticks;
+        this.renderState.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);
+        ControllerState state = frame();
+        this.renderState.getDataMap().clear();
+        return state;
+    }
+
+    /**
+     * The animal changed from one clip to another while nobody saw it. It does not blend from the old pose: the first
+     * frame is the first one of the new clip, and the clip goes on from there.
+     */
+    @Test
+    void afterAGapTheFirstFrameShowsThePoseOfThePresentClip() {
+        walk(PAST_A_LOOP_WRAP + 10);
+        this.walkClip = STRIDE;
+
+        ControllerState back = frameAfterAGap(20);
+
+        assertNotNull(back);
+        assertNull(back.prevAnimationPoint(), "a pose to blend from is left");
+        assertEquals(STRIDE_START, legAngle(back), 1.0E-5D);
+        assertFalse(this.controller.isTransitioning());
+        for (int i = 1; i < 30; i++) {
+            assertEquals(STRIDE_START * (1D - i / 60D), legAngle(frame()), 1.0E-5D, "frame " + i);
+        }
+    }
+
+    /** With no gap the same change of clip blends, so the leg starts at its old pose. */
+    @Test
+    void withNoGapTheSameChangeOfClipBlends() {
+        double walked = walk(PAST_A_LOOP_WRAP + 10);
+        this.walkClip = STRIDE;
+        assertEquals(walked, legAngle(frame()), 1.0E-5D);
+        assertTrue(this.controller.isTransitioning());
+    }
+
+    /** A clip that ran through the gap keeps its clock: 100 frames and 7 ticks are 120 frames, less 15 of the blend. */
+    @Test
+    void afterAGapAWalkGoesOnWhereItWouldBe() {
+        walk(100);
+        assertEquals(RAMP * (99 - 15 + 21 + 1 - 60) / 60D, legAngle(frameAfterAGap(7)), 1.0E-5D);
+    }
+
+    /** The blend itself ends too: a walk that had begun two frames before the gap shows its clip. */
+    @Test
+    void aBlendThatRanBeforeTheGapEnds() {
+        this.walkClip = STRIDE;
+        walk(3);
+        assertTrue(this.controller.isTransitioning());
+        ControllerState back = frameAfterAGap(1);
+        assertNotNull(back);
+        assertFalse(this.controller.isTransitioning());
+        assertEquals(STRIDE_START, legAngle(back), 1.0E-5D);
+    }
+
+    /** An animal that stopped while nobody saw it stands: its legs do not ease out of the walk. */
+    @Test
+    void anAnimalThatStoppedInTheGapStands() {
+        walk(PAST_A_LOOP_WRAP + 10);
+        this.moving = false;
+        assertNull(frameAfterAGap(20));
+        assertNull(frame());
+        assertFalse(this.controller.isAnimatingBones());
+    }
+
+    /** The animal died 60 ticks ago, and its clip lasts 40. One that died 20 ticks ago falls on from the middle. */
+    @Test
+    void aHeldDeathClipIsAtItsEndAfterAGap() {
+        walk(PAST_A_LOOP_WRAP + 10);
+        this.stateClip = DEAD;
+        this.stateBegan = this.age + 40;
+        assertEquals(DEAD_END, legAngle(frameAfterAGap(100)), 1.0E-5D);
+        for (int i = 0; i < PAST_A_LOOP_WRAP; i++) {
+            assertEquals(DEAD_END, legAngle(frame()), 1.0E-5D, "frame " + i);
+        }
+
+        RestartableAnimationControllerTest falling = new RestartableAnimationControllerTest();
+        falling.walk(PAST_A_LOOP_WRAP + 10);
+        falling.stateClip = DEAD;
+        falling.stateBegan = falling.age + 80D + 1D / FRAMES_PER_TICK;
+        assertEquals(DEAD_END / 2D, falling.legAngle(falling.frameAfterAGap(100)), 1.0E-5D);
+        for (int i = 1; i <= 60; i++) {
+            assertEquals(DEAD_END * (0.5D + i / 120D), falling.legAngle(falling.frame()), 1.0E-5D, "frame " + i);
+        }
+        assertEquals(DEAD_END, falling.legAngle(falling.frame()), 1.0E-5D);
+    }
+
+    /** The lie-down clip of a Dilophosaurus loops: 50 ticks after its start it is in the middle of its third loop. */
+    @Test
+    void aStateWithAClipThatLoopsIsInItsLoopAfterAGap() {
+        this.stateClip = WALK;
+        this.stateBegan = 1D / FRAMES_PER_TICK;
+        this.moving = true;
+        frame();
+        assertEquals(RAMP / 2D, legAngle(frameAfterAGap(50)) - RAMP / 60D, 1.0E-5D);
+    }
+
+    /**
+     * As {@code CarcassRenderer} lays its animal down: two frames ten minutes apart. After that its age stands still,
+     * and its state is as young as at the first frame, because no tick reaches it. A player who looks away and back
+     * makes a gap, but the animal of a carcass gets no {@link RestartableAnimationController#BACK_IN_VIEW}.
+     */
+    @Test
+    void theCarcassAnimalKeepsTheLastFrameOfItsDeathClipAfterAGap() {
+        this.stateClip = DEAD;
+        this.stateBegan = 12_000D;
+        this.age = -1D / FRAMES_PER_TICK;
+        frame();
+        this.age = 12_000D - 1D / FRAMES_PER_TICK;
+        assertEquals(DEAD_END, legAngle(frame()), 1.0E-5D);
+
+        for (int i = 0; i < 20; i++) {
+            this.age = 12_000D - 1D / FRAMES_PER_TICK;
+            assertEquals(DEAD_END, legAngle(frame()), 1.0E-5D, "frame " + i + " after the player looked away");
+        }
+
+        // The control: with the ticket this animal would stand up.
+        this.age = 12_000D - 1D / FRAMES_PER_TICK;
+        assertEquals(0D, legAngle(frameAfterAGap(0)), 1.0E-5D);
     }
 
     private static final class Animatable implements GeoAnimatable {

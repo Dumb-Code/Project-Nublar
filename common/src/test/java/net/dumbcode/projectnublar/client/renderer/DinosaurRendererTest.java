@@ -89,7 +89,15 @@ class DinosaurRendererTest {
                     "state.addGeckolibData(DinoEyelidLayer.EYELIDS, lids);",
                     "new Outline(super::submitRenderTasks);",
                     "this.outline.submitWithBody(renderPassInfo, renderTasks, renderType);",
-                    "bones.throats().sway(snapshots, seconds);",
+                    "bones.throats().sway(snapshots, seconds, strength);",
+                    "FarPose.decide(drawn, animal.getId(), Math.sqrt(state.distanceToCameraSq),",
+                    "this.entityRenderDispatcher.camera.getFov(),",
+                    "FarPose.largestSide(animal.correctedBaseBox(), BodyMass.sizeRatio(animal)),",
+                    "state.addGeckolibData(FarPose.DRAWN, drawn);",
+                    "drawn.view() == DrawnSkin.View.BACK",
+                    "state.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);",
+                    "new FarPose(super::applyAnimationControllers);",
+                    "this.farPose.pose(renderPassInfo,",
                     "RenderNotices.once(RenderNotices.Reason.CULLING_FALLBACK,"
                 }) {
             if (!source.contains(line)) {

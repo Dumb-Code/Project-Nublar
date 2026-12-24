@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -15,6 +16,7 @@ import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.keyframeevent.CustomInstructionKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.ParticleKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.SoundKeyframeData;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.loader.GeckoLibGsonLoader;
 import com.geckolib.loading.math.MathParser;
 import com.geckolib.loading.math.MolangQueries;
@@ -28,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -251,6 +254,100 @@ class DinoAnimatorTest {
         }
     }
 
+    /**
+     * A Tyrannosaurus lies down behind the player: its clip lasts 3.96 seconds. When he looks again
+     * after 2 seconds the animal is in the middle of it, and not at its start.
+     */
+    @Test
+    void anAnimalThatLiesDownOutOfViewIsOnItsWayWhenItComesBack() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        play(40);
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_SITTING_STATE, true);
+        tickOutOfView(40);
+
+        drawFrameAfterAGap();
+
+        assertPlays(this.body, FEMALE, "rest");
+        assertEquals(2, this.body.getCurrentAnimationTime(), 0.05);
+
+        // Then it rests: that clip loops, so it starts at its first frame.
+        this.animal.setState(Dinosaur.IS_SITTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, true);
+        tickOutOfView(33);
+        drawFrameAfterAGap();
+        assertPlays(this.body, FEMALE, "restidle");
+        assertEquals(0, this.body.getCurrentAnimationTime(), DELTA);
+        assertFalse(this.body.isTransitioning());
+    }
+
+    /** A flinch in between starts the lie-down again, as it does in view. */
+    @Test
+    void aStateThatAnotherOneInterruptedBeginsAgain() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        play(40);
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_SITTING_STATE, true);
+        tickOutOfView(30);
+        this.animal.setState(Dinosaur.IS_FLINCHING_STATE, true);
+        tickOutOfView(10);
+        drawFrameAfterAGap();
+        assertPlays(this.body, FEMALE, "flinch");
+        assertEquals(0.5, this.body.getCurrentAnimationTime(), 0.05);
+
+        this.animal.setState(Dinosaur.IS_FLINCHING_STATE, false);
+        tickOutOfView(20);
+        drawFrameAfterAGap();
+        assertPlays(this.body, FEMALE, "rest");
+        assertEquals(1, this.body.getCurrentAnimationTime(), 0.05);
+    }
+
+    /**
+     * The Sorna Brachiosaurus has no clip for the rest: its lie-down of 8.25 seconds goes on in it.
+     * It ate when the player looked away, and lay down for 3.45 seconds and rested for 1.
+     */
+    @Test
+    void aRestWithNoClipCountsFromTheLieDown() throws IOException {
+        Identifier sorna = Constants.modLoc("brachiosaurus_sorna");
+        load(FEMALE);
+        load(sorna);
+        this.animal.model = sorna;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_EATING_STATE, true);
+        play(40);
+        this.animal.setState(Dinosaur.IS_EATING_STATE, false);
+        this.animal.setState(Dinosaur.IS_SITTING_STATE, true);
+        tickOutOfView(69);
+        this.animal.setState(Dinosaur.IS_SITTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, true);
+        tickOutOfView(20);
+
+        drawFrameAfterAGap();
+
+        assertPlays(this.body, sorna, "rest");
+        assertEquals(4.45, this.body.getCurrentAnimationTime(), 0.05);
+    }
+
+    /** Some ticks in which the animal stands still and no frame draws it. */
+    private void tickOutOfView(int ticks) {
+        this.animal.standAt(this.animal.getX(), 64, 0);
+        for (int tick = 0; tick < ticks; tick++) {
+            this.animator.clientTick();
+            this.animal.tickCount++;
+            this.age++;
+        }
+    }
+
+    private void drawFrameAfterAGap() {
+        this.frame.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);
+        drawFrame();
+        this.frame.getDataMap().clear();
+    }
+
     /** Plays some ticks in which the animal walks 0.1 blocks each. */
     private void play(int ticks) {
         for (int tick = 0; tick < ticks; tick++) {
@@ -295,6 +392,14 @@ class DinoAnimatorTest {
 
     /** A partial tick of 1 would ask the Minecraft client for its clock. */
     private final class Frame implements GeoRenderState {
+        private final Map<DataTicket<?>, Object> data = new IdentityHashMap<>();
+
+        /** In the game GeckoLib gives each state its data. */
+        @Override
+        public Map<DataTicket<?>, Object> getDataMap() {
+            return this.data;
+        }
+
         @Override
         public float getPartialTick() {
             return 0.5F;

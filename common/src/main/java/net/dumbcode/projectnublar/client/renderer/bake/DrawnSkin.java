@@ -9,14 +9,16 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * What one animal remembers of its drawing: the look that it wants, the skin that it draws, the
- * skin that it waits for, and its last pose. While a new skin waits, the animal goes on with the
- * old one, so a new colour never flashes.
+ * skin that it waits for, and its last pose with what decides on the next one. While a new skin
+ * waits, the animal goes on with the old one, so a new colour never flashes.
  *
  * <p>A field of the animal, never a map entry, so it goes away with the animal. Not thread-safe:
  * only the render thread uses an instance.
  */
 public final class DrawnSkin {
-    /** The {@link #lastDrawnFrame} of an animal that no frame has drawn. */
+    /**
+     * The {@link #lastDrawnFrame} and the {@link #poseFrame} of an animal that no frame has drawn.
+     */
     public static final long NEVER = Long.MIN_VALUE;
 
     private static final Object[] NO_STAMPS = {};
@@ -40,8 +42,30 @@ public final class DrawnSkin {
 
     private long textureFrame = NEVER;
 
+    /** The last frame with a decision on the pose, whatever skin the animal drew in it. */
+    private long poseFrame = NEVER;
+
+    private View view = View.FIRST;
+    private boolean samplesPose = true;
+    private boolean isFirstPose;
+    private double seenDistance = Double.NaN;
+    private int poseBand;
+    private int swayBand;
+    private float swayStrength = 1;
+    private double swayAge;
+
     /** Creates the state of an animal of the world that has drawn nothing. */
     public DrawnSkin() {}
+
+    /** How an animal comes into a frame. */
+    public enum View {
+        /** No frame has drawn it before. */
+        FIRST,
+        /** The frame before this one did not draw it, and an older one did. */
+        BACK,
+        /** The frame before this one drew it too. */
+        GOES_ON
+    }
 
     /**
      * One skin that an animal can ask the {@link SkinBaker} for.
@@ -247,8 +271,103 @@ public final class DrawnSkin {
         return this.lastDrawnFrame;
     }
 
+    // The pose. The renderer decides when it changes; this class only remembers it.
+
     /** Returns the last pose of the animal. */
     public PoseStore pose() {
         return this.pose;
+    }
+
+    /**
+     * Notes what the animal does with its pose in a frame.
+     *
+     * @param frame the number of this frame
+     * @param view how the animal comes into this frame
+     * @param samples true for a new pose from its clips, false to hold the last one
+     */
+    public void posesIn(long frame, View view, boolean samples) {
+        this.poseFrame = frame;
+        this.view = Objects.requireNonNull(view, "view");
+        this.samplesPose = samples;
+    }
+
+    /**
+     * Notes that the animal has its new pose, so {@link #samplesPose} is false until the next
+     * decision: another pass of this frame draws the same pose.
+     *
+     * @param isFirst true when it had no pose of this model before
+     */
+    public void tookPose(boolean isFirst) {
+        this.samplesPose = false;
+        this.isFirstPose = isFirst;
+    }
+
+    /** Returns the number of the frame of the last {@link #posesIn}, or {@link #NEVER}. */
+    public long poseFrame() {
+        return this.poseFrame;
+    }
+
+    /** Returns how the animal came into the frame {@link #poseFrame}. */
+    public View view() {
+        return this.view;
+    }
+
+    /** Returns whether the animal still has to take a new pose from its clips. */
+    public boolean samplesPose() {
+        return this.samplesPose;
+    }
+
+    /** Returns whether the last pose is the first one of its model. */
+    public boolean isFirstPose() {
+        return this.isFirstPose;
+    }
+
+    /**
+     * Notes how far away the animal looks, and the bands that follow from it.
+     *
+     * @param seenDistance the seen distance in blocks
+     * @param poseBand the band of the frame skip
+     * @param swayBand the band of the breathing sway
+     */
+    public void seenAt(double seenDistance, int poseBand, int swayBand) {
+        this.seenDistance = seenDistance;
+        this.poseBand = poseBand;
+        this.swayBand = swayBand;
+    }
+
+    /** Returns the seen distance of the last {@link #seenAt}, or NaN before the first. */
+    public double seenDistance() {
+        return this.seenDistance;
+    }
+
+    /** Returns the band of the frame skip; 0 is the nearest one. */
+    public int poseBand() {
+        return this.poseBand;
+    }
+
+    /** Returns the band of the breathing sway; 0 is the nearest one. */
+    public int swayBand() {
+        return this.swayBand;
+    }
+
+    /**
+     * Notes how strongly the animal sways.
+     *
+     * @param strength 0 for not at all, 1 for the whole sway
+     * @param age the age of the animal in ticks, with the part of the present tick
+     */
+    public void sways(float strength, double age) {
+        this.swayStrength = strength;
+        this.swayAge = age;
+    }
+
+    /** Returns the strength of the breathing sway, 0 to 1. */
+    public float swayStrength() {
+        return this.swayStrength;
+    }
+
+    /** Returns the age of the animal at the last {@link #sways}, in ticks. */
+    public double swayAge() {
+        return this.swayAge;
     }
 }

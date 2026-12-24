@@ -88,13 +88,14 @@ final class ThroatBones {
      *
      * @param snapshots the pose of the animal in this frame
      * @param seconds the time of the animation
+     * @param strength the part of the sway that shows, 0 to 1
      */
-    void sway(BoneSnapshots snapshots, double seconds) {
+    void sway(BoneSnapshots snapshots, double seconds, float strength) {
         for (int i = 0; i < this.swaying.size(); i++) {
             Sway sway = this.swaying.get(i);
             double pitch = Math.toRadians(IdleSway.pitchDegrees(sway.index, seconds));
             double yaw = Math.toRadians(IdleSway.yawDegrees(sway.index, seconds));
-            turn(snapshots, sway.bone, (float) -pitch, (float) -yaw);
+            turn(snapshots, sway.bone, (float) -pitch * strength, (float) -yaw * strength);
         }
     }
 

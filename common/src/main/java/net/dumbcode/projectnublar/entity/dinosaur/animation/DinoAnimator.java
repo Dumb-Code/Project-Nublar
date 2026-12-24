@@ -67,6 +67,10 @@ import com.geckolib.cache.animation.keyframeevent.KeyFrameData;
  * The hold does not cover the other way: a main clip (an attack, a flinch, a roar) that starts within
  * {@link #MOVEMENT_TRANSITION_TICKS} of a gait start takes the walk's ease-in point, its first frame, not the pose
  * shown. That is no worse than before the hand-over, when every such start blended from rest.
+ * <p>
+ * Out of view: no handler runs while no frame draws the animal, but {@link #clientTick} does. It notes when a state
+ * began whose clip plays once and stays on its last frame ({@link #heldState}). So an animal that died or lay down
+ * behind the player lies when he looks again, and does not fall then ({@link RestartableAnimationController}).
  */
 public final class DinoAnimator {
     /**
@@ -96,6 +100,13 @@ public final class DinoAnimator {
     private boolean wasEating;
     private boolean wasDrinking;
     private OneShotAction lastOneShot = OneShotAction.NONE;
+
+    /**
+     * The state whose clip stays on its last frame ({@link #heldState}), or null, and the client tick at which it
+     * began. A state goes on while no frame draws the animal, and its clip does not.
+     */
+    private @Nullable AnimationChoice held;
+    private long heldSince;
 
     /** What this animator keeps of the file of the model that the animal draws; null before {@link #followModel}. */
     private @Nullable ModelClips clips;
@@ -210,6 +221,59 @@ public final class DinoAnimator {
             clips.startOneShot(oneShot.choice());
         }
         this.lastOneShot = oneShot;
+        followHeldState();
+    }
+
+    /** Notes the tick at which another held state began. The client tick calls it, and the main handler too. */
+    private void followHeldState() {
+        AnimationChoice now = heldState();
+        if (now != this.held) {
+            this.held = now;
+            this.heldSince = this.dinosaur.tickCount;
+        }
+    }
+
+    /**
+     * Returns the state that {@link #main} shows now when its clip plays once and then stays on its last frame, else
+     * null; the order is that of {@link #main}. A rest with no clip of its own goes on with the lie-down clip, so it
+     * is the same state.
+     */
+    private @Nullable AnimationChoice heldState() {
+        Dinosaur dino = this.dinosaur;
+        if (dino.isDeadOrDying()) {
+            return heldWithClip(AnimationChoice.DEAD);
+        }
+        if (dino.isFlinching()) {
+            return heldWithClip(AnimationChoice.FLINCH);
+        }
+        if (dino.isRoaring() || dino.isAttacking()) {
+            return null;
+        }
+        OneShotAction oneShot = dino.oneShot();
+        if (oneShot != OneShotAction.NONE && this.clips.first(oneShot.choice()) != null) {
+            return oneShot.choice();
+        }
+        if (dino.isSitting()) {
+            return heldWithClip(AnimationChoice.SIT);
+        }
+        if (dino.isRising()) {
+            return heldWithClip(AnimationChoice.GET_UP);
+        }
+        boolean liesOn = dino.isResting() && this.clips.first(AnimationChoice.REST) == null;
+        return liesOn ? heldWithClip(AnimationChoice.SIT) : null;
+    }
+
+    private @Nullable AnimationChoice heldWithClip(AnimationChoice state) {
+        return this.clips.first(state) == null ? null : state;
+    }
+
+    /** The age of the held state in this frame, in seconds, or {@link RestartableAnimationController#NOT_HELD}. */
+    private double heldSeconds(AnimationTest<Dinosaur> state) {
+        if (this.held == null) {
+            return RestartableAnimationController.NOT_HELD;
+        }
+        double ticks = state.renderState().getAnimatableAge() - this.heldSince;
+        return Math.max(0D, ticks) / AnimationChoice.TICKS_PER_SECOND;
     }
 
     /**
@@ -269,6 +333,8 @@ public final class DinoAnimator {
         this.mainController = (RestartableAnimationController<?>) state.controller();
         Dinosaur dino = this.dinosaur;
         ModelClips clips = followModel();
+        followHeldState();
+        this.mainController.setStateSeconds(heldSeconds(state));
         boolean reaction = !dino.isDeadOrDying() && (dino.isFlinching() || dino.isAttacking());
         state.controller().setTransitionTicks(reaction ? REACTION_TRANSITION_TICKS : MAIN_TRANSITION_TICKS);
         if (dino.isDeadOrDying()) {
@@ -367,7 +433,8 @@ public final class DinoAnimator {
      * {@link ModelClips#STAND_STILL} is no clip: the pose of the clip before it blends to the base pose, and then
      * nothing plays. {@link ModelClips#LYING} is set to its end on every frame. GeckoLib starts a clip at its first
      * frame, whatever its time is set to, but the first frame of a blend still shows the pose before it. So the animal
-     * lies from the second frame on, and the lie-down itself never shows.
+     * lies from the second frame on, and the lie-down itself never shows. An animal that comes back into view lies in
+     * the first frame already ({@link RestartableAnimationController#BACK_IN_VIEW}).
      */
     static PlayState show(AnimationTest<?> state, ModelClips clips, RawAnimation animation,
             @Nullable RestartableAnimationController<?> movement) {
@@ -380,8 +447,9 @@ public final class DinoAnimator {
         }
         playMain(state, animation, movement);
         if (animation == ModelClips.LYING) {
-            // GeckoLib takes a time past the end of the clip as its end.
+            // Both calls take a time past the end of the clip as its end.
             state.controller().setAnimationTime(Double.MAX_VALUE);
+            ((RestartableAnimationController<?>) state.controller()).setStateSeconds(Double.MAX_VALUE);
         }
         return PlayState.CONTINUE;
     }
