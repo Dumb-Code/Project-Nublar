@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
@@ -38,6 +39,7 @@ import net.dumbcode.projectnublar.machine.rule.RunCost;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
+import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -100,7 +102,7 @@ import org.jetbrains.annotations.Nullable;
  * server ticks the master ({@link #serverTick}): it checks the rules (each task's
  * {@code canRun}, then {@link #findIssues}) only after a slot change, a tier change, a change of
  * the placed parts, a power event ({@link #markRulesDirty}) or a data reload, and it returns at
- * once when nothing is dirty, no task runs, no sync or look change is pending and the machine asks
+ * once when nothing is dirty, the machine is idle or dark, no edge is pending and the machine asks
  * for no tick of its own ({@link #needsTick}), so an idle machine costs a few field reads per
  * tick. Only a finished machine runs a task: an unfinished
  * one does no work. While a task runs, each tick takes
@@ -111,7 +113,7 @@ import org.jetbrains.annotations.Nullable;
  * draw slows the work and flips nothing. A machine also runs at most
  * {@code power.unpowered_run_ticks} (5 s) on its own charge: it counts its paid ticks of a draw
  * above 0 with no energy coming in, and when the count reaches the limit it stops and sets
- * {@code NO_POWER} at once, however much its buffer holds, unless the buffer is full. Energy that
+ * {@code NO_POWER}. The full-buffer exception applies only off a dark line. Energy that
  * comes in sets the count to 0. The work loop sees it as a rise of the stored energy since its
  * last tick, so a fill that a loader takes back (a simulated fill) does not count. The count is
  * saved. At its first tick after it is made or loaded, the master also checks that every part
@@ -121,12 +123,13 @@ import org.jetbrains.annotations.Nullable;
  * <b>Power network.</b> The master is a consumer of each power network that touches one of its
  * cells ({@link PowerConsumer}): its rated draw is {@link #powerDraw} at its last tick, and a
  * change of it tells the networks ({@link PowerHooks#demandChanged}); the network fills the buffer
- * through its own storage, so an unfinished machine takes nothing; a change of a network's
- * {@code powered} flag asks for a rules check ({@link #markRulesDirty}).
+ * through its own storage, so an unfinished machine takes nothing. On a dark line idle ticks
+ * count toward the same limit. A rise from an outside cable lets the machine use its charge
+ * as it would with no line.
  * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
- * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, while it
- * is dark ({@code NO_POWER}), for {@link #ACTIVE_LOOK_TICKS} after its work stops, and while its
+ * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, for
+ * {@link #ACTIVE_LOOK_TICKS} after it goes dark or its work stops, and while its
  * screen is open or its door still swings shut ({@link #screenAnimated}). A machine with screens
  * also draws through a power flip and while a powered job holds progress. The block entity
  * renderer draws it then, and the block model at all other times. While the block model draws
@@ -184,10 +187,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         InstantFinish {
     /** The flag bit of a machine that works ({@link #isActive}). */
     public static final int FLAG_ACTIVE = 1;
-    /**
-     * The flag bit of a machine that works, or of an idle machine whose buffer holds at least one
-     * tick of the base draw ({@link #isPowered}).
-     */
+    /** The flag bit of a machine that shows power ({@link #isPowered}). */
     public static final int FLAG_POWERED = 2;
     /**
      * The unpaid ticks in a row after which a working machine stops for lack of power and sets
@@ -222,7 +222,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * ({@link UpgradeKind#translationKey}) and the tier.
      */
     public static final String UPGRADE_TIER_KEY = "gui.projectnublar.machine.upgrade_tier";
-    /** The ticks that a machine keeps its working look ({@code ANIMATED}) after work stops. */
+    /** The ticks that a machine keeps its renderer after work stops or it goes dark. */
     public static final int ACTIVE_LOOK_TICKS = 60;
     /** The smoke puffs of one power loss (backlog "Fault effect": 3 puffs over 20 ticks). */
     public static final int POWER_LOSS_PUFFS = 3;
@@ -252,6 +252,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * save contract.
      */
     private static final String UNFED_TICKS_TAG = "unfed_ticks";
+    private static final String POWER_LINE_TAG = "power_line";
+    private static final String OUTSIDE_FED_TAG = "outside_fed";
     /** The update tag key of the sync data; a save never has it. */
     private static final String SYNC_TAG = "sync";
     /** The two colours in an update. Each machine owns its save keys. */
@@ -292,11 +294,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final long NO_SYNC_DUE = Long.MAX_VALUE;
     /** The game time of the last work of a machine that has not worked since it loaded. */
     private static final long NEVER_WORKED = Long.MIN_VALUE;
-    /**
-     * The stored energy that the work loop has read before its first tick after a make or a
-     * load: no reading, so no stored energy is a rise above it, and the charge that the machine
-     * holds then is its own.
-     */
+    /** A new machine's initial charge does not count as a feed. */
     private static final int NO_ENERGY_READING = Integer.MAX_VALUE;
     /**
      * The flags of an {@code ANIMATED} or {@code POWERED} change: tell clients only. Neighbours
@@ -365,14 +363,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private boolean working;
     /** The unpaid ticks in a row of a machine with a task to run, at most the grace. */
     private int unpaidTicks;
-    /**
-     * The paid ticks with no energy coming in since the last energy came in, counted up to
-     * {@code power.unpowered_run_ticks} ({@link #payPower}); saved, not synced.
-     */
+    /** Paid ticks on stored energy, plus idle ticks on a dark line. Saved only on the server. */
     private int unfedTicks;
+    private PowerLine powerLine = PowerLine.NONE;
+    private boolean outsideFed;
+    /** Only a fill through PowerConsumer identifies a rise as power from a Nublar line. */
+    private boolean networkFilled;
     /**
      * The stored energy that the work loop left at its last tick, so that the next tick sees
-     * energy that came in as a rise; {@link #NO_ENERGY_READING} before the first tick.
+     * energy that came in as a rise. A load starts with the saved charge.
      */
     private int energyAtLastTick = NO_ENERGY_READING;
     /**
@@ -384,6 +383,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private int flags;
     private MachineDye dye = MachineDye.NONE;
     private long powerFlipGameTime = NO_POWER_FLIP;
+    /** A loaded machine has no turn-off left to show. */
+    private long darkSinceGameTime = NO_POWER_FLIP;
     /** The game time at which the pending sync goes out; {@link #NO_SYNC_DUE} for none. */
     private long syncDueAt = NO_SYNC_DUE;
     /** The game time of the last tick that did work. */
@@ -625,17 +626,37 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * own state; it reads nothing from the world.
      */
     private void tellPowerNetworks() {
-        BlockState state = getBlockState();
-        if (!(this.level instanceof ServerLevel serverLevel)
-                || !(state.getBlock() instanceof MachineBlock machine)) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
             return;
         }
-        PowerHooks.memberChanged(serverLevel, this.worldPosition);
+        anyCell(pos -> {
+            PowerHooks.memberChanged(serverLevel, pos);
+            return false;
+        });
+    }
+
+    /**
+     * Tests the master and then its part positions until one matches. Reads no world blocks.
+     *
+     * @param test the check to make at each position
+     * @return true if any cell matches
+     */
+    public final boolean anyCell(Predicate<BlockPos> test) {
+        Objects.requireNonNull(test, "test");
+        BlockState state = getBlockState();
+        if (!(state.getBlock() instanceof MachineBlock machine)) {
+            return false;
+        }
+        if (test.test(this.worldPosition)) {
+            return true;
+        }
         Direction facing = state.getValue(MachineBlock.FACING);
         for (int cell = 1; cell < this.definition.cellCount(); cell++) {
-            PowerHooks.memberChanged(serverLevel,
-                    machine.cellPos(this.worldPosition, facing, cell));
+            if (test.test(machine.cellPos(this.worldPosition, facing, cell))) {
+                return true;
+            }
         }
+        return false;
     }
 
     /**
@@ -785,10 +806,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     protected abstract int findIssues();
 
     /**
-     * Returns the machine's issues: on the server, those of the last rules check
-     * ({@link #findIssues}), plus {@code NO_POWER} while a task can run and the buffer held less
-     * than one tick's {@link #powerDraw} at the last tick; on the client, the last synced mask. A
-     * machine with no task to run has no {@code NO_POWER}.
+     * Returns the issues from the last rules check ({@link #findIssues}) and the power fault.
+     * A dark line can raise {@code NO_POWER} at idle even with a full buffer. On the client
+     * this is the last synced mask.
      *
      * @return one bit ({@code 1 << issue.bit()}) per {@link MachineIssue}
      */
@@ -811,12 +831,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns true when the machine worked at the last tick that checked it, or, for a machine
-     * with no task to run ({@link #isIdle}), its buffer held at least one tick of the base-tier
-     * draw ({@link #baseDraw}) then. A machine whose supply pays its draw as it comes in is
-     * powered, also with an empty buffer. A machine with a task to run that does not work, which
-     * includes every machine with {@code NO_POWER}, is not powered, so the status panel's dot and
-     * its "No power" text agree. On the client, the last synced flag.
+     * Returns the last powered flag. A working machine shows power. A finished machine without
+     * {@code NO_POWER} also shows power on a live line or at idle with one base draw in its buffer.
+     * On the client this is the last synced flag.
      */
     public boolean isPowered() {
         return (this.flags & FLAG_POWERED) != 0;
@@ -1343,12 +1360,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.energy.getEnergy() >= baseDraw();
     }
 
-    /**
-     * Returns the {@link #FLAG_POWERED} value now: the machine works, or it is idle and holds the
-     * base draw. A stalled machine ({@code NO_POWER}) has a task to run, so it is not powered.
-     */
+    /** Returns the line that sets the power rule while an outside cable can also supply us. */
+    private PowerLine line() {
+        return this.outsideFed ? PowerLine.NONE : this.powerLine;
+    }
+
+    /** An unfinished machine keeps its old charge-only look. */
     private boolean powered() {
-        return this.working || (isIdle() && holdsBaseDraw());
+        return this.working || (!isDark() && ((line() == PowerLine.LIT && isAssembled())
+                || (isIdle() && holdsBaseDraw())));
     }
 
     /**
@@ -1474,8 +1494,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * at its first tick after the block entity is made or loaded, it checks that every part cell
      * stands, and a machine with a cell gone (removed while this chunk was not loaded) is removed
      * by the break rule. A data load ({@code /reload}) or a load of the server config file since
-     * the last rules check makes the rules dirty. When the rules are not dirty, no task runs and
-     * no edge is pending, it returns at once. When the rules are dirty, it asks each task's
+     * the last rules check makes the rules dirty. An idle or dark machine returns at once when
+     * no rule is dirty and no edge is pending. When the rules are dirty, it asks each task's
      * {@code canRun} (none runs while the machine is unfinished) and then {@link #findIssues},
      * once.
      * When a task runs, it takes {@link #powerDraw} from the buffer and advances each running task
@@ -1517,7 +1537,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.ruleLoads = loads;
             this.rulesDirty = true;
         }
-        if (!this.rulesDirty && this.runningTasks == 0 && !this.edgesPending) {
+        if (!this.rulesDirty && !this.edgesPending && (this.runningTasks == 0 || isDark())) {
             return;
         }
         long now = level.getGameTime();
@@ -1613,8 +1633,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * Updates the upgrade tiers, then asks each task's {@code canRun}, then {@link #findIssues}.
      * An unfinished machine asks no {@code canRun}: none of its tasks runs, so a hopper or a cable
-     * can fill it but it does no work. {@code NO_POWER} stays as the last tick left it while a
-     * task can run; with no task to run it clears.
+     * cannot start it. A dark line keeps the fault even after the last job ends.
      */
     private void checkRules(List<MachineTask> all) {
         refreshSyncedSlots();
@@ -1632,25 +1651,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             }
         }
         this.runningTasks = running;
-        int noPower = running > 0 ? this.issueMask & NO_POWER_BIT : 0;
+        boolean keepFault = running > 0 || (assembled && line() == PowerLine.DARK);
+        int noPower = keepFault ? this.issueMask & NO_POWER_BIT : 0;
         setIssueMask((findIssues() & ~NO_POWER_BIT) | noPower);
     }
 
     /**
-     * Pays this tick's {@link #powerDraw} when a task can run, and updates the working state.
-     * First it reads the stored energy: a rise since the last tick is energy that came in, and it
-     * sets the count of ticks on the machine's own charge to 0. A paid tick starts the work or
-     * keeps it on, and clears {@code NO_POWER}. A tick that would pay a draw above 0 with no
-     * energy coming in runs on the machine's own charge and adds 1 to the count; once the count
-     * has reached {@code power.unpowered_run_ticks}, such a tick is not paid however much the
-     * buffer holds, unless it is full: the work stops and {@code NO_POWER} is set at once. A tick
-     * that starts with a full buffer never stops the machine ({@link #countUnfedTick}). An unpaid
-     * tick takes nothing and keeps the work as it is, until {@link #POWER_STALL_GRACE_TICKS}
-     * unpaid ticks in a row stop it and set {@code NO_POWER}. A machine that does not work starts
-     * only on a paid tick. With no task to run, the work stops at once, and the count stays as it
-     * is.
+     * Pays one working tick or counts one idle tick on a dark line. Both use the same count.
+     * A buffer below the draw still gives the job its separate grace for unpaid ticks.
      *
-     * @return true when the tick is paid for, so the running tasks advance
+     * @return true when this tick advances the running tasks
      */
     private boolean payPower() {
         int stored = this.energy.getEnergy();
@@ -1659,12 +1669,20 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         boolean fed = stored > this.energyAtLastTick;
         this.energyAtLastTick = stored;
         if (fed) {
-            this.unfedTicks = 0;
+            setOutsideFed(!this.networkFilled && this.powerLine != PowerLine.LIT);
+            resetUnfedTicks();
         }
+        this.networkFilled = false;
         if (this.runningTasks == 0) {
             this.working = false;
             this.unpaidTicks = 0;
             updateRatedDraw(0);
+            if (fed && this.outsideFed) {
+                // The rules ran before we knew that an outside cable had restored power.
+                setIssueMask(this.issueMask & ~NO_POWER_BIT);
+            } else if (!fed && countsToDark()) {
+                countUnfedTick(stored);
+            }
             return false;
         }
         int draw = powerDraw();
@@ -1723,32 +1741,89 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     @Override
     public final int fill(int amountFe) {
-        return this.energy.fill(amountFe, false);
+        int filled = this.energy.fill(amountFe, false);
+        if (filled > 0) {
+            this.networkFilled = true;
+            setOutsideFed(false);
+        }
+        return filled;
     }
 
-    /** Asks for a rules check at the next tick ({@link #markRulesDirty}); keeps no flag. */
+    /** Records the line even when a full buffer prevents a transfer. */
     @Override
-    public final void powerChanged(boolean powered) {
+    public final void powerLineChanged(PowerLine line) {
+        Objects.requireNonNull(line, "line");
+        PowerLine previous = this.powerLine;
+        if (line == previous && line != PowerLine.LIT) {
+            return;
+        }
+        if (previous != line) {
+            this.powerLine = line;
+            markPowerForSave();
+        }
+        if (line == PowerLine.LIT) {
+            setOutsideFed(false);
+            resetUnfedTicks();
+            // A waiting job clears its fault on the paid tick, with the recovery puff.
+            if (isIdle()) {
+                setIssueMask(this.issueMask & ~NO_POWER_BIT);
+            }
+        } else if (previous == PowerLine.NONE && line() == PowerLine.DARK
+                && isAssembled() && !this.working && !holdsBaseDraw()) {
+            setIssueMask(this.issueMask | NO_POWER_BIT);
+        }
         markRulesDirty();
+    }
+
+    private void setOutsideFed(boolean fed) {
+        if (this.outsideFed != fed) {
+            this.outsideFed = fed;
+            markPowerForSave();
+        }
+    }
+
+    private void resetUnfedTicks() {
+        if (this.unfedTicks != 0) {
+            this.unfedTicks = 0;
+            markPowerForSave();
+        }
+    }
+
+    /** Marks the chunk without asking for another rules check or a comparator update. */
+    private void markPowerForSave() {
+        if (this.level != null) {
+            this.level.blockEntityChanged(this.worldPosition);
+        }
+    }
+
+    private boolean countsToDark() {
+        return line() == PowerLine.DARK && !isDark() && isAssembled();
     }
 
     /**
      * Counts one tick on the machine's own charge, or stops the machine when it has run
      * {@code power.unpowered_run_ticks} of them: the work stops and {@code NO_POWER} is set, with
-     * the power-loss edge ({@link #darkChanged}). A tick that starts with a full buffer counts
-     * below the limit but never stops the machine (plan decision 28): no fill can land in a full
-     * buffer, so a fed machine at the limit whose fill showed no rise, as at its first tick after
-     * a make or a load, would stay stopped for good. With a limit of 0, a fed machine still runs.
+     * the power-loss edge ({@link #darkChanged}). A full buffer can hide a feed, so it may
+     * still pay a tick at the limit unless the line is dark.
      *
      * @param stored the energy in the buffer at the start of the tick
      * @return true when the tick may be paid; false when the machine stopped
      */
     private boolean countUnfedTick(int stored) {
-        if (this.unfedTicks < NublarConfig.unpoweredRunTicks()) {
+        int limit = NublarConfig.unpoweredRunTicks();
+        if (this.unfedTicks < limit) {
             this.unfedTicks++;
+            if (this.unfedTicks == limit) {
+                setOutsideFed(false);
+            }
+            if (isIdle()) {
+                // A paid tick marks the chunk through the draw. An idle tick moves no energy.
+                markPowerForSave();
+            }
             return true;
         }
-        if (stored >= this.energy.getCapacity()) {
+        setOutsideFed(false);
+        if (line() != PowerLine.DARK && stored >= this.energy.getCapacity()) {
             return true;
         }
         this.working = false;
@@ -1775,6 +1850,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * input was taken out) puffs nothing. The work loop sends the puffs ({@link #puffSmoke}).
      */
     private void darkChanged() {
+        markPowerForSave();
         if (!isDark()) {
             if (this.working) {
                 this.faultSmoke.powerBack();
@@ -1782,7 +1858,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             return;
         }
         if (this.level != null) {
-            this.faultSmoke.powerLost(this.level.getGameTime());
+            this.darkSinceGameTime = this.level.getGameTime();
+            this.faultSmoke.powerLost(this.darkSinceGameTime);
         }
         if (!hasScreens()) {
             playStateSound(this.definition.sounds().powerDown());
@@ -1824,17 +1901,18 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns true when the next tick must check the edges again; else a machine with no dirty
-     * rule and no task to run sleeps from then on.
+     * rule sleeps if idle or dark.
      *
      * @param syncPending  whether a sync waits for its time
      * @param lookMoves    whether a timed look (the active look, a door swing, the power motion, a
      *                     moving pose) still has to end
      * @param puffsPending whether a fault smoke puff is still to come
      * @param needsTick    whether the machine asks for the tick itself ({@link #needsTick})
+     * @param countsToDark whether a dark line still has ticks of grace to check
      */
     static boolean staysAwake(boolean syncPending, boolean lookMoves, boolean puffsPending,
-            boolean needsTick) {
-        return syncPending || lookMoves || puffsPending || needsTick;
+            boolean needsTick, boolean countsToDark) {
+        return syncPending || lookMoves || puffsPending || needsTick || countsToDark;
     }
 
     /** Updates the machine's pose before the renderer and sync decisions for this tick. */
@@ -1931,7 +2009,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         boolean staticModel = hasStaticModel();
         boolean screens = staticModel && hasScreens();
         boolean showHeldProgress = screens && isPowered() && heldProgress;
-        boolean timedLook = animated(assembled, working || isDark(), now, this.lastWorkGameTime)
+        boolean turningOff = isDark() && this.darkSinceGameTime != NO_POWER_FLIP
+                && now - this.darkSinceGameTime < ACTIVE_LOOK_TICKS;
+        boolean timedLook = animated(assembled, working || turningOff, now, this.lastWorkGameTime)
                 || (screens && ScreenTimes.inPowerMotion(isPowered(), this.powerFlipGameTime, now))
                 || poseMoves(now);
         boolean animated = !staticModel || showHeldProgress || timedLook || holdsPose()
@@ -1954,7 +2034,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 && (timedLook || DoorSwing.moving(this.screenOpen, this.screenFlipGameTime,
                         this.doorAngleAtFlip, now, 0.0F));
         this.edgesPending = staysAwake(this.syncDueAt != NO_SYNC_DUE, lookMoves,
-                this.faultSmoke.pending(), needsTick(now));
+                this.faultSmoke.pending(), needsTick(now), countsToDark());
     }
 
     /** Returns false for a machine whose model does not fit one block model. */
@@ -2004,12 +2084,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns the master's {@code ANIMATED} value: true while the machine is not fully
-     * assembled, while it works or is dark ({@code NO_POWER}), so that the renderer draws its
-     * dark look for as long as the power is out, and for {@link #ACTIVE_LOOK_TICKS} ticks after
+     * assembled, while it works or turns off, and for {@link #ACTIVE_LOOK_TICKS} ticks after
      * its last tick of work.
      *
      * @param assembled     whether every part is placed
-     * @param active        whether the machine works or is dark
+     * @param active        whether the machine works or turns off
      * @param gameTime      the game time now
      * @param workStoppedAt the game time of the last tick of work; {@code Long.MIN_VALUE} for a
      *                      machine that has not worked
@@ -2024,16 +2103,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Handles a change of the energy buffer: marks the chunk for saving, with no comparator
      * update (the machine gives no comparator signal) and no allocation, since the work loop
      * takes energy every working tick. On the server, when the powered value now and the powered
-     * flag disagree, it asks the next tick to check the flags. While {@code NO_POWER} is set it
-     * also marks the rules dirty. The work loop decides about power from the stored energy that it
+     * flag disagree, or an idle buffer gains energy, it asks for a tick. While {@code NO_POWER}
+     * is set it also marks the rules dirty. The work loop decides about power from the energy it
      * reads itself, so a simulated fill that a loader takes back (NeoForge fills, then sets the
      * old value) costs at most one extra rules check and one edge check, sends nothing, and is
      * not energy that came in for the five-second rule ({@link #payPower}).
      */
     private void energyChanged() {
-        if (this.level != null) {
-            this.level.blockEntityChanged(this.worldPosition);
-            if (!this.level.isClientSide() && powered() != isPowered()) {
+        markPowerForSave();
+        if (this.level != null && !this.level.isClientSide()) {
+            boolean idleRise = isIdle() && this.energy.getEnergy() > this.energyAtLastTick;
+            if (idleRise || powered() != isPowered()) {
                 this.edgesPending = true;
             }
         }
@@ -2157,6 +2237,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putBoolean(NO_POWER_TAG, isDark());
         output.putBoolean(POWERED_TAG, isPowered());
         output.putInt(UNFED_TICKS_TAG, this.unfedTicks);
+        added().store(POWER_LINE_TAG, PowerLine.CODEC, this.powerLine);
+        added().putBoolean(OUTSIDE_FED_TAG, this.outsideFed);
         if (this.lostStacks.isEmpty()) {
             this.added.remove(LOST_ITEMS_TAG);
         } else {
@@ -2175,10 +2257,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * missing energy counts as zero. A task with no saved progress starts at 0. Each task gets a
      * stopped clock at its saved progress, since game time went on during the unload. The saved
      * work and power states restore the flags without playing sounds or puffing smoke. Older
-     * saves infer power from work, charge and {@code NO_POWER}. The count of
-     * ticks on the machine's own charge comes back too (0 when the save has none), so a load
-     * gives no new 5 s, and the charge that the machine holds is its own. The rules are checked
-     * again at the next tick.
+     * saves infer power from work, charge and {@code NO_POWER}. The line, the outside feed
+     * and the count of ticks on stored charge also come back. A load gives no new 5 s.
+     * The rules are checked again at the next tick.
      */
     @Override
     protected final void loadAdditional(ValueInput input) {
@@ -2222,12 +2303,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                     false);
         }
         this.working = input.getBooleanOr(WORKING_TAG, false);
+        this.powerLine = added().read(POWER_LINE_TAG, PowerLine.CODEC).orElse(PowerLine.NONE);
+        this.outsideFed = added().getBooleanOr(OUTSIDE_FED_TAG, false);
+        this.networkFilled = false;
         this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
         boolean wasPowered = input.getBooleanOr(POWERED_TAG, !isDark() && powered());
         this.flags = (this.working ? FLAG_ACTIVE : 0) | (wasPowered ? FLAG_POWERED : 0);
         this.powerFlipGameTime = NO_POWER_FLIP;
+        this.darkSinceGameTime = NO_POWER_FLIP;
+        this.lastWorkGameTime = NEVER_WORKED;
         this.unfedTicks = Math.max(0, input.getIntOr(UNFED_TICKS_TAG, 0));
-        this.energyAtLastTick = NO_ENERGY_READING;
+        this.energyAtLastTick = this.energy.getEnergy();
         this.rulesDirty = true;
     }
 
@@ -2267,8 +2353,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * compound and saves it after this call. Use {@link #added()} for new keys and remove a key
      * when its value is empty. Keep existing root keys in {@code output}.
      * <p>
-     * The base reserves {@code lost_items}, {@code task_run_ticks} and {@code task_share}
-     * in the compound and these keys at the root:
+     * The base reserves {@code lost_items}, {@code task_run_ticks}, {@code task_share},
+     * {@code power_line} and {@code outside_fed} in the compound and these keys at the root:
      * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working},
      * {@code no_power}, {@code powered} and {@code unfed_ticks} in the save, and the top-level
      * {@code sync}, which marks an update tag ({@link #loadAdditional}). The vanilla container keys

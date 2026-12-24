@@ -2516,7 +2516,32 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thekitholdsnodevitem", 20),
             machineTest("thekitholdsnopartofthetestmachine", 20),
             fossilTest("everynublarblockwithablockentityisintherelocationtag", 20),
-            fossilTest("bothoresareinthecommonoretag", 20));
+            fossilTest("bothoresareinthecommonoretag", 20),
+            machineTest("anidlesequencerwithafullbufferonatrippedlineislitfor100ticksandthendark", 360),
+            machineTest("itislitinthetickafterthelineisback", 160),
+            machineTest("anidlesequencerwithafullbufferandnolinestayslit", 240),
+            machineTest("acablewithnogeneratorisadarkline", 260),
+            machineTest("anewmachinebesideadeadcabledoesnotlightfor5seconds", 140),
+            machineTest("aprocessorwithawaitingjobdoesnoworkstepinthedark", 340),
+            machineTest("itstartsagainonpower", 140),
+            configuredMachineTest("aninputandachangedsettingeachcostonerulescheckinthedark", 140),
+            machineTest("awaitingsequencershowsitsstillmodel60ticksafteritwentdark", 140),
+            machineTest("awaitingsequencerthatneverhadpoweralsokeepsitslookfor60ticks", 140),
+            machineTest("afteraloadinthedarkthestillmodelshowsatonceandnoturnoffplays", 150),
+            machineTest("aprinterwhosejobwaitswithnoprogressisanimatedattick59andstillattick60", 130),
+            machineTest("aprinterwithahalfmadeeggkeepsitsrendererattick59andattick60", 340),
+            machineTest("aprinterwithanegginitsoutputkeepsitsrendererinthedark", 220),
+            machineTest("anincubatorinthedarkstillcountsitsstalledegg", 350),
+            machineTest("amachinefedbyanoutsidecablebesideadeadnublarcablestayslit", 220),
+            machineTest("adarkidlemachinebesideadeadnublarcablelightswhenoutsidepowercomeswithnootherchange", 130),
+            machineTest("arecoverywithafullbufferissaved", 1600),
+            machineTest("whentheoutsidecablegoesarunstartsandstopsafterthegraceandthemachineisdark", 230),
+            machineTest("thesamewithasaveandaloadinbetween", 230),
+            machineTest("afullmachinethatdrawsnothingstayslitaftertheoutsidecablegoes", 320),
+            machineTest("asaveandloadinthedarkwiththegeneratorawaystaysdark", 1400),
+            machineTest("acableremovedwhilethemachinewasunloadedleavesthemachineonnoline", 1600),
+            machineTest("beginonadarksequencersaysnopower", 160),
+            machineTest("aworkingmachineonatrippedlinestopsafter5secondsasbefore", 170));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

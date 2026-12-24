@@ -422,6 +422,9 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
 
     @Override
     protected boolean holdsPose() {
+        if (isDark()) {
+            return show == EggShow.READY || task.progressTicks() > 0;
+        }
         return outputOccupied || (live() && !lastClock.running());
     }
 

@@ -777,6 +777,56 @@ public final class PowerTestInit {
                 () ->
                         LargeGeneratorDyeGameTests
                                 ::aDyedLargeGeneratorInAnExplosionStillDropsExactlyOneItemWithItsDye);
+        TEST_FUNCTIONS.register("anidlesequencerwithafullbufferonatrippedlineislitfor100ticksandthendark",
+                () -> BlackoutGameTests::anIdleSequencerWithAFullBufferOnATrippedLineIsLitFor100TicksAndThenDark);
+        TEST_FUNCTIONS.register("itislitinthetickafterthelineisback",
+                () -> BlackoutGameTests::itIsLitInTheTickAfterTheLineIsBack);
+        TEST_FUNCTIONS.register("anidlesequencerwithafullbufferandnolinestayslit",
+                () -> BlackoutGameTests::anIdleSequencerWithAFullBufferAndNoLineStaysLit);
+        TEST_FUNCTIONS.register("acablewithnogeneratorisadarkline",
+                () -> BlackoutGameTests::aCableWithNoGeneratorIsADarkLine);
+        TEST_FUNCTIONS.register("anewmachinebesideadeadcabledoesnotlightfor5seconds",
+                () -> BlackoutGameTests::aNewMachineBesideADeadCableDoesNotLightFor5Seconds);
+        TEST_FUNCTIONS.register("aprocessorwithawaitingjobdoesnoworkstepinthedark",
+                () -> BlackoutGameTests::aProcessorWithAWaitingJobDoesNoWorkStepInTheDark);
+        TEST_FUNCTIONS.register("itstartsagainonpower",
+                () -> BlackoutGameTests::itStartsAgainOnPower);
+        TEST_FUNCTIONS.register("aninputandachangedsettingeachcostonerulescheckinthedark",
+                () -> BlackoutGameTests::anInputAndAChangedSettingEachCostOneRulesCheckInTheDark);
+        TEST_FUNCTIONS.register("awaitingsequencershowsitsstillmodel60ticksafteritwentdark",
+                () -> BlackoutGameTests::aWaitingSequencerShowsItsStillModel60TicksAfterItWentDark);
+        TEST_FUNCTIONS.register("awaitingsequencerthatneverhadpoweralsokeepsitslookfor60ticks",
+                () -> BlackoutGameTests::aWaitingSequencerThatNeverHadPowerAlsoKeepsItsLookFor60Ticks);
+        TEST_FUNCTIONS.register("afteraloadinthedarkthestillmodelshowsatonceandnoturnoffplays",
+                () -> BlackoutGameTests::afterALoadInTheDarkTheStillModelShowsAtOnceAndNoTurnOffPlays);
+        TEST_FUNCTIONS.register("aprinterwhosejobwaitswithnoprogressisanimatedattick59andstillattick60",
+                () -> BlackoutGameTests::aPrinterWhoseJobWaitsWithNoProgressIsAnimatedAtTick59AndStillAtTick60);
+        TEST_FUNCTIONS.register("aprinterwithahalfmadeeggkeepsitsrendererattick59andattick60",
+                () -> BlackoutGameTests::aPrinterWithAHalfMadeEggKeepsItsRendererAtTick59AndAtTick60);
+        TEST_FUNCTIONS.register("aprinterwithanegginitsoutputkeepsitsrendererinthedark",
+                () -> BlackoutGameTests::aPrinterWithAnEggInItsOutputKeepsItsRendererInTheDark);
+        TEST_FUNCTIONS.register("anincubatorinthedarkstillcountsitsstalledegg",
+                () -> BlackoutGameTests::anIncubatorInTheDarkStillCountsItsStalledEgg);
+        TEST_FUNCTIONS.register("amachinefedbyanoutsidecablebesideadeadnublarcablestayslit",
+                () -> BlackoutGameTests::aMachineFedByAnOutsideCableBesideADeadNublarCableStaysLit);
+        TEST_FUNCTIONS.register("adarkidlemachinebesideadeadnublarcablelightswhenoutsidepowercomeswithnootherchange",
+                () -> BlackoutGameTests::aDarkIdleMachineBesideADeadNublarCableLightsWhenOutsidePowerComesWithNoOtherChange);
+        TEST_FUNCTIONS.register("arecoverywithafullbufferissaved",
+                () -> BlackoutGameTests::aRecoveryWithAFullBufferIsSaved);
+        TEST_FUNCTIONS.register("whentheoutsidecablegoesarunstartsandstopsafterthegraceandthemachineisdark",
+                () -> BlackoutGameTests::whenTheOutsideCableGoesARunStartsAndStopsAfterTheGraceAndTheMachineIsDark);
+        TEST_FUNCTIONS.register("thesamewithasaveandaloadinbetween",
+                () -> BlackoutGameTests::theSameWithASaveAndALoadInBetween);
+        TEST_FUNCTIONS.register("afullmachinethatdrawsnothingstayslitaftertheoutsidecablegoes",
+                () -> BlackoutGameTests::aFullMachineThatDrawsNothingStaysLitAfterTheOutsideCableGoes);
+        TEST_FUNCTIONS.register("asaveandloadinthedarkwiththegeneratorawaystaysdark",
+                () -> BlackoutGameTests::aSaveAndLoadInTheDarkWithTheGeneratorAwayStaysDark);
+        TEST_FUNCTIONS.register("acableremovedwhilethemachinewasunloadedleavesthemachineonnoline",
+                () -> BlackoutGameTests::aCableRemovedWhileTheMachineWasUnloadedLeavesTheMachineOnNoLine);
+        TEST_FUNCTIONS.register("beginonadarksequencersaysnopower",
+                () -> BlackoutGameTests::beginOnADarkSequencerSaysNoPower);
+        TEST_FUNCTIONS.register("aworkingmachineonatrippedlinestopsafter5secondsasbefore",
+                () -> BlackoutGameTests::aWorkingMachineOnATrippedLineStopsAfter5SecondsAsBefore);
     }
 
     private PowerTestInit() {

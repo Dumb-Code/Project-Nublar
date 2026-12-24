@@ -225,7 +225,7 @@ final class SynthesisTask extends MachineTask {
             return this.lastBlock;
         }
         boolean noPower =
-                this.sequencer.isSynthesizing() ? this.sequencer.isDark() : !hasPowerToBegin();
+                this.sequencer.isDark() || (!this.sequencer.isSynthesizing() && !hasPowerToBegin());
         return noPower ? SynthesisBlock.NO_POWER : SynthesisBlock.NONE;
     }
 
@@ -244,7 +244,9 @@ final class SynthesisTask extends MachineTask {
      * @param picked the dinosaur that Edit data with no dinosaur base would take, or null for none
      */
     boolean canBegin(@Nullable EntityType<?> picked) {
-        return startBlock(picked) == SynthesisBlock.NONE && hasPowerToBegin();
+        return !this.sequencer.isDark()
+                && startBlock(picked) == SynthesisBlock.NONE
+                && hasPowerToBegin();
     }
 
     /**

@@ -69,7 +69,7 @@ import net.minecraft.world.phys.AABB;
  * {@code abaseonlymachinetakesnoitems} (40 ticks and about 10 for the hoppers); 100 for
  * {@code aloadedmachineplaysnoedgeagain} (about 22 + 40 ticks) and
  * {@code astalledmachineshowsnopower} (about 22 + 5 ticks); 120 for
- * {@code amachinewithnopowerstaysdark} (100 + 5 ticks).
+ * {@code amachinewithnopowerstaysdark} (20 + 60 + 5 ticks).
  */
 public final class MachineStateGameTests {
     /** The ticks that a loaded copy is watched for a replayed edge. */
@@ -82,8 +82,6 @@ public final class MachineStateGameTests {
     private static final int UNFINISHED_WATCH_TICKS = 40;
     /** The cobblestone in each hopper that points into an unfinished machine. */
     private static final int HOPPER_COBBLESTONE = 2;
-    /** The ticks without power after which a fed machine must still be dark (lead, 2026-12-01). */
-    private static final int DARK_WATCH_TICKS = 100;
     /** The ticks before a test removes a cell: the master's first tick has checked its cells. */
     private static final int FIRST_TICKS = 2;
     /** The cobblestone of a working machine: more than the test can use. */
@@ -331,12 +329,8 @@ public final class MachineStateGameTests {
     }
 
     /**
-     * A machine without power stays dark (backlog "shows its dark model"; lead, 2026-12-01). A
-     * machine with one cobblestone and an empty buffer, which never worked, has {@code NO_POWER}
-     * and {@code ANIMATED} 100 ticks later, so the renderer draws its dark look, and it has
-     * puffed the 3 loss puffs. The cobblestone is then taken out: {@code NO_POWER} clears with
-     * no puff of the power back, since the machine does not work again, and {@code ANIMATED}
-     * goes false.
+     * A machine that never worked keeps its renderer for 60 ticks after the power loss. Its
+     * still model stays dark. With no line, removing the input clears the issue without a puff.
      */
     public static void aMachineWithNoPowerStaysDark(GameTestHelper helper) {
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
@@ -345,10 +339,11 @@ public final class MachineStateGameTests {
         int lossPuffs = MachineBlockEntity.POWER_LOSS_PUFFS;
 
         helper.startSequence()
-                .thenExecuteAfter(DARK_WATCH_TICKS, () -> {
-                    assertAnimated(helper, master, true, DARK_WATCH_TICKS + " ticks without power");
-                    assertFault(helper, machine, true, lossPuffs,
-                            DARK_WATCH_TICKS + " ticks without power");
+                .thenWaitUntil(() -> helper.assertTrue(machine.isDark(), "no power loss"))
+                .thenExecuteAfter(59, () -> assertAnimated(helper, master, true, "dark tick 59"))
+                .thenExecuteAfter(1, () -> {
+                    assertAnimated(helper, master, false, "dark tick 60");
+                    assertFault(helper, machine, true, lossPuffs, "dark tick 60");
                     machine.setItem(TestMachine.SLOT_INPUT, ItemStack.EMPTY);
                 })
                 .thenExecuteAfter(SETTLE_TICKS, () -> {

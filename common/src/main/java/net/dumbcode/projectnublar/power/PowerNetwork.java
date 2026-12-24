@@ -14,6 +14,7 @@ import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
+import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.CappedShares;
 import net.dumbcode.projectnublar.power.rule.ConduitLoss;
@@ -87,8 +88,8 @@ import org.jetbrains.annotations.Nullable;
  * computes its sums again when it leaves grid memory, and when it becomes open or partly away or
  * stops being so (the overload rule changes). A network built from the conductors of a powered
  * network starts powered, so a network built again while its generator is away keeps the flag too.
- * A machine keeps no flag: with no energy coming in, it runs on its own charge for at most {@code
- * power.unpowered_run_ticks}.
+ * A machine saves the last line state. Work still needs energy, so without a feed it runs on its
+ * own charge for at most {@code power.unpowered_run_ticks}.
  *
  * <p>Game-thread only.
  */
@@ -791,11 +792,14 @@ public final class PowerNetwork {
                 results);
     }
 
+    /** Another line dropped a shared endpoint. Report the combined state after the feed. */
+    void requestConsumerUpdate() {
+        this.consumersToTell = true;
+    }
+
     /**
-     * Tells each consumer of the network whether it is powered, when the flag or the members
-     * changed since the last time: true while this network or any other network that has the
-     * consumer as an endpoint is powered ({@link PowerNetworkManager#isEndpointPowered}). A network
-     * in grid memory tells nothing and keeps the news for later. The manager calls it after every
+     * Tells each consumer the state of its lines when power or membership changes. A network in
+     * grid memory tells nothing and keeps the news for later. The manager calls it after every
      * network fed.
      *
      * @param level the network's level
@@ -811,7 +815,7 @@ public final class PowerNetwork {
         for (int i = 0; i < this.endpoints.size(); i++) {
             long pos = this.endpoints.getLong(i);
             if (blockEntityAt(level, pos, cursor) instanceof PowerConsumer consumer) {
-                consumer.powerChanged(this.powered || manager.isEndpointPowered(pos));
+                consumer.powerLineChanged(this.powered ? PowerLine.LIT : manager.lineAt(pos));
             }
         }
     }
