@@ -1,4 +1,9 @@
-"""Draws eyelids: the shape of the eyes layer a step off the skin colour beside the eye, with a line in strong contrast where the lid closes.
+"""Puts the artist's eyelid drawing on the eyes of the skins that have no lid on today's model.
+
+The artist drew one lid for every animal (ProjectNublar-Assets: Big Eatie and Little Eatie, Velociraptor Sorna,
+Triceratops, Gallimimus): the shape of the eye in a dark tone of the skin, a lighter bulge, dark corners and a dark
+crease under the bulge. DRAWING is that lid, 5 x 5 as on Big Eatie. The Sorna raptors keep the artist's three colours and the
+Nublar raptors the artist's crease; the other lids take the tones of the drawing on the skin beside the eye.
 
 Run from the repository root:  python -B tools/skins/eyelids.py
 Writes eyelids.png beside the eyes layer of each skin below, and the sheet docs/mockups/skins/eyelids.png.
@@ -19,7 +24,15 @@ from surface import load_faces  # noqa: E402
 
 DRAFTS = sp.ROOT / "docs/mockups/skins"
 SKINS = [k for k in sp.SKINS if k[0] in ("tyrannosaurus_rex", "velociraptor", "dilophosaurus", "brachiosaurus") and k != ("dilophosaurus", "jptg", "male")]
-LID, LIGHTEST, LINE = 0.07, 0.44, 0.09  # OKLab lightness: the lid against the skin, the least of a lid, the closing line
+DRAWING = ["EEEEE", "EBBBE", "CBBBC", "ECCCE", "EEEEE"]  # edge, bulge, crease; a round eye has no corners
+TONES = {"B": 0.94, "E": 0.77, "C": 0.58}  # the lightness of each paint against the skin
+LIFT, LIFT_TO = 0.08, 0.42  # on a dark skin the bulge goes lighter than the skin, up to this, so the crease shows
+OWN = {  # the artist's colours of the same animal
+    ("velociraptor", "sorna", "female"): {"B": "371e1e", "E": "2a1818", "C": "211212"},
+    ("velociraptor", "sorna", "male"): {"B": "2e2e39", "E": "23232b", "C": "1b1b21"},
+    ("velociraptor", "", "female"): {"C": "160e0b"},
+    ("velociraptor", "", "male"): {"C": "160e0b"},
+}
 
 
 def faces_of(faces):
@@ -30,45 +43,60 @@ def faces_of(faces):
             yield f, np.s_[y:Y, x:X]
 
 
-def lid_and_line(skin):
-    """The lid is a step lighter than the skin (darker on a pale skin), and its closing line is nearly black, so the line
-    never blends in. On a dark skin the lid goes up until the line shows on it."""
-    light = skin[0] - LID if skin[0] > 0.6 else max(skin[0] + LID, LIGHTEST)
-    return [np.rint(to_rgb(less_chroma(np.array([[value, *(skin[1:] * share)]])))[0] * 255).astype(int) for value, share in ((light, 1), (LINE, 0.3))]
+def on_skin(skin):
+    """{paint: colour in OKLab} of a lid on a skin colour."""
+    light = {n: skin[0] * tone for n, tone in TONES.items()}
+    light["B"] = max(light["B"], min(skin[0] + LIFT, LIFT_TO))
+    return {n: less_chroma(np.array([[value, *skin[1:]]]))[0] for n, value in light.items()}
 
 
-def lids(eyes, skin, faces):
+def blobs(eye):
+    """The connected groups of texels of the eyes layer, as sets of (y, x)."""
+    left = set(zip(*(n.tolist() for n in np.nonzero(eye))))
+    while left:
+        group, todo = set(), [left.pop()]
+        while todo:
+            y, x = todo.pop()
+            group.add((y, x))
+            for near in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if near in left:
+                    left.remove(near)
+                    todo.append(near)
+        yield group
+
+
+def skin_beside(skin, eye, group):
+    """The commonest colour of the largest group of like colours round an eye."""
+    ys, xs = np.array(sorted(group)).T
+    box = np.s_[max(0, ys.min() - 3) : ys.max() + 4, max(0, xs.min() - 3) : xs.max() + 4]
+    colours, count = np.unique(skin[box][~eye[box] & (skin[box][..., 3] == 255)][:, :3], axis=0, return_counts=True)
+    lab = oklab(colours / 255.0)
+    alike = np.sqrt(((lab[:, None] - lab[None]) ** 2).sum(2)) < 0.07
+    most = (alike * count).sum(1).argmax()
+    return colours[np.where(alike[most], count, 0).argmax()]
+
+
+def lids(key, eyes, skin, faces):
     """skin: the stacked skin without its eyes layer."""
-    out, eye, done = np.zeros_like(eyes), eyes[..., 3] >= 128, set()
-    for face, box in faces_of(faces):
-        at = eye[box]
-        if not at.any() or str(box) in done:
+    out, eye = np.zeros_like(eyes), eyes[..., 3] >= 128
+    for group in blobs(eye):
+        ys, xs = np.array(sorted(group)).T
+        inside = [f for f, box in faces_of(faces) if box[0].start <= ys.min() and ys.max() < box[0].stop and box[1].start <= xs.min() and xs.max() < box[1].stop]
+        if not inside:
             continue
-        done.add(str(box))
-        near = np.zeros_like(at)
-        ys, xs = np.nonzero(at)
-        near[max(0, ys.min() - 3) : ys.max() + 4, max(0, xs.min() - 3) : xs.max() + 4] = True
-        near &= ~at & (skin[box][..., 3] == 255)
-        colours, count = np.unique(skin[box][near][:, :3], axis=0, return_counts=True)
-        if not len(colours):
-            continue
-        lab = oklab(colours / 255.0)
-        alike = np.sqrt(((lab[:, None] - lab[None]) ** 2).sum(2)) < 0.07
-        most = (alike * count).sum(1).argmax()  # the largest group of like colours, then its commonest one
-        lid = colours[np.where(alike[most], count, 0).argmax()]
-        lid, line = lid_and_line(oklab(lid[None] / 255.0)[0])
-        part = out[box]
-        part[at] = [*lid, 255]
-        # The lid closes on the lowest straight row of three texels or more. Down is the model's down, not the map's.
+        colours = {n: np.rint(to_rgb(c[None])[0] * 255).astype(int) for n, c in on_skin(oklab(skin_beside(skin, eye, group)[None] / 255.0)[0]).items()}
+        colours |= {n: list(bytes.fromhex(c)) for n, c in OWN.get(key, {}).items()}
+        drawing = np.array([list(row) for row in DRAWING])
+        if (np.ptp(ys), np.ptp(xs)) != (4, 4):  # not an eye: a stray patch of the eyes layer
+            drawing = np.full((np.ptp(ys) + 1, np.ptp(xs) + 1), "E")
+        # The crease lies toward the model's down, not the map's.
+        face = inside[0]
         turned = abs(face["r"][1]) > abs(face["d"][1])
         down = (face["r"][1] < 0) == (face["uv"][2] > 0) if turned else (face["d"][1] < 0) == (face["uv"][3] > 0)
-        rows = [n for n, amount in enumerate(at.sum(0 if turned else 1)) if amount >= 3]
-        row = rows[-1 if down else 0]
-        low = np.zeros_like(at)
-        low[np.s_[:, row] if turned else row] = True
-        low &= at
-        part[low] = [*line, 255]
-        out[box] = part
+        drawing = drawing if down else drawing[::-1]
+        drawing = drawing.T if turned else drawing
+        for y, x in group:
+            out[y, x] = [*colours[drawing[y - ys.min(), x - xs.min()]], 255]
     return out
 
 
@@ -77,7 +105,7 @@ def main():
     for species, texture_set, sex in SKINS:
         layers = sp.layers_of(species, texture_set, sex)
         faces = load_faces(sp.model_file(species, texture_set, sex))
-        lid = lids(layers["eyes"], sp.stack({n: v for n, v in layers.items() if n != "eyes"}), faces)
+        lid = lids((species, texture_set, sex), layers["eyes"], sp.stack({n: v for n, v in layers.items() if n != "eyes"}), faces)
         folder = sp.TX / species / texture_set / sex
         if texture_set == "jptg":  # one skin for both sexes
             sex, folder = "shared", folder.parent / "shared"
