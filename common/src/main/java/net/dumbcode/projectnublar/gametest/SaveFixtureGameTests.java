@@ -208,6 +208,11 @@ public final class SaveFixtureGameTests {
                 incubator.dye(), new MachineDye(DyeColor.ORANGE, DyeColor.LIGHT_BLUE), "dyes");
         helper.assertTrue(incubator.lid().up(), "the lid is down in a turn");
         tests.checkTurn(incubator.armEvent(), added.getAsJsonObject("arm"), now);
+        // F1.14 Task 12: the share of the next unit goes on in thousandths under a new key.
+        CompoundTag savedAdded = saved.getCompoundOrEmpty(ADDED);
+        helper.assertValueEqual(savedAdded.getIntOr("drain", -1), 740, "old drain key");
+        savedAdded.remove("drain");
+        savedAdded.putInt("drain_milli", 740_000);
         tests.checkSavedAgain(incubator, saved);
         tests.checkEachKeyIsWritten(placed, incubator, saved);
         helper.succeed();

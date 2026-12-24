@@ -384,7 +384,7 @@ public final class SequencerMachine {
         machine.setItem(SLOT_STORAGE, new ItemStack(ItemInit.HARD_DRIVE.get()));
         machine.setItem(SLOT_DNA_INPUT, rigSample());
         putSynthesisInputs(machine);
-        machine.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+        machine.getEnergyStorage().setEnergy(machine.getEnergyStorage().getCapacity());
     }
 
     /**
@@ -407,7 +407,7 @@ public final class SequencerMachine {
         sequencer.setItem(SLOT_DNA_INPUT, ItemStack.EMPTY);
         putSynthesisInputs(sequencer);
         sequencer.setItem(SLOT_SYNTHESIS_OUTPUT, ItemStack.EMPTY);
-        sequencer.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+        sequencer.getEnergyStorage().setEnergy(sequencer.getEnergyStorage().getCapacity());
     }
 
     /**

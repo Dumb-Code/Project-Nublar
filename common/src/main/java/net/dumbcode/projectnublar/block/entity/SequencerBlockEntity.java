@@ -935,7 +935,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                 case DATA_SEQUENCING_PER_MILLE ->
                         SequencerBlockEntity.this.sequence.shownPerMille();
                 case DATA_SEQUENCING_SECONDS_LEFT ->
-                        SequencerBlockEntity.this.sequence.shownSecondsLeft();
+                        Math.min(
+                                Short.MAX_VALUE,
+                                SequencerBlockEntity.this.sequence.shownSecondsLeft());
                 case DATA_WATER_LEVEL -> SequencerBlockEntity.this.synthesis.shownWaterMb();
                 case DATA_BONE_MATTER_LEVEL ->
                         SequencerBlockEntity.this.synthesis.shownBoneMatter();
