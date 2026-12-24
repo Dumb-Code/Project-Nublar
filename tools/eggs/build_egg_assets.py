@@ -1,7 +1,7 @@
 """Build the five egg items from the artist's eggs directory.
 
 Run with Python and Pillow. The output root is common/src/main/resources.
-Use --opening-only with just the output root to recut the imported eggs.
+Use --opening-only with just the output root to restamp and recut the imported eggs.
 Only the flat previews go under --preview. The manifest lives beside this script.
 """
 import argparse
@@ -20,29 +20,115 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dcm2bb"))
 import tbl2blockmodel as tbl
 import make_cracks
+import qr
 
 
 ROUND = "round/textures/Egg_round.png"
-NORMAL_QR = "normal/textures/egg_normal_QR code.png"
 SOURCES = {
-    "round": ("egg_round.tbl", ROUND, "round/textures/Egg_round_QR code.png"),
-    "normal": ("egg_normal.tbl", ROUND, NORMAL_QR),
-    "tall_3": ("egg_tall_3.tbl", "normal/textures/egg_normal.png", NORMAL_QR),
+    "round": ("egg_round.tbl", ROUND),
+    "normal": ("egg_normal.tbl", ROUND),
+    "tall_3": ("egg_tall_3.tbl", "normal/textures/egg_normal.png"),
     "tyrannosaurus": (
         "egg_tyranosaurus.tbl",
         "tyrannosaurus/textures/TyrannosaurusEgg-texturemap.png",
-        "tyrannosaurus/textures/TyrannosaurusEgg_QR code-texturemap.png",
     ),
     "velociraptor": (
         "egg_velociraptor.tbl",
         "velociraptor/textures/VelociraptorEgg-pn.png",
-        "velociraptor/textures/VelociraptorEgg_QRcode-pn.png",
     ),
 }
 SHELL_SIZE = 64
 STAMP_OFFSET = 0.01
 CRACK_OFFSET = 0.02
 CUSTOM_DATA = "minecraft:custom_model_data"
+VIDEO = "https://youtu.be/HuYUoLM8BNA"
+STAMP_TEXELS_PER_PIXEL = 88
+MODULE = 8
+QUIET = 4
+
+
+def widest_box(elements):
+    return max(elements, key=lambda box: box["to"][0] - box["from"][0])
+
+
+def check_stamp(root, name):
+    """Read the north face from outside. Its upper left corner has maximum X and Y."""
+    def model(suffix):
+        return json.loads((root / f"models/egg/{name}{suffix}.json").read_bytes())
+
+    shell = widest_box(model("")["elements"])
+    layer = model("_stamp")
+    if len(layer["elements"]) != 1:
+        raise ValueError(f"{name}: expected a single stamp")
+    box = layer["elements"][0]
+    if set(box["faces"]) != {"north"} or "rotation" in box:
+        raise ValueError(f"{name}: stamp must face north")
+    for edge in ("from", "to"):
+        x, y, z = shell[edge]
+        if box[edge] != tbl.rounded([x, y, z - STAMP_OFFSET]):
+            raise ValueError(f"{name}: stamp is off the largest box")
+
+    face = box["faces"]["north"]
+    texture = layer["textures"][face["texture"].removeprefix("#")]
+    if texture != f"projectnublar:item/egg/{name}_stamp" or "tintindex" in face:
+        raise ValueError(f"{name}: wrong stamp texture or tint")
+    image = Image.open(root / f"textures/item/egg/{name}_stamp.png").convert("RGBA")
+    image = outside_view(image, face)
+    scale = [(box["to"][i] - box["from"][i]) / image.size[i] for i in range(2)]
+    symbol, step, offset = read_squares(image, scale)
+    if qr.decode(symbol) != VIDEO:
+        raise ValueError(f"{name}: wrong video")
+    print(name, "centre offset", offset, "square", step * scale[0], VIDEO)
+
+
+def outside_view(image, face):
+    """Apply the model UV rectangle, then its clockwise face rotation."""
+    u, v, s, t = face["uv"]
+    if min(u, v, s, t) < 0 or max(u, v, s, t) > 16 or (s - u) * (t - v) <= 0:
+        raise ValueError("Invalid or mirrored stamp UVs")
+    crop = [a * b / 16 for a, b in zip(face["uv"], image.size * 2)]
+    if any(not p.is_integer() for p in crop):
+        raise ValueError("Stamp UV cuts a texel")
+    left, top, right, bottom = map(int, crop)
+    image = image.crop((min(left, right), min(top, bottom), max(left, right), max(top, bottom)))
+    if u > s:
+        image = image.transpose(Image.Transpose.ROTATE_180)
+    rotation = face.get("rotation", 0)
+    if rotation not in (0, 90, 180, 270):
+        raise ValueError("Invalid face rotation")
+    return image.rotate(-rotation, expand=True)
+
+
+def read_squares(image, scale):
+    """Find the ink independently of the size and placement used when printing."""
+    paper = image.getchannel("A").getbbox()
+    if not paper or image.crop(paper).getchannel("A").getextrema() != (255, 255):
+        raise ValueError("Missing or incomplete quiet zone")
+    ink = Image.new("L", image.size, 255)
+    ink.paste(image.convert("L"), mask=image.getchannel("A"))
+    start_x, start_y, end_x, end_y = ink.point(lambda p: 255 - p).getbbox() or (0, 0, 0, 0)
+    step, remainder = divmod(end_x - start_x, 25)
+    if remainder or not step or end_y - start_y != 25 * step:
+        raise ValueError("Expected a square 25-module symbol")
+    if min(start_x - paper[0], start_y - paper[1], paper[2] - end_x, paper[3] - end_y) < step:
+        raise ValueError("Quiet zone is less than one square")
+    # The old normal stamp used 140 texels across 25 squares at 64 texels per model pixel.
+    if step * min(scale) < 140 / (25 * 64) or abs(scale[0] - scale[1]) > 1e-8:
+        raise ValueError("Small or stretched squares")
+    offset = [(a + b - size) * unit / 2 for a, b, size, unit in
+              zip((start_x, start_y), (end_x, end_y), image.size, scale)]
+    if max(map(abs, offset)) > .5:
+        raise ValueError(f"Stamp is off centre by {offset}")
+    symbol = []
+    for y in range(start_y, end_y, step):
+        row = []
+        for x in range(start_x, end_x, step):
+            low, high = ink.crop((x, y, x + step, y + step)).getextrema()
+            if low != high or low not in (0, 255):
+                raise ValueError(f"Damaged square at {x}, {y}")
+            row.append(int(low == 0))
+        symbol.append(row)
+    return symbol, step, offset
 
 
 def faces(elements):
@@ -96,39 +182,38 @@ def shell_bytes(path, elements):
     return data
 
 
-def stamp_layer(qr, elements):
-    """Keep adjacent faces together in one crop, preserving the original UV directions."""
-    if qr.size != (2048, 2048):
-        raise ValueError(f"Unexpected QR dimensions {qr.size}")
-    remaining = qr.getchannel("A")
-    hits = []
-    for cube, side, face in faces(elements):
-        box = rectangle(face, qr.width)
-        if qr.crop(box).getbbox():
-            hits.append((cube, side, face, box))
-            remaining.paste(0, box)
-    if not hits or remaining.getbbox():
-        raise ValueError("QR stamp missing or outside the shell faces")
+def stamp_layer(elements):
+    """Cover one north face. Four white squares surround the 25-square symbol."""
+    box = widest_box(elements)
+    width, height = (round(STAMP_TEXELS_PER_PIXEL * (box["to"][i] - box["from"][i]))
+                     for i in range(2))
+    # Eight texels per square give a three-model-pixel stamp including the border.
+    symbol = qr.encode(VIDEO)
+    side = (len(symbol) + 2 * QUIET) * MODULE
+    if min(width, height) < side:
+        raise ValueError(f"{width} by {height} face cannot hold a {side} texel stamp")
+    stamp = Image.new("RGBA", (width, height))
+    left, top = (width - side) // 2, (height - side) // 2
+    stamp.paste("white", (left, top, left + side, top + side))
+    for y, row in enumerate(symbol, QUIET):
+        for x, dark in enumerate(row, QUIET):
+            if dark:
+                u, v = left + MODULE * x, top + MODULE * y
+                stamp.paste("black", (u, v, u + MODULE, v + MODULE))
 
-    left, top, right, bottom = zip(*(box for _, _, _, box in hits))
-    x, y = min(left), min(top)
-    crop = qr.crop((x, y, max(right), max(bottom)))
-    if max(crop.size) >= qr.width:
-        raise ValueError("Stamp crop would ship a full-size QR texture")
-    result = []
-    for cube, side, face, _ in hits:
-        layer = deepcopy(cube)
-        normal = tbl.FACE_NORMALS[side]
-        for edge in ("from", "to"):
-            layer[edge] = tbl.rounded([a + b * STAMP_OFFSET for a, b in zip(cube[edge], normal)])
-        patch = layer["faces"][side]
-        patch["uv"] = tbl.rounded([
-            (value * qr.width - origin * tbl.BLOCK_PIXELS) / extent
-            for value, origin, extent in zip(face["uv"], (x, y) * 2, crop.size * 2)
-        ])
-        layer["faces"] = {side: patch}
-        result.append(layer)
-    return result, crop, (x, y)
+    layer = {"name": box["name"], "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#texture"}}}
+    for edge in ("from", "to"):
+        x, y, z = box[edge]
+        layer[edge] = tbl.rounded([x, y, z - STAMP_OFFSET])
+    return [layer], stamp
+
+
+def stamp_files(name, layers, stamp):
+    texture = f"projectnublar:item/egg/{name}"
+    textures = {"texture": texture + "_stamp", "particle": texture + "_shell"}
+    return {f"models/egg/{name}_stamp.json": json_bytes({"textures": textures, "elements": layers}),
+            f"textures/item/egg/{name}_stamp.png": png_bytes(stamp)}
 
 
 # As in the viewer, signed one-based axes give the normal and increasing U, V.
@@ -297,7 +382,8 @@ def pieces(name, boxes, stamps, cracks, profile):
     def shift(point, side):
         return tbl.rounded([x + STAMP_OFFSET * n for x, n in zip(point, tbl.FACE_NORMALS[side])])
 
-    printed = {(stamp["from"][1], side): stamp for stamp, side, _ in faces(stamps)}
+    stamp, = stamps
+    stamped_box = widest_box(boxes)
     parts = {key: [] for key in PIECES}
     for (part, index, material), side, lo, hi in surfaces(*shell_grid(boxes, profile)):
         box = boxes[index]
@@ -305,8 +391,7 @@ def pieces(name, boxes, stamps, cracks, profile):
         elements.append(panel(box, side, lo, hi, material))
         if material == "inner":
             continue
-        stamp = printed.get((box["from"][1], side))
-        if stamp:
+        if box is stamped_box and side in stamp["faces"]:
             elements.append(panel(stamp, side, shift(lo, side), shift(hi, side), "stamp"))
         elements.append(panel(cracks[index], side, expand(lo), expand(hi), "crack_2"))
 
@@ -341,7 +426,7 @@ def item_model(name, tinted=False):
 
 def broken_model(model):
     elements = model["elements"]
-    widest = max(elements, key=lambda cube: cube["to"][0] - cube["from"][0])
+    widest = widest_box(elements)
     kept, omitted = [], []
     for cube in elements:
         (kept if cube["from"][1] <= widest["from"][1] else omitted).append(cube)
@@ -383,14 +468,23 @@ def definitions(name):
     return {"model": condition(1, model("_broken", tinted=True), intact)}, {"model": model()}
 
 
-def preview(shell, stamp, position, cracks, elements):
-    # Keep the stamp at native resolution. Show only the UVs used by the shell.
+def preview(shell, stamp, cracks, elements):
+    # Place the outside view back on the shell's reversed north UVs.
     flat = Image.new("RGBA", shell.size)
     for _, _, face in faces(elements):
         box = rectangle(face, SHELL_SIZE)
         flat.paste(shell.crop(box), box)
     flat = flat.resize((2048, 2048), Image.Resampling.NEAREST)
-    flat.alpha_composite(stamp, position)
+    box = widest_box(elements)
+    face = box["faces"]["north"]
+    left, top, right, bottom = rectangle(face, flat.width)
+    patch = stamp.resize((right - left, bottom - top), Image.Resampling.NEAREST)
+    u, v, s, t = face["uv"]
+    if u > s:
+        patch = patch.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if v > t:
+        patch = patch.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    flat.alpha_composite(patch, (left, top))
     flat.alpha_composite(cracks.resize(flat.size, Image.Resampling.NEAREST))
     return flat.crop(flat.getbbox())
 
@@ -400,28 +494,27 @@ def json_bytes(value):
 
 
 def build_egg(assets, name, resources):
-    filename, shell_path, qr_path = SOURCES[name]
+    filename, shell_path = SOURCES[name]
     texture = f"projectnublar:item/egg/{name}"
     model = tbl.convert(assets / name / "model/tbl" / filename, texture + "_shell", None)
     elements = model["elements"]
     shell = shell_bytes(assets / shell_path, elements)
-    qr = Image.open(assets / qr_path).convert("RGBA")
-    stamp, crop, position = stamp_layer(qr, elements)
+    layers, stamp = stamp_layer(elements)
     files = {f"textures/item/egg/{name}_shell.png": shell}
 
-    files[f"textures/item/egg/{name}_stamp.png"] = png_bytes(crop)
+    files.update(stamp_files(name, layers, stamp))
     cracks = deepcopy(elements)
     for cube in cracks:
         cube["from"] = tbl.rounded([v - CRACK_OFFSET for v in cube["from"]])
         cube["to"] = tbl.rounded([v + CRACK_OFFSET for v in cube["to"]])
-    for suffix, cubes in (("_stamp", stamp), ("_crack_1", cracks), ("_crack_2", cracks)):
+    for suffix in ("_crack_1", "_crack_2"):
         textures = {"texture": texture + suffix, "particle": texture + "_shell"}
         files[f"models/egg/{name}{suffix}.json"] = json_bytes(
-            {"textures": textures, "elements": cubes})
+            {"textures": textures, "elements": cracks})
     imported = Image.open(io.BytesIO(shell)).convert("RGBA")
-    opening, second = opening_files(name, elements, stamp, imported, crop, cracks, resources)
+    opening, second = opening_files(name, elements, layers, imported, stamp, cracks, resources)
     files.update(opening)
-    picture = preview(imported, crop, position, second, elements)
+    picture = preview(imported, stamp, second, elements)
 
     for _, _, face in faces(elements):
         face["tintindex"] = 0
@@ -450,8 +543,11 @@ def recut(name, resources):
     def image(suffix):
         return Image.open(root / f"textures/item/egg/{name}_{suffix}.png").convert("RGBA")
 
-    files, _ = opening_files(name, elements(""), elements("_stamp"), image("shell"),
-                             image("stamp"), elements("_crack_2"), resources)
+    boxes = elements("")
+    layers, stamp = stamp_layer(boxes)
+    files, _ = opening_files(name, boxes, layers, image("shell"), stamp,
+                             elements("_crack_2"), resources)
+    files.update(stamp_files(name, layers, stamp))
     return files, None, {}
 
 
@@ -480,7 +576,12 @@ def main():
         record = manifest.setdefault(name, entry)
         hashes = record.setdefault("sha256", {})
         for file, data in sorted(files.items()):
-            hashes[file] = write(root / file, data)
+            target = root / file
+            if args.opening_only and target.is_file() and target.read_bytes() == data:
+                hashes[file] = hashlib.sha256(data).hexdigest()
+            else:
+                hashes[file] = write(target, data)
+        check_stamp(root, name)
         record["sha256"] = dict(sorted(hashes.items()))
         if picture is not None:
             record["preview_sha256"] = write(args.preview / f"{name}.png", picture)

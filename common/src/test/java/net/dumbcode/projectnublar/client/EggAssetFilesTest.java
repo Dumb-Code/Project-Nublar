@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -41,9 +42,9 @@ final class EggAssetFilesTest {
     private static final double CRACK_OFFSET = 0.02;
     private static final double EPSILON = 1.0E-6;
     private static final int PIECES = 7;
-    // The ten approved B images in EGGS order, stage one then two, independent of the manifest.
+    // Style B with the new stamp area clear, in EGGS order, stage one then two.
     private static final String APPROVED_CRACK_HASH =
-            "76fcdde203ad4ec494d3e399ba1863c50155eff1fc9c6682c6f9ec74df4b4a6a";
+            "cd836c3f8c76a35cadcc7e4f6d84856765acd64f94706a56b307bf8659ecbb63";
 
     @Test
     void everyEggModelHasItsFilesAndTheyMatchTheManifestHashes()
@@ -116,11 +117,6 @@ final class EggAssetFilesTest {
     void bothCrackStagesSitOutsideThePrintedStamp() throws IOException {
         for (String egg : EGGS) {
             JsonArray shell = elements(egg);
-            JsonArray stamps = elements(egg + "_stamp");
-            assertEquals(egg.equals("normal") ? 2 : 1, stamps.size(), egg);
-            for (JsonElement stamp : stamps) {
-                checkStampOffset(shell, stamp.getAsJsonObject());
-            }
             for (String suffix : List.of("_crack_1", "_crack_2")) {
                 JsonArray cracks = elements(egg + suffix);
                 assertEquals(shell.size(), cracks.size(), egg + suffix);
@@ -142,27 +138,90 @@ final class EggAssetFilesTest {
         }
     }
 
-    private static void checkStampOffset(JsonArray shell, JsonObject stamp) {
-        JsonObject faces = stamp.getAsJsonObject("faces");
-        assertEquals(1, faces.size());
-        String side = faces.keySet().iterator().next();
-        // Both printed directions face negative axes. The lower Y distinguishes repeated names.
-        assertTrue(side.equals("north") || side.equals("west"), side);
-        int axis = side.equals("north") ? 2 : 0;
-        for (JsonElement element : shell) {
-            JsonObject cube = element.getAsJsonObject();
-            if (cube.get("name").equals(stamp.get("name"))
-                    && Math.abs(coordinate(cube, "from", 1) - coordinate(stamp, "from", 1))
-                            < EPSILON) {
-                assertEquals(
-                        coordinate(cube, "from", axis) - STAMP_OFFSET,
-                        coordinate(stamp, "from", axis),
-                        EPSILON,
-                        side);
-                return;
+    @Test
+    void eachStampHasAllItsFacesOnOneSideOfTheBiggestBox() throws IOException {
+        for (String egg : EGGS) {
+            JsonArray stamps = elements(egg + "_stamp");
+            assertEquals(1, stamps.size(), egg);
+            JsonObject stamp = stamps.get(0).getAsJsonObject();
+            assertFalse(stamp.has("rotation"), egg);
+            JsonObject faces = stamp.getAsJsonObject("faces");
+            assertEquals(Set.of("north"), faces.keySet(), egg);
+            JsonObject face = faces.getAsJsonObject("north");
+            assertFalse(face.has("rotation"), egg);
+            assertFalse(face.has("tintindex"), egg);
+            assertEquals("#texture", face.get("texture").getAsString(), egg);
+            assertEquals(JsonParser.parseString("[0,0,16,16]"), face.get("uv"), egg);
+            Patch shell = widestNorth(egg);
+            Patch print = widestNorth(egg + "_stamp");
+            assertEquals(shell.depth() + STAMP_OFFSET, print.depth(), EPSILON, egg);
+            assertTrue(shell.sameBounds(print), egg);
+        }
+    }
+
+    private static Patch widestNorth(String name) throws IOException {
+        return patches(elements(name), "north", "#texture").stream()
+                .max(Comparator.comparingDouble(patch -> patch.right() - patch.left()))
+                .orElseThrow();
+    }
+
+    private static BufferedImage texture(String name) throws IOException {
+        return ImageIO.read(ASSETS.resolve("textures/item/egg/" + name + ".png").toFile());
+    }
+
+    @Test
+    void theMiddleOfEachStampIsWithinHalfAPixelOfItsFace() throws IOException {
+        for (String egg : EGGS) {
+            BufferedImage stamp = texture(egg + "_stamp");
+            Patch face = widestNorth(egg);
+            double dx = (face.right() - face.left()) / stamp.getWidth();
+            double dy = (face.bottom() - face.top()) / stamp.getHeight();
+            int left = stamp.getWidth();
+            int top = stamp.getHeight();
+            int right = 0;
+            int bottom = 0;
+            for (int y = 0; y < stamp.getHeight(); y++) {
+                for (int x = 0; x < stamp.getWidth(); x++) {
+                    if (stamp.getRGB(x, y) == 0xFF00_0000) {
+                        left = Math.min(left, x);
+                        right = Math.max(right, x + 1);
+                        top = Math.min(top, y);
+                        bottom = Math.max(bottom, y + 1);
+                    }
+                }
+            }
+            double width = (right - left) * dx;
+            assertTrue(width >= 140.0 / 64, egg);
+            assertEquals(width, (bottom - top) * dy, EPSILON, egg);
+            assertEquals(0, (left + right - stamp.getWidth()) * dx / 2, 0.5, egg);
+            assertEquals(0, (top + bottom - stamp.getHeight()) * dy / 2, 0.5, egg);
+        }
+    }
+
+    @Test
+    void noLongCrackCrossesTheStamp() throws IOException {
+        for (String egg : EGGS) {
+            BufferedImage stamp = texture(egg + "_stamp");
+            Patch face = widestNorth(egg + "_stamp");
+            double dx = (face.right() - face.left()) / stamp.getWidth();
+            double dy = (face.bottom() - face.top()) / stamp.getHeight();
+            for (String stage : List.of("_crack_1", "_crack_2")) {
+                String name = egg + stage;
+                BufferedImage cracks = texture(name);
+                Patch layer = widestNorth(name);
+                for (int y = 0; y < stamp.getHeight(); y++) {
+                    double v = face.top() + (y + 0.5) * dy;
+                    int row = (int) (layer.v(v) * PIXELS_PER_UV);
+                    for (int x = 0; x < stamp.getWidth(); x++) {
+                        if ((stamp.getRGB(x, y) >>> 24) != 0) {
+                            double u = face.left() + (x + 0.5) * dx;
+                            int column = (int) (layer.u(u) * PIXELS_PER_UV);
+                            assertEquals(0, cracks.getRGB(column, row) >>> 24, name);
+                        }
+                    }
+                }
             }
         }
-        throw new AssertionError("Missing shell cube for " + stamp);
     }
 
     private static double coordinate(JsonObject cube, String edge, int axis) {
@@ -244,24 +303,43 @@ final class EggAssetFilesTest {
                 pieces.addAll(boxes);
             }
             JsonArray shell = elements(egg);
-            checkSurface(shell, pieces, "#shell", new JsonArray());
-            // The widest box hides the bottom of Velociraptor's stamp.
-            checkSurface(elements(egg + "_stamp"), pieces, "#stamp", shell);
-            checkSurface(elements(egg + "_crack_2"), pieces, "#crack_2", new JsonArray());
+            checkSurface(shell, pieces, "#shell");
+            checkSurface(elements(egg + "_crack_2"), pieces, "#crack_2");
+        }
+    }
+
+    @Test
+    void eachOpeningPieceShowsItsPartOfTheStamp() throws IOException {
+        for (String egg : EGGS) {
+            JsonArray pieces = new JsonArray();
+            double depth = widestNorth(egg).depth();
+            for (int i = 0; i < PIECES; i++) {
+                String name = egg + "_piece_" + i;
+                JsonArray boxes = elements(name);
+                pieces.addAll(boxes);
+                List<Patch> prints = patches(boxes, "north", "#stamp");
+                int count = 0;
+                for (Patch panel : patches(boxes, "north", "#shell")) {
+                    if (Math.abs(panel.depth() - depth) < EPSILON) {
+                        count++;
+                        assertTrue(prints.stream().anyMatch(panel::sameBounds), name);
+                    }
+                }
+                assertEquals(count, prints.size(), name);
+            }
+            checkSurface(elements(egg + "_stamp"), pieces, "#stamp");
         }
     }
 
     // All five eggs are stacks of concentric boxes. From each of the six directions the
     // outermost source face must be covered exactly once, even on subpixel ledges.
-    private static void checkSurface(
-            JsonArray whole, JsonArray pieces, String material, JsonArray occluders) {
+    private static void checkSurface(JsonArray whole, JsonArray pieces, String material) {
         for (String side : List.of("west", "east", "down", "up", "north", "south")) {
             List<Patch> original = patches(whole, side, "#texture");
             List<Patch> parts = patches(pieces, side, material);
-            List<Patch> cover = patches(occluders, side, "#texture");
             Set<Double> horizontal = new TreeSet<>();
             Set<Double> vertical = new TreeSet<>();
-            for (List<Patch> layer : List.of(original, parts, cover)) {
+            for (List<Patch> layer : List.of(original, parts)) {
                 for (Patch patch : layer) {
                     horizontal.add(patch.left());
                     horizontal.add(patch.right());
@@ -272,7 +350,7 @@ final class EggAssetFilesTest {
             List<Double> rows = midpoints(vertical);
             for (double u : midpoints(horizontal)) {
                 for (double v : rows) {
-                    checkSample(original, parts, cover, u, v, material + " " + side);
+                    checkSample(original, parts, u, v, material + " " + side);
                 }
             }
         }
@@ -291,22 +369,11 @@ final class EggAssetFilesTest {
     }
 
     private static void checkSample(
-            List<Patch> original,
-            List<Patch> parts,
-            List<Patch> cover,
-            double u,
-            double v,
-            String label) {
+            List<Patch> original, List<Patch> parts, double u, double v, String label) {
         Patch expected = null;
         for (Patch patch : original) {
             if (patch.contains(u, v) && (expected == null || patch.depth() > expected.depth())) {
                 expected = patch;
-            }
-        }
-        for (Patch patch : cover) {
-            if (expected != null && patch.contains(u, v) && patch.depth() > expected.depth()) {
-                expected = null;
-                break;
             }
         }
         int hits = 0;
@@ -348,6 +415,9 @@ final class EggAssetFilesTest {
             JsonObject box = element.getAsJsonObject();
             JsonObject face = box.getAsJsonObject("faces").getAsJsonObject(side);
             if (face != null && face.get("texture").getAsString().equals(material)) {
+                if (material.equals("#stamp")) {
+                    assertFalse(box.has("rotation") || face.has("rotation"), side);
+                }
                 result.add(
                         new Patch(
                                 extent(box, normal),
@@ -369,6 +439,13 @@ final class EggAssetFilesTest {
 
     private record Patch(
             double depth, double left, double right, double top, double bottom, JsonArray uv) {
+        boolean sameBounds(Patch other) {
+            return Math.abs(left - other.left) < EPSILON
+                    && Math.abs(right - other.right) < EPSILON
+                    && Math.abs(top - other.top) < EPSILON
+                    && Math.abs(bottom - other.bottom) < EPSILON;
+        }
+
         boolean contains(double u, double v) {
             return u > left && u < right && v > top && v < bottom;
         }

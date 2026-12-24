@@ -81,18 +81,20 @@ def make(name, boxes, stamp, shell, qr, tint):
         face = SIDES[(side+col//w)%4]
         return pixel(i, face, 1-(col%w+.5)/w, 1-(row+.5)/h)
 
-    protected = set()
-    for e in stamp:
-        i = min(range(len(boxes)), key=lambda j: sum(abs(a-b) for a, b in zip(e['from'], boxes[j]['from'])))
-        for face, f in e['faces'].items():
-            a, b, c, d = f['uv']
-            w, h = size(i, face)
-            for u in range(w):
-                for v in range(h):
-                    x, right = sorted(round(qr.width*(a+(c-a)*k/w)/16) for k in (u, u+1))
-                    y, bottom = sorted(round(qr.height*(b+(d-b)*k/h)/16) for k in (v, v+1))
-                    if qr.crop((x, y, right, bottom)).getbbox():
-                        protected.add(pixel(i, face, (u+.5)/w, (v+.5)/h))
+    # The stamp covers one full face. Keep ink and chips off the entire white
+    # border too, even where a crack texel covers only part of a square.
+    layer, = stamp
+    face, = layer['faces']
+    if layer['faces'][face]['uv'] != [0, 0, 16, 16]:
+        raise ValueError("Expected full-face stamp UVs")
+    i = max(range(len(boxes)), key=lambda j: boxes[j]['to'][0] - boxes[j]['from'][0])
+    w, h = size(i, face)
+    left, top, right, bottom = qr.getchannel('A').getbbox()
+    protected = {
+        pixel(i, face, (u+.5)/w, (v+.5)/h)
+        for u in range(w) if u*qr.width < right*w and (u+1)*qr.width > left*w
+        for v in range(h) if v*qr.height < bottom*h and (v+1)*qr.height > top*h
+    }
 
     ink, first, rim, chips = {}, set(), set(), []
 
