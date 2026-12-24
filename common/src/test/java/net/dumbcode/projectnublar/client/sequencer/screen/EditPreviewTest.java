@@ -621,8 +621,8 @@ class EditPreviewTest {
         var animals = new StandInAnimals();
         var subject = new PreviewSubject<>(animals);
         var window = new ColourTry();
-        EditModel model = ColourControlTest.model(
-                ColourControlTest.genome(), ColourControlTest.SPECIES);
+        EditModel model =
+                ColourControlTest.model(ColourControlTest.genome(), ColourControlTest.SPECIES);
         subject.makesNewAnimal(EntityTypes.HORSE);
         assertTrue(subject.showsAgain(model, DRIVE, CENSOR_BELOW, null));
         window.select(VariantLayer.ownSet("stripes"));

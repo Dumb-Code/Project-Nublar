@@ -118,9 +118,16 @@ class SpeciesListTest {
     void aFocusedRowScrolledOutOfViewGivesNoTip() {
         MotionSettings.setSource(new MotionSettings.Fixed(true, ContrastLevel.STANDARD));
         DriveData drive = DriveData.EMPTY;
-        for (EntityType<?> type : List.of(
-                EntityTypes.CAT, EntityTypes.CHICKEN, EntityTypes.COW, EntityTypes.HORSE,
-                EntityTypes.PARROT, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.WOLF)) {
+        for (EntityType<?> type :
+                List.of(
+                        EntityTypes.CAT,
+                        EntityTypes.CHICKEN,
+                        EntityTypes.COW,
+                        EntityTypes.HORSE,
+                        EntityTypes.PARROT,
+                        EntityTypes.PIG,
+                        EntityTypes.SHEEP,
+                        EntityTypes.WOLF)) {
             drive = add(drive, type, null, 0.5);
         }
         SpeciesList list = list(drive);

@@ -70,6 +70,7 @@ final class GeneControl {
 
     /** The insets of the title and the close mark in {@link RaisedPanel}. */
     private static final int TITLE_LEFT = 5;
+
     private static final int CLOSE_RIGHT = 11;
 
     private final EditPage page;

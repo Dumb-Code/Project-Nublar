@@ -54,8 +54,8 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * Returns true when the model, drive, selected sex or censor value changes. The
-     * page makes a new model and the menu a new drive at each change, so they compare by identity.
+     * Returns true when the model, drive, selected sex or censor value changes. The page makes a
+     * new model and the menu a new drive at each change, so they compare by identity.
      *
      * @param model the page's model of the candidate
      * @param drive the drive in the slot
@@ -93,9 +93,9 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * Gives the animal the preview genome for the selected layer. Call only when
-     * {@link #showsAgain(Object, Object, int, Gender)} reports a change, because this computes
-     * the donor tints again.
+     * Gives the animal the preview genome for the selected layer. Call only when {@link
+     * #showsAgain(Object, Object, int, Gender)} reports a change, because this computes the donor
+     * tints again.
      *
      * @param candidate the candidate genome
      * @param sources what the page knows besides the candidate

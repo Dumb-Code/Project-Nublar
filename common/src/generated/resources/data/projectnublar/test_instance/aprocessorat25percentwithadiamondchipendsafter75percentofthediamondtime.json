@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aprocessorat25percentwithadiamondchipendsafter75percentofthediamondtime",
+  "function": "projectnublar:aprocessorat25percentwithadiamondchipendsafter75percentofthediamondtime",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

@@ -60,9 +60,10 @@ class EggTooltipTest {
                 for (int donors = 0; donors <= 6; donors++) {
                     for (int room = 6; room <= 16; room++) {
                         Shown shown = EggTooltip.share(room, edits, colours, donors);
-                        int used = linesUsed(shown.edits(), edits)
-                                + linesUsed(shown.colours(), colours)
-                                + linesUsed(shown.donors(), donors);
+                        int used =
+                                linesUsed(shown.edits(), edits)
+                                        + linesUsed(shown.colours(), colours)
+                                        + linesUsed(shown.donors(), donors);
                         assertEquals(Math.min(room, edits + colours + donors), used);
                     }
                 }
@@ -153,8 +154,9 @@ class EggTooltipTest {
     }
 
     private static Component colour(String layer, String fallback) {
-        var name = Component.translatableWithFallback(
-                "gui.projectnublar.sequencer.edit.advanced.id." + layer, fallback);
+        var name =
+                Component.translatableWithFallback(
+                        "gui.projectnublar.sequencer.edit.advanced.id." + layer, fallback);
         return Component.translatable(EGG + "colour", name, "ABCDEF");
     }
 
@@ -170,9 +172,20 @@ class EggTooltipTest {
         var choices = new LookChoices(look, Optional.empty(), Optional.empty(), List.of());
         var genome = genome().withGenderChoice(GenderChoice.FEMALE, true).withLookChoices(choices);
         genome.setLayerColours(colours);
-        for (String id : List.of(
-                "aggression", "defense", "eat_rate", "health", "health_regen", "social",
-                "immunity", "intelligence", "nocturnal", "fertility", "size", "speed")) {
+        for (String id :
+                List.of(
+                        "aggression",
+                        "defense",
+                        "eat_rate",
+                        "health",
+                        "health_regen",
+                        "social",
+                        "immunity",
+                        "intelligence",
+                        "nocturnal",
+                        "fertility",
+                        "size",
+                        "speed")) {
             genome.setGeneValue(Genes.byName(id), -5);
         }
         genome.setGeneValue(Genes.byName("tamability"), -30);

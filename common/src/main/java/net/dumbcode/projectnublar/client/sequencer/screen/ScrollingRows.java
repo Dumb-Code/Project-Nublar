@@ -133,8 +133,8 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
     }
 
     /**
-     * Returns the row at the keyboard cursor, or null. {@link DonorList} and
-     * {@link ColourRows.PresetList} have no row cursor and keep this default.
+     * Returns the row at the keyboard cursor, or null. {@link DonorList} and {@link
+     * ColourRows.PresetList} have no row cursor and keep this default.
      */
     protected @Nullable R keyboardRow() {
         return null;

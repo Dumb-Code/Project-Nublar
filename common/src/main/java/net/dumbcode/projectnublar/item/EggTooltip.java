@@ -26,8 +26,10 @@ public final class EggTooltip {
     private static final String EGG = "tooltip.projectnublar.egg.";
     private static final String GENDER = "gui.projectnublar.sequencer.edit.gender.";
     private static final int PERCENT = 100;
+
     /** Start value at 320 × 240. Leaves room for the name, advanced details and wrapped text. */
     private static final int MAX_DETAIL_LINES = 16;
+
     private static final int GENDER_AND_CHANCE_LINES = 2;
     private static final HexFormat RGB = HexFormat.of().withUpperCase();
     private static final Comparator<Map.Entry<String, Double>> EDIT_ORDER =
@@ -189,8 +191,8 @@ public final class EggTooltip {
     record Shown(int edits, int colours, int donors) {}
 
     /**
-     * Shares the lines in display order. Each list needs room for its first entry and, if
-     * longer, one more line. The last line of a list holds either its last entry or its count.
+     * Shares the lines in display order. Each list needs room for its first entry and, if longer,
+     * one more line. The last line of a list holds either its last entry or its count.
      *
      * @throws IllegalArgumentException if the first entries and their counts cannot fit
      */
@@ -279,10 +281,13 @@ public final class EggTooltip {
             var type = genome.getBaseDino();
             var species = BaseSpecies.of(type, Dinosaur.speciesProjection(type));
             var order = EditRules.colourLayers(genome, species);
-            layers.sort(Comparator.comparingInt((VariantLayer layer) -> {
-                int index = order.indexOf(layer);
-                return index < 0 ? order.size() : index;
-            }).thenComparing(SAVED_ORDER));
+            layers.sort(
+                    Comparator.comparingInt(
+                                    (VariantLayer layer) -> {
+                                        int index = order.indexOf(layer);
+                                        return index < 0 ? order.size() : index;
+                                    })
+                            .thenComparing(SAVED_ORDER));
         }
         return layers;
     }

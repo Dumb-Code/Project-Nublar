@@ -748,20 +748,35 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "largegeneratorhoveruseshours",
                 () -> LargeGeneratorBreakerGameTests::largeGeneratorHoverUsesHours);
-        TEST_FUNCTIONS.register("waterandlavaleaveeverylabblockstanding",
+        TEST_FUNCTIONS.register(
+                "waterandlavaleaveeverylabblockstanding",
                 () -> SolidBlockReloadGameTests::waterAndLavaLeaveEveryLabBlockStanding);
-        TEST_FUNCTIONS.register("largegeneratorexplosionwithdropdecaydropsexactlyoneitem",
-                () -> LargeGeneratorBlockGameTests::largeGeneratorExplosionWithDropDecayDropsExactlyOneItem);
-        TEST_FUNCTIONS.register("largegeneratorquerythenremovaldropsoneitemandthefuelonce",
-                () -> LargeGeneratorBlockGameTests::largeGeneratorQueryThenRemovalDropsOneItemAndTheFuelOnce);
-        TEST_FUNCTIONS.register("largegeneratordropqueryalonechangesnothing",
+        TEST_FUNCTIONS.register(
+                "largegeneratorexplosionwithdropdecaydropsexactlyoneitem",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorExplosionWithDropDecayDropsExactlyOneItem);
+        TEST_FUNCTIONS.register(
+                "largegeneratorquerythenremovaldropsoneitemandthefuelonce",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorQueryThenRemovalDropsOneItemAndTheFuelOnce);
+        TEST_FUNCTIONS.register(
+                "largegeneratordropqueryalonechangesnothing",
                 () -> LargeGeneratorBlockGameTests::largeGeneratorDropQueryAloneChangesNothing);
-        TEST_FUNCTIONS.register("largegeneratoracrossachunkborderdropsoneitemandthefuelonce",
-                () -> LargeGeneratorBlockGameTests::largeGeneratorAcrossAChunkBorderDropsOneItemAndTheFuelOnce);
-        TEST_FUNCTIONS.register("alargegeneratorkeepsitsdyeanditsnamefromanycell",
+        TEST_FUNCTIONS.register(
+                "largegeneratoracrossachunkborderdropsoneitemandthefuelonce",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::largeGeneratorAcrossAChunkBorderDropsOneItemAndTheFuelOnce);
+        TEST_FUNCTIONS.register(
+                "alargegeneratorkeepsitsdyeanditsnamefromanycell",
                 () -> LargeGeneratorDyeGameTests::aLargeGeneratorKeepsItsDyeAndItsNameFromAnyCell);
-        TEST_FUNCTIONS.register("adyedlargegeneratorinanexplosionstilldropsexactlyoneitemwithitsdye",
-                () -> LargeGeneratorDyeGameTests::aDyedLargeGeneratorInAnExplosionStillDropsExactlyOneItemWithItsDye);
+        TEST_FUNCTIONS.register(
+                "adyedlargegeneratorinanexplosionstilldropsexactlyoneitemwithitsdye",
+                () ->
+                        LargeGeneratorDyeGameTests
+                                ::aDyedLargeGeneratorInAnExplosionStillDropsExactlyOneItemWithItsDye);
     }
 
     private PowerTestInit() {

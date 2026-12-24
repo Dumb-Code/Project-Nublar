@@ -514,10 +514,16 @@ class ColourControlTest {
 
     /** The Tyrannosaurus layers on the stand-in animal. */
     private static EditModel tyrannosaurus() {
-        BaseSpecies species = new BaseSpecies(true, false, false, List.of(VariantLayer.OWN_SET),
-                List.of(new BaseSpecies.ColourLayer(BASE, null),
-                        new BaseSpecies.ColourLayer(FEET, Gender.MALE),
-                        new BaseSpecies.ColourLayer(YELLOW, Gender.MALE)));
+        BaseSpecies species =
+                new BaseSpecies(
+                        true,
+                        false,
+                        false,
+                        List.of(VariantLayer.OWN_SET),
+                        List.of(
+                                new BaseSpecies.ColourLayer(BASE, null),
+                                new BaseSpecies.ColourLayer(FEET, Gender.MALE),
+                                new BaseSpecies.ColourLayer(YELLOW, Gender.MALE)));
         return model(horse(0), species);
     }
 
@@ -525,10 +531,16 @@ class ColourControlTest {
     void aLayerOfOneSexShowsThatSexOnRandom() {
         EditModel random = tyrannosaurus();
         List<SpeciesProjection> before = List.copyOf(SpeciesRegistry.projections().values());
-        var projection = new SpeciesProjection(EntityType.getKey(EntityTypes.HORSE), 1.6F, "",
-                List.of(painted(FEET, Gender.MALE, PAINTED), painted(FEET, Gender.FEMALE, RED),
-                        painted(YELLOW, Gender.MALE, TURTLE_OLIVE),
-                        painted(YELLOW, Gender.FEMALE, RED)));
+        var projection =
+                new SpeciesProjection(
+                        EntityType.getKey(EntityTypes.HORSE),
+                        1.6F,
+                        "",
+                        List.of(
+                                painted(FEET, Gender.MALE, PAINTED),
+                                painted(FEET, Gender.FEMALE, RED),
+                                painted(YELLOW, Gender.MALE, TURTLE_OLIVE),
+                                painted(YELLOW, Gender.FEMALE, RED)));
         try {
             SpeciesRegistry.acceptProjections(List.of(projection));
             ColourControl.LayerTools tools = layerTools(100, changes -> {});
@@ -554,8 +566,10 @@ class ColourControlTest {
         assertNull(tools.previewGender(false));
         tools.follow(random, BASE, LayerColour.UNSET, null);
         assertNull(tools.previewGender(true));
-        EditModel female = model(horse(0).withGenderChoice(GenderChoice.FEMALE, true),
-                random.sources().base());
+        EditModel female =
+                model(
+                        horse(0).withGenderChoice(GenderChoice.FEMALE, true),
+                        random.sources().base());
         assertNull(ColourRules.layerGender(female, FEET));
     }
 

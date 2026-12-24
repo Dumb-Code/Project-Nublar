@@ -1,5 +1,15 @@
 {
   "type": "minecraft:block",
+  "functions": [
+    {
+      "function": "minecraft:copy_components",
+      "include": [
+        "minecraft:custom_name",
+        "projectnublar:body_dye"
+      ],
+      "source": "block_entity"
+    }
+  ],
   "pools": [
     {
       "conditions": [

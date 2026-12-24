@@ -306,8 +306,9 @@ public final class GeneTestInit {
         var gates =
                 new PacketGateGameTests(
                         NublarPayloads.SERVERBOUND.stream()
-                                .collect(Collectors.toUnmodifiableMap(
-                                        entry -> entry.type(), entry -> entry.handler())),
+                                .collect(
+                                        Collectors.toUnmodifiableMap(
+                                                entry -> entry.type(), entry -> entry.handler())),
                         GeneTestInit::insertGateDrive,
                         (pos, version) ->
                                 new UpdateEditInfoPacket(
@@ -315,30 +316,25 @@ public final class GeneTestInit {
                         (id, version) ->
                                 new SaveColourPresetPacket(
                                         id,
-                                        Map.of(VariantLayer.ownSet("base"), LayerColour.of(0x3A5F2B)),
+                                        Map.of(
+                                                VariantLayer.ownSet("base"),
+                                                LayerColour.of(0x3A5F2B)),
                                         version,
                                         1));
         TEST_FUNCTIONS.register(
-                "everyclientpackethasanentry",
-                () -> gates::everyClientPacketHasAnEntry);
+                "everyclientpackethasanentry", () -> gates::everyClientPacketHasAnEntry);
         TEST_FUNCTIONS.register(
-                "onlyanopensequenceracceptsanedit",
-                () -> gates::onlyAnOpenSequencerAcceptsAnEdit);
+                "onlyanopensequenceracceptsanedit", () -> gates::onlyAnOpenSequencerAcceptsAnEdit);
         TEST_FUNCTIONS.register(
-                "onlyanopensequencersavesapreset",
-                () -> gates::onlyAnOpenSequencerSavesAPreset);
+                "onlyanopensequencersavesapreset", () -> gates::onlyAnOpenSequencerSavesAPreset);
         TEST_FUNCTIONS.register(
-                "onlyanopensequencertakesabase",
-                () -> gates::onlyAnOpenSequencerTakesABase);
+                "onlyanopensequencertakesabase", () -> gates::onlyAnOpenSequencerTakesABase);
         TEST_FUNCTIONS.register(
-                "onlyanopenincubatortakesanegg",
-                () -> gates::onlyAnOpenIncubatorTakesAnEgg);
+                "onlyanopenincubatortakesanegg", () -> gates::onlyAnOpenIncubatorTakesAnEgg);
         TEST_FUNCTIONS.register(
-                "onlyanopenincubatormovesanegg",
-                () -> gates::onlyAnOpenIncubatorMovesAnEgg);
+                "onlyanopenincubatormovesanegg", () -> gates::onlyAnOpenIncubatorMovesAnEgg);
         TEST_FUNCTIONS.register(
-                "onlyavalidmenucanswitchmachines",
-                () -> gates::onlyAValidMenuCanSwitchMachines);
+                "onlyavalidmenucanswitchmachines", () -> gates::onlyAValidMenuCanSwitchMachines);
     }
 
     private GeneTestInit() {

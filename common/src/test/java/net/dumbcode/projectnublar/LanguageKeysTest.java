@@ -19,10 +19,10 @@ import org.junit.jupiter.api.Test;
  * English lines for keys that occur in full in the Java source.
  *
  * <p>The scan cannot join parts of a key. MachineLangKeysTest checks machine issues and upgrade
- * kinds. CreativeTabNamesTest checks the tab titles. LanguageGameTests checks the registered
- * items, blocks, entities and tabs. GeneNamesTest and GeneRegistryTest check genes and their
- * groups. NublarConfigTest checks config names. The scan also misses numbered Incubator tasks,
- * fossil labels, debug activities and needs, and screen and egg tooltip keys built from parts.
+ * kinds. CreativeTabNamesTest checks the tab titles. LanguageGameTests checks the registered items,
+ * blocks, entities and tabs. GeneNamesTest and GeneRegistryTest check genes and their groups.
+ * NublarConfigTest checks config names. The scan also misses numbered Incubator tasks, fossil
+ * labels, debug activities and needs, and screen and egg tooltip keys built from parts.
  */
 final class LanguageKeysTest {
     private static final String SPOOL_KEY = "projectnublar.fences.length.notenough";
@@ -107,8 +107,7 @@ final class LanguageKeysTest {
         assertTrue(english.has(SPOOL_KEY), () -> "Missing key in en_us.json: " + SPOOL_KEY);
         assertEquals(
                 "Not enough cable. Need a total of %s cable. (You have %s)",
-                english.get(SPOOL_KEY).getAsString(),
-                SPOOL_KEY);
+                english.get(SPOOL_KEY).getAsString(), SPOOL_KEY);
     }
 
     private static JsonObject englishLines() throws IOException {

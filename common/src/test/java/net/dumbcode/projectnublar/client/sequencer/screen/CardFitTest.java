@@ -70,24 +70,52 @@ class CardFitTest {
         sizes.add(new CardFit.Size(2 * 2.945F, 2.267F, 0)); // Triceratops
         sizes.add(new CardFit.Size(2 * 6.194F, 4.023F, 0)); // Tyrannosaurus
         sizes.add(new CardFit.Size(2 * 5.174F, 3.490F, 0)); // Velociraptor
-        for (EntityType<?> type : List.of(
-                EntityTypes.ARMADILLO, EntityTypes.AXOLOTL, EntityTypes.BAT,
-                EntityTypes.BEE, EntityTypes.CAMEL, EntityTypes.CAT,
-                EntityTypes.CAVE_SPIDER, EntityTypes.CHICKEN, EntityTypes.COD,
-                EntityTypes.COW, EntityTypes.DOLPHIN, EntityTypes.DONKEY,
-                EntityTypes.FOX, EntityTypes.FROG, EntityTypes.GLOW_SQUID,
-                EntityTypes.GOAT, EntityTypes.HOGLIN, EntityTypes.HORSE,
-                EntityTypes.LLAMA, EntityTypes.MOOSHROOM, EntityTypes.MULE,
-                EntityTypes.NAUTILUS, EntityTypes.OCELOT, EntityTypes.PANDA,
-                EntityTypes.PARROT, EntityTypes.PIG, EntityTypes.POLAR_BEAR,
-                EntityTypes.PUFFERFISH, EntityTypes.RABBIT, EntityTypes.SALMON,
-                EntityTypes.SHEEP, EntityTypes.SILVERFISH, EntityTypes.SNIFFER,
-                EntityTypes.SPIDER, EntityTypes.SQUID, EntityTypes.TROPICAL_FISH,
-                EntityTypes.TURTLE, EntityTypes.VILLAGER, EntityTypes.WOLF)) {
+        for (EntityType<?> type :
+                List.of(
+                        EntityTypes.ARMADILLO,
+                        EntityTypes.AXOLOTL,
+                        EntityTypes.BAT,
+                        EntityTypes.BEE,
+                        EntityTypes.CAMEL,
+                        EntityTypes.CAT,
+                        EntityTypes.CAVE_SPIDER,
+                        EntityTypes.CHICKEN,
+                        EntityTypes.COD,
+                        EntityTypes.COW,
+                        EntityTypes.DOLPHIN,
+                        EntityTypes.DONKEY,
+                        EntityTypes.FOX,
+                        EntityTypes.FROG,
+                        EntityTypes.GLOW_SQUID,
+                        EntityTypes.GOAT,
+                        EntityTypes.HOGLIN,
+                        EntityTypes.HORSE,
+                        EntityTypes.LLAMA,
+                        EntityTypes.MOOSHROOM,
+                        EntityTypes.MULE,
+                        EntityTypes.NAUTILUS,
+                        EntityTypes.OCELOT,
+                        EntityTypes.PANDA,
+                        EntityTypes.PARROT,
+                        EntityTypes.PIG,
+                        EntityTypes.POLAR_BEAR,
+                        EntityTypes.PUFFERFISH,
+                        EntityTypes.RABBIT,
+                        EntityTypes.SALMON,
+                        EntityTypes.SHEEP,
+                        EntityTypes.SILVERFISH,
+                        EntityTypes.SNIFFER,
+                        EntityTypes.SPIDER,
+                        EntityTypes.SQUID,
+                        EntityTypes.TROPICAL_FISH,
+                        EntityTypes.TURTLE,
+                        EntityTypes.VILLAGER,
+                        EntityTypes.WOLF)) {
             // Include a mushroom above the back and one above the head.
-            List<Vector3fc> points = type == EntityTypes.MOOSHROOM
-                    ? List.of(new Vector3f(0, 2, 0.5F), new Vector3f(0, 2.5F, -1))
-                    : List.of();
+            List<Vector3fc> points =
+                    type == EntityTypes.MOOSHROOM
+                            ? List.of(new Vector3f(0, 2, 0.5F), new Vector3f(0, 2.5F, -1))
+                            : List.of();
             sizes.add(CardFit.ofPoints(points, type.getWidth(), type.getHeight()));
         }
         return sizes;

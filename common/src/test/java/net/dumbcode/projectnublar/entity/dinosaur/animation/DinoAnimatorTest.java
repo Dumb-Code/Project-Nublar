@@ -26,16 +26,6 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-
-import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.GsonHelper;
-
-import org.jetbrains.annotations.Nullable;
-import org.joml.Quaternionf;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -47,6 +37,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.GsonHelper;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The two controllers in render order, with the clips from each species file. */
 class DinoAnimatorTest {
