@@ -1,0 +1,19 @@
+{
+  "velociraptor_sorna": {
+    "source": "velociraptor/models/velociraptor_adult_JP3.bbmodel",
+    "bones": {"head_a": "headA"},
+    "clips": {
+      "walk": "move.walk", "death": "dead", "sniff_air": "sniffair", "fall": "jump/fall", "eat": "eat1", "call": "roar",
+      "shake_head_1": "shakehead", "shake_head_2": "headshake", "sniff_ground": "sniffground", "attack_2": "attack2"
+    }
+  },
+  "brachiosaurus_sorna": {
+    "source": "brachiosaurus/models/brachiosaurus_adult_JP3.bbmodel",
+    "bones": {},
+    "clips": {
+      "idle": "misc.idle", "walk": "move.walk", "sprint": "run", "Drinking1": "drink", "eatingtall": "eat1",
+      "Neck Attack": "attack1", "injured": "flinch", "rest": "rest2", "sleep": "rest"
+    },
+    "also": {"dead": "sleep"}
+  }
+}
