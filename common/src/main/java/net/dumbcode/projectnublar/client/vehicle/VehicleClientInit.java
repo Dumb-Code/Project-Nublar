@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import java.util.function.Function;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleClientHooks;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -14,8 +15,6 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
-
-import java.util.function.Function;
 
 /**
  * The client set-up of the vehicles. Each loader's client entry point calls {@link #init}, {@link
@@ -46,6 +45,7 @@ public final class VehicleClientInit {
         VehicleClientHooks.entityEvent = VehicleClientInit::entityEvent;
         VehicleClientHooks.localRides = VehicleClientInit::localRides;
         VehicleClientHooks.localHeld = VehicleKeys::held;
+        VehicleClientHooks.body = RiderPose::bodyPoint;
         VehicleCorrectionPayload.setHandler(VehicleClientInit::corrected);
     }
 
@@ -73,6 +73,7 @@ public final class VehicleClientInit {
         DeckRide.tick();
         GhostPart.tick();
         HeadlightField.tick();
+        VehicleView.tick();
     }
 
     /**
@@ -82,6 +83,7 @@ public final class VehicleClientInit {
      */
     public static void vehicleTick(VehicleEntity vehicle) {
         VehicleClientState.of(vehicle).tick(vehicle);
+        DeckRide.seen(vehicle);
         HeadlightField.seen(vehicle);
     }
 

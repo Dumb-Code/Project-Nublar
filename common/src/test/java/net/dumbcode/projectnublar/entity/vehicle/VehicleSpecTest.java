@@ -132,10 +132,37 @@ class VehicleSpecTest {
     }
 
     @Test
-    void everySeatIsInsideTheBody() {
-        assertEquals(3, VehicleSpec.JEEP.seats().size());
+    void theJeepHasFourSeatsAndTheTruckTwo() {
+        assertEquals(4, VehicleSpec.JEEP.seats().size());
         assertEquals(2, VehicleSpec.TRUCK.seats().size());
+    }
+
+    /** A save file names a seat by its number, so seat 2 stays the one behind the driver. */
+    @Test
+    void theTwoRearSeatsAreSideBySideZeroPointNineFourApart() {
+        List<VehicleSpec.Point> seats = VehicleSpec.JEEP.seats();
+        VehicleSpec.Point rearLeft = seats.get(2);
+        VehicleSpec.Point rearRight = seats.get(3);
+        assertEquals(0.47, rearLeft.left(), EXACT);
+        assertEquals(0.94, rearLeft.left() - rearRight.left(), EXACT);
+        for (int seat = 2; seat < 4; seat++) {
+            assertEquals(-1.67, seats.get(seat).forward(), EXACT, "seat " + seat);
+            assertEquals(1.38, VehicleSpec.JEEP.seatUp(seat, 1), EXACT, "seat " + seat);
+            assertEquals(1.36, VehicleSpec.JEEP.seatUp(seat, 2), EXACT, "seat " + seat);
+        }
+    }
+
+    @Test
+    void everySeatIsInsideTheBody() {
         for (VehicleSpec spec : List.of(VehicleSpec.JEEP, VehicleSpec.TRUCK)) {
+            // Two players sit side by side, and a player is 0.6 wide.
+            for (int seat = 0; seat < spec.seats().size(); seat += 2) {
+                VehicleSpec.Point left = spec.seats().get(seat);
+                VehicleSpec.Point right = spec.seats().get(seat + 1);
+                assertEquals(left.forward(), right.forward(), EXACT, "seat " + seat);
+                assertEquals(left.left(), -right.left(), EXACT, "seat " + seat);
+                assertTrue(left.left() - right.left() > 0.6, "seat " + seat);
+            }
             for (VehicleSpec.Point seat : spec.seats()) {
                 assertTrue(seat.forward() < spec.nose() && seat.forward() > spec.tail());
                 assertTrue(Math.abs(seat.left()) < spec.bodyWidth() / 2.0);

@@ -5,18 +5,27 @@ import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import com.mojang.serialization.Codec;
-
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import net.dumbcode.projectnublar.entity.api.ParkVehicle;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.BlockUtil;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -32,21 +41,13 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 
 /**
  * A park vehicle: the Jeep, and the base of the truck. It is one entity from the placed body on;
@@ -95,9 +96,6 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /** The value of a seat with nobody on it; no entity has this id. */
     static final int NO_RIDER = 0;
 
-    private static final int DYE_BITS = 5;
-    private static final int DYE_MASK = (1 << DYE_BITS) - 1;
-
     /** As vanilla: a client draws a new place over three ticks. */
     private static final int INTERPOLATION_STEPS = 3;
 
@@ -119,6 +117,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> SEAT_2 =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> SEAT_3 =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Optional<BlockPos>> WINCH_BLOCK =
             SynchedEntityData.defineId(
                     VehicleEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
@@ -131,7 +131,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     private static final EntityDataAccessor<Byte> RADIO_START =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BYTE);
 
-    private static final List<EntityDataAccessor<Integer>> SEATS = List.of(SEAT_0, SEAT_1, SEAT_2);
+    private static final List<EntityDataAccessor<Integer>> SEATS =
+            List.of(SEAT_0, SEAT_1, SEAT_2, SEAT_3);
 
     /** The held keys that a GameTest gives a car that the server runs, as {@code CarInput} bits. */
     public int testKeys;
@@ -144,10 +145,13 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     final VehicleBuild.State build = new VehicleBuild.State();
     final VehicleMoveCheck.State moveCheck = new VehicleMoveCheck.State();
     final VehicleDrive.State drive = new VehicleDrive.State();
+    final VehicleDriverLink.State link = new VehicleDriverLink.State();
+    private final VehicleExactPose exactPose = new VehicleExactPose();
     final VehicleContacts.State contacts = new VehicleContacts.State();
     final VehicleRiders.State riders = new VehicleRiders.State();
     final VehicleDeck.State deck = new VehicleDeck.State();
     final VehicleTerrain.State terrain = new VehicleTerrain.State();
+    final RiderSeats.OnServer riderSeats = new RiderSeats.OnServer();
     final VehiclePortal.State portal = new VehiclePortal.State();
     final VehicleNoise.State noise = new VehicleNoise.State();
     final VehicleLights.State lights = new VehicleLights.State();
@@ -315,28 +319,37 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     public MachineDye dye() {
         int packed = entityData.get(DYE);
         if (packed != decodedDye) {
-            dye = new MachineDye(unpackDye(packed), unpackDye(packed >> DYE_BITS));
+            dye =
+                    new MachineDye(
+                            VehiclePaint.colour(packed, VehiclePaint.Zone.BODY),
+                            VehiclePaint.colour(packed, VehiclePaint.Zone.STRIPES));
             decodedDye = packed;
         }
         return dye;
     }
 
     /**
-     * Changes the dyes.
+     * Changes the dyes of the body and the stripes. The number and the seats keep theirs.
      *
      * @param newDye zone {@code BODY} for the body, zone {@code GLASS} for the stripes
      */
     public void setDye(MachineDye newDye) {
-        entityData.set(DYE, packDye(newDye.body()) | (packDye(newDye.glass()) << DYE_BITS));
+        int withBody = VehiclePaint.with(paint(), VehiclePaint.Zone.BODY, newDye.body());
+        setPaint(VehiclePaint.with(withBody, VehiclePaint.Zone.STRIPES, newDye.glass()));
     }
 
-    private static int packDye(@Nullable DyeColor colour) {
-        return colour == null ? 0 : colour.getId() + 1;
+    /** Returns the colours of all four zones in one number ({@link VehiclePaint}). */
+    public int paint() {
+        return entityData.get(DYE);
     }
 
-    private static @Nullable DyeColor unpackDye(int packed) {
-        int id = packed & DYE_MASK;
-        return id == 0 ? null : DyeColor.byId(id - 1);
+    /**
+     * Changes the colours of all four zones.
+     *
+     * @param paint the colours in one number ({@link VehiclePaint})
+     */
+    void setPaint(int paint) {
+        entityData.set(DYE, paint);
     }
 
     // ---- What the car does now, for everyone who sees it ----
@@ -562,6 +575,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         }
         if (before != null) {
             savedSeats.forget(before.getUUID());
+            // The seat has the new rider's name already, so nobody can look the old one up.
+            riders.lastSeat = seat;
             before.stopRiding();
         }
         savedSeats.put(rider.getUUID(), seat);
@@ -595,9 +610,11 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
-        if (level().isClientSide()
-                || !(passenger instanceof Player)
-                || seatOf(passenger) != SavedSeats.NONE) {
+        if (level().isClientSide()) {
+            return;
+        }
+        VehicleRiders.gotIn(this, passenger);
+        if (!(passenger instanceof Player) || seatOf(passenger) != SavedSeats.NONE) {
             return;
         }
 
@@ -623,6 +640,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         }
 
         int seat = seatOf(passenger);
+        VehicleRiders.gotOut(this, passenger, seat);
         if (seat != SavedSeats.NONE) {
             savedSeats.forget(passenger.getUUID());
             writeSeat(seat, NO_RIDER);
@@ -639,10 +657,14 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         return passenger instanceof Player && isComplete() && getPassengers().size() < places;
     }
 
-    /** The rider behind the wheel, so his client runs the vehicle. */
+    /**
+     * The rider behind the wheel, so his client runs the vehicle. A dead one stays on his seat for
+     * a second, but the server takes no move of him any more: it runs the car itself from his last
+     * living tick on. {@link #driver} still names him, because the guard keeps his speed for that.
+     */
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
-        return rider(0) instanceof LivingEntity living ? living : null;
+        return rider(0) instanceof LivingEntity living && living.isAlive() ? living : null;
     }
 
     /**
@@ -719,11 +741,18 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         }
     }
 
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        exactPose.watched();
+    }
+
     /** Takes the sections along, also when the chunk of the vehicle unloads. */
     @Override
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
         if (!level().isClientSide()) {
+            riders.dot.hide(this);
             sections.discard();
         }
     }
@@ -756,6 +785,8 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         placeSections();
         if (client) {
             VehicleClientHooks.tick.accept(this);
+        } else {
+            exactPose.tick(this);
         }
     }
 
@@ -839,6 +870,45 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         relocated();
     }
 
+    // ---- Portals. Vanilla finds the way, VehiclePortal the place at its end. ----
+
+    @Override
+    protected void handlePortal() {
+        portal.atPortal = true;
+        try {
+            super.handlePortal();
+        } finally {
+            portal.atPortal = false;
+        }
+    }
+
+    @Override
+    public @Nullable Entity teleport(TeleportTransition transition) {
+        if (VehiclePortal.waits(this, transition)) {
+            return null;
+        }
+        Entity arrived = null;
+        try {
+            arrived = super.teleport(transition);
+        } finally {
+            VehiclePortal.arrive(this, arrived);
+        }
+        return arrived;
+    }
+
+    /** As a boat: how far the vehicle was from the middle of the portal does not count. */
+    @Override
+    public Vec3 getRelativePortalPosition(
+            Direction.Axis axis, BlockUtil.FoundRectangle portalArea) {
+        return LivingEntity.resetForwardDirectionOfRelativePortalPosition(
+                super.getRelativePortalPosition(axis, portalArea));
+    }
+
+    @Override
+    public int getDimensionChangingDelay() {
+        return VehiclePortal.COOLDOWN_TICKS;
+    }
+
     // ---- Clicks, hits and events ----
 
     /**
@@ -916,7 +986,11 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         return false;
     }
 
-    /** Animals feel a vehicle that drives; the engine is its only sound. */
+    /**
+     * A vehicle that rolls with nobody at the wheel makes vibrations, and no step sounds. One that
+     * a player drives makes none: the server puts it from place to place and never calls {@link
+     * #move}, which sends them. Its horn is the only one that a sculk sensor hears.
+     */
     @Override
     protected MovementEmission getMovementEmission() {
         return MovementEmission.EVENTS;
@@ -970,6 +1044,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         MachineDye colours = dye();
         output.storeNullable(MachineDye.BODY_KEY, DyeColor.CODEC, colours.body());
         output.storeNullable(MachineDye.GLASS_KEY, DyeColor.CODEC, colours.glass());
+        VehiclePaint.save(output, paint());
         if (!savedSeats.isEmpty()) {
             output.store("Seats", SavedSeats.codec(), savedSeats.copy());
         }
@@ -995,6 +1070,7 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
                 new MachineDye(
                         input.read(MachineDye.BODY_KEY, DyeColor.CODEC).orElse(null),
                         input.read(MachineDye.GLASS_KEY, DyeColor.CODEC).orElse(null)));
+        setPaint(VehiclePaint.load(input, paint()));
         savedSeats.replaceWith(
                 input.read("Seats", SavedSeats.codec()).orElse(Map.of()), seatCount());
         dotOwner = input.read("DotOwner", UUIDUtil.CODEC).orElse(null);

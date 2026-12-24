@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
@@ -10,11 +10,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * The eleven vehicle keys, under their own heading "Project Nublar: Vehicles" of the controls
@@ -44,38 +40,31 @@ public final class VehicleKeys {
     public static final KeyMapping HANDBRAKE = key("handbrake", InputConstants.KEY_SPACE);
 
     /** Sounds the horn. */
-    public static final KeyMapping HORN = key("horn", InputConstants.KEY_H);
+    public static final KeyMapping HORN =
+            new ActionKey("horn", InputConstants.KEY_H, VehicleActionPayload.HORN);
 
     /** Moves to the next free seat. */
-    public static final KeyMapping SEAT = key("seat", InputConstants.KEY_Z);
+    public static final KeyMapping SEAT =
+            new ActionKey("seat", InputConstants.KEY_Z, VehicleActionPayload.SEAT);
 
     /** Looks to the rear while it is held. */
     public static final KeyMapping LOOK_BACK = key("look_back", InputConstants.KEY_C);
 
     /** Switches the lights. */
-    public static final KeyMapping LIGHTS = key("lights", InputConstants.KEY_J);
+    public static final KeyMapping LIGHTS =
+            new ActionKey("lights", InputConstants.KEY_J, VehicleActionPayload.LIGHTS);
 
     /** Hooks the winch or lets it go. */
-    public static final KeyMapping WINCH = key("winch", InputConstants.KEY_R);
+    public static final KeyMapping WINCH =
+            new ActionKey("winch", InputConstants.KEY_R, VehicleActionPayload.WINCH);
 
     /** Opens or closes the Jeep's soft top. */
-    public static final KeyMapping ROOF = key("roof", InputConstants.KEY_Y);
+    public static final KeyMapping ROOF =
+            new ActionKey("roof", InputConstants.KEY_Y, VehicleActionPayload.ROOF);
 
     /** Every vehicle key, in the order of the controls screen. */
     public static final List<KeyMapping> ALL =
             List.of(GAS, BRAKE, LEFT, RIGHT, HANDBRAKE, HORN, SEAT, LOOK_BACK, LIGHTS, WINCH, ROOF);
-
-    /** The keys that ask the server for one action per press. */
-    private static final Map<KeyMapping, Byte> ACTIONS =
-            Map.of(
-                    SEAT, VehicleActionPayload.SEAT,
-                    LIGHTS, VehicleActionPayload.LIGHTS,
-                    ROOF, VehicleActionPayload.ROOF,
-                    WINCH, VehicleActionPayload.WINCH,
-                    HORN, VehicleActionPayload.HORN);
-
-    /** Whether each key of {@link #ALL} was down at the end of the last tick. */
-    private static final boolean[] wasDown = new boolean[ALL.size()];
 
     private VehicleKeys() {
         throw new AssertionError("No instances");
@@ -109,18 +98,13 @@ public final class VehicleKeys {
     public static void clientTick() {
         VehicleEntity vehicle = ridden();
         for (int i = 0; i < ALL.size(); i++) {
-            KeyMapping key = ALL.get(i);
-            boolean clicked = false;
-            while (key.consumeClick()) {
-                // Each call takes one press off the count.
-                clicked = true;
+            if (!(ALL.get(i) instanceof ActionKey key)) {
+                continue;
             }
-            // The game counts a key that is held down again and again; one press is one action.
-            boolean pressed = clicked && !wasDown[i];
-            wasDown[i] = key.isDown();
-            if (pressed && vehicle != null && ACTIONS.containsKey(key)) {
+            int presses = key.takePresses();
+            for (int press = 0; vehicle != null && press < presses; press++) {
                 Services.NETWORK.sendToServer(
-                        new VehicleActionPayload(vehicle.getId(), ACTIONS.get(key)));
+                        new VehicleActionPayload(vehicle.getId(), key.action));
             }
         }
     }
@@ -133,10 +117,57 @@ public final class VehicleKeys {
     }
 
     private static KeyMapping key(String name, int defaultKey) {
-        return new KeyMapping(
-                "key.projectnublar.vehicle." + name,
-                InputConstants.Type.KEYSYM,
-                defaultKey,
-                CATEGORY);
+        return new KeyMapping(translationKey(name), defaultKey, CATEGORY);
+    }
+
+    private static String translationKey(String name) {
+        return "key.projectnublar.vehicle." + name;
+    }
+
+    /**
+     * A key that asks the server for one action per press. The game's own count of clicks also
+     * grows while a key is held, because the system repeats it. So this key counts how often it
+     * goes down after it was up, also when that happens twice between two ticks.
+     */
+    static final class ActionKey extends KeyMapping {
+        private final byte action;
+        private boolean wasDown;
+        private int presses;
+
+        private ActionKey(String name, int defaultKey, byte action) {
+            super(translationKey(name), defaultKey, CATEGORY);
+            this.action = action;
+        }
+
+        /** Hears of each press, each repeat and each release at once, not once per tick. */
+        @Override
+        public void setDown(boolean down) {
+            if (down && !wasDown) {
+                presses++;
+            }
+            wasDown = down;
+            super.setDown(down);
+        }
+
+        /** Forgets the presses too: a screen opens. */
+        @Override
+        protected void release() {
+            super.release();
+            presses = 0;
+        }
+
+        /**
+         * Returns how often the player pressed the key since the last call. When a screen closes,
+         * the game sets every key down that is still held. That is no press, and no click either.
+         */
+        int takePresses() {
+            int clicks = 0;
+            while (consumeClick()) {
+                clicks++;
+            }
+            int taken = Math.min(presses, clicks);
+            presses = 0;
+            return taken;
+        }
     }
 }

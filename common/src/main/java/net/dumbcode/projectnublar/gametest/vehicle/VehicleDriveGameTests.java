@@ -1,8 +1,11 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.List;
+import java.util.function.IntConsumer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSeats;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
@@ -13,23 +16,25 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
-
-import java.util.List;
-import java.util.function.IntConsumer;
 
 /**
  * The GameTests of driving and of the seats (F4.3). The driver has no client here, so the server
@@ -231,7 +236,10 @@ public final class VehicleDriveGameTests {
                 .thenSucceed();
     }
 
-    /** Three blocks down, at full speed. */
+    /**
+     * Three blocks down, at full speed. The driver lets the gas go in the air: held, it brings the
+     * nose down more than 30 degrees, and such a landing halves the speed.
+     */
     public static void aJeepDrivenOffALedgeFallsAndLands(GameTestHelper helper) {
         layRoad(helper, TRACK_LENGTH);
         fill(helper, new BlockPos(1, FLOOR, 1), new BlockPos(25, FLOOR + 2, 22));
@@ -246,9 +254,9 @@ public final class VehicleDriveGameTests {
         VehicleTestRig.hold(jeep, CarInput.GAS);
         int[] ticksInTheAir = new int[1];
         helper.onEachTick(() -> {
-            if (!jeep.onGround() && jeep.tickCount > 5) {
-                ticksInTheAir[0]++;
-            }
+            boolean falls = !jeep.onGround() && jeep.tickCount > 5;
+            VehicleTestRig.hold(jeep, falls ? 0 : CarInput.GAS);
+            ticksInTheAir[0] += falls ? 1 : 0;
         });
         helper.startSequence()
                 .thenExecuteAfter(
@@ -446,6 +454,46 @@ public final class VehicleDriveGameTests {
                 });
     }
 
+    /**
+     * The same distance and time as behind a leader on the road, but this one drives 4 blocks
+     * higher, on a bridge that lies over the lane.
+     */
+    public static void aLeaderOnABridgeAboveGivesNoSlipstream(GameTestHelper helper) {
+        layRoad(helper, TRACK_LENGTH);
+        fill(helper, new BlockPos(11, 4, 10), new BlockPos(46, 4, 14));
+        VehicleEntity follower = driven(helper, VehicleKind.JEEP, 6.5, LANE, EAST, JEEP_TOP);
+        VehicleEntity leader =
+                VehicleTestRig.builtAt(
+                        helper,
+                        VehicleKind.JEEP,
+                        helper.absoluteVec(new Vec3(15.39, 5.0, LANE)),
+                        EAST);
+        leader.car().speed = JEEP_TOP;
+        VehicleTestRig.mockDriver(helper, leader);
+        VehicleTestRig.hold(follower, CarInput.GAS);
+        VehicleTestRig.hold(leader, CarInput.GAS);
+        atCarTick(
+                helper,
+                follower,
+                36,
+                tick -> {
+                    helper.assertFalse(
+                            follower.flag(CarModel.SLIPSTREAM), "at tick " + tick + " it follows");
+                    helper.assertTrue(
+                            follower.car().speed <= JEEP_TOP,
+                            "at tick " + tick + " it drives " + follower.car().speed);
+                    if (tick < 36) {
+                        return;
+                    }
+                    double ahead = leader.getX() - follower.getX();
+                    helper.assertTrue(
+                            Math.abs(ahead - 8.89) < 0.5
+                                    && Math.abs(place(helper, leader).y - 5.0) < EXACT,
+                            "the leader is " + ahead + " ahead at " + place(helper, leader));
+                    helper.succeed();
+                });
+    }
+
     // ---- Fences ----
 
     /** The nose touches the wires of a powered fence for two seconds, with the gas held. */
@@ -504,14 +552,48 @@ public final class VehicleDriveGameTests {
     // ---- Seats ----
 
     /** Each sits on his cushion: the feet of a sitting player are 0.6 block below it. */
-    public static void threePlayersSitOnThreeSeatsAndTheFourthStaysOutside(GameTestHelper helper) {
+    public static void fourPlayersSitOnFourSeatsAndTheFifthStaysOutside(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
-        Player[] players = board(helper, jeep, 4);
+        Player[] players = board(helper, jeep, 5);
         // The Jeep looks to the south, so its left side is in the east.
         assertSits(helper, jeep, players[0], 0, new Vec3(0.57, 0.54, -0.43));
         assertSits(helper, jeep, players[1], 1, new Vec3(-0.57, 0.54, -0.43));
-        assertSits(helper, jeep, players[2], 2, new Vec3(0.0, 0.80, -1.67));
-        assertOutside(helper, jeep, players[3]);
+        assertSits(helper, jeep, players[2], 2, new Vec3(0.47, 0.78, -1.67));
+        assertSits(helper, jeep, players[3], 3, new Vec3(-0.47, 0.78, -1.67));
+        assertOutside(helper, jeep, players[4]);
+        helper.succeed();
+    }
+
+    /** By the packet of his key: past the driver's seat and back, and over a seat that is taken. */
+    public static void theSeatKeyGoesRoundAllFourSeats(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        VehicleTestRig.Connected rider = VehicleTestRig.connectedDriver(helper, jeep);
+        VehicleActionPayload key =
+                new VehicleActionPayload(jeep.getId(), VehicleActionPayload.SEAT);
+        for (int seat : new int[] {1, 2, 3, 0, 1, 2}) {
+            key.handle(rider.player());
+            helper.assertValueEqual(jeep.seatOf(rider.player()), seat, "the seat after a press");
+        }
+        passenger(helper, jeep, 3);
+        key.handle(rider.player());
+        helper.assertValueEqual(jeep.seatOf(rider.player()), 0, "the seat after the taken one");
+        helper.succeed();
+    }
+
+    /** Seat 2 was the one in the middle of the rear when a Jeep had three seats. */
+    public static void aJeepSavedWithARiderOnSeatTwoSeatsHimRearLeft(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player rider = helper.makeMockPlayer(GameType.SURVIVAL);
+        CompoundTag seats = new CompoundTag();
+        seats.putInt(rider.getStringUUID(), 2);
+        CompoundTag save = new CompoundTag();
+        save.put("Seats", seats);
+
+        VehicleEntity jeep = VehicleInit.JEEP.get().create(level, EntitySpawnReason.LOAD);
+        jeep.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), save));
+        jeep.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(MIDDLE)));
+        rider.startRiding(jeep, true, false);
+        assertSits(helper, jeep, rider, 2, new Vec3(0.47, 0.78, -1.67));
         helper.succeed();
     }
 
@@ -529,19 +611,20 @@ public final class VehicleDriveGameTests {
     /** Both ask in one tick. The first gets the wheel, and the second the seat that he left. */
     public static void twoRidersWhoAskForOneSeatAtOnceGetOneSeat(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
-        Player first = passenger(helper, jeep, 2);
-        Player second = passenger(helper, jeep, 1);
+        Player first = passenger(helper, jeep, 3);
+        Player second = passenger(helper, jeep, 2);
         VehicleSeats.next(jeep, first);
         VehicleSeats.next(jeep, second);
         helper.assertValueEqual(jeep.seatOf(first), 0, "the seat of the one who asked first");
-        helper.assertValueEqual(jeep.seatOf(second), 2, "the seat of the other one");
-        helper.assertValueEqual(jeep.riderId(1), 0, "the rider of the seat between them");
+        helper.assertValueEqual(jeep.seatOf(second), 3, "the seat of the other one");
+        helper.assertValueEqual(jeep.riderId(1), 0, "the rider of the front seat");
+        helper.assertValueEqual(jeep.riderId(2), 0, "the rider of the seat that he left");
         helper.assertTrue(
                 first.getVehicle() == jeep && second.getVehicle() == jeep, "somebody got out");
         helper.succeed();
     }
 
-    /** By the packet of his seat key: from the front passenger's seat over the rear one. */
+    /** By the packet of his seat key: from the front passenger's seat over the two rear ones. */
     public static void aPassengerInAJeepWithNoDriverMovesBehindTheWheel(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         VehicleTestRig.Connected passenger =
@@ -553,7 +636,9 @@ public final class VehicleDriveGameTests {
         seatKey.handle(passenger.player());
         helper.assertValueEqual(jeep.seatOf(passenger.player()), 2, "the seat after one press");
         seatKey.handle(passenger.player());
-        helper.assertValueEqual(jeep.seatOf(passenger.player()), 0, "the seat after two presses");
+        helper.assertValueEqual(jeep.seatOf(passenger.player()), 3, "the seat after two presses");
+        seatKey.handle(passenger.player());
+        helper.assertValueEqual(jeep.seatOf(passenger.player()), 0, "the seat after three presses");
         helper.assertTrue(
                 jeep.getControllingPassenger() == passenger.player(), "he does not drive");
         helper.succeed();
@@ -561,7 +646,7 @@ public final class VehicleDriveGameTests {
 
     public static void withAllSeatsTakenNothingChanges(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
-        Player[] players = board(helper, jeep, 3);
+        Player[] players = board(helper, jeep, 4);
         for (Player player : players) {
             VehicleSeats.next(jeep, player);
         }
@@ -574,7 +659,7 @@ public final class VehicleDriveGameTests {
     /** A sneaking player cannot get in, so nobody makes room for him. */
     public static void theOldDriverStaysUntilTheNewOneIsIn(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
-        Player[] players = board(helper, jeep, 3);
+        Player[] players = board(helper, jeep, 4);
         Player other = helper.makeMockPlayer(GameType.SURVIVAL);
         other.setShiftKeyDown(true);
         jeep.setRider(0, other);
@@ -585,7 +670,7 @@ public final class VehicleDriveGameTests {
         jeep.setRider(0, other);
         helper.assertTrue(jeep.driver() == other, "the new driver did not get the full Jeep");
         assertOutside(helper, jeep, players[0]);
-        helper.assertValueEqual(jeep.getPassengers().size(), 3, "riders");
+        helper.assertValueEqual(jeep.getPassengers().size(), 4, "riders");
         helper.succeed();
     }
 
@@ -699,7 +784,7 @@ public final class VehicleDriveGameTests {
     public static void aPassengerWhoMovesBehindTheWheelAtSpeedKeepsTheSpeed(GameTestHelper helper) {
         layRoad(helper, TRACK_LENGTH);
         VehicleEntity jeep = onRoad(helper, VehicleKind.JEEP, 8.5, LANE, EAST, JEEP_TOP);
-        Player passenger = passenger(helper, jeep, 2);
+        Player passenger = passenger(helper, jeep, 3);
         VehicleTestRig.hold(jeep, CarInput.GAS);
         helper.startSequence()
                 .thenExecuteAfter(

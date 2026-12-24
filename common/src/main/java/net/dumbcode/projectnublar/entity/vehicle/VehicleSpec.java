@@ -147,13 +147,16 @@ public final class VehicleSpec {
     private record Assembly(
             boolean hasCabAndDeck, int variations, int closedVariation, int goodsSlots) {}
 
+    /** The middle of the outlet, and the way that the smoke leaves it: one step of length 1. */
+    private record Exhaust(Point outlet, Point direction) {}
+
     /**
      * Where lamps, smoke and cable come out, the tyre tread, and what the outside view looks at.
      */
     private record Fittings(
             Point headlight,
-            Point exhaust,
-            boolean exhaustUp,
+            List<Point> tailLamps,
+            Exhaust exhaust,
             @Nullable Point winch,
             double tyreWidth,
             double treadLength,
@@ -168,7 +171,8 @@ public final class VehicleSpec {
                 List.of(
                         new Point(-0.43, 0.57, 1.14),
                         new Point(-0.43, -0.57, 1.14),
-                        new Point(-1.67, 0.0, 1.40)),
+                        new Point(-1.67, 0.47, 1.38),
+                        new Point(-1.67, -0.47, 1.38)),
                 List.of(
                         new Section(1.85, 0.52, 1.9, 0.5, 1.75, 1.75),
                         new Section(1.85, -0.52, 1.9, 0.5, 1.75, 1.75),
@@ -181,8 +185,9 @@ public final class VehicleSpec {
                 new Assembly(false, 3, 2, 0),
                 new Fittings(
                         new Point(2.38, 0.91, 1.43),
-                        new Point(-2.91, 0.76, 0.53),
-                        false,
+                        List.of(new Point(-2.62, 0.79, 1.05), new Point(-2.62, -0.79, 1.05)),
+                        // The model has no pipe: the smoke leaves the end of the left frame beam.
+                        new Exhaust(new Point(-2.92, 0.61, 0.59), new Point(-1.0, 0.0, 0.0)),
                         new Point(2.80, 0.0, 0.8),
                         0.467,
                         0.919,
@@ -214,8 +219,13 @@ public final class VehicleSpec {
                 new Assembly(true, 1, 0, 27),
                 new Fittings(
                         new Point(1.37, 1.18, 1.36),
-                        new Point(-1.41, 1.22, 3.70),
-                        true,
+                        List.of(
+                                new Point(-10.04, 1.50, 1.69),
+                                new Point(-10.04, -1.50, 1.69),
+                                new Point(-10.04, 0.78, 1.69),
+                                new Point(-10.04, -0.78, 1.69)),
+                        // The black opening of the stack is on its left side, not on its top.
+                        new Exhaust(new Point(-1.41, 1.375, 3.575), new Point(0.0, 1.0, 0.0)),
                         null,
                         0.5625,
                         0.5625,
@@ -369,7 +379,10 @@ public final class VehicleSpec {
         return axles.baseline();
     }
 
-    /** Returns the tops of the seat cushions; the driver's seat is the first one. */
+    /**
+     * Returns the tops of the seat cushions: the driver, the front passenger, and in the Jeep the
+     * rear left and the rear right one.
+     */
     public List<Point> seats() {
         return seats;
     }
@@ -493,14 +506,19 @@ public final class VehicleSpec {
         return fittings.headlight();
     }
 
-    /** Returns the end of the exhaust pipe. */
-    public Point exhaust() {
-        return fittings.exhaust();
+    /** Returns the middle of each rear lamp, on the face that shines. */
+    public List<Point> tailLamps() {
+        return fittings.tailLamps();
     }
 
-    /** Returns whether the exhaust blows upward; else it blows to the rear. */
-    public boolean exhaustUp() {
-        return fittings.exhaustUp();
+    /** Returns the middle of the opening that the exhaust smoke comes out of. */
+    public Point exhaust() {
+        return fittings.exhaust().outlet();
+    }
+
+    /** Returns the way in which the smoke leaves the exhaust, as a step of 1 block. */
+    public Point exhaustDirection() {
+        return fittings.exhaust().direction();
     }
 
     /** Returns where the winch cable comes out, or null for a vehicle with no winch. */

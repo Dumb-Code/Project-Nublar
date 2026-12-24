@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_onabridgethedrivergetsoutonthesidewithground",
+  "function": "projectnublar:vehicle_onabridgethedrivergetsoutonthesidewithground",
+  "max_ticks": 60,
+  "sky_access": true,
+  "structure": "projectnublar:herd_forest"
+}

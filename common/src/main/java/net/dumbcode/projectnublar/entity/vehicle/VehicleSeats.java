@@ -54,8 +54,8 @@ public final class VehicleSeats {
     }
 
     /**
-     * Tells every client that the door beside a seat moves. The middle seat in the rear uses the
-     * left door.
+     * Tells every client that the door beside a seat moves. A rear seat uses the door of its own
+     * side.
      */
     static void slamDoor(VehicleEntity vehicle, int seat) {
         boolean right = vehicle.spec().seats().get(seat).left() < 0.0;
@@ -64,17 +64,13 @@ public final class VehicleSeats {
     }
 
     /**
-     * Returns the top of a rider's seat cushion, seen from the vehicle's place. A client can know a
-     * rider some moments before it knows his seat; until then he sits on the driver's seat.
+     * Returns the top of a rider's seat cushion, seen from the vehicle's place. It goes along with
+     * the body on a slope and in the air ({@link RiderSeats}).
      */
     static Vec3 seatPoint(VehicleEntity vehicle, Entity rider) {
-        int seat = Math.max(0, vehicle.seatOf(rider));
-        VehicleSpec.Point point = vehicle.spec().seats().get(seat);
-        float yaw = vehicle.getYRot();
-        return new Vec3(
-                VehicleSpec.offsetX(point.forward(), point.left(), yaw),
-                vehicle.spec().seatUp(seat, vehicle.variation()),
-                VehicleSpec.offsetZ(point.forward(), point.left(), yaw));
+        boolean client = vehicle.level().isClientSide();
+        return RiderSeats.cushion(
+                vehicle, rider, client ? VehicleClientHooks.body : vehicle.riderSeats);
     }
 
     /**

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_ajeepthatsinksinwaterisneversetback",
+  "function": "projectnublar:vehicle_ajeepthatsinksinwaterisneversetback",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

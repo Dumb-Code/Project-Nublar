@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Thread-safe: in single player the client and the server ask the same constant.
  */
 public enum VehicleKind {
-    /** The Jeep, with a driver and two passengers. */
+    /** The Jeep, with a driver and three passengers. */
     JEEP("jeep", VehicleSpec.JEEP, () -> VehicleInit.JEEP.get(), () -> VehicleInit.JEEP_BODY.get()),
     /** The FMTV truck, with a driver, a passenger and 27 slots for goods. */
     TRUCK(

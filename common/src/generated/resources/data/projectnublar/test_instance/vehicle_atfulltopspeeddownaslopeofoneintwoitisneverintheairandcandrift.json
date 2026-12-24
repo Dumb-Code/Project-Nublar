@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_atfulltopspeeddownaslopeofoneintwoitisneverintheairandcandrift",
+  "function": "projectnublar:vehicle_atfulltopspeeddownaslopeofoneintwoitisneverintheairandcandrift",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

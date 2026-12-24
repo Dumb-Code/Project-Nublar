@@ -25,6 +25,9 @@ public final class VehicleClientHooks {
     /** Takes a door or a landing event of a vehicle ({@link VehicleEntity#EVENT_LANDING}). */
     public static BiConsumer<VehicleEntity, Byte> entityEvent = (vehicle, id) -> {};
 
+    /** Where the drawn body of a vehicle has a point now; the riders on a client sit there. */
+    public static RiderSeats.Body body = RiderSeats.Body.LEVEL;
+
     private VehicleClientHooks() {
         throw new AssertionError("No instances");
     }

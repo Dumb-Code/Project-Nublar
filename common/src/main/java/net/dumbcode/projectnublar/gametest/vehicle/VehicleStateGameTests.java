@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -20,9 +22,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * The GameTests of what a driver's client tells about his car, and of the packets that a second
@@ -141,13 +140,38 @@ public final class VehicleStateGameTests {
                             assertEvents(helper, observer, jeep, List.of());
                             tell(driver, jeep, 0, 0.0F, VehicleStatePayload.BAD_LANDING);
                             assertEvents(helper, observer, jeep, List.of((byte) 67));
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
                             tell(driver, jeep, 0, 0.0F, VehicleStatePayload.GOOD_LANDING);
                             assertEvents(helper, observer, jeep, List.of((byte) 67, (byte) 66));
                         })
                 .thenSucceed();
     }
 
-    /** The Jeep looks to the south; the left door is that of the driver and of the rear seat. */
+    /** A changed client cannot fill the ears of everybody near; its other values still count. */
+    public static void nineLandingsInOneTickReachAnObserverAsTheFirstOne(GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        VehicleTestRig.Connected observer = VehicleTestRig.connectedPlayer(helper, BESIDE);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertSees(helper, observer, jeep))
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            observer.sent().clear();
+                            tell(driver, jeep, 0, 0.0F, VehicleStatePayload.BAD_LANDING);
+                            for (int packet = 2; packet <= 9; packet++) {
+                                tell(driver, jeep, packet, 0.0F, VehicleStatePayload.GOOD_LANDING);
+                            }
+                            assertEvents(helper, observer, jeep, List.of((byte) 67));
+                            helper.assertValueEqual(driverBits(jeep), 9, "the bits");
+                        })
+                .thenSucceed();
+    }
+
+    /** Seats 0 and 2 are on the left side of a Jeep, and 1 and 3 on the right one. */
     public static void gettingInAndOutMovesTheDoorOfTheSeatsSide(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         VehicleTestRig.Connected observer = VehicleTestRig.connectedPlayer(helper, BESIDE);
@@ -155,21 +179,23 @@ public final class VehicleStateGameTests {
                 .thenWaitUntil(() -> assertSees(helper, observer, jeep))
                 .thenExecute(() -> {
                     observer.sent().clear();
-                    Player driver = helper.makeMockPlayer(GameType.SURVIVAL);
-                    Player passenger = helper.makeMockPlayer(GameType.SURVIVAL);
-                    VehicleSeats.board(jeep, driver);
-                    VehicleSeats.board(jeep, passenger);
-                    assertEvents(helper, observer, jeep, List.of((byte) 64, (byte) 65));
+                    Player[] players = new Player[4];
+                    for (int seat = 0; seat < players.length; seat++) {
+                        players[seat] = helper.makeMockPlayer(GameType.SURVIVAL);
+                        VehicleSeats.board(jeep, players[seat]);
+                    }
+                    byte left = 64;
+                    byte right = 65;
+                    assertEvents(helper, observer, jeep, List.of(left, right, left, right));
 
-                    // A change of the seat inside the car moves no door.
-                    VehicleSeats.next(jeep, passenger);
-                    driver.stopRiding();
-                    passenger.stopRiding();
-                    assertEvents(
-                            helper,
-                            observer,
-                            jeep,
-                            List.of((byte) 64, (byte) 65, (byte) 64, (byte) 64));
+                    observer.sent().clear();
+                    players[2].stopRiding();
+                    // A change of the seat inside the car moves no door: he gets out rear left.
+                    VehicleSeats.next(jeep, players[1]);
+                    players[1].stopRiding();
+                    players[3].stopRiding();
+                    players[0].stopRiding();
+                    assertEvents(helper, observer, jeep, List.of(left, left, right, left));
                 })
                 .thenSucceed();
     }

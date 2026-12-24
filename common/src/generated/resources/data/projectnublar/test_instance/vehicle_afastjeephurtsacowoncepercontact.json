@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_afastjeephurtsacowoncepercontact",
+  "function": "projectnublar:vehicle_afastjeephurtsacowoncepercontact",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

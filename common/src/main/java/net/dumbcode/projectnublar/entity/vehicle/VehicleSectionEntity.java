@@ -202,14 +202,18 @@ public class VehicleSectionEntity extends Entity {
     }
 
     /**
-     * Solid to everyone but this vehicle and its riders.
+     * Solid to everyone but this vehicle and its riders. The server also lets a player pass who
+     * rides along on top: his own client stops him, and here the vehicle is ahead of him.
      *
      * @param other who moves against it, or null when nobody in particular asks for room
      */
     @Override
     public boolean canBeCollidedWith(@Nullable Entity other) {
         VehicleEntity parent = parent();
-        return parent != null && (other == null || VehicleContacts.solidFor(parent, other));
+        return parent != null
+                && (other == null
+                        || (VehicleContacts.solidFor(this, other)
+                                && !VehicleDeck.ridesOnTop(parent, other)));
     }
 
     /** Nothing pushes a section: not a crowd, not an explosion. */

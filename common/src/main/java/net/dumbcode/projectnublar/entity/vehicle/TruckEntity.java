@@ -2,11 +2,13 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.ContainerUser;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.ContainerEntity;
@@ -29,6 +31,9 @@ import org.jetbrains.annotations.Nullable;
  */
 public class TruckEntity extends VehicleEntity
         implements ContainerEntity, HasCustomInventoryScreen {
+    /** As vanilla's chest boat: so far beyond his reach a player can go with the goods open. */
+    private static final double GOODS_REACH_BUFFER = 4.0;
+
     private NonNullList<ItemStack> goods = emptyGoods();
     private @Nullable ResourceKey<LootTable> lootTable;
     private long lootTableSeed;
@@ -73,9 +78,18 @@ public class TruckEntity extends VehicleEntity
         super.remove(reason);
     }
 
-    /** Opens nothing yet: the screen of the goods comes with the riders' part of the package. */
+    /** Opens the goods, for the inventory key of a rider and for a click with sneak. */
     @Override
-    public void openCustomInventoryScreen(Player player) {}
+    public void openCustomInventoryScreen(Player player) {
+        if (!hasDeck()) {
+            return;
+        }
+        player.openMenu(this);
+        if (player.level() instanceof ServerLevel level) {
+            gameEvent(GameEvent.CONTAINER_OPEN, player);
+            PiglinAi.angerNearbyPiglins(level, player, true);
+        }
+    }
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(
@@ -87,9 +101,24 @@ public class TruckEntity extends VehicleEntity
         return ChestMenu.threeRows(containerId, inventory, this);
     }
 
+    /**
+     * Keeps the goods open while the player is near to any part of the body, with vanilla's reach.
+     * The truck's own box is at the seats, ten blocks away from the rear of the deck.
+     */
     @Override
     public boolean stillValid(Player player) {
-        return hasDeck() && isChestVehicleStillValid(player);
+        if (isRemoved() || !hasDeck()) {
+            return false;
+        }
+        for (int index = 0; index < spec().sections().size(); index++) {
+            VehicleSectionEntity section = section(index);
+            if (section != null
+                    && player.isWithinEntityInteractionRange(
+                            section.getBoundingBox(), GOODS_REACH_BUFFER)) {
+                return true;
+            }
+        }
+        return isChestVehicleStillValid(player);
     }
 
     @Override

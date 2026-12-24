@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.c2s.BasePickPayload;
+import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
 import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
+import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
@@ -84,7 +86,9 @@ public final class NublarPayloads {
             new Entry<>(VehicleStatePayload.TYPE, VehicleStatePayload.STREAM_CODEC,
                     VehicleStatePayload::handle),
             new Entry<>(VehicleActionPayload.TYPE, VehicleActionPayload.STREAM_CODEC,
-                    VehicleActionPayload::handle));
+                    VehicleActionPayload::handle),
+            new Entry<>(DeckPlacePayload.TYPE, DeckPlacePayload.STREAM_CODEC,
+                    DeckPlacePayload::handle));
 
     /** The server-to-client payloads. */
     public static final List<ClientboundEntry<?>> CLIENTBOUND = List.of(
@@ -105,7 +109,9 @@ public final class NublarPayloads {
             new ClientboundEntry<>(GrowthClockPayload.TYPE, GrowthClockPayload.STREAM_CODEC,
                     GrowthClockPayload::handle),
             new ClientboundEntry<>(VehicleCorrectionPayload.TYPE,
-                    VehicleCorrectionPayload.STREAM_CODEC, VehicleCorrectionPayload::handle));
+                    VehicleCorrectionPayload.STREAM_CODEC, VehicleCorrectionPayload::handle),
+            new ClientboundEntry<>(DeckRiderPayload.TYPE, DeckRiderPayload.STREAM_CODEC,
+                    DeckRiderPayload::handle));
 
     static {
         // Both loaders load this class to register the payloads, before a server starts.

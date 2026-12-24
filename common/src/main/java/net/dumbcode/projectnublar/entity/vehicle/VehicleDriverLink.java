@@ -15,7 +15,8 @@ public final class VehicleDriverLink {
 
     /**
      * Takes the state that a driver's client sent. Nothing happens when the sender does not sit
-     * behind the wheel.
+     * behind the wheel. Of several landings in one tick only the first one counts: each goes to
+     * every player near at once, and an honest car lands once.
      *
      * @param vehicle the vehicle that the sender rides
      * @param sender the player who sent it; not yet known to sit behind the wheel
@@ -25,9 +26,13 @@ public final class VehicleDriverLink {
      */
     public static void state(
             VehicleEntity vehicle, ServerPlayer sender, int bits, float roll, int landing) {
-        if (vehicle.driver() == sender) {
-            publish(vehicle, bits, roll, landing);
+        if (vehicle.driver() != sender) {
+            return;
         }
+        boolean told =
+                landing != VehicleStatePayload.NO_LANDING
+                        && vehicle.link.takeLanding(vehicle.level().getGameTime());
+        publish(vehicle, bits, roll, told ? landing : VehicleStatePayload.NO_LANDING);
     }
 
     /**
@@ -56,5 +61,21 @@ public final class VehicleDriverLink {
     /** Sends an entity event of a vehicle to every player who sees it, the riders too. */
     static void tell(VehicleEntity vehicle, byte event) {
         vehicle.level().broadcastEntityEvent(vehicle, event);
+    }
+
+    /** What this class keeps for one vehicle, in the field {@code link} of the vehicle. */
+    static final class State {
+        /** The game time of the last landing that a client told; below 0 = none yet. */
+        private long landedAt = -1L;
+
+        /**
+         * Counts a landing that a client tells, and returns whether everybody hears of it: only the
+         * first one in a tick does.
+         */
+        boolean takeLanding(long gameTime) {
+            boolean first = gameTime != landedAt;
+            landedAt = gameTime;
+            return first;
+        }
     }
 }

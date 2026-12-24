@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicles",
+  "function": "projectnublar:vehicle_azombiewithaspeardoesnothurtariderunderthesofttop",
+  "max_ticks": 20,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -19,6 +19,7 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -268,6 +269,9 @@ public final class VehicleInit {
         SOUNDS.register();
         PARTICLES.register();
         TABS.register();
+        // Vanilla keeps this value on the server. The driver's own client needs it: it stops the
+        // car at an animal that is too heavy to push (VehicleContacts.stopsAt).
+        Attributes.KNOCKBACK_RESISTANCE.value().setSyncable(true);
         VehicleConfig.onHandlingChange(VehicleInit::dropHandlingCaches);
     }
 

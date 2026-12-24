@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import dev.architectury.event.EventResult;
+import dev.architectury.event.events.common.InteractionEvent;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,34 +19,56 @@ public final class VehicleHooks {
         throw new AssertionError("No instances");
     }
 
-    /** Gives the two payloads their handlers. Each loader entry point calls it once. */
+    /**
+     * Gives the two payloads their handlers and listens for a dye that a rider uses from his seat.
+     * Each loader entry point calls it once.
+     */
     public static void install() {
         VehicleStatePayload.setHandler(VehicleHooks::takeState);
         VehicleActionPayload.setHandler(VehicleHooks::takeAction);
+        // A rider's dye or wet sponge is for the seats, when nothing under his crosshair takes it.
+        InteractionEvent.RIGHT_CLICK_ITEM.register((player, hand) ->
+                VehiclePaint.useFromSeat(player, hand)
+                        ? EventResult.interruptTrue()
+                        : EventResult.pass());
+        // The game would put a rider's wet sponge on the block under his crosshair. The empty
+        // answer stops only that: the block had its turn already, and the click goes on to the
+        // seats.
+        InteractionEvent.USE_ITEM_ON.register(click ->
+                VehiclePaint.isSpongeOfRider(click)
+                        ? EventResult.interruptDefault()
+                        : EventResult.pass());
     }
 
     /**
-     * Looks after a player who joins the game.
+     * Gives a player who joins the game the seat back in which he has left it, when that vehicle is
+     * within 8 blocks and the seat is free. The vehicle goes on looking for him for 40 ticks.
      *
      * @param player the player, already in his level
      */
-    public static void onJoin(ServerPlayer player) {}
+    public static void onJoin(ServerPlayer player) {
+        VehicleRiders.comeBack(player);
+    }
 
     /**
-     * Looks after a player who leaves the game, before he is saved.
+     * Puts a player who leaves the game beside the vehicle that he rides or stands on. So the
+     * vehicle stays in the park, and he does not come back in the air.
      *
-     * @param player the player, still in his level
+     * @param player the player, still in his level and not saved yet
      */
-    public static void onLeave(ServerPlayer player) {}
+    public static void onLeave(ServerPlayer player) {
+        VehicleRiders.leave(player);
+    }
 
     /**
-     * Returns whether damage may reach a creature; false when a closed roof stops it.
+     * Returns whether damage may reach a creature; false when the closed roof of the vehicle in
+     * which it rides stops it. The creature stays a target, so a hunter goes on attacking it.
      *
      * @param victim the creature
      * @param source the damage
      */
     public static boolean allowDamage(LivingEntity victim, DamageSource source) {
-        return true;
+        return VehicleRiders.allowDamage(victim, source);
     }
 
     /**
