@@ -1,0 +1,262 @@
+package net.dumbcode.projectnublar.client.vehicle;
+
+import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.RenderPassInfo;
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The bones of one kind of vehicle: which of them show with which part, how low the body rests
+ * without wheels, and how the wheels and the steering wheel turn. No vehicle has an animation clip.
+ *
+ * <p>In GeckoLib's model space the nose points to −z, up is +y and the left side of the vehicle is
+ * −x (the model file has it at +x). A turn above 0 goes against the clock for a viewer at the
+ * positive end of its axis. So a wheel that rolls forward turns below 0 about x, and a steering to
+ * the left is above 0 about y and about z.
+ *
+ * <p>Immutable.
+ */
+final class VehicleBones {
+    private static final String STEERING_WHEEL = "steering_wheel";
+
+    /** The steering wheel turns by this angle from the middle to full lock. */
+    private static final double FULL_LOCK_DEGREES = 200.0;
+
+    private static final float PIXELS_PER_BLOCK = 16.0F;
+
+    /** The culling box reaches this far above the roof: a lifted nose carries the cab up. */
+    private static final double CULLING_BLOCKS_ABOVE = 4.0;
+
+    /**
+     * How far the tail hangs below the nose on the steepest ground, 37 degrees, as a share of the
+     * length. The entity stands at the height of its highest wheel, so the culling box reaches this
+     * far below it.
+     */
+    private static final double CULLING_SHARE_BELOW = Math.sin(Math.toRadians(37.0));
+
+    private static final VehicleBones JEEP =
+            new VehicleBones(
+                    VehicleSpec.JEEP,
+                    List.of(
+                            "wheel_front_left",
+                            "wheel_rear_left",
+                            "wheel_front_right",
+                            "wheel_rear_right"),
+                    0.5F,
+                    0.0F);
+
+    private static final VehicleBones TRUCK =
+            new VehicleBones(
+                    VehicleSpec.TRUCK,
+                    List.of(
+                            "wheel_front_left",
+                            "wheel_middle_left",
+                            "wheel_rear_left",
+                            "wheel_front_right",
+                            "wheel_middle_right",
+                            "wheel_rear_right"),
+                    0.25F,
+                    3.16F);
+
+    private final VehicleSpec spec;
+
+    /** Per part bit, the bones that show with the part. The body has none: it always shows. */
+    private final List<List<String>> bonesOfPart;
+
+    private final int allWheels;
+    private final float bodyBottom;
+    private final float placeForward;
+
+    /**
+     * Joins the bones of a model to the parts of its vehicle.
+     *
+     * @param spec the measures of the vehicle
+     * @param wheels the wheel bones, in the order of {@link VehicleSpec#wheelForward}
+     * @param bodyBottom the lowest point of the body, in blocks above the ground of its wheels
+     * @param placeForward how far the entity's place lies ahead of the origin of the model file
+     */
+    private VehicleBones(
+            VehicleSpec spec, List<String> wheels, float bodyBottom, float placeForward) {
+        this.spec = spec;
+        this.bodyBottom = bodyBottom;
+        this.placeForward = placeForward;
+
+        List<List<String>> byBit = new ArrayList<>();
+        int wheelBits = 0;
+        for (int bit = 0; bit < spec.partCount(); bit++) {
+            byBit.add(List.of());
+        }
+        for (int wheel = 0; wheel < spec.wheelCount(); wheel++) {
+            byBit.set(spec.wheelBit(wheel), List.of(wheels.get(wheel)));
+            wheelBits |= 1 << spec.wheelBit(wheel);
+        }
+        if (spec.cabBit() != VehicleSpec.NO_PART) {
+            byBit.set(spec.cabBit(), List.of("cab"));
+            byBit.set(spec.deckBit(), List.of("deck"));
+        }
+        byBit.set(spec.seatsBit(), List.of("seats", "backrest_driver"));
+        bonesOfPart = List.copyOf(byBit);
+        allWheels = wheelBits;
+    }
+
+    /** Returns the bones of a kind of vehicle. */
+    static VehicleBones of(VehicleKind kind) {
+        return switch (kind) {
+            case JEEP -> JEEP;
+            case TRUCK -> TRUCK;
+        };
+    }
+
+    /**
+     * Moves the model so that the entity's place on it is over the entity, and lets a body with no
+     * wheel rest on the ground.
+     *
+     * @param pass the pass, already turned and scaled: its pose counts blocks of the model file
+     */
+    void place(RenderPassInfo<EntityRenderState> pass) {
+        float scale = (float) spec.scale();
+        int parts = pass.getGeckolibData(VehicleRenderKeys.PARTS);
+        pass.poseStack().translate(0.0F, -drop(parts) / scale, placeForward / scale);
+    }
+
+    /**
+     * Returns how much lower the model stands than on its wheels, in blocks: a body with no wheel
+     * rests on the ground, and from the first wheel on it stands at driving height.
+     *
+     * @param parts the parts that are on, one bit per part
+     */
+    private float drop(int parts) {
+        return (parts & allWheels) == 0 ? bodyBottom : 0.0F;
+    }
+
+    /**
+     * Sets the bones of a pass: the parts that are not on hide, and the wheels turn.
+     *
+     * @param pass the pass; it holds the values of {@link VehicleRenderKeys}
+     * @param bones its bones
+     */
+    void pose(RenderPassInfo<EntityRenderState> pass, BoneSnapshots bones) {
+        showParts(bones, pass.getGeckolibData(VehicleRenderKeys.PARTS));
+        turnWheels(
+                bones,
+                pass.getGeckolibData(VehicleRenderKeys.WHEEL_SPIN),
+                pass.getGeckolibData(VehicleRenderKeys.REAR_WHEEL_SPIN),
+                pass.getGeckolibData(VehicleRenderKeys.STEER));
+        turnSteeringWheel(bones, pass.getGeckolibData(VehicleRenderKeys.LOCK));
+    }
+
+    /**
+     * Shows the parts that are on and hides the others, each with all that hangs on it: the cab
+     * goes with its doors, wipers and steering. What belongs to no part always shows, as the body
+     * and the spare wheel.
+     *
+     * @param bones the bones of this frame
+     * @param parts the parts that are on, one bit per part
+     */
+    private void showParts(BoneSnapshots bones, int parts) {
+        for (int bit = 0; bit < bonesOfPart.size(); bit++) {
+            boolean hidden = (parts & (1 << bit)) == 0;
+            List<String> names = bonesOfPart.get(bit);
+            for (int i = 0; i < names.size(); i++) {
+                BoneSnapshot bone = bone(bones, names.get(i));
+                if (bone != null) {
+                    bone.skipRender(hidden).skipChildrenRender(hidden);
+                }
+            }
+        }
+    }
+
+    /**
+     * Rolls every wheel, and turns the front ones to the side.
+     *
+     * @param bones the bones of this frame
+     * @param spin how far the front wheels have rolled forward, in radians
+     * @param rearSpin how far the rear wheels have rolled forward, in radians
+     * @param steer the angle of the front wheels to the left, in radians
+     */
+    private void turnWheels(BoneSnapshots bones, float spin, float rearSpin, float steer) {
+        for (int wheel = 0; wheel < spec.wheelCount(); wheel++) {
+            BoneSnapshot bone = bone(bones, bonesOfPart.get(spec.wheelBit(wheel)).getFirst());
+            if (bone != null && spec.steers(wheel)) {
+                bone.setRotX(-spin).setRotY(steer);
+            } else if (bone != null) {
+                bone.setRotX(-rearSpin);
+            }
+        }
+    }
+
+    /** The lock is −1 (full right) to +1 (full left). */
+    private static void turnSteeringWheel(BoneSnapshots bones, float lock) {
+        BoneSnapshot steeringWheel = bone(bones, STEERING_WHEEL);
+        if (steeringWheel != null) {
+            steeringWheel.setRotZ((float) Math.toRadians(lock * FULL_LOCK_DEGREES));
+        }
+    }
+
+    /**
+     * Hides the whole model but its ghost part, whatever was hidden before. The part keeps its
+     * place on the model, but a wheel stands on the ground, also under a body that rests low.
+     *
+     * @param pass the pass of the ghost; it holds the values of {@link VehicleRenderKeys}
+     * @param bones its bones
+     */
+    void showGhostOnly(RenderPassInfo<EntityRenderState> pass, BoneSnapshots bones) {
+        int part = pass.getGeckolibData(VehicleRenderKeys.GHOST_PART);
+        List<String> names = bonesOfPart.get(part);
+        for (GeoBone root : pass.model().topLevelBones()) {
+            showOnly(bones, root, names, false);
+        }
+
+        if ((allWheels & (1 << part)) != 0) {
+            BoneSnapshot wheel = bone(bones, names.getFirst());
+            if (wheel != null) {
+                float rise = drop(pass.getGeckolibData(VehicleRenderKeys.PARTS));
+                float pixels = rise / (float) spec.scale() * PIXELS_PER_BLOCK;
+                wheel.setTranslateY(wheel.getTranslateY() + pixels);
+            }
+        }
+    }
+
+    /** Each bone hides itself only, so that a shown child still draws under a hidden parent. */
+    private static void showOnly(
+            BoneSnapshots bones, GeoBone bone, List<String> names, boolean parentShown) {
+        boolean shown = parentShown || names.contains(bone.name());
+        bones.get(bone).skipRender(!shown).skipChildrenRender(false);
+        for (GeoBone child : bone.children()) {
+            showOnly(bones, child, names, shown);
+        }
+    }
+
+    /** Returns a bone of this frame, or null when the model has none of that name. */
+    private static @Nullable BoneSnapshot bone(BoneSnapshots bones, String name) {
+        return bones.get(name).orElse(null);
+    }
+
+    /**
+     * Returns a box that holds the model at every yaw, and at every pitch and roll that the ground
+     * or a jump gives it.
+     *
+     * @param spec the measures of the vehicle
+     * @param variation its variation, from 1
+     * @param x the place of the vehicle
+     * @param y the place of the vehicle
+     * @param z the place of the vehicle
+     */
+    static AABB cullingBox(VehicleSpec spec, int variation, double x, double y, double z) {
+        double reach = Math.hypot(Math.max(spec.nose(), -spec.tail()), spec.width() / 2.0);
+        return new AABB(
+                x - reach,
+                y - spec.length() * CULLING_SHARE_BELOW,
+                z - reach,
+                x + reach,
+                y + spec.height(variation) + CULLING_BLOCKS_ABOVE,
+                z + reach);
+    }
+}

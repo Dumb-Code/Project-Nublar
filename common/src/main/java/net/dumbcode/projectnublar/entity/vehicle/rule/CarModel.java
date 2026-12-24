@@ -58,6 +58,9 @@ public final class CarModel {
     /** Driver bit: the car is in the air. */
     public static final int AIR = 16384;
 
+    /** The way that the rear wheels turn in one tick of a burnout, in blocks. */
+    public static final double BURNOUT_SPIN = 1.0;
+
     /** The length of one tick, in seconds. */
     private static final double DT = 0.05;
 
@@ -108,9 +111,6 @@ public final class CarModel {
 
     /** How fast the tyres pull a car back onto its heading after a hit, in radians per tick. */
     private static final double SKID_FADE = 0.063;
-
-    /** The way that the rear wheels turn in one tick of a burnout, in blocks. */
-    private static final double BURNOUT_SPIN = 1.0;
 
     /** A car that a wall holds below this way in one tick stands, in blocks. */
     private static final double STOP_WAY = 0.0025;
@@ -281,6 +281,35 @@ public final class CarModel {
                 | bit(state.airTicks > 0, AIR);
     }
 
+    /**
+     * Returns the place of the steering wheel after one more tick: toward the held key, or back to
+     * the middle. A client that only watches a car asks this too, so it shows the same steering.
+     *
+     * @param lock the place now, −1 (full right) to +1 (full left)
+     * @param steer the held key: +1 left, −1 right, 0 none
+     * @param steering how the wheels of the vehicle steer
+     */
+    public static double nextLock(double lock, int steer, VehicleHandling.Steering steering) {
+        double ticks = steer != 0 ? TICKS_TO_LOCK : TICKS_TO_MIDDLE;
+        return toward(lock, steer, steering.steeringSharpness() / ticks);
+    }
+
+    /**
+     * Returns the angle of the front wheels at full lock, in radians. It shrinks with the speed, so
+     * that the pull to the side never passes the grip.
+     *
+     * @param steering how the wheels of the vehicle steer
+     * @param grip the grip on this ground, in blocks per second squared
+     * @param wheelbase the length from the front axle to the rear point, in blocks
+     * @param speed the speed in blocks per second; forward and backward count the same
+     */
+    public static double largestWheelAngle(
+            VehicleHandling.Steering steering, double grip, double wheelbase, double speed) {
+        return Math.min(
+                Math.toRadians(steering.maxWheelAngle()),
+                Math.atan2(grip * wheelbase, speed * speed));
+    }
+
     private static int bit(boolean on, int bit) {
         return on ? bit : 0;
     }
@@ -310,8 +339,7 @@ public final class CarModel {
     /** Turns the front wheels toward the held key, also while the car stands. */
     private static void turnLock(
             CarState state, CarInput input, VehicleHandling.Steering steering) {
-        double ticks = input.steer() != 0 ? TICKS_TO_LOCK : TICKS_TO_MIDDLE;
-        state.lock = toward(state.lock, input.steer(), steering.steeringSharpness() / ticks);
+        state.lock = nextLock(state.lock, input.steer(), steering);
     }
 
     /** Counts the burnout, and fires its boost when the brake goes off and the gas stays on. */
@@ -426,10 +454,7 @@ public final class CarModel {
             VehicleHandling handling,
             double wheelbase,
             double grip) {
-        double cap =
-                Math.min(
-                        Math.toRadians(handling.steering().maxWheelAngle()),
-                        Math.atan2(grip * wheelbase, state.speed * state.speed));
+        double cap = largestWheelAngle(handling.steering(), grip, wheelbase, state.speed);
         state.steer = state.lock * cap;
         if (state.speed == 0.0) {
             straighten(state);
