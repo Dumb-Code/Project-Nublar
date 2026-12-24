@@ -10220,7 +10220,7 @@ F4.3 adds the Jeep Wrangler and the FMTV truck, built part by part, and the base
 
 - [ ] One class for the Jeep, the Explorer and the FMTV truck, with one record of values per vehicle.
 - [ ] Sizes (D1160): the Jeep is drawn at 1.4 times its model file, the FMTV truck and the Explorer at the size of the file. Players keep their size.
-- [ ] Seats: Jeep 3, FMTV truck 2. Nobody sits on the truck's deck; players stand on it and ride along (D1165).
+- [ ] Seats: Jeep 4 (D1180), FMTV truck 2. Nobody sits on the truck's deck; players stand on it and ride along (D1165).
 - [ ] Variations: Jeep 1 roll bar, 2 soft top, 3 open. FMTV truck 1. A Wrench (new item) moves an assembled vehicle to the next one. One key opens and closes the Jeep's soft top with no Wrench.
 - [ ] Dye, and the vehicle uses it up. On the Jeep a dye colours the body, and sneak and use colours the stripes. On the FMTV truck it colours the whole camouflage. A wet sponge takes the dye off. Any player may dye and drive any vehicle.
 - [ ] A parked vehicle is solid in the shape of its model (D1155). What is open on the model stays open: over the deck, over the low hood, under a high floor. Each vehicle has body sections that turn with it, 3 or more in a row with no gap on the truck (D998).
@@ -13229,7 +13229,7 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1098 | F2.1, F2.4 | Do dinosaurs cast a shadow? | Answered 2026-12-23 (lead): yes, as in vanilla, and it grows with the animal | Answered |
 | D1099 | F2.1 | The other four species float "far too out of the water". How deep do they float? | Answered 2026-12-23 (lead): deeper: about the upper third of the trunk shows, with neck and head out. Waterlines 0.77 (Tyrannosaurus), 0.61 (Velociraptor), 0.68 (Dilophosaurus) and 0.64 (Gallimimus) | Answered |
 
-### D1150 to D1178: the lead's answers for F4.3, of 2026-12-23
+### D1150 to D1192: the lead's answers for F4.3, of 2026-12-23
 
 They replace D288 where it names air tricks, D325, the seat counts and D843 for the package that builds the vehicle side.
 
@@ -13264,6 +13264,20 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1176 | F4.3 | From how many pieces is the truck built? | Answered 2026-12-23 (lead): more than before. The body becomes a chassis, a cab and a cargo deck, so the truck has 10 parts | Answered |
 | D1177 | F4.3 | Are the agent-made vehicle icons and effect sprites final? | Answered 2026-12-23 (lead): no. They are placeholders, and a human artist replaces them: 7 item sprites, the backfire, the wind line and the 2 tyre marks | Answered |
 | D1178 | F4.3 | What happens when a vehicle drives into a Nether portal? | Answered 2026-12-23 (lead): it travels like a boat, with its riders and goods, and comes out in a free place | Answered |
+| D1179 | F4.3 | What does a player see and hear in a slipstream? | Answered 2026-12-23 (lead): each player has his own switches for the wind lines, the wind sound and the wider view; all are on at the start. The speed gain stays a server value | Answered |
+| D1180 | F4.3 | How many players ride in the Jeep? | Answered 2026-12-23 (lead): four, two of them side by side in the back. Replaces the three seats of D1168. The wide rear bench of the film is a model change for the artist or Claude 1; the seats work before it | Answered |
+| D1181 | F4.3 | How do the headlights light the road? | Answered 2026-12-23 (lead): a smooth pool of light with soft edges on the road, and real light on walls and animals, which also works with shader packs. A player can turn the soft light off | Answered |
+| D1182 | F4.3 | Do the rear lights glow? | Answered 2026-12-23 (lead): yes, a subtle red halo at each lamp and a faint red shine on the road behind the car, stronger while braking | Answered |
+| D1183 | F4.3 | Does the number of the Jeep take a dye? | Answered 2026-12-23 (lead): yes, a third colour for the 21 and the JP21 together. A click on the number with a dye colours it. This build cuts the masks from the artist's texture | Answered |
+| D1184 | F4.3 | What does an animal do that survives a hit by a car? | Answered 2026-12-23 (lead): it runs away | Answered |
+| D1185 | F4.3 | Which blocks count as road? | Answered 2026-12-23 (lead): all stone kinds, slabs and stairs, and also terracotta, netherrack, plain copper blocks, quartz and purpur pillars | Answered |
+| D1186 | F4.3 | Where does a new truck chassis stand? | Answered 2026-12-23 (lead): ahead of the player, with its tail away from him | Answered |
+| D1187 | F4.3 | Does a vehicle have a shadow? | Answered 2026-12-23 (lead): yes, the round shadow of the game | Answered |
+| D1188 | F4.3 | At full speed the wheels do not stay fully turned. Is that right? | Answered 2026-12-23 (lead): it stays, because it is how a real car behaves: the grip limits the turn | Answered |
+| D1189 | F4.3 | How does a car behave over the left or right edge of a ramp? | Answered 2026-12-23 (lead): with no jank: no jumps, no flutter, no sticking | Answered |
+| D1190 | F4.3 | Can players dye the seats? | Answered 2026-12-23 (lead): yes, on both vehicles | Answered |
+| D1191 | F4.3 | Do these changes also hold for the truck? | Answered 2026-12-23 (lead): yes, wherever they apply | Answered |
+| D1192 | F4.3 | Where does the truck's exhaust smoke come out? | Answered 2026-12-23 (lead): out of the black opening of its stack | Answered |
 
 ## Change log
 
@@ -13455,4 +13469,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-22 (lead: review of the older mod audit):** D1019 to D1056. The lead went through the findings package by package. The rules that fit stand in each package under "Scope: from the audit of 2026-12-22". New packages: F1.14 fixes to the finished lab, F1.15 the lab works while you are away, F3.8 hidden power cables. The body-part package is split into F2.5 to F2.8, so the later M2 packages move up by 3: F2.6 to F2.21 of earlier the same day are now F2.9 to F2.24.
 - **2026-12-23 (lead: natural swimming):** D1072. New package F2.25, the last of M2: swim speed and turning circle per species, a long drift, a light surge per kick, a small roll into turns and a nose that tips at the bank. No diving in Beta. Research: `research_notes/Terrestrial animal swimming/`.
 - **2026-12-23 (lead: answers during the build of F2.1):** D1073 to D1099. Each species floats at a waterline of its own model, dinosaurs cast shadows, an animal backs away until 2 blocks are clear, a changed growth time keeps each animal's progress, and a hunter that is now the weaker one gives up. Young that cannot jump a fence are a step of F2.2.
-- **2026-12-23 (lead: Jeep and truck):** D1150 to D1178. F4.3 no longer waits for M3, and the gate and fence-shock lines move to F4.4. The vehicles drive like real cars, with springs, working headlights and wipers. Air tricks are out. Handling and keys can be configured.
+- **2026-12-23 (lead: Jeep and truck):** D1150 to D1192. F4.3 no longer waits for M3, and the gate and fence-shock lines move to F4.4. The vehicles drive like real cars, with springs, working headlights and wipers. Air tricks are out. Handling and keys can be configured.
