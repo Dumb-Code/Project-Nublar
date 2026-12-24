@@ -59,12 +59,14 @@ final class ShippedSurface {
 
     /**
      * The surface as {@code tools/pigment/surface.py} reads the model. The tool leaves out the
-     * {@code mirror} key of a cube, which GeckoLib obeys: such a cube has its texture turned round.
+     * {@code mirror} key of a bone and of a cube, which GeckoLib obeys: such a cube has its texture
+     * turned round.
      */
     static ModelSurface asTheToolReadsIt(String name) throws IOException {
         JsonObject file = read(name);
         JsonArray models = file.getAsJsonArray("minecraft:geometry");
         for (JsonElement bone : models.get(0).getAsJsonObject().getAsJsonArray("bones")) {
+            bone.getAsJsonObject().remove("mirror");
             JsonArray cubes = bone.getAsJsonObject().getAsJsonArray("cubes");
             if (cubes != null) {
                 cubes.forEach(cube -> cube.getAsJsonObject().remove("mirror"));

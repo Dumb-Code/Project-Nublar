@@ -89,26 +89,39 @@ class PatchMaskTest {
 
     @Test
     void aPatchCrossesACubeJoin() {
-        // The left side and the top of the body meet at the edge x = -6, y = 24.
+        // The left side and the top meet at the edge x = -6, y = 24 of the body, and at the edge
+        // x = -4, y = 26 of the head, where a face first patch lies.
         for (Range range : PATTERNS) {
-            int all = 0;
-            int same = 0;
-            int joined = 0;
-            for (long seed = 0; seed < 40; seed++) {
-                PatchMask mask = mask(range.kind, seed, range.most, range.mostCoverage);
-                for (int z = -15; z < 16; z++) {
-                    int side = strengthNear(mask, "body", -6 * 16, 23 * 16 + 8, z * 16 + 8);
-                    int top = strengthNear(mask, "body", -5 * 16 - 8, 24 * 16, z * 16 + 8);
-                    all++;
-                    same += (side > 0) == (top > 0) ? 1 : 0;
-                    joined += side > 0 && top > 0 ? 1 : 0;
-                }
-            }
-            assertTrue(same > all * 8 / 10, range.kind + ": " + same + " of " + all);
-            if (range.kind != PatchKind.FACE_FIRST) {
-                assertTrue(joined > 0, range.kind + " never crossed the edge");
+            if (range.kind == PatchKind.FACE_FIRST) {
+                assertCrosses(range, "head", new int[] {4, 26, -34, -24});
+            } else {
+                assertCrosses(range, "body", new int[] {6, 24, -15, 16});
             }
         }
+    }
+
+    /** {@code edge}: how far left and how high the edge is, and its two ends on z, in units. */
+    private static void assertCrosses(Range range, String bone, int[] edge) {
+        int all = 0;
+        int same = 0;
+        int joined = 0;
+        for (long seed = 0; seed < 40; seed++) {
+            // At its highest coverage the frosting touches every block, so half have the lowest.
+            double coverage = seed % 2 == 0 ? range.leastCoverage : range.mostCoverage;
+            PatchMask mask = mask(range.kind, seed, range.most, coverage);
+            for (int z = edge[2]; z < edge[3]; z++) {
+                int below = edge[1] * 16 - 8;
+                int inward = 8 - edge[0] * 16;
+                int side = strengthNear(mask, bone, -edge[0] * 16, below, z * 16 + 8);
+                int top = strengthNear(mask, bone, inward, edge[1] * 16, z * 16 + 8);
+                all++;
+                same += (side > 0) == (top > 0) ? 1 : 0;
+                joined += side > 0 && top > 0 ? 1 : 0;
+            }
+        }
+        String found = "%s: %d joined, %d the same, of %d".formatted(range.kind, joined, same, all);
+        assertTrue(same > all * 8 / 10, found);
+        assertTrue(joined > 0 && joined < all, found);
     }
 
     @Test
