@@ -71,6 +71,9 @@ public final class VehicleHud {
     /** The vehicle under the player; no entity has the id 0. */
     private static int vehicleId;
 
+    /** The tick of that vehicle in which the player was first seen in it. */
+    private static int boardedAt;
+
     /** The tick of that vehicle in which it was last seen to move. */
     private static int movedAt;
 
@@ -82,6 +85,9 @@ public final class VehicleHud {
 
     private static int listedAt;
     private static int listWidth;
+
+    /** The width of the game's own line for a player who gets in, "Press ... to Dismount". */
+    private static int hintWidth;
 
     /** The number in the disc. */
     private static int shownSpeed;
@@ -116,14 +122,14 @@ public final class VehicleHud {
 
         int up = lift(graphics.guiWidth(), player.getMainArm());
         int seat = vehicle.seatOf(player);
+        // A vehicle with a player in it moves on in a frozen game.
+        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
         if (KeyList.shows(VehicleConfig.looks().keyList(), stillTicks, seat)) {
-            listKeys(graphics, up, vehicle, seat);
+            listKeys(graphics, up, vehicle, seat, partialTick);
         } else {
             lines = List.of();
         }
         if (showsSpeed(seat, VehicleConfig.looks().speedDisplay())) {
-            // A vehicle with a player in it moves on in a frozen game.
-            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
             CarState car = vehicle.car();
             int speed = wholeSpeed(Mth.lerp(partialTick, car.oldSpeed, car.speed));
             drawSpeed(graphics, up, minecraft.font, speed);
@@ -151,6 +157,7 @@ public final class VehicleHud {
         // The count of ticks starts anew when the same vehicle comes back into view.
         if (id != vehicleId || tick < movedAt) {
             vehicleId = id;
+            boardedAt = tick;
             movedAt = tick - KeyList.STILL_TICKS;
             lines = List.of();
         }
@@ -158,6 +165,16 @@ public final class VehicleHud {
             movedAt = tick;
         }
         return tick - movedAt;
+    }
+
+    /**
+     * Returns for how many ticks the player has been in the vehicle that {@link #stillTicks} saw.
+     *
+     * @param tick its count of ticks
+     * @param partialTick the part of the running tick, 0 to 1
+     */
+    static float ridingTicks(int tick, float partialTick) {
+        return tick - boardedAt + partialTick;
     }
 
     /**
@@ -183,7 +200,11 @@ public final class VehicleHud {
 
     /** Draws the lines under one another; the longest one ends at the right edge. */
     private static void listKeys(
-            GuiGraphicsExtractor graphics, int up, VehicleEntity vehicle, int seat) {
+            GuiGraphicsExtractor graphics,
+            int up,
+            VehicleEntity vehicle,
+            int seat,
+            float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
         boolean old = vehicle.tickCount - listedAt >= LIST_LIFE_TICKS;
@@ -192,10 +213,15 @@ public final class VehicleHud {
             listedSeat = seat;
             listedAt = vehicle.tickCount;
             listWidth = widest(font);
+            hintWidth = font.width(KeyList.hint(minecraft.options.keyShift));
         }
 
         int x = Math.max(0, graphics.guiWidth() - LIST_INSET - listWidth);
         int y = graphics.guiHeight() - LIST_HEIGHT - up;
+        if (KeyList.hintReaches(graphics.guiWidth(), hintWidth, x)) {
+            float ridingTicks = ridingTicks(vehicle.tickCount, partialTick);
+            y = KeyList.topAboveHint(y, lines.size(), graphics.guiHeight(), ridingTicks);
+        }
         for (int i = 0; i < lines.size(); i++) {
             graphics.text(font, lines.get(i), x, y + i * KeyList.LINE_STEP, WHITE, true);
         }

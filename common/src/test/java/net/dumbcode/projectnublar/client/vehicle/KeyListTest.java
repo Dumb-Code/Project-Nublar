@@ -94,6 +94,43 @@ class KeyListTest {
         assertFalse(KeyList.shows(false, 72_000, 1));
     }
 
+    // ---- The game's own line "Press Left Shift to Dismount", 142 pixels wide ----
+
+    /** The list is 100 pixels wide and ends 9 pixels from the right edge. */
+    @Test
+    void theGamesOwnLineReachesTheListOnlyInANarrowWindow() {
+        assertTrue(KeyList.hintReaches(320, 142, 211), "640 x 480 at GUI scale 2");
+        assertTrue(KeyList.hintReaches(364, 142, 255), "it ends at 253, its backdrop at 255");
+        assertFalse(KeyList.hintReaches(366, 142, 257));
+        assertFalse(KeyList.hintReaches(427, 142, 318), "854 x 480 at GUI scale 2");
+        assertFalse(KeyList.hintReaches(480, 142, 371), "1920 x 1080 at GUI scale 4");
+    }
+
+    /** That line and its backdrop begin 74 pixels above the lower edge. */
+    @Test
+    void theListStandsAboveTheGamesOwnLineUntilThatHasGone() {
+        // Five lines end 49 pixels below their top, three lines 29.
+        assertEquals(240 - 75 - 49, KeyList.topAboveHint(141, 5, 240, 0.0F));
+        assertEquals(240 - 75 - 29, KeyList.topAboveHint(141, 3, 240, 0.0F));
+        assertEquals(240 - 75 - 49, KeyList.topAboveHint(122, 5, 240, 0.0F), "left-handed");
+        for (float ticks = 0.0F; ticks <= 60.0F; ticks += 0.25F) {
+            assertEquals(116, KeyList.topAboveHint(141, 5, 240, ticks), "at " + ticks);
+        }
+
+        // Then it goes down by 25 pixels in five ticks.
+        assertEquals(121, KeyList.topAboveHint(141, 5, 240, 61.0F));
+        assertEquals(131, KeyList.topAboveHint(141, 5, 240, 63.0F));
+        assertEquals(141, KeyList.topAboveHint(141, 5, 240, 65.0F));
+        assertEquals(141, KeyList.topAboveHint(141, 5, 240, 72_000.0F));
+    }
+
+    @Test
+    void aListThatWouldLeaveTheWindowKeepsItsPlace() {
+        assertEquals(0, KeyList.topAboveHint(25, 5, 124, 0.0F), "it just fits");
+        assertEquals(24, KeyList.topAboveHint(24, 5, 123, 0.0F));
+        assertEquals(1, KeyList.topAboveHint(1, 5, 100, 0.0F));
+    }
+
     @Test
     void theTicksCountFromTheLastMoveOfTheVehicle() {
         assertEquals(10, VehicleHud.stillTicks(7, 100, 0.0), "he gets into a parked vehicle");
@@ -108,6 +145,17 @@ class KeyListTest {
         assertEquals(3, VehicleHud.stillTicks(8, 5003, 0.0));
         assertEquals(10, VehicleHud.stillTicks(9, 5004, 0.0), "and into the next, a parked one");
         assertEquals(10, VehicleHud.stillTicks(9, 20, 0.0), "it comes into view again");
+    }
+
+    @Test
+    void theRideBeginsWhenThePlayerGetsInAndNotWhenTheVehicleStops() {
+        VehicleHud.stillTicks(17, 300, 0.0);
+        assertEquals(0.5F, VehicleHud.ridingTicks(300, 0.5F));
+        VehicleHud.stillTicks(17, 310, 1.4);
+        VehicleHud.stillTicks(17, 340, 0.0);
+        assertEquals(40.25F, VehicleHud.ridingTicks(340, 0.25F), "he has driven in between");
+        VehicleHud.stillTicks(18, 7000, 0.0);
+        assertEquals(0.0F, VehicleHud.ridingTicks(7000, 0.0F), "he gets into another one");
     }
 
     private List<String> texts(int seat) {
