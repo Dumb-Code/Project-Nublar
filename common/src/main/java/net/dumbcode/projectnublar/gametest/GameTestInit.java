@@ -3079,6 +3079,12 @@ public final class GameTestInit {
                 () -> PlacedEggGameTests::theHitBoxIsSetBeforeTheCheckOfThePlaceAndAfterASync);
         TEST_FUNCTIONS.register("amalerexclimbsoutusingthemalebounds",
                 () -> PlacedEggGameTests::aMaleRexClimbsOutUsingTheMaleBounds);
+        TEST_FUNCTIONS.register("abrokenplacedeggsendsbitswiththetintofitsspecies",
+                () -> PlacedEggGameTests::aBrokenPlacedEggSendsBitsWithTheTintOfItsSpecies);
+        TEST_FUNCTIONS.register("twospecieswithoneeggmodelsendtwotints",
+                () -> PlacedEggGameTests::twoSpeciesWithOneEggModelSendTwoTints);
+        TEST_FUNCTIONS.register("abrokenprintsendsbitswiththetintofitsspecies",
+                () -> EggPrinterGameTests::aBrokenPrintSendsBitsWithTheTintOfItsSpecies);
     }
 
     private GameTestInit() {

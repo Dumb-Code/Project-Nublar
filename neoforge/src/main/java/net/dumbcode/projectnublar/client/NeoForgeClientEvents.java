@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.particle.EggShellBitParticle;
 import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
@@ -78,6 +79,8 @@ public final class NeoForgeClientEvents {
     @SubscribeEvent
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ParticleInit.DUST_PUFF.get(), DustPuffParticle.Provider::new);
+        event.registerSpriteSet(
+                ParticleInit.EGG_SHELL_BIT.get(), sprites -> new EggShellBitParticle.Provider());
         VehicleClientInit.registerParticles(new VehicleClientInit.ParticleRegistrar() {
             @Override
             public <T extends ParticleOptions> void register(

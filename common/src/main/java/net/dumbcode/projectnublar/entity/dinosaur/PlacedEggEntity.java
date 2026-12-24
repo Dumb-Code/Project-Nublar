@@ -22,11 +22,11 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -421,14 +421,16 @@ public final class PlacedEggEntity extends Entity {
         sendShellBits(level, BURST_CHIPS);
     }
 
+    /** Both the printer and a placed egg use the shell from the server's species record. */
+    public static ItemParticleOption shellBits(@Nullable EntityType<?> type) {
+        ItemStack shell = EggVisual.shellStack(eggAppearance(type, false));
+        return new ItemParticleOption(
+                ParticleInit.EGG_SHELL_BIT.get(), ItemStackTemplate.fromNonEmptyStack(shell));
+    }
+
     private void sendShellBits(ServerLevel level, int count) {
-        Identifier model = Dinosaur.serverEggModel(speciesType);
-        ItemParticleOption bits =
-                new ItemParticleOption(
-                        ParticleTypes.ITEM,
-                        ItemStackTemplate.fromNonEmptyStack(EggVisual.shellStack(model)));
         level.sendParticles(
-                bits,
+                shellBits(speciesType),
                 getX(),
                 getY(0.5),
                 getZ(),

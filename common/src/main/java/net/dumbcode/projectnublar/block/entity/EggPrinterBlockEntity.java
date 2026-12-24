@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
-import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -33,8 +32,6 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -43,7 +40,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -258,9 +254,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     }
 
     private void breakEgg(ServerLevel server, ItemStack syringe) {
-        var model = Dinosaur.serverEggModel(speciesOf(syringe));
-        var bits = new ItemParticleOption(ParticleTypes.ITEM,
-                ItemStackTemplate.fromNonEmptyStack(EggVisual.shellStack(model)));
+        var bits = PlacedEggEntity.shellBits(speciesOf(syringe));
         var side = getBlockState().getValue(MachineBlock.FACING).getCounterClockWise();
         double x = worldPosition.getX() + 0.5 + side.getStepX() * 0.5;
         double y = worldPosition.getY() + BURST_HEIGHT;

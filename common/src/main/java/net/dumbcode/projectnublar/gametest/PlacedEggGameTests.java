@@ -31,14 +31,17 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -759,6 +762,57 @@ public final class PlacedEggGameTests {
                 "ignored explosion");
         assertDestroyed(helper, egg, drive);
         helper.succeed();
+    }
+
+    /** The explosion sends the Gallimimus shell and its colour to a nearby player. */
+    public static void aBrokenPlacedEggSendsBitsWithTheTintOfItsSpecies(GameTestHelper helper) {
+        checkShellBits(helper, EntityInit.GALLIMIMUS.get(), "normal", 0xE0E4EC);
+        helper.succeed();
+    }
+
+    /** The two eggs use the same sprite but send different colours. */
+    public static void twoSpeciesWithOneEggModelSendTwoTints(GameTestHelper helper) {
+        checkShellBits(helper, EntityInit.VELOCIRAPTOR.get(), "velociraptor", 0xEAD9C9);
+        checkShellBits(helper, EntityInit.DILOPHOSAURUS.get(), "velociraptor", 0xD8E8DC);
+        helper.succeed();
+    }
+
+    private static void checkShellBits(
+            GameTestHelper helper, EntityType<?> species, String model, int tint) {
+        var egg = EggTestSupport.useEgg(helper, eggOf(DefaultBase.cleanGenome(species)));
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, PAD);
+        level.players().add(player);
+        try {
+            helper.assertTrue(
+                    egg.hurtServer(level, level.damageSources().explosion(null, null), 1)
+                            && egg.isRemoved(),
+                    "explosion did not break " + species);
+        } finally {
+            level.players().remove(player);
+        }
+        var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
+        int bursts = 0;
+        for (var packet : connection.sent()) {
+            if (packet instanceof ClientboundLevelParticlesPacket burst
+                    && burst.getParticle() instanceof ItemParticleOption bits
+                    && egg.blockPosition()
+                            .closerToCenterThan(
+                                    new Vec3(burst.getX(), burst.getY(), burst.getZ()), 1.5)) {
+                bursts++;
+                helper.assertTrue(bits.getType() == ParticleInit.EGG_SHELL_BIT.get(), "bit type");
+                var stack = bits.getItem();
+                helper.assertValueEqual(
+                        stack.get(DataComponents.ITEM_MODEL),
+                        Constants.modLoc("egg/" + model + "_shell"),
+                        "shell model");
+                var data = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+                helper.assertTrue(
+                        data != null && data.colors().equals(List.of(tint)),
+                        "shell tint for " + species + " in " + data);
+            }
+        }
+        helper.assertValueEqual(bursts, 1, "shell bursts for " + species);
     }
 
     /** Only a player can clear the failed shell, for one cracked artificial egg. */

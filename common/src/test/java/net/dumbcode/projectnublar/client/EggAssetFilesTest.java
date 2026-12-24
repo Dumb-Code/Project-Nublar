@@ -42,9 +42,12 @@ final class EggAssetFilesTest {
     private static final double CRACK_OFFSET = 0.02;
     private static final double EPSILON = 1.0E-6;
     private static final int PIECES = 7;
-    // Style B with the new stamp area clear, in EGGS order, stage one then two.
+    // Alpha bytes of the approved style B cracks before the split, in EGGS and stage order.
+    private static final String APPROVED_CRACK_MASK =
+            "ea791cc08e4474a890b2681236c2001d770e173ba180b812cfc263ef85c54542";
+    // The neutral PNGs in the same order, dark then highlight for each stage.
     private static final String APPROVED_CRACK_HASH =
-            "cd836c3f8c76a35cadcc7e4f6d84856765acd64f94706a56b307bf8659ecbb63";
+            "36c59a99b6958b2cd44f97108ff1651b7ee6b47666c4b6967d3a2e356081517f";
 
     @Test
     void everyEggModelHasItsFilesAndTheyMatchTheManifestHashes()
@@ -57,7 +60,8 @@ final class EggAssetFilesTest {
             for (String suffix : MODELS) {
                 expected.add("models/egg/" + egg + suffix + ".json");
             }
-            for (String suffix : List.of("_shell", "_stamp", "_crack_1", "_crack_2", "_inner")) {
+            for (String suffix : List.of("_shell", "_stamp", "_crack_1", "_crack_2", "_inner",
+                    "_crack_1_highlight", "_crack_2_highlight")) {
                 expected.add("textures/item/egg/" + egg + suffix + ".png");
             }
             for (int i = 0; i < PIECES; i++) {
@@ -119,10 +123,13 @@ final class EggAssetFilesTest {
             JsonArray shell = elements(egg);
             for (String suffix : List.of("_crack_1", "_crack_2")) {
                 JsonArray cracks = elements(egg + suffix);
-                assertEquals(shell.size(), cracks.size(), egg + suffix);
+                assertEquals(2 * shell.size(), cracks.size(), egg + suffix);
                 for (int i = 0; i < shell.size(); i++) {
                     JsonObject base = shell.get(i).getAsJsonObject();
                     JsonObject layer = cracks.get(i).getAsJsonObject();
+                    JsonObject highlight = cracks.get(i + shell.size()).getAsJsonObject();
+                    assertEquals(layer.get("from"), highlight.get("from"), egg + suffix);
+                    assertEquals(layer.get("to"), highlight.get("to"), egg + suffix);
                     for (String edge : List.of("from", "to")) {
                         double offset = edge.equals("from") ? -CRACK_OFFSET : CRACK_OFFSET;
                         for (int axis = 0; axis < 3; axis++) {
@@ -136,6 +143,139 @@ final class EggAssetFilesTest {
                 }
             }
         }
+    }
+
+    @Test
+    void theDarkFacesOfEachCrackTakeTheTintOfTheShell() throws IOException {
+        for (String egg : EGGS) {
+            for (int stage = 1; stage <= 2; stage++) {
+                String name = egg + "_crack_" + stage;
+                assertTrue(resolve(definition(egg), stage, List.of(false, false))
+                        .contains("projectnublar:egg/" + name), name);
+                JsonObject model = read(ASSETS.resolve("models/egg/" + name + ".json"));
+                JsonObject textures = model.getAsJsonObject("textures");
+                assertEquals(
+                        "projectnublar:item/egg/" + name, textures.get("texture").getAsString());
+                JsonArray layers = model.getAsJsonArray("elements");
+                for (int i = 0; i < layers.size() / 2; i++) {
+                    JsonObject faces = layers.get(i).getAsJsonObject().getAsJsonObject("faces");
+                    assertEquals(6, faces.size(), name);
+                    for (JsonElement value : faces.asMap().values()) {
+                        JsonObject face = value.getAsJsonObject();
+                        assertEquals("#texture", face.get("texture").getAsString(), name);
+                        assertEquals(0, face.get("tintindex").getAsInt(), name);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void noHighlightAndNoStampTakesATint() throws IOException {
+        for (String egg : EGGS) {
+            for (JsonElement stamp : elements(egg + "_stamp")) {
+                JsonObject faces = stamp.getAsJsonObject().getAsJsonObject("faces");
+                for (JsonElement face : faces.asMap().values()) {
+                    assertFalse(face.getAsJsonObject().has("tintindex"), egg);
+                }
+            }
+            for (String stage : List.of("_crack_1", "_crack_2")) {
+                String name = egg + stage;
+                JsonObject model = read(ASSETS.resolve("models/egg/" + name + ".json"));
+                assertEquals("projectnublar:item/egg/" + name + "_highlight",
+                        model.getAsJsonObject("textures").get("highlight").getAsString());
+                JsonArray layers = model.getAsJsonArray("elements");
+                int count = elements(egg).size();
+                assertEquals(2 * count, layers.size(), name);
+                for (int i = 0; i < count; i++) {
+                    JsonObject dark = layers.get(i).getAsJsonObject().getAsJsonObject("faces");
+                    JsonObject lit =
+                            layers.get(i + count).getAsJsonObject().getAsJsonObject("faces");
+                    assertEquals(dark.keySet(), lit.keySet(), name);
+                    for (String side : dark.keySet()) {
+                        JsonObject face = lit.getAsJsonObject(side);
+                        assertEquals("#highlight", face.get("texture").getAsString(), name);
+                        assertEquals(dark.getAsJsonObject(side).get("uv"), face.get("uv"), name);
+                        assertFalse(face.has("tintindex"), name);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void aDarkCrackTexelTimesItsSpeciesTintIsTodaysColourWithinOne() throws IOException {
+        // Dark points sampled from the five approved stage-one pictures before the split.
+        checkDarkTexel("normal", 12, 36, 0xE0E4EC, 0x292826);
+        checkDarkTexel("round", 34, 18, 0xDDE8D0, 0x272821);
+        checkDarkTexel("tall_3", 30, 20, 0xE8DFC8, 0x2A2720);
+        checkDarkTexel("tyrannosaurus", 30, 23, 0xE8D8C0, 0x2A261F);
+        checkDarkTexel("velociraptor", 14, 37, 0xEAD9C9, 0x27241F);
+    }
+
+    private static void checkDarkTexel(String egg, int x, int y, int tint, int old)
+            throws IOException {
+        for (String stage : List.of("_crack_1", "_crack_2")) {
+            int dark = texture(egg + stage).getRGB(x, y);
+            assertEquals(255, dark >>> 24, egg);
+            for (int shift = 0; shift < 24; shift += 8) {
+                int channel = (tint >>> shift) & 255;
+                int expected = Math.min(channel, (old >>> shift) & 255);
+                long actual = Math.round(((dark >>> shift) & 255) * channel / 255.0);
+                assertTrue(Math.abs(actual - expected) <= 1, egg + stage + " channel " + shift);
+            }
+        }
+    }
+
+    @Test
+    void noCrackPictureHoldsTheTintOfASpecies() throws IOException {
+        for (String egg : EGGS) {
+            BufferedImage shell = texture(egg + "_shell");
+            for (String stage : List.of("_crack_1", "_crack_2")) {
+                BufferedImage dark = texture(egg + stage);
+                BufferedImage light = texture(egg + stage + "_highlight");
+                int highlights = 0;
+                for (int y = 0; y < SHELL_SIZE; y++) {
+                    for (int x = 0; x < SHELL_SIZE; x++) {
+                        int base = shell.getRGB(x, y);
+                        int ink = dark.getRGB(x, y);
+                        if ((ink >>> 24) != 0) {
+                            assertTrue(
+                                    isDarkenedShell(base, ink), egg + stage + " at " + x + "," + y);
+                        }
+                        int rim = light.getRGB(x, y);
+                        if ((rim >>> 24) != 0) {
+                            highlights++;
+                            assertTrue(rim == highlight(base, 1.12) || rim == highlight(base, 1.13),
+                                    egg + stage + " at " + x + "," + y);
+                        }
+                    }
+                }
+                assertTrue(highlights > 0, egg + stage);
+            }
+        }
+    }
+
+    // All three channels must admit the same factor after rounding.
+    private static boolean isDarkenedShell(int base, int ink) {
+        double low = 0;
+        double high = 1;
+        for (int shift = 0; shift < 24; shift += 8) {
+            int source = (base >>> shift) & 255;
+            int value = (ink >>> shift) & 255;
+            low = Math.max(low, (value - 0.5) / source);
+            high = Math.min(high, (value + 0.5) / source);
+        }
+        return low <= high;
+    }
+
+    private static int highlight(int base, double factor) {
+        int rgb = 0xFF00_0000;
+        for (int shift = 0; shift < 24; shift += 8) {
+            int value = (base >>> shift) & 255;
+            rgb |= Math.min(255, (int) Math.rint(value * factor)) << shift;
+        }
+        return rgb;
     }
 
     @Test
@@ -208,6 +348,7 @@ final class EggAssetFilesTest {
             for (String stage : List.of("_crack_1", "_crack_2")) {
                 String name = egg + stage;
                 BufferedImage cracks = texture(name);
+                BufferedImage highlights = texture(name + "_highlight");
                 Patch layer = widestNorth(name);
                 for (int y = 0; y < stamp.getHeight(); y++) {
                     double v = face.top() + (y + 0.5) * dy;
@@ -217,6 +358,7 @@ final class EggAssetFilesTest {
                             double u = face.left() + (x + 0.5) * dx;
                             int column = (int) (layer.u(u) * PIXELS_PER_UV);
                             assertEquals(0, cracks.getRGB(column, row) >>> 24, name);
+                            assertEquals(0, highlights.getRGB(column, row) >>> 24, name);
                         }
                     }
                 }
@@ -231,15 +373,30 @@ final class EggAssetFilesTest {
     @Test
     void bothStagesMatchTheApprovedChippedCracks() throws IOException, NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        MessageDigest mask = MessageDigest.getInstance("SHA-256");
         for (String egg : EGGS) {
             for (String suffix : List.of("_crack_1", "_crack_2")) {
                 String file = "textures/item/egg/" + egg + suffix + ".png";
+                String highlight = "textures/item/egg/" + egg + suffix + "_highlight.png";
                 digest.update(Files.readAllBytes(ASSETS.resolve(file)));
+                digest.update(Files.readAllBytes(ASSETS.resolve(highlight)));
                 BufferedImage image = ImageIO.read(ASSETS.resolve(file).toFile());
+                BufferedImage light = texture(egg + suffix + "_highlight");
                 assertEquals(SHELL_SIZE, image.getWidth(), file);
                 assertEquals(SHELL_SIZE, image.getHeight(), file);
+                assertEquals(SHELL_SIZE, light.getWidth(), file);
+                assertEquals(SHELL_SIZE, light.getHeight(), file);
+                for (int y = 0; y < SHELL_SIZE; y++) {
+                    for (int x = 0; x < SHELL_SIZE; x++) {
+                        int dark = image.getRGB(x, y) >>> 24;
+                        int lit = light.getRGB(x, y) >>> 24;
+                        assertTrue(dark == 0 || lit == 0, file);
+                        mask.update((byte) (dark | lit));
+                    }
+                }
             }
         }
+        assertEquals(APPROVED_CRACK_MASK, HexFormat.of().formatHex(mask.digest()));
         assertEquals(APPROVED_CRACK_HASH, HexFormat.of().formatHex(digest.digest()));
     }
 
@@ -279,7 +436,8 @@ final class EggAssetFilesTest {
                 JsonObject textures = model.getAsJsonObject("textures");
                 String base = "projectnublar:item/egg/" + egg + "_";
                 assertEquals(base + "shell", textures.get("particle").getAsString());
-                for (String layer : List.of("shell", "inner", "stamp", "crack_2")) {
+                for (String layer :
+                        List.of("shell", "inner", "stamp", "crack_2", "crack_2_highlight")) {
                     assertEquals(base + layer, textures.get(layer).getAsString());
                 }
                 JsonArray boxes = model.getAsJsonArray("elements");
@@ -291,20 +449,24 @@ final class EggAssetFilesTest {
                         JsonObject face = value.getAsJsonObject();
                         String material = face.get("texture").getAsString();
                         layers.add(material);
-                        if (material.equals("#shell") || material.equals("#inner")) {
+                        if (material.equals("#shell") || material.equals("#inner")
+                                || material.equals("#crack_2")) {
                             assertEquals(0, face.get("tintindex").getAsInt(), name);
                         } else {
-                            assertTrue(material.equals("#stamp") || material.equals("#crack_2"));
+                            assertTrue(material.equals("#stamp")
+                                    || material.equals("#crack_2_highlight"));
                             assertFalse(face.has("tintindex"), name);
                         }
                     }
                 }
-                assertTrue(layers.containsAll(List.of("#shell", "#inner", "#crack_2")), name);
+                assertTrue(layers.containsAll(
+                        List.of("#shell", "#inner", "#crack_2", "#crack_2_highlight")), name);
                 pieces.addAll(boxes);
             }
             JsonArray shell = elements(egg);
             checkSurface(shell, pieces, "#shell");
             checkSurface(elements(egg + "_crack_2"), pieces, "#crack_2");
+            checkSurface(elements(egg + "_crack_2"), pieces, "#crack_2_highlight");
         }
     }
 
@@ -529,7 +691,7 @@ final class EggAssetFilesTest {
             case "minecraft:empty" -> List.of();
             case "minecraft:model" -> {
                 String id = node.get("model").getAsString();
-                if (id.endsWith("_stamp") || id.contains("_crack_")) {
+                if (id.endsWith("_stamp")) {
                     assertFalse(node.has("tints"), id);
                 } else {
                     JsonArray tints = node.getAsJsonArray("tints");

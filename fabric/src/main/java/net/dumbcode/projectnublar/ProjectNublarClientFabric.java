@@ -25,6 +25,7 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
+import net.dumbcode.projectnublar.client.particle.EggShellBitParticle;
 import net.dumbcode.projectnublar.client.printer.EggPrinterRenderer;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
@@ -110,6 +111,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientRegistrationHolder.registerBlockEntityRenderers();
         VehicleClientInit.registerRenderers();
         ParticleProviderRegistry.register(ParticleInit.DUST_PUFF, DustPuffParticle.Provider::new);
+        ParticleProviderRegistry.register(
+                ParticleInit.EGG_SHELL_BIT, sprites -> new EggShellBitParticle.Provider());
         VehicleClientInit.registerParticles(ProjectNublarClientFabric::registerSpriteParticle);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();

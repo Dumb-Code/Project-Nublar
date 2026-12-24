@@ -2668,7 +2668,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("ananswerkeptatasocketfollowsaremovedandareplacedcore", 20),
             machineTest("atransferthatistakenbacklosesnoenergy", 20),
             machineTest("atransferthatistakenbackafterthecorewasreplacedlosesnoenergyandfillsnootherbuffer", 20),
-            machineTest("abridgethatisoffgivesnothingatasocket", 20));
+            machineTest("abridgethatisoffgivesnothingatasocket", 20),
+            speciesTest("abrokenplacedeggsendsbitswiththetintofitsspecies"),
+            speciesTest("twospecieswithoneeggmodelsendtwotints"),
+            machineTest("abrokenprintsendsbitswiththetintofitsspecies", 400));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

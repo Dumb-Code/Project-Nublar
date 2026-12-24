@@ -56,10 +56,11 @@ public final class EggVisual {
         return stack;
     }
 
-    /** Creates a shell-only stack so particles cannot pick a stamp or crack sprite. */
-    public static ItemStack shellStack(Identifier eggModel) {
-        ItemStack stack = new ItemStack(ItemInit.INCUBATED_EGG.get());
-        stack.set(DataComponents.ITEM_MODEL, EggModels.shellItemModel(eggModel));
+    /** Keeps the egg tint but lets the particle pick only the shell sprite. */
+    public static ItemStack shellStack(SpeciesData.EggAppearance appearance) {
+        Identifier model = appearance.resolvedEggModel();
+        ItemStack stack = stack(new EggLook(model, appearance.eggTint(), false, 0, false));
+        stack.set(DataComponents.ITEM_MODEL, EggModels.shellItemModel(model));
         return stack;
     }
 

@@ -361,7 +361,7 @@ def panel(source, side, lo, hi, material):
     uv = [coordinate(u, 0, lo, hi), coordinate(v, 1, lo, hi),
           coordinate(u, 0, hi, lo), coordinate(v, 1, hi, lo)]
     face = {"texture": "#" + material, "uv": uv}
-    if material in ("shell", "inner"):
+    if material in ("shell", "inner", "crack_2"):
         face["tintindex"] = 0
     return {"from": lo, "to": hi, "faces": {side: face}}
 
@@ -393,31 +393,51 @@ def pieces(name, boxes, stamps, cracks, profile):
             continue
         if box is stamped_box and side in stamp["faces"]:
             elements.append(panel(stamp, side, shift(lo, side), shift(hi, side), "stamp"))
-        elements.append(panel(cracks[index], side, expand(lo), expand(hi), "crack_2"))
+        for layer in ("crack_2", "crack_2_highlight"):
+            elements.append(panel(cracks[index], side, expand(lo), expand(hi), layer))
 
     textures = {key: f"projectnublar:item/egg/{name}_{key}"
-                for key in ("shell", "stamp", "crack_2", "inner")}
+                for key in ("shell", "stamp", "crack_2", "crack_2_highlight", "inner")}
     textures["particle"] = textures["shell"]
     for elements in parts.values():
         yield {"textures": textures, "elements": elements}
 
 
-def opening_files(name, boxes, stamps, shell, stamp, cracks, resources):
-    species, _ = make_cracks.NAMES[name]
-    data = resources / f"data/projectnublar/species/{species}.json"
-    tint = bytes.fromhex(json.loads(data.read_text(encoding="utf8"))["look"]["egg_tint"][1:])
-    first, second, profile = make_cracks.make(name, boxes, stamps, shell, stamp, tint)
+def opening_files(name, boxes, stamps, shell, stamp):
+    stages, profile = make_cracks.make(name, boxes, stamps, shell, stamp)
     inner = shell.point([round(i * .56) for i in range(256)] * 3 + list(range(256)))
-    files = {f"textures/item/egg/{name}_{key}.png": png_bytes(image)
-             for key, image in (("crack_1", first), ("crack_2", second), ("inner", inner))}
+    files = {f"textures/item/egg/{name}_inner.png": png_bytes(inner)}
+    # Use the shell on every recut so the offset and the face count stay constant.
+    cracks = deepcopy(boxes)
+    for cube in cracks:
+        cube["from"] = tbl.rounded([v - CRACK_OFFSET for v in cube["from"]])
+        cube["to"] = tbl.rounded([v + CRACK_OFFSET for v in cube["to"]])
+    for _, _, face in faces(cracks):
+        face["tintindex"] = 0
+    highlights = deepcopy(cracks)
+    for _, _, face in faces(highlights):
+        del face["tintindex"]
+        face["texture"] = "#highlight"
+    for stage, (dark, light) in enumerate(stages, 1):
+        key = f"{name}_crack_{stage}"
+        files[f"textures/item/egg/{key}.png"] = png_bytes(dark)
+        files[f"textures/item/egg/{key}_highlight.png"] = png_bytes(light)
+        textures = {"texture": f"projectnublar:item/egg/{key}",
+                    "highlight": f"projectnublar:item/egg/{key}_highlight",
+                    "particle": f"projectnublar:item/egg/{name}_shell"}
+        files[f"models/egg/{key}.json"] = json_bytes(
+            {"textures": textures, "elements": cracks + highlights})
+    item, shell_item = definitions(name)
+    files[f"items/egg/{name}.json"] = json_bytes(item)
+    files[f"items/egg/{name}_shell.json"] = json_bytes(shell_item)
     for i, piece in enumerate(pieces(name, boxes, stamps, cracks, profile)):
         key = f"{name}_piece_{i}"
         files[f"models/egg/{key}.json"] = json_bytes(piece)
-        files[f"items/egg/{key}.json"] = json_bytes({"model": item_model(key, tinted=True)})
-    return files, second
+        files[f"items/egg/{key}.json"] = json_bytes({"model": item_model(key)})
+    return files, Image.alpha_composite(*stages[-1])
 
 
-def item_model(name, tinted=False):
+def item_model(name, tinted=True):
     node = {"type": "minecraft:model", "model": f"projectnublar:egg/{name}"}
     if tinted:
         node["tints"] = [{"type": CUSTOM_DATA, "index": 0, "default": -1}]
@@ -449,9 +469,6 @@ def bounds(elements):
 
 
 def definitions(name):
-    def model(suffix="", tinted=False):
-        return item_model(name + suffix, tinted)
-
     def condition(index, yes, no):
         return {"type": "minecraft:condition", "property": CUSTOM_DATA, "index": index,
                 "on_true": yes, "on_false": no}
@@ -459,13 +476,14 @@ def definitions(name):
     empty = {"type": "minecraft:empty"}
     cracks = {
         "type": "minecraft:range_dispatch", "property": CUSTOM_DATA, "index": 0,
-        "entries": [{"threshold": n, "model": model(f"_crack_{n}")} for n in (1, 2)],
+        "entries": [{"threshold": n, "model": item_model(f"{name}_crack_{n}")} for n in (1, 2)],
         "fallback": empty,
     }
     intact = {"type": "minecraft:composite", "models": [
-        model(tinted=True), condition(0, model("_stamp"), empty), cracks,
+        item_model(name), condition(0, item_model(name + "_stamp", tinted=False), empty), cracks,
     ]}
-    return {"model": condition(1, model("_broken", tinted=True), intact)}, {"model": model()}
+    return ({"model": condition(1, item_model(name + "_broken"), intact)},
+            {"model": item_model(name, tinted=False)})
 
 
 def preview(shell, stamp, cracks, elements):
@@ -493,7 +511,7 @@ def json_bytes(value):
     return (json.dumps(value, indent=2) + "\n").encode("utf-8")
 
 
-def build_egg(assets, name, resources):
+def build_egg(assets, name):
     filename, shell_path = SOURCES[name]
     texture = f"projectnublar:item/egg/{name}"
     model = tbl.convert(assets / name / "model/tbl" / filename, texture + "_shell", None)
@@ -503,27 +521,16 @@ def build_egg(assets, name, resources):
     files = {f"textures/item/egg/{name}_shell.png": shell}
 
     files.update(stamp_files(name, layers, stamp))
-    cracks = deepcopy(elements)
-    for cube in cracks:
-        cube["from"] = tbl.rounded([v - CRACK_OFFSET for v in cube["from"]])
-        cube["to"] = tbl.rounded([v + CRACK_OFFSET for v in cube["to"]])
-    for suffix in ("_crack_1", "_crack_2"):
-        textures = {"texture": texture + suffix, "particle": texture + "_shell"}
-        files[f"models/egg/{name}{suffix}.json"] = json_bytes(
-            {"textures": textures, "elements": cracks})
     imported = Image.open(io.BytesIO(shell)).convert("RGBA")
-    opening, second = opening_files(name, elements, layers, imported, stamp, cracks, resources)
+    opening, second = opening_files(name, elements, layers, imported, stamp)
     files.update(opening)
     picture = preview(imported, stamp, second, elements)
 
     for _, _, face in faces(elements):
         face["tintindex"] = 0
     broken, boxes = broken_model(model)
-    item, shell_item = definitions(name)
     files[f"models/egg/{name}.json"] = json_bytes(model)
     files[f"models/egg/{name}_broken.json"] = json_bytes(broken)
-    files[f"items/egg/{name}.json"] = json_bytes(item)
-    files[f"items/egg/{name}_shell.json"] = json_bytes(shell_item)
     return files, png_bytes(picture), {"bounds": bounds(elements), **boxes}
 
 
@@ -545,8 +552,7 @@ def recut(name, resources):
 
     boxes = elements("")
     layers, stamp = stamp_layer(boxes)
-    files, _ = opening_files(name, boxes, layers, image("shell"), stamp,
-                             elements("_crack_2"), resources)
+    files, _ = opening_files(name, boxes, layers, image("shell"), stamp)
     files.update(stamp_files(name, layers, stamp))
     return files, None, {}
 
@@ -566,7 +572,7 @@ def main():
     for name in SOURCES:
         try:
             eggs[name] = (recut(name, args.output) if args.opening_only
-                          else build_egg(args.assets, name, args.output))
+                          else build_egg(args.assets, name))
         except ValueError as error:
             parser.error(f"{name}: {error}")
     root = args.output / "assets/projectnublar"

@@ -42,6 +42,7 @@ import static net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures.too
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.use;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
@@ -59,6 +60,7 @@ import net.dumbcode.projectnublar.printer.rule.PrintState;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -69,6 +71,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -835,11 +838,31 @@ public final class EggPrinterGameTests {
 
     /** The shell bits have the look of the species from the server's own record. */
     public static void aFailedPrintThrowsTheShellOfItsSpecies(GameTestHelper helper) {
+        var bits = failedPrintBits(helper, EntityInit.VELOCIRAPTOR.get());
+        helper.assertValueEqual(
+                String.valueOf(bits.getItem().get(DataComponents.ITEM_MODEL)),
+                "projectnublar:egg/velociraptor_shell",
+                "shell bits");
+        helper.succeed();
+    }
+
+    /** A failed Dilophosaurus print uses its own colour on the Velociraptor shell. */
+    public static void aBrokenPrintSendsBitsWithTheTintOfItsSpecies(GameTestHelper helper) {
+        var bits = failedPrintBits(helper, EntityInit.DILOPHOSAURUS.get());
+        helper.assertTrue(bits.getType() == ParticleInit.EGG_SHELL_BIT.get(), "bit type");
+        var data = bits.getItem().get(DataComponents.CUSTOM_MODEL_DATA);
+        helper.assertTrue(
+                data != null && data.colors().equals(List.of(0xD8E8DC)),
+                "Dilophosaurus shell tint in " + data);
+        helper.succeed();
+    }
+
+    private static ItemParticleOption failedPrintBits(
+            GameTestHelper helper, EntityType<?> species) {
         var player = makeMenuPlayer(helper, MASTER);
         var players = helper.getLevel().players();
         var printer = ready(helper, MASTER, 1);
-        printer.setItem(
-                SLOT_SYRINGE, EggPrinterMachine.embryoSyringe(EntityInit.VELOCIRAPTOR.get()));
+        printer.setItem(SLOT_SYRINGE, EggPrinterMachine.embryoSyringe(species));
         printer.queueRolls(new float[] {0});
         players.add(player);
         try {
@@ -847,7 +870,8 @@ public final class EggPrinterGameTests {
         } finally {
             players.remove(player);
         }
-        String bits = "";
+        stack(helper, printer.getItem(SLOT_EGG_OUTPUT), ItemInit.CRACKED_ARTIFICIAL_EGG.get(), 1);
+        List<ItemParticleOption> bits = new ArrayList<>();
         var connection = (MachineFrameworkGameTests.RecordingPacketListener) player.connection;
         for (var packet : connection.sent()) {
             // Other tests can send bits to the same player. Take only this printer's burst.
@@ -856,11 +880,11 @@ public final class EggPrinterGameTests {
                     && printer.getBlockPos()
                             .closerToCenterThan(
                                     new Vec3(burst.getX(), burst.getY(), burst.getZ()), 1.5)) {
-                bits += shell.getItem().get(DataComponents.ITEM_MODEL);
+                bits.add(shell);
             }
         }
-        helper.assertValueEqual(bits, "projectnublar:egg/velociraptor_shell", "shell bits");
-        helper.succeed();
+        helper.assertValueEqual(bits.size(), 1, "shell bursts");
+        return bits.getFirst();
     }
 
     /** Checks a non-default value of every printer field on a fresh client. */
