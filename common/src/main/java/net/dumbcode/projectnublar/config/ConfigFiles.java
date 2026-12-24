@@ -18,9 +18,9 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 
 /**
- * Updates shared and client settings before registration and existing world overrides during
- * server startup. Both loaders call this code before they correct the file. The caller must have
- * exclusive access to it.
+ * Updates shared and client settings before registration and existing world overrides during server
+ * startup. Both loaders call this code before they correct the file. The caller must have exclusive
+ * access to it.
  *
  * <p>Missing files and invalid TOML are left to the loader unless a pack supplies a valid default
  * for a missing global file. If a backup or write fails, the exception reaches the caller. Both

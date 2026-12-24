@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:adeficitof1feshowsmorethan32767secondsonthescreenandinthehoverbox",
+  "function": "projectnublar:adeficitof1feshowsmorethan32767secondsonthescreenandinthehoverbox",
+  "max_ticks": 10,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:thehoverlineskeychangeswitheachshownsecond",
+  "max_ticks": 10,
+  "structure": "projectnublar:herd_arena"
+}

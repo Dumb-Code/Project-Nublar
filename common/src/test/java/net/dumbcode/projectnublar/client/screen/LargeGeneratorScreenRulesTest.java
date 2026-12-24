@@ -107,8 +107,10 @@ class LargeGeneratorScreenRulesTest {
 
     @Test
     void theTripLineFitsThe54Pixels() throws IOException {
-        var file = RepositoryFiles.resolve(
-                Path.of("common/src/generated/resources/assets/projectnublar/lang/en_us.json"));
+        var file =
+                RepositoryFiles.resolve(
+                        Path.of(
+                                "common/src/generated/resources/assets/projectnublar/lang/en_us.json"));
         var english = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         startRide();
         assertTripLine(20);
@@ -132,12 +134,13 @@ class LargeGeneratorScreenRulesTest {
     private static int tripWidth(String line) {
         int width = 0;
         for (int i = 0; i < line.length(); i++) {
-            width += switch (line.charAt(i)) {
-                case 'i', ':' -> 2;
-                case ' ' -> 4;
-                case '…' -> 8;
-                default -> 6;
-            };
+            width +=
+                    switch (line.charAt(i)) {
+                        case 'i', ':' -> 2;
+                        case ' ' -> 4;
+                        case '…' -> 8;
+                        default -> 6;
+                    };
         }
         return width;
     }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:anidlesequencerwithafullbufferonatrippedlineislitfor100ticksandthendark",
+  "max_ticks": 360,
+  "structure": "projectnublar:herd_arena"
+}

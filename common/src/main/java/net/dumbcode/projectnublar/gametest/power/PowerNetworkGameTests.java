@@ -139,16 +139,21 @@ public final class PowerNetworkGameTests {
         receiver.setEnergy(0);
         source.setEnergy(1000);
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    helper.assertValueEqual(source.getEnergy(), 800, "first payment");
-                    helper.assertValueEqual(receiver.getEnergy(), 200, "first delivery");
-                    BlockPos cable = master.east(2);
-                    helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
-                    runFrozenTicks(helper, steps);
-                    helper.assertValueEqual(source.getEnergy(), steps == 0 ? 800 : 600, "source");
-                    helper.assertValueEqual(receiver.getEnergy(), steps == 0 ? 200 : 400, "load");
-                    helper.assertValueEqual(networkOf(helper, cable) != null, steps == 1, "joined");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(source.getEnergy(), 800, "first payment");
+                            helper.assertValueEqual(receiver.getEnergy(), 200, "first delivery");
+                            BlockPos cable = master.east(2);
+                            helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
+                            runFrozenTicks(helper, steps);
+                            helper.assertValueEqual(
+                                    source.getEnergy(), steps == 0 ? 800 : 600, "source");
+                            helper.assertValueEqual(
+                                    receiver.getEnergy(), steps == 0 ? 200 : 400, "load");
+                            helper.assertValueEqual(
+                                    networkOf(helper, cable) != null, steps == 1, "joined");
+                        })
                 .thenSucceed();
     }
 

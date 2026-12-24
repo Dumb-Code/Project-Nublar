@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:aworkingmachineonatrippedlinestopsafter5secondsasbefore",
+  "max_ticks": 170,
+  "structure": "projectnublar:herd_arena"
+}

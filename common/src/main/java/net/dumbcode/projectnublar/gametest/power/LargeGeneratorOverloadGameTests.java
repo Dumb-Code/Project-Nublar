@@ -156,8 +156,9 @@ public final class LargeGeneratorOverloadGameTests {
                 .thenExecuteAfter(200, () -> assertCountdown(machine, menu, 196, 10))
                 .thenExecuteAfter(195, () -> assertCountdown(machine, menu, 1, 1))
                 .thenExecuteAfter(1, () -> assertTrip(machine, 800))
-                .thenExecute(() -> assertNoCountdown(machine, menu,
-                        "gui.projectnublar.large_generator.tripped"))
+                .thenExecute(() ->
+                        assertNoCountdown(
+                                machine, menu, "gui.projectnublar.large_generator.tripped"))
                 .thenSucceed();
     }
 
@@ -188,8 +189,9 @@ public final class LargeGeneratorOverloadGameTests {
                 .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 396, 20))
                 .thenExecute(() -> changeLoad(consumers, 50))
                 .thenExecuteAfter(1, () -> assertRunning(machine, false))
-                .thenExecute(() -> assertNoCountdown(machine, menu,
-                        "gui.projectnublar.large_generator.working"))
+                .thenExecute(() ->
+                        assertNoCountdown(
+                                machine, menu, "gui.projectnublar.large_generator.working"))
                 .thenSucceed();
     }
 
@@ -208,8 +210,11 @@ public final class LargeGeneratorOverloadGameTests {
                 .thenExecute(() -> observer.core().showTripIn(305))
                 .thenExecuteAfter(1, () -> assertUpdates(observer, 2, trip))
                 .thenExecute(() -> observer.core().showTripIn(305))
-                .thenExecuteAfter(1, () -> helper.assertValueEqual(
-                        observer.core().blockUpdatesSent(), 3, "11 ticks of drift"))
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertValueEqual(
+                                        observer.core().blockUpdatesSent(), 3, "11 ticks of drift"))
                 .thenSucceed();
     }
 
@@ -238,16 +243,20 @@ public final class LargeGeneratorOverloadGameTests {
         var machine = full(helper);
         load(machine, 100);
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    var client = machine.copy(machine.update());
-                    long now = helper.getLevel().getGameTime();
-                    for (int elapsed = 16; elapsed <= 396; elapsed += 20) {
-                        long time = now + elapsed;
-                        helper.assertTrue(client.hoverLinesKey(time - 1)
-                                != client.hoverLinesKey(time), "stale hover at " + elapsed);
-                        assertHover(helper, client, time, 19 - (elapsed - 16) / 20);
-                    }
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var client = machine.copy(machine.update());
+                            long now = helper.getLevel().getGameTime();
+                            for (int elapsed = 16; elapsed <= 396; elapsed += 20) {
+                                long time = now + elapsed;
+                                helper.assertTrue(
+                                        client.hoverLinesKey(time - 1)
+                                                != client.hoverLinesKey(time),
+                                        "stale hover at " + elapsed);
+                                assertHover(helper, client, time, 19 - (elapsed - 16) / 20);
+                            }
+                        })
                 .thenSucceed();
     }
 
@@ -281,7 +290,8 @@ public final class LargeGeneratorOverloadGameTests {
     private static void assertHover(
             GameTestHelper helper, GeneratorBlockEntity client, long now, int seconds) {
         Component line = hoverState(client, now);
-        helper.assertTrue(line.getContents() instanceof TranslatableContents text
+        helper.assertTrue(
+                line.getContents() instanceof TranslatableContents text
                         && text.getKey().equals("gui.projectnublar.large_generator.overload_trip")
                         && text.getArgs().length == 1
                         && Integer.toString(seconds).equals(text.getArgs()[0]),
@@ -307,8 +317,11 @@ public final class LargeGeneratorOverloadGameTests {
         var tag = machine.update();
         helper.assertValueEqual(tag.getLongOr("trip_at_game_time", 0), 0L, "old trip time");
         Component line = hoverState(machine.copy(tag), helper.getLevel().getGameTime());
-        helper.assertTrue(line.getContents() instanceof TranslatableContents text
-                && text.getKey().equals(state) && text.getArgs().length == 0, "state " + line);
+        helper.assertTrue(
+                line.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals(state)
+                        && text.getArgs().length == 0,
+                "state " + line);
     }
 
     private static void assertDark(GameTestHelper helper, List<TestConsumerBlockEntity> consumers) {
@@ -599,9 +612,13 @@ public final class LargeGeneratorOverloadGameTests {
                 .thenExecuteAfter(2, () -> assertEvents(machine, 1, 0))
                 .thenExecuteAfter(1, () -> assertTrip(machine, 800))
                 .thenExecute(() -> assertEvents(machine, 1, 1))
-                .thenExecuteAfter(1, () -> helper.assertValueEqual(
-                        GeneratorSounds.lastEdgeEvent(machine.core()),
-                        GeneratorSounds.LARGE.fuelOut(), "burning stopped"))
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertValueEqual(
+                                        GeneratorSounds.lastEdgeEvent(machine.core()),
+                                        GeneratorSounds.LARGE.fuelOut(),
+                                        "burning stopped"))
                 .thenExecuteAfter(50, () -> assertEvents(machine, 1, 1))
                 .thenSucceed();
     }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:asteadyloadsyncsthetriptimeonce",
+  "max_ticks": 115,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atthetopplantmatterrateandfactor10eachticktakes10units",
+  "function": "projectnublar:atthetopplantmatterrateandfactor10eachticktakes10units",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

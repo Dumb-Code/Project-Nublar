@@ -279,8 +279,7 @@ public final class LargeGeneratorMenuGameTests {
     }
 
     // Replay the opening inventory, slot changes and the signed data halves.
-    static LargeGeneratorMenu clientCopy(
-            LargeGeneratorFixtures machine, LargeGeneratorMenu menu) {
+    static LargeGeneratorMenu clientCopy(LargeGeneratorFixtures machine, LargeGeneratorMenu menu) {
         menu.broadcastChanges();
         var player = machine.helper().makeMockPlayer(GameType.SURVIVAL);
         var type = MenuTypeInit.LARGE_GENERATOR_MENU.get();
