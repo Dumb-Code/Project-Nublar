@@ -36,7 +36,6 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
@@ -494,11 +493,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private boolean startingNeedsSet;
     /** Local to this hatch. A loaded baby has no opening to finish. */
     private long eggClimbEnd;
-    /**
-     * Client: the vertex colours of each layer ({@link #layerVertexColours}), made the first time
-     * the animal draws. Not saved.
-     */
-    private @Nullable RecolourCache recolourCache;
     /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
      * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
@@ -3400,22 +3394,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         String name = dinoLayer == null ? BASE_LAYER : dinoLayer.getLayerName();
         return this.getDinoData().colourOf(name).argb();
-    }
-
-    /**
-     * Client: the vertex colours of the base pass at index 0 and of each of {@code layers} at its
-     * index plus 1 (F1.5 Task 8c, D587). Made again only when the colours, the sex, the species
-     * projection or the layer list changes, so the renderer may call it every frame.
-     *
-     * @param layers this animal's layers, {@link #getLayers()}
-     * @return the vertex colours
-     */
-    public LayerVertexColours layerVertexColours(List<DinoLayer> layers) {
-        if (this.recolourCache == null) {
-            this.recolourCache = new RecolourCache();
-        }
-        return this.recolourCache.colours(getDinoData(), SpeciesRegistry.projection(getType()),
-                layers);
     }
 
     /**

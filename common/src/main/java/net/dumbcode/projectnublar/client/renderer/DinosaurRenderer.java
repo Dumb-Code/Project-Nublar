@@ -22,8 +22,6 @@ import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderCounts;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
-import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
@@ -85,20 +83,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             DataTicket.create("projectnublar_dinosaur_texture", Identifier.class);
     /** The animal is dead: its death clip lays the body beside its position, where the shadow would be. */
     private static final DataTicket<Boolean> DEAD = DataTicket.create("projectnublar_dinosaur_dead", Boolean.class);
-    // No animal has data for the next four: they serve only DinoColourLayer, which no renderer registers.
-    /** Per colour layer, by its position in {@link Dinosaur#getLayers()}: its ARGB colour. */
-    static final DataTicket<int[]> LAYER_COLOURS = DataTicket.create("projectnublar_dinosaur_layer_colours", int[].class);
-    /** Per colour layer, by its position in {@link Dinosaur#getLayers()}: {@link DinoLayer#isVisibleFor}. */
-    static final DataTicket<boolean[]> LAYER_VISIBLE = DataTicket.create("projectnublar_dinosaur_layer_visible", boolean[].class);
-    /**
-     * The vertex colours of the base pass at index 0 and of each colour layer at its position in
-     * {@link Dinosaur#getLayers()} plus 1 ({@link Dinosaur#layerVertexColours}).
-     */
-    static final DataTicket<LayerVertexColours> RECOLOURS =
-            DataTicket.create("projectnublar_dinosaur_recolours", LayerVertexColours.class);
-    /** How the coloured layers draw this frame ({@link IrisHook#mode()}). */
-    static final DataTicket<RecolourMode> RECOLOUR_MODE =
-            DataTicket.create("projectnublar_dinosaur_recolour_mode", RecolourMode.class);
     private static final DataTicket<Float> HAND_SCALE =
             DataTicket.create("projectnublar_dinosaur_hand_scale", Float.class);
     private static final DataTicket<Matrix4f> EGG_CLIMB =

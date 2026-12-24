@@ -8,7 +8,6 @@ import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -18,7 +17,6 @@ import java.util.function.Predicate;
 public class DinoLayer {
     private final String layerName;
     private final int basicLayer;
-    private final Function<Dinosaur, Boolean> renderRequirement;
     /**
      * Whether an animal shows this layer now: the eyelids of one that rests, the one horn layer of its horns. The
      * skin of an animal is not made from it ({@code SkinLooks} has its own rules), so no frame asks.
@@ -37,14 +35,9 @@ public class DinoLayer {
     private @Nullable Identifier cachedMale;
     private @Nullable Identifier cachedFemale;
 
-    public DinoLayer(String layerName, int basicLayer, Function<Dinosaur, Boolean> renderRequirement) {
+    public DinoLayer(String layerName, int basicLayer) {
         this.layerName = layerName;
         this.basicLayer = basicLayer;
-        this.renderRequirement = renderRequirement;
-    }
-
-    public DinoLayer(String layerName, int basicLayer) {
-        this(layerName,basicLayer,(b) -> true);
     }
 
     /** Sets the visibility test of this layer. Call it once, while the layer is built. */
@@ -141,6 +134,5 @@ public class DinoLayer {
     public String getLayerName() {
         return layerName;
     }
-    public Function<Dinosaur, Boolean> getRenderRequirement() {return renderRequirement;}
 
 }

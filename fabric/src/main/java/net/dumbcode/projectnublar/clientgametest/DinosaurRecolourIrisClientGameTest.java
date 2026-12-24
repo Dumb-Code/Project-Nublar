@@ -5,7 +5,6 @@ import java.util.BitSet;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.IrisHook;
-import net.dumbcode.projectnublar.client.renderer.RecolourMode;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -20,8 +19,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * and a selection that names it without the switch fails as an unknown test. With the switch and no
  * selection, it runs alone: with the pack on, the other tests' pictures differ.
  *
- * <p>The hook must have handed both recolour pipelines to Iris and the pack must be in use: the
- * mode is {@link RecolourMode#PACK_TINT} before and after the pictures, never the fallback.
+ * <p>The pack must be in use before and after the pictures ({@link IrisHook#isShaderPackInUse}).
+ * The raptor draws its finished skin with vanilla's own render type, as without a pack, and the
+ * scene checks this before each picture. So the pack lights it with its program for entities, and
+ * the mod hands no pipeline to Iris.
  *
  * <p>The pictures, all under the pack's own light, which can tint the raptor with the sky (under
  * BSL at noon the unedited raptor's pixels had a median hue near 170 degrees, though its texture is
@@ -38,8 +39,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *   <li>{@code f15_iris_raptor_far_hue}: the same raptor in a blue (HSL 200 degrees, 50 %, 40 %), a
  *       hue far from its own brown: blue across its painted layers, with surface shading still
  *       visible. At least 80 % of its changed pixels must carry the blue. A plain multiply of the
- *       texture by the colour fails this check (45 % on the hue under BSL); the mask and tint pass
- *       it.
+ *       painted texture by the colour fails this check (45 % on the hue under BSL).
  *   <li>{@code f15_iris_raptor_removed}: no raptor; the scene without it.
  * </ol>
  *
@@ -80,9 +80,10 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     /** How much darker, in HSL lightness (0 to 1), the dark rolled brown must draw at least. */
     private static final double MIN_ROLLED_DARKENING = 0.03;
 
-    // One tint across six layers reduces contrast between them even when surface shading remains.
-    // Round 1 under BSL 10.1.9 measured lightness spread of 0.161 before tint, 0.049 for blue
-    // (30.4%) and 0.039 for brown (24.2%). Allow just over two percentage points of variation.
+    // One colour on six layers reduces contrast between them even when surface shading remains.
+    // Under BSL 10.1.9 the lightness spread was 0.161 with no colour, 0.049 for blue (30.4%) and
+    // 0.039 for brown (24.2%), measured before the colours were in the skin. Allow just over two
+    // percentage points of variation.
     private static final double MIN_DETAIL_SHARE = 0.28;
     private static final double MIN_ROLLED_DETAIL_SHARE = 0.22;
 
@@ -120,26 +121,20 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
                 context.worldBuilder()
                         .adjustSettings(ClientGameTestScreenshots::configureWorld)
                         .create()) {
-            context.waitFor(client -> IrisHook.mode() != RecolourMode.RECOLOUR, PACK_LOAD_TICKS);
-            requirePackMode(context, pack);
+            context.waitFor(client -> IrisHook.isShaderPackInUse(), PACK_LOAD_TICKS);
             float tilt = context.computeOnClient(client -> sunPathRotation());
             RaptorRecolourScene.Setup setup = litSide(tilt);
             Constants.LOG.info(
                     "{} tilts the sun's path by {} degrees: from the {}", pack, tilt, setup);
             photograph(context, world, setup);
-            requirePackMode(context, pack);
+            requirePackInUse(context, pack);
         }
     }
 
-    private static void requirePackMode(ClientGameTestContext context, String pack) {
-        RecolourMode mode = context.computeOnClient(client -> IrisHook.mode());
-        if (mode != RecolourMode.PACK_TINT) {
+    private static void requirePackInUse(ClientGameTestContext context, String pack) {
+        if (!context.computeOnClient(client -> IrisHook.isShaderPackInUse())) {
             throw new IllegalStateException(
-                    "With Iris and "
-                            + pack
-                            + " the recolour mode is "
-                            + mode
-                            + ", not PACK_TINT: the hook failed and took the fallback");
+                    "Iris does not draw with " + pack + ", or it could not be asked: see the log");
         }
     }
 

@@ -2,16 +2,20 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import com.geckolib.constant.dataticket.DataTicket;
-import net.dumbcode.projectnublar.Constants;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
-import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.client.model.SkinFiles;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
+import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -21,24 +25,25 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * {@code f15b_horns_first} shows the first horn set on the female Triceratops in Advanced. {@code
  * f15b_horns_second} shows the second set at the same angle with its row checked. {@code
  * f15b_horns_hatched} shows the second set on the hatched animal in the world, half-grown, because
- * the horns of a hatchling are too small to see.
+ * the horns of a hatchling are too small to see. In each case the finished skin of the animal has
+ * the file of this one horn set, in brown, and in the preview its texels show these horns.
  */
 public final class F15bTriceratopsHornsClientGameTest implements FabricClientGameTest {
-    // Read the same per-layer visibility ticket as DinosaurPasses.
-    private static final DataTicket<boolean[]> LAYER_VISIBLE =
-            DataTicket.create("projectnublar_dinosaur_layer_visible", boolean[].class);
     // ChoiceList uses the default ListScroll spacing.
     private static final int CHOICE_ROW_PITCH = 16;
     private static final int CHOICE_TOP_PADDING = 2;
@@ -90,31 +95,49 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
         pickRow(test, set);
         String expected = HornLook.SETS.get(set);
         test.syncGenome(data -> data.lookChoices().hornSet().orElse("").equals(expected));
-        test.check(frame -> checkPreviewHorns(frame, expected));
+        checkPreviewHorns(test, expected);
         test.capture(picture);
     }
 
-    private static void checkPreviewHorns(Playtest.Frame frame, String expected) {
-        var group = EditPreviewClientGameTest.preview(frame);
-        var state = (LivingEntityRenderState) group.entities().getFirst().renderState();
-        var visible = state.getGeckolibData(LAYER_VISIBLE);
-        var layers =
-                SpeciesLayers.of(
-                        Constants.modLoc("triceratops"), VariantLayer.OWN_SET, Gender.FEMALE);
-        require(
-                visible != null && visible.length == layers.size(),
-                "Missing the Triceratops preview layer visibility");
-        boolean found = false;
-        for (int i = 0; i < layers.size(); i++) {
-            String name = layers.get(i).name();
-            if (name.startsWith("horn") && visible[i]) {
-                require(
-                        name.equals(expected),
-                        "The preview shows " + name + " instead of " + expected);
-                found = true;
+    /** Checks the horn file of the preview's skin, and each texel that shows it. */
+    private static void checkPreviewHorns(Playtest test, String expected) {
+        Identifier texture =
+                test.context.computeOnClient(client ->
+                        BakedSkins.textureOf(
+                                EditPreviewClientGameTest.animal(Playtest.frame(client))));
+        BakeKey key =
+                test.context.computeOnClient(
+                        client -> EditPreviewClientGameTest.skin(Playtest.frame(client)));
+        int place = requireHorns(key, expected, "The preview");
+        SparseLayer horns = BakedSkins.uncovered(key, place);
+        int[] skin = BakedSkins.texels(test.context, texture);
+        int wrong = 0;
+        for (int i = 0; i < horns.size(); i++) {
+            if (skin[horns.index(i)] != horns.argb(i)) {
+                wrong++;
             }
         }
-        require(found, "The preview did not show " + expected);
+        require(
+                wrong == 0,
+                wrong + " of " + horns.size() + " texels of the preview do not show " + expected);
+    }
+
+    /**
+     * Checks that a skin has one horn layer: the brown horns of a set.
+     *
+     * @return the place of the layer in the skin
+     */
+    private static int requireHorns(BakeKey key, String expected, String where) {
+        Identifier species = EntityType.getKey(EntityInit.TRICERATOPS.get());
+        // The brown horns have no colour in the name of their file.
+        Identifier wanted =
+                Objects.requireNonNull(
+                        SkinFiles.of(species, SkinSets.BASE, Gender.FEMALE).file(expected, null),
+                        expected);
+        List<Identifier> files = BakedSkins.filesOf(key);
+        List<Identifier> horns = files.stream().filter(DinosaurPasses::isHornFile).toList();
+        require(horns.equals(List.of(wanted)), where + " shows " + horns + ", not " + wanted);
+        return files.indexOf(wanted);
     }
 
     private static void pickRow(Playtest test, int index) {
@@ -176,6 +199,21 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
         test.fixture.sync();
         test.world.getConnection().waitForChunksRender();
         ClientGameTestScreenshots.requireEntityInView(test.context, id, "f15b_horns_hatched");
+        checkHatchedHorns(test, id, genome.lookChoices().hornSet().orElseThrow());
         test.fixture.capture("f15b_horns_hatched");
+    }
+
+    /** Waits for the skin of the hatched animal, and checks its horns. */
+    private static void checkHatchedHorns(Playtest test, UUID id, String expected) {
+        test.context.waitFor(client -> hatchedSkin(client, id) != null);
+        test.context.runOnClient(client ->
+                requireHorns(
+                        SkinBaker.get().keyOf(hatchedSkin(client, id)),
+                        expected,
+                        "The hatched animal"));
+    }
+
+    private static @Nullable Identifier hatchedSkin(Minecraft client, UUID id) {
+        return BakedSkins.finishedSkinOf((Dinosaur) client.level.getEntity(id));
     }
 }

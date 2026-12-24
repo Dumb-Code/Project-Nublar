@@ -4,17 +4,19 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.awt.image.BufferedImage;
 import java.util.Map;
-import java.util.Objects;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityTypes;
 import org.lwjgl.glfw.GLFW;
 
@@ -27,7 +29,9 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>{@code f15b_colour_no_donor} shows the purple base with natural detail colours. {@code
  * f15b_colour_wolf_ten} shows a faint Wolf tint on the unpainted layers. {@code
- * f15b_colour_wolf_fifty} shows a stronger Wolf tint with the same purple base.
+ * f15b_colour_wolf_fifty} shows a stronger Wolf tint with the same purple base: the Base layer of
+ * its finished skin has the same colour, and a texel of the skin that no other layer covers is the
+ * same purple.
  */
 public final class F15bAnimalColourClientGameTest implements FabricClientGameTest {
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
@@ -43,6 +47,11 @@ public final class F15bAnimalColourClientGameTest implements FabricClientGameTes
     private static final int OPACITY_SLIDER = 1;
     private static final int TINT_STRENGTH_SLIDER = 2;
     private static final int COLOUR_SLIDER_COUNT = 3;
+
+    private static final int FULL_TURN_DEGREES = 360;
+
+    /** The packed hue has 256 steps, and the channels of a texel are rounded. */
+    private static final float HUE_TOLERANCE_DEGREES = 5;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -132,11 +141,15 @@ public final class F15bAnimalColourClientGameTest implements FabricClientGameTes
         test.load(drive, unpainted);
         test.openEdit();
         var noDonor = picture(test, "f15b_colour_no_donor");
-        Integer baseTint =
-                test.context.computeOnClient(
-                        client -> EditPreviewClientGameTest.tint(Playtest.frame(client)));
-        var faint = donorPicture(test, drive, plain, 10, baseTint, "f15b_colour_wolf_ten");
-        var clear = donorPicture(test, drive, plain, 50, baseTint, "f15b_colour_wolf_fifty");
+        BaseLook purple = baseLook(test);
+        float hue = LayerTint.hueOf(purple.texel()) * FULL_TURN_DEGREES;
+        float wantedHue = LayerTint.hueOf(PURPLE.rgb()) * FULL_TURN_DEGREES;
+        require(
+                purple.packedColour() != LayerTint.NONE
+                        && Mth.degreesDifferenceAbs(hue, wantedHue) <= HUE_TOLERANCE_DEGREES,
+                "The Base layer of the skin is not purple: " + purple);
+        var faint = donorPicture(test, drive, plain, 10, purple, "f15b_colour_wolf_ten");
+        var clear = donorPicture(test, drive, plain, 50, purple, "f15b_colour_wolf_fifty");
         long faintDistance = distance(noDonor, faint);
         require(
                 faintDistance > 0 && distance(noDonor, clear) > faintDistance,
@@ -148,19 +161,42 @@ public final class F15bAnimalColourClientGameTest implements FabricClientGameTes
             DriveData drive,
             DinoData plain,
             int share,
-            Integer baseTint,
+            BaseLook purple,
             String name) {
         var genome =
                 Playtest.genome(plain.getBaseDino(), EntityTypes.WOLF, share)
                         .withLayerColours(Map.of(BASE, PURPLE));
         test.load(drive, genome);
         test.syncGenome(data -> data.donorSharePercent() == share);
-        test.check(frame ->
-                require(
-                        Objects.equals(baseTint, EditPreviewClientGameTest.tint(frame)),
-                        "Wolf changed the player's base colour"));
+        BaseLook shown = baseLook(test);
+        require(
+                shown.equals(purple),
+                "Wolf changed the player's base colour from " + purple + " to " + shown);
         return picture(test, name);
     }
+
+    /** Reads the Base layer of the skin that the preview draws now. */
+    private static BaseLook baseLook(Playtest test) {
+        var texture =
+                test.context.computeOnClient(client ->
+                        BakedSkins.textureOf(
+                                EditPreviewClientGameTest.animal(Playtest.frame(client))));
+        var key =
+                test.context.computeOnClient(
+                        client -> EditPreviewClientGameTest.skin(Playtest.frame(client)));
+        SparseLayer body = BakedSkins.uncovered(key, 0);
+        int[] skin = BakedSkins.texels(test.context, texture);
+        return new BaseLook(
+                key.layers().getFirst().packedColour(), skin[body.index(body.size() / 2)]);
+    }
+
+    /**
+     * The Base layer of a finished skin.
+     *
+     * @param packedColour its colour, as the skin is baked in it
+     * @param texel a texel of the skin that no other layer covers, as ARGB
+     */
+    private record BaseLook(int packedColour, int texel) {}
 
     private static BufferedImage picture(Playtest test, String name) {
         test.fixture.pointAtGui(2, 2);

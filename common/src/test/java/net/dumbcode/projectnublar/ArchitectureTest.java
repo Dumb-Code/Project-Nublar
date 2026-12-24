@@ -47,8 +47,8 @@ class ArchitectureTest {
     };
 
     /**
-     * The classes that used reflection when the rule was added, and IrisHook: the lead chose Iris's
-     * own pipeline hook with no dependency on Iris (F1.5 Task 8c), so it finds Iris's API by name.
+     * The classes that used reflection when the rule was added, and IrisHook: the mod has no
+     * dependency on Iris, so it finds Iris's API by name to ask whether a shader pack is in use.
      * Nested classes included.
      */
     private static final Set<String> REFLECTION_ALLOWED =

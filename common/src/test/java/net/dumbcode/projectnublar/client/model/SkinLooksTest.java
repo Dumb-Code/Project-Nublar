@@ -53,6 +53,7 @@ import net.dumbcode.projectnublar.client.renderer.bake.LookPart;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -74,6 +75,12 @@ class SkinLooksTest {
 
     /** The painted colour of every texel of a file of the test: no grey, and not white. */
     private static final int PAINTED = 0xFF7A5C33;
+
+    /**
+     * The colour in which GeckoLib draws an invisible animal that the player still sees, as one of
+     * his own team: white with an alpha of 38.
+     */
+    private static final int FAINT = 0x26FFFFFF;
 
     private static final Palette.Median BASE_MEDIAN = new Palette.Median(30, 38);
     private static final Palette.Median JW_MEDIAN = new Palette.Median(60, 70);
@@ -737,6 +744,136 @@ class SkinLooksTest {
                         .map(BakeLayer::passes)
                         .toList(),
                 "with no colours");
+    }
+
+    /** The packed colours of a raptor that wears its whole set, from the base to the eyes. */
+    private List<Integer> packedColours(DinoData genome) {
+        return lookOf(genome).own().key().layers().stream().map(BakeLayer::packedColour).toList();
+    }
+
+    private static DinoData coloured(String layer, LayerColour colour) {
+        return genome(Gender.FEMALE, "").withLayerColours(Map.of(layer("", layer), colour));
+    }
+
+    private int[] bakedSkin(DinoData genome) {
+        return baked(lookOf(genome).own());
+    }
+
+    /** A texel of the base alone, as where no other layer lies over it. */
+    private int baseTexel(DinoData genome) {
+        int[] texels = new int[BakerRig.SIDE * BakerRig.SIDE];
+        LayerCompositor.composite(texels, lookOf(genome).own().sources().get().subList(0, 1));
+        return texels[0];
+    }
+
+    @Test
+    void onlyAColouredLayerGetsARecolourShiftedFromItsMedian() {
+        DinoData genome =
+                genome(Gender.FEMALE, "")
+                        .withLayerColours(
+                                Map.of(
+                                        layer("", "back"), LayerColour.of(BROWN),
+                                        layer("", "eyes"), LayerColour.of(GREEN)));
+
+        int back = LayerTint.pack(LayerColour.of(BROWN), BASE_MEDIAN, false);
+        assertNotEquals(LayerTint.NONE, back);
+        assertEquals(
+                List.of(LayerTint.NONE, back, LayerTint.NONE, LayerTint.NONE, LayerTint.NONE),
+                packedColours(genome),
+                "base, back, stripes and belly with no colour, fixed eyes");
+    }
+
+    @Test
+    void aLayerWithNoMedianOnTheClientTakesTheHueOnly() {
+        int belly = packedColours(coloured("belly", LayerColour.of(GREEN))).get(3);
+
+        assertEquals(LayerTint.pack(LayerColour.of(GREEN), null, false), belly);
+        assertEquals(127, ARGB.blue(belly), "each texel keeps its own lightness");
+    }
+
+    /** The sliders of a layer reach its skin: here 60 % tint and 40 % opacity. */
+    @Test
+    void aLayerPacksItsTintAndOpacity() {
+        LayerColour belly = new LayerColour(GREEN, 100, 40, 60);
+
+        int packed = packedColours(coloured("belly", belly)).get(3);
+
+        assertEquals(0x96, ARGB.alpha(packed), "9 of 15 tint, 6 of 15 opacity");
+        assertEquals(LayerTint.pack(belly, null, false), packed);
+    }
+
+    /**
+     * At 0 % tint strength a layer goes back to its painted colour, and at 100 % it has its own.
+     */
+    @Test
+    void aLayerWithNoTintStrengthDrawsItsPaintedTexels() {
+        assertEquals(PAINTED, baseTexel(coloured("base", new LayerColour(GREEN, 100, 100, 0))));
+
+        int green = baseTexel(coloured("base", new LayerColour(GREEN, 100, 100, 100)));
+        assertEquals(LayerTint.hueOf(GREEN), LayerTint.hueOf(green), 2F / 256);
+    }
+
+    /** Nothing is under the base, so its opacity never draws. */
+    @Test
+    void theBaseIsAlwaysSolid() {
+        DinoData genome = coloured("base", new LayerColour(BROWN, 100, 0, 60));
+
+        BakeLayer base = lookOf(genome).own().key().layers().getFirst();
+
+        assertEquals(0x9F, ARGB.alpha(base.packedColour()), "its tint strength stays");
+        assertEquals(255, ARGB.alpha(baseTexel(genome)));
+    }
+
+    /** The opacity has 16 steps, so 98 % is solid too. */
+    @Test
+    void aSeeThroughLayerIsNotSolid() {
+        assertEquals(2, passesOfTheBelly(100));
+        assertEquals(2, passesOfTheBelly(98));
+        assertEquals(1, passesOfTheBelly(50));
+        assertEquals(1, passesOfTheBelly(0));
+    }
+
+    private int passesOfTheBelly(int opacityPercent) {
+        LayerColour belly = new LayerColour(GREEN, 100, opacityPercent, 100);
+        return lookOf(coloured("belly", belly)).own().key().layers().get(3).passes();
+    }
+
+    /** The Edit page changes the genome of the Sequencer in place; its preview must follow. */
+    @Test
+    void aGenomeColouredAgainInPlaceGetsItsNewRecolour() {
+        DrawnSkin state = new DrawnSkin();
+        SkinLooks.Source source = source();
+        DinoData genome = brownBack(genome(Gender.FEMALE, ""));
+        Look brown = SkinLooks.lookOf(state, animal(RAPTOR, genome, ANIMAL, 0), source);
+
+        genome.setLayerColours(Map.of(layer("", "back"), LayerColour.of(GREEN)));
+        Look green = SkinLooks.lookOf(state, animal(RAPTOR, genome, ANIMAL, 0), source);
+
+        assertEquals(
+                LayerTint.pack(LayerColour.of(BROWN), BASE_MEDIAN, false),
+                brown.own().key().layers().get(1).packedColour());
+        assertEquals(
+                LayerTint.pack(LayerColour.of(GREEN), BASE_MEDIAN, false),
+                green.own().key().layers().get(1).packedColour());
+    }
+
+    /**
+     * The skin of an invisible animal is that of any other one, and solid, so the colour of
+     * GeckoLib alone makes it faint: one alpha over the whole body, and no hole in it.
+     */
+    @Test
+    void anInvisibleAnimalThatThePlayerSeesDrawsItsSkinInOneFaintAlpha() {
+        LayerColour halfClear = new LayerColour(GREEN, 100, 40, 100);
+        DinoData genome =
+                genome(Gender.FEMALE, "")
+                        .withLayerColours(
+                                Map.of(layer("", "base"), halfClear, layer("", "back"), halfClear));
+
+        int[] plain = bakedSkin(genome(Gender.FEMALE, ""));
+        assertEquals(0x267A5C33, ARGB.multiply(plain[0], FAINT), "its painted colour, faint");
+        for (int texel : bakedSkin(genome)) {
+            assertEquals(0x26, ARGB.alpha(ARGB.multiply(texel, FAINT)));
+        }
     }
 
     @Test

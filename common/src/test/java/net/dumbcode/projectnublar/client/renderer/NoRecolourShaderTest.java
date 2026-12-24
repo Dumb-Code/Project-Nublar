@@ -1,0 +1,140 @@
+package net.dumbcode.projectnublar.client.renderer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import net.dumbcode.projectnublar.RepositoryFiles;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Dinosaurs draw with vanilla's own render types and have no shader of the mod, so no resource pack
+ * and no shader pack can break their colours. The rules hold for the files of every module that is
+ * in the mod.
+ */
+class NoRecolourShaderTest {
+    private static final List<String> MODULES =
+            List.of("common", "fabric", "neoforge", "nublar-gui");
+
+    private static final Pattern MAKES_A_RENDER_TYPE =
+            Pattern.compile("\\bRenderType\\s*(\\.\\s*create\\s*\\(|::\\s*create\\b)");
+
+    @Test
+    void theResourcesHaveNoRecolourShader() throws IOException {
+        List<Path> shaders = files("resources", file -> isIn(file, "shaders"));
+
+        assertFalse(shaders.isEmpty(), "the shader of the Incubator's bed is not found");
+        assertEquals(List.of(), those(shaders, file -> file.toString().contains("recolour")));
+    }
+
+    @Test
+    void noFileNamesTheRecolourShader() throws IOException {
+        List<Path> texts = new ArrayList<>(sources());
+        texts.addAll(files("resources", file -> isIn(file, "shaders") || isAccessFile(file)));
+
+        assertEquals(List.of(), those(texts, file -> read(file).contains("dino_recolour")));
+    }
+
+    /**
+     * A render type of the mod needs a pipeline of its own or a copy of vanilla's, which a shader
+     * pack does not know. So the method is closed again for both loaders.
+     */
+    @Test
+    void theModMakesNoRenderTypeWithCreate() throws IOException {
+        assertTrue(MAKES_A_RENDER_TYPE.matcher("RenderType.create(\"name\", setup)").find());
+        assertTrue(MAKES_A_RENDER_TYPE.matcher("RenderType\n    .create(name)").find());
+        assertEquals(
+                List.of(),
+                those(sources(), file -> MAKES_A_RENDER_TYPE.matcher(read(file)).find()));
+
+        List<Path> access = files("resources", NoRecolourShaderTest::isAccessFile);
+        assertEquals(2, access.size(), access.toString());
+        assertEquals(List.of(), those(access, file -> read(file).contains("RenderType create")));
+    }
+
+    @Test
+    void noPipelineIsHandedToIris() throws IOException {
+        assertEquals(List.of(), those(sources(), file -> read(file).contains("assignPipeline")));
+    }
+
+    /**
+     * GeckoLib draws an invisible animal that the player still sees in a faint colour, with a type
+     * that blends. The renderer of the dinosaurs keeps both.
+     */
+    @Test
+    void theRendererKeepsTheTypeAndTheColourOfGeckoLib() throws IOException {
+        Path file = Path.of("common/src/main/java/net/dumbcode/projectnublar/client/renderer");
+        String source = read(RepositoryFiles.resolve(file.resolve("DinosaurRenderer.java")));
+
+        assertTrue(source.contains("extends GeoEntityRenderer<"));
+        assertFalse(source.contains(" getRenderType("));
+        assertFalse(source.contains(" getRenderColor("));
+    }
+
+    @Test
+    void withNoIrisNoShaderPackIsInUse() {
+        assertFalse(IrisHook.isShaderPackInUse(), "the first question looks Iris up");
+        assertFalse(IrisHook.isShaderPackInUse());
+    }
+
+    private static boolean isIn(Path file, String folder) {
+        for (Path part : file) {
+            if (part.toString().equals(folder)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isAccessFile(Path file) {
+        String name = file.getFileName().toString();
+        return name.equals("accesstransformer.cfg") || name.endsWith(".accesswidener");
+    }
+
+    /** Every Java file of the mod. */
+    private static List<Path> sources() throws IOException {
+        List<Path> sources = files("java", file -> file.toString().endsWith(".java"));
+        assertTrue(
+                sources.stream().anyMatch(file -> file.endsWith("client/renderer/IrisHook.java")),
+                "the sources are not found");
+        return sources;
+    }
+
+    /** The files of one kind in the main sources of every module. */
+    private static List<Path> files(String kind, Predicate<Path> wanted) throws IOException {
+        List<Path> found = new ArrayList<>();
+        for (String module : MODULES) {
+            Path folder = RepositoryFiles.resolve(Path.of(module, "src", "main", kind));
+            if (!Files.isDirectory(folder)) {
+                continue;
+            }
+            try (Stream<Path> files = Files.walk(folder)) {
+                files.filter(Files::isRegularFile)
+                        .filter(file -> wanted.test(folder.relativize(file)))
+                        .forEach(found::add);
+            }
+        }
+        return found;
+    }
+
+    private static List<Path> those(List<Path> files, Predicate<Path> which) {
+        return files.stream().filter(which).toList();
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + file, e);
+        }
+    }
+}

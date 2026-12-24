@@ -188,7 +188,6 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.drawnSkin", CLIENT_ONLY),
                     notSaved("Dinosaur.modelOfLastFrame", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnHandScale", CLIENT_ONLY),
-                    notSaved("Dinosaur.recolourCache", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved(
                             "Dinosaur.effectStamp",

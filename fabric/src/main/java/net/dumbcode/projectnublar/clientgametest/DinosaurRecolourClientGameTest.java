@@ -27,6 +27,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       pixels ({@link RaptorRecolourScene#body}).
  * </ol>
  *
+ * <p>In each picture the raptor is one pass: its finished skin, with its colours in the texture,
+ * and vanilla's render type. The scene checks this before it takes a picture.
+ *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
  * where the body layers retain their surface shading. The same pictures with a shader pack are in

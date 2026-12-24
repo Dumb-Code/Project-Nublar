@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
  */
 class SpeciesProjectionTest {
     private static final Identifier REX = Identifier.fromNamespaceAndPath("projectnublar", "rex");
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
 
     @BeforeAll
     static void bootstrap() {
@@ -77,7 +78,7 @@ class SpeciesProjectionTest {
             SpeciesProjection decoded = SpeciesProjection.STREAM_CODEC.decode(buf);
             assertEquals(projection, decoded);
             assertEquals(List.of(first, shared, last), decoded.layers());
-            assertEquals(shared.median(), decoded.medianOf("base", Gender.MALE));
+            assertEquals(shared.median(), decoded.medianOf(BASE, Gender.MALE));
             assertEquals(0, buf.readableBytes());
         } finally {
             buf.release();
@@ -170,7 +171,7 @@ class SpeciesProjectionTest {
         SpeciesProjection projection = new SpeciesProjection(REX, 4.0F, "cretaceous");
 
         assertEquals(List.of(), projection.medians());
-        assertNull(projection.medianOf("base", Gender.MALE));
+        assertNull(projection.medianOf(BASE, Gender.MALE));
     }
 
     /**
@@ -258,11 +259,12 @@ class SpeciesProjectionTest {
                                 median("base", Gender.MALE, 33.5F),
                                 median("belly", Gender.FEMALE, 67.5F)));
 
-        assertEquals(33.5F, projection.medianOf("base", Gender.MALE).lightness());
-        assertEquals(40F, projection.medianOf("base", Gender.FEMALE).lightness());
-        assertEquals(67.5F, projection.medianOf("belly", Gender.FEMALE).lightness());
-        assertNull(projection.medianOf("belly", Gender.MALE));
-        assertNull(projection.medianOf("pattern", Gender.MALE));
+        VariantLayer belly = VariantLayer.ownSet("belly");
+        assertEquals(33.5F, projection.medianOf(BASE, Gender.MALE).lightness());
+        assertEquals(40F, projection.medianOf(BASE, Gender.FEMALE).lightness());
+        assertEquals(67.5F, projection.medianOf(belly, Gender.FEMALE).lightness());
+        assertNull(projection.medianOf(belly, Gender.MALE));
+        assertNull(projection.medianOf(VariantLayer.ownSet("pattern"), Gender.MALE));
     }
 
     /** Two sets with a layer of one name each keep their own median. */
@@ -286,10 +288,8 @@ class SpeciesProjectionTest {
         assertEquals(61F, projection.medianOf(sornaBack, Gender.FEMALE).lightness());
         assertNull(projection.medianOf(sornaBack, Gender.MALE));
         assertNull(projection.medianOf(new VariantLayer("jw", "base"), Gender.MALE));
-        assertEquals(
-                40F, projection.medianOf(VariantLayer.ownSet("base"), Gender.MALE).lightness());
-        assertEquals(40F, projection.medianOf("base", Gender.MALE).lightness());
-        assertNull(projection.medianOf("back", Gender.FEMALE));
+        assertEquals(40F, projection.medianOf(BASE, Gender.MALE).lightness());
+        assertNull(projection.medianOf(VariantLayer.ownSet("back"), Gender.FEMALE));
     }
 
     private static SpeciesProjection.LayerMedian medianOfSorna(

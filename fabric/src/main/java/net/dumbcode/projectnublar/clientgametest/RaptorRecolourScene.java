@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
@@ -28,17 +29,21 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The scene of the recolour client GameTests (F1.5 Task 8c): one Velociraptor side-on, five blocks
  * from the player, in a world frozen before the raptor exists, so every run draws the first frame
  * of its idle animation. The hatch's rolled colour goes onto every colour layer. The last picture
  * shows the scene after the raptor is removed. The checks count only the raptor's body pixels
- * ({@link #body}).
+ * ({@link #body}). Before each picture the raptor draws the finished skin of its colours, in one
+ * pass with vanilla's own render type ({@link #requireOnePass}).
  *
  * <p>Close-ups ({@link #closeUps}) look at the head, with its fixed eyes and teeth, and at the
  * flank and belly, from about a block and a half, for a person or an agent to judge.
@@ -49,6 +54,9 @@ final class RaptorRecolourScene {
 
     private static final float FULL_TURN_DEGREES = 360F;
     private static final int SETTLE_TICKS = 5;
+
+    /** The skins of a frame are made one by one, and the game first reads their layer files. */
+    private static final int SKIN_TIMEOUT_TICKS = 200;
 
     /** A pixel differs when one channel moved by at least this, of 255. */
     private static final int MIN_CHANNEL_DIFFERENCE = 16;
@@ -137,6 +145,7 @@ final class RaptorRecolourScene {
         world.getConnection().waitForChunksRender();
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> requireSideOn(client, raptor, setup.raptorYaw));
+        requireOnePass(context, raptor);
         ClientGameTestScreenshots.requireEntityInView(context, raptor, screenshot);
         return raptor;
     }
@@ -175,12 +184,48 @@ final class RaptorRecolourScene {
     }
 
     /**
-     * Gives every colour layer of the raptor the test hatch colour {@code rgb} and waits for it.
+     * Waits for the finished skin of the raptor's present colours, and checks that each draw of the
+     * raptor by the game is this skin in one white pass of vanilla's cutout type. So the colours
+     * are in the texture, and a shader pack lights them as those of any other animal. A pack can
+     * draw the raptor a second time, for its shadow.
+     */
+    private static void requireOnePass(ClientGameTestContext context, UUID id) {
+        context.waitFor(client -> finishedSkin(client, id) != null, SKIN_TIMEOUT_TICKS);
+        Identifier skin = context.computeOnClient(client -> finishedSkin(client, id));
+        List<DrawnFrames.Frame> frame = GameDraws.ofSpecies(context, id, 1).getFirst();
+        if (frame.isEmpty()) {
+            throw new IllegalStateException("The game does not draw the velociraptor");
+        }
+        for (DrawnFrames.Frame draw : frame) {
+            DrawnAnimal drawn = draw.drawn();
+            if (!drawn.types().equals(List.of(RenderTypes.entityCutout(skin)))
+                    || !drawn.colours().equals(List.of(Set.of(ARGB.white(1F))))) {
+                throw new IllegalStateException(
+                        "The velociraptor does not draw "
+                                + skin
+                                + " in one white pass: "
+                                + drawn.types()
+                                + " in "
+                                + drawn.colours());
+            }
+        }
+    }
+
+    private static @Nullable Identifier finishedSkin(Minecraft client, UUID id) {
+        return client.level.getEntity(id) instanceof Dinosaur raptor
+                ? BakedSkins.finishedSkinOf(raptor)
+                : null;
+    }
+
+    /**
+     * Gives every colour layer of the raptor the test hatch colour {@code rgb} and waits until it
+     * draws the skin of that colour.
      */
     static void colour(
             ClientGameTestContext context, TestSingleplayerContext world, UUID raptor, int rgb) {
         world.getServer().runOnServer(server -> giveRolledColour(server.overworld(), raptor, rgb));
         context.waitFor(client -> hasColour(client, raptor, rgb));
+        requireOnePass(context, raptor);
         context.waitTicks(SETTLE_TICKS);
     }
 

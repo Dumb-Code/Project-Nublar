@@ -5,6 +5,8 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.geckolib.constant.DataTickets;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
@@ -14,6 +16,7 @@ import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityDimensions;
@@ -42,8 +45,8 @@ import org.lwjgl.glfw.GLFW;
  * pattern, with no hole through which the box shows (lead, 2026-12-13). {@code
  * f15_p10_card_brachiosaurus}, {@code f15_p10_card_triceratops} and {@code
  * f15_p10_card_dilophosaurus} show the same animals whole on the Sequence tab's card. The code
- * check of both reads the game's own draw of the animal into the picture: each pass draws opaque
- * vertices ({@link DinosaurPasses}).
+ * check of both reads the game's own draw of the animal into the picture: one pass with opaque
+ * vertices draws a finished skin that is made of every layer file ({@link DinosaurPasses}).
  */
 public final class EditPreviewClientGameTest implements FabricClientGameTest {
     private static final int TURN_DEGREES = 60;
@@ -137,7 +140,7 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
 
     /**
      * Shows a species alone on the drive and turns it side-on, then checks the game's own next draw
-     * of it into the preview's picture: its skin and every colour layer with opaque vertices.
+     * of it into the preview's picture: one opaque pass, whose skin has every layer.
      */
     private static void checkPreviewLayers(Playtest test, EntityType<? extends Dinosaur> type) {
         String name = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
@@ -157,14 +160,14 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                 test.context.computeOnClient(client -> DinosaurPasses.arm(client, type));
         test.context.waitFor(client -> passes.hasDrawn());
         String where = "The preview of " + name;
-        test.context.runOnClient(client -> passes.requireEveryLayer(client, where));
+        test.context.runOnClient(client -> passes.requireEveryLayer(where));
         test.capture("f15_p10_layers_" + name);
     }
 
     /**
      * Shows a species alone on the drive while the Sequence tab shows, then checks the game's own
-     * draw of the card's new picture: one animal of the species alone in the card, its skin and
-     * every colour layer with opaque vertices.
+     * draw of the card's new picture: one animal of the species alone in the card, in one opaque
+     * pass, whose skin has every layer.
      */
     private static void checkCardLayers(Playtest test, EntityType<? extends Dinosaur> type) {
         String name = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
@@ -185,7 +188,7 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                     "The card does not draw one " + name + " alone: " + groups.size() + " groups");
         });
         String where = "The card of " + name;
-        test.context.runOnClient(client -> passes.requireEveryLayer(client, where));
+        test.context.runOnClient(client -> passes.requireEveryLayer(where));
         test.capture("f15_p10_card_" + name);
     }
 
@@ -265,8 +268,29 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
         return groups;
     }
 
+    /** Returns the vertex colour of the shown animal: black for a censored one, else white. */
     static Integer tint(Playtest.Frame frame) {
-        var dinosaur = (LivingEntityRenderState) preview(frame).entities().getFirst().renderState();
+        var dinosaur = (LivingEntityRenderState) animal(frame);
         return dinosaur.getGeckolibData(DataTickets.RENDER_COLOR);
+    }
+
+    /** Returns the render state of the animal of the preview. */
+    static EntityRenderState animal(Playtest.Frame frame) {
+        return preview(frame).entities().getFirst().renderState();
+    }
+
+    /** Returns the key of the finished skin that the animal of the preview draws. */
+    static BakeKey skin(Playtest.Frame frame) {
+        BakeKey key = BakedSkins.keyOf(animal(frame));
+        require(key != null, "The preview draws no finished skin");
+        return key;
+    }
+
+    /**
+     * Returns the colour in which the skin of the preview has its Base layer, packed as {@link
+     * LayerTint#pack} does; {@link LayerTint#NONE} for the painted colour.
+     */
+    static int baseColour(Playtest.Frame frame) {
+        return skin(frame).layers().getFirst().packedColour();
     }
 }

@@ -247,28 +247,10 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
      * @return the median, or null when the species names none for that layer of that set and sex
      */
     public Palette.@Nullable Median medianOf(VariantLayer layer, Gender sex) {
-        return medianOf(layer.variant(), layer.layer(), sex);
-    }
-
-    /**
-     * Returns the median of one layer of the base set for one sex, as
-     * {@link #medianOf(VariantLayer, Gender)} does. The renderer calls it each frame for each
-     * coloured layer, so it makes no {@link VariantLayer}.
-     *
-     * @param layer the layer name, {@code base} for the base pass
-     * @param sex   the animal's gender
-     * @return the median, or null when the species names none for that layer and sex
-     */
-    public @Nullable Palette.Median medianOf(String layer, Gender sex) {
-        return medianOf(VariantLayer.OWN_SET, layer, sex);
-    }
-
-    private Palette.@Nullable Median medianOf(String set, String layer, Gender sex) {
         Palette.Median forBothSexes = null;
         for (int i = 0; i < layers.size(); i++) {
             LayerMedian entry = layers.get(i);
-            if (entry.median() == null || !entry.layer().variant().equals(set)
-                    || !entry.layer().layer().equals(layer)) {
+            if (entry.median() == null || !entry.layer().equals(layer)) {
                 continue;
             }
             if (entry.sex() == sex) {
