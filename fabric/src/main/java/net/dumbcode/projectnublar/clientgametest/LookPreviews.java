@@ -343,7 +343,10 @@ final class LookPreviews {
                         female,
                         SkinSets.BASE,
                         new LayerPicks(Map.of(BaseSpecies.BASE_LAYER, SkinSets.BASE), reversed));
-        load(test, drive, genome, now -> now.lookChoices().equals(genome.lookChoices()));
+        // A player may order the layers once every skin set of the species hatched from the drive.
+        // Before that the page and the synthesis leave the order out.
+        DriveData hatched = drive.withHatch(Body.TYRANNOSAURUS.type());
+        load(test, hatched, genome, now -> now.lookChoices().equals(genome.lookChoices()));
         List<String> expected = reversed.stream().map(VariantLayer::layer).toList();
         // The preview keeps the skin before until the new one is finished.
         List<String> drawn =
