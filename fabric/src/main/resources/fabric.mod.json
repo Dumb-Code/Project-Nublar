@@ -163,6 +163,7 @@
             "net.dumbcode.projectnublar.clientgametest.CarcassClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.CullingClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.TurnToDinosaurClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.FenceUnloadClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MotionClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SwimEdgeClientGameTest"
         ]
