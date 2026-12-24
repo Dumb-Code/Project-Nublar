@@ -1,0 +1,254 @@
+package net.dumbcode.projectnublar.client.renderer.mask;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.loading.definition.geometry.Geometry;
+import com.geckolib.util.RenderUtil;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.Constants;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.Test;
+
+/** The eyes of an animal that shine in the dark: their colours, their bones and their sides. */
+class EyeshineMaskTest {
+    private static final String ASSETS = "/assets/projectnublar/";
+    private static final int SKIN = 1024;
+    private static final int GRID = 4;
+    private static final int PIXELS_PER_BLOCK = 16;
+
+    /** The amber gold of the Velociraptor, and the brightness of its pupil. */
+    private static final int AMBER = 0xFFB93C;
+
+    private static final double PUPIL = 0.55;
+
+    @Test
+    void aNearBlackPupilOfTheVelociraptorTakesFiftyFivePercentOfTheColour() {
+        SparseLayer shine = shineOf(0xFF000004, 0xFF070202, 0xFF181818, 0xFF190000).texels();
+
+        assertEquals(0xFF8C6621, shine.argb(0));
+        assertEquals(0xFF8C6621, shine.argb(1));
+        assertEquals(0xFF8C6621, shine.argb(2));
+        assertEquals(0xFFFFB93C, shine.argb(3), "a channel of 25 is iris");
+    }
+
+    @Test
+    void aNearWhiteHighlightStaysWhite() {
+        SparseLayer shine = shineOf(0xFFE5E5E5, 0xFFFDFEFF, 0xFFDCDCDC, 0xFFFFFFDB).texels();
+
+        assertEquals(0xFFFFFFFF, shine.argb(0));
+        assertEquals(0xFFFFFFFF, shine.argb(1));
+        assertEquals(0xFFFFFFFF, shine.argb(2));
+        assertEquals(0xFFFFB93C, shine.argb(3), "a channel of 219 is iris");
+    }
+
+    @Test
+    void theIrisTakesTheSpeciesColour() {
+        SparseLayer shine = shineOf(0xFFA4AF4F, 0x1A77403B, 0xFFD7D84A, 0xFF778A3B).texels();
+
+        assertEquals(4, shine.size());
+        for (int i = 0; i < shine.size(); i++) {
+            assertEquals(0xFFFFB93C, shine.argb(i));
+        }
+    }
+
+    /** A black texel that is too faint for the eyes layer must not become an opaque black one. */
+    @Test
+    void everyOtherTexelIsFullyClear() {
+        SparseLayer shine = shineOf(0xFF000000, 0x19000000, 0x00FFFFFF, 0xFFA4AF4F).texels();
+
+        assertEquals(2, shine.size());
+        assertEquals(0, shine.index(0));
+        assertEquals(0xFF8C6621, shine.argb(0));
+        assertEquals(3, shine.index(1));
+        assertEquals(0xFFFFB93C, shine.argb(1));
+    }
+
+    /** The left eye is painted from column 932 on, the right eye from column 964 on. */
+    @Test
+    void theEyeTexelsOfATyrannosaurusPartIntoALeftAndARightEyeWithNoEyeBone() throws IOException {
+        for (String[] file :
+                new String[][] {
+                    {"tyrannosaurus_rex", "female"}, {"tyrannosaurus_rex_male", "male"}
+                }) {
+            EyeshineMask mask = shipped(file[0], "tyrannosaurus_rex", file[1]);
+
+            assertEquals(Set.of("newcube", "newcube0"), mask.bones());
+            assertEquals(25, countInColumns(mask.eyeTexels(true), 932, 940));
+            assertEquals(25, mask.eyeTexels(true).count());
+            assertEquals(25, countInColumns(mask.eyeTexels(false), 964, 972));
+            assertEquals(25, mask.eyeTexels(false).count());
+        }
+    }
+
+    /** The female also has eye paint on a face of {@code headA} that no eye bone shares. */
+    @Test
+    void theVelociraptorsEyeBonesAreItsTwoEyeBonesAndNotItsForehead() throws IOException {
+        for (String sex : List.of("male", "female")) {
+            EyeshineMask mask = shipped("velociraptor", "velociraptor", sex);
+
+            assertEquals(Set.of("eye_Left", "eye_Right"), mask.bones());
+        }
+    }
+
+    /** The left eye is painted from column 544 on, the right eye from column 508 on. */
+    @Test
+    void theFortyTwoEyeTexelsOfTheVelociraptorPartIntoTwentyOneAndTwentyOne() throws IOException {
+        EyeshineMask male = shipped("velociraptor", "velociraptor", "male");
+        EyeshineMask female = shipped("velociraptor", "velociraptor", "female");
+
+        assertEquals(42, male.texels().size());
+        for (EyeshineMask mask : List.of(male, female)) {
+            assertEquals(21, mask.eyeTexels(true).count());
+            assertEquals(21, countInColumns(mask.eyeTexels(true), 544, 556));
+            assertEquals(21, mask.eyeTexels(false).count());
+            assertEquals(21, countInColumns(mask.eyeTexels(false), 508, 520));
+        }
+    }
+
+    /** The eyeshine of four painted texels, which one face of an eye bone holds. */
+    private static EyeshineMask shineOf(int first, int second, int third, int fourth) {
+        ModelSurface surface =
+                ModelSurface.of(
+                        List.of(new ModelSurface.Face("eye", new float[12], 0, 0, 2, 2)),
+                        Map.of(),
+                        2,
+                        1);
+        SparseLayer eyes = SparseLayer.of(new int[] {first, second, third, fourth}, 2, 2);
+        return EyeshineMask.eyeshine(eyes, surface, AMBER, PUPIL);
+    }
+
+    private static int countInColumns(Occupancy texels, int from, int to) {
+        int count = 0;
+        for (int y = 0; y < texels.height(); y++) {
+            for (int x = from; x < to; x++) {
+                if (texels.contains(y * texels.width() + x)) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private static EyeshineMask shipped(String model, String species, String sex)
+            throws IOException {
+        String path = ASSETS + "textures/entity/" + species + "/" + sex + "/eyes.png";
+        try (InputStream stream = EyeshineMaskTest.class.getResourceAsStream(path)) {
+            assertNotNull(stream, path);
+            BufferedImage image = ImageIO.read(stream);
+            int[] argb = image.getRGB(0, 0, SKIN, SKIN, null, 0, SKIN);
+            return EyeshineMask.eyeshine(
+                    SparseLayer.of(argb, SKIN, SKIN), surface(model), AMBER, PUPIL);
+        }
+    }
+
+    /** The faces of a shipped model in its rest pose, baked and turned by GeckoLib's own code. */
+    private static ModelSurface surface(String model) throws IOException {
+        String path = ASSETS + "geckolib/models/entity/" + model + ".geo.json";
+        BakedGeoModel baked;
+        try (InputStream stream = EyeshineMaskTest.class.getResourceAsStream(path)) {
+            assertNotNull(stream, path);
+            JsonObject file =
+                    JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                            .getAsJsonObject();
+            baked =
+                    Geometry.GSON
+                            .fromJson(file, Geometry.class)
+                            .bake(Constants.modLoc("entity/" + model));
+        }
+
+        List<ModelSurface.Face> faces = new ArrayList<>();
+        Map<String, String> parents = new HashMap<>();
+        for (GeoBone bone : baked.topLevelBones()) {
+            addFaces(bone, new PoseStack(), faces, parents);
+        }
+        assertTrue(faces.size() > 100, path);
+        return ModelSurface.of(faces, parents, SKIN, GRID);
+    }
+
+    private static void addFaces(
+            GeoBone bone,
+            PoseStack poses,
+            List<ModelSurface.Face> faces,
+            Map<String, String> parents) {
+        poses.pushPose();
+        RenderUtil.prepMatrixForBone(poses, bone);
+        if (bone.parent() != null) {
+            parents.put(bone.name(), bone.parent().name());
+        }
+        if (bone instanceof CuboidGeoBone cuboid) {
+            for (GeoCube cube : cuboid.cubes) {
+                poses.pushPose();
+                cube.translateToPivotPoint(poses);
+                cube.rotate(poses);
+                cube.translateAwayFromPivotPoint(poses);
+                for (GeoQuad quad : cube.quads()) {
+                    if (quad != null) {
+                        faces.add(face(bone.name(), quad, poses));
+                    }
+                }
+                poses.popPose();
+            }
+        }
+        for (GeoBone child : bone.children()) {
+            addFaces(child, poses, faces, parents);
+        }
+        poses.popPose();
+    }
+
+    /** A face with its corners in the order (u0, v0), (u1, v0), (u1, v1), (u0, v1). */
+    private static ModelSurface.Face face(String bone, GeoQuad quad, PoseStack poses) {
+        float u0 = Float.MAX_VALUE;
+        float v0 = Float.MAX_VALUE;
+        float u1 = -Float.MAX_VALUE;
+        float v1 = -Float.MAX_VALUE;
+        for (GeoVertex vertex : quad.vertices()) {
+            u0 = Math.min(u0, vertex.texU());
+            v0 = Math.min(v0, vertex.texV());
+            u1 = Math.max(u1, vertex.texU());
+            v1 = Math.max(v1, vertex.texV());
+        }
+
+        float[] corners = new float[12];
+        for (GeoVertex vertex : quad.vertices()) {
+            boolean right = vertex.texU() == u1;
+            boolean bottom = vertex.texV() == v1;
+            int corner = bottom ? (right ? 2 : 3) : (right ? 1 : 0);
+            Vector3f place =
+                    poses.last()
+                            .pose()
+                            .transformPosition(
+                                    new Vector3f(vertex.posX(), vertex.posY(), vertex.posZ()));
+            corners[corner * 3] = place.x * PIXELS_PER_BLOCK;
+            corners[corner * 3 + 1] = place.y * PIXELS_PER_BLOCK;
+            corners[corner * 3 + 2] = place.z * PIXELS_PER_BLOCK;
+        }
+        return new ModelSurface.Face(
+                bone,
+                corners,
+                Math.round(u0 * SKIN),
+                Math.round(v0 * SKIN),
+                Math.round(u1 * SKIN),
+                Math.round(v1 * SKIN));
+    }
+}
