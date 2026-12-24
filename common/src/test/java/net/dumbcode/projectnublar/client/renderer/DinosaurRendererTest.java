@@ -1,0 +1,128 @@
+package net.dumbcode.projectnublar.client.renderer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import net.dumbcode.projectnublar.RepositoryFiles;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What only the source of the renderer can show. No unit test can load the class: a loader opens a
+ * method of vanilla that GeckoLib's renderer overrides. What it draws is tested in the small
+ * classes that it asks.
+ */
+class DinosaurRendererTest {
+    private static final Path SOURCES = Path.of("common/src/main/java/net/dumbcode/projectnublar");
+
+    @BeforeAll
+    static void startTheRegistries() {
+        TestBootstrap.ensure();
+    }
+
+    /**
+     * The synced values of an animal are the server's. The renderer once wrote the head position.
+     */
+    @Test
+    void theRendererWritesNoSyncedValue() throws IOException {
+        String source = renderer();
+
+        assertFalse(source.contains("getEntityData"));
+        assertFalse(source.contains("EntityDataAccessor"));
+    }
+
+    @Test
+    void theAnimalRegistersTwoControllers() throws IOException {
+        List<AnimationController<?>> added = new ArrayList<>();
+        BareDinosaur.make().registerControllers(new AnimatableManager.ControllerRegistrar(added));
+        assertEquals(
+                List.of("movement", "dino_controller"),
+                added.stream().map(AnimationController::getName).toList());
+
+        try (Stream<Path> files = Files.walk(RepositoryFiles.resolve(SOURCES))) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                assertFalse(
+                        Files.readString(file).contains("dino_secondary_Controller"),
+                        file::toString);
+            }
+        }
+    }
+
+    /** Each small class does nothing in the game until the renderer asks it. */
+    @Test
+    void theRendererAsksEachOfItsSmallClasses() throws IOException {
+        String source = renderer();
+
+        for (String line :
+                new String[] {
+                    "return TallLight.skyLight(animal);",
+                    "animal.isOnFire() ? super.getBlockLightLevel(animal, pos) :"
+                            + " TallLight.blockLight(animal);",
+                    "withRenderLayer(new DinoEyelidLayer(this));",
+                    "withRenderLayer(new DinoGlowLayer(this));",
+                    "animatable.restartClipsIfModelChanged();",
+                    "state.addGeckolibData(DinoGlowLayer.GLOW_MARKS, marks);",
+                    "state.addGeckolibData(DinoGlowLayer.EYESHINE, eyes);",
+                    "animal.isResting() && !animal.showsPigmentCondition()",
+                    "state.addGeckolibData(DinoEyelidLayer.EYELIDS, lids);",
+                    "new Outline(super::submitRenderTasks);",
+                    "this.outline.submitWithBody(renderPassInfo, renderTasks, renderType);",
+                    "bones.throats().sway(snapshots, seconds);",
+                    "RenderNotices.once(RenderNotices.Reason.CULLING_FALLBACK,"
+                }) {
+            assertTrue(source.contains(line), line);
+        }
+    }
+
+    /** An albino, and not an animal that only carries the gene: its closed eyes are in its skin. */
+    @Test
+    void anAnimalWithTwoEqualCopiesShowsAPigmentCondition() {
+        BareDinosaur animal = BareDinosaur.make();
+        assertFalse(animal.showsPigmentCondition());
+
+        animal.genome = withDarkGene(PigmentCondition.ALBINO, PigmentCondition.NORMAL);
+        assertFalse(animal.showsPigmentCondition());
+
+        animal.genome = withDarkGene(PigmentCondition.ALBINO, PigmentCondition.ALBINO);
+        assertTrue(animal.showsPigmentCondition());
+    }
+
+    private static DinoData withDarkGene(PigmentCondition first, PigmentCondition second) {
+        return new DinoData()
+                .withPigment(PigmentGenes.NORMAL.with(PigmentGene.DARK, first, second));
+    }
+
+    /** A herd that does not grow makes no new number in each frame. */
+    @Test
+    void theScaleIsTheSameObjectUntilItChanges() {
+        BareDinosaur animal = BareDinosaur.make();
+        animal.scale = 1.75F;
+        Float scale = animal.drawnHandScale();
+        assertEquals(1.75F, scale);
+        assertSame(scale, animal.drawnHandScale());
+
+        animal.scale = 1.8F;
+        assertEquals(1.8F, animal.drawnHandScale());
+    }
+
+    private static String renderer() throws IOException {
+        Path file = SOURCES.resolve("client/renderer/DinosaurRenderer.java");
+        return Files.readString(RepositoryFiles.resolve(file));
+    }
+}

@@ -44,6 +44,8 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
      * "Model heights", line 2782 (inside the card's adult range of 3.78 to 6 blocks). Used in both size modes.
      */
     private static final float BOX_HEIGHT = 4.0F;
+    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
+    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code tyrannosaurus_rex.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used
@@ -73,7 +75,7 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+        return BASE_BOX;
     }
 
     @Override
@@ -141,16 +143,6 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
             serverLevel.addFreshEntity(part);
         }
         part.setParent(parent);
-        if (parent != null && !part.level().isClientSide()) {
-            float renderYawOffset =  parent.yBodyRot;
-
-            if(part.getPartName().equals("head")) {
-                part.setPos(parent.getHeadBonePos());
-                //   part.setPos(parent.getHeadBonePos().x + part.radius * Mth.cos((float) (renderYawOffset * (Math.PI / 180.0F) + part.angleYaw)), parent.getEntityData().get(Dinosaur.DINOSAUR_HEAD_Y), parent.getHeadBonePos().z + part.radius * Mth.sin((float) (renderYawOffset * (Math.PI / 180.0F) + part.angleYaw)));
-            }
-
-
-        }
     }
 
     @Override

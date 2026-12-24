@@ -1,13 +1,20 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
+import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
+import java.util.Set;
+import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jetbrains.annotations.Nullable;
+import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.animation.state.KeyFrameEvent;
+import com.geckolib.cache.animation.keyframeevent.KeyFrameData;
 
 /**
  * Chooses a dinosaur's animations on the client (fix P10), for every species: each state plays the first
@@ -78,6 +85,7 @@ public final class DinoAnimator {
     public static final int REACTION_TRANSITION_TICKS = 2;
 
     private final Dinosaur dinosaur;
+    private final ClipSource source;
     /** The two controllers, kept from their handlers, so each can hand its pose to the other (hand-over). */
     private @Nullable RestartableAnimationController<?> movementController;
     private @Nullable RestartableAnimationController<?> mainController;
@@ -92,8 +100,27 @@ public final class DinoAnimator {
     /** What this animator keeps of the file of the model that the animal draws; null before {@link #followModel}. */
     private @Nullable ModelClips clips;
 
+    /**
+     * The keyframe events that this animal reported ({@link #report}), by identity: a clip that repeats makes no new
+     * text. A resource reload makes new ones, so the log can name them again.
+     */
+    private final Set<KeyFrameData> reportedEvents = new ReferenceArraySet<>();
+
     public DinoAnimator(Dinosaur dinosaur) {
+        this(dinosaur, ModelClips::of);
+    }
+
+    /** An animator that gets its clips from {@code source}: a unit test has no loaded GeckoLib files. */
+    DinoAnimator(Dinosaur dinosaur, ClipSource source) {
         this.dinosaur = dinosaur;
+        this.source = source;
+    }
+
+    /** Gives the clips of a model, as {@link ModelClips#of(ModelClips, Identifier, Identifier)} does. */
+    @FunctionalInterface
+    interface ClipSource {
+        /** Returns {@code before} for the same model, else a new object. */
+        ModelClips clipsOf(@Nullable ModelClips before, Identifier model, Identifier species);
     }
 
     /**
@@ -101,8 +128,51 @@ public final class DinoAnimator {
      * client tick and each handler call it first; what they call then reads {@link #clips}.
      */
     private ModelClips followModel() {
-        this.clips = ModelClips.of(this.clips, this.dinosaur.drawnModel(), EntityType.getKey(this.dinosaur.getType()));
+        this.clips = this.source.clipsOf(this.clips, this.dinosaur.drawnModel(),
+                EntityType.getKey(this.dinosaur.getType()));
         return this.clips;
+    }
+
+    /**
+     * Starts the running clip of each controller again, from the file of the model that the animal draws now. Nothing
+     * that this animator kept of the old file stays: not a pick, not a length. GeckoLib alone would play the old walk
+     * on, because the new file has a walk of the same name. The legs and the body blend from their last pose, as at
+     * every start.
+     */
+    public void restartClips() {
+        followModel();
+        restart(this.movementController);
+        restart(this.mainController);
+    }
+
+    private static void restart(@Nullable RestartableAnimationController<?> controller) {
+        if (controller != null) {
+            controller.forceAnimationReset();
+        }
+    }
+
+    /**
+     * Makes the log name each keyframe event of a clip that the mod has no handler for: a sound, a particle or an
+     * instruction that an artist wrote into the clip. Today the mod handles none, so nothing plays for any of them.
+     * With no handler at all GeckoLib would log a warning at every start of such a clip.
+     *
+     * @param controller a controller of this animal
+     * @return {@code controller}
+     */
+    public AnimationController<Dinosaur> reportKeyframes(AnimationController<Dinosaur> controller) {
+        return controller
+                .setSoundKeyframeHandler(event -> report(event, event.keyframeData().getSound()))
+                .setParticleKeyframeHandler(event -> report(event, event.keyframeData().getEffect()))
+                .setCustomInstructionKeyframeHandler(event -> report(event, event.keyframeData().getInstructions()));
+    }
+
+    /** Logs the name of a keyframe event once for each clip until the next resource reload. */
+    private void report(KeyFrameEvent<Dinosaur, ?> event, String name) {
+        if (this.reportedEvents.add(event.keyframeData())) {
+            String clip = event.controller().getCurrentAnimationPoint().animation().name();
+            RenderNotices.once(RenderNotices.Reason.BAD_KEYFRAME_NAME,
+                    name + " in " + clip + " of " + this.dinosaur.drawnModel().withPrefix("entity/"));
+        }
     }
 
     /** Once per client tick, after the entity moved: the gait and the starts of states. */

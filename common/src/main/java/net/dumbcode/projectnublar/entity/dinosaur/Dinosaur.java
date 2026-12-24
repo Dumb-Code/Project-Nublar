@@ -151,15 +151,10 @@ import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.animation.AnimationController;
-import com.geckolib.animation.object.PlayState;
-import com.geckolib.animation.state.AnimationTest;
 import com.geckolib.util.GeckoLibUtil;
 
 import java.util.*;
@@ -256,7 +251,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static EntityDataAccessor<Boolean> SHOULD_TICK_STAMINA = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     /** Mirror of {@link GroupManager#isLeader} for the client, which has no group data. Server writes it once a second. */
     public static final EntityDataAccessor<Boolean> GROUP_LEADER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
-    public static final EntityDataAccessor<Vector3fc> DINOSAUR_HEAD_POS = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.VECTOR3);
     /** The one-shot action the server plays ({@link OneShotAction#id}); one channel for call, sentry and startled (fix P10). */
     public static final EntityDataAccessor<Byte> ONE_SHOT = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
@@ -443,6 +437,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private @Nullable CullingMemory cullingMemory;
     /** Client: the skin that this animal draws ({@link #drawnSkin}), made when the animal first draws. Not saved. */
     private @Nullable DrawnSkin drawnSkin;
+    /** Client: the model of the last frame ({@link #restartClipsIfModelChanged}); null before the first. Not saved. */
+    private @Nullable Identifier modelOfLastFrame;
+    /** Client: {@link #handScale()} of the last frame as an object ({@link #drawnHandScale}). Not saved. */
+    private Float drawnHandScale = 1.0F;
     /**
      * The factor of each gene from the last stat rebuild ({@link GenomeEffects}): on the server
      * from {@code apply}, on a client from the synced genome. Gene readers take it from here
@@ -557,20 +555,28 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // Walk or run from the real ground speed (fix P10; GeckoLib's generic walk controller only walks).
         // Blends instead of snaps between animations (fix P12a), and from rest after a stop (RestartableAnimationController).
         // The main controller restarts an animation that plays again (DinoAnimator.set).
-        // The empty sound handlers: some clips (Brachiosaurus move.walk, run, eatingtall2) have sound keyframes for
-        // sounds the mod never registered. No footstep sound plays, the same as 1.20.1; without a handler GeckoLib 5
-        // logs a warning at every start of such a clip.
-        controllers.add(new RestartableAnimationController<>("movement", DinoAnimator.MOVEMENT_TRANSITION_TICKS,
-                this.animator::movement)
-                .setSoundKeyframeHandler(event -> {}));
-        controllers.add(new RestartableAnimationController<>("dino_controller", DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)
-                .setSoundKeyframeHandler(event -> {}));
-        controllers.add(new AnimationController<>("dino_secondary_Controller", 0, this::animationPredicateAmbient));
+        // Some clips (Brachiosaurus move.walk, run, eatingtall2) have sound keyframes for sounds the mod never
+        // registered: no footstep sound plays, the same as 1.20.1, and the log names each once (reportKeyframes).
+        controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("movement",
+                DinoAnimator.MOVEMENT_TRANSITION_TICKS, this.animator::movement)));
+        controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("dino_controller",
+                DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)));
     }
-    private PlayState animationPredicateAmbient(AnimationTest<Dinosaur> test) {
 
-    return PlayState.STOP;
-
+    /**
+     * Client: starts the clips of this animal again when it draws another model than in its last frame, so that no
+     * clip of the old file plays on. The renderer calls it for each frame, and the owner of a preview animal may too.
+     * It must come before GeckoLib takes the state of the clips. No allocation.
+     */
+    public void restartClipsIfModelChanged() {
+        Identifier model = this.drawnModel();
+        if (model.equals(this.modelOfLastFrame)) {
+            return;
+        }
+        if (this.modelOfLastFrame != null) {
+            this.animator.restartClips();
+        }
+        this.modelOfLastFrame = model;
     }
 
     // DEATH
@@ -815,6 +821,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             return this.scaleFactor();
         }
         return handScale(this.adultScaleOffset(), ratio);
+    }
+
+    /** Client: returns {@link #handScale()} as an object for the renderer: the same one until the scale changes. */
+    public Float drawnHandScale() {
+        float scale = this.handScale();
+        if (this.drawnHandScale != scale) {
+            this.drawnHandScale = scale;
+        }
+        return this.drawnHandScale;
     }
 
     /** The scale by hand with {@link #SCALE_MODE} true: the render offset times what the attribute does not hold. */
@@ -1687,6 +1702,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return SkinSets.profile(this.getSpeciesData(), this.skinSetId());
     }
 
+    /**
+     * Returns whether this animal shows a condition of its pigment genes, such as an albino. The colour of the
+     * condition is in its skin, and so are its closed eyelids. Both sides, with no allocation.
+     */
+    public boolean showsPigmentCondition() {
+        return !this.getDinoData().pigment().shown().isEmpty();
+    }
+
     /** The id of the skin set in the genome; the species may not have it. */
     private String skinSetId() {
         return this.getDinoData().lookChoices().phenotype().modelVariant();
@@ -1749,8 +1772,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(DINO_DATA, new DinoData());
         builder.define(DINO_FAMILY_UUID, Optional.empty());
         builder.define(DINO_MATE, Optional.empty());
-
-        builder.define(DINOSAUR_HEAD_POS, new Vector3f());
 
         builder.define(BABY_DATA_ID, false);
         builder.define(JUVENILE_DATA_ID, false);
@@ -1975,14 +1996,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             }
         }
         return DataResult.success(times);
-    }
-
-    public void setHeadPositon(Vec3 worldPos){
-      Vector3f pos = worldPos.toVector3f();
-      this.entityData.set(DINOSAUR_HEAD_POS, pos);
-    }
-    public @Nullable Vec3 getHeadBonePos(){
-        return new Vec3(this.entityData.get(DINOSAUR_HEAD_POS));
     }
 
     @Override

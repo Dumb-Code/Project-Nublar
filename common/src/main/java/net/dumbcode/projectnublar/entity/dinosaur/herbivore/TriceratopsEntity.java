@@ -22,6 +22,8 @@ public class TriceratopsEntity extends HerbivoreDinosaur {
      * {@code docs/codebase-analysis.md}, "Model heights", line 2786. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 3.0F;
+    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
+    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code triceratops.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -48,7 +50,7 @@ public class TriceratopsEntity extends HerbivoreDinosaur {
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+        return BASE_BOX;
     }
 
     @Override

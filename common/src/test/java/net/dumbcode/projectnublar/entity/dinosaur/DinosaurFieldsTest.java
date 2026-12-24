@@ -145,9 +145,6 @@ class DinosaurFieldsTest {
                             "groups are not saved: they form again within seconds of a restart, and"
                                     + " the server sets the flag from them each second"),
                     notSaved(
-                            "Dinosaur.DINOSAUR_HEAD_POS",
-                            "a client writes it for itself when it draws the animal"),
-                    notSaved(
                             "Dinosaur.ONE_SHOT", "a one-shot clip that a load cuts does not go on"),
                     notSaved("Dinosaur.HERD_TRAVELS", NEXT_TICK),
                     notSaved("Dinosaur.IS_EATING_STATE", BEHAVIOUR_FLAG),
@@ -189,6 +186,8 @@ class DinosaurFieldsTest {
                             "a client's listeners; the first data of the animal sets its value"),
                     notSaved("Dinosaur.cullingMemory", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnSkin", CLIENT_ONLY),
+                    notSaved("Dinosaur.modelOfLastFrame", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnHandScale", CLIENT_ONLY),
                     notSaved("Dinosaur.recolourCache", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved(

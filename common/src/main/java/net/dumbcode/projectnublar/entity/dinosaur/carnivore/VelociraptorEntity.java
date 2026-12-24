@@ -18,6 +18,8 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
      * the highest point, {@code docs/codebase-analysis.md}, "Model heights", line 2783. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 2.1F;
+    /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
+    private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
      * Drawn model reach, in blocks at render scale 1: the largest horizontal distance of any vertex from the model
      * origin in {@code velociraptor.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
@@ -44,7 +46,7 @@ public class VelociraptorEntity extends CarnivoreDinosaur {
      */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
+        return BASE_BOX;
     }
 
     @Override

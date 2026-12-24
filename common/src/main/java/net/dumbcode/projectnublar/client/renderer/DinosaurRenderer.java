@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.client.renderer;
 
 import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.constant.DataTickets;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.GeoModel;
@@ -10,11 +12,14 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import java.util.List;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.model.SkinLooks;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderCounts;
+import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
@@ -22,7 +27,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.RenderKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
-import net.dumbcode.projectnublar.entity.dinosaur.animation.IdleSway;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -31,14 +35,13 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
@@ -60,8 +63,10 @@ import org.jspecify.annotations.Nullable;
  * <p>The shadow is vanilla's: a radius per species, times the size of the animal ({@link #getShadowRadius}).
  *
  * <p>Each animal draws in one pass with one texture: its layers, laid in its colours into one finished skin
- * ({@link SkinLooks}). So the vertex colour never holds a layer colour. The head look of GeckoLib 4
- * ({@code turnsHead}) was off for every species, so no bone pass turns the head.
+ * ({@link SkinLooks}). So the vertex colour never holds a layer colour. Over it come the few bones with closed
+ * eyelids ({@link DinoEyelidLayer}) and with shining eyes or glow marks ({@link DinoGlowLayer}), and the outline of the
+ * Glowing effect. The head look of GeckoLib 4 ({@code turnsHead}) was off for every species, so no bone pass turns the
+ * head.
  */
 public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRenderState> {
     /** The animal is male (gender gene 2.0, as {@link Dinosaur#isMale()}); the Brachiosaurus crests read it. */
@@ -92,14 +97,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             DataTicket.create("projectnublar_dinosaur_hand_scale", Float.class);
     private static final DataTicket<Matrix4f> EGG_CLIMB =
             DataTicket.create("projectnublar_dinosaur_egg_climb", Matrix4f.class);
-    /**
-     * The colour of a white pass for the display animal of a carcass that has darkened: white times
-     * {@link CarcassEntity#brightness}. No data for every other animal.
-     */
-    private static final DataTicket<Integer> DARK_WHITE =
-            DataTicket.create("projectnublar_dinosaur_dark_white", Integer.class);
-    /** The value of {@link #DARK_WHITE} for each tint step, 0 to 3, boxed once. */
-    private static final List<Integer> DARK_WHITES = List.of(darkWhite(0), darkWhite(1), darkWhite(2), darkWhite(3));
     private static final DataTicket<Boolean> GROUP_LEADER = DataTicket.create("projectnublar_dinosaur_group_leader", Boolean.class);
 
     private static final Identifier LEADER_CROWN = Identifier.fromNamespaceAndPath(Constants.MODID,"textures/misc/leader_crown.png");
@@ -114,12 +111,17 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private static final String MALE_CREST = "crestMale1";
     private static final String FEMALE_CREST = "crestFemale1";
 
-    /** The red, green and blue of white. */
-    private static final int WHITE_RGB = 0xFFFFFF;
-    private static final int OPAQUE_ALPHA = 0xFF;
-
     /** The one colour of {@link #drawSolidBlack}, boxed once. */
     private static final Integer SOLID_BLACK = 0xFF000000;
+
+    /**
+     * The bones that this renderer moves itself, for each model that an animal of the species drew. The game makes new
+     * renderers at a resource reload, so no old model stays here.
+     */
+    private final Map<BakedGeoModel, CodeBones> bonesByModel = new Reference2ObjectOpenHashMap<>();
+
+    /** Submits the body of an animal, and its outline while it glows. */
+    private final Outline outline = new Outline(super::submitRenderTasks);
 
     /**
      * A renderer for one species, drawing {@code model}.
@@ -129,6 +131,20 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     public DinosaurRenderer(EntityRendererProvider.Context context, GeoModel<Dinosaur> model, float adultShadowRadius) {
         super(context, model);
         this.shadowRadius = adultShadowRadius;
+        withRenderLayer(new DinoEyelidLayer(this));
+        withRenderLayer(new DinoGlowLayer(this));
+    }
+
+    /** A tall animal is as bright as its brightest part ({@link TallLight}), not as the one block at its eyes. */
+    @Override
+    protected int getSkyLightLevel(Dinosaur animal, BlockPos pos) {
+        return TallLight.skyLight(animal);
+    }
+
+    @Override
+    protected int getBlockLightLevel(Dinosaur animal, BlockPos pos) {
+        // Vanilla draws a burning animal at full block light.
+        return animal.isOnFire() ? super.getBlockLightLevel(animal, pos) : TallLight.blockLight(animal);
     }
 
     /**
@@ -146,6 +162,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     @Override
     public void addRenderData(Dinosaur animatable, Void relatedObject, LivingEntityRenderState renderState, float partialTick) {
+        // GeckoLib takes the state of the clips after this method, so new clips start in this frame.
+        animatable.restartClipsIfModelChanged();
         renderState.addGeckolibData(MODEL, SkinLooks.modelOf(animatable));
         renderState.addGeckolibData(TEXTURE, DebugFlags.skipDinoColourLayers
                 ? SkinLooks.baseFileOf(animatable)
@@ -154,23 +172,35 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         if (animatable.isDeadOrDying()) {
             renderState.addGeckolibData(DEAD, true);
         }
-        renderState.addGeckolibData(HAND_SCALE, animatable.handScale());
+        renderState.addGeckolibData(HAND_SCALE, animatable.drawnHandScale());
         Matrix4f climb = animatable.eggClimbPose(partialTick);
         if (climb != null) {
             renderState.addGeckolibData(EGG_CLIMB, climb);
         }
         renderState.addGeckolibData(GROUP_LEADER, animatable.isGroupLeader());
-        int tintStep = animatable.displayTintStep();
-        if (tintStep > 0) {
-            renderState.addGeckolibData(DARK_WHITE, DARK_WHITES.get(tintStep));
-        }
+        addMaskedPasses(animatable, renderState);
+    }
 
-        // TODO(BUG): writes the {@code DINOSAUR_HEAD_POS} synched entity data from the client
-        // render thread.
-        getGeoModel().getBakedModel(getGeoModel().getModelResource(renderState)).getBone("head").ifPresent(head -> {
-            Vec3 worldpos = animatable.position().add(head.pivotX(), head.pivotY(), head.pivotZ());
-            animatable.getEntityData().set(Dinosaur.DINOSAUR_HEAD_POS, worldpos.toVector3f());
-        });
+    /**
+     * Notes what the animal draws over its skin in this frame: its glow marks, its eyes when they shine, and its closed
+     * eyelids at rest. The eyelids of an animal that shows a pigment condition are in its skin.
+     */
+    private static void addMaskedPasses(Dinosaur animal, LivingEntityRenderState state) {
+        GlowMasks.Pass marks = GlowMasks.glowMarks(animal);
+        if (marks != null) {
+            state.addGeckolibData(DinoGlowLayer.GLOW_MARKS, marks);
+        }
+        GlowMasks.Pass eyes = GlowMasks.eyeshine(animal);
+        if (eyes != null && DinoGlowLayer.eyesShine(animal.getId(), animal.isResting(), animal.isDeadOrDying(),
+                TallLight.atHead(animal))) {
+            state.addGeckolibData(DinoGlowLayer.EYESHINE, eyes);
+        }
+        if (animal.isResting() && !animal.showsPigmentCondition()) {
+            GlowMasks.Pass lids = GlowMasks.eyelids(animal);
+            if (lids != null) {
+                state.addGeckolibData(DinoEyelidLayer.EYELIDS, lids);
+            }
+        }
     }
 
     /**
@@ -191,12 +221,12 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      * model's bind-pose bounds ({@link Dinosaur#modelBounds()}) are scaled by the render scale
      * ({@link Dinosaur#scaleFactor()}, in both size modes) and by {@link #CULLING_MARGIN}. Turning culling off instead
      * would draw every dinosaur behind the camera too, which costs too much on player hardware. This runs for every
-     * dinosaur every frame, so the model box is built straight from the two numbers.
+     * dinosaur every frame, so the one box that it makes is built straight from the numbers.
      *
      * <p>Sodium does not test a box above 204,800 cubic blocks against the visible sections, so the
      * animal would lose its occlusion culling. A box that is not finite is replaced by vanilla or
      * passes always. For both, {@link CullingMemory#choose} gives the box of the tick before, and
-     * after that the hitbox. The log names each such species once per species sync.
+     * after that the hitbox. The log names each such species once per resource reload.
      */
     @Override
     protected AABB getBoundingBoxForCulling(Dinosaur entity) {
@@ -217,29 +247,19 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         float scale = animal.scaleFactor() * CULLING_MARGIN;
         double half = bounds.width() * scale / 2;
         double top = bounds.height() * scale;
-        AABB model = new AABB(body.getX() - half, body.getY(), body.getZ() - half,
-                body.getX() + half, body.getY() + top, body.getZ() + half);
-        AABB wanted = vanilla.minmax(model);
+        AABB wanted = CullingMemory.around(vanilla, body.getX(), body.getY(), body.getZ(), half, top);
         AABB box = animal.cullingMemory().choose(wanted, vanilla, body.tickCount);
         if (box != wanted) {
-            reportBrokenBox(animal, body, wanted);
+            // The path is a text that exists, so a repeated notice makes no garbage.
+            RenderNotices.once(RenderNotices.Reason.CULLING_FALLBACK, EntityType.getKey(animal.getType()).getPath());
         }
         return box;
     }
 
-    private static void reportBrokenBox(Dinosaur animal, Entity body, AABB box) {
-        Identifier species = EntityType.getKey(animal.getType());
-        if (CullingMemory.firstReport(species)) {
-            Constants.LOG.warn("Culling box of {} (entity {}) is not finite or too large: {}."
-                    + " Its last good box or its hitbox is used.", species, body.getId(), box);
-        }
-    }
-
     /**
-     * Gives the display animal of a carcass its look at a tint step: every colour of it is darker, and its layer
-     * colours have less saturation. The layer colours change in the genome ({@link CarcassEntity#displayGenome}),
-     * where {@link SkinLooks} reads them; {@link #submitRenderTasks} darkens the whole pass. Call it when the step
-     * changes, not in each frame.
+     * Gives the display animal of a carcass its look at a tint step. The skin of the animal follows the step
+     * ({@link SkinLooks}), and its layer colours change in the genome ({@link CarcassEntity#displayGenome}). Call it
+     * when the step changes, not in each frame.
      *
      * @param display the display animal
      * @param carcass its carcass
@@ -250,33 +270,11 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         display.setDinoData(carcass.displayGenome(step));
     }
 
-    private static int darkWhite(int tintStep) {
-        return ARGB.gray(CarcassEntity.brightness(tintStep));
-    }
-
-    /**
-     * Every pass of the model goes through here. On a darkened carcass a white pass, such as the one of the skin,
-     * draws in the dark white of its tint step.
-     */
-    // TODO(BUG): a layer with a saved colour gets darker two times on a carcass: here, and in its genome (setTint).
+    /** Draws the body, and once more its outline while the Glowing effect shows ({@link Outline}). */
     @Override
     public void submitRenderTasks(RenderPassInfo<LivingEntityRenderState> renderPassInfo,
             OrderedSubmitNodeCollector renderTasks, @Nullable RenderType renderType) {
-        LivingEntityRenderState state = renderPassInfo.renderState();
-        Integer darkWhite = state.getGeckolibData(DARK_WHITE);
-        Integer colour = darkWhite == null ? null : state.getGeckolibData(DataTickets.RENDER_COLOR);
-        if (colour == null || (colour & WHITE_RGB) != WHITE_RGB) {
-            super.submitRenderTasks(renderPassInfo, renderTasks, renderType);
-            return;
-        }
-        if (ARGB.alpha(colour) == OPAQUE_ALPHA) {
-            state.addGeckolibData(DataTickets.RENDER_COLOR, darkWhite);
-        } else {
-            // An invisible animal is faint: the alpha of the pass stays. Only this case makes a new value.
-            state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.color(ARGB.alpha(colour), darkWhite));
-        }
-        super.submitRenderTasks(renderPassInfo, renderTasks, renderType);
-        state.addGeckolibData(DataTickets.RENDER_COLOR, colour);
+        this.outline.submitWithBody(renderPassInfo, renderTasks, renderType);
     }
 
     /**
@@ -307,37 +305,57 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
      * Shows only the animal's own gender's crest: the Brachiosaurus model carries both, and without this every
      * Brachiosaurus drew the two on top of each other (on 1.20.1 too).
      *
-     * <p>Then adds the always-on breathing sway ({@link IdleSway}, fix P12a) to the bones the species' model has, after
-     * GeckoLib applied the keyframed animations, so the sway shows under every animation. A dead animal does not
-     * sway. The time is the one Molang's {@code query.life_time} uses for this animal (GeckoLib 5
+     * <p>Then adds the always-on breathing sway ({@link ThroatBones#sway}, fix P12a) to the bones the species' model
+     * has, after GeckoLib applied the keyframed animations, so the sway shows under every animation. A dead animal does
+     * not sway. The time is the one Molang's {@code query.life_time} uses for this animal (GeckoLib 5
      * {@code AnimationProcessor.extractControllerStates}: {@code getAnimatableAge()} minus the manager's
-     * {@code getFirstRenderTick()}, in ticks), so the sway runs in step with the file's {@code misc.idle}. GeckoLib
-     * turns a Bedrock rotation into model space by negating x and y, so the angles are negated to match
-     * {@code misc.idle}. The snapshots are new for every render pass, so adding to them does not build up.
+     * {@code getFirstRenderTick()}, in ticks), so the sway runs in step with the file's {@code misc.idle}. The
+     * snapshots are new for every render pass, so adding to them does not build up.
      */
     @Override
     public void adjustModelBonesForRender(RenderPassInfo<LivingEntityRenderState> renderPassInfo, BoneSnapshots snapshots) {
+        CodeBones bones = bonesOf(renderPassInfo.model());
         boolean male = renderPassInfo.getGeckolibData(MALE);
-        setHidden(snapshots, MALE_CREST, !male);
-        setHidden(snapshots, FEMALE_CREST, male);
+        setHidden(snapshots, bones.maleCrest(), !male);
+        setHidden(snapshots, bones.femaleCrest(), male);
         if (renderPassInfo.getGeckolibData(DataTickets.IS_DEAD_OR_DYING)) {
             return;
         }
         LivingEntityRenderState state = renderPassInfo.renderState();
         AnimatableManager<?> manager = state.getGeckolibData(DataTickets.ANIMATABLE_MANAGER);
         double seconds = (state.getAnimatableAge() - manager.getFirstRenderTick()) / AnimationChoice.TICKS_PER_SECOND;
-        for (int i = 0; i < IdleSway.BONE_COUNT; i++) {
-            int bone = i;
-            snapshots.ifPresent(IdleSway.bone(bone), snapshot -> {
-                snapshot.setRotX(snapshot.getRotX() - (float) Math.toRadians(IdleSway.pitchDegrees(bone, seconds)));
-                snapshot.setRotY(snapshot.getRotY() - (float) Math.toRadians(IdleSway.yawDegrees(bone, seconds)));
-            });
+        bones.throats().sway(snapshots, seconds);
+    }
+
+    private CodeBones bonesOf(BakedGeoModel model) {
+        CodeBones bones = this.bonesByModel.get(model);
+        if (bones == null) {
+            bones = CodeBones.of(model);
+            this.bonesByModel.put(model, bones);
         }
+        return bones;
     }
 
     /** Hides or shows a bone and its children, as GeckoLib 4's {@code GeoBone.setHidden} did. */
-    private static void setHidden(BoneSnapshots snapshots, String bone, boolean hidden) {
-        snapshots.ifPresent(bone, snapshot -> snapshot.skipRender(hidden).skipChildrenRender(hidden));
+    private static void setHidden(BoneSnapshots snapshots, @Nullable GeoBone bone, boolean hidden) {
+        if (bone != null) {
+            snapshots.get(bone).skipRender(hidden).skipChildrenRender(hidden);
+        }
+    }
+
+    /**
+     * The bones of one model that this renderer moves itself, looked up once, because each animal needs them in each
+     * frame.
+     *
+     * @param maleCrest   the first bone of the male crest, or null
+     * @param femaleCrest the first bone of the female crest, or null
+     * @param throats     the bones that code turns
+     */
+    private record CodeBones(@Nullable GeoBone maleCrest, @Nullable GeoBone femaleCrest, ThroatBones throats) {
+        private static CodeBones of(BakedGeoModel model) {
+            Map<String, GeoBone> bones = model.boneLookup().get();
+            return new CodeBones(bones.get(MALE_CREST), bones.get(FEMALE_CREST), ThroatBones.of(model));
+        }
     }
 
     @Override
@@ -346,7 +364,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         int entityId = renderState.getGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID).intValue();
         RenderCounts.count(FrameCount.now(), entityId, RenderKeys.renderCounts());
         super.submit(renderState, poseStack, submitNodeCollector, camera);
-        if (renderState.getGeckolibData(GROUP_LEADER)) {
+        // A crown would show where an animal is that this player cannot see.
+        if (renderState.getGeckolibData(GROUP_LEADER) && !renderState.isInvisibleToPlayer) {
             submitLeaderCrown(renderState, poseStack, submitNodeCollector, camera);
         }
     }

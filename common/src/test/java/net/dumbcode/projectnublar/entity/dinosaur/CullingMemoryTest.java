@@ -5,11 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
-/** The fallback chain of a dinosaur's culling box, its log rule, and the draw distance. */
+/** The fallback chain of a dinosaur's culling box, and the draw distance. */
 class CullingMemoryTest {
     private static final AABB VANILLA = new AABB(0, 0, 0, 1, 2, 1);
     private static final AABB VALID = new AABB(-5, 0, -5, 5, 8, 5);
@@ -60,18 +59,24 @@ class CullingMemoryTest {
         assertSame(VANILLA, new CullingMemory().choose(NOT_FINITE, VANILLA, 1));
     }
 
+    /** The model reaches 5 blocks to each side and is 5 high; it stands at 100, 64, -20. */
     @Test
-    void oneLogLinePerSpeciesPerSync() {
-        Identifier velociraptor = Identifier.fromNamespaceAndPath("projectnublar", "velociraptor");
-        Identifier triceratops = Identifier.fromNamespaceAndPath("projectnublar", "triceratops");
-        CullingMemory.ReportedSpecies reported = new CullingMemory.ReportedSpecies();
+    void theWantedBoxHoldsTheHitboxAndTheModel() {
+        AABB inTheModel = new AABB(99, 64, -21, 101, 67, -19);
+        assertEquals(new AABB(95, 64, -25, 105, 69, -15), around(inTheModel));
 
-        assertTrue(reported.add(velociraptor, 0));
-        assertFalse(reported.add(velociraptor, 0));
-        assertTrue(reported.add(triceratops, 0));
+        AABB roundTheModel = new AABB(90, 63, -30, 110, 80, -10);
+        assertEquals(roundTheModel, around(roundTheModel));
 
-        assertTrue(reported.add(velociraptor, 1));
-        assertFalse(reported.add(velociraptor, 1));
+        AABB pastOneSide = new AABB(99, 64, -21, 107, 65, -19);
+        assertEquals(new AABB(95, 64, -25, 107, 69, -15), around(pastOneSide));
+
+        AABB notFinite = CullingMemory.around(inTheModel, 100, 64, -20, Double.NaN, 5);
+        assertSame(inTheModel, new CullingMemory().choose(notFinite, inTheModel, 0));
+    }
+
+    private static AABB around(AABB hitbox) {
+        return CullingMemory.around(hitbox, 100, 64, -20, 5, 5);
     }
 
     @Test

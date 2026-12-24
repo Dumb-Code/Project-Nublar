@@ -1,0 +1,291 @@
+package net.dumbcode.projectnublar.entity.dinosaur.animation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.object.LoopType;
+import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.animation.BakedAnimations;
+import com.geckolib.cache.animation.BoneAnimation;
+import com.geckolib.cache.animation.keyframeevent.CustomInstructionKeyframeData;
+import com.geckolib.cache.animation.keyframeevent.ParticleKeyframeData;
+import com.geckolib.cache.animation.keyframeevent.SoundKeyframeData;
+import com.geckolib.loading.loader.GeckoLibGsonLoader;
+import com.geckolib.loading.math.MathParser;
+import com.geckolib.loading.math.MolangQueries;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.base.GeoRenderState;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
+import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
+import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.GsonHelper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The two controllers of a real dinosaur in real GeckoLib code, at 60 frames per second. The animal
+ * walks and has the flag of a rest, so each controller plays a clip that loops: the walk and the
+ * rest.
+ */
+class DinoAnimatorTest {
+    private static final Identifier FEMALE = Constants.modLoc("tyrannosaurus_rex");
+    private static final Identifier MALE = Constants.modLoc("tyrannosaurus_rex_male");
+
+    private static final int FRAMES_PER_TICK = 3;
+    private static final double BLEND_SECONDS = 0.25;
+    private static final double DELTA = 1.0E-6;
+
+    private final BareDinosaur animal = BareDinosaur.make();
+    private final DinoAnimator animator =
+            new DinoAnimator(
+                    this.animal,
+                    (before, model, species) ->
+                            ModelClips.of(before, model, species, this::available));
+    private final Map<Identifier, Map<String, Animation>> files = new HashMap<>();
+    private final GeoModel<Dinosaur> model = new FileModel();
+    private final GeoRenderState frame = new Frame();
+    private final AnimationController<Dinosaur> legs;
+    private final AnimationController<Dinosaur> body;
+    private double age;
+
+    @SuppressWarnings("unchecked") // Every controller of a dinosaur is made for a dinosaur.
+    DinoAnimatorTest() {
+        List<AnimationController<?>> controllers = new ArrayList<>();
+        this.animal.useAnimator(this.animator);
+        this.animal.registerControllers(new AnimatableManager.ControllerRegistrar(controllers));
+        this.legs = (AnimationController<Dinosaur>) controllers.get(0);
+        this.body = (AnimationController<Dinosaur>) controllers.get(1);
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, true);
+    }
+
+    @BeforeAll
+    static void startTheRegistries() {
+        TestBootstrap.ensure();
+    }
+
+    @BeforeEach
+    @AfterEach
+    void forgetTheNotices() {
+        RenderNotices.clear();
+    }
+
+    /** A female becomes a male with another model: both files have a walk and a rest. */
+    @Test
+    void aWorldAnimalWhoseModelChangedRestartsItsClipFromTheNewFileInTheSameFrame()
+            throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        play(40);
+        assertPlays(this.legs, FEMALE, "move.walk");
+        assertPlays(this.body, FEMALE, "restidle");
+        assertTrue(this.legs.getCurrentAnimationTime() > 0.5, "the walk has not begun");
+        assertTrue(this.body.getCurrentAnimationTime() > 0.5, "the rest has not begun");
+
+        this.animal.model = MALE;
+        drawFrame();
+
+        assertPlays(this.legs, MALE, "move.walk");
+        assertPlays(this.body, MALE, "restidle");
+        assertEquals(0, this.legs.getCurrentTimelineTime(), DELTA);
+        assertEquals(0, this.body.getCurrentTimelineTime(), DELTA);
+
+        // It restarts once: after 8 ticks the blend of 5 ticks is over.
+        play(8);
+        assertPlays(this.legs, MALE, "move.walk");
+        assertPlays(this.body, MALE, "restidle");
+        assertTrue(this.legs.getCurrentTimelineTime() > BLEND_SECONDS, "the walk starts again");
+        assertTrue(this.body.getCurrentTimelineTime() > BLEND_SECONDS, "the rest starts again");
+    }
+
+    /**
+     * Each clip lasts half a second and has five events: two steps, one of them twice, a puff of
+     * dust and a shake. The mod knows none of them.
+     */
+    @Test
+    void aKeyframeNameWithNoHandlerLogsOneNoticePerClipAndName() {
+        this.animal.model = FEMALE;
+        this.files.put(
+                FEMALE,
+                Map.of(
+                        "move.walk",
+                        clipWithEvents("move.walk"),
+                        "restidle",
+                        clipWithEvents("restidle")));
+
+        List<String> lines = BakerRig.linesOf(() -> play(200));
+
+        List<String> expected = new ArrayList<>();
+        for (String clip : new String[] {"move.walk", "restidle"}) {
+            for (String event : new String[] {"left step", "right step", "dust", "shake"}) {
+                expected.add(
+                        "Unknown keyframe event name: "
+                                + event
+                                + " in "
+                                + clip
+                                + " of projectnublar:entity/tyrannosaurus_rex");
+            }
+        }
+        assertEquals(
+                expected.stream().sorted().toList(),
+                lines.stream()
+                        .map(line -> line.substring(line.indexOf("Unknown")))
+                        .sorted()
+                        .toList(),
+                "each clip ran about twenty times");
+
+        // A second animal of the species has nothing new to tell.
+        assertEquals(List.of(), BakerRig.linesOf(() -> another().play(200)));
+    }
+
+    private DinoAnimatorTest another() {
+        DinoAnimatorTest other = new DinoAnimatorTest();
+        other.animal.model = this.animal.model;
+        other.files.putAll(this.files);
+        return other;
+    }
+
+    private static Animation clipWithEvents(String name) {
+        return Animation.create(
+                name,
+                0.5,
+                LoopType.LOOP,
+                new BoneAnimation[0],
+                new Animation.KeyframeMarkers(
+                        new SoundKeyframeData[] {
+                            new SoundKeyframeData(0.1, "left step", null),
+                            new SoundKeyframeData(0.2, "right step", null),
+                            new SoundKeyframeData(0.3, "left step", null)
+                        },
+                        new ParticleKeyframeData[] {new ParticleKeyframeData(0.1, "dust", null)},
+                        new CustomInstructionKeyframeData[] {
+                            new CustomInstructionKeyframeData(0.2, "shake")
+                        }));
+    }
+
+    private int[] available(Identifier model, AnimationChoice choice) {
+        return choice.availableIndices(this.files.get(model)::containsKey);
+    }
+
+    private void load(Identifier model) throws IOException {
+        String path =
+                "/assets/projectnublar/geckolib/animations/entity/"
+                        + model.getPath()
+                        + ".animation.json";
+        InputStream stream = DinoAnimatorTest.class.getResourceAsStream(path);
+        try (Reader reader =
+                new InputStreamReader(
+                        Objects.requireNonNull(stream, path), StandardCharsets.UTF_8)) {
+            BakedAnimations baked =
+                    new GeckoLibGsonLoader()
+                            .bakeGeckoLibAnimationsFile(
+                                    model,
+                                    GsonHelper.parse(reader),
+                                    MathParser.createWithDeduplication());
+            this.files.put(model, baked.animations());
+        }
+    }
+
+    /** Plays some ticks in which the animal walks 0.1 blocks each. */
+    private void play(int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            this.animal.standAt(this.animal.getX() + 0.1, 64, 0);
+            this.animator.clientTick();
+            this.animal.tickCount++;
+            for (int i = 0; i < FRAMES_PER_TICK; i++) {
+                drawFrame();
+            }
+        }
+    }
+
+    /** What the renderer and then GeckoLib do with the clips of an animal in one frame. */
+    private void drawFrame() {
+        this.age += 1D / FRAMES_PER_TICK;
+        this.animal.restartClipsIfModelChanged();
+        extract(this.legs);
+        extract(this.body);
+    }
+
+    private void extract(AnimationController<Dinosaur> controller) {
+        MolangQueries.Actor<Dinosaur> actor =
+                new MolangQueries.Actor<>(
+                        this.animal, this.frame, controller, this.age, 0.5F, null, null, null);
+        controller.extractControllerState(this.animal, this.frame, null, actor, this.model);
+    }
+
+    /** Checks that the controller plays the clip of this file, and not one of the same name. */
+    private void assertPlays(
+            AnimationController<Dinosaur> controller, Identifier file, String name) {
+        Animation expected = this.files.get(file).get(name);
+        Identifier other = file.equals(FEMALE) ? MALE : FEMALE;
+        assertNotNull(expected, name);
+        assertNotSame(expected, this.files.get(other).get(name));
+        assertSame(
+                expected,
+                Objects.requireNonNull(controller.getTimeline())
+                        .getAnimationStage(controller.getCurrentTimelineTime())
+                        .animation(),
+                name);
+    }
+
+    /** A partial tick of 1 would ask the Minecraft client for its clock. */
+    private final class Frame implements GeoRenderState {
+        @Override
+        public float getPartialTick() {
+            return 0.5F;
+        }
+
+        @Override
+        public double getAnimatableAge() {
+            return DinoAnimatorTest.this.age;
+        }
+    }
+
+    /**
+     * Finds a clip in the file of the model that the animal draws, as the model of the mod does.
+     */
+    private final class FileModel extends GeoModel<Dinosaur> {
+        @Override
+        public Identifier getModelResource(GeoRenderState renderState) {
+            return FEMALE;
+        }
+
+        @Override
+        public Identifier getTextureResource(GeoRenderState renderState) {
+            return FEMALE;
+        }
+
+        @Override
+        public Identifier getAnimationResource(Dinosaur animatable) {
+            return animatable.drawnModel();
+        }
+
+        @Override
+        public Animation getBakedAnimation(Dinosaur animatable, String name) {
+            return Objects.requireNonNull(
+                    DinoAnimatorTest.this.files.get(getAnimationResource(animatable)).get(name),
+                    name);
+        }
+    }
+}
