@@ -12,7 +12,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.clientgametest.DrawnFrames.Frame;
@@ -570,12 +569,7 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
         void glowMarksShowOnTheirBonesOnly() {
             Vec3 spot = StillAnimalScene.SPOT;
             this.scene.look(Body.TYRANNOSAURUS.sideView(spot, 1));
-            UUID id =
-                    this.scene.spawn(
-                            Body.TYRANNOSAURUS,
-                            DefaultBase.cleanGenome(Body.TYRANNOSAURUS.type()),
-                            1,
-                            spot);
+            UUID id = this.scene.spawn(Body.TYRANNOSAURUS, 1, spot);
             awaitLight(head(id), MIDNIGHT_LIGHT);
             awaitEyeshine(id, Body.TYRANNOSAURUS);
             this.scene.change(
