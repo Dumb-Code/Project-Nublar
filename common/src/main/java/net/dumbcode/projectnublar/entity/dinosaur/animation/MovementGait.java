@@ -16,16 +16,23 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
  *       free);</li>
  *   <li>walk or run uses the {@link RunGait} hysteresis on the smoothed speed.</li>
  * </ul>
- * The leg cycle's target rate is the smoothed speed over the speed the clip was made for ({@link #authoredSpeed}:
- * the species' measured stride, Task 45), clamped, so the planted feet keep pace with the ground. The walk and the
+ * The leg cycle's target rate is the ground speed over the speed the clip was made for ({@link #authoredSpeed}:
+ * the species' measured stride, Task 45), clamped, so the planted feet keep pace with the ground. It reads an average
+ * of its own ({@link #RATE_SMOOTHING}), a much faster one than the gait: a Gallimimus reaches its walk in 6 ticks and
+ * stands after 4, and its feet must not slide meanwhile (D525). The walk and the
  * run each have their own stride, so the walk and the run target different step rates at the same ground speed (a
  * Brachiosaurus at the run switch: 12 % fewer steps per tick in the run).
  * <p>
- * The rate does not jump to that target (Task 52). At a switch between walk and run it keeps the step rate (cycles
- * per tick) of the gait before: rate times the new cycle over the old cycle, as on 1.20.1. On the following ticks,
- * and on every tick with no switch, it moves toward the target by at most {@link #MAX_RATE_STEP}. So the step rate
- * changes smoothly over a few ticks instead of at the switch. A walk from a stand takes its target at once. A carried
- * rate can lie outside the clamp for those few ticks; the target never does.
+ * <b>No foot slides in a start or a stop</b> (F2.2): there the legs take the target rate on every tick, also at a switch
+ * between walk and run. A light animal reaches its run while the hold still plays the walk clip, so that clip then
+ * steps as fast as the ground asks for ({@link #MAX_HELD_WALK_RATE}).
+ * <p>
+ * Else the step rate does not jump at a switch between walk and run (Task 52): on that tick the legs keep the step rate
+ * (cycles per tick) of the gait before, which is the rate times the new cycle over the old cycle, as on 1.20.1. On the
+ * following ticks it moves toward the target, by at most {@link #RATE_STEP_AFTER_SWITCH} on the first, twice that on
+ * the second, and so on up to {@link #MAX_RATE_STEP}, the most on every tick with no switch before it. So the step rate
+ * changes smoothly over 3 to 5 ticks. A carried rate can lie outside the clamp for those few ticks; the target never
+ * does.
  * <p>
  * The limit only softens the rate; it does not protect the leg phase. GeckoLib 5 adds each frame's time times the
  * speed to the clip's time ({@code AnimationController.checkControllerState}, 5.5.8 source), so a change of the
@@ -35,6 +42,11 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 public final class MovementGait {
     /** Weight of the newest tick in the exponential average of the ground speed (time constant about 3 ticks). */
     public static final double SMOOTHING = 0.3D;
+    /**
+     * Weight of the newest tick in the average that the leg rate reads. In a stop of 4 ticks the average may lag the
+     * body by no more than this allows: with 0.85 the feet would slide by 15 % of a step on the last tick.
+     */
+    static final double RATE_SMOOTHING = 0.9D;
     /**
      * A smoothed ground speed (blocks per tick) at or above this is a walk: under the steering floor (modifier 0.45,
      * 0.028 blocks per tick) and above GeckoLib's old walk threshold for a body on an axis heading (0.018).
@@ -59,15 +71,39 @@ public final class MovementGait {
     /**
      * Clamp of the leg cycle rate, as a multiple of the rate the animation was made for. The floor is low because a
      * long-stride walk is made for a fast ground speed: the Velociraptor's first walk clip played at about 0.25 when it
-     * grazed (modifier 0.6), so a floor of 0.5 made its feet twice as fast as the ground.
+     * grazed (modifier 0.6), so a floor of 0.5 made its feet twice as fast as the ground. It is lower than any steady
+     * walk needs, for the last ticks of a stop: a Tyrannosaurus that comes to rest plays 0.02 there. It is not 0, so a
+     * body that already stands shows no legs that walk on, and GeckoLib still gets a speed.
      */
-    public static final double MIN_ANIMATION_SPEED = 0.2D;
+    public static final double MIN_ANIMATION_SPEED = 0.01D;
     public static final double MAX_ANIMATION_SPEED = 2.0D;
     /**
-     * Most the leg cycle rate moves toward its target in one tick (Task 52). A starting value: the lead tunes it by
-     * eye in game. Larger is a faster change of the step rate after a speed change or a walk to run switch.
+     * The clamp of a walk clip that the hold ({@link #HOLD_TICKS}) keeps on a body that already runs, for some ticks at
+     * the start of a hunt or a catch-up. An adult Gallimimus needs 6.0 there, a Velociraptor 5.3: with
+     * {@link #MAX_ANIMATION_SPEED} their feet slid by 2.0 and 1.3 blocks.
      */
-    public static final double MAX_RATE_STEP = 0.05D;
+    static final double MAX_HELD_WALK_RATE = 6.5D;
+    /**
+     * An animal that stood at most this many ticks ago is in its start: the 30 ticks of a Brachiosaurus and the lag of
+     * the smoothed speed.
+     */
+    static final int START_TICKS = 40;
+    /**
+     * A body that loses more than this share of its speed in a tick is in a stop. The heaviest loses 5 % per tick; the
+     * smoothing alone loses less than 1 % per tick three ticks after a body took a lower steady speed.
+     */
+    private static final double BRAKING_SHARE = 0.02D;
+    /**
+     * Most the leg cycle rate moves toward its target in one tick, but in a start. A starting value: the lead tunes it by eye in game.
+     * A Gallimimus that brakes from its walk in 4 ticks needs 0.49 per tick, and after a late position packet the legs
+     * must be back at their rate within 2 or 3 ticks.
+     */
+    public static final double MAX_RATE_STEP = 0.75D;
+    /**
+     * The rate step of the first tick after a switch between walk and run; each tick after it adds as much again (Task
+     * 52). A starting value: the lead tunes it by eye in game. Larger is a harder change of the step rate at the switch.
+     */
+    static final double RATE_STEP_AFTER_SWITCH = 0.05D;
     /**
      * Most blocks one tick counts in the average (P12a fix round 1). It was made for a chase of 0.31 blocks per tick,
      * the speed of every species before F2.1, where a burst tick moves 4/3 of that (0.41). Each species now has its own
@@ -110,6 +146,11 @@ public final class MovementGait {
     }
 
     private double groundSpeed;
+    /** The average of the ground speed that the leg rate reads ({@link #RATE_SMOOTHING}). */
+    private double legSpeed;
+    /** The most that the leg rate moves on this tick: lower for some ticks after a switch between walk and run. */
+    private double rateStep = MAX_RATE_STEP;
+    private int ticksSinceStand;
     private Gait gait = Gait.IDLE;
     private int heldTicks = HOLD_TICKS;
     private double animationSpeed = 1D;
@@ -178,7 +219,11 @@ public final class MovementGait {
     }
 
     private void advance(double groundSpeed, double attribute, LegClip walk, LegClip run, double movingSpeed) {
-        this.groundSpeed += SMOOTHING * (Math.min(groundSpeed, MAX_GROUND_SPEED) - this.groundSpeed);
+        double step = Math.min(groundSpeed, MAX_GROUND_SPEED);
+        this.groundSpeed += SMOOTHING * (step - this.groundSpeed);
+        double legSpeedBefore = this.legSpeed;
+        this.legSpeed += RATE_SMOOTHING * (step - this.legSpeed);
+        boolean brakes = this.legSpeed < legSpeedBefore * (1D - BRAKING_SHARE);
         Gait wanted;
         if (this.groundSpeed < movingSpeed) {
             wanted = Gait.IDLE;
@@ -193,30 +238,51 @@ public final class MovementGait {
             this.gait = wanted;
             this.heldTicks = 0;
         }
+        this.ticksSinceStand = this.gait == Gait.IDLE ? 0 : this.ticksSinceStand + 1;
         LegClip clip = this.gait == Gait.RUN ? run : walk;
         if (this.gait == Gait.IDLE || clip.authoredSpeed() <= 0D) {
             this.animationSpeed = 1D;
+            this.rateStep = MAX_RATE_STEP;
             return;
         }
-        double target = Math.max(MIN_ANIMATION_SPEED,
-                Math.min(MAX_ANIMATION_SPEED, this.groundSpeed / clip.authoredSpeed()));
-        this.animationSpeed = nextRate(previous, previous == Gait.RUN ? run : walk, clip, target);
+        double fastest = isRunHeldBack(run, attribute) ? MAX_HELD_WALK_RATE : MAX_ANIMATION_SPEED;
+        double target = Math.max(MIN_ANIMATION_SPEED, Math.min(fastest, this.legSpeed / clip.authoredSpeed()));
+        this.animationSpeed = nextRate(previous, previous == Gait.RUN ? run : walk, clip, target, brakes);
     }
 
     /**
-     * The leg cycle rate on a moving tick (class comment): the target from a stand, the step rate of the gait before
-     * at a walk to run or run to walk switch, else one limited step toward the target.
+     * Whether the walk clip plays in a start although the body already runs, at a speed that the run clip keeps pace
+     * with. A hatchling runs faster than both of its clips can step, so its walk keeps the clamp of its run.
      */
-    private double nextRate(Gait previous, LegClip from, LegClip to, double target) {
-        if (previous == Gait.IDLE) {
+    private boolean isRunHeldBack(LegClip run, double attribute) {
+        return this.gait == Gait.WALK
+                && isInStart()
+                && RunGait.running(false, this.legSpeed, attribute)
+                && this.legSpeed <= MAX_ANIMATION_SPEED * run.authoredSpeed();
+    }
+
+    private boolean isInStart() {
+        return this.ticksSinceStand <= START_TICKS;
+    }
+
+    /**
+     * The leg cycle rate on a moving tick (class comment): the target in a start and at a switch in a stop, the step
+     * rate of the gait before at any other walk to run or run to walk switch, else one limited step toward the target.
+     */
+    private double nextRate(Gait previous, LegClip from, LegClip to, double target, boolean brakes) {
+        boolean switches = previous != this.gait;
+        if (isInStart() || switches && brakes) {
+            this.rateStep = MAX_RATE_STEP;
             return target;
         }
-        if (previous != this.gait) {
+        if (switches) {
             boolean lengthsKnown = from.cycleTicks() > 0 && to.cycleTicks() > 0;
+            this.rateStep = 0D;
             return lengthsKnown ? this.animationSpeed * to.cycleTicks() / from.cycleTicks() : target;
         }
+        this.rateStep = Math.min(MAX_RATE_STEP, this.rateStep + RATE_STEP_AFTER_SWITCH);
         double change = target - this.animationSpeed;
-        return this.animationSpeed + Math.max(-MAX_RATE_STEP, Math.min(MAX_RATE_STEP, change));
+        return this.animationSpeed + Math.max(-this.rateStep, Math.min(this.rateStep, change));
     }
 
     public Gait gait() {

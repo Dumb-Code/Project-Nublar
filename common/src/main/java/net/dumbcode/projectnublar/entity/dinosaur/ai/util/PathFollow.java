@@ -1,18 +1,22 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BendBrake;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.TurnBrake;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Node;
@@ -26,8 +30,8 @@ import org.jetbrains.annotations.Nullable;
  * PathSearch} found.
  *
  * <ul>
- *   <li><b>Slow swimmers</b> ({@link #easeStuckDetection}): a swimmer is stuck by its speed in
- *       water, not on land.
+ *   <li><b>No early end</b> ({@link #easeStuckDetection}): vanilla takes a wide, slow or swimming
+ *       body for stuck that gets on well.
  *   <li><b>Two-block jump</b> (D754, {@link #walkToTakeOff}, {@link JumpEdge}): at the last place
  *       before a jump the animal tests the flight again from where it stands, and jumps. When it
  *       cannot jump there, it plans another way.
@@ -40,14 +44,26 @@ import org.jetbrains.annotations.Nullable;
  *       it walks to, and it walks on to the last one.
  *   <li><b>Straight run</b> ({@link #runStraight}): on open ground a hunter runs straight at a
  *       place farther on along its path, and not from block centre to block centre.
- *   <li><b>Turns</b> ({@link #turnSpeed}, {@link TurnBrake}): an animal slows down when the next
- *       place lies inside its turning circle, and at an edge or a hazard it turns on the spot.
- *       Without this a large hunter walks round the place, also over an edge beside it.
+ *   <li><b>Turns</b> ({@link #aimIntoBend}, {@link BendBrake}): an animal slows down in time for a
+ *       bend that is tighter than its turning circle. Before an edge or a hazard it turns on the
+ *       spot, and at a run also before a wall. Without this a large hunter walks round the next
+ *       place, also over an edge beside it.
  * </ul>
  */
 final class PathFollow {
     /** How near a wide body comes to the end of its path, in blocks on each axis. */
     private static final float END_TOLERANCE = 0.5F;
+
+    /**
+     * The way that a body goes on in a turn is tested at places at most so far apart, in blocks.
+     */
+    private static final double LOOK_AHEAD_STEP = 1.0;
+
+    /** The height of a fence, a wall and a closed gate, in blocks. */
+    private static final double FENCE_BLOCKS = 1.5;
+
+    /** A body this near a block does not lie in it, in blocks. */
+    private static final double TOUCH_BLOCKS = 1.0E-4;
 
     /** The longest straight run of a hunter, in blocks. */
     private static final int STRAIGHT_BLOCKS = 4;
@@ -277,7 +293,7 @@ final class PathFollow {
             return false;
         }
         List<AABB> plan = edge.plan(body, dinosaur.getBoundingBox());
-        if (!JumpEdge.isWayFree(this.level, FenceJump.IN_WORLD, plan)
+        if (!JumpEdge.isWayFree(this.level, FenceJump.IN_WORLD, plan, body.filter())
                 || !control.request(MoveOperation.JUMP, new JumpFlight(plan))) {
             return false;
         }
@@ -299,16 +315,38 @@ final class PathFollow {
     // Swimmers and turns.
 
     /**
-     * Prepares vanilla's two checks that end the path of an animal that gets no further. Both count
-     * with the speed on land, and so they also end the path of a swimmer that gets on well. For a
-     * swimmer the way of the last {@value #STUCK_CHECK_TICKS} ticks is measured by its speed in
-     * water, and the time limit, which vanilla counts for the whole path, starts again at each
-     * place.
+     * Prepares vanilla's two checks that end the path of an animal that gets no further.
+     *
+     * <ul>
+     *   <li><b>The time limit</b> starts again at each place, and it does not run while the animal
+     *       turns on the spot or backs out of a lane. Vanilla counts the ticks of the whole path,
+     *       but it takes the limit from the way to the middle of one node. For a body 3 blocks wide
+     *       that way is a tenth of a block, so after some 100 ticks a Brachiosaurus stopped on its
+     *       way.
+     *   <li><b>The way of the last {@value #STUCK_CHECK_TICKS} ticks</b> is measured for a swimmer
+     *       by its speed in water. Vanilla takes the speed on land, and so it also ended the path
+     *       of a swimmer that got on well.
+     * </ul>
+     *
+     * An animal that is stuck at a place still loses its path by both.
      */
     void easeStuckDetection(Vec3 feet) {
-        if (Double.isNaN(this.swimRow())) {
+        if (!Double.isNaN(this.swimRow())) {
+            this.measureWayInWater(feet);
+        }
+        Path path = this.navigation.getPath();
+        if (path.isDone()) {
             return;
         }
+        boolean turnsOnPurpose =
+                this.mob.getMoveControl() instanceof HerdMoveControl control
+                        && control.turnsOnPurpose();
+        if (turnsOnPurpose || !this.navigation.isTimedNode(path.getNextNodePos())) {
+            this.navigation.restartNodeTimeout();
+        }
+    }
+
+    private void measureWayInWater(Vec3 feet) {
         if (this.navigation.ticksSinceStuckCheck() > STUCK_CHECK_TICKS) {
             double way = STUCK_CHECK_TICKS * SWIM_SPEED * this.mob.getSpeed();
             if (feet.distanceTo(this.navigation.stuckCheckPlace()) >= STUCK_WAY_SHARE * way) {
@@ -317,10 +355,6 @@ final class PathFollow {
             // Without a new start of the ticks, vanilla looks now, sees no way at all and ends the
             // path.
             this.navigation.setStuckCheckPlace(feet);
-        }
-        Path path = this.navigation.getPath();
-        if (!path.isDone() && !this.navigation.isTimedNode(path.getNextNodePos())) {
-            this.navigation.restartNodeTimeout();
         }
     }
 
@@ -375,12 +409,8 @@ final class PathFollow {
             control.setWantedPosition(
                     aim.x, this.navigation.groundYAt(aim), aim.z, this.navigation.speedModifier());
         }
-        if (this.mob instanceof Dinosaur dinosaur) {
-            control.setWantedPosition(
-                    control.getWantedX(),
-                    control.getWantedY(),
-                    control.getWantedZ(),
-                    this.turnSpeed(dinosaur, control.getWantedX(), control.getWantedZ()));
+        if (this.mob instanceof Dinosaur dinosaur && control instanceof HerdMoveControl own) {
+            this.aimIntoBend(dinosaur, own);
         }
     }
 
@@ -419,52 +449,107 @@ final class PathFollow {
      */
     private boolean isStraightWayFree(Vec3 place) {
         Vec3 way = place.subtract(this.mob.position());
-        if (Math.abs(way.y) > LEVEL_BLOCKS
+        if (!(this.mob instanceof Dinosaur dinosaur)
+                || Math.abs(way.y) > LEVEL_BLOCKS
                 || way.horizontalDistanceSqr() > STRAIGHT_BLOCKS * STRAIGHT_BLOCKS) {
             return false;
         }
-        AABB lane = this.mob.getBoundingBox().expandTowards(way.x, 0, way.z);
-        return this.level.noCollision(this.mob, lane)
-                && BodyFit.fullSupport(this.level, lane)
-                && !BodyFit.touchesHazard(this.level, lane);
+        AABB lane = dinosaur.getBoundingBox().expandTowards(way.x, 0, way.z);
+        BlockFilter filter = dinosaur.blockFilter();
+        return BlockReads.isFreeFor(
+                        this.level, dinosaur, lane, ThinCover.readAsAir(dinosaur), filter)
+                && BlockReads.fullSupport(this.level, lane, filter)
+                && !BlockReads.touchesHazard(this.level, lane, filter);
     }
 
     /**
-     * Returns the speed modifier for the way to a place. A body moves along its heading while it
-     * turns, so a turn that takes more than one tick is made on the spot before an edge or a
-     * hazard; elsewhere {@link TurnBrake} gives the speed.
+     * Tells the move control what the way to the wanted position asks for: the speed for the next
+     * bends ({@link BendBrake}), and whether the body would go on into a danger while it turns. A
+     * body moves along its heading in a turn, so before a danger the control turns it on the spot.
      */
-    private double turnSpeed(Dinosaur dinosaur, double x, double z) {
-        double dx = x - dinosaur.getX();
-        double dz = z - dinosaur.getZ();
+    private void aimIntoBend(Dinosaur dinosaur, HerdMoveControl control) {
+        double dx = control.getWantedX() - dinosaur.getX();
+        double dz = control.getWantedZ() - dinosaur.getZ();
         double yaw = Math.toDegrees(Mth.atan2(dz, dx)) - 90;
         double angle = Mth.wrapDegrees(yaw - dinosaur.getYRot());
-        double maxTurn = dinosaur.maxTurnDegrees();
-        double speed = dinosaur.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        if (Math.abs(angle) > maxTurn && this.rollsIntoDanger(dinosaur, speed)) {
-            return 0;
-        }
-        return TurnBrake.modifier(
-                this.navigation.speedModifier(),
-                speed,
-                maxTurn,
-                angle,
-                Math.sqrt(dx * dx + dz * dz));
+        double modifier = this.navigation.speedModifier();
+        double bendModifier =
+                BendBrake.modifier(
+                        dinosaur,
+                        this.navigation.getPath(),
+                        angle,
+                        Math.sqrt(dx * dx + dz * dz),
+                        modifier);
+        boolean isDangerAhead =
+                Math.abs(angle) > HerdMoveControl.TURN_DEGREES && this.rollsIntoDanger(dinosaur);
+        control.walkOnPath(
+                control.getWantedX(),
+                control.getWantedY(),
+                control.getWantedZ(),
+                modifier,
+                bendModifier,
+                isDangerAhead);
     }
 
     /**
-     * Whether the body would go on over an edge, or into a hazard that it does not touch yet. A
-     * swimmer cannot.
+     * Whether the body would go on over an edge, or into a hazard that it does not touch yet,
+     * before it comes to rest from its real speed. A body that stands is tested as if it walked at
+     * its slowest, else it would creep to the edge while it turns. A swimmer cannot fall.
+     *
+     * <p>Above its walk also a wall ahead is a danger ({@link #meetsWall}): the straight run of a
+     * hunter goes past the bend at the corner of a pen, and the body would swing into the fence. At
+     * its walk an animal turns so tightly that it needs no such test.
      */
-    private boolean rollsIntoDanger(Dinosaur dinosaur, double speed) {
+    private boolean rollsIntoDanger(Dinosaur dinosaur) {
         if (!Double.isNaN(this.swimRow())) {
             return false;
         }
         AABB body = dinosaur.getBoundingBox();
-        double roll = TurnBrake.rollBlocks(this.navigation.speedModifier(), speed);
-        AABB ahead = body.move(Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(roll));
-        return !BodyFit.fullSupport(this.level, ahead)
-                || (BodyFit.touchesHazard(this.level, ahead)
-                        && !BodyFit.touchesHazard(this.level, body));
+        BlockFilter filter = dinosaur.blockFilter();
+        boolean isInHazard = BlockReads.touchesHazard(this.level, body, filter);
+        double leastRoll =
+                BendBrake.rollBlocks(
+                        GroundSpeed.MIN_WALK_BLOCKS_PER_TICK, BodyMass.brakingTicks(dinosaur));
+        double roll = Math.max(leastRoll, BendBrake.rollBlocks(dinosaur));
+        boolean isFast = BendBrake.speedOf(dinosaur) > dinosaur.walkBlocksPerTick();
+        Vec3 way = Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(roll);
+        int steps = Mth.ceil(roll / LOOK_AHEAD_STEP);
+        for (int step = 1; step <= steps; step++) {
+            AABB ahead = body.move(way.scale((double) step / steps));
+            if (!BlockReads.fullSupport(this.level, ahead, filter)
+                    || (!isInHazard && BlockReads.touchesHazard(this.level, ahead, filter))
+                    || (isFast && this.meetsWall(dinosaur, ahead, filter))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a wall, a fence or a closed gate stands in a box. What the body can step onto is no
+     * wall. An animal with a step higher than a fence, such as a Brachiosaurus, still does not step
+     * onto one, so for it the blocks under its step count too when they stop a step.
+     *
+     * <p>Cost: the look ahead asks this 2 or 3 times in a tick, only while a body above its walk
+     * has more than 15 degrees to turn. That reads at most 112 blocks (Velociraptor), 426
+     * (Tyrannosaurus) or 608 (Brachiosaurus) in such a tick.
+     */
+    private boolean meetsWall(Dinosaur dinosaur, AABB box, BlockFilter filter) {
+        double overStep = box.minY + dinosaur.maxUpStep();
+        AABB body = box.setMinY(Math.min(overStep, box.maxY));
+        if (!BlockReads.isFreeFor(
+                this.level, dinosaur, body, ThinCover.readAsAir(dinosaur), filter)) {
+            return true;
+        }
+        if (dinosaur.maxUpStep() <= FENCE_BLOCKS) {
+            return false;
+        }
+        AABB under = box.setMaxY(body.minY).deflate(TOUCH_BLOCKS);
+        for (BlockPos pos : BlockPos.betweenClosed(under)) {
+            if (BlockReads.stopsStep(this.level, pos, filter)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
