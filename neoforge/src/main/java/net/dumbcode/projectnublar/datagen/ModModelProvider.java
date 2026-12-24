@@ -583,18 +583,18 @@ public class ModModelProvider extends ModelProvider {
                 BlockModelGenerators.plainVariant(model)));
     }
 
-    /**
-     * Both lit states use the dyeable frame turned to each facing. The undyed item keeps the
-     * original model because an item without a tint would show the mask in white.
-     */
+    /** Only a painted frame carries the mask, with or without a fire. */
     private static void basicGenerator(
             BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         Block block = BlockInit.BASIC_GENERATOR.get();
         Identifier dyeable = ModelLocationUtils.getModelLocation(block, "_dyeable");
-        MultiVariant model = BlockModelGenerators.plainVariant(dyeable);
+        MultiVariant plain =
+                BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(block));
+        MultiVariant painted = BlockModelGenerators.plainVariant(dyeable);
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(
-                PropertyDispatch.initial(GeneratorBlock.FACING, GeneratorBlock.LIT)
-                        .generate((facing, lit) -> model.with(switch (facing) {
+                PropertyDispatch.initial(GeneratorBlock.FACING, GeneratorBlock.LIT,
+                        GeneratorBlock.DYED).generate((facing, lit, dyed) ->
+                        (dyed ? painted : plain).with(switch (facing) {
                             case EAST -> BlockModelGenerators.Y_ROT_90;
                             case SOUTH -> BlockModelGenerators.Y_ROT_180;
                             case WEST -> BlockModelGenerators.Y_ROT_270;

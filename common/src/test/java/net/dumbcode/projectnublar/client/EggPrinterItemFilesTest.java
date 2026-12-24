@@ -101,7 +101,7 @@ final class EggPrinterItemFilesTest {
     }
 
     @Test
-    void theGhostEggItemHasTheSameFacesAsTheIdleModel() throws IOException {
+    void onlyTheGhostEggItemHasTheGhostFaces() throws IOException {
         var ghost = item("ghost_egg");
         assertEquals(
                 "projectnublar:block/egg_printer_ghost",
@@ -115,22 +115,11 @@ final class EggPrinterItemFilesTest {
         var elements = objects(ghost.getAsJsonArray("elements"));
         assertEquals(21, elements.size());
         for (JsonObject model : models()) {
-            var idle = layer(model, "#ghost");
-            assertEquals(elements.size(), idle.size());
-            for (int i = 0; i < elements.size(); i++) {
-                var piece = elements.get(i);
-                assertEquals(idle.get(i).get("faces"), piece.get("faces"));
-                assertFalse(piece.has("rotation"));
-                for (String corner : List.of("from", "to")) {
-                    for (int axis = 0; axis < 3; axis++) {
-                        double offset = List.of(8.0, -3.5, 0.0).get(axis);
-                        assertEquals(
-                                number(idle.get(i), corner, axis) + offset,
-                                number(piece, corner, axis),
-                                0.0001);
-                    }
-                }
-            }
+            assertEquals(0, layer(model, "#ghost").size());
+        }
+        for (var piece : elements) {
+            assertFalse(piece.has("rotation"));
+            assertEquals(1, piece.getAsJsonObject("faces").size());
         }
     }
 

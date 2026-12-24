@@ -2624,7 +2624,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("earlyprinterlootatthesourcekeepspartsanddye", 20),
             machineTest("earlygeneratorlootatthecorekeepsdyeandname", 20),
             machineTest("earlygeneratorlootatthesourcekeepsdyeandname", 20),
-            machineTest("earlygeneratorlootatanothercellkeepsdyeandname", 20));
+            machineTest("earlygeneratorlootatanothercellkeepsdyeandname", 20),
+            machineTest("adyedsequencerandeggprinterkeeptheirrendereratrest", 80),
+            machineTest("amachinewithnodyegoestoitsidlemodel", 60),
+            machineTest("awetspongebringstheidlemodelback", 80),
+            machineTest("abasicgeneratorsetsandclearsdyedwithitsdye", 20),
+            machineTest("adyedbasicgeneratoritemplacesadyedblock", 20));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

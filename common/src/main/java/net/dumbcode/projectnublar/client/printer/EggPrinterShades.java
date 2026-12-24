@@ -5,13 +5,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
-import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
-/** The body dyes that need another light colour, shared by the block and the renderer. */
+/** The renderer's light colours for each body dye. */
 enum EggPrinterShades {
     ORIGINAL,
     LIGHT_ORANGE("light_orange", Set.of(DyeColor.RED)),
@@ -62,9 +60,5 @@ enum EggPrinterShades {
 
     static Identifier glowMask(@Nullable DyeColor bodyDye) {
         return forBody(bodyDye).glow;
-    }
-
-    MachineDyeTint tint(MachineDyeCache cache) {
-        return MachineDyeTint.shade(cache, dyes);
     }
 }

@@ -1,27 +1,8 @@
 """Build the Egg Printer textures and models from the port-equipped geometry and texture.
 
 Run with --sheet build/playtest/F1.7/art/task-9/ to render and check the previews.
-Equivalent idle commands from the repository root (A=common/src/main/resources/assets/projectnublar,
-P=$A/textures/block/egg_printer and I=projectnublar:block/egg_printer):
-
-python tools/dcm2bb/geo2blockmodel.py $A/geckolib/models/block/egg_printer.geo.json \
-    $A/models/block/egg_printer_idle.json $I --skip-bone Egg --ghost Egg ${I}_ghost \
-    --mirror-back Body 2 west --mirror-back Body 3 east --mirror-back needle 0 north \
-    --dye ${P}_dye_mask.png ${I}_dye_mask --glass ${P}_glass_mask.png ${I}_glass_mask \
-    --glow ${P}_glow.png ${I}_glow \
-    --overlay ${P}_shade_light_orange.png ${I}_shade_light_orange 2 \
-    --overlay ${P}_shade_dark_amber.png ${I}_shade_dark_amber 3 \
-    --overlay ${P}_shade_bright_green.png ${I}_shade_bright_green 4 \
-    --overlay ${P}_shade_royal_blue.png ${I}_shade_royal_blue 5
-
-python tools/dcm2bb/geo2blockmodel.py $A/geckolib/models/block/egg_printer.geo.json \
-    $A/models/block/egg_printer_idle_unlit.json ${I}_dark --skip-bone Egg --ghost Egg ${I}_ghost \
-    --mirror-back Body 2 west --mirror-back Body 3 east --mirror-back needle 0 north \
-    --dye ${P}_dye_mask.png ${I}_dye_mask --glass ${P}_glass_mask.png ${I}_glass_mask \
-    --overlay ${P}_shade_light_orange_dark.png ${I}_shade_light_orange_dark 2 \
-    --overlay ${P}_shade_dark_amber_dark.png ${I}_shade_dark_amber_dark 3 \
-    --overlay ${P}_shade_bright_green_dark.png ${I}_shade_bright_green_dark 4 \
-    --overlay ${P}_shade_royal_blue_dark.png ${I}_shade_royal_blue_dark 5
+The idle files contain only the plain shell and its powered glow. The renderer owns the
+ghost item, dye, glass and shades. Use idle_models() to rebuild just the two block models.
 """
 import argparse
 import json
@@ -65,7 +46,7 @@ LIGHTS = {
     "lower right lamp": ("yellow", (63, 43, 63, 43)),
 }
 FIRST_LIT = {"left track": 63, "right track": 62}
-# Order sets the block tint indices 2 to 5.
+# Match the renderer's light groups.
 SHADES = {
     "red": ("light_orange", "#FF9357", {"red"}),
     "yellow": ("dark_amber", "#B34B09", {"yellow"}),
@@ -174,18 +155,35 @@ def mask(name):
     return BLOCK / f"egg_printer_{name}.png", f"{ID}_{name}"
 
 
-def models(skin):
+def idle_models():
+    # The atlas can mix a clear strip with its neighbours at a lower mip level. Keep only
+    # the painted faces of the three windows, the rail and the two thin side handles.
+    painted = {"Door 4": ("north",), "Door 6": ("up",), "Door 8": ("up",),
+               "rail 0": ("up",), "Body 2": ("west", "east"), "Body 3": ("west", "east")}
     for suffix, dark in (("", ""), ("_unlit", "_dark")):
-        overlays = [(*mask(f"shade_{name}{dark}"), index)
-                    for index, (name, _, _) in enumerate(SHADES.values(), 2)]
         model, count, _, _ = block.convert(
-            GEO, ID + dark, None if dark else mask("glow"), mask("dye_mask"),
-            "minecraft:block/block", glass=mask("glass_mask"), overlays=overlays,
-            skip_bones={"Egg"}, ghost=("Egg", ID + "_ghost"), mirror_backs=MIRROR_BACKS)
+            GEO, ID + dark, None if dark else mask("glow"), None, "minecraft:block/block",
+            skip_bones={"Egg"}, mirror_backs=MIRROR_BACKS)
         if count != 48:
             raise ValueError(f"Expected 48 base elements, got {count}")
+        parts = {element["name"]: element for element in model["elements"]}
+        for name, sides in painted.items():
+            part = parts[name]
+            part["faces"] = {side: part["faces"][side] for side in sides}
+
+        # Each pair has matching pixels. Share the same atlas samples on both sides, so
+        # the greys still match when the game reduces the texture.
+        for side in ("west", "east"):
+            parts["Body 3"]["faces"][side]["uv"] = parts["Body 2"]["faces"][side]["uv"]
+        for side, face in parts["Body 16"]["faces"].items():
+            other = {"west": "east", "east": "west"}.get(side, side)
+            u, v, end_u, end_v = face["uv"]
+            parts["Body 17"]["faces"][other]["uv"] = [end_u, v, u, end_v]
         write_json(ASSETS / f"models/block/egg_printer_idle{suffix}.json", model)
 
+
+def models(skin):
+    idle_models()
     for part, bones in PARTS.items():
         output = ASSETS / f"models/item/egg_printer_{part}.json"
         options = []

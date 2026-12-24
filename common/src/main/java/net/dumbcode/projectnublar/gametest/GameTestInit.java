@@ -28,6 +28,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
+import net.dumbcode.projectnublar.gametest.machine.DyedLookGameTests;
 import net.dumbcode.projectnublar.gametest.machine.LabSpeedGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineClickGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
@@ -3060,6 +3061,16 @@ public final class GameTestInit {
                 () -> RelocationTagGameTests::everyNublarBlockWithABlockEntityIsInTheRelocationTag);
         TEST_FUNCTIONS.register("bothoresareinthecommonoretag",
                 () -> RelocationTagGameTests::bothOresAreInTheCommonOreTag);
+        TEST_FUNCTIONS.register("adyedsequencerandeggprinterkeeptheirrendereratrest",
+                () -> DyedLookGameTests::aDyedSequencerAndEggPrinterKeepTheirRendererAtRest);
+        TEST_FUNCTIONS.register("amachinewithnodyegoestoitsidlemodel",
+                () -> DyedLookGameTests::aMachineWithNoDyeGoesToItsIdleModel);
+        TEST_FUNCTIONS.register("awetspongebringstheidlemodelback",
+                () -> DyedLookGameTests::aWetSpongeBringsTheIdleModelBack);
+        TEST_FUNCTIONS.register("abasicgeneratorsetsandclearsdyedwithitsdye",
+                () -> DyedLookGameTests::aBasicGeneratorSetsAndClearsDyedWithItsDye);
+        TEST_FUNCTIONS.register("adyedbasicgeneratoritemplacesadyedblock",
+                () -> DyedLookGameTests::aDyedBasicGeneratorItemPlacesADyedBlock);
     }
 
     private GameTestInit() {

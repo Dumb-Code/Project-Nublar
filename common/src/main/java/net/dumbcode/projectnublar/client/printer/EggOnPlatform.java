@@ -10,21 +10,27 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.printer.rule.EggShow;
 import net.dumbcode.projectnublar.printer.rule.PrinterFrame;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 
 /** The pose and item models of one printer view. Client render thread only. */
 final class EggOnPlatform {
     private static final float PIXELS_PER_BLOCK = 16F;
     private static final float CENTRE_X_PX = 8F;
     private static final float PLATFORM_Y_PX = 3.5F;
+
+    private static final Quaternionfc EAST = new Quaternionf().rotationY((float) (-Math.PI / 2));
+    private static final Quaternionfc SOUTH = new Quaternionf().rotationY((float) Math.PI);
+    private static final Quaternionfc WEST = new Quaternionf().rotationY((float) (Math.PI / 2));
 
     final PrinterFrame frame = new PrinterFrame();
     private final CutEgg cut = new CutEgg();
@@ -51,9 +57,7 @@ final class EggOnPlatform {
                 modelHeightPx,
                 gameTime,
                 partialTick);
-        boolean animated =
-                machine.getBlockState().getValueOrElse(MachineBlock.ANIMATED, Boolean.FALSE);
-        drawing = drawing(frame.egg, frame.eggCutPx, machine.isAssembled(), animated);
+        drawing = drawing(frame.egg, frame.eggCutPx, machine.isAssembled());
     }
 
     enum Drawing {
@@ -62,13 +66,13 @@ final class EggOnPlatform {
         PRINTED
     }
 
-    static Drawing drawing(EggShow kind, float cutPx, boolean assembled, boolean animated) {
+    static Drawing drawing(EggShow kind, float cutPx, boolean assembled) {
         if (!assembled) {
             return Drawing.NONE;
         }
         return switch (kind) {
             case NONE -> Drawing.NONE;
-            case GHOST -> animated ? Drawing.GHOST : Drawing.NONE;
+            case GHOST -> Drawing.GHOST;
             case PRINTING, READY -> cutPx > 0 ? Drawing.PRINTED : Drawing.NONE;
         };
     }
@@ -100,8 +104,12 @@ final class EggOnPlatform {
         if (drawing == Drawing.NONE) {
             return;
         }
-        AABB bounds;
-        if (drawing == Drawing.PRINTED) {
+        poses.pushPose();
+        try {
+            if (drawing == Drawing.GHOST) {
+                submitGhost(resolver, poses, tasks, ghostOrder, light, frame.dropPx);
+                return;
+            }
             ItemStack stack = stacks.forSpecies(species);
             if (stack.isEmpty()) {
                 return;
@@ -109,32 +117,60 @@ final class EggOnPlatform {
             // Resolve checks stack identity. The collector keeps the cut lists until it draws.
             cut.resolve(resolver, stack, null);
             cut.cutAt(frame.eggCutPx);
-            bounds = cut.fullBounds();
-        } else {
-            if (ghost == null) {
-                ghost = GhostEgg.resolve(resolver);
-            }
-            bounds = ghost.bounds();
-        }
-
-        poses.pushPose();
-        try {
-            place(poses, bounds);
-            if (drawing == Drawing.PRINTED) {
-                cut.submit(poses, tasks, light);
-            } else {
-                ghost.submit(poses, tasks.order(ghostOrder), light);
-            }
+            place(poses, cut.fullBounds(), frame.dropPx, frame.eggScale);
+            cut.submit(poses, tasks, light);
         } finally {
             poses.popPose();
         }
     }
 
-    private void place(PoseStack poses, AABB bounds) {
+    void submitAtRest(
+            ItemModelResolver resolver,
+            Direction facing,
+            PoseStack poses,
+            SubmitNodeCollector tasks,
+            int ghostOrder,
+            int light) {
+        poses.pushPose();
+        try {
+            facePrinter(poses, facing);
+            submitGhost(resolver, poses, tasks, ghostOrder, light, 0);
+        } finally {
+            poses.popPose();
+        }
+    }
+
+    static void facePrinter(PoseStack poses, Direction facing) {
+        // Match GeoBlockRenderer's preRenderPass and horizontal facing.
+        poses.translate(0.5, 0, 0.5);
+        switch (facing) {
+            case NORTH -> {}
+            case EAST -> poses.mulPose(EAST);
+            case SOUTH -> poses.mulPose(SOUTH);
+            case WEST -> poses.mulPose(WEST);
+            case UP, DOWN -> throw new IllegalArgumentException("Vertical printer " + facing);
+        }
+    }
+
+    private void submitGhost(
+            ItemModelResolver resolver,
+            PoseStack poses,
+            SubmitNodeCollector tasks,
+            int ghostOrder,
+            int light,
+            float dropPx) {
+        if (ghost == null) {
+            ghost = GhostEgg.resolve(resolver);
+        }
+        // The ghost is already the size of the platform model, independent of species.
+        place(poses, ghost.bounds(), dropPx, 1);
+        ghost.submit(poses, tasks.order(ghostOrder), light);
+    }
+
+    private static void place(PoseStack poses, AABB bounds, float dropPx, float scale) {
         // The pass faces the front. GeckoLib mirrors model X. The stamp already faces north.
-        poses.translate(
-                -CENTRE_X_PX / PIXELS_PER_BLOCK, baseYPx(frame.dropPx) / PIXELS_PER_BLOCK, 0);
-        poses.scale(frame.eggScale, frame.eggScale, frame.eggScale);
+        poses.translate(-CENTRE_X_PX / PIXELS_PER_BLOCK, baseYPx(dropPx) / PIXELS_PER_BLOCK, 0);
+        poses.scale(scale, scale, scale);
         poses.translate(
                 -(bounds.minX + bounds.maxX) / 2, -bounds.minY, -(bounds.minZ + bounds.maxZ) / 2);
     }

@@ -9,22 +9,13 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
-import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -62,73 +53,51 @@ final class EggPrinterLooksTest {
     }
 
     @Test
-    void theRendererAndTheIdleModelsNameTheSameBodyGlassAndOverlayFiles() throws IOException {
-        for (boolean dark : List.of(false, true)) {
-            var textures = tintedSprites(idle(dark));
-            assertEquals(6, textures.size());
-            assertEquals(sprite(EggPrinterRenderer.DYE_MASK), textures.get(0));
-            assertEquals(sprite(EggPrinterRenderer.GLASS_MASK), textures.get(1));
-            for (int i = 0; i < bodies.size(); i++) {
-                var overlay = EggPrinterShades.overlays(bodies.get(i), dark).getFirst();
-                assertEquals(sprite(overlay), textures.get(i + 2));
-            }
-        }
-    }
-
-    @Test
-    void theShadeGlowMasksAreTheRenderersAloneAndFitTheIdleModelsOverlays() throws IOException {
-        var lit = idle(false);
-        var dark = idle(true);
-        var textures = lit.getAsJsonObject("textures");
+    void theRendererPairsEachShadeWithItsLitAndDarkOverlaysAndGlow() throws IOException {
+        var textures = idle(false).getAsJsonObject("textures");
         assertEquals(PREFIX + "glow", textures.get("glow").getAsString());
         assertEquals(
                 sprite(EggPrinterRenderer.LOOK.glowMask()), textures.get("glow").getAsString());
-        var tinted = tintedSprites(lit);
-        for (int i = 0; i < bodies.size(); i++) {
-            String shade = SHADES.get(i);
-            String glow = sprite(EggPrinterShades.glowMask(bodies.get(i)));
-            assertEquals(PREFIX + "glow_" + shade, glow);
-            assertEquals(PREFIX + "shade_" + shade, tinted.get(i + 2));
-        }
         assertFalse(textures.toString().contains("egg_printer_glow_"));
-        assertFalse(dark.getAsJsonObject("textures").toString().contains("egg_printer_glow_"));
-    }
+        var unlit = idle(true).getAsJsonObject("textures");
+        assertFalse(unlit.toString().contains("egg_printer_glow_"));
 
-    @Test
-    void theSixTintsAreInTheOrderOfTheIdleModelsTintIndices() {
-        var cache = new MachineDyeCache();
-        var tints = EggPrinterRenderer.idleTints(cache);
-        var unlit = state(false);
-        var lit = state(true);
-        var pos = BlockPos.ZERO;
-        assertEquals(6, tints.size());
-        assertEquals(Set.of(MachineBlock.POWERED), tints.getFirst().relevantProperties());
-        for (var tint : tints) {
-            assertEquals(0, tint.colorInWorld(lit, null, pos));
-        }
-
-        for (DyeColor body : DyeColor.VALUES) {
-            cache.put(pos, new MachineDye(body, DyeColor.RED));
-            int colour = ARGB.opaque(body.getTextureDiffuseColor());
-            assertEquals(colour, tints.getFirst().colorInWorld(lit, null, pos));
-            assertEquals(
-                    ARGB.scaleRGB(colour, 0.835F), tints.getFirst().colorInWorld(unlit, null, pos));
-            for (var state : List.of(lit, unlit)) {
-                assertEquals(
-                        ARGB.color(77, DyeColor.RED.getTextureDiffuseColor()),
-                        tints.get(1).colorInWorld(state, null, pos));
-                for (int i = 0; i < bodies.size(); i++) {
-                    boolean visible = body == bodies.get(i) || i == 3 && body == DyeColor.CYAN;
-                    assertEquals(visible ? -1 : 0, tints.get(i + 2).colorInWorld(state, null, pos));
-                }
+        for (int i = 0; i < bodies.size(); i++) {
+            DyeColor body = bodies.get(i);
+            String shade = SHADES.get(i);
+            assertEquals(PREFIX + "glow_" + shade, sprite(EggPrinterShades.glowMask(body)));
+            for (boolean dark : List.of(false, true)) {
+                var overlays = EggPrinterShades.overlays(body, dark);
+                assertEquals(1, overlays.size());
+                String expected = PREFIX + "shade_" + shade + (dark ? "_dark" : "");
+                assertEquals(expected, sprite(overlays.getFirst()));
             }
         }
     }
 
-    private static BlockState state(boolean powered) {
-        // StateHolder compares properties by identity. Vanilla's powered property is distinct.
-        return new BlockState(
-                Blocks.STONE, new Property<?>[] {MachineBlock.POWERED}, new Boolean[] {powered});
+    @Test
+    void eachBodyGetsItsOwnColourAndOnlyItsMatchingShadeUnderTheGlass() {
+        var glass = new MachineDye(null, DyeColor.RED);
+        assertEquals(0, EggPrinterRenderer.bodyColour(glass, false));
+        assertEquals(0, EggPrinterRenderer.windowColour(MachineDye.NONE));
+        for (DyeColor body : DyeColor.VALUES) {
+            var dye = new MachineDye(body, DyeColor.RED);
+            int colour = ARGB.opaque(body.getTextureDiffuseColor());
+            assertEquals(colour, EggPrinterRenderer.bodyColour(dye, false));
+            assertEquals(ARGB.scaleRGB(colour, 0.835F), EggPrinterRenderer.bodyColour(dye, true));
+            assertEquals(
+                    ARGB.color(77, DyeColor.RED.getTextureDiffuseColor()),
+                    EggPrinterRenderer.windowColour(dye));
+            int index = body == DyeColor.CYAN ? 3 : bodies.indexOf(body);
+            for (boolean dark : List.of(false, true)) {
+                var overlays = EggPrinterShades.overlays(body, dark);
+                assertEquals(index < 0 ? 0 : 1, overlays.size());
+                if (index >= 0) {
+                    String suffix = SHADES.get(index) + (dark ? "_dark" : "");
+                    assertEquals(PREFIX + "shade_" + suffix, sprite(overlays.getFirst()));
+                }
+            }
+        }
     }
 
     private static String sprite(Identifier file) {
@@ -140,23 +109,5 @@ final class EggPrinterLooksTest {
         String name = dark ? "egg_printer_idle_unlit" : "egg_printer_idle";
         var path = ASSETS.resolve("models/block/" + name + ".json");
         return JsonParser.parseString(Files.readString(path)).getAsJsonObject();
-    }
-
-    private static Map<Integer, String> tintedSprites(JsonObject model) {
-        Map<Integer, String> result = new HashMap<>();
-        var textures = model.getAsJsonObject("textures");
-        for (var element : model.getAsJsonArray("elements")) {
-            for (var entry : element.getAsJsonObject().getAsJsonObject("faces").entrySet()) {
-                var face = entry.getValue().getAsJsonObject();
-                if (face.has("tintindex")) {
-                    int index = face.get("tintindex").getAsInt();
-                    String slot = face.get("texture").getAsString().substring(1);
-                    String sprite = textures.getAsJsonObject(slot).get("sprite").getAsString();
-                    result.putIfAbsent(index, sprite);
-                    assertEquals(sprite, result.get(index), "mixed sprites at tint " + index);
-                }
-            }
-        }
-        return result;
     }
 }

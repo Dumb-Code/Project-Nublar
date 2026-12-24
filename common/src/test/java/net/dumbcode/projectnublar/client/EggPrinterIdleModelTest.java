@@ -25,8 +25,6 @@ final class EggPrinterIdleModelTest {
     private static final Path ASSETS =
             RepositoryFiles.resolve(Path.of("common/src/main/resources/assets/projectnublar"));
     private static final String ID = "projectnublar:block/egg_printer";
-    private static final List<String> TINTS =
-            List.of("#dye", "#glass", "#overlay0", "#overlay1", "#overlay2", "#overlay3");
 
     static JsonObject read(String path) throws IOException {
         return JsonParser.parseString(Files.readString(ASSETS.resolve(path + ".json")))
@@ -183,50 +181,53 @@ final class EggPrinterIdleModelTest {
     }
 
     @Test
-    void theGhostHasItsTwentyOneOuterFaces() throws IOException {
+    void onlyTheRendererHasAGhostEgg() throws IOException {
         for (JsonObject model : models()) {
-            var ghost = layer(model, "#ghost");
-            assertEquals(21, ghost.size());
-            Map<String, Integer> counts = new HashMap<>();
-            for (JsonObject element : ghost) {
-                var faces = element.getAsJsonObject("faces");
-                assertEquals(1, faces.size());
-                counts.merge(faces.keySet().iterator().next(), 1, Integer::sum);
-            }
-            assertEquals(
-                    Map.of("up", 5, "down", 4, "east", 3, "west", 3, "north", 3, "south", 3),
-                    counts);
+            assertTrue(layer(model, "#ghost").isEmpty());
+            assertFalse(model.getAsJsonObject("textures").has("ghost"));
         }
     }
 
     @Test
+    void theGhostHasItsTwentyOneOuterFaces() throws IOException {
+        var ghost = layer(read("models/item/egg_printer_ghost_egg"), "#ghost");
+        assertEquals(21, ghost.size());
+        Map<String, Integer> counts = new HashMap<>();
+        for (JsonObject element : ghost) {
+            var faces = element.getAsJsonObject("faces");
+            assertEquals(1, faces.size());
+            counts.merge(faces.keySet().iterator().next(), 1, Integer::sum);
+        }
+        assertEquals(
+                Map.of("up", 5, "down", 4, "east", 3, "west", 3, "north", 3, "south", 3), counts);
+    }
+
+    @Test
     void noTwoGhostFacesLieOverEachOther() throws IOException {
-        for (JsonObject model : models()) {
-            Set<String> horizontal = new HashSet<>();
-            for (JsonObject element : layer(model, "#ghost")) {
-                var faces = element.getAsJsonObject("faces");
-                if (!faces.has("up") && !faces.has("down")) {
-                    continue;
-                }
-                boolean up = faces.has("up");
-                double height = number(element, up ? "to" : "from", 1);
-                boolean cap = height > 11;
-                assertEquals(up ? (cap ? 13.5 : 10.5) : 4.5, height, 0.0001);
-                // Count half-pixel squares. Each ring has 12 x 12 less the central 10 x 10.
-                for (double x = number(element, "from", 0);
-                        x < number(element, "to", 0);
-                        x += 0.5) {
-                    for (double z = number(element, "from", 2);
-                            z < number(element, "to", 2);
-                            z += 0.5) {
-                        assertTrue(x >= -3 && x < 3 && z >= 5 && z < 11);
-                        assertEquals(cap, x >= -2.5 && x < 2.5 && z >= 5.5 && z < 10.5);
-                        assertTrue(horizontal.add(box(height, x, z)));
-                    }
+        Set<String> horizontal = new HashSet<>();
+        for (JsonObject element : layer(read("models/item/egg_printer_ghost_egg"), "#ghost")) {
+            var faces = element.getAsJsonObject("faces");
+            if (!faces.has("up") && !faces.has("down")) {
+                continue;
+            }
+            boolean up = faces.has("up");
+            double height = number(element, up ? "to" : "from", 1) + 3.5;
+            boolean cap = height > 11;
+            assertEquals(up ? (cap ? 13.5 : 10.5) : 4.5, height, 0.0001);
+            // Count half-pixel squares with the item back at its platform position.
+            for (double x = number(element, "from", 0) - 8;
+                    x < number(element, "to", 0) - 8;
+                    x += 0.5) {
+                for (double z = number(element, "from", 2);
+                        z < number(element, "to", 2);
+                        z += 0.5) {
+                    assertTrue(x >= -3 && x < 3 && z >= 5 && z < 11);
+                    assertEquals(cap, x >= -2.5 && x < 2.5 && z >= 5.5 && z < 10.5);
+                    assertTrue(horizontal.add(box(height, x, z)));
                 }
             }
-            assertEquals(188, horizontal.size());
         }
+        assertEquals(188, horizontal.size());
     }
 
     @Test
@@ -243,32 +244,20 @@ final class EggPrinterIdleModelTest {
     }
 
     @Test
-    void theTintIndicesAreZeroToFive() throws IOException {
+    void onlyThePlainShellAndItsGlowRemain() throws IOException {
         for (JsonObject model : models()) {
-            Set<String> used = new HashSet<>();
-            boolean shaded = false;
-            boolean lit = model.getAsJsonObject("textures").has("glow");
             for (var element : objects(model.getAsJsonArray("elements"))) {
                 for (var entry : element.getAsJsonObject("faces").entrySet()) {
                     var face = entry.getValue().getAsJsonObject();
+                    assertFalse(face.has("tintindex"));
                     String slot = face.get("texture").getAsString();
                     if (slot.equals("#glow")) {
-                        assertFalse(shaded);
                         assertEquals(15, element.get("light_emission").getAsInt());
-                    }
-                    if (slot.startsWith("#overlay")) {
-                        shaded = true;
-                        assertEquals(lit, element.has("light_emission"));
-                    }
-                    if (TINTS.contains(slot)) {
-                        assertEquals(TINTS.indexOf(slot), face.get("tintindex").getAsInt());
-                        used.add(slot);
                     } else {
-                        assertFalse(face.has("tintindex"));
+                        assertEquals("#texture", slot);
                     }
                 }
             }
-            assertEquals(Set.copyOf(TINTS), used);
         }
     }
 
@@ -290,11 +279,19 @@ final class EggPrinterIdleModelTest {
                 bones().get("power_port").stream().map(EggPrinterIdleModelTest::blockBox).toList();
         assertEquals(5, port.size());
         for (JsonObject model : models()) {
-            for (String slot : List.of("#dye", "#glass")) {
-                for (JsonObject element : layer(model, slot)) {
-                    assertFalse(port.contains(modelBox(element)));
+            var found = new HashSet<String>();
+            for (var element : objects(model.getAsJsonArray("elements"))) {
+                String box = modelBox(element);
+                if (port.contains(box)) {
+                    assertTrue(found.add(box), "extra face layer on port " + box);
+                    for (var entry : element.getAsJsonObject("faces").entrySet()) {
+                        var face = entry.getValue().getAsJsonObject();
+                        assertEquals("#texture", face.get("texture").getAsString());
+                        assertFalse(face.has("tintindex"));
+                    }
                 }
             }
+            assertEquals(Set.copyOf(port), found);
         }
     }
 
@@ -311,45 +308,18 @@ final class EggPrinterIdleModelTest {
     @Test
     void theLitModelNamesTheLitFilesAndTheUnlitModelTheDarkFiles() throws IOException {
         var idle = models();
-        checkTextures(
-                idle.getFirst(),
-                "",
-                List.of(
-                        "_shade_light_orange",
-                        "_shade_dark_amber",
-                        "_shade_bright_green",
-                        "_shade_royal_blue"));
-        checkTextures(
-                idle.getLast(),
-                "_dark",
-                List.of(
-                        "_shade_light_orange_dark",
-                        "_shade_dark_amber_dark",
-                        "_shade_bright_green_dark",
-                        "_shade_royal_blue_dark"));
+        checkTextures(idle.getFirst(), "");
+        checkTextures(idle.getLast(), "_dark");
     }
 
-    private static void checkTextures(JsonObject model, String base, List<String> overlays) {
+    private static void checkTextures(JsonObject model, String base) {
         JsonObject expected = new JsonObject();
         expected.addProperty("texture", ID + base);
         expected.addProperty("particle", "minecraft:block/iron_block");
         if (base.isEmpty()) {
             expected.addProperty("glow", ID + "_glow");
         }
-        expected.add("dye", sprite("_dye_mask"));
-        expected.add("glass", sprite("_glass_mask"));
-        expected.add("ghost", sprite("_ghost"));
-        for (int i = 0; i < overlays.size(); i++) {
-            expected.add("overlay" + i, sprite(overlays.get(i)));
-        }
         assertEquals(expected, model.get("textures"));
-    }
-
-    private static JsonObject sprite(String suffix) {
-        JsonObject texture = new JsonObject();
-        texture.addProperty("sprite", ID + suffix);
-        texture.addProperty("force_translucent", true);
-        return texture;
     }
 
     @Test

@@ -49,9 +49,10 @@ import org.jetbrains.annotations.Nullable;
  * block entity ({@link GeneratorBlockEntity}) makes and holds the energy. A generator with
  * several cells identifies its core through {@link #isSource}.
  *
- * <p>Only the Basic Generator has {@link #LIT} and {@link #FACING}: it faces the player who placed
- * it and gives light {@link #LIT_LIGHT} while {@code LIT}. The block entity sets {@code LIT} on a
- * burning edge only. The Creative Generator has neither property and gives no light.
+ * <p>Only the Basic Generator has {@link #LIT}, {@link #FACING} and {@link #DYED}. It faces
+ * the player who placed it and gives light {@link #LIT_LIGHT} while it burns fuel. The block
+ * entity changes the model when the fire starts or stops, or the frame gains or loses paint.
+ * The Creative Generator has none of these properties and gives no light.
  *
  * <p>A Basic or Large Generator takes a dye or wet sponge before any switch, pump or screen.
  * A sneaking player with empty hands switches the generator on or off and opens nothing.
@@ -66,6 +67,8 @@ public class GeneratorBlock extends BaseEntityBlock {
             .apply(i, GeneratorBlock::new));
     /** True while a Basic Generator burns fuel; only the Basic Generator has it. */
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    /** True only for a Basic Generator with paint on its frame. */
+    public static final BooleanProperty DYED = BooleanProperty.create("dyed");
     /** The side that faces the player who placed a Basic Generator; only it has the property. */
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     /** The light level of a burning Basic Generator, as a lit furnace's (spec F1.11). */
@@ -74,8 +77,8 @@ public class GeneratorBlock extends BaseEntityBlock {
     private final Kind kind;
 
     /**
-     * Makes a generator block of one kind. A Basic Generator gets {@link #LIT}, {@link #FACING}
-     * and its light; its default state faces north and is not lit. Its model fills less than its
+     * Makes a generator block of one kind. A Basic Generator gets {@link #LIT}, {@link #DYED}
+     * and {@link #FACING}. It starts plain, unlit and facing north. Its model fills less than its
      * cell, so it hides no neighbour's face and lets light through; its collision shape stays one
      * full block.
      *
@@ -93,7 +96,8 @@ public class GeneratorBlock extends BaseEntityBlock {
         if (kind == Kind.BASIC) {
             registerDefaultState(this.stateDefinition.any()
                     .setValue(FACING, Direction.NORTH)
-                    .setValue(LIT, false));
+                    .setValue(LIT, false)
+                    .setValue(DYED, false));
         }
     }
 
@@ -125,7 +129,7 @@ public class GeneratorBlock extends BaseEntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         if (this.kind == Kind.BASIC) {
-            builder.add(FACING, LIT);
+            builder.add(FACING, LIT, DYED);
         }
     }
 

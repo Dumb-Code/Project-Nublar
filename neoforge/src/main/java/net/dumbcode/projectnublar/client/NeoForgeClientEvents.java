@@ -29,7 +29,6 @@ import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -101,18 +100,13 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the machine dye tints. The Sequencer and Egg Printer darken without power.
+     * Registers the paint of the Basic Generator's dyed frame.
      *
      * @param event the block tint registration event
      */
     @SubscribeEvent
     public static void registerMachineTints(RegisterColorHandlersEvent.BlockTintSources event) {
-        MachineDyeTint tint = MachineDyeTint.body(
-                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
-        event.register(List.of(tint), BlockInit.SEQUENCER.block().get());
-        event.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
-                BlockInit.EGG_PRINTER.block().get());
-        event.register(List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+        event.register(List.of(MachineDyeTint.body(MachineDyeCache.client())),
                 BlockInit.BASIC_GENERATOR.get());
     }
 

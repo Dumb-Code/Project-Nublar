@@ -139,7 +139,11 @@ class SequencerLookHandoverTest {
         for (int turn : TURNS.values()) {
             for (String model : IDLE_MODELS) {
                 for (JsonElement element : read(MODELS + model).getAsJsonArray("elements")) {
-                    faces.addAll(modelFaces(element.getAsJsonObject(), facing(turn)));
+                    var cube = element.getAsJsonObject();
+                    for (var face : cube.getAsJsonObject("faces").entrySet()) {
+                        assertFalse(face.getValue().getAsJsonObject().has("tintindex"), model);
+                    }
+                    faces.addAll(modelFaces(cube, facing(turn)));
                 }
             }
         }

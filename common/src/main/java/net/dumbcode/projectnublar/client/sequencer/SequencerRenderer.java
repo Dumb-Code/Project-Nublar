@@ -33,7 +33,7 @@ import net.minecraft.world.level.Level;
  * <p>A dyed Sequencer shows its colour on the texture's blue paint (D539): the framework's tint
  * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
  * MachineDyeTint#bodyTint}. The dye darkens with the housing. A Sequencer without dye skips this
- * pass. The idle block models show the same colour through the master block's tint.
+ * pass. A dyed Sequencer keeps its renderer at rest.
  *
  * <p>The door swings open while a player has the screen open (backlog "Animation"; no clip exists,
  * so it moves in code): the {@code Door} bone turns about Y at its pivot by the angle of {@link
@@ -57,7 +57,7 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
     public static final Identifier DYE_MASK =
             Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dye_mask.png");
 
-    /** The brightness of the housing without power, shared with the idle block tint (D540). */
+    /** The brightness of the housing without power (D540). */
     public static final float UNLIT_SHADE = 0.934F;
 
     private static final Identifier LIGHTS_OFF =

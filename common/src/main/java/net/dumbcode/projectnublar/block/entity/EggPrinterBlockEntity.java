@@ -414,6 +414,12 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
                 && (task.progressTicks() > 0 || task.running() && PrintRules.canRun(checked));
     }
 
+    /** Only the plain shell with clear glass can use the idle block model. */
+    @Override
+    protected boolean hasStaticModel() {
+        return dye().isNone();
+    }
+
     /** Keeps the renderer through power changes and while a powered print holds progress. */
     @Override
     protected boolean hasScreens() {

@@ -44,7 +44,6 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
-import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -248,15 +247,9 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
     }
 
-    /** The Sequencer and Egg Printer darken their body dyes when they lose power. */
+    /** Registers the paint of the Basic Generator's dyed frame. */
     private static void registerMachineTints() {
-        MachineDyeTint tint = MachineDyeTint.body(
-                MachineDyeCache.client(), SequencerRenderer.UNLIT_SHADE, MachineBlock.POWERED);
-        BlockColorRegistry.register(List.of(tint), BlockInit.SEQUENCER.block().get());
-        BlockColorRegistry.register(EggPrinterRenderer.idleTints(MachineDyeCache.client()),
-                BlockInit.EGG_PRINTER.block().get());
-        BlockColorRegistry.register(
-                List.of(MachineDyeTint.body(MachineDyeCache.client(), 1.0F, null)),
+        BlockColorRegistry.register(List.of(MachineDyeTint.body(MachineDyeCache.client())),
                 BlockInit.BASIC_GENERATOR.get());
     }
 }

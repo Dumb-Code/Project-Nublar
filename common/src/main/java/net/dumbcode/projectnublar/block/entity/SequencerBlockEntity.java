@@ -232,6 +232,12 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         return new SequencerMenu(containerId, inventory, this);
     }
 
+    /** Only the plain housing can use the idle block model. */
+    @Override
+    protected boolean hasStaticModel() {
+        return dye().isNone();
+    }
+
     @Override
     protected boolean hasScreens() {
         return true;
