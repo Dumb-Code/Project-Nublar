@@ -827,6 +827,36 @@ public final class PowerTestInit {
                 () -> BlackoutGameTests::beginOnADarkSequencerSaysNoPower);
         TEST_FUNCTIONS.register("aworkingmachineonatrippedlinestopsafter5secondsasbefore",
                 () -> BlackoutGameTests::aWorkingMachineOnATrippedLineStopsAfter5SecondsAsBefore);
+        TEST_FUNCTIONS.register("onefulllargegeneratorat1000feshows20secondsatthestart10after200ticksandtripsafter396",
+                () -> LargeGeneratorOverloadGameTests::oneFullLargeGeneratorAt1000FeShows20SecondsAtTheStart10After200TicksAndTripsAfter396);
+        TEST_FUNCTIONS.register("twogeneratorsshowtheircommontime",
+                () -> LargeGeneratorOverloadGameTests::twoGeneratorsShowTheirCommonTime);
+        TEST_FUNCTIONS.register("whentheloadfallsbelowthesupplythetextgoes",
+                () -> LargeGeneratorOverloadGameTests::whenTheLoadFallsBelowTheSupplyTheTextGoes);
+        TEST_FUNCTIONS.register("asteadyloadsyncsthetriptimeonce",
+                () -> LargeGeneratorOverloadGameTests::aSteadyLoadSyncsTheTripTimeOnce);
+        TEST_FUNCTIONS.register("adeficitof1feshowsmorethan32767secondsonthescreenandinthehoverbox",
+                () -> LargeGeneratorOverloadGameTests::aDeficitOf1FeShowsMoreThan32767SecondsOnTheScreenAndInTheHoverBox);
+        TEST_FUNCTIONS.register("thehoverlineskeychangeswitheachshownsecond",
+                () -> LargeGeneratorOverloadGameTests::theHoverLinesKeyChangesWithEachShownSecond);
+        TEST_FUNCTIONS.register("achangedloadmovesthetriptimeonboththescreenandthehoverbox",
+                () -> LargeGeneratorOverloadGameTests::aChangedLoadMovesTheTripTimeOnBothTheScreenAndTheHoverBox);
+        TEST_FUNCTIONS.register("thewarningplayswithinonetickandthenevery50ticks",
+                () -> LargeGeneratorOverloadGameTests::theWarningPlaysWithinOneTickAndThenEvery50Ticks);
+        TEST_FUNCTIONS.register("thebreakerplaysonceatthetrip",
+                () -> LargeGeneratorOverloadGameTests::theBreakerPlaysOnceAtTheTrip);
+        TEST_FUNCTIONS.register("aloadthatdropsearlygivesnobreaker",
+                () -> LargeGeneratorOverloadGameTests::aLoadThatDropsEarlyGivesNoBreaker);
+        TEST_FUNCTIONS.register("analmostemptyreservegivesthebreakerwithnowarningfirst",
+                () -> LargeGeneratorOverloadGameTests::anAlmostEmptyReserveGivesTheBreakerWithNoWarningFirst);
+        TEST_FUNCTIONS.register("theendofthefuelgivesneither",
+                () -> LargeGeneratorOverloadGameTests::theEndOfTheFuelGivesNeither);
+        TEST_FUNCTIONS.register("aswitchedoffgeneratorofaridinglinegivesnowarning",
+                () -> LargeGeneratorOverloadGameTests::aSwitchedOffGeneratorOfARidingLineGivesNoWarning);
+        TEST_FUNCTIONS.register("withtimefrozenthepowertickmovesnoenergy",
+                () -> PowerNetworkGameTests::withTimeFrozenThePowerTickMovesNoEnergy);
+        TEST_FUNCTIONS.register("onestepmovesonetickofpower",
+                () -> PowerNetworkGameTests::oneStepMovesOneTickOfPower);
     }
 
     private PowerTestInit() {

@@ -147,6 +147,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
             CommonConfigTestEnvironment> CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(environment("adeficitof1feshowsmorethan32767secondsonthescreenandinthehoverbox"),
+                            new CommonConfigTestEnvironment("power.large_buffer_fe", 10_000_000)),
                     Map.entry(environment("afullbufferneverstopsafedmachine"),
                             new CommonConfigTestEnvironment("power.unpowered_run_ticks", 0)),
                     Map.entry(environment("amachinethatdrawsnothingneverstops"),
@@ -2559,7 +2561,22 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("asaveandloadinthedarkwiththegeneratorawaystaysdark", 1400),
             machineTest("acableremovedwhilethemachinewasunloadedleavesthemachineonnoline", 1600),
             machineTest("beginonadarksequencersaysnopower", 160),
-            machineTest("aworkingmachineonatrippedlinestopsafter5secondsasbefore", 170));
+            machineTest("aworkingmachineonatrippedlinestopsafter5secondsasbefore", 170),
+            machineTest("onefulllargegeneratorat1000feshows20secondsatthestart10after200ticksandtripsafter396", 410),
+            machineTest("twogeneratorsshowtheircommontime", 110),
+            machineTest("whentheloadfallsbelowthesupplythetextgoes", 10),
+            machineTest("asteadyloadsyncsthetriptimeonce", 115),
+            configuredMachineTest("adeficitof1feshowsmorethan32767secondsonthescreenandinthehoverbox", 10),
+            machineTest("thehoverlineskeychangeswitheachshownsecond", 10),
+            machineTest("achangedloadmovesthetriptimeonboththescreenandthehoverbox", 10),
+            machineTest("thewarningplayswithinonetickandthenevery50ticks", 110),
+            machineTest("thebreakerplaysonceatthetrip", 65),
+            machineTest("aloadthatdropsearlygivesnobreaker", 70),
+            machineTest("analmostemptyreservegivesthebreakerwithnowarningfirst", 10),
+            machineTest("theendofthefuelgivesneither", 10),
+            machineTest("aswitchedoffgeneratorofaridinglinegivesnowarning", 10),
+            configuredMachineTest("withtimefrozenthepowertickmovesnoenergy", 10),
+            configuredMachineTest("onestepmovesonetickofpower", 10));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

@@ -167,6 +167,10 @@ public class ModLangProvider extends LanguageProvider {
         add("item.projectnublar.dev_ssd", "Dev SSD");
         add("tooltip.projectnublar.egg.more", "and %s more…");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.percent", " · %s%%");
+        add(LargeGeneratorDisplay.OVERLOAD_TRIP_KEY, "Overload: trips in %s s");
+        add(LargeGeneratorDisplay.TRIP_KEY, "Trip: %s s");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.OVERLOAD_ID), "Generator overload warning");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.TRIP_ID), "Breaker trips");
         addConfigNames();
         add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");
