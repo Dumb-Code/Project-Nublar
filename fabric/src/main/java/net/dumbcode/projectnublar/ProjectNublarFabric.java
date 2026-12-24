@@ -58,11 +58,14 @@ import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRe
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.neoforged.fml.config.ModConfig;
 
@@ -202,6 +205,7 @@ public class ProjectNublarFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 MachineCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
+        ServerLifecycleEvents.SERVER_STARTING.register(ProjectNublarFabric::calmGameTestWorld);
         // At the stop, not at a start: the next world's data load runs before its server starts.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WeightClassReloadListener.forget());
         // The power network manager of each server level runs at the end of the level's tick.
@@ -210,6 +214,17 @@ public class ProjectNublarFabric implements ModInitializer {
         ServerTickEvents.END_LEVEL_TICK.register(
                 level -> GrowthClock.get(level.getServer()).tick(level));
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
+    }
+
+    /**
+     * Turns natural spawns and the change of weather off in the world of the GameTests, as NeoForge
+     * does in its own {@code GameTestServer}. Else a monster of the night can walk into a test.
+     */
+    private static void calmGameTestWorld(MinecraftServer server) {
+        if (server instanceof GameTestServer) {
+            server.getGameRules().set(GameRules.SPAWN_MOBS, false, null);
+            server.getGameRules().set(GameRules.ADVANCE_WEATHER, false, null);
+        }
     }
 
     /**
