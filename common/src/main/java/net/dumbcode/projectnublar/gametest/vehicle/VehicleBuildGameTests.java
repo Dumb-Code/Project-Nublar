@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.TruckEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -9,10 +10,12 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -27,9 +30,15 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gameevent.BlockPositionSource;
+import net.minecraft.world.level.gameevent.DynamicGameEventListener;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.gameevent.GameEventListener;
+import net.minecraft.world.level.gameevent.PositionSource;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -68,8 +77,9 @@ public final class VehicleBuildGameTests {
         VehicleEntity jeep = theOnlyVehicle(helper);
         helper.assertValueEqual(jeep.kind(), VehicleKind.JEEP, "kind");
         helper.assertValueEqual(jeep.getYRot(), 90.0F, "yaw");
-        // His eye is 1.62 blocks up and he looks 45 degrees down.
-        assertNear(helper, jeep, helper.absoluteVec(new Vec3(13.88, 1.0, 12.5)), 0.01);
+        // His eye is 1.62 blocks up and he looks 45 degrees down, so he clicks at x 13.88. There
+        // the tail is, 3.09 blocks behind the Jeep's place.
+        assertNear(helper, jeep, helper.absoluteVec(new Vec3(10.79, 1.0, 12.5)), 0.01);
         assertParts(helper, jeep, 0b1);
         helper.assertValueEqual(jeep.variation(), 1, "variation");
         assertHeld(helper, player, VehicleInit.JEEP_BODY.get(), 1);
@@ -90,11 +100,106 @@ public final class VehicleBuildGameTests {
         helper.succeed();
     }
 
+    /** The Jeep looks the way that he looks, and its tail is near him. */
+    public static void aPlacedJeepBodyStandsAheadOfThePlayerWithItsNoseAway(GameTestHelper helper) {
+        Vec3 feet = new Vec3(12.5, 1.0, 7.5);
+        Player player = player(helper, feet);
+        hold(player, VehicleInit.JEEP_BODY.get(), 2);
+        look(player, 0.0F, 45.0F);
+        helper.assertTrue(useAhead(player).consumesAction(), "the body was not placed");
+
+        // The click is at z 9.12, the tail begins there and the nose is 5.89 blocks farther.
+        VehicleEntity jeep = theOnlyVehicle(helper);
+        assertNear(helper, jeep, helper.absoluteVec(new Vec3(12.5, 1.0, 12.21)), 0.01);
+        helper.assertValueEqual(jeep.getYRot(), 0.0F, "yaw");
+        assertInNoSection(helper, player, jeep);
+        jeep.discard();
+
+        // A click at his own feet at the yaw at which a section comes nearest to him.
+        look(player, -30.0F, 90.0F);
+        helper.assertTrue(useAhead(player).consumesAction(), "no body with a click at his feet");
+        jeep = theOnlyVehicle(helper);
+        helper.assertValueEqual(jeep.getYRot(), -30.0F, "yaw after a click at his feet");
+        // The tail is 1 block ahead, so the Jeep's place is 4.09 blocks ahead.
+        assertNear(helper, jeep, helper.absoluteVec(new Vec3(14.545, 1.0, 11.042)), 0.01);
+        assertInNoSection(helper, player, jeep);
+        helper.succeed();
+    }
+
+    /**
+     * The slab lies half a block higher than the ground on which he stands. What listens for a
+     * placed entity hears it where he clicks, near him, and not at the Jeep's middle.
+     */
+    public static void aClickOnASlabSetsTheHeightAndTheGameEventStaysAtTheClick(
+            GameTestHelper helper) {
+        helper.setBlock(new BlockPos(12, 1, 8), Blocks.STONE_SLAB);
+        Player player = player(helper, new Vec3(12.5, 1.0, 7.5));
+        look(player, 0.0F, 45.0F);
+        hold(player, VehicleInit.JEEP_BODY.get(), 1);
+        // He looks from 1.12 blocks above the slab, so the click is 1.12 blocks ahead.
+        Vec3 click = helper.absoluteVec(new Vec3(12.5, 1.5, 8.62));
+
+        PlacedListener placed = new PlacedListener(BlockPos.containing(click));
+        DynamicGameEventListener<PlacedListener> listener = new DynamicGameEventListener<>(placed);
+        listener.add(helper.getLevel());
+        try {
+            helper.assertTrue(useAhead(player).consumesAction(), "the body was not placed");
+        } finally {
+            listener.remove(helper.getLevel());
+        }
+
+        Vec3 place = helper.absoluteVec(new Vec3(12.5, 1.5, 11.71));
+        assertNear(helper, theOnlyVehicle(helper), place, 0.01);
+        helper.assertValueEqual(placed.places.size(), 1, "game events of a placed entity");
+        helper.assertTrue(
+                placed.places.getFirst().closerThan(click, 0.01),
+                "the game event is at " + placed.places + ", not at " + click);
+        helper.succeed();
+    }
+
+    /**
+     * The truck looks at him: its cab is near and its tail 11.67 blocks farther. He clicks at his
+     * own feet, which is the nearest that a chassis can come to him.
+     */
+    public static void aPlacedTruckChassisStandsAheadOfThePlayerAndHeIsInNoSection(
+            GameTestHelper helper) {
+        // The yaw of the player, the yaw of the truck, and where the truck's place is from him: its
+        // nose is 1 block ahead of him, so its place is 2.63 blocks ahead. At 29 degrees a section
+        // comes nearest to him.
+        double[][] cases = {
+            {0.0, -180.0, 0.0, 2.63},
+            {90.0, -90.0, -2.63, 0.0},
+            {29.0, -151.0, -1.275, 2.300},
+            {-135.0, 45.0, 1.860, -1.860},
+        };
+        for (double[] row : cases) {
+            float yaw = (float) row[0];
+            // Half of the 12.67 blocks behind the middle of the arena, so the truck has room.
+            Vec3 feet =
+                    new Vec3(
+                            12.0 - VehicleSpec.offsetX(6.335, 0.0, yaw),
+                            1.0,
+                            12.0 - VehicleSpec.offsetZ(6.335, 0.0, yaw));
+            Player player = player(helper, feet);
+            look(player, yaw, 90.0F);
+            hold(player, VehicleInit.TRUCK_CHASSIS.get(), 1);
+            helper.assertTrue(
+                    useAhead(player).consumesAction(), "the chassis was not placed at yaw " + yaw);
+
+            VehicleEntity truck = theOnlyVehicle(helper);
+            assertNear(helper, truck, helper.absoluteVec(feet.add(row[2], 0.0, row[3])), 0.01);
+            helper.assertValueEqual(truck.getYRot(), (float) row[1], "yaw of the truck");
+            assertInNoSection(helper, player, truck);
+            truck.discard();
+        }
+        helper.succeed();
+    }
+
     /** The seats need the cab only: they go on while three wheels are still missing. */
     public static void
             aTruckIsBuiltFromChassisSixWheelsCabDeckAndSeatsWithWheelsCabAndDeckInAnyOrder(
                     GameTestHelper helper) {
-        Player player = player(helper, new Vec3(12.5, 1.0, 11.5));
+        Player player = player(helper, new Vec3(12.5, 1.0, 5.5));
         look(player, 0.0F, 45.0F);
         hold(player, VehicleInit.TRUCK_CHASSIS.get(), 1);
         helper.assertTrue(useAhead(player).consumesAction(), "the chassis was not placed");
@@ -198,12 +303,15 @@ public final class VehicleBuildGameTests {
         helper.succeed();
     }
 
-    /** The chassis would stand at z 13.12, so its tail reaches z 3.08 and the block z 4. */
+    /**
+     * The player looks to the south: the click is at z 5.12, and the tail would be at z 16.79. The
+     * wall stands from z 16 to 17, so only the last blocks of the truck meet it.
+     */
     public static void aBodyDoesNotPlaceWhereAWallStandsAtTheTruckTail(GameTestHelper helper) {
-        BlockPos wall = new BlockPos(12, 1, 3);
+        BlockPos wall = new BlockPos(12, 1, 16);
         helper.setBlock(wall, Blocks.STONE);
         VehicleTestRig.Connected player = connected(helper);
-        player.player().setPos(helper.absoluteVec(new Vec3(12.5, 1.0, 11.5)));
+        player.player().setPos(helper.absoluteVec(new Vec3(12.5, 1.0, 3.5)));
         look(player.player(), 0.0F, 45.0F);
         hold(player.player(), VehicleInit.TRUCK_CHASSIS.get(), 2);
 
@@ -390,7 +498,7 @@ public final class VehicleBuildGameTests {
     public static void theWrenchTakesTheBodyOffLastWithItsNameAndTheVehicleIsGone(
             GameTestHelper helper) {
         Component name = Component.literal("Betty");
-        Player player = player(helper, new Vec3(12.5, 1.0, 9.5));
+        Player player = player(helper, new Vec3(12.5, 1.0, 7.5));
         look(player, 0.0F, 45.0F);
         hold(player, VehicleInit.JEEP_BODY.get(), 1);
         player.getMainHandItem().set(DataComponents.CUSTOM_NAME, name);
@@ -681,6 +789,36 @@ public final class VehicleBuildGameTests {
         }
     }
 
+    /** Writes down where entities are placed near a block. */
+    private static final class PlacedListener implements GameEventListener {
+        private final PositionSource source;
+        private final List<Vec3> places = new ArrayList<>();
+
+        private PlacedListener(BlockPos near) {
+            source = new BlockPositionSource(near);
+        }
+
+        @Override
+        public PositionSource getListenerSource() {
+            return source;
+        }
+
+        @Override
+        public int getListenerRadius() {
+            return 8;
+        }
+
+        @Override
+        public boolean handleGameEvent(
+                ServerLevel level, Holder<GameEvent> event, GameEvent.Context context, Vec3 at) {
+            if (event != GameEvent.ENTITY_PLACE) {
+                return false;
+            }
+            places.add(at);
+            return true;
+        }
+    }
+
     // ---- Checks ----
 
     private static void assertParts(GameTestHelper helper, VehicleEntity vehicle, int expected) {
@@ -755,6 +893,17 @@ public final class VehicleBuildGameTests {
         helper.assertTrue(
                 entity.position().closerThan(expected, tolerance),
                 entity + " is at " + entity.position() + ", not at " + expected);
+    }
+
+    /** Checks that each section stands at least a tenth of a block away from an entity. */
+    private static void assertInNoSection(
+            GameTestHelper helper, Entity entity, VehicleEntity vehicle) {
+        AABB room = entity.getBoundingBox().inflate(0.1);
+        for (int index = 0; index < vehicle.spec().sections().size(); index++) {
+            helper.assertFalse(
+                    vehicle.section(index).getBoundingBox().intersects(room),
+                    "section " + index + " of the vehicle stands on " + entity);
+        }
     }
 
     private static List<ItemEntity> items(GameTestHelper helper) {
