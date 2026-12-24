@@ -4,10 +4,10 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import java.util.ArrayList;
-import java.util.List;
+
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.Minecraft;
@@ -17,8 +17,12 @@ import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.phys.Vec3;
+
 import org.joml.Matrix3d;
 import org.joml.Vector3d;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * What the game draws of a vehicle in one frame: each pass with its texture, and the corners of its
@@ -34,11 +38,13 @@ final class DrawnVehicle extends SubmitNodeStorage {
     private static final double MARKS_FROM_UP = 1.5;
 
     private final float yaw;
+    private final Vec3 at;
     private final List<Pass> passes = new ArrayList<>();
     private int shadowPieces;
 
-    private DrawnVehicle(float yaw) {
+    private DrawnVehicle(float yaw, Vec3 at) {
         this.yaw = yaw;
+        this.at = at;
     }
 
     /**
@@ -50,7 +56,8 @@ final class DrawnVehicle extends SubmitNodeStorage {
     static DrawnVehicle of(Minecraft client, VehicleEntity vehicle, float partialTick) {
         var dispatcher = client.getEntityRenderDispatcher();
         EntityRenderState state = dispatcher.extractEntity(vehicle, partialTick);
-        DrawnVehicle drawn = new DrawnVehicle(vehicle.getYRot(partialTick));
+        DrawnVehicle drawn =
+                new DrawnVehicle(vehicle.getYRot(partialTick), new Vec3(state.x, state.y, state.z));
         drawn.shadowPieces = state.shadowPieces.size();
         dispatcher.submit(
                 state,
@@ -76,6 +83,11 @@ final class DrawnVehicle extends SubmitNodeStorage {
             }
         }
         throw new IllegalStateException("No pass draws the model: " + this.passes);
+    }
+
+    /** Returns the place in the world where the game draws the vehicle in this frame. */
+    Vec3 at() {
+        return this.at;
     }
 
     /** Returns every pass whose render type names this text, as a part of a texture's path. */
@@ -122,6 +134,18 @@ final class DrawnVehicle extends SubmitNodeStorage {
                 Math.toDegrees(Math.asin(Math.clamp(ahead.z, -1, 1))),
                 -Math.toDegrees(Math.asin(Math.clamp(left.z, -1, 1))),
                 mine.mark(noseLeft).z - mark.z);
+    }
+
+    /** Returns the longest way of a corner of the model from another drawing of the same parts. */
+    double farthestWay(DrawnVehicle other) {
+        Pass mine = model();
+        Pass others = other.model();
+        require(mine.size() == others.size(), mine.size() + " corners, not " + others.size());
+        double most = 0;
+        for (int corner = 0; corner < mine.size(); corner++) {
+            most = Math.max(most, mine.place(corner).distanceTo(others.place(corner)));
+        }
+        return most;
     }
 
     @Override

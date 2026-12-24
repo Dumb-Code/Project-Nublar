@@ -4,19 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Predicate;
+
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -35,14 +23,15 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -50,13 +39,28 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The shared set-up of the vehicle playtests: a flat creative world by day with no animals and no
  * weather, finished vehicles, their riders, the driving keys, a camera and the pictures. GameTest
- * thread only, but for the static look-ups: each method schedules its own work on the client or
- * the server. Close it inside the world's own try-with-resources statement.
+ * thread only, but for the static look-ups: each method schedules its own work on the client or the
+ * server. Close it inside the world's own try-with-resources statement.
  */
 final class VehicleScene implements AutoCloseable {
     /** The height of what stands on the ground of the flat world, and on {@link #floor}. */
@@ -69,6 +73,9 @@ final class VehicleScene implements AutoCloseable {
 
     /** The client gets a new entity or a new rider within a few ticks. */
     private static final int SYNC_LIMIT_TICKS = 60;
+
+    /** Another dimension takes longer. */
+    private static final int TRAVEL_LIMIT_TICKS = 400;
 
     /** The graphics card gives a picture back some frames later. */
     private static final int PICTURE_LIMIT_TICKS = 200;
@@ -109,7 +116,7 @@ final class VehicleScene implements AutoCloseable {
         }
         this.input.command("time set noon");
         this.input.command("weather clear");
-        this.input.gameMode(GameType.CREATIVE);
+        gameMode(GameType.CREATIVE);
         this.hud = noHud();
     }
 
@@ -139,9 +146,27 @@ final class VehicleScene implements AutoCloseable {
     }
 
     /**
+     * Runs a part of the scene that the next parts do not need. When it throws, that is a fault:
+     * the keys go up, the player gets his own view back, and the scene goes on with the next part.
+     *
+     * @param name what the part is about, for the fault
+     */
+    void part(String name, Runnable steps) {
+        Constants.LOG.info("Playtest part: {}", name);
+        try {
+            steps.run();
+        } catch (RuntimeException | AssertionError failure) {
+            Constants.LOG.error("Playtest part broke off: {}", name, failure);
+            this.faults.add(name + " broke off: " + failure.getMessage());
+            releaseAll();
+            ownView(CameraType.FIRST_PERSON);
+        }
+    }
+
+    /**
      * Ends the scene.
      *
-     * @throws IllegalStateException with every fault that {@link #check} noted
+     * @throws IllegalStateException with every fault that {@link #check} and {@link #part} noted
      */
     void report() {
         require(
@@ -249,18 +274,22 @@ final class VehicleScene implements AutoCloseable {
 
     /** Waits until the client has a vehicle and every solid piece of its body. */
     void await(UUID id) {
-        until("the client has " + id, SYNC_LIMIT_TICKS, client -> {
-            if (!(client.level.getEntity(id) instanceof VehicleEntity vehicle)) {
-                return false;
-            }
-            int sections = 0;
-            for (Entity entity : client.level.entitiesForRendering()) {
-                if (entity instanceof VehicleSectionEntity section && section.parent() == vehicle) {
-                    sections++;
-                }
-            }
-            return sections == vehicle.spec().sections().size();
-        });
+        until(
+                "the client has " + id,
+                SYNC_LIMIT_TICKS,
+                client -> {
+                    if (!(client.level.getEntity(id) instanceof VehicleEntity vehicle)) {
+                        return false;
+                    }
+                    int sections = 0;
+                    for (Entity entity : client.level.entitiesForRendering()) {
+                        if (entity instanceof VehicleSectionEntity section
+                                && section.parent() == vehicle) {
+                            sections++;
+                        }
+                    }
+                    return sections == vehicle.spec().sections().size();
+                });
     }
 
     /** Takes a vehicle out of the world and waits until the client has seen it go. */
@@ -300,14 +329,16 @@ final class VehicleScene implements AutoCloseable {
      * @param up blocks above it
      */
     Vec3 point(UUID id, double forward, double left, double up) {
-        return onClient(id, car -> {
-            float yaw = car.getYRot();
-            return car.position()
-                    .add(
-                            VehicleSpec.offsetX(forward, left, yaw),
-                            up,
-                            VehicleSpec.offsetZ(forward, left, yaw));
-        });
+        return onClient(
+                id,
+                car -> {
+                    float yaw = car.getYRot();
+                    return car.position()
+                            .add(
+                                    VehicleSpec.offsetX(forward, left, yaw),
+                                    up,
+                                    VehicleSpec.offsetZ(forward, left, yaw));
+                });
     }
 
     /** Returns what the game draws of a vehicle at the end of the running tick. */
@@ -316,15 +347,67 @@ final class VehicleScene implements AutoCloseable {
                 client -> DrawnVehicle.of(client, vehicle(client.level, id), 1));
     }
 
+    // ---- The player ----
+    // Not by commands: with a guest in the world, "@p" can be the guest.
+
+    /** Returns the name of the tested player, for a command that needs him. */
+    String playerName() {
+        return this.world
+                .getServer()
+                .computeOnServer(server -> this.input.player().getPlainTextName());
+    }
+
+    /** Stands the player's feet at a place in the overworld and turns his eyes to a point. */
+    void stand(Vec3 feet, Vec3 target) {
+        travel(Level.OVERWORLD, feet, target);
+    }
+
+    /** As {@link #stand}, in any dimension. */
+    void travel(ResourceKey<Level> dimension, Vec3 feet, Vec3 target) {
+        this.world
+                .getServer()
+                .runOnServer(server -> {
+                    ServerPlayer player = this.input.player();
+                    Look look = Look.to(feet.add(0, player.getEyeHeight(), 0), target);
+                    player.teleportTo(
+                            server.getLevel(dimension),
+                            feet.x,
+                            feet.y,
+                            feet.z,
+                            Set.of(),
+                            look.yaw(),
+                            look.pitch(),
+                            true);
+                });
+        until(
+                "the player is in " + dimension.identifier(),
+                TRAVEL_LIMIT_TICKS,
+                client -> client.level != null && client.level.dimension() == dimension);
+        this.world.getConnection().waitForClientboundPackets();
+        this.context.waitTick();
+    }
+
+    /** Switches the player's game mode and waits until his client has it. */
+    void gameMode(GameType mode) {
+        change(level -> this.input.player().setGameMode(mode));
+        until(
+                "the game mode is " + mode.getName(),
+                SYNC_LIMIT_TICKS,
+                client -> client.gameMode.getPlayerMode() == mode);
+    }
+
     // ---- The riders ----
 
     /** Seats the player of the tested client and waits until his client knows it. */
     void seat(UUID vehicle, int seat) {
         change(level -> vehicle(level, vehicle).setRider(seat, this.input.player()));
-        until("the player sits on seat " + seat, SYNC_LIMIT_TICKS, client -> {
-            VehicleEntity car = vehicle(client.level, vehicle);
-            return client.player.getVehicle() == car && car.seatOf(client.player) == seat;
-        });
+        until(
+                "the player sits on seat " + seat,
+                SYNC_LIMIT_TICKS,
+                client -> {
+                    VehicleEntity car = vehicle(client.level, vehicle);
+                    return client.player.getVehicle() == car && car.seatOf(client.player) == seat;
+                });
     }
 
     /** Puts the player out of his vehicle and waits until his client knows it. */
@@ -341,8 +424,7 @@ final class VehicleScene implements AutoCloseable {
         VehicleGuest guest =
                 this.world
                         .getServer()
-                        .computeOnServer(
-                                server -> VehicleGuest.join(server.overworld(), name, at));
+                        .computeOnServer(server -> VehicleGuest.join(server.overworld(), name, at));
         this.guests.add(guest);
         UUID id = guest.getUUID();
         until(
@@ -352,15 +434,34 @@ final class VehicleScene implements AutoCloseable {
         return guest;
     }
 
+    /** Sends a guest home and waits until the client no longer sees him. */
+    void sendHome(VehicleGuest guest) {
+        UUID id = guest.getUUID();
+        change(level -> guest.leave());
+        this.guests.remove(guest);
+        until(
+                "the client loses the guest",
+                SYNC_LIMIT_TICKS,
+                client -> client.level.getEntity(id) == null);
+    }
+
+    /** Sends every guest home. */
+    void sendAllHome() {
+        List.copyOf(this.guests).forEach(this::sendHome);
+    }
+
     /** Seats a guest and waits until the client knows it. The server runs a car that he drives. */
     void seat(UUID vehicle, int seat, VehicleGuest guest) {
         change(level -> vehicle(level, vehicle).setRider(seat, guest));
         UUID id = guest.getUUID();
-        until(guest.getPlainTextName() + " sits on seat " + seat, SYNC_LIMIT_TICKS, client -> {
-            VehicleEntity car = vehicle(client.level, vehicle);
-            Entity rider = client.level.getEntity(id);
-            return rider != null && rider.getVehicle() == car && car.seatOf(rider) == seat;
-        });
+        until(
+                guest.getPlainTextName() + " sits on seat " + seat,
+                SYNC_LIMIT_TICKS,
+                client -> {
+                    VehicleEntity car = vehicle(client.level, vehicle);
+                    Entity rider = client.level.getEntity(id);
+                    return rider != null && rider.getVehicle() == car && car.seatOf(rider) == seat;
+                });
     }
 
     // ---- Driving ----
@@ -392,13 +493,15 @@ final class VehicleScene implements AutoCloseable {
      */
     void rollAt(UUID id, double blocksPerSecond) {
         boolean isMine =
-                onClient(id, car -> {
-                    boolean runsHere = car.isLocalInstanceAuthoritative();
-                    if (runsHere) {
-                        setSpeed(car, blocksPerSecond);
-                    }
-                    return runsHere;
-                });
+                onClient(
+                        id,
+                        car -> {
+                            boolean runsHere = car.isLocalInstanceAuthoritative();
+                            if (runsHere) {
+                                setSpeed(car, blocksPerSecond);
+                            }
+                            return runsHere;
+                        });
         if (!isMine) {
             change(level -> setSpeed(vehicle(level, id), blocksPerSecond));
         }
@@ -474,30 +577,30 @@ final class VehicleScene implements AutoCloseable {
                         this.context.computeOnClient(
                                 client -> (double) client.player.getEyeHeight()),
                         0);
-        this.input.stand(feet, target);
+        stand(feet, target);
         this.context.runOnClient(client -> {
             client.player.getAbilities().flying = true;
             client.player.onUpdateAbilities();
             client.player.setDeltaMovement(Vec3.ZERO);
         });
         // He fell for the ticks before he could fly.
-        this.input.stand(feet, target);
+        stand(feet, target);
     }
 
     /** Flies the player to a place as a spectator, turns him and waits for the chunks. */
     void fly(Vec3 eye, Vec3 target) {
         ownView(CameraType.FIRST_PERSON);
-        this.input.gameMode(GameType.SPECTATOR);
+        gameMode(GameType.SPECTATOR);
         double eyeHeight =
                 this.context.computeOnClient(client -> (double) client.player.getEyeHeight());
-        this.input.stand(eye.subtract(0, eyeHeight, 0), target);
+        stand(eye.subtract(0, eyeHeight, 0), target);
         settle();
     }
 
     /**
      * Looks from a fixed place while the player goes on driving. The game draws the player of the
-     * tested client in his own views only, so his seat is empty in this one: seat a guest where
-     * the picture must show a driver.
+     * tested client in his own views only, so his seat is empty in this one: seat a guest where the
+     * picture must show a driver.
      */
     void watch(Vec3 eye, Vec3 target) {
         this.context.runOnClient(client -> {
@@ -547,16 +650,23 @@ final class VehicleScene implements AutoCloseable {
         this.context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
     }
 
+    /** Puts a picture of this moment on a sheet. No tick passes before it is drawn. */
+    void picture(FrameSheet sheet) {
+        clearChat();
+        List<CompletableFuture<Void>> open = new ArrayList<>();
+        this.context.runOnClient(client -> open.add(shoot(client, 1, sheet.next())));
+        finish(open);
+    }
+
     /**
-     * Draws frames of a running game: some in each tick, evenly spread, with no tick left out. It
-     * saves each as {@code <name>_<two digits>.png}.
+     * Draws frames of a running game: some in each tick, evenly spread, with no tick left out.
      *
-     * @param name the start of the file names, or null to save no picture
+     * @param sheet takes a picture of each frame, or null for none
      * @param count the number of frames
      * @param perTick the frames in each tick; 3 is what a player with 60 frames a second sees
      * @param step runs on the client thread after each frame is drawn, before the next one
      */
-    void frames(@Nullable String name, int count, int perTick, FrameStep step) {
+    void frames(@Nullable FrameSheet sheet, int count, int perTick, FrameStep step) {
         clearChat();
         List<CompletableFuture<Void>> open = new ArrayList<>();
         for (int first = 0; first < count; first += perTick) {
@@ -565,9 +675,8 @@ final class VehicleScene implements AutoCloseable {
             this.context.runOnClient(client -> {
                 for (int frame = start; frame < end; frame++) {
                     float partialTick = (float) (frame - start) / perTick;
-                    if (name != null) {
-                        String file = String.format(Locale.ROOT, "%s_%02d.png", name, frame);
-                        open.add(shoot(client, partialTick, image -> save(image, file)));
+                    if (sheet != null) {
+                        open.add(shoot(client, partialTick, sheet.next()));
                     }
                     step.run(client, frame, partialTick);
                 }
@@ -598,14 +707,16 @@ final class VehicleScene implements AutoCloseable {
             client.gameRenderer.extract(time, true);
             client.gameRenderer.render(time, true);
             RenderSystem.getDevice().createCommandEncoder().submit();
-            Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), image -> {
-                try (image) {
-                    reader.accept(image);
-                    done.complete(null);
-                } catch (RuntimeException failure) {
-                    done.completeExceptionally(failure);
-                }
-            });
+            Screenshot.takeScreenshot(
+                    client.gameRenderer.mainRenderTarget(),
+                    image -> {
+                        try (image) {
+                            reader.accept(image);
+                            done.complete(null);
+                        } catch (RuntimeException failure) {
+                            done.completeExceptionally(failure);
+                        }
+                    });
         } finally {
             resize(client, width, height);
         }
@@ -627,15 +738,24 @@ final class VehicleScene implements AutoCloseable {
         open.forEach(CompletableFuture::join);
     }
 
-    /** Saves a picture beside those of {@link #picture}. */
+    /** Saves a picture beside those of {@link #picture(String)}. */
     static void save(NativeImage image, String file) {
         try {
-            Path folder = FabricLoader.getInstance().getGameDir().resolve("screenshots");
-            Files.createDirectories(folder);
-            image.writeToFile(folder.resolve(file));
+            image.writeToFile(pictureFile(file));
         } catch (IOException failure) {
             throw new UncheckedIOException("Could not save " + file, failure);
         }
+    }
+
+    /** Returns the place of a file beside the pictures. The folder exists afterwards. */
+    static Path pictureFile(String file) {
+        Path folder = FabricLoader.getInstance().getGameDir().resolve("screenshots");
+        try {
+            Files.createDirectories(folder);
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Could not make " + folder, failure);
+        }
+        return folder.resolve(file);
     }
 
     /** Work on the client thread with one drawn frame. */
@@ -643,6 +763,16 @@ final class VehicleScene implements AutoCloseable {
     interface FrameStep {
         /** Runs with the number of the frame and its part of the running tick. */
         void run(Minecraft client, int frame, float partialTick);
+    }
+
+    /** Where eyes turn: 0 looks to higher z, −90 to higher x; a pitch above 0 looks down. */
+    private record Look(float yaw, float pitch) {
+        static Look to(Vec3 eye, Vec3 target) {
+            Vec3 way = target.subtract(eye);
+            return new Look(
+                    (float) Math.toDegrees(Math.atan2(-way.x, way.z)),
+                    (float) Math.toDegrees(-Math.atan2(way.y, way.horizontalDistance())));
+        }
     }
 
     /** What the camera looks through in {@link #watch}. It is in no level, so nothing moves it. */
@@ -654,10 +784,8 @@ final class VehicleScene implements AutoCloseable {
         static ViewPoint of(Minecraft client, Vec3 eye, Vec3 target) {
             ViewPoint point = new ViewPoint(client.level);
             point.refreshDimensions();
-            Vec3 way = target.subtract(eye);
-            float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
-            float pitch = (float) Math.toDegrees(-Math.atan2(way.y, way.horizontalDistance()));
-            point.snapTo(eye.x, eye.y - EYE_HEIGHT, eye.z, yaw, pitch);
+            Look look = Look.to(eye, target);
+            point.snapTo(eye.x, eye.y - EYE_HEIGHT, eye.z, look.yaw(), look.pitch());
             return point;
         }
 

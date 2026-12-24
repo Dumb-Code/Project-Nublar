@@ -1,11 +1,5 @@
 package net.dumbcode.projectnublar.clientgametest;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
 import net.dumbcode.projectnublar.client.vehicle.BodyMotion;
 import net.dumbcode.projectnublar.client.vehicle.VehicleClientState;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -16,9 +10,17 @@ import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.world.phys.Vec3;
+
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Reads what the client keeps to itself: how the body of a vehicle stands, and the live particles.
@@ -46,7 +48,8 @@ final class VehicleProbe {
         double[] wheels = new double[vehicle.spec().wheelCount()];
         for (int wheel = 0; wheel < wheels.length; wheel++) {
             wheels[wheel] =
-                    (double) call(pose.getClass(), pose, "wheel", new Class<?>[] {int.class}, wheel);
+                    (double)
+                            call(pose.getClass(), pose, "wheel", new Class<?>[] {int.class}, wheel);
         }
         return new Stance(
                 Math.toDegrees(number(pose, "groundPitch")),
@@ -82,7 +85,8 @@ final class VehicleProbe {
         }
         add(
                 found,
-                (Collection<?>) field(ParticleEngine.class, "particlesToAdd", client.particleEngine),
+                (Collection<?>)
+                        field(ParticleEngine.class, "particlesToAdd", client.particleEngine),
                 partialTick);
         return found;
     }
@@ -151,7 +155,9 @@ final class VehicleProbe {
             List<Double> wheels,
             Matrix4fc ground,
             Matrix4fc body) {
-        /** Returns where a point of the body is drawn, from the vehicle's place: ahead, left, up. */
+        /**
+         * Returns where a point of the body is drawn, from the vehicle's place: ahead, left, up.
+         */
         VehicleSpec.Point ofBody(VehicleSpec.Point point) {
             return move(this.body, point);
         }

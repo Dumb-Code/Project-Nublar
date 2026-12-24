@@ -3,19 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
-import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
-import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
-import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
-import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
-import net.fabricmc.fabric.mixin.client.gametest.screenshot.DeltaTrackerDefaultValueAccessor;
-import net.minecraft.client.Camera;
-import net.minecraft.client.CameraType;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
-
+import com.mojang.blaze3d.platform.NativeImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +11,23 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.fabricmc.fabric.mixin.client.gametest.screenshot.DeltaTrackerDefaultValueAccessor;
+import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * One drive of a vehicle, tick by tick. After each tick a step looks at the client. A picture is
@@ -46,6 +51,9 @@ final class VehicleRun implements AutoCloseable {
 
     /** A Jeep stops from top speed in 28 ticks, a truck in 31. */
     private static final int STOP_LIMIT_TICKS = 60;
+
+    /** Beside the fields of all scenes. The world is as flat there. */
+    private static final int GUESTS_Z = 70;
 
     final VehicleScene scene;
 
@@ -175,6 +183,35 @@ final class VehicleRun implements AutoCloseable {
 
     // ---- The set-up of a drive ----
 
+    /**
+     * Runs a part of a scene that the next parts do not need, and clears the field after it. A part
+     * that breaks off is a fault, and it can leave its vehicles behind. Guests go to the edge of
+     * the field, or the next vehicle would run over them.
+     */
+    static void part(VehicleScene scene, String name, Runnable steps) {
+        scene.part(name, steps);
+        scene.part("the field after: " + name, () -> clearField(scene));
+    }
+
+    private static void clearField(VehicleScene scene) {
+        // A pause or an open inventory would stop the game or the keys of the next part.
+        scene.context.runOnClient(client -> client.gui.setScreen(null));
+        scene.releaseAll();
+        scene.change(level -> {
+            level.getEntities(EntityTypeTest.forClass(VehicleEntity.class), vehicle -> true)
+                    .forEach(Entity::discard);
+            int place = 0;
+            for (Player player : level.players()) {
+                if (player instanceof VehicleGuest) {
+                    player.setPos(onField(-20, GUESTS_Z + 2 * place));
+                    place++;
+                }
+            }
+        });
+        scene.until("the player is on foot", 20, client -> !client.player.isPassenger());
+        scene.context.runOnClient(client -> client.particleEngine.clearParticles());
+    }
+
     /** Returns the middle of a block of the field, at the height of its ground. */
     static Vec3 onField(double x, double z) {
         return new Vec3(x + 0.5, VehicleScene.GROUND_Y, z + 0.5);
@@ -229,28 +266,58 @@ final class VehicleRun implements AutoCloseable {
 
     /** Draws what the player sees now into a file. Client thread; no tick passes. */
     void picture(Minecraft client, String file) {
-        picture(client, file, END_OF_TICK);
+        picture(client, toFile(file), END_OF_TICK);
     }
 
-    /** Draws what the player sees at a part of the running tick. Client thread. */
-    void picture(Minecraft client, String file, float partialTick) {
+    /** Hands on what the player sees at a part of the running tick. Client thread. */
+    void picture(Minecraft client, Consumer<NativeImage> reader, float partialTick) {
         client.gui.hud.getChat().clearMessages(false);
-        this.pictures.add(
-                VehicleScene.shoot(
-                        client, partialTick, image -> VehicleScene.save(image, file + ".png")));
+        this.pictures.add(VehicleScene.shoot(client, partialTick, reader));
+    }
+
+    private static Consumer<NativeImage> toFile(String file) {
+        return image -> VehicleScene.save(image, file + ".png");
+    }
+
+    /** As {@link #pictureFrom(Minecraft, Consumer, Vec3, Vec3)}, into a file. */
+    void pictureFrom(Minecraft client, String file, Vec3 eye, Vec3 target) {
+        pictureFrom(client, toFile(file), eye, target);
     }
 
     /**
-     * Draws the world from another place into a file, and gives the player his view back in the
-     * same moment. The game does not draw the player of the tested client then. Client thread.
+     * Draws the world from another place, and gives the player his view back in the same moment.
+     * The game does not draw the player of the tested client then. Client thread.
      */
-    void pictureFrom(Minecraft client, String file, Vec3 eye, Vec3 target) {
+    void pictureFrom(Minecraft client, Consumer<NativeImage> reader, Vec3 eye, Vec3 target) {
         var type = client.options.getCameraType();
         Entity before = client.getCameraEntity();
         this.scene.watch(eye, target);
-        picture(client, file);
+        picture(client, reader, END_OF_TICK);
         client.setCameraEntity(before);
         client.options.setCameraType(type);
+        view(client, END_OF_TICK);
+    }
+
+    /** As {@link #pictureOutside(Minecraft, Consumer, float, float)}, into a file. */
+    void pictureOutside(Minecraft client, String file, float yaw, float pitch) {
+        pictureOutside(client, toFile(file), yaw, pitch);
+    }
+
+    /**
+     * Draws the player and his vehicle from outside, as he sees them in the outside view, and gives
+     * him the view through his own eyes back. Client thread; no tick passes.
+     *
+     * @param yaw where the camera looks
+     * @param pitch where the camera looks; above 0 it looks down
+     */
+    void pictureOutside(Minecraft client, Consumer<NativeImage> reader, float yaw, float pitch) {
+        float ownYaw = client.player.getYRot();
+        float ownPitch = client.player.getXRot();
+        this.scene.ownView(CameraType.THIRD_PERSON_BACK);
+        this.scene.turnView(yaw, pitch);
+        picture(client, reader, END_OF_TICK);
+        this.scene.ownView(CameraType.FIRST_PERSON);
+        this.scene.turnView(ownYaw, ownPitch);
         view(client, END_OF_TICK);
     }
 
@@ -259,6 +326,14 @@ final class VehicleRun implements AutoCloseable {
     public void close() {
         this.scene.finish(this.pictures);
         this.pictures.clear();
+    }
+
+    /** Returns every text that the HUD writes now, with its place. Client thread. */
+    static List<GuiProbe.DrawnText> hudText(Minecraft client) {
+        GuiRenderState state = new GuiRenderState();
+        client.gui.hud.extractRenderState(
+                new GuiGraphicsExtractor(client, state, 0, 0), DeltaTracker.ONE);
+        return GuiProbe.text(state);
     }
 
     // ---- Places ----
@@ -278,6 +353,17 @@ final class VehicleRun implements AutoCloseable {
     /** Returns where a point of the body is drawn, on its springs. Client thread. */
     static Vec3 drawn(VehicleEntity car, VehicleSpec.Point point, float partialTick) {
         return inWorld(car, VehicleProbe.stance(car, partialTick).ofBody(point), partialTick);
+    }
+
+    /** Returns the lowest point of a drawn wheel, where it stands on the ground. Client thread. */
+    static Vec3 contact(VehicleEntity car, int wheel, float partialTick) {
+        VehicleSpec spec = car.spec();
+        VehicleProbe.Stance stance = VehicleProbe.stance(car, partialTick);
+        VehicleSpec.Point place =
+                stance.ofGround(
+                        new VehicleSpec.Point(
+                                spec.wheelForward()[wheel], spec.wheelLeft()[wheel], 0));
+        return inWorld(car, place, partialTick).add(0, stance.wheels().get(wheel), 0);
     }
 
     /** Returns where a place on a vehicle is in the world at a part of the running tick. */

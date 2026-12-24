@@ -5,10 +5,15 @@ import static net.dumbcode.projectnublar.clientgametest.VehicleRun.bind;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.leave;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.onField;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.parked;
+import static net.dumbcode.projectnublar.clientgametest.VehicleRun.part;
 import static net.dumbcode.projectnublar.clientgametest.VehicleRun.stop;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
+import com.mojang.blaze3d.platform.NativeImage;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.client.vehicle.VehicleClientState;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.client.vehicle.WheelSpin;
@@ -27,14 +32,9 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 /**
  * Scene 2, part 1 (F4.3): a player drives a Jeep and a truck over a stone field with real keys, and
@@ -50,36 +50,35 @@ import java.util.UUID;
  * view turns by at most 8 degrees in a tick; nothing moves in a pause; the pitch of the view goes
  * smoothly between two ticks; a pause and a hitch of a second do not set the driver back.
  *
- * <p>In a picture whose name ends with {@code _beside} the driver's seat is empty, because the game
- * never draws the tested player in a view that is not his own. That is no fault.
+ * <p>Each file is a sheet of cells with a white gap between them. Where the camera stands beside
+ * the vehicle the driver's seat is empty, because the game never draws the tested player in a view
+ * that is not his own. That is no fault.
  *
  * <ul>
- *   <li>{@code f43_drive_steer_middle_beside}, {@code f43_drive_steer_left_beside}: a parked Jeep
- *       from the front, a little from above, on stone. In the second one both front wheels point to
- *       the left side of the Jeep, which is the right side of the picture, by about a third of a
- *       right angle, and the Jeep itself stands exactly as in the first one. The wheels do not
- *       reach through the wheel arches or the bumper.
- *   <li>{@code f43_drive_<vehicle>_turn_back}: the player's view from outside in a left turn at top
- *       speed. The whole vehicle is in the picture, seen from behind and a little from above, a
- *       little of its side shows, and the player sits at the wheel on the left. The body leans to
- *       the outside of the turn (to the right), and all wheels stand on the stone.
- *   <li>{@code f43_drive_<vehicle>_turn_front}: the same moment, mirrored: the whole vehicle from
- *       the front.
- *   <li>{@code f43_drive_<vehicle>_wall_far}: the vehicle beside a wall of bricks, seen from the
- *       free side. The whole vehicle is in the picture, and the wall is behind it.
- *   <li>{@code f43_drive_<vehicle>_wall_near}: the camera would stand behind the wall, so it stands
- *       in front of the wall and nearer to the vehicle. The picture shows the side of the vehicle
- *       large, perhaps cut at the edges, and nowhere the inside of a brick or a view through one.
- *   <li>{@code f43_drive_<vehicle>_look_back}: what the driver sees while he holds the key to look
- *       back: the stone field behind the vehicle up to the horizon, a little from above. No part of
- *       the vehicle, no hand and no steering wheel is in the picture.
- *   <li>{@code f43_drive_<vehicle>_even_beside}, {@code f43_drive_<vehicle>_dip_beside}: the
- *       vehicle from its right side, first at an even speed and then in a hard brake. In the second
- *       one the front of the body is lower and its rear is higher than in the first one, by a few
- *       pixels; the wheels stand on the stone in both, and no wheel is cut by the body.
- *   <li>{@code f43_drive_drift_stop_0} to {@code _3}: the driver's view, five ticks apart: twice in
- *       a drift to the left and twice after the Jeep has hit the wall. The hood stays in the same
- *       part of all four, and the view does not swing away from the nose of the Jeep.
+ *   <li>{@code f43_drive_steer}: two cells, a parked Jeep from the front, a little from above, on
+ *       stone. In the right one both front wheels point to the left side of the Jeep, which is the
+ *       right side of the picture, by about a third of a right angle, and the Jeep itself stands
+ *       exactly as in the left one. The wheels do not reach through the wheel arches or the bumper.
+ *   <li>{@code f43_drive_turn}: four cells, the Jeep above and the truck below in a left turn at
+ *       top speed. Left: the player's view from outside. The whole vehicle is in the cell, seen
+ *       from behind and a little from above, a little of its side shows, and the player sits at the
+ *       wheel on the left. The body leans to the outside of the turn (to the right), and all wheels
+ *       stand on the stone. Right: the same moment, mirrored: the whole vehicle from the front.
+ *   <li>{@code f43_drive_wall}: four cells, the Jeep above and the truck below beside a wall of
+ *       bricks. Left: from the free side. The whole vehicle is in the cell, and the wall is behind
+ *       it. Right: the camera would stand behind the wall, so it stands in front of the wall and
+ *       nearer to the vehicle. The cell shows the side of the vehicle large, perhaps cut at the
+ *       edges, and nowhere the inside of a brick or a view through one.
+ *   <li>{@code f43_drive_look_back}: two cells, the Jeep and the truck: what the driver sees while
+ *       he holds the key to look back: the stone field behind the vehicle up to the horizon, a
+ *       little from above. No part of the vehicle, no hand and no steering wheel is in the cell.
+ *   <li>{@code f43_drive_dip}: four cells, the Jeep on the left and the truck on the right, from
+ *       the right side: above at an even speed, below in a hard brake. Below, the front of the body
+ *       is lower and its rear is higher than above, by a few pixels; the wheels stand on the stone
+ *       in all four, and no wheel is cut by the body.
+ *   <li>{@code f43_drive_drift_stop}: four cells, the driver's view, five ticks apart: above twice
+ *       in a drift to the left, below twice after the Jeep has hit the wall. The hood stays in the
+ *       same part of all four, and the view does not swing away from the nose of the Jeep.
  * </ul>
  */
 public final class VehicleDriveClientGameTest implements FabricClientGameTest {
@@ -104,6 +103,44 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
     /** A tick of a car goes no farther than this share of what its speed says. */
     private static final double MOST_WAY_SHARE = 1.3;
 
+    /** The pictures for the judges. */
+    private static final class Sheets {
+        private final JudgeSheet steer =
+                new JudgeSheet("f43_drive_steer", 2, List.of("middle", "left"));
+        private final JudgeSheet turn =
+                JudgeSheet.whole(
+                        "f43_drive_turn",
+                        2,
+                        List.of("jeep_back", "jeep_front", "truck_back", "truck_front"));
+        private final JudgeSheet wall =
+                JudgeSheet.whole(
+                        "f43_drive_wall",
+                        2,
+                        List.of("jeep_far", "jeep_near", "truck_far", "truck_near"));
+        private final JudgeSheet lookBack =
+                JudgeSheet.whole("f43_drive_look_back", 2, List.of("jeep", "truck"));
+        private final JudgeSheet dip =
+                new JudgeSheet(
+                        "f43_drive_dip",
+                        2,
+                        List.of("jeep_even", "truck_even", "jeep_dip", "truck_dip"));
+        private final JudgeSheet driftStop =
+                JudgeSheet.whole("f43_drive_drift_stop", 2, List.of("0", "1", "2", "3"));
+
+        void save(VehicleScene scene) {
+            for (JudgeSheet sheet :
+                    List.of(
+                            this.steer,
+                            this.turn,
+                            this.wall,
+                            this.lookBack,
+                            this.dip,
+                            this.driftStop)) {
+                sheet.save(scene);
+            }
+        }
+    }
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -112,22 +149,43 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = VehicleScene.createWorld(context);
                 VehicleScene scene = new VehicleScene(context, world)) {
             scene.floor(Blocks.STONE, FIELD_WEST, FIELD_NORTH, FIELD_EAST, FIELD_SOUTH);
-            aChangedGasKeyDrivesAndTheWalkingKeyWalks(scene);
-            atRestTheWheelsTurnAndTheCarDoesNot(scene);
+            Sheets sheets = new Sheets();
+            part(
+                    scene,
+                    "a changed gas key",
+                    () -> aChangedGasKeyDrivesAndTheWalkingKeyWalks(scene));
+            part(
+                    scene,
+                    "steering at rest",
+                    () -> atRestTheWheelsTurnAndTheCarDoesNot(scene, sheets));
             for (VehicleKind kind : VehicleKind.values()) {
-                aFullTurnCostsNoSpeedAndTheVehicleStaysInView(scene, kind);
-                theLookBackStandsBehindTheTail(scene, kind);
-                theBodyDipsInABrake(scene, kind);
-                aDriftThatEndsAtAWallKeepsTheView(scene, kind);
+                String word = VehicleRun.word(kind);
+                part(
+                        scene,
+                        word + ": a full turn",
+                        () -> aFullTurnCostsNoSpeedAndTheVehicleStaysInView(scene, kind, sheets));
+                part(
+                        scene,
+                        word + ": the look back",
+                        () -> theLookBackStandsBehindTheTail(scene, kind, sheets));
+                part(scene, word + ": the brake", () -> theBodyDipsInABrake(scene, kind, sheets));
+                part(
+                        scene,
+                        word + ": a drift into a wall",
+                        () -> aDriftThatEndsAtAWallKeepsTheView(scene, kind, sheets));
             }
-            aPassengerTakesTheWheelWithNoJump(scene);
-            aTeleportedCarStaysAndDrivesOn(scene);
-            nothingMovesInAPause(scene);
-            thePitchOfTheViewIsSmooth(scene);
-            aHitchOfASecondDoesNotSetTheDriverBack(scene);
+            part(scene, "a new driver", () -> aPassengerTakesTheWheelWithNoJump(scene));
+            part(scene, "a teleport", () -> aTeleportedCarStaysAndDrivesOn(scene));
+            part(scene, "a pause", () -> nothingMovesInAPause(scene));
+            part(scene, "the pitch of the view", () -> thePitchOfTheViewIsSmooth(scene));
+            part(scene, "a hitch", () -> aHitchOfASecondDoesNotSetTheDriverBack(scene));
             for (VehicleKind kind : VehicleKind.values()) {
-                theOutsideViewStopsAtAWall(scene, kind);
+                part(
+                        scene,
+                        VehicleRun.word(kind) + ": the view at a wall",
+                        () -> theOutsideViewStopsAtAWall(scene, kind, sheets));
             }
+            scene.part("the sheets", () -> sheets.save(scene));
             scene.report();
         }
     }
@@ -139,7 +197,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         scene.settle();
         bind(scene, VehicleKeys.GAS, GLFW.GLFW_KEY_UP);
         try {
-            scene.input.stand(onField(0, 10), onField(20, 10).add(0, 1.62, 0));
+            scene.stand(onField(0, 10), onField(20, 10).add(0, 1.62, 0));
             double walked = wayOfPlayer(scene, GLFW.GLFW_KEY_W);
             scene.check(walked > 2, "On foot W moved the player by only " + walked);
             double byUp = wayOfPlayer(scene, GLFW.GLFW_KEY_UP);
@@ -176,12 +234,12 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
 
     // ---- Steering ----
 
-    private static void atRestTheWheelsTurnAndTheCarDoesNot(VehicleScene scene) {
+    private static void atRestTheWheelsTurnAndTheCarDoesNot(VehicleScene scene, Sheets sheets) {
         UUID jeep = parked(scene, VehicleKind.JEEP, 0, 0);
         Vec3 place = scene.onClient(jeep, VehicleEntity::position);
         float yaw = scene.onClient(jeep, VehicleEntity::getYRot);
         try (VehicleRun run = new VehicleRun(scene, jeep, "a parked jeep")) {
-            run.ticks(1, now -> steerPicture(run, now, "f43_drive_steer_middle_beside"));
+            run.ticks(1, now -> steerPicture(run, now, sheets.steer.cell("middle")));
             scene.hold(VehicleKeys.LEFT);
             run.ticks(
                     20,
@@ -205,7 +263,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                         run.check(
                                 lock > 0.99,
                                 "the drawn steering wheel is at " + lock + " of the left");
-                        steerPicture(run, now, "f43_drive_steer_left_beside");
+                        steerPicture(run, now, sheets.steer.cell("left"));
                     });
             scene.release(VehicleKeys.LEFT);
             run.ticks(8, now -> {});
@@ -220,10 +278,11 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         leave(scene, jeep);
     }
 
-    private static void steerPicture(VehicleRun run, VehicleRun.Moment now, String file) {
+    private static void steerPicture(
+            VehicleRun run, VehicleRun.Moment now, Consumer<NativeImage> cell) {
         run.pictureFrom(
                 now.client(),
-                file,
+                cell,
                 VehicleRun.beside(now.car(), 6.5, 0.6, 2.6),
                 VehicleRun.beside(now.car(), 1.5, 0, 0.7));
     }
@@ -240,7 +299,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
     }
 
     private static void aFullTurnCostsNoSpeedAndTheVehicleStaysInView(
-            VehicleScene scene, VehicleKind kind) {
+            VehicleScene scene, VehicleKind kind, Sheets sheets) {
         double top = VehicleRun.topSpeed(kind);
         String word = VehicleRun.word(kind);
         UUID id = parked(scene, kind, 0, 30);
@@ -251,6 +310,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         try (VehicleRun run = new VehicleRun(scene, id, word + " in a full turn")) {
             run.ticks(3, now -> {});
             scene.hold(VehicleKeys.LEFT);
+            float end = VehicleRun.END_OF_TICK;
             float[] yaw = {scene.onClient(id, VehicleEntity::getYRot)};
             double[] turned = {0};
             run.ticks(
@@ -269,9 +329,9 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                             requireWhole(run, now, "from behind");
                         }
                         if (now.tick() == 33) {
-                            run.picture(now.client(), "f43_drive_" + word + "_turn_back");
+                            run.picture(now.client(), sheets.turn.cell(word + "_back"), end);
                             scene.ownView(CameraType.THIRD_PERSON_FRONT);
-                            run.picture(now.client(), "f43_drive_" + word + "_turn_front");
+                            run.picture(now.client(), sheets.turn.cell(word + "_front"), end);
                             requireWhole(run, now, "from the front");
                             scene.ownView(CameraType.THIRD_PERSON_BACK);
                         }
@@ -280,6 +340,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             run.check(
                     turned[0] > 45 && turned[0] < 95,
                     "40 ticks of a full turn at top speed turned it by " + turned[0]);
+            requireTurnToTheRight(run);
         }
         stop(scene, id, word + " after a turn");
         leave(scene, id);
@@ -288,6 +349,20 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
     // ---- The view from outside ----
 
     /** Notes a fault when a corner of the drawn vehicle is not in the picture. */
+    /** The other key turns it to the other side. */
+    private static void requireTurnToTheRight(VehicleRun run) {
+        run.scene.release(VehicleKeys.LEFT);
+        run.scene.hold(VehicleKeys.RIGHT);
+        // The wheels go over from the full left first.
+        run.ticks(12, now -> {});
+        float before = run.scene.onClient(run.id, VehicleEntity::getYRot);
+        run.ticks(10, now -> {});
+        float after = run.scene.onClient(run.id, VehicleEntity::getYRot);
+        float turn = Mth.degreesDifference(before, after);
+        run.check(turn > 8, "ten ticks with the right key turned it by " + turn + " to the right");
+        run.scene.release(VehicleKeys.RIGHT);
+    }
+
     private static void requireWhole(VehicleRun run, VehicleRun.Moment now, String side) {
         VehicleRun.view(now.client(), VehicleRun.END_OF_TICK);
         double edge = farthestOnScreen(now.client(), now.car());
@@ -324,7 +399,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         return farthest;
     }
 
-    private static void theOutsideViewStopsAtAWall(VehicleScene scene, VehicleKind kind) {
+    private static void theOutsideViewStopsAtAWall(
+            VehicleScene scene, VehicleKind kind, Sheets sheets) {
         String word = VehicleRun.word(kind);
         double full = kind == VehicleKind.JEEP ? 6.8 : 13.4;
         int wall = 17;
@@ -366,9 +442,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                                 if (type == CameraType.THIRD_PERSON_BACK && yaw != EAST) {
                                     run.picture(
                                             now.client(),
-                                            "f43_drive_"
-                                                    + word
-                                                    + (yaw == 0 ? "_wall_near" : "_wall_far"));
+                                            sheets.wall.cell(word + (yaw == 0 ? "_near" : "_far")),
+                                            VehicleRun.END_OF_TICK);
                                 }
                             });
                 }
@@ -381,7 +456,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         scene.box(Blocks.AIR.defaultBlockState(), -24, GROUND, wall, 40, GROUND + 5, wall);
     }
 
-    private static void theLookBackStandsBehindTheTail(VehicleScene scene, VehicleKind kind) {
+    private static void theLookBackStandsBehindTheTail(
+            VehicleScene scene, VehicleKind kind, Sheets sheets) {
         String word = VehicleRun.word(kind);
         UUID id = parked(scene, kind, 20, 0);
         double up = kind == VehicleKind.JEEP ? 2.2 : 2.35;
@@ -400,7 +476,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                                 Mth.degreesDifferenceAbs(view.yaw(), EAST + 180) < 0.5
                                         && Math.abs(view.pitch() - 8) < 0.5,
                                 "it looks to yaw " + view.yaw() + ", pitch " + view.pitch());
-                        run.picture(now.client(), "f43_drive_" + word + "_look_back");
+                        run.picture(
+                                now.client(), sheets.lookBack.cell(word), VehicleRun.END_OF_TICK);
                     });
             scene.release(VehicleKeys.LOOK_BACK);
             run.ticks(2, now -> {});
@@ -418,7 +495,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
 
     // ---- The body ----
 
-    private static void theBodyDipsInABrake(VehicleScene scene, VehicleKind kind) {
+    private static void theBodyDipsInABrake(VehicleScene scene, VehicleKind kind, Sheets sheets) {
         String word = VehicleRun.word(kind);
         double top = VehicleRun.topSpeed(kind);
         UUID id = parked(scene, kind, 0, 0);
@@ -435,7 +512,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                             run.check(
                                     Math.abs(even) < 0.7,
                                     "at an even speed the nose is at " + even);
-                            sidePicture(run, now, "f43_drive_" + word + "_even_beside");
+                            sidePicture(run, now, sheets.dip.cell(word + "_even"));
                         }
                     });
             scene.release(VehicleKeys.GAS);
@@ -446,7 +523,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                     now -> {
                         lowest[0] = Math.min(lowest[0], nose(now.car()));
                         if (now.tick() == evenTicks + DEEPEST_DIP_TICKS) {
-                            sidePicture(run, now, "f43_drive_" + word + "_dip_beside");
+                            sidePicture(run, now, sheets.dip.cell(word + "_dip"));
                         }
                     });
             run.check(
@@ -463,12 +540,13 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         return stance.bodyPitch() - stance.groundPitch();
     }
 
-    private static void sidePicture(VehicleRun run, VehicleRun.Moment now, String file) {
+    private static void sidePicture(
+            VehicleRun run, VehicleRun.Moment now, Consumer<NativeImage> cell) {
         VehicleSpec spec = now.car().spec();
         double middle = (spec.nose() + spec.tail()) / 2;
         run.pictureFrom(
                 now.client(),
-                file,
+                cell,
                 VehicleRun.beside(now.car(), middle, -0.75 * spec.length() - 2, 1.4),
                 VehicleRun.beside(now.car(), middle, 0, 1.2));
     }
@@ -479,7 +557,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
      * A drift that turns by about 40 degrees ends straight against a wall. The slide is 38 degrees
      * then, and the driver's view must not swing by it.
      */
-    private static void aDriftThatEndsAtAWallKeepsTheView(VehicleScene scene, VehicleKind kind) {
+    private static void aDriftThatEndsAtAWallKeepsTheView(
+            VehicleScene scene, VehicleKind kind, Sheets sheets) {
         String word = VehicleRun.word(kind);
         double top = VehicleRun.topSpeed(kind);
         boolean isJeep = kind == VehicleKind.JEEP;
@@ -503,7 +582,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                                 if (isJeep && (now.tick() == 8 || now.tick() == 13)) {
                                     run.picture(
                                             now.client(),
-                                            "f43_drive_drift_stop_" + (now.tick() == 8 ? 0 : 1));
+                                            sheets.driftStop.cell(now.tick() == 8 ? "0" : "1"),
+                                            VehicleRun.END_OF_TICK);
                                 }
                                 return swing.fastest - now.car().car().speed > 8;
                             });
@@ -517,7 +597,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                         if (isJeep && (now.tick() == hit + 5 || now.tick() == hit + 10)) {
                             run.picture(
                                     now.client(),
-                                    "f43_drive_drift_stop_" + (now.tick() == hit + 5 ? 2 : 3));
+                                    sheets.driftStop.cell(now.tick() == hit + 5 ? "2" : "3"),
+                                    VehicleRun.END_OF_TICK);
                         }
                     });
         }

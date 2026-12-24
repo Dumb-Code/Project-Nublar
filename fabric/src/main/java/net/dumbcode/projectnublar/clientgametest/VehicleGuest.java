@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.clientgametest;
 
 import com.mojang.authlib.GameProfile;
+
 import io.netty.channel.embedded.EmbeddedChannel;
+
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ClientInformation;
