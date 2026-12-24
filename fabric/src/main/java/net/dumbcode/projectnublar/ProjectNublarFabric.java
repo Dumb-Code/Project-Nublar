@@ -2,11 +2,14 @@ package net.dumbcode.projectnublar;
 
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
+import fuzs.forgeconfigapiport.fabric.impl.config.ForgeConfigApiPortConfig;
+import fuzs.forgeconfigapiport.fabric.impl.handler.ServerLifecycleHandler;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
+import net.dumbcode.projectnublar.config.ConfigFiles;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
@@ -54,6 +57,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -62,6 +66,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.config.ModConfig;
 
 /**
@@ -120,6 +125,8 @@ public class ProjectNublarFabric implements ModInitializer {
         GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
                 FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
                         helper, new FabricConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("anupdatekeepsownersettingsthroughtwoloads",
+                () -> FabricConfigMigrationGameTest::anUpdateKeepsOwnerSettingsThroughTwoLoads);
         GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
                 () -> FabricConfigReloadGameTest::aReloadWithNoChangeStartsNothingAndCostsOneCheck);
         GameTestInit.TEST_FUNCTIONS.register("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed",
@@ -178,6 +185,13 @@ public class ProjectNublarFabric implements ModInitializer {
         // Each load and reload of the server file counts as a reload of the Sequencer's rules.
         ModConfigEvents.loading(Constants.MODID).register(ProjectNublarFabric::countRules);
         ModConfigEvents.reloading(Constants.MODID).register(ProjectNublarFabric::countRules);
+        ConfigFiles.migrateCommonAndServer(FabricLoader.getInstance().getConfigDir(),
+                ForgeConfigApiPortConfig.getDefaultConfigsDirectory());
+        var migrateSettings = Constants.modLoc("migrate_settings");
+        ServerLifecycleEvents.SERVER_STARTING.addPhaseOrdering(migrateSettings,
+                ServerLifecycleHandler.BEFORE_PHASE);
+        ServerLifecycleEvents.SERVER_STARTING.register(migrateSettings,
+                server -> ConfigFiles.migrateWorld(server.getWorldPath(LevelResource.ROOT)));
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.COMMON,
                 NublarConfig.COMMON_SPEC, NublarConfig.COMMON_FILE);
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.SERVER,

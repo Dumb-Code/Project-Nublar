@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar;
 
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
+import net.dumbcode.projectnublar.config.ConfigFiles;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.ColourConfigCheck;
@@ -41,6 +42,9 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.fml.loading.FMLConfig;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -100,6 +104,8 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
                 FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
                         helper, new NeoForgeConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("anupdatekeepsownersettingsthroughtwoloads",
+                () -> NeoForgeConfigMigrationGameTest::anUpdateKeepsOwnerSettingsThroughTwoLoads);
         GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
                 () -> NeoForgeConfigReloadGameTest::aReloadWithNoChangeStartsNothingAndCostsOneCheck);
         GameTestInit.TEST_FUNCTIONS.register("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed",
@@ -145,6 +151,11 @@ public class ProjectNublarNeoForge {
         SaveColourPresetPacket.setServerAnswer(EditAnswers::preset);
         SensorTypesInit.init();
         FeatureEnabledCondition.register(modBus);
+        var defaults = FMLPaths.GAMEDIR.get().resolve(FMLConfig.defaultConfigPath());
+        ConfigFiles.migrateCommonAndServer(FMLPaths.CONFIGDIR.get(), defaults);
+        if (FMLEnvironment.getDist().isClient()) {
+            ConfigFiles.migrateClient(FMLPaths.CONFIGDIR.get(), defaults);
+        }
         container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,
                 NublarConfig.COMMON_FILE);
         container.registerConfig(ModConfig.Type.SERVER, NublarConfig.SERVER_SPEC,

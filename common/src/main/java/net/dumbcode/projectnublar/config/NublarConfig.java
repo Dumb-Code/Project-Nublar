@@ -57,6 +57,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class NublarConfig {
 
+    /** The current version of each of the three settings files. */
+    public static final int CONFIG_VERSION = 1;
+
+    static final String VERSION_KEY = "config_version";
+
     /** The file name of {@link #COMMON_SPEC}, in the {@code config} folder. */
     public static final String COMMON_FILE = "projectnublar-common.toml";
 
@@ -139,6 +144,11 @@ public final class NublarConfig {
 
     private NublarConfig() {
         throw new AssertionError("No instances");
+    }
+
+    private static void defineVersion(ModConfigSpec.Builder builder) {
+        builder.comment("Nublar uses this number to update your settings. Do not change it.")
+                .define(VERSION_KEY, CONFIG_VERSION, Integer.valueOf(CONFIG_VERSION)::equals);
     }
 
     /**
@@ -972,6 +982,7 @@ public final class NublarConfig {
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
 
         private Common(ModConfigSpec.Builder builder) {
+            defineVersion(builder);
             builder.push("features");
             breeding = builder.comment("Whether the breeding feature is on.")
                     .define("breeding", true);
@@ -1347,6 +1358,7 @@ public final class NublarConfig {
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
+            defineVersion(builder);
             builder.push("machines");
             labSpeed = builder
                     .comment("This factor divides the run time of each lab machine.",
@@ -1543,6 +1555,7 @@ public final class NublarConfig {
         private final ModConfigSpec.ConfigValue<String> screenContrast;
 
         private Client(ModConfigSpec.Builder builder) {
+            defineVersion(builder);
             builder.push("machines");
             rendererViewDistance = builder
                     .comment("How far away, in blocks, a working lab machine moves its",

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import dev.architectury.registry.client.particle.ParticleProviderRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
+import fuzs.forgeconfigapiport.fabric.impl.config.ForgeConfigApiPortConfig;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
@@ -32,6 +33,7 @@ import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.config.ConfigFiles;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -59,6 +61,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegis
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -112,6 +115,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         NublarPayloads.setEditListeners(EditView::answer, EditView::accept);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
         MachineClientHooks.register();
+        ConfigFiles.migrateClient(FabricLoader.getInstance().getConfigDir(),
+                ForgeConfigApiPortConfig.getDefaultConfigsDirectory());
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
         // Forge Config API Port hands this screen to Mod Menu when a player has that mod.

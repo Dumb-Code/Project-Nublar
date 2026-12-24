@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
 
 /**
- * The keys, defaults and ranges of the two TOML files, read from the specs without a loader, and
+ * The keys, defaults and ranges of the three TOML files, read from the specs without a loader, and
  * the correction that both loaders run on a file when they load it.
  */
 class NublarConfigTest {
@@ -55,6 +55,20 @@ class NublarConfigTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void onlyTodaysVersionIsValidAtTheRootOfEachFile() {
+        for (ModConfigSpec spec : List.of(NublarConfig.COMMON_SPEC, NublarConfig.SERVER_SPEC,
+                NublarConfig.CLIENT_SPEC)) {
+            var version = valueSpec(spec, "config_version");
+            assertEquals(NublarConfig.CONFIG_VERSION, version.getDefault());
+            assertTrue(version.test(NublarConfig.CONFIG_VERSION));
+            assertFalse(version.test(NublarConfig.CONFIG_VERSION - 1));
+            assertFalse(version.test(NublarConfig.CONFIG_VERSION + 1));
+            assertFalse(version.test(Integer.toString(NublarConfig.CONFIG_VERSION)));
+            assertEquals(NublarConfig.CONFIG_VERSION, defaults(spec).getInt("config_version"));
+        }
     }
 
     @Test
@@ -927,7 +941,8 @@ class NublarConfigTest {
     @Test
     void clientSpecHoldsEveryKeyWithItsDefault() {
         String key = "machines.renderer_view_distance";
-        assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
+        assertEquals(Set.of("config_version", key, "hover_box.enabled", "hover_box.offset_x",
+                "hover_box.offset_y",
                 "status_display.enabled", "status_display.range", "names.full_species_names",
                 "screen.reduced_motion", "screen.contrast"),
                 keysOf(NublarConfig.CLIENT_SPEC));
