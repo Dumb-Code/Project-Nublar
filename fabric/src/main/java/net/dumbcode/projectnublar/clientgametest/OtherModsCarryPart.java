@@ -231,9 +231,7 @@ final class OtherModsCarryPart {
                 OtherModsRig.missing(before, everywhere(thing, cells)));
     }
 
-    /**
-     * An item is lost unless the player still carries the block, which holds the contents.
-     */
+    /** An item is lost unless the player still carries the block, which holds the contents. */
     private void requireNoLoss(
             OtherModsThing thing, String name, Map<String, Integer> before, int cells) {
         Map<String, Integer> after = everywhere(thing, cells);
