@@ -3943,7 +3943,7 @@ The crash, the start and the loss of items come first.
 **Advanced Generator**
 
 - [ ] The Large Generator is called Advanced Generator everywhere. (playtest 12)
-- [ ] The player builds it from five parts, as a lab machine. The Chassis comes first: a low slab with a blank top. Then the Housing (shell, roof hatch, vents, lights, both sockets), the Power Rack (seven drawers, red warning panel), the Breaker Unit (pump, buttons, wiring) and the Control Console (displays and bolt). It works only when all five are in. (playtest 11)
+- [ ] The player builds it from five parts, as a lab machine. The Chassis comes first: a low slab with a blank top. Then the Housing (shell, roof hatch, vents, lights, both sockets). Then, in any order, the Power Rack (seven drawers, red warning panel), the Breaker Unit (pump, buttons, wiring) and the Control Console (displays and bolt). It works only when all five are in. (playtest 11)
 - [ ] Its outline follows the model and goes round the whole generator, as on a lab machine. (playtest 11)
 - [ ] A cable connects only at the two sockets on the long sides, where no gap shows. Power leaves the generator nowhere else, also to a cable of another mod. Fuel still goes in through any side. (playtest 17)
 - [ ] The rear status light can be seen, and no hull colour shows beside the bars of the displays. (playtest 41, 42)
@@ -3958,6 +3958,7 @@ The crash, the start and the loss of items come first.
 - [ ] The name on an animal card never covers the animal, also not the mushroom on a Mooshroom. (playtest 38)
 - [ ] The rings of the synthesis do not make a number hard to read. (playtest 39)
 - [ ] The wolf coats "Black" and "Spotted" look different on the dinosaur, and so do "Pale" and "Snowy". (playtest 40)
+- [ ] Colour window with the gender on Random: a click on a layer that only one sex has, such as Feet or Yellow of the Tyrannosaurus, shows that sex in the preview. The gender stays on Random. (playtest 54)
 
 **Dinosaurs**
 
@@ -4033,7 +4034,7 @@ The crash, the start and the loss of items come first.
 - Client GameTest with Sodium: the undyed Egg Printer, Sequencer and Basic Generator, and an Egg Printer with orange glass, match their pictures without Sodium. (playtest 2)
 - Unit test: at every progress the platform's top is one egg height below the needle's tip, and the needle's reach equals half the width of the egg at that layer, for all five egg models. (playtest 6, 7)
 - The QR code of each egg model is read back by a decoder and gives the link. All its pixels lie on one face, and its middle is at most half a pixel from the middle of that face. (playtest 8, 9)
-- GameTest on both loaders: the five parts go on only in their order, no power is made before the last one, and a break gives each part and the fuel once. A cable connects at the two sockets and at no other of the 40 places. A hopper fills fuel at any side. (playtest 11, 17)
+- GameTest on both loaders: the Housing goes on only after the Chassis and the other three only after the Housing, in any order, no power is made before the last one, and a break gives each part and the fuel once. A cable connects at the two sockets and at no other of the 40 places. A pipe fills fuel at any side, and a hopper at each side that it can point to (a hopper cannot point up). (playtest 11, 17)
 - Client test: an action that starts between two client ticks starts one clip. Out of a run no bone turns by more than 25° in one frame. The blend from run to walk lasts 5 ticks. (playtest 4, 16)
 - Client test: a dinosaur whose client ticks were left out while it turned faces its real direction within 20 ticks. (playtest 3)
 - `FossilWorldCountClientGameTest` counts about 1 amber block per chunk, and the fossil count does not change. (playtest 18)
