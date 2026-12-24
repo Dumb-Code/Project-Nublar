@@ -22,18 +22,20 @@ As Task 7 of the F2.4 plan, with these additions. Without them the approved shee
 
 | Key | Where | Rule |
 | --- | --- | --- |
-| `parts` | layer | A list, in order. Each part has its own `role` and `middle`, and one test on the painted colour. A texel goes to the first part that it fits, else to the layer itself. Tests: `darkest` n (every channel ≤ n), `lightest` n (every channel ≥ n), `hue` [from, to) in degrees of OKLab, `chroma` [from, to), `lightness` [from, to] |
+| `parts` | layer | A list, in order. Each part has its own `role` and `middle`, and one test on the painted colour. A texel goes to the first part that it fits, else to the layer itself. Tests: `darkest` n (every channel ≤ n), `lightest` n (every channel ≥ n), `hue` [from, to) in degrees of OKLab, `lightness` [from, to]. `nearest`: the parts with this key and the layer itself are the paints of one layer, and a texel goes to the paint with the nearest `middle` in OKLab |
 | `gamut` | skin | `lightness`: a colour outside sRGB takes the nearest lightness that has its a and b (Tyrannosaurus). `chroma`: it keeps its lightness and its hue and loses chroma |
 | `curves` | skin | Per condition a soft bend of the lightness near `white` or `black`: `[knee, width]`. With over = max(0, knee − distance to the end), the lightness moves back by over − over ÷ √(1 + (over ÷ width)²) |
 | `straight` | skin | Roles that the curves do not bend |
 | `no_patch` | skin | Layers that a white patch leaves alone |
+
+The Velociraptor and the Dilophosaurus have several paints in most layers (orange beside black in the frill), so there `make_tables.py` finds the paints and gives each one its own colours. With one middle per layer a second paint gets a tint of its own: a blue rim on an albino.
 
 An eye has the parts `pupil` (≤ 24) and `highlight` (≥ 220). As one paint, a pale iris would lift the pupil with it.
 
 ## The step
 
 1. The first shown condition (gene order, the dark gene first) moves the middle colour to its look's colour by `strength`, then the curve, then the gamut rule.
-2. A later condition changes a and b alone, so the first one keeps the lightness. Axanthic: b × (1 − strength). Anerythristic: a × (1 − strength). Another one adds strength × (its colour − the painted middle colour). Leucistic moves the middle to its own colour instead. A stack always uses the `chroma` rule.
+2. A later condition changes a and b alone, so the first one keeps the lightness. Axanthic: b × (1 − strength). Anerythristic: a × (1 − strength). Another one adds strength × (its colour − the painted middle colour). Leucistic moves the middle to its own colour instead. A stack always uses the `chroma` rule. The sheet `two-conditions.png` also shows another rule, B (`rule="own"`): the later condition moves a and b to its own colour. The lead picks.
 3. Eyes, mouth and nostrils take only the first condition that has a colour for them.
 4. A patch goes `patch ÷ 255` of the way in OKLab from the coat to the patch white: the lightness of the texel's leucistic look, a = 0, b = min(0.0032, (1 − L) × 0.27).
 

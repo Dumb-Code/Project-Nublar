@@ -47,7 +47,7 @@ class Animal:
         length = self.body.back_of_head - self.body.muzzle
         return View(self.surface.faces, size, HEAD, self.alpha, eye + [0, -0.1 * length, -0.12 * length], 1.7 * length)
 
-    def draw(self, shown=(), patch=None, strength=1.0):
+    def draw(self, shown=(), patch=None, strength=1.0, rule="add"):
         """patch: the strength of each block."""
         grid = None if patch is None else np.kron(self.surface.grid(patch), np.ones((4, 4), np.uint8))
         done = {}
@@ -55,7 +55,7 @@ class Animal:
             at = rgba[..., 3] > 0
             colours, where = np.unique(rgba[at][:, :3], axis=0, return_inverse=True)
             where = where.ravel()
-            coat = step.recolour(self.skin, name, colours, list(shown), strength)
+            coat = step.recolour(self.skin, name, colours, list(shown), strength, rule)
             texels = coat[where]
             if grid is not None and not name.startswith(NO_PATCH):
                 pair = np.column_stack((colours[where], grid[at]))
@@ -139,8 +139,9 @@ def stacks(out):
         view = animal.view(size)
         for first, second in PAIRS:
             tiles += [(first.capitalize(), view.draw(animal.draw([first]))), (second.capitalize(), view.draw(animal.draw([second])))]
-            tiles.append((f"Both: {first} + {second}", view.draw(animal.draw([first, second]))))
-        parts.append(board(f"{animal.title()}: two conditions at once", tiles, 3, size))
+            tiles.append(("A: both, the rule of the plan", view.draw(animal.draw([first, second]))))
+            tiles.append(("B: both, the second keeps its own colour", view.draw(animal.draw([first, second], rule="own"))))
+        parts.append(board(f"{animal.title()}: two conditions at once", tiles, 4, size))
     sheet = Image.new("RGB", (sum(p.width for p in parts), parts[0].height), INK)
     x = 0
     for part in parts:

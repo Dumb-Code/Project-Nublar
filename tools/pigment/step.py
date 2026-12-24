@@ -79,15 +79,18 @@ def parts_of(entry, rgb):
     """[(role, middle, which texels)] of a layer. A part takes texels by their painted colour; the rest is the layer's role."""
     rest = np.ones(len(rgb), bool)
     found = []
+    near = [p for p in entry.get("parts", []) if p.get("nearest")]
+    if near:  # each texel goes to the paint with the nearest middle colour; the layer itself is the first paint
+        middles = np.array([entry["middle"], *(p["middle"] for p in near)])
+        gap = oklab(rgb / 255.0)[:, None] - middles[None]
+        closest = (gap * gap).sum(2).argmin(1)
     for part in entry.get("parts", []):
-        if "darkest" in part:
+        if part.get("nearest"):
+            hit = closest == 1 + near.index(part)
+        elif "darkest" in part:
             hit = rgb.max(1) <= part["darkest"]
         elif "lightest" in part:
             hit = rgb.min(1) >= part["lightest"]
-        elif "chroma" in part:
-            lab = oklab(rgb / 255.0)
-            chroma = np.sqrt(lab[:, 1] * lab[:, 1] + lab[:, 2] * lab[:, 2])
-            hit = (chroma >= part["chroma"][0]) & (chroma < part["chroma"][1])
         elif "lightness" in part:
             light = oklab(rgb / 255.0)[:, 0]
             hit = (light >= part["lightness"][0]) & (light <= part["lightness"][1])
@@ -106,7 +109,7 @@ def in_order(shown):
     return sorted(shown, key=lambda c: next(n for n, gene in enumerate(GENES) if c in gene) if c != "vitiligo" else 9)
 
 
-def recolour(skin, layer, rgb, shown, strength=1.0):
+def recolour(skin, layer, rgb, shown, strength=1.0, rule="add"):
     """The texels (n x 3, 0 to 255) of one painted layer under the shown conditions, as doubles of 0 to 255."""
     entry = skin["layers"].get(layer)
     if entry is None:
@@ -135,6 +138,9 @@ def recolour(skin, layer, rgb, shown, strength=1.0):
                 if axis:  # takes a pigment away: toward neutral, never past it
                     x[:, axis] *= 1 - strength
                     stacked_middle = stacked_middle * np.where(np.arange(3) == axis, 1 - strength, 1)
+                elif rule == "own":  # tried for the lead: the later condition brings its own colour
+                    move = strength * (np.array(look) - stacked_middle) * [0, 1, 1]
+                    x, stacked_middle = x + move, stacked_middle + move
                 else:  # adds its colour; the lightness is the first condition's
                     x[:, 1:] += strength * step[1:]
                     stacked_middle = stacked_middle + strength * step * [0, 1, 1]

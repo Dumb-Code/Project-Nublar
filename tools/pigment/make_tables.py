@@ -191,73 +191,94 @@ LIKE = {
     "velociraptor": dict(base="base", belly="belly", back="back", yellow="yellow", stripes="pattern", head="pattern", feet="feet",
                          red="back", blue="yellow", eyesockets="back", quills="pattern", crest="back"),
     "dilophosaurus": dict(base="base", belly="belly", back="back", pattern="pattern", whiteoutline="belly", red="yellow",
-                          frills="yellow", frillsgreen="back", frillswhite="belly", frillsred="base", frills_dark="pattern"),
+                          frills="yellow", frillsgreen="back", frillswhite="belly", frillsred="base"),
 }  # fmt: skip
-# Layers with two or three paints: (part, how its texels are told from the rest). A part with no line in LIKE keeps its
-# lightness against its layer and takes the layer's colour, so no texel gets a tint that its own paint brings along.
-PAINTS = {
-    ("velociraptor", "sorna", "female"): {"feet": [("feet_grey", "chroma", [0, 0.05])]},
-    ("velociraptor", "sorna", "male"): {"red": [("red_dark", "chroma", [0, 0.045]), ("red_brown", "chroma", [0.045, 0.082])]},
-    ("dilophosaurus", "", "female"): {"frills": [("frills_dark", "lightness", [0, 0.45])], "red": [("red_brown", "chroma", [0, 0.115]), ("red_light", "lightness", [0.545, 1])]},
-    ("dilophosaurus", "", "male"): {"frills": [("frills_dark", "lightness", [0, 0.475])], "red": [("red_brown", "chroma", [0, 0.06]), ("red_orange", "hue", [60, 120])]},
-    ("dilophosaurus", "jptg", "female"): {"frills": [("frills_dark", "lightness", [0, 0.45]), ("frills_yellow", "chroma", [0.04, 1])]},
-}  # fmt: skip
-PAINTS["dilophosaurus", "jptg", "male"] = PAINTS["dilophosaurus", "jptg", "female"]
+SPREAD, MOST = 0.018, 8  # a layer is split until no paint's a and b lie farther than this from its middle, or into eight
 
 
-def paints_of(key, layer, rgba, middle_now):
-    """The parts of a layer for the table, and the middle colour of what is left."""
-    texels = rgba[rgba[..., 3] >= 26][:, :3]
-    given = [{"role": part, "middle": [0, 0, 0], how: span} for part, how, span in PAINTS.get(key, {}).get(layer, [])]
-    if not given:
-        return [], middle_now
-    found = step.parts_of({"role": layer, "middle": [0, 0, 0], "parts": given}, texels)
-    for part, (_, _, at) in zip(given, found[1:]):
-        part["middle"] = rounded(middle(texels[at]))
-    return given, middle(texels[found[0][2]])
+def paints_in(texels, first):
+    """The middle colours of the paints of a layer, the one that grew from `first` (the layer's middle) in front. Fixed start, no chance."""
+    lab, count = np.unique(texels, axis=0, return_counts=True)
+    lab = step.oklab(lab / 255.0)
+    centres = first[None].copy()
+    while True:
+        for _ in range(30):
+            near = ((lab[:, None] - centres[None]) ** 2).sum(2).argmin(1)
+            for n in range(len(centres)):
+                if (near == n).any():
+                    centres[n] = np.average(lab[near == n], axis=0, weights=count[near == n])
+        off = np.hypot(*(lab - centres[near])[:, 1:].T)
+        light = np.abs((lab - centres[near])[:, 0])
+        worst = np.where(count >= 16, np.maximum(off / SPREAD, light / 0.22), 0)
+        if worst.max() <= 1 or len(centres) == MOST:
+            return centres
+        centres = np.vstack((centres, lab[worst.argmax()]))
+
+
+def seen_texels(key, layers):
+    """{layer: which of its texels no solid layer covers}."""
+    above, out = np.zeros((1024, 1024), bool), {}
+    mask = uv_mask(load_faces(sp.model_file(*key)))
+    for name, rgba in reversed(layers.items()):
+        drawn = (rgba[..., 3] >= 26) & (mask if name != "crest" else True)
+        out[name] = drawn & ~above if (drawn & ~above).any() else drawn
+        if name != "crest":  # it lies on the other model
+            above |= rgba[..., 3] >= 250
+    return out
 
 
 def own_paint(key, layers):
     """The middle colour of each layer over the texels that no solid layer covers: a base can hold the whole animal."""
-    above, out = np.zeros((1024, 1024), bool), {}
-    mask = uv_mask(load_faces(sp.model_file(*key)))
-    for name, rgba in reversed(layers.items()):
-        seen = (rgba[..., 3] >= 26) & mask
-        out[name] = middle(rgba[seen & ~above if (seen & ~above).any() else seen][:, :3])
-        above |= rgba[..., 3] >= 250
-    return out
+    return {name: middle(layers[name][at][:, :3]) for name, at in seen_texels(key, layers).items()}
 
 
 def like_rex(key):
-    """Every layer moves to the colour that the approved Tyrannosaurus has for the same part of the body. Hypomelanism
-    dilutes the animal's own colours by the Tyrannosaurus' share."""
+    """Every layer moves to the colour that the approved Tyrannosaurus has for the same part of the body, but not
+    farther from the base than its own paint lies from the animal's base. A layer with several paints has a part for
+    each. Hypomelanism dilutes the animal's own colours by the Tyrannosaurus' share."""
     rex_looks, _, _, eyes, _, _ = rex(("tyrannosaurus_rex", "", "male"))
     his = {n: step.middle_of(rgba, 128) for n, rgba in sp.layers_of("tyrannosaurus_rex", "", "male").items()}
     layers = with_fitted(key, sp.layers_of(*key))
-    own, looks, whole = own_paint(key, layers), {}, {}
-    for layer in PAINTS.get(key, {}):
-        parts, own[layer] = paints_of(key, layer, layers[layer], own[layer])
-        for part in parts:
-            own[part["role"]], whole[part["role"]] = np.array(part["middle"]), layer
+    own, looks, parts = own_paint(key, layers), {n: {} for n in CONDITIONS}, {}
     like = dict(LIKE[key[0]])
-    if key == ("dilophosaurus", "jptg", "female") or key == ("dilophosaurus", "jptg", "male"):
+    if key[1] == "jptg":
         like["frills"] = "belly"
-    for name in CONDITIONS:
-        looks[name] = {}
-        for layer in (*layers, *whole):
-            role = like.get(layer, like.get(whole.get(layer), layer))
-            if layer == "eyes" or role not in rex_looks[name]:
+    seen = seen_texels(key, layers)
+    tones = sorted(("pattern", "back", "base", "yellow", "belly"), key=lambda r: his[r][0])
+    for layer, rgba in layers.items():
+        role = like.get(layer, layer)
+        if layer == "eyes":
+            continue
+        skin_layer = role in tones or role == "feet"
+        texels = rgba[seen[layer]][:, :3]
+        paints = paints_in(texels, own[layer]) if skin_layer and layer != "quills" else own[layer][None]
+        parts.setdefault("middles", {})[layer] = rounded(paints[0])
+        parts[layer] = [{"role": f"{layer}_{n}", "middle": rounded(c), "nearest": True} for n, c in enumerate(paints[1:], 2)]
+        for name in CONDITIONS:
+            if role not in rex_looks[name]:
                 continue
-            goal = rex_looks[name][role]
-            if name == "hypomelanism":
-                light = own[layer][0] + (1 - own[layer][0]) * (goal[0] - his[role][0]) / (1 - his[role][0])
-                goal = np.array([light, *(min(1, np.hypot(*goal[1:]) / max(np.hypot(*his[role][1:]), 0.01)) * own[layer][1:])])
-            elif layer in whole and layer not in like:
-                light = goal[0] + own[layer][0] - own[whole[layer]][0]
-                goal = np.array([np.clip(light, 0.08, 0.965), *goal[1:]])
-            looks[name][layer] = goal
+            goals = rex_looks[name]
+            for n, paint in enumerate(paints):
+                part_role = role
+                if skin_layer and n and abs(paint[0] - paints[0][0]) > 0.2:
+                    part_role = "base"  # a texel that runs over into the body
+                if layer.startswith("frills"):  # its rim and its back are dark, also where they are most of the layer
+                    part_role = "pattern" if paint[0] < 0.45 else role
+                goal = goals[part_role].copy()
+                if name == "hypomelanism":
+                    share = (goal[0] - his[part_role][0]) / (1 - his[part_role][0])
+                    grey = min(1, np.hypot(*goal[1:]) / max(np.hypot(*his[part_role][1:]), 0.01))
+                    goal = np.array([paint[0] + (1 - paint[0]) * share, *(grey * paint[1:])])
+                elif skin_layer:
+                    if part_role not in ("base", "feet"):
+                        far = np.linalg.norm(own[layer] - own["base"]) if part_role == role and not layer.startswith("frills") else 1
+                        goal = goals["base"] + min(1, far / np.linalg.norm(his[part_role] - his["base"])) * (goal - goals["base"])
+                    if n and (part_role == role or layer.startswith("frills")):  # its lightness against the layer, as this look treats light and dark
+                        tone = lambda light: np.interp(light, [0, *(his[r][0] for r in tones), 1], [max(0.05, goals[tones[0]][0] - 0.12), *(goals[r][0] for r in tones), max(goals[r][0] for r in tones) + 0.02])  # noqa: E731
+                        goal[0] = np.clip(goal[0] + tone(paint[0]) - tone(his[part_role][0] if layer.startswith("frills") else paints[0][0]), 0.06, 0.97)
+                looks[name][layer if not n else f"{layer}_{n + 1}"] = goal
     curves = {n: {"white": [0.084, 0.076], "black": [0.092, 0.039]} for n in CONDITIONS}
-    return looks, curves, "chroma", eyes, {}, {}
+    return looks, curves, "chroma", eyes, parts, {}
 
 
 def with_fitted(key, layers):
@@ -353,12 +374,11 @@ def make_skin(key):
             table[name] = horn_entry(name, texels, looks, horn_looks, old)
         else:
             role = names.get(name, name)
-            table[name] = entry(role, texels, splits.get(role, ()))
+            table[name] = entry(role, texels, () if own else splits.get(role, ()))
             if name in own:
-                parts, rest = paints_of(key, name, rgba, own[name])
-                table[name]["middle"] = rounded(rest)
-                if parts:
-                    table[name]["parts"] = parts
+                table[name]["middle"] = splits["middles"][name]
+                if splits[name]:
+                    table[name]["parts"] = splits[name]
     today = {p["role"]: np.array(p["middle"]) for e in table.values() for p in (e, *e.get("parts", []))}
     for roles in looks.values():
         for role in sheet.keys() & today.keys() & roles.keys():

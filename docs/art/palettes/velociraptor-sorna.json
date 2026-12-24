@@ -41,12 +41,12 @@
       {"hue": [0, 26], "saturation": [1, 37], "lightness": [53, 69], "weight": 1}
     ]},
     {"layer": "crest", "sex": "female", "median": {"saturation": 64.4, "lightness": 19.8}, "model": "velociraptor", "palettes": [
-      {"hue": [22, 23], "saturation": [64, 70], "lightness": [18, 20], "weight": 40},
-      {"hue": [23, 25], "saturation": [64, 70], "lightness": [18, 20], "weight": 40},
-      {"hue": [20, 29], "saturation": [62, 80], "lightness": [14, 17], "weight": 8},
-      {"hue": [20, 29], "saturation": [62, 80], "lightness": [21, 22], "weight": 8},
-      {"hue": [17, 37], "saturation": [60, 100], "lightness": [8, 13], "weight": 3},
-      {"hue": [17, 37], "saturation": [60, 100], "lightness": [23, 24], "weight": 1}
+      {"hue": [22, 23], "saturation": [59, 70], "lightness": [18, 20], "weight": 40},
+      {"hue": [23, 24], "saturation": [59, 70], "lightness": [18, 20], "weight": 40},
+      {"hue": [20, 27], "saturation": [48, 80], "lightness": [14, 17], "weight": 8},
+      {"hue": [20, 27], "saturation": [48, 80], "lightness": [21, 22], "weight": 8},
+      {"hue": [17, 31], "saturation": [27, 100], "lightness": [8, 13], "weight": 3},
+      {"hue": [17, 31], "saturation": [27, 100], "lightness": [23, 24], "weight": 1}
     ]},
     {"layer": "base", "sex": "male", "median": {"saturation": 12.5, "lightness": 34.9}, "palettes": [
       {"hue": [354, 355], "saturation": [12, 14], "lightness": [34, 37], "weight": 40},
@@ -102,13 +102,13 @@
       {"hue": [37, 37], "saturation": [4, 5], "lightness": [7, 8], "weight": 3},
       {"hue": [37, 37], "saturation": [4, 5], "lightness": [52, 100], "weight": 1}
     ]},
-    {"layer": "crest", "sex": "male", "median": {"saturation": 68.3, "lightness": 33.9}, "model": "velociraptor", "palettes": [
-      {"hue": [19, 20], "saturation": [65, 70], "lightness": [30, 35], "weight": 40},
-      {"hue": [20, 21], "saturation": [65, 70], "lightness": [30, 35], "weight": 40},
-      {"hue": [16, 23], "saturation": [58, 74], "lightness": [23, 29], "weight": 8},
-      {"hue": [16, 23], "saturation": [58, 74], "lightness": [36, 37], "weight": 8},
-      {"hue": [12, 27], "saturation": [45, 81], "lightness": [9, 22], "weight": 3},
-      {"hue": [12, 27], "saturation": [45, 81], "lightness": [38, 41], "weight": 1}
+    {"layer": "crest", "sex": "male", "median": {"saturation": 67.6, "lightness": 33.4}, "model": "velociraptor", "palettes": [
+      {"hue": [17, 18], "saturation": [65, 70], "lightness": [30, 35], "weight": 40},
+      {"hue": [18, 19], "saturation": [65, 70], "lightness": [30, 35], "weight": 40},
+      {"hue": [15, 22], "saturation": [60, 75], "lightness": [22, 29], "weight": 8},
+      {"hue": [15, 22], "saturation": [60, 75], "lightness": [36, 37], "weight": 8},
+      {"hue": [12, 27], "saturation": [50, 84], "lightness": [9, 21], "weight": 3},
+      {"hue": [12, 27], "saturation": [50, 84], "lightness": [38, 41], "weight": 1}
     ]},
     {"layer": "quills", "sex": "male", "median": {"saturation": 5.5, "lightness": 10.8}, "model": "velociraptor", "palettes": [
       {"hue": [37, 37], "saturation": [4, 5], "lightness": [10, 24], "weight": 80},

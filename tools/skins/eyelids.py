@@ -19,7 +19,7 @@ from surface import load_faces  # noqa: E402
 
 DRAFTS = sp.ROOT / "docs/mockups/skins"
 SKINS = [k for k in sp.SKINS if k[0] in ("tyrannosaurus_rex", "velociraptor", "dilophosaurus", "brachiosaurus") and k != ("dilophosaurus", "jptg", "male")]
-CLOSING = 0.72  # the lightness of the lowest row against the lid
+CLOSING = 0.66  # the lightness of the lowest row against the lid
 
 
 def faces_of(faces):
@@ -45,8 +45,13 @@ def lids(eyes, skin, faces):
         colours, count = np.unique(skin[box][near][:, :3], axis=0, return_counts=True)
         if not len(colours):
             continue
-        lid = colours[count.argmax()]
-        shade = oklab(lid[None] / 255.0) * [CLOSING, 1, 1]
+        lab = oklab(colours / 255.0)
+        alike = np.sqrt(((lab[:, None] - lab[None]) ** 2).sum(2)) < 0.07
+        most = (alike * count).sum(1).argmax()  # the largest group of like colours, then its commonest one
+        lid = colours[np.where(alike[most], count, 0).argmax()]
+        shade = oklab(lid[None] / 255.0)
+        # On a black lid a darker line would not show.
+        shade = shade * [CLOSING, 1, 1] if shade[0, 0] > 0.3 else shade + [0.13, 0, 0]
         part = out[box]
         part[at] = [*lid, 255]
         # The lid closes on the lowest straight row of three texels or more. Down is the model's down, not the map's.

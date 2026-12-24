@@ -3,7 +3,7 @@
 Run from the repository root:  python -B tools/skins/raptor_parts.py
 Writes velociraptor/sorna/on_velociraptor/<sex>/crest.png, velociraptor/on_velociraptor_sorna/<sex>/crest.png,
 velociraptor/sorna/on_velociraptor/male/quills.png and the sheet docs/mockups/skins/velociraptor-crests.png.
-A crest has a dark paint and a coloured paint. Each keeps its shading and moves to the same paint of the crest that the
+A crest has a dark paint and a coloured paint. Each keeps its light and dark and takes the colour of the same paint of the crest that the
 body has of its own, so the new crest matches the animal it sits on. Quills keep their colours.
 """
 import sys
@@ -47,7 +47,8 @@ def matched(crest, source, own, target):
     low_to, high_to = np.median(theirs[other], axis=0), np.median(theirs[~other], axis=0)
     way = (lab[:, 0] - low[0]) / (high[0] - low[0])
     way = np.where(way < 0.25, 0, np.where(way > 0.75, 1, way))[:, None]  # a texel between the two paints stays between them
-    lab += low_to - low + way * ((high_to - low_to) - (high - low))
+    lab[:, 0] += (low_to - low + way * ((high_to - low_to) - (high - low)))[:, 0]
+    lab[:, 1:] = (low_to + way * (high_to - low_to))[:, 1:]  # the body's own two colours, with the crest's light and dark
     out[at, :3] = np.rint(np.clip(step.to_rgb(step.less_chroma(lab)), 0, 1) * 255)
     return out
 
