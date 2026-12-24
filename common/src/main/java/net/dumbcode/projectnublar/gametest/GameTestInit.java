@@ -27,6 +27,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.gametest.machine.MachineClickGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SolidBlockGameTests;
 
 /**
@@ -2945,6 +2946,20 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::aSaveOfTodayLoadsAndSavesWithEveryKey);
         TEST_FUNCTIONS.register("anunknownaddedkeysurvivesaloadandasave",
                 () -> MachineFrameworkGameTests::anUnknownAddedKeySurvivesALoadAndASave);
+        TEST_FUNCTIONS.register("agoldchipreplacesanironchipinasequencerandtheironchipisintheinventory",
+                () -> MachineClickGameTests::aGoldChipReplacesAnIronChipInASequencerAndTheIronChipIsInTheInventory);
+        TEST_FUNCTIONS.register("thesamewithafullinventory",
+                () -> MachineClickGameTests::theSameWithAFullInventory);
+        TEST_FUNCTIONS.register("agoldchipfromastackof2inafullinventorymovesnothing",
+                () -> MachineClickGameTests::aGoldChipFromAStackOf2InAFullInventoryMovesNothing);
+        TEST_FUNCTIONS.register("anequalchipdoesnothing",
+                () -> MachineClickGameTests::anEqualChipDoesNothing);
+        TEST_FUNCTIONS.register("oneclickswapsonce",
+                () -> MachineClickGameTests::oneClickSwapsOnce);
+        TEST_FUNCTIONS.register("foreverymachinescreeneverykindofclickoneveryslotkeepseveryitem",
+                () -> MachineClickGameTests::forEveryMachineScreenEveryKindOfClickOnEverySlotKeepsEveryItem);
+        TEST_FUNCTIONS.register("acreativecloneaddsexactlytheclonedstack",
+                () -> MachineClickGameTests::aCreativeCloneAddsExactlyTheClonedStack);
     }
 
     private GameTestInit() {

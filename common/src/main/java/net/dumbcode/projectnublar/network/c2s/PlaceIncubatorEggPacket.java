@@ -8,7 +8,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Client-to-server: a click on the bed of the open Incubator with an unincubated egg on the cursor.
@@ -54,25 +53,13 @@ public record PlaceIncubatorEggPacket(int containerId, int px, int py)
      * @param sender the player who sent the payload
      */
     public void handle(ServerPlayer sender) {
-        IncubatorMenu menu = usableMenu(sender, containerId);
-        if (menu == null || !isValid(px, py) || !menu.incubator().placeEgg(sender, px, py)) {
+        IncubatorMenu menu = OpenMenus.usable(sender, IncubatorMenu.class);
+        if (menu == null
+                || menu.containerId != containerId
+                || !isValid(px, py)
+                || !menu.incubator().placeEgg(sender, px, py)) {
             refuse(sender, ID);
         }
-    }
-
-    /**
-     * Returns the sender's open Incubator menu when the sender may click in it, by the checks of
-     * vanilla's container click; else null.
-     */
-    static @Nullable IncubatorMenu usableMenu(ServerPlayer sender, int containerId) {
-        if (sender.containerMenu instanceof IncubatorMenu menu
-                && menu.containerId == containerId
-                && !sender.isSpectator()
-                && !sender.isDeadOrDying()
-                && menu.stillValid(sender)) {
-            return menu;
-        }
-        return null;
     }
 
     /** Gives the client the server's cursor and slots back after a click that it showed. */

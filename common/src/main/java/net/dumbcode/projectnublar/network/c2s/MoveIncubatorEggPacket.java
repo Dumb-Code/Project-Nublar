@@ -60,8 +60,9 @@ public record MoveIncubatorEggPacket(int containerId, int place, int eggNumber, 
      * @param sender the player who sent the payload
      */
     public void handle(ServerPlayer sender) {
-        IncubatorMenu menu = PlaceIncubatorEggPacket.usableMenu(sender, containerId);
+        IncubatorMenu menu = OpenMenus.usable(sender, IncubatorMenu.class);
         if (menu == null
+                || menu.containerId != containerId
                 || !isValid(place, px, py)
                 || menu.incubator().eggNumber(place) != eggNumber
                 || !menu.incubator().moveEgg(sender, place, px, py)) {

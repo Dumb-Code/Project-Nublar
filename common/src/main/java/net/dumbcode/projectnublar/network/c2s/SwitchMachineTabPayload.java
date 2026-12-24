@@ -43,7 +43,7 @@ public record SwitchMachineTabPayload(int containerId, BlockPos master)
 
     /**
      * Opens the other machine's menu, on the server thread (the loader adapter enqueues it), when:
-     * the sender's open menu has this id and is a {@link MachineMenu}; {@code master} is another
+     * the sender can still use the open {@link MachineMenu} with this id; {@code master} is another
      * machine of that menu's {@code linkedMachines()}; its chunk is in the level now and it holds
      * an assembled {@link MachineBlockEntity} ({@link MachineMenu#loadedMachineAt}, which never
      * waits for a loading chunk); the sender is in tab reach of it
@@ -56,8 +56,8 @@ public record SwitchMachineTabPayload(int containerId, BlockPos master)
      * @param sender the player who sent the payload
      */
     public void handle(ServerPlayer sender) {
-        if (!(sender.containerMenu instanceof MachineMenu menu)
-                || menu.containerId != this.containerId) {
+        MachineMenu menu = OpenMenus.usable(sender, MachineMenu.class);
+        if (menu == null || menu.containerId != this.containerId) {
             Constants.LOG.debug("Ignored switch_machine_tab from {}: menu {} is not open",
                     sender.getName().getString(), this.containerId);
             return;

@@ -2413,7 +2413,27 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aloadandsavewithnotickkeepsthelostitem", 20),
             machineTest("amachinebrokenbeforeitsfirsttickdropsthelostitem", 20),
             machineTest("asaveoftodayloadsandsaveswitheverykey", 20),
-            machineTest("anunknownaddedkeysurvivesaloadandasave", 20));
+            machineTest("anunknownaddedkeysurvivesaloadandasave", 20),
+            machineTest("agoldchipreplacesanironchipinasequencerandtheironchipisintheinventory", 20),
+            machineTest("thesamewithafullinventory", 20),
+            machineTest("agoldchipfromastackof2inafullinventorymovesnothing", 20),
+            machineTest("anequalchipdoesnothing", 20),
+            machineTest("oneclickswapsonce", 20),
+            machineTest("foreverymachinescreeneverykindofclickoneveryslotkeepseveryitem", 20),
+            machineTest("acreativecloneaddsexactlytheclonedstack", 20),
+            machineTest("everyclientpackethasanentry", 20),
+            new TestEntry("onlyanopensequenceracceptsanedit", HerdGameTests.ARENA, 20,
+                    environment("machinepacketgates"), true),
+            new TestEntry("onlyanopensequencersavesapreset", HerdGameTests.ARENA, 20,
+                    environment("machinepacketgates"), true),
+            new TestEntry("onlyanopensequencertakesabase", HerdGameTests.ARENA, 20,
+                    environment("machinepacketgates"), true),
+            new TestEntry("onlyanopenincubatortakesanegg", HerdGameTests.ARENA, 20,
+                    environment("machinepacketgates"), true),
+            new TestEntry("onlyanopenincubatormovesanegg", HerdGameTests.ARENA, 20,
+                    environment("machinepacketgates"), true),
+            new TestEntry("onlyavalidmenucanswitchmachines", HerdGameTests.ARENA, 20,
+                    environment("machinepacketgates"), true));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
