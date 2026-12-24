@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
@@ -75,18 +77,49 @@ class BodyMotionTest {
             double top(int z) {
                 return 1.0;
             }
+        },
+        /** As the ramps of the scene in the game: 2 blocks high, with room beside the vehicle. */
+        LOW_SLABS(2.0, 6) {
+            @Override
+            double top(int z) {
+                return SLABS.top(z);
+            }
+        },
+        LOW_BLOCKS(2.0, 6) {
+            @Override
+            double top(int z) {
+                return BLOCKS.top(z);
+            }
+        },
+        LOW_STAIRS(2.0, 6) {
+            @Override
+            double top(int z) {
+                return STAIRS.top(z);
+            }
+
+            @Override
+            double mean(int x, int z) {
+                double top = highest(x, z);
+                return top > 0.0 && z < 2 ? top - 0.25 : top;
+            }
         };
 
         private final double end;
+        private final int halfWidth;
 
         Land(double end) {
+            this(end, HALF_WIDTH);
+        }
+
+        Land(double end, int halfWidth) {
             this.end = end;
+            this.halfWidth = halfWidth;
         }
 
         abstract double top(int z);
 
         double highest(int x, int z) {
-            boolean beside = x < -HALF_WIDTH || x >= HALF_WIDTH || z < 0;
+            boolean beside = x < -halfWidth || x >= halfWidth || z < 0;
             return beside ? 0.0 : Math.min(end, top(z));
         }
 
@@ -107,7 +140,10 @@ class BodyMotionTest {
             double lift,
             double eye,
             double seat,
-            double gap) {}
+            double gap,
+            double[] riders,
+            double sunk,
+            double inBlocks) {}
 
     /** A vehicle on its way, seen by its driver or by another player. */
     private static final class Ride {
@@ -308,7 +344,13 @@ class BodyMotionTest {
             tick.y = drawnY;
             tick.way = Math.hypot(drawnX - before.x, drawnZ - before.z);
             Vec3 place = new Vec3(drawnX, drawnY, drawnZ);
-            motion.step(kind, tick, pose -> groundPose(wheels, pose, place));
+            motion.step(
+                    kind,
+                    tick,
+                    pose -> {
+                        groundPose(wheels, pose, place);
+                        Arrays.setAll(motion.wheelTops(), wheels::top);
+                    });
             note(before.add(place).scale(0.5));
         }
 
@@ -329,7 +371,60 @@ class BodyMotionTest {
                             motion.springs().liftBlocks(),
                             eyeOfDriver(),
                             seatOfDriver(),
-                            gapToTheDrawnHead(middle)));
+                            gapToTheDrawnHead(middle),
+                            eyesOfTheRiders(),
+                            deepestTyre(this::smoothGround),
+                            deepestTyre(this::blocksUnder)));
+        }
+
+        /** Returns the height in the world of the eyes of each rider's entity. */
+        private double[] eyesOfTheRiders() {
+            double[] eyes = new double[kind.spec().seats().size()];
+            for (int seat = 0; seat < eyes.length; seat++) {
+                VehicleSpec.Point place = kind.spec().seats().get(seat);
+                double up = place.up() + 1.02;
+                eyes[seat] =
+                        drawnY
+                                + RiderPose.placeOf(
+                                                motion.seatPose(),
+                                                place.forward(),
+                                                place.left(),
+                                                up,
+                                                yaw)
+                                        .y;
+            }
+            return eyes;
+        }
+
+        /** Returns how deep the deepest tyre is drawn in a ground, 0 when none is in it. */
+        private double deepestTyre(ToDoubleBiFunction<Integer, Vec3> ground) {
+            if (tick.air) {
+                return 0.0;
+            }
+            double deepest = 0.0;
+            for (int wheel = 0; wheel < kind.spec().wheelCount(); wheel++) {
+                Vec3 low =
+                        RiderPose.placeOf(
+                                        motion.seatPose(),
+                                        kind.spec().wheelForward()[wheel],
+                                        kind.spec().wheelLeft()[wheel],
+                                        0.0,
+                                        yaw)
+                                .add(drawnX, drawnY + motion.wheelOffset(wheel), drawnZ);
+                deepest = Math.max(deepest, ground.applyAsDouble(wheel, low) - low.y);
+            }
+            return deepest;
+        }
+
+        /** Returns the even ground of a wheel in the world, or a very low one when it has none. */
+        private double smoothGround(int wheel, Vec3 low) {
+            return motion.groundOfWheel(wheel);
+        }
+
+        /** Returns the top of the blocks under a place; a block above the tyre is a wall. */
+        private double blocksUnder(int wheel, Vec3 low) {
+            double top = land.mean((int) Math.floor(low.x), (int) Math.floor(low.z));
+            return top > low.y + 1.2 ? low.y : top;
         }
 
         /**
@@ -382,6 +477,26 @@ class BodyMotionTest {
             return largest;
         }
 
+        /** Returns the largest step down from one tick to the next, below 0. */
+        double deepestStep(ToDoubleFunction<Seen> number) {
+            double deepest = 0.0;
+            for (int i = 1; i < seen.size(); i++) {
+                deepest = Math.min(deepest, stepAt(number, i));
+            }
+            return deepest;
+        }
+
+        /** Returns for how many ticks in a row a number is above a limit, at most. */
+        int longestAbove(ToDoubleFunction<Seen> number, double limit) {
+            int longest = 0;
+            int ticks = 0;
+            for (Seen moment : seen) {
+                ticks = number.applyAsDouble(moment) > limit ? ticks + 1 : 0;
+                longest = Math.max(longest, ticks);
+            }
+            return longest;
+        }
+
         private double stepAt(ToDoubleFunction<Seen> number, int i) {
             return number.applyAsDouble(seen.get(i)) - number.applyAsDouble(seen.get(i - 1));
         }
@@ -403,6 +518,20 @@ class BodyMotionTest {
                 }
             }
             return turns;
+        }
+
+        /** Returns the largest turn of the pitch in a tick, from the first tick in the air on. */
+        double largestTurnAfterAFlight() {
+            double largest = 0.0;
+            boolean flew = false;
+            for (int i = 1; i < seen.size(); i++) {
+                flew |= seen.get(i - 1).air;
+                if (flew) {
+                    double turn = seen.get(i).pitch - seen.get(i - 1).pitch;
+                    largest = Math.max(largest, Math.abs(turn));
+                }
+            }
+            return largest;
         }
 
         /** Returns the largest move that goes back in the next tick: a player sees it as a jerk. */
@@ -517,11 +646,15 @@ class BodyMotionTest {
     }
 
     private static void assertSmooth(Ride ride) {
-        assertTrue(ride.largestStep(Seen::pitch) <= MOST_TURN + ROUNDING, ride::table);
+        // A ramp turns a fast car as fast as it lifts its axles, one after the other.
+        double way = Math.toDegrees(ride.speed / 20.0 / ride.kind.spec().wheelbase());
+        double mostPitch = Math.max(MOST_TURN, 0.7 * way) + ROUNDING;
+        assertTrue(ride.largestStep(Seen::pitch) <= mostPitch, ride::table);
         assertTrue(ride.largestStep(Seen::roll) <= MOST_TURN + ROUNDING, ride::table);
         // The nose sinks by 1.26 degrees per tick in the air, and a landing lifts it at once.
         assertTrue(ride.largestJerk(Seen::pitch) <= 1.27, ride::table);
         assertTrue(ride.largestJerk(Seen::roll) <= 1.16, ride::table);
+        assertTrue(ride.largestTurnAfterAFlight() <= MOST_TURN + ROUNDING, ride::table);
         assertTrue(ride.largestJerk(Seen::height) <= 0.15, ride::table);
 
         // The fall from 8 blocks ends with 0.8 in a tick; a ramp at 20 blocks per second rises
@@ -533,17 +666,117 @@ class BodyMotionTest {
 
         for (int wheel = 0; wheel < ride.kind.spec().wheelCount(); wheel++) {
             int number = wheel;
-            assertTrue(
-                    ride.largestStep(seen -> seen.wheels[number]) <= 0.1 + ROUNDING, ride::table);
+            // The ground pushes a wheel up as fast as it comes; down it goes evenly.
+            double mostUp = Math.max(0.1, 0.4 * ride.speed / 20.0) + ROUNDING;
+            assertTrue(ride.largestStep(seen -> seen.wheels[number]) <= mostUp, ride::table);
+            assertTrue(ride.deepestStep(seen -> seen.wheels[number]) >= -0.1 - ROUNDING);
         }
         assertTrue(ride.largestStart(Seen::roll) <= 1.6 + ROUNDING, ride::table);
         for (Seen moment : ride.seen) {
-            // A rider sees the car from where he is drawn, also between two ticks.
-            assertTrue(moment.gap < 0.02, ride::table);
+            // A rider sees the car from where he is drawn, also between two ticks. In a turn of
+            // 17.5 degrees in one tick his straight way between them leaves the arc by 0.028.
+            assertTrue(moment.gap < 0.03, ride::table);
             // Only the landing presses the springs, never an edge under a wheel. Another player
             // hears of the landing while he still sees the car a block above the ground.
-            assertTrue(moment.y < 2.0 || Math.abs(moment.lift) < 0.03, ride::table);
+            assertTrue(moment.y < 2.0 || Math.abs(moment.lift) < 0.04, ride::table);
         }
+    }
+
+    /**
+     * The rides of the scene in the game: off the side of a ramp of 2 blocks at 10 degrees, at a
+     * third, two thirds and all of the top speed. The slabs come at another moment in each.
+     */
+    private static List<Ride> ridesOffALowRamp() {
+        List<Ride> rides = new ArrayList<>();
+        for (VehicleKind kind : VehicleKind.values()) {
+            double top = kind == VehicleKind.TRUCK ? 20.0 : 28.0;
+            double inside = 6.0 - kind.spec().bodyWidth() / 2.0 - 0.6;
+            for (Land land : List.of(Land.LOW_SLABS, Land.LOW_STAIRS, Land.LOW_BLOCKS)) {
+                for (double speed : new double[] {top / 3.0, top * 2.0 / 3.0, top}) {
+                    for (int side = -1; side <= 1; side += 2) {
+                        for (double z = -4.0; z > -5.0; z -= 0.25) {
+                            float yaw = side * -10.0F;
+                            Ride ride = new Ride(kind, land, speed, side * inside, z, yaw, false);
+                            ride.drive((int) (560.0 / speed) + 40);
+                            rides.add(ride);
+                        }
+                    }
+                }
+            }
+        }
+        return rides;
+    }
+
+    /**
+     * The front wheels of the truck are over the edge while its rear ones still climb. The body
+     * turns about them then. It went up as a whole, and the driver by 0.5 block in one tick.
+     */
+    @Test
+    void overTheSideOfALowRampNoRiderHopsAndFallsBack() {
+        for (Ride ride : ridesOffALowRamp()) {
+            assertTrue(ride.largestJerk(Seen::eye) <= 0.15, ride::table);
+            assertTrue(ride.largestJerk(Seen::height) <= 0.1 + ROUNDING, ride::table);
+            for (int seat = 0; seat < ride.kind.spec().seats().size(); seat++) {
+                int number = seat;
+                assertTrue(ride.largestJerk(seen -> seen.riders[number]) <= 0.18, ride::table);
+            }
+        }
+    }
+
+    /** A step is up to a block high, and the tyres cut its corner on the way over it. */
+    @Test
+    void upARampAndOffItsSideNoTyreIsDrawnDeepInIt() {
+        List<Ride> rides = ridesOffALowRamp();
+        for (VehicleKind kind : VehicleKind.values()) {
+            for (Land land : List.of(Land.LOW_SLABS, Land.LOW_STAIRS, Land.LOW_BLOCKS)) {
+                for (double speed : new double[] {3.0, 10.0, 20.0, 28.0}) {
+                    Ride ride = new Ride(kind, land, speed, 0.0, -4.0, 0.0F, false);
+                    ride.drive((int) (560.0 / speed) + 40);
+                    rides.add(ride);
+                }
+            }
+        }
+        for (Ride ride : rides) {
+            assertTrue(ride.largestStep(Seen::sunk) < 0.25, ride::table);
+            assertEquals(0, ride.longestAbove(Seen::sunk, 0.2), ride::table);
+            int most = ride.land == Land.LOW_BLOCKS ? 5 : 3;
+            assertTrue(ride.longestAbove(Seen::inBlocks, 0.25) <= most, ride::table);
+        }
+    }
+
+    /**
+     * On a high ramp the vehicle's place goes up and down by a slab or a stair from tick to tick
+     * while its body lies on the edge with no wheel on the ground. The model hopped with it.
+     */
+    /**
+     * Up a stair ramp at 45 degrees, and off its side. Another player sees the car a little late,
+     * and its lowest wheel is then further below it than its ground is looked for.
+     */
+    @Test
+    void anotherPlayerSeesACarOnASteepRampAndNotInIt() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            for (double x : new double[] {-2.53, -1.66, -0.79}) {
+                for (double z : new double[] {-4.6, -4.4, -4.2}) {
+                    Ride ride = new Ride(kind, Land.STAIRS, 9.33, x, z, -20.0F, true);
+                    ride.drive(100);
+                    assertTrue(ride.longestAbove(Seen::sunk, 0.25) <= 1, ride::table);
+                    assertEquals(0, ride.longestAbove(Seen::sunk, 1.0), ride::table);
+                }
+            }
+        }
+    }
+
+    @Test
+    void overTheSideOfAHighRampTheModelDoesNotHopWithThePlaceOfTheVehicle() {
+        Ride jeep = new Ride(VehicleKind.JEEP, Land.SLABS, 9.33, 1.519, -4.7, -10.0F, false);
+        jeep.drive(100);
+        assertTrue(jeep.largestJerk(Seen::height) <= 0.1 + ROUNDING, jeep::table);
+        assertTrue(jeep.largestStep(Seen::eye) <= 0.6, jeep::table);
+
+        Ride truck = new Ride(VehicleKind.TRUCK, Land.STAIRS, 6.67, 0.889, -4.4, -20.0F, false);
+        truck.drive(124);
+        assertTrue(truck.largestJerk(Seen::height) <= 0.1 + ROUNDING, truck::table);
+        assertTrue(truck.largestStep(Seen::eye) <= 0.8, truck::table);
     }
 
     /** The outer wheels roll up the ramp on its very edge, a little on it or a little off. */

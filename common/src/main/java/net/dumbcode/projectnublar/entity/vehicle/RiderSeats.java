@@ -2,7 +2,10 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,8 +29,14 @@ public final class RiderSeats {
      */
     private static final double SIDE_ROOM = 0.3;
 
-    /** Eyes stay this far below the top of the vehicle, where a ceiling can be. */
+    /** Under a ceiling, eyes stay this far below the top of the vehicle. */
     private static final double TOP_ROOM = 0.1;
+
+    /** A tilt lifts eyes over the top of the vehicle by less than this, in blocks. */
+    private static final double CEILING_REACH = 1.5;
+
+    /** A vehicle that goes up or down by more than this in one tick was teleported, in blocks. */
+    private static final double TELEPORT = 3.0;
 
     /** In the air the body comes to the place of the vehicle by this per tick, as it is drawn. */
     private static final double AIR_HEIGHT_STEP = 0.1;
@@ -83,12 +92,34 @@ public final class RiderSeats {
         VehicleSpec.Point place = vehicle.spec().seats().get(seat);
         double up = vehicle.spec().seatUp(seat, vehicle.variation());
         Vec3 eyes = body.point(vehicle, place.forward(), place.left(), up + EYE);
-        double top = topForEyes(vehicle.spec(), vehicle.variation(), vehicle.coversRiders());
+        double top = highestForEyes(vehicle, vehicle.getX() + eyes.x, vehicle.getZ() + eyes.z);
         return keepInside(vehicle.spec(), top, vehicle.getYRot(), eyes).subtract(0.0, EYE, 0.0);
     }
 
     /**
      * Returns how high the eyes of a rider and his camera may be, in blocks above the vehicle's
+     * place. In the open there is no limit: they go with the body, also while the place of the
+     * vehicle hops under it from slab to slab. Under a ceiling it is {@link #topForEyes}.
+     *
+     * @param vehicle the vehicle
+     * @param x the eyes in the world
+     * @param z the eyes in the world
+     */
+    public static double highestForEyes(VehicleEntity vehicle, double x, double z) {
+        Level level = vehicle.level();
+        double top = topForEyes(vehicle.spec(), vehicle.variation(), vehicle.coversRiders());
+        int highest = Mth.floor(vehicle.getY() + top + CEILING_REACH);
+        for (int y = Mth.floor(vehicle.getY() + top); y <= highest; y++) {
+            BlockPos above = BlockPos.containing(x, y, z);
+            if (level.getBlockState(above).isSuffocating(level, above)) {
+                return top;
+            }
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * Returns how high the eyes of a rider may be under a ceiling, in blocks above the vehicle's
      * place. Under a closed roof that is just below the solid roof. The solid body of an open Jeep
      * ends below the heads of its riders, so there the top of its roll bar counts: their heads
      * stand out over the solid body as on level ground, and no jump lifts them above the bar.
@@ -114,7 +145,7 @@ public final class RiderSeats {
      * Moves a point into the sides and below the top of a vehicle.
      *
      * @param spec the vehicle
-     * @param top the top ({@link #topForEyes})
+     * @param top the top ({@link #highestForEyes})
      * @param yawDegrees the yaw of the vehicle
      * @param eyes the point, seen from the vehicle's place along the axes of the world
      */
@@ -160,6 +191,8 @@ public final class RiderSeats {
         private int seenTick;
         private double height;
         private int heightTick;
+        private double pitch;
+        private @Nullable WheelStance stance;
 
         @Override
         public Vec3 point(VehicleEntity vehicle, double forward, double left, double up) {
@@ -167,23 +200,79 @@ public final class RiderSeats {
             double pivot = (forwards[0] + forwards[forwards.length - 1]) / 2.0;
             if (VehicleDrive.isInTheAir(vehicle)) {
                 float pitch = -vehicle.getXRot();
-                boolean hangs = vehicle.flag(VehicleEntity.WINCH_PULL);
+                boolean hangs = VehicleDrive.isOnItsCable(vehicle);
                 double wanted = hangs ? heightOnTheCable(vehicle.spec(), pitch) : 0.0;
                 double flying = heightInFlight(vehicle.tickCount, wanted);
                 Tilt tilt = new Tilt(pitch, vehicle.roll(), flying, pivot);
                 return tilt.move(forward, left, up, vehicle.getYRot());
             }
-            GroundPose pose = look(vehicle);
-            double standing = heightOnGround(pose.chassisHeight(), vehicle.tickCount);
-            Tilt tilt = new Tilt(pose.pitchDegrees(), pose.rollDegrees(), standing, pivot);
+            double way = Math.hypot(vehicle.getX() - seenX, vehicle.getZ() - seenZ);
+            boolean looks = looksAtTheGround(vehicle);
+            if (looks) {
+                VehicleTerrain.groundPose(vehicle, ground);
+                stance(vehicle.kind()).readTops(vehicle);
+            }
+            // A car that has just stopped still turns, once per tick for all its riders.
+            if (looks || vehicle.tickCount != heightTick) {
+                stand(vehicle.kind(), ground, vehicle.getY(), way, vehicle.tickCount);
+            }
+            Tilt tilt = new Tilt(pitch, ground.rollDegrees(), height, pivot);
             return tilt.move(forward, left, up, vehicle.getYRot());
         }
 
-        /** Keeps the height of the body on the ground for a take-off, and returns it. */
-        double heightOnGround(double chassisHeight, int tick) {
-            height = chassisHeight;
+        /**
+         * Stands the body on its wheels as each client draws it, but without its springs. With one
+         * end over an edge it turns about the wheels that carry it, and with no wheel on the ground
+         * it stays where it was, unless the blocks of a steep ramp carry it.
+         *
+         * @param kind the kind of the vehicle, always the same one
+         * @param pose the pose on the ground
+         * @param placeY the height of the vehicle's place in the world
+         * @param way how far it has gone in this tick, in blocks
+         * @param tick the age of the vehicle
+         */
+        void stand(VehicleKind kind, GroundPose pose, double placeY, double way, int tick) {
+            WheelStance stance = stance(kind);
+            stance.read(pose, placeY);
+            double before = seenY + height;
+            boolean goesOn = tick - heightTick <= 1 && Math.abs(placeY - seenY) < TELEPORT;
+            double roll = pose.rollDegrees();
+            if (goesOn) {
+                double wanted = stance.pitchAboutTheWheels(pose, placeY, pitch, roll, before);
+                double turn = WheelStance.turnOnGround(wanted - pitch, stance.mostPitch(way));
+                pitch += Math.copySign(turn, wanted - pitch);
+            } else {
+                pitch = pose.pitchDegrees();
+            }
+            double highest = stance.highest(pitch, roll);
+            if (!goesOn) {
+                height = pose.chassisHeight();
+            } else if (highest == Double.NEGATIVE_INFINITY) {
+                double carried = stance.carried(pose, pitch, roll);
+                height = Math.min(Math.max(before - placeY, carried), 0.0);
+            } else {
+                height = Math.clamp(before, stance.lowest(pitch, roll), highest) - placeY;
+            }
+            seenY = placeY;
             heightTick = tick;
+        }
+
+        /** Returns the wheels under the body, for the terrain or a test to fill. */
+        WheelStance stance(VehicleKind kind) {
+            if (stance == null) {
+                stance = new WheelStance(kind);
+            }
+            return stance;
+        }
+
+        /** Returns the height of the body above the vehicle's place. */
+        double height() {
             return height;
+        }
+
+        /** Returns the pitch of the body on the ground, in degrees. */
+        double pitch() {
+            return pitch;
         }
 
         /**
@@ -197,23 +286,25 @@ public final class RiderSeats {
             double step = AIR_HEIGHT_STEP * (tick - heightTick);
             height += Math.clamp(wanted - height, -step, step);
             heightTick = tick;
+            // The car lands on its wheels, and goes on from no place that it left before.
+            seenY = Double.NaN;
             return height;
         }
 
-        private GroundPose look(VehicleEntity vehicle) {
+        /** Returns whether the ground must be read again, and notes the place for that. */
+        private boolean looksAtTheGround(VehicleEntity vehicle) {
             boolean first = ground == null;
             if (first) {
                 ground = new GroundPose(vehicle.spec().wheelCount());
             }
-            if (first || hasMoved(vehicle) || vehicle.tickCount - seenTick >= GROUND_CHECK_TICKS) {
-                VehicleTerrain.groundPose(vehicle, ground);
-                seenX = vehicle.getX();
-                seenY = vehicle.getY();
-                seenZ = vehicle.getZ();
-                seenYaw = vehicle.getYRot();
-                seenTick = vehicle.tickCount;
+            if (!first && !hasMoved(vehicle) && vehicle.tickCount - seenTick < GROUND_CHECK_TICKS) {
+                return false;
             }
-            return ground;
+            seenX = vehicle.getX();
+            seenZ = vehicle.getZ();
+            seenYaw = vehicle.getYRot();
+            seenTick = vehicle.tickCount;
+            return true;
         }
 
         private boolean hasMoved(VehicleEntity vehicle) {

@@ -29,6 +29,9 @@ public final class WinchRule {
     /** Up to this height a bank lifts the car, also toward a hook that is lower than the winch. */
     public static final double LOW_BANK = 2.0;
 
+    /** With late packets a vehicle on its cable can look faster than it is, by this factor. */
+    private static final double SEEN_FASTER = 1.5;
+
     /** The length of one tick, in seconds. */
     private static final double DT = 0.05;
 
@@ -91,14 +94,17 @@ public final class WinchRule {
         /** Whether the car has come to its hook. The engine then waits for a new press. */
         private boolean arrived;
 
-        /** The length of the cable in the last tick, in blocks; NaN = there was none. */
-        private double length = Double.NaN;
+        /** The way to the hook over the ground in the last tick, in blocks; NaN = no hook. */
+        private double flat = Double.NaN;
 
         /** The speed of the cable, in blocks per second. */
         private double speed;
 
         /** Whether something stopped the last pull. */
         private boolean blocked;
+
+        /** Whether a block stopped it, and not an animal or another vehicle. */
+        private boolean atBank;
 
         /** Whether the car hangs on its cable. */
         private boolean lifted;
@@ -130,15 +136,25 @@ public final class WinchRule {
         public void copyFrom(State other) {
             pulls = other.pulls;
             arrived = other.arrived;
-            length = other.length;
+            flat = other.flat;
             speed = other.speed;
             blocked = other.blocked;
+            atBank = other.atBank;
             lifted = other.lifted;
             rise = other.rise;
             freeTicks = other.freeTicks;
             ground = other.ground;
         }
     }
+
+    /**
+     * Where a cable pulls.
+     *
+     * @param wayX the way from the winch to the hook, in blocks to the east
+     * @param wayZ the way from the winch to the hook, in blocks to the south
+     * @param lever the way from the rear point of the car to its winch, in blocks
+     */
+    public record Cable(double wayX, double wayZ, double lever) {}
 
     // ---- The hook ----
 
@@ -158,13 +174,50 @@ public final class WinchRule {
     }
 
     /**
-     * Returns whether a hook lets go: the car has come to it, or the cable is too long.
+     * Returns whether a hook lets go: the car has come to it, or the cable is too long. A car that
+     * is still below the bank on which its hook is has not come to it, however near it is: it would
+     * drop back into its hole. On the bank the height of the hook does not count: a car that comes
+     * to a trunk with its hook high up would climb it.
      *
-     * @param distance the length of the cable now, in blocks
+     * @param flat the way from the winch to the hook over the ground, in blocks
+     * @param length the length of the cable now, in blocks
      * @param range the longest cable with which the hook can be set, in blocks
+     * @param isBelow whether the car hangs on the cable or stands below the bank of its hook
      */
-    public static boolean letsGo(double distance, double range) {
-        return distance <= SHORTEST || distance > range + STRETCH;
+    public static boolean letsGo(double flat, double length, double range, boolean isBelow) {
+        return (flat <= SHORTEST && !isBelow) || length > range + STRETCH;
+    }
+
+    /**
+     * Returns whether a vehicle in the air is slow enough for one that hangs on its cable. One that
+     * jumps from a ramp with a loose cable is faster.
+     *
+     * @param speed the speed over the ground, in blocks per second; any sign
+     * @param values the speeds of the pull and of the lift
+     */
+    public static boolean isAsSlowAsACable(double speed, VehicleHandling.Extras values) {
+        return Math.abs(speed) <= SEEN_FASTER * values.winchSpeed();
+    }
+
+    /**
+     * Returns whether a car has left its hook behind, so that the hook lets go: it has gone over a
+     * low stump, or its driver has turned away. A hook that is up to 90 degrees off the nose stays.
+     *
+     * @param ahead how far the hook is ahead of the winch, in blocks; negative = behind it
+     * @param stands whether the car has all wheels on the ground and does not hang on the cable
+     * @param isBelow whether it stands below the bank on which its hook is
+     */
+    public static boolean hasPassed(double ahead, boolean stands, boolean isBelow) {
+        return ahead < 0.0 && stands && !isBelow;
+    }
+
+    /**
+     * Notes that the car has left its hook behind. The cable is loose from now on, and the engine
+     * goes on with the same press of the gas. To be called before {@link #pulls}, which then gets
+     * no hook.
+     */
+    public static void passed(State winch) {
+        winch.flat = Double.NaN;
     }
 
     // ---- The pull ----
@@ -175,18 +228,22 @@ public final class WinchRule {
      *
      * @param winch the winch; it is changed
      * @param held the keys that the driver holds
-     * @param distance the way from the winch to the hook, in blocks; NaN = nothing holds the hook
+     * @param flat the way from the winch to the hook over the ground, in blocks; NaN = nothing
+     *     holds the hook
+     * @param isBelow whether the car stands below the bank on which its hook is
      */
-    public static boolean pulls(State winch, CarInput held, double distance) {
-        boolean lost = Double.isNaN(distance);
-        boolean there = distance <= SHORTEST || (lost && winch.length <= SHORTEST + ALMOST_THERE);
-        winch.length = distance;
+    public static boolean pulls(State winch, CarInput held, double flat, boolean isBelow) {
+        boolean lost = Double.isNaN(flat);
+        boolean near = flat <= SHORTEST || (lost && winch.flat <= SHORTEST + ALMOST_THERE);
+        boolean there = near && !winch.lifted && !isBelow;
+        winch.flat = flat;
         winch.arrived = held.gas() && (winch.arrived || there);
         winch.pulls = held.gas() && !winch.arrived && !lost;
         if (!winch.pulls) {
             winch.speed = 0.0;
             winch.rise = 0.0;
             winch.blocked = false;
+            winch.atBank = false;
         }
         return winch.pulls;
     }
@@ -224,22 +281,19 @@ public final class WinchRule {
      * @param winch the winch; it is changed
      * @param car the car; it is changed
      * @param held the keys that the driver holds
-     * @param wayX the way from the winch to the hook, in blocks to the east
-     * @param wayZ the way from the winch to the hook, in blocks to the south
-     * @param lever the way from the rear point of the car to its winch, in blocks
+     * @param cable where it pulls
      * @param height the height of the car, in the coordinates of the world
      * @param values the speeds of the pull and of the lift
      */
-    @SuppressWarnings("checkstyle:parameternumber")
     public static void pull(
             State winch,
             CarState car,
             CarInput held,
-            double wayX,
-            double wayZ,
-            double lever,
+            Cable cable,
             double height,
             VehicleHandling.Extras values) {
+        double wayX = cable.wayX();
+        double wayZ = cable.wayZ();
         boolean holds = held.brake() || held.handbrake();
         double flat = Math.sqrt(wayX * wayX + wayZ * wayZ);
         double most = holds || flat < ABOVE ? 0.0 : Math.min(values.winchSpeed(), flat / DT);
@@ -253,7 +307,7 @@ public final class WinchRule {
             double aside = most == 0.0 ? 0.0 : wrap(Math.atan2(wayX, wayZ) - car.heading);
             double ahead = winch.speed * Math.max(LEAST_AHEAD, Math.cos(aside));
             if (before <= ahead) {
-                double turn = winch.speed * Math.sin(aside) / lever * DT;
+                double turn = winch.speed * Math.sin(aside) / cable.lever() * DT;
                 car.speed = ahead;
                 // The slide after a glancing hit would go on for as long as the cable pulls.
                 car.skid = 0.0;
@@ -280,7 +334,7 @@ public final class WinchRule {
             return;
         }
         double room = winch.ground + MOST_RISE - height;
-        boolean rises = winch.blocked && !holds && room > 0.0;
+        boolean rises = winch.atBank && !holds && room > 0.0;
         winch.rise =
                 rises
                         ? Math.min(
@@ -305,20 +359,36 @@ public final class WinchRule {
             winch.ground = height;
         }
         winch.blocked = winch.pulls && wanted > 0.0 && real < STOPPED * wanted;
+        winch.atBank = false;
         if (winch.blocked) {
             // When the way is free it starts softly again.
             winch.speed = 0.0;
         }
     }
 
+    /** Returns whether something has stopped the last pull, after {@link #moved}. */
+    public static boolean isBlocked(State winch) {
+        return winch.blocked;
+    }
+
+    /**
+     * Notes that a block has stopped the pull. A car rises on its cable over blocks only: at an
+     * animal or another vehicle it waits.
+     *
+     * @param winch the winch; {@link #isBlocked} is true for it, and it is changed
+     */
+    public static void stoppedByBlocks(State winch) {
+        winch.atBank = true;
+    }
+
     /**
      * Returns whether the cable may begin to lift the car: a bank has just stopped it, and the car
      * does not hang already.
      *
-     * @param winch the winch, after {@link #moved}
+     * @param winch the winch, after {@link #stoppedByBlocks}
      */
     public static boolean mayLift(State winch) {
-        return winch.blocked && !winch.lifted && !Double.isNaN(winch.ground);
+        return winch.atBank && !winch.lifted && !Double.isNaN(winch.ground);
     }
 
     /**

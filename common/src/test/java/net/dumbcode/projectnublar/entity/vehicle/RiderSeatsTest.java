@@ -1,8 +1,12 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import net.dumbcode.projectnublar.entity.vehicle.RiderSeats.Tilt;
+import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -107,7 +111,8 @@ class RiderSeatsTest {
     @Test
     void atATakeOffARiderComesUpWithTheBodyAndDoesNotJump() {
         RiderSeats.OnServer server = new RiderSeats.OnServer();
-        assertEquals(-1.25, server.heightOnGround(-1.25, 100), CLOSE);
+        standOn(server, -1.25, 100);
+        assertEquals(-1.25, server.height(), CLOSE);
         assertEquals(-1.15, server.heightInFlight(101, 0.0), CLOSE);
         assertEquals(
                 -1.15, server.heightInFlight(101, 0.0), CLOSE, "the next rider in the same tick");
@@ -116,7 +121,7 @@ class RiderSeatsTest {
         assertEquals(0.0, server.heightInFlight(113, 0.0), CLOSE);
         assertEquals(0.0, server.heightInFlight(114, 0.0), CLOSE);
 
-        server.heightOnGround(0.15, 200);
+        standOn(server, 0.15, 200);
         assertEquals(0.05, server.heightInFlight(201, 0.0), CLOSE);
         assertEquals(0.0, server.heightInFlight(202, 0.0), CLOSE);
     }
@@ -125,13 +130,100 @@ class RiderSeatsTest {
     @Test
     void aRiderOfAJeepOnItsCableGoesUpWithTheMiddleOfTheBody() {
         RiderSeats.OnServer server = new RiderSeats.OnServer();
-        server.heightOnGround(0.0, 100);
+        standOn(server, 0.0, 100);
         assertEquals(-0.1, server.heightInFlight(101, -1.0), CLOSE);
         assertEquals(-1.0, server.heightInFlight(111, -1.0), CLOSE);
         assertEquals(-0.9, server.heightInFlight(112, 0.0), CLOSE, "the cable has let go");
 
         assertEquals(0.0, RiderSeats.heightOnTheCable(VehicleSpec.JEEP, 0.0), CLOSE);
         assertEquals(-0.5, RiderSeats.heightOnTheCable(VehicleSpec.JEEP, 17.262), 1.0E-4);
+    }
+
+    /**
+     * A truck goes at 20 blocks per second and yaw −10 up two steps of a stair, and off their side
+     * at x 6. Its front wheels have no ground any more while the rear ones still climb.
+     */
+    @Test
+    void overTheSideOfARampTheDriverOfATruckDoesNotHopAndFallBack() {
+        RiderSeats.OnServer server = new RiderSeats.OnServer();
+        VehicleSpec spec = VehicleSpec.TRUCK;
+        WheelGround wheels =
+                new WheelGround(spec.nose(), spec.tail(), spec.wheelForward(), spec.wheelLeft());
+        // The middle of a stair is 0.25 below its top.
+        double[] steps = {0.75, 1.75};
+        WheelGround.Columns ramp =
+                (x, z) -> x >= 6 || z < 0 ? 0.0 : z < steps.length ? steps[z] : 2.0;
+        GroundPose pose = new GroundPose(6);
+        VehicleSpec.Point seat = spec.seats().get(0);
+        double[] eyes = new double[24];
+        for (int tick = 0; tick < eyes.length; tick++) {
+            // The place of the vehicle is as high as the highest step under its outline.
+            double y = tick < 2 ? 0.0 : tick < 3 ? 1.0 : 2.0;
+            double x = 3.759 + 0.1736 * tick;
+            double z = -3.265 + 0.9848 * tick;
+            wheels.read(ramp, x, y, z, -10.0F);
+            solve(pose, wheels);
+            server.stand(VehicleKind.TRUCK, pose, y, 1.0, tick);
+            Tilt body = new Tilt(server.pitch(), pose.rollDegrees(), server.height(), -4.16);
+            eyes[tick] = y + body.move(seat.forward(), seat.left(), seat.up() + 1.02, -10.0F).y;
+        }
+        for (int tick = 2; tick < eyes.length; tick++) {
+            double rise = eyes[tick - 1] - eyes[tick - 2];
+            double fall = eyes[tick - 1] - eyes[tick];
+            assertTrue(
+                    Math.min(rise, fall) < 0.15,
+                    "up by " + rise + " and down by " + fall + " in tick " + tick);
+        }
+        assertTrue(eyes[6] > 4.5, "he goes up with the ramp, to " + eyes[6]);
+    }
+
+    /** The nose of a truck that has stopped on a slope of 1 in 5 still comes up to its angle. */
+    @Test
+    void aCarThatHasStoppedTurnsOnUntilItStandsOnItsSlope() {
+        RiderSeats.OnServer server = new RiderSeats.OnServer();
+        standOn(server, 0.0, 100);
+        GroundPose slope = new GroundPose(6);
+        solve(slope, (forward, left) -> 0.2 * forward);
+        server.stand(VehicleKind.TRUCK, slope, 64.0, 0.0, 101);
+        assertEquals(4.9, server.pitch(), CLOSE);
+        server.stand(VehicleKind.TRUCK, slope, 64.0, 0.0, 102);
+        assertEquals(9.8, server.pitch(), CLOSE);
+        for (int tick = 103; tick < 108; tick++) {
+            server.stand(VehicleKind.TRUCK, slope, 64.0, 0.0, tick);
+        }
+        assertEquals(11.31, server.pitch(), 0.01);
+        assertEquals(slope.chassisHeight(), server.height(), 0.2);
+    }
+
+    /** The place of a truck that lies on an edge hops from slab to slab, and its riders do not. */
+    @Test
+    void withNoWheelOnTheGroundTheRidersStayUnlessTheBlocksCarryTheTruck() {
+        RiderSeats.OnServer server = new RiderSeats.OnServer();
+        GroundPose pose = new GroundPose(6);
+        solve(pose, (forward, left) -> 0.0);
+        server.stand(VehicleKind.TRUCK, pose, 64.0, 0.0, 100);
+        solve(pose, (forward, left) -> Double.NaN);
+        server.stand(VehicleKind.TRUCK, pose, 64.5, 0.2, 101);
+        assertEquals(-0.5, server.height(), CLOSE);
+        server.stand(VehicleKind.TRUCK, pose, 64.0, 0.2, 102);
+        assertEquals(0.0, server.height(), CLOSE);
+
+        // Now there are blocks as high as the place under all wheels: 0.4 may be in them.
+        Arrays.fill(server.stance(VehicleKind.TRUCK).tops(), 0.0);
+        server.stand(VehicleKind.TRUCK, pose, 64.5, 0.2, 103);
+        assertEquals(-0.4, server.height(), CLOSE);
+    }
+
+    /** Puts a truck on even ground at a height from the place of the vehicle. */
+    private static void standOn(RiderSeats.OnServer server, double height, int tick) {
+        GroundPose pose = new GroundPose(6);
+        solve(pose, (forward, left) -> height);
+        server.stand(VehicleKind.TRUCK, pose, 64.0, 0.0, tick);
+    }
+
+    private static void solve(GroundPose pose, GroundPose.Heights ground) {
+        VehicleSpec spec = VehicleSpec.TRUCK;
+        GroundPose.solve(pose, ground, spec.wheelForward(), spec.wheelLeft(), 7.32, 2.74, 0.223);
     }
 
     private static void assertPoint(double x, double y, double z, Vec3 point) {

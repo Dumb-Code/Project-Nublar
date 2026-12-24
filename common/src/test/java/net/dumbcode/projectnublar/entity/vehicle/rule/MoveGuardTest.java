@@ -121,6 +121,25 @@ class MoveGuardTest {
     }
 
     /**
+     * The car hangs at 20 for two seconds, because its client waits for a chunk, and is set back.
+     * Then it does the same again. Nobody else lets the car of the owner of the world fall.
+     */
+    @Test
+    void onlyTheOwnerOfTheWorldFallsAnewAfterEachRefusedMove() {
+        for (boolean ownsTheWorld : new boolean[] {true, false}) {
+            MoveGuard.Flight flight = jumpFrom(20.0);
+            for (int time = 1; time <= 2; time++) {
+                for (int move = 0; move < 40; move++) {
+                    flight.move(false);
+                }
+                assertFalse(flight.allows(20.0, 0.0), "it hangs in the air");
+                flight.setBack(20.0, ownsTheWorld);
+                assertEquals(time == 1 || ownsTheWorld, flight.allows(19.96, 0.0));
+            }
+        }
+    }
+
+    /**
      * The new driver's client begins a fall from rest, and its first move needs 10 ticks more. In
      * the same flight that helps once only: else two friends who change seats could glide.
      */

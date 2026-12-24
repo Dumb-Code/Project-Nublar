@@ -55,10 +55,14 @@ public final class VehicleMoveCheck {
     private static final double CABLE_SLACK = 1.5;
 
     /**
-     * For so many ticks a client can go on with a cable that has let go: the news must reach it,
-     * and its next move must come back.
+     * For so many ticks a client can go on with a cable that has let go. The news needs up to 250
+     * ms, the car falls for up to 12 ticks, the game can stand still for a second just then, and
+     * the next move needs 250 ms back.
      */
-    private static final int CABLE_NEWS_TICKS = 20;
+    private static final int CABLE_NEWS_TICKS = 45;
+
+    /** So many moves after a slide off an edge the rest of it has run out. */
+    private static final int SLIDE_MOVES = 10;
 
     /** The two sides of a sum that rounding makes unequal. */
     private static final double ROUNDING = 1.0E-6;
@@ -210,11 +214,14 @@ public final class VehicleMoveCheck {
         float fromYaw = vehicle.getYRot();
         State state = vehicle.moveCheck;
         // One packet can hold the way of many ticks. That is no speed that a car can have.
-        state.speed = Math.clamp(speed(vehicle, place, yaw), -state.guardSpeed, state.guardSpeed);
+        state.measure(Math.clamp(speed(vehicle, place, yaw), -state.guardSpeed, state.guardSpeed));
         state.ticksSinceMove = 0;
 
         vehicle.absSnapTo(place.x, place.y, place.z, yaw, Mth.clamp(pitch, MIN_PITCH, MAX_PITCH));
         vehicle.placeSections();
+        if (stands && VehicleTerrain.hangsOnAnEdge(vehicle)) {
+            state.slideMoves = SLIDE_MOVES;
+        }
         keepOnSeat(vehicle, driver);
         driver.level().getChunkSource().move(driver);
         Vec3 way = vehicle.position().subtract(from);
@@ -328,7 +335,8 @@ public final class VehicleMoveCheck {
         if (!vehicle.onGround()) {
             state.countTick(isInWater(vehicle));
         }
-        if (state.silentTicks > NublarConfig.vehicles().serverCheckBudgetTicks()) {
+        if (state.silentTicks > NublarConfig.vehicles().serverCheckBudgetTicks()
+                && !state.canHang(vehicle.getY())) {
             letFall(vehicle, state);
         }
     }
@@ -340,9 +348,14 @@ public final class VehicleMoveCheck {
      */
     private static void letFall(VehicleEntity vehicle, State state) {
         boolean stood = vehicle.onGround();
-        state.fallSpeed = stood ? 0.0 : MoveGuard.fall(state.fallSpeed, isInWater(vehicle));
+        double before = state.fallSpeed;
+        state.fallSpeed = stood ? 0.0 : MoveGuard.fall(before, isInWater(vehicle));
         VehicleMover.move(
                 vehicle, new Vec3(0.0, state.fallSpeed, 0.0), vehicle.getYRot(), state.fallen);
+        if (state.fallen.waits) {
+            // It does not fall where the world is not loaded, so it gets no faster either.
+            state.fallSpeed = before;
+        }
         state.place = vehicle.position();
         if (vehicle.onGround() && !stood) {
             VehicleRiders.fell(vehicle, state.land(vehicle));
@@ -376,7 +389,8 @@ public final class VehicleMoveCheck {
      * Returns the speed that the server measured at the last move it took, in blocks per second;
      * below 0 in reverse. It is never above the guard speed, and 0 when that move is more than 10
      * ticks old: the car stands for everybody then. It is 0 for a new driver until his first move
-     * is taken, and still the last speed at the moment in which a driver gets out.
+     * is taken, and still the last speed at the moment in which a driver gets out. The way to the
+     * side of a car that slides off an edge is no speed.
      *
      * @param vehicle the vehicle
      */
@@ -397,6 +411,10 @@ public final class VehicleMoveCheck {
         private @Nullable Vec3 place;
 
         private double speed;
+
+        /** For so many moves a slide off an edge can still be a part of the way. */
+        private int slideMoves;
+
         private int ticksSinceMove;
         private int movesThisTick;
 
@@ -545,6 +563,17 @@ public final class VehicleMoveCheck {
                     || Math.abs(to.y - from.y) > MAX_HEIGHT_CHANGE;
         }
 
+        /**
+         * Takes the speed of a move. A car that slides off an edge has no engine, so the way that
+         * it goes faster than before is its slide.
+         */
+        private void measure(double measured) {
+            if (slideMoves == 0 || Math.abs(measured) < Math.abs(speed)) {
+                speed = measured;
+            }
+            slideMoves = Math.max(0, slideMoves - 1);
+        }
+
         private void forgetDriver() {
             driver = null;
             ownsTheWorld = false;
@@ -634,8 +663,13 @@ public final class VehicleMoveCheck {
             }
             double way = Math.hypot(rearWayX(vehicle, to, yaw), rearWayZ(vehicle, to, yaw));
             cableWay = Math.max(-savedCableWay(vehicle), cableWay - way);
-            double highestHang = stoodAt + WinchRule.MOST_RISE + CarSpace.EDGE_FALL;
-            return to.y <= highestHang + ROUNDING && (ownsTheWorld || cableWay >= -ROUNDING);
+            return canHang(to.y) && (ownsTheWorld || cableWay >= -ROUNDING);
+        }
+
+        /** Returns whether the cable can hold the vehicle up at a height. */
+        private boolean canHang(double height) {
+            double highest = stoodAt + WinchRule.MOST_RISE + CarSpace.EDGE_FALL;
+            return cableTicks > 0 && height <= highest + ROUNDING;
         }
 
         private static double cableWayPerTick(VehicleEntity vehicle) {
@@ -725,9 +759,7 @@ public final class VehicleMoveCheck {
             }
             wayLeft = 0.0;
             setBackInTheAir = true;
-            if (!flight.fallsFromRest()) {
-                flight.fallFrom(vehicle.getY());
-            }
+            flight.setBack(vehicle.getY(), ownsTheWorld);
         }
     }
 }

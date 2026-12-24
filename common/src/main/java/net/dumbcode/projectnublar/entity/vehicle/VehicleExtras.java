@@ -51,12 +51,19 @@ public final class VehicleExtras {
      * @param action {@code VehicleActionPayload.ROOF} or {@code VehicleActionPayload.WINCH}
      */
     public static void action(VehicleEntity vehicle, Player player, int action) {
-        State state = vehicle.extras;
-        long now = vehicle.level().getGameTime();
-        if (now < state.nextAction) {
+        int seat = vehicle.seatOf(player);
+        if (seat < 0) {
             return;
         }
-        state.nextAction = now + TICKS_BETWEEN_ACTIONS;
+        long[] next =
+                action == VehicleActionPayload.WINCH
+                        ? vehicle.extras.nextWinchKey
+                        : vehicle.extras.nextRoofKey;
+        long now = vehicle.level().getGameTime();
+        if (now < next[seat]) {
+            return;
+        }
+        next[seat] = now + TICKS_BETWEEN_ACTIONS;
         if (action == VehicleActionPayload.WINCH) {
             VehicleWinch.useKey(vehicle);
         } else if (action == VehicleActionPayload.ROOF) {
@@ -99,7 +106,12 @@ public final class VehicleExtras {
         /** The ticks since that song began. */
         long songTicks;
 
-        /** The game time from which the server listens to the next key. */
-        private long nextAction;
+        /**
+         * Per seat: the game time from which the server listens to the next press of a key. So no
+         * rider can keep a key from another one.
+         */
+        private final long[] nextWinchKey = new long[VehicleEntity.MOST_SEATS];
+
+        private final long[] nextRoofKey = new long[VehicleEntity.MOST_SEATS];
     }
 }

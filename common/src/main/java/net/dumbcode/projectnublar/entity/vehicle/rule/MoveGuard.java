@@ -199,6 +199,21 @@ public final class MoveGuard {
             return true;
         }
 
+        /**
+         * Lets a car fall from rest after a refused move, as its client does then. Each fall has
+         * only one such start: else a changed client would hang in the air from one to the next.
+         * The server lets the car of anybody else fall by itself after that. It does not do so for
+         * the owner of a single-player world, so he starts anew each time.
+         *
+         * @param at the height of the car, in the coordinates of the world
+         * @param ownsTheWorld whether the driver is the owner of a single-player world
+         */
+        public void setBack(double at, boolean ownsTheWorld) {
+            if (ownsTheWorld || !fallsFromRest) {
+                fallFrom(at);
+            }
+        }
+
         /** Returns whether the car has been in the air since it stood. */
         public boolean isInTheAir() {
             return fallsFromRest || changedDriver || moves > 0 || ticks > 0;

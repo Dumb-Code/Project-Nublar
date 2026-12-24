@@ -4,10 +4,11 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.RiderSeats;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
-import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
+import net.dumbcode.projectnublar.entity.vehicle.WheelStance;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
@@ -24,24 +25,21 @@ import org.joml.Vector3f;
  * on its own ground, the body on its springs and the shake of the engine. Nothing here moves the
  * vehicle itself or its solid parts.
  *
- * <p>The drawn tilt follows the ground by a few degrees per tick, and the height is always the one
- * that fits the drawn tilt. So a wheel that loses the ground beside a ramp, a landing on one corner
- * and the change between ground and air give no jerk.
+ * <p>The drawn tilt follows the ground by a few degrees per tick. Only the pitch goes faster, with
+ * the speed of the car, because a ramp lifts the front wheels as fast as the car drives. The height
+ * is always one that fits the drawn tilt, and an end of the car that is over an edge stays down
+ * while the other end climbs ({@link WheelStance}). So a wheel that loses the ground beside a ramp,
+ * a landing on one corner and the change between ground and air give no jerk, and no tyre is drawn
+ * deep in the ground.
  *
  * <p>Client thread only.
  */
 public final class BodyMotion {
     /** The drawn pitch and the drawn roll change by at most this many degrees in a tick. */
-    static final double MAX_TURN = 4.9;
-
-    /**
-     * On the ground the last degrees go by this share per tick. Slabs and stairs under the wheels
-     * then do not rattle the body.
-     */
-    private static final double SETTLE_SHARE = 0.5;
+    static final double MAX_TURN = WheelStance.MAX_TURN;
 
     /** A turn that is this near to its end, in degrees, is over. */
-    private static final double SETTLED = 0.05;
+    private static final double SETTLED = WheelStance.SETTLED;
 
     /** A car that tips over an edge, or flies, turns faster by this in each tick, in degrees. */
     private static final double TIP_GROWTH = 1.6;
@@ -64,16 +62,26 @@ public final class BodyMotion {
     /** The body rises by at most this and the way of the tick, in blocks. */
     private static final double MAX_RISE = 0.5;
 
+    /** A body that rises must first stop before it sinks, so it starts with this, in blocks. */
+    private static final double FIRST_FALL = 0.1;
+
+    /** A rise that is slower than this, in blocks per tick, needs no stop. */
+    private static final double SLOW_RISE = 0.02;
+
     /** With a new driver the speed can be unknown for a tick or two. No push comes from that. */
     private static final int HAND_OVER_TICKS = 3;
 
-    /** A model that is further than this from its height was teleported, in blocks. */
+    /**
+     * A model that is this much above the vehicle's place, or this much below the lowest ground
+     * that its wheels can reach, was teleported, in blocks.
+     */
     private static final double TELEPORT = 3.0;
 
-    /**
-     * With no wheel on the ground a vehicle that stands is drawn at most this far down, in blocks.
-     */
+    /** A teleported vehicle with no wheel on the ground is drawn this far down, in blocks. */
     private static final double LOWEST_ON_EDGE = 1.5;
+
+    /** The blocks under a car on a steep ramp lift it by at most the way of the tick and this. */
+    private static final double CARRIED_RISE = 0.25;
 
     /** In the air the model comes to the place of the vehicle by at most this per tick. */
     private static final double AIR_HEIGHT_STEP = 0.1;
@@ -84,11 +92,22 @@ public final class BodyMotion {
     /** On a cable the model comes to its height by at most this per tick, in blocks. */
     private static final double CABLE_STEP = 0.2;
 
-    /** A wheel goes to its ground by at most this many blocks in a tick. */
+    /** A wheel goes down to its ground by at most this many blocks in a tick. */
     private static final double WHEEL_STEP = 0.1;
 
-    /** The part of the travel at which a wheel counts as hanging. */
-    private static final double HANGING = 1.0 - 1.0E-6;
+    /**
+     * The ground pushes a wheel up faster than that: by up to this share of the way of the tick.
+     */
+    private static final double WHEEL_CLIMB = 0.4;
+
+    /**
+     * The smooth ground cuts the corners of steps and edges. The springs lift a wheel until its
+     * tyre is only this far in the block that it stands on.
+     */
+    private static final double CORNER_CUT = 0.2;
+
+    /** Far below any wheel: the ground of one that has none, in blocks below the vehicle. */
+    private static final double DEEP = 100.0;
 
     /** A parked vehicle looks at its ground once in this many ticks. */
     private static final int GROUND_CHECK_TICKS = 20;
@@ -114,10 +133,8 @@ public final class BodyMotion {
 
     private VehicleKind kind = VehicleKind.JEEP;
 
-    /** Per wheel: the height of its ground in the world, and whether it has one. */
-    private double[] wheelGround = {};
-
-    private boolean[] wheelTouches = {};
+    /** The wheels on the ground under the body; null before the first tick. */
+    private @Nullable WheelStance stance;
 
     /** Per wheel: how far it moves up from its place in the tilted model, in blocks. */
     private double[] wheelOffset = {};
@@ -255,7 +272,11 @@ public final class BodyMotion {
      */
     void tick(VehicleEntity vehicle) {
         if (probe == null) {
-            probe = pose -> VehicleTerrain.groundPose(vehicle, pose);
+            probe =
+                    pose -> {
+                        VehicleTerrain.groundPose(vehicle, pose);
+                        stance.readTops(vehicle);
+                    };
         }
         read(vehicle);
         step(vehicle.kind(), now, probe);
@@ -306,7 +327,7 @@ public final class BodyMotion {
             now.air = vehicle.flag(CarModel.AIR);
             now.airPitch = -vehicle.getXRot();
             now.airRoll = vehicle.roll();
-            now.hangs = now.air && vehicle.flag(VehicleEntity.WINCH_PULL);
+            now.hangs = VehicleDrive.isOnItsCable(vehicle);
             now.pitchComesLate = true;
             now.stands = vehicle.onGround();
             now.landing = landingEvent ? seenFall : -1.0;
@@ -343,14 +364,14 @@ public final class BodyMotion {
         if (first || tick.moves() || Math.floorMod(tick.count, GROUND_CHECK_TICKS) == 0) {
             terrain.accept(ground);
         }
-        readWheels(tick.y);
+        stance.read(ground, tick.y);
         findWantedTilt(tick, first);
         if (first) {
             pitch = wantedPitch;
             roll = wantedRoll;
             height = ground.chassisHeight();
         } else {
-            turn(tick.flies());
+            turn(tick, drawnY);
             boolean tilted = Math.abs(wantedPitch - pitch) > SETTLED;
             cameFromCable = tick.hangs || (cameFromCable && (tilted || tick.flies()));
             height = nextHeight(tick, drawnY) - tick.y;
@@ -369,8 +390,7 @@ public final class BodyMotion {
         kind = vehicleKind;
         int wheels = vehicleKind.spec().wheelCount();
         ground = new GroundPose(wheels);
-        wheelGround = new double[wheels];
-        wheelTouches = new boolean[wheels];
+        stance = new WheelStance(vehicleKind);
         wheelOffset = new double[wheels];
         oldWheelOffset = new double[wheels];
         seenSpeed = tick.speed;
@@ -388,44 +408,18 @@ public final class BodyMotion {
         oldRumble = rumble;
     }
 
+    /** Returns the tops of the blocks under the wheels, for the terrain of a test to fill. */
+    double[] wheelTops() {
+        return stance.tops();
+    }
+
+    /** Returns the even ground of a wheel in the world, or a very low one when it has none. */
+    double groundOfWheel(int wheel) {
+        return stance.touches(wheel) ? stance.ground(wheel) : -DEEP;
+    }
+
     private boolean heavy() {
         return kind == VehicleKind.TRUCK;
-    }
-
-    // ---- The ground under the wheels ----
-
-    /** Works the height of each wheel's ground out of the pose, which holds them only together. */
-    private void readWheels(double y) {
-        double travel = BodySprings.Setting.STRONG.travel(heavy());
-        for (int wheel = 0; wheel < wheelGround.length; wheel++) {
-            double offset = ground.wheelOffset(wheel);
-            wheelTouches[wheel] = offset > -travel * HANGING;
-            wheelGround[wheel] =
-                    y
-                            + ground.chassisHeight()
-                            + offset
-                            + rise(wheel, ground.pitchDegrees(), ground.rollDegrees());
-        }
-    }
-
-    /** Returns how much higher a tilt brings a wheel, in blocks from the point of the turn. */
-    private double rise(int wheel, double pitchDegrees, double rollDegrees) {
-        VehicleSpec spec = kind.spec();
-        double along = spec.wheelForward()[wheel] - ground.pivotForward();
-        double pitchRadians = Math.toRadians(pitchDegrees);
-        return along * Math.sin(pitchRadians)
-                - spec.wheelLeft()[wheel]
-                        * Math.sin(Math.toRadians(rollDegrees))
-                        * Math.cos(pitchRadians);
-    }
-
-    /** Only the wheels of the first and the last axle tilt a vehicle. */
-    private boolean aCornerHangs() {
-        int perSide = wheelTouches.length / 2;
-        return !wheelTouches[0]
-                || !wheelTouches[perSide - 1]
-                || !wheelTouches[perSide]
-                || !wheelTouches[2 * perSide - 1];
     }
 
     // ---- The tilt ----
@@ -433,7 +427,7 @@ public final class BodyMotion {
     private void findWantedTilt(Tick tick, boolean first) {
         boolean flight = tick.flies();
         airTicks = flight ? airTicks + 1 : 0;
-        looseTicks = aCornerHangs() ? LOOSE_TICKS : Math.max(0, looseTicks - 1);
+        looseTicks = stance.aCornerHangs() ? LOOSE_TICKS : Math.max(0, looseTicks - 1);
         if (first || !flight) {
             wantedPitch = ground.pitchDegrees();
             wantedRoll = ground.rollDegrees();
@@ -443,17 +437,22 @@ public final class BodyMotion {
         }
     }
 
-    private void turn(boolean flies) {
+    private void turn(Tick tick, double drawnY) {
+        boolean flies = tick.flies();
         boolean tilted =
                 Math.abs(wantedPitch - pitch) > SETTLED || Math.abs(wantedRoll - roll) > SETTLED;
         settles = flies || (settles && tilted);
-        boolean soft = flies || looseTicks > 0;
-        double most = settles && !flies ? MAX_TURN : 0.0;
-        pitchStep = nextStep(wantedPitch - pitch, pitchStep, flies, soft, most);
-        // A slope ahead comes fast, but nothing beside a car does.
-        rollStep = nextStep(wantedRoll - roll, rollStep, flies, true, most);
-        pitch += pitchStep;
+        double free = settles && !flies ? MAX_TURN : 0.0;
+        // Nothing beside a car comes fast, so the roll always starts softly.
+        rollStep = nextStep(wantedRoll - roll, rollStep, flies, true, MAX_TURN, free);
         roll += rollStep;
+
+        if (!settles) {
+            wantedPitch = stance.pitchAboutTheWheels(ground, tick.y, pitch, roll, drawnY);
+        }
+        double most = settles ? MAX_TURN : stance.mostPitch(tick.way);
+        pitchStep = nextStep(wantedPitch - pitch, pitchStep, flies, flies, most, free);
+        pitch += pitchStep;
     }
 
     /**
@@ -463,14 +462,12 @@ public final class BodyMotion {
      * @param lastStep the turn of the tick before
      * @param flies whether the vehicle is in the air
      * @param soft whether the turn starts slowly, as that of a car that tips over
+     * @param most the largest turn
      * @param free the turn that is always allowed: all of it after a landing
      */
     private static double nextStep(
-            double rest, double lastStep, boolean flies, boolean soft, double free) {
-        double size = Math.min(Math.abs(rest), MAX_TURN);
-        if (!flies && size < MAX_TURN && size > SETTLED) {
-            size *= SETTLE_SHARE;
-        }
+            double rest, double lastStep, boolean flies, boolean soft, double most, double free) {
+        double size = flies ? Math.min(Math.abs(rest), most) : WheelStance.turnOnGround(rest, most);
         boolean turnsBack = rest * lastStep < 0.0 && Math.abs(lastStep) > SLOW_TURN;
         if (turnsBack) {
             size = Math.min(size, Math.max(free, TURN_BACK));
@@ -485,43 +482,48 @@ public final class BodyMotion {
 
     /**
      * Returns the height of the model in the world. On the ground it stands on the wheels that fit
-     * the drawn tilt, as near to its last height as they allow. In the air it goes with the
-     * vehicle, on a cable only with its front wheels, and no wheel goes into the ground.
+     * the drawn tilt, as near to its last height as their springs allow. In the air it goes with
+     * the vehicle, on a cable only with its front wheels, and no wheel goes into the ground.
      */
     private double nextHeight(Tick tick, double drawnY) {
-        double lowest = Double.POSITIVE_INFINITY;
-        double highest = Double.NEGATIVE_INFINITY;
-        for (int wheel = 0; wheel < wheelGround.length; wheel++) {
-            if (wheelTouches[wheel]) {
-                double needed = wheelGround[wheel] - rise(wheel, pitch, roll);
-                lowest = Math.min(lowest, needed);
-                highest = Math.max(highest, needed);
-            }
-        }
-
         double way = tick.y - tick.oldY;
         if (cameFromCable) {
             double onCable = RiderSeats.heightOnTheCable(kind.spec(), pitch);
             double next = drawnY + way + Math.clamp(onCable - height, -CABLE_STEP, CABLE_STEP);
             return tick.hangs ? next : Math.max(next, highestGroundBelow(tick.y));
         }
+        double highest = stance.highest(pitch, roll);
         if (tick.flies()) {
             double step = Math.min(AIR_HEIGHT_STEP, AIR_HEIGHT_SHARE * Math.abs(way));
             double next = drawnY + way + Math.clamp(-height, -step, step);
+            // What the wheels are above stops a fall, and only what they touch lifts the car.
+            next = Math.max(next, Math.min(tick.y + stance.highestTop(pitch, roll), drawnY));
             return Math.max(next, Math.min(highest, drawnY + tick.way + MAX_RISE));
         }
-        if (highest == Double.NEGATIVE_INFINITY) {
-            // The body lies on an edge. The vehicle's place hops there with each slab that it finds
-            // and loses, and the model does not.
-            lowest = tick.y - LOWEST_ON_EDGE;
+        double deepest = tick.y - kind.spec().length() / 2.0;
+        boolean teleported = drawnY > tick.y + TELEPORT || drawnY < deepest - TELEPORT;
+        double lowest = stance.lowest(pitch, roll);
+        boolean liesOnAnEdge = highest == Double.NEGATIVE_INFINITY;
+        if (liesOnAnEdge) {
+            // The vehicle's place hops there with each slab that it finds and loses, and the model
+            // stays where it is. Only the blocks of a steep ramp carry it up, as fast as it drives.
+            double stays = drawnY - tick.y;
+            double carried = stance.carried(ground, pitch, roll);
+            carried = Math.min(carried, stays + tick.way + CARRIED_RISE);
+            lowest = teleported ? -LOWEST_ON_EDGE : Math.max(stays, carried);
+            lowest = tick.y + Math.min(lowest, 0.0);
             highest = tick.y;
         }
         // After a flight the lowest corner carries the car until it is on all its wheels.
-        double wanted = settles ? highest : Math.clamp(drawnY, lowest, highest);
-        if (Math.abs(wanted - drawnY) > TELEPORT) {
+        boolean onOneCorner = settles && !liesOnAnEdge;
+        double wanted = onOneCorner ? highest : Math.clamp(drawnY, lowest, highest);
+        if (teleported) {
             return wanted;
         }
         double fall = Math.max(tick.way, sinking + FALL_GROWTH);
+        if (climb > SLOW_RISE) {
+            fall = Math.min(fall, FIRST_FALL);
+        }
         return Math.clamp(wanted, drawnY - fall, drawnY + tick.way + MAX_RISE);
     }
 
@@ -532,9 +534,9 @@ public final class BodyMotion {
      */
     private double highestGroundBelow(double place) {
         double highest = Double.NEGATIVE_INFINITY;
-        for (int wheel = 0; wheel < wheelGround.length; wheel++) {
-            if (wheelTouches[wheel] && wheelGround[wheel] <= place) {
-                highest = Math.max(highest, wheelGround[wheel] - rise(wheel, pitch, roll));
+        for (int wheel = 0; wheel < wheelOffset.length; wheel++) {
+            if (stance.touches(wheel) && stance.ground(wheel) <= place) {
+                highest = Math.max(highest, stance.ground(wheel) - stance.rise(wheel, pitch, roll));
             }
         }
         return highest;
@@ -552,12 +554,18 @@ public final class BodyMotion {
             if (cameFromCable) {
                 boolean front = kind.spec().wheelForward()[wheel] > ground.pivotForward();
                 wanted = front ? -travel : 0.0;
-            } else if (wheelTouches[wheel]) {
-                double place = tick.y + height + rise(wheel, pitch, roll);
-                wanted = Math.clamp(wheelGround[wheel] - place, -travel, travel);
+            } else {
+                double place = tick.y + height + stance.rise(wheel, pitch, roll);
+                double under = stance.touches(wheel) ? stance.ground(wheel) : tick.y - DEEP;
+                double top = tick.y + stance.tops()[wheel] - CORNER_CUT;
+                if (top > under) {
+                    under = top;
+                }
+                wanted = Math.clamp(under - place, -travel, travel);
             }
-            double step = first ? 2.0 * travel : WHEEL_STEP;
-            wheelOffset[wheel] += Math.clamp(wanted - wheelOffset[wheel], -step, step);
+            double down = first ? 2.0 * travel : WHEEL_STEP;
+            double up = Math.max(down, WHEEL_CLIMB * tick.way);
+            wheelOffset[wheel] += Math.clamp(wanted - wheelOffset[wheel], -down, up);
         }
     }
 

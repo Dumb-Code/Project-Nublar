@@ -36,6 +36,9 @@ public final class VehicleDrive {
     /** Two heights this close are the same one, in blocks. */
     private static final double SAME_HEIGHT = 1.0E-3;
 
+    /** A car that is drawn this close to its place stands there, in blocks. */
+    private static final double SAME_PLACE = 0.01;
+
     /**
      * A car is drawn at most this far behind its place, in blocks: three ticks of the highest
      * speed. A longer way is a teleport.
@@ -155,6 +158,10 @@ public final class VehicleDrive {
         pose.copyFrom(vehicle);
         double oldSlip = car.slip;
         boolean stood = car.standing || car.atEdge;
+        double fall = car.verticalSpeed;
+        if (car.airTicks > 0) {
+            state.flight.copyFrom(car);
+        }
         state.landing = VehicleStatePayload.NO_LANDING;
         stepPose(vehicle, car, input, pose);
         boolean rests = CarModel.isAtRest(car);
@@ -166,6 +173,11 @@ public final class VehicleDrive {
         Vec3 step =
                 new Vec3(pose.x - vehicle.getX(), pose.y - vehicle.getY(), pose.z - vehicle.getZ());
         VehicleMover.move(vehicle, step, pose.yaw, real);
+        if (real.waits && car.airTicks > 0) {
+            // The flight goes on from here when the world is there.
+            car.copyFrom(state.flight);
+            return true;
+        }
         car.standing = real.stands;
         if (!real.turned) {
             // There was no room to turn: the car drives on along its old heading.
@@ -182,6 +194,11 @@ public final class VehicleDrive {
         if (real.cutY && car.verticalSpeed > 0.0) {
             // A ceiling ends the way up.
             car.verticalSpeed = 0.0;
+        }
+        if (real.waits) {
+            // Nobody knows the ground yet, so this is no flight, and later no landing.
+            car.verticalSpeed = fall;
+            return !rests;
         }
         boolean rolls = car.speed != 0.0 || car.oldSpeed != 0.0 || car.slides;
         if (vehicle.spec().winchPoint() != null) {
@@ -214,6 +231,22 @@ public final class VehicleDrive {
         return VehicleWinch.isHooked(vehicle) ? VehicleWinch.hook(vehicle) : null;
     }
 
+    /**
+     * Returns whether a vehicle hangs on its winch at a bank, as this side knows it. One that jumps
+     * from a ramp with a loose cable and the gas held has the same two bits, but it is faster.
+     *
+     * @param vehicle the vehicle
+     */
+    public static boolean isOnItsCable(VehicleEntity vehicle) {
+        if (!vehicle.drive.followed) {
+            return vehicle.car().winch.isLifted();
+        }
+        return vehicle.flag(CarModel.AIR)
+                && vehicle.flag(VehicleEntity.WINCH_PULL)
+                && WinchRule.isAsSlowAsACable(
+                        speedHere(vehicle), vehicle.kind().handling().extras());
+    }
+
     /** Lets the cable lift the car over the bank that has stopped it in this tick. */
     private static void noteThePull(VehicleEntity vehicle, WinchRule.State winch, CarState car) {
         VehicleMover.Result real = vehicle.drive.result;
@@ -223,6 +256,10 @@ public final class VehicleDrive {
                 vehicle.getY(),
                 Math.hypot(real.wantedRearX, real.wantedRearZ),
                 Math.hypot(real.rearX, real.rearZ));
+        if (!WinchRule.isBlocked(winch) || !VehicleMover.isStoppedByBlocks(vehicle, winch, real)) {
+            return;
+        }
+        WinchRule.stoppedByBlocks(winch);
         if (!WinchRule.mayLift(winch)) {
             return;
         }
@@ -230,7 +267,7 @@ public final class VehicleDrive {
         Vec3 from = VehicleWinch.outlet(vehicle);
         if (hook != null
                 && from != null
-                && VehicleMover.isLiftedByItsCable(vehicle, winch, hook.y > from.y, real)) {
+                && (hook.y > from.y || VehicleMover.isBankLow(vehicle, winch, real))) {
             WinchRule.lift(winch, car);
         }
     }
@@ -241,7 +278,7 @@ public final class VehicleDrive {
                 car.winch,
                 car,
                 vehicle.getY(),
-                VehicleTerrain.groundUnderFrontWheels(vehicle),
+                VehicleTerrain.groundUnderAxle(vehicle, 0),
                 vehicle.spec().baseline());
         if (!car.winch.isLifted() && car.airTicks == 0) {
             setDown(vehicle, car);
@@ -375,8 +412,15 @@ public final class VehicleDrive {
         }
         Vec3 hook = hook(vehicle);
         Vec3 from = hook == null ? null : VehicleWinch.outlet(vehicle);
-        double cable = from == null ? Double.NaN : from.distanceTo(hook);
-        boolean pulls = WinchRule.pulls(car.winch, input, cable);
+        if (from != null && VehicleWinch.hasPassed(vehicle, from, hook)) {
+            // The server takes the hook off. Until that is known here the cable is loose.
+            WinchRule.passed(car.winch);
+            from = null;
+        }
+        double flat = from == null ? Double.NaN : hook.subtract(from).horizontalDistance();
+        boolean isBelow =
+                flat <= WinchRule.SHORTEST && VehicleWinch.isBelowTheBankOfItsHook(vehicle);
+        boolean pulls = WinchRule.pulls(car.winch, input, flat, isBelow);
         CarModel.step(
                 car,
                 WinchRule.keys(car.winch, car, input),
@@ -390,9 +434,10 @@ public final class VehicleDrive {
                     car.winch,
                     car,
                     input,
-                    hook.x - from.x,
-                    hook.z - from.z,
-                    spec.winchPoint().forward() - spec.rearPoint(),
+                    new WinchRule.Cable(
+                            hook.x - from.x,
+                            hook.z - from.z,
+                            spec.winchPoint().forward() - spec.rearPoint()),
                     vehicle.getY(),
                     handling.extras());
         }
@@ -537,13 +582,17 @@ public final class VehicleDrive {
      * Returns whether a new driver goes on from where he sees the car. It is drawn two or three
      * ticks behind the place that the server has told, and a jump to that place would be three
      * ticks of way in one. The server takes the step back, because it is no longer than a few ticks
-     * of driving. At another height, on a ledge or in the air, the place of the server counts.
+     * of driving. At another height, on a ledge or in the air, the place of the server counts. It
+     * also counts when the car stands: nothing jumps then, and only the server knows the exact yaw
+     * of a car that has just appeared.
      *
      * @param seen where the car is drawn
      * @param told where the server has it
      */
     static boolean goesOnFrom(Vec3 seen, Vec3 told) {
-        return Math.abs(seen.y - told.y) < SAME_HEIGHT && seen.closerThan(told, DRAWN_BEHIND);
+        return Math.abs(seen.y - told.y) < SAME_HEIGHT
+                && seen.closerThan(told, DRAWN_BEHIND)
+                && !seen.closerThan(told, SAME_PLACE);
     }
 
     /** Lets a car that is in the air for everybody else fly on with its tilt. */
@@ -629,6 +678,9 @@ public final class VehicleDrive {
         private final Pose pose = new Pose();
         private final GroundKind.Factors ground = new GroundKind.Factors();
         private final VehicleMover.Result result = new VehicleMover.Result();
+
+        /** A flying car before its step: where the world is not loaded, nothing of it counts. */
+        private final CarState flight = new CarState();
 
         /** The vehicles that {@link VehicleSlipstream} looks at; empty between two searches. */
         final List<VehicleEntity> vehiclesNear = new ArrayList<>();

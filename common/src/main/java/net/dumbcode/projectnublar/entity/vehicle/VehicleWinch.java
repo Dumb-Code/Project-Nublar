@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,6 +14,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -22,6 +24,23 @@ import org.joml.Vector3fc;
  * WinchRule} says how the cable moves the car.
  */
 public final class VehicleWinch {
+    /** A vehicle climbs a bank up to this height by itself, in blocks; the rest is rounding. */
+    private static final double CLIMBS = VehicleSpec.STEP_HEIGHT + 1.0E-3;
+
+    /**
+     * The front wheels need so much of the bank before the thing that holds the hook, in blocks.
+     */
+    private static final double ROOM_ON_THE_BANK = 0.3;
+
+    /**
+     * So deep a bank is at least along the way of the car, in blocks: a Jeep has all its wheels on
+     * it.
+     */
+    private static final int SHALLOWEST_BANK = 4;
+
+    /** From the middle of a log to its side, in blocks. */
+    private static final double HALF_BLOCK = 0.5;
+
     private VehicleWinch() {
         throw new AssertionError("No instances");
     }
@@ -104,10 +123,11 @@ public final class VehicleWinch {
         Search search = new Search(vehicle, from, range);
         search.lookAtBlocks();
         search.lookAtVehicles();
-        if (search.block != null) {
-            vehicle.hookWinch(search.block);
-        } else if (search.anchor != null) {
-            vehicle.hookWinch(search.anchor, search.offset);
+        Found found = search.best();
+        if (found.block != null) {
+            vehicle.hookWinch(found.block);
+        } else if (found.anchor != null) {
+            vehicle.hookWinch(found.anchor, found.offset);
         } else {
             return;
         }
@@ -121,9 +141,32 @@ public final class VehicleWinch {
         vehicle.extras.hookedBy = null;
     }
 
+    /** The nearest place of one kind that can hold the hook. */
+    private static final class Found {
+        private double distance = Double.POSITIVE_INFINITY;
+        private @Nullable BlockPos block;
+        private @Nullable VehicleEntity anchor;
+        private Vector3f offset = new Vector3f();
+
+        private void take(BlockPos newBlock, double newDistance) {
+            distance = newDistance;
+            block = newBlock;
+            anchor = null;
+        }
+
+        private void take(VehicleEntity newAnchor, Vector3f newOffset, double newDistance) {
+            distance = newDistance;
+            block = null;
+            anchor = newAnchor;
+            offset = newOffset;
+        }
+    }
+
     /**
      * Looks for the nearest place that can hold the hook: in the reach of the cable, ahead of the
-     * car, and with no block in the way. It reads loaded chunks only.
+     * car, and with no block in the way. From a hole it takes a place at the very edge only when
+     * there is no better one: that one is itself in the way of a car that comes up to it. It reads
+     * loaded chunks only.
      */
     private static final class Search {
         private final VehicleEntity vehicle;
@@ -132,10 +175,11 @@ public final class VehicleWinch {
         private final double range;
         private final float yaw;
 
-        private double nearest = Double.POSITIVE_INFINITY;
-        private @Nullable BlockPos block;
-        private @Nullable VehicleEntity anchor;
-        private Vector3f offset = new Vector3f();
+        /** The nearest place to which the car can come. */
+        private final Found good = new Found();
+
+        /** The nearest one that leaves the car no room on the bank. */
+        private final Found atTheEdge = new Found();
 
         private Search(VehicleEntity vehicle, Vec3 from, double range) {
             this.vehicle = vehicle;
@@ -143,6 +187,37 @@ public final class VehicleWinch {
             this.from = from;
             this.range = range;
             this.yaw = vehicle.getYRot();
+        }
+
+        private Found best() {
+            return good.distance < Double.POSITIVE_INFINITY ? good : atTheEdge;
+        }
+
+        /**
+         * Returns the kind of a place. A car needs room on the bank for its front wheels, and the
+         * cable lifts it by so much and no more.
+         *
+         * @param hook the place in the world
+         * @param inside how far the place is inside of what stands there, in blocks
+         * @param bank the height of the bank on which that thing stands; negative infinity = the
+         *     car is on no lower ground
+         * @return the kind, or null when the hook would let go there at once
+         */
+        private @Nullable Found kindOf(Vec3 hook, double inside, double bank) {
+            double wayX = from.x - hook.x;
+            double wayZ = from.z - hook.z;
+            double flat = Math.sqrt(wayX * wayX + wayZ * wayZ);
+            double rise = bank - vehicle.getY();
+            if (rise <= CLIMBS) {
+                return flat > WinchRule.SHORTEST ? good : null;
+            }
+            VehicleSpec spec = vehicle.spec();
+            double back = inside + spec.nose() - spec.wheelForward()[0] + ROOM_ON_THE_BANK;
+            double share = flat > back ? back / flat : 1.0;
+            boolean hasRoom =
+                    rise <= WinchRule.MOST_RISE
+                            && hasGround(level, hook.x + share * wayX, hook.z + share * wayZ, bank);
+            return hasRoom ? good : atTheEdge;
         }
 
         /** Looks at every block column in the triangle that holds the reach of the cable. */
@@ -177,23 +252,24 @@ public final class VehicleWinch {
             for (int y = Mth.floor(from.y - up); y <= Mth.floor(from.y + up); y++) {
                 double above = y + 0.5 - from.y;
                 double distance = Math.sqrt(squared + above * above);
-                if (distance >= nearest || !WinchRule.reaches(forward, left, distance, range)) {
+                if (distance >= good.distance
+                        || !WinchRule.reaches(forward, left, distance, range)) {
                     continue;
                 }
                 if (chunk == null) {
-                    chunk =
-                            level.getChunkForCollisions(
-                                    SectionPos.blockToSectionCoord(x),
-                                    SectionPos.blockToSectionCoord(z));
+                    chunk = chunkAt(level, x, z);
                 }
                 if (chunk == null) {
                     return;
                 }
                 BlockPos cell = new BlockPos(x, y, z);
-                if (chunk.getBlockState(cell).is(VehicleInit.WINCH_ANCHOR)
-                        && isFreeTo(Vec3.atCenterOf(cell), cell)) {
-                    nearest = distance;
-                    block = cell;
+                if (!chunk.getBlockState(cell).is(VehicleInit.WINCH_ANCHOR)) {
+                    continue;
+                }
+                Vec3 hook = Vec3.atCenterOf(cell);
+                Found kind = kindOf(hook, HALF_BLOCK, bankUnder(vehicle, cell));
+                if (kind != null && distance < kind.distance && isFreeTo(hook, cell)) {
+                    kind.take(cell, distance);
                 }
             }
         }
@@ -206,31 +282,72 @@ public final class VehicleWinch {
                 if (other == null || other == vehicle) {
                     continue;
                 }
-                double east = from.x - other.getX();
-                double south = from.z - other.getZ();
-                Vector3f place =
-                        placeOn(
-                                other.spec(),
-                                section.index(),
-                                VehicleSpec.forwardOf(east, south, other.getYRot()),
-                                VehicleSpec.leftOf(east, south, other.getYRot()),
-                                from.y - other.getY());
+                Vector3f place = placeInViewOn(other, section.index());
+                if (place == null) {
+                    continue;
+                }
                 Vec3 hook = onVehicle(other, place);
                 double distance = from.distanceTo(hook);
-                Vec3 way = hook.subtract(from);
-                if (distance < nearest
-                        && WinchRule.reaches(
-                                VehicleSpec.forwardOf(way.x, way.z, yaw),
-                                VehicleSpec.leftOf(way.x, way.z, yaw),
-                                distance,
-                                range)
-                        && isFreeTo(hook, null)) {
-                    nearest = distance;
-                    block = null;
-                    anchor = other;
-                    offset = place;
+                Found kind = kindOf(nearSideOf(other), 0.0, other.getY());
+                if (kind != null && distance < kind.distance) {
+                    kind.take(other, place, distance);
                 }
             }
+        }
+
+        /** Returns the place in the outline of another vehicle to which the car comes first. */
+        private Vec3 nearSideOf(VehicleEntity other) {
+            VehicleSpec spec = other.spec();
+            double east = from.x - other.getX();
+            double south = from.z - other.getZ();
+            double halfWidth = spec.bodyWidth() / 2.0;
+            double forward = VehicleSpec.forwardOf(east, south, other.getYRot());
+            double left = VehicleSpec.leftOf(east, south, other.getYRot());
+            return other.position()
+                    .add(
+                            RiderSeats.inWorld(
+                                    Math.clamp(forward, spec.tail(), spec.nose()),
+                                    Math.clamp(left, -halfWidth, halfWidth),
+                                    0.0,
+                                    other.getYRot()));
+        }
+
+        /**
+         * Returns a place on a section of another vehicle to which the hook can fly, or null. At
+         * the edge of a hole the nearest one is often hidden by the bank. Then the top of the
+         * section counts, and at last its middle.
+         */
+        private @Nullable Vector3f placeInViewOn(VehicleEntity other, int section) {
+            double east = from.x - other.getX();
+            double south = from.z - other.getZ();
+            VehicleSpec.Section box = other.spec().sections().get(section);
+            Vector3f place =
+                    placeOn(
+                            other.spec(),
+                            section,
+                            VehicleSpec.forwardOf(east, south, other.getYRot()),
+                            VehicleSpec.leftOf(east, south, other.getYRot()),
+                            from.y - other.getY());
+            if (isInView(other, place)) {
+                return place;
+            }
+            place.z = (float) box.openTop();
+            if (isInView(other, place)) {
+                return place;
+            }
+            place.set(box.forward(), box.left(), (box.bottom() + box.openTop()) / 2.0);
+            return isInView(other, place) ? place : null;
+        }
+
+        private boolean isInView(VehicleEntity other, Vector3f place) {
+            Vec3 hook = onVehicle(other, place);
+            Vec3 way = hook.subtract(from);
+            return WinchRule.reaches(
+                            VehicleSpec.forwardOf(way.x, way.z, yaw),
+                            VehicleSpec.leftOf(way.x, way.z, yaw),
+                            way.length(),
+                            range)
+                    && isFreeTo(hook, null);
         }
 
         private boolean isFreeTo(Vec3 place, @Nullable BlockPos target) {
@@ -271,6 +388,120 @@ public final class VehicleWinch {
                 (float) Math.clamp(up, box.bottom(), box.openTop()));
     }
 
+    // ---- The bank ----
+
+    /**
+     * Returns whether a vehicle stands in a hole or before a bank, and the thing that holds its
+     * hook stands on top. Both sides ask it when the hook is near.
+     *
+     * @param vehicle the vehicle with the winch
+     */
+    static boolean isBelowTheBankOfItsHook(VehicleEntity vehicle) {
+        BlockPos block = vehicle.winchBlock();
+        VehicleEntity anchor = anchor(vehicle);
+        double bank = Double.NEGATIVE_INFINITY;
+        if (block != null) {
+            bank = bankUnder(vehicle, block);
+        } else if (anchor != null) {
+            bank = anchor.getY();
+        }
+        return bank > vehicle.getY() + CLIMBS;
+    }
+
+    /**
+     * Returns whether a vehicle has left its hook behind. Both sides ask this.
+     *
+     * @param vehicle the vehicle
+     * @param from the place of its winch
+     * @param hook the place of its hook
+     */
+    static boolean hasPassed(VehicleEntity vehicle, Vec3 from, Vec3 hook) {
+        double ahead = VehicleSpec.forwardOf(hook.x - from.x, hook.z - from.z, vehicle.getYRot());
+        // The usual hook is ahead, and then no block is read.
+        boolean stands = ahead < 0.0 && standsOnAllWheels(vehicle);
+        return WinchRule.hasPassed(ahead, stands, stands && isBelowTheBankOfItsHook(vehicle));
+    }
+
+    private static boolean standsOnAllWheels(VehicleEntity vehicle) {
+        int last = vehicle.spec().wheelCount() / 2 - 1;
+        return !VehicleDrive.isInTheAir(vehicle)
+                && !VehicleDrive.isOnItsCable(vehicle)
+                && VehicleTerrain.groundUnderAxle(vehicle, 0) >= -CLIMBS
+                && VehicleTerrain.groundUnderAxle(vehicle, last) >= -CLIMBS;
+    }
+
+    /**
+     * Returns the height of the bank on which a trunk or a post stands, or negative infinity for
+     * one on ground that the vehicle can drive on, and for one on a pillar or on a thin wall.
+     */
+    private static double bankUnder(VehicleEntity vehicle, BlockPos anchor) {
+        Level level = vehicle.level();
+        double top = groundUnder(level, anchor, vehicle.getY());
+        if (top <= vehicle.getY() + CLIMBS) {
+            return Double.NEGATIVE_INFINITY;
+        }
+        Vec3 middle = Vec3.atCenterOf(anchor);
+        Vec3 way = middle.subtract(vehicle.position()).horizontal().normalize();
+        int deep =
+                1
+                        + groundAlong(level, middle, way, top)
+                        + groundAlong(level, middle, way.reverse(), top);
+        return deep >= SHALLOWEST_BANK ? top : Double.NEGATIVE_INFINITY;
+    }
+
+    /** Returns how many blocks the bank goes on from a place, up to the depth that is enough. */
+    private static int groundAlong(Level level, Vec3 from, Vec3 way, double bank) {
+        int blocks = 0;
+        Vec3 next = from.add(way);
+        while (blocks < SHALLOWEST_BANK - 1 && hasGround(level, next.x, next.z, bank)) {
+            blocks++;
+            next = next.add(way);
+        }
+        return blocks;
+    }
+
+    /**
+     * Returns the height of the ground on which a trunk or a post stands, or negative infinity when
+     * that is not above a height.
+     */
+    private static double groundUnder(Level level, BlockPos anchor, double lowest) {
+        BlockGetter chunk = chunkAt(level, anchor.getX(), anchor.getZ());
+        BlockPos.MutableBlockPos cell = anchor.mutable();
+        for (int y = anchor.getY() - 1; chunk != null && y >= Mth.floor(lowest); y--) {
+            cell.setY(y);
+            double top = topOf(chunk, cell);
+            if (top > 0.0 && !chunk.getBlockState(cell).is(VehicleInit.WINCH_ANCHOR)) {
+                return y + top;
+            }
+        }
+        return Double.NEGATIVE_INFINITY;
+    }
+
+    /** Returns whether a column has ground about as high as a bank, or is not loaded. */
+    private static boolean hasGround(Level level, double x, double z, double bank) {
+        BlockGetter chunk = chunkAt(level, Mth.floor(x), Mth.floor(z));
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        for (int y = Mth.floor(bank + CLIMBS); chunk != null && y > bank - 2.0 * CLIMBS; y--) {
+            cell.set(Mth.floor(x), y, Mth.floor(z));
+            double top = topOf(chunk, cell);
+            if (top > 0.0) {
+                return y + top >= bank - CLIMBS;
+            }
+        }
+        return chunk == null;
+    }
+
+    /** Returns how high a block fills its cell, in blocks; 0 for one that holds nothing up. */
+    private static double topOf(BlockGetter chunk, BlockPos cell) {
+        VoxelShape shape = chunk.getBlockState(cell).getCollisionShape(chunk, cell);
+        return shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y);
+    }
+
+    private static @Nullable BlockGetter chunkAt(Level level, int x, int z) {
+        return level.getChunkForCollisions(
+                SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
+    }
+
     // ---- Each tick ----
 
     /**
@@ -305,7 +536,15 @@ public final class VehicleWinch {
                         && level.getBlockState(block).is(VehicleInit.WINCH_ANCHOR))) {
             return false;
         }
-        return !WinchRule.letsGo(
-                from.distanceTo(hook), vehicle.kind().handling().extras().winchRange());
+        if (hasPassed(vehicle, from, hook)) {
+            return false;
+        }
+        // While the vehicle hangs, or stands below the bank, a near hook is no end of the way.
+        double flat = hook.subtract(from).horizontalDistance();
+        boolean isBelow =
+                flat <= WinchRule.SHORTEST
+                        && (vehicle.flag(CarModel.AIR) || isBelowTheBankOfItsHook(vehicle));
+        double range = vehicle.kind().handling().extras().winchRange();
+        return !WinchRule.letsGo(flat, from.distanceTo(hook), range, isBelow);
     }
 }

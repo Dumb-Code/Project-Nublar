@@ -171,7 +171,6 @@ final class WinchRopeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRen
         }
 
         /** Writes the two edges of the strip at the end of a piece. */
-        @SuppressWarnings("checkstyle:parameternumber")
         private void pair(
                 PoseStack.Pose pose,
                 VertexConsumer buffer,
@@ -199,7 +198,6 @@ final class WinchRopeLayer extends GeoRenderLayer<VehicleEntity, Void, EntityRen
             corner(pose, buffer, x + sideX, y + WIDTH - lift, z - sideZ, shade, light);
         }
 
-        @SuppressWarnings("checkstyle:parameternumber")
         private static void corner(
                 PoseStack.Pose pose,
                 VertexConsumer buffer,

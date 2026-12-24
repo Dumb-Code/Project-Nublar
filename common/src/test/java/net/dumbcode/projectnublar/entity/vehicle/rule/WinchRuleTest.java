@@ -36,15 +36,72 @@ class WinchRuleTest {
     private double hookY;
     private double hookZ;
     private double bank = Double.NaN;
+    private boolean onlyAnimalsAhead;
 
     // ---- The hook ----
 
     @Test
     void itLetsGoTwoBlocksFromTheHook() {
-        assertTrue(WinchRule.letsGo(2.0, 16.0));
-        assertFalse(WinchRule.letsGo(2.01, 16.0));
-        assertFalse(WinchRule.letsGo(20.0, 16.0));
-        assertTrue(WinchRule.letsGo(20.01, 16.0));
+        assertTrue(WinchRule.letsGo(2.0, 2.0, 16.0, false));
+        assertFalse(WinchRule.letsGo(2.01, 2.01, 16.0, false));
+        assertFalse(WinchRule.letsGo(12.0, 20.0, 16.0, false));
+        assertTrue(WinchRule.letsGo(12.0, 20.01, 16.0, false));
+    }
+
+    /** The hook is 5 blocks above the winch, in the crown of a tree. */
+    @Test
+    void theHeightOfTheHookDoesNotCountOnTheBank() {
+        assertTrue(WinchRule.letsGo(2.0, 5.4, 16.0, false));
+        assertFalse(WinchRule.letsGo(2.1, 5.4, 16.0, false));
+    }
+
+    /** Beside the winch the hook still holds, and in the air or below the bank it always does. */
+    @Test
+    void aHookBehindTheWinchLetsGoWhenTheCarStands() {
+        assertTrue(WinchRule.hasPassed(-0.01, true, false));
+        assertFalse(WinchRule.hasPassed(0.0, true, false));
+        assertFalse(WinchRule.hasPassed(-5.0, false, false), "it hangs");
+        assertFalse(WinchRule.hasPassed(-5.0, true, true), "it is still in its hole");
+    }
+
+    /** The stump is one block high, so the car goes over it. The gas is held all the time. */
+    @Test
+    void aCarThatHasPassedItsHookDrivesOnWithItsEngine() {
+        hookAt(0.0, 2.5, WALL + 0.5);
+        ground();
+        bank(2.0);
+        space.addSolid(-0.5, 2.0, WALL, 0.5, 3.0, WALL + 1.0);
+        ticks(GAS, 190);
+        assertEquals(2.0, y, 1.0E-6);
+        assertTrue(Double.isNaN(hookX), "the hook has let go");
+        assertTrue(car.speed > 5.0, "it drives with " + car.speed);
+    }
+
+    @Test
+    void aHookThatIsPassedNearByDoesNotHoldTheEngine() {
+        hookAt(0.0, 0.5, 7.0);
+        ground();
+        ticks(GAS, 10);
+        WinchRule.pulls(winch, GAS, 2.2, false);
+        WinchRule.passed(winch);
+        assertFalse(WinchRule.pulls(winch, GAS, Double.NaN, false));
+        assertTrue(WinchRule.keys(winch, car, GAS).gas());
+    }
+
+    @Test
+    void aHookAboveTheBankHoldsHoweverNearItIs() {
+        assertFalse(WinchRule.letsGo(0.5, 0.5, 16.0, true));
+        assertTrue(
+                WinchRule.letsGo(0.5, 20.01, 16.0, true), "a cable that is too long never holds");
+    }
+
+    /** The winch pulls with 2 blocks per second; a jump from a ramp is much faster. */
+    @Test
+    void aFastVehicleInTheAirDoesNotHangOnItsCable() {
+        assertTrue(WinchRule.isAsSlowAsACable(-2.0, JEEP.extras()));
+        assertTrue(WinchRule.isAsSlowAsACable(3.0, JEEP.extras()));
+        assertFalse(WinchRule.isAsSlowAsACable(3.1, JEEP.extras()));
+        assertFalse(WinchRule.isAsSlowAsACable(-8.0, JEEP.extras()));
     }
 
     @Test
@@ -210,7 +267,7 @@ class WinchRuleTest {
     /** A hook at the side: another vehicle has gone round the Jeep with it. */
     @Test
     void aCarTurnsRoundToAHookBesideIt() {
-        hookAt(9.0, 0.5, 2.0);
+        hookAt(9.0, 0.5, 3.0);
         ground();
         ticks(GAS, 60);
         double left = Math.hypot(hookX - noseX(), hookZ - noseZ());
@@ -356,6 +413,77 @@ class WinchRuleTest {
         assertTrue(speed > 0.0 && y > 0.1, "it rises again: " + speed + " at " + y);
     }
 
+    /** The bank is 2 blocks high, and the trunk stands in the third row behind its edge. */
+    @Test
+    void aTrunkInTheThirdRowBringsTheCarOntoTheBank() {
+        hookAt(0.0, 3.5, WALL + 2.5);
+        ground();
+        bank(2.0);
+        space.addSolid(-0.5, 2.0, WALL + 2.0, 0.5, 7.0, WALL + 3.0);
+        ticks(GAS, 120);
+        assertEquals(2.0, y, 1.0E-6);
+        assertTrue(z + 1.69 > WALL, "its front wheels are on the bank");
+    }
+
+    /** From the hole the cable took a log 5 blocks above the bank. */
+    @Test
+    void aCarThatIsOutDoesNotClimbTheTrunkToItsHook() {
+        hookAt(0.0, 7.5, WALL + 5.5);
+        ground();
+        bank(2.0);
+        space.addSolid(-0.5, 2.0, WALL + 5.0, 0.5, 9.0, WALL + 6.0);
+        ticks(GAS, 240);
+        assertEquals(2.0, y, 1.0E-6);
+        assertFalse(winch.isLifted());
+        assertTrue(noseZ() < WALL + 5.0, "it stands before the trunk: " + noseZ());
+    }
+
+    /** The trunk itself is in the way. The car hangs for as long as the gas is held. */
+    @Test
+    void aTrunkAtTheEdgeHoldsTheCarAndDoesNotDropIt() {
+        hookAt(0.0, 2.5, WALL + 0.5);
+        ground();
+        bank(2.0);
+        space.addSolid(-0.5, 2.0, WALL, 0.5, 7.0, WALL + 1.0);
+        ticks(GAS, 80);
+        for (int tick = 0; tick < 100; tick++) {
+            assertEquals(3.0, y, 1.0E-6, "tick " + tick);
+            tick(GAS);
+        }
+        ticks(NO_KEY, 30);
+        assertEquals(0.0, y, EXACT);
+        assertFalse(winch.isLifted());
+    }
+
+    /** Something as large as a bank is in the way, but it is alive. */
+    @Test
+    void anAnimalInTheWayDoesNotBeginALift() {
+        hookAt(0.0, 3.5, 9.0);
+        ground();
+        bank(2.0);
+        onlyAnimalsAhead = true;
+        ticks(GAS, 60);
+        assertEquals(0.0, y, EXACT);
+        assertFalse(winch.isLifted());
+    }
+
+    /** A cow stands before the car that hangs already. */
+    @Test
+    void anAnimalInTheWayDoesNotLiftTheCarFurther() {
+        hookAt(0.0, 3.5, 9.0);
+        ground();
+        bank(2.0);
+        while (y < 1.0) {
+            tick(GAS);
+        }
+        onlyAnimalsAhead = true;
+        tick(GAS);
+        double height = y;
+        ticks(GAS, 40);
+        assertEquals(height, y, 0.06);
+        assertTrue(winch.isLifted(), "it waits on its cable");
+    }
+
     /**
      * The nose comes down while the front wheels go onto the bank, and not in one blow after it.
      */
@@ -445,14 +573,24 @@ class WinchRuleTest {
 
     private void tick(CarInput held) {
         double wayX = hookX - noseX();
-        double wayY = hookY - y - WINCH_UP;
         double wayZ = hookZ - noseZ();
-        double distance = Math.sqrt(wayX * wayX + wayY * wayY + wayZ * wayZ);
-        boolean pulls = WinchRule.pulls(winch, held, distance);
+        double distance = Math.sqrt(wayX * wayX + wayZ * wayZ);
+        boolean isBelow = bank > y + 1.0 && hookZ > WALL;
+        double yaw = car.heading + car.slip;
+        double ahead = wayX * Math.sin(yaw) + wayZ * Math.cos(yaw);
+        boolean isRearOver = bank > y - 1.0 && z - 1.68 < WALL;
+        boolean stands = car.standing && !winch.isLifted() && !isRearOver;
+        if (WinchRule.hasPassed(ahead, stands, isBelow)) {
+            WinchRule.passed(winch);
+            hookX = Double.NaN;
+            distance = Double.NaN;
+        }
+        boolean pulls = WinchRule.pulls(winch, held, distance, isBelow);
         double oldYaw = car.heading + car.slip;
         CarModel.step(car, WinchRule.keys(winch, car, held), JEEP, 3.37, 1.0, 1.0, false);
         if (pulls) {
-            WinchRule.pull(winch, car, held, wayX, wayZ, NOSE - REAR, y, JEEP.extras());
+            WinchRule.Cable cable = new WinchRule.Cable(wayX, wayZ, NOSE - REAR);
+            WinchRule.pull(winch, car, held, cable, y, JEEP.extras());
         }
 
         double step = CarModel.wantedForward(car);
@@ -473,6 +611,9 @@ class WinchRuleTest {
         CarModel.afterMove(car, rearX, rearZ, way.x, way.z, way.cutX || way.cutZ);
 
         WinchRule.moved(winch, car, y, Math.abs(step), Math.hypot(way.x, way.z));
+        if (WinchRule.isBlocked(winch) && !onlyAnimalsAhead) {
+            WinchRule.stoppedByBlocks(winch);
+        }
         if (WinchRule.mayLift(winch)
                 && (hookY > y + WINCH_UP
                         || WinchRule.isBankLow(winch, space, boxes, x, z, rearX, rearZ))) {
@@ -485,6 +626,8 @@ class WinchRuleTest {
                 space.at(x, y, z).move(boxes, 0.0, -0.05, 0.0, 0.0, way);
                 y += way.y;
             }
+        } else if (car.standing && car.airTicks > 0) {
+            CarModel.endFlight(car);
         }
     }
 }
