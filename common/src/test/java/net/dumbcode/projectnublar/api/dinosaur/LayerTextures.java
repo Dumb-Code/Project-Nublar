@@ -18,15 +18,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.Constants;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The shipped layer textures and the faces of the shipped models, for the tests that measure them:
- * {@link SpeciesPalettesTest} and {@link VelociraptorLayersTest}.
+ * {@link SpeciesPalettesTest}, {@link VelociraptorLayersTest} and {@code SkinAssetTest}.
  */
-final class LayerTextures {
+public final class LayerTextures {
     /** The other gender's crest bone, which {@code DinosaurRenderer} hides (Brachiosaurus only). */
     private static final Map<Gender, String> HIDDEN_CREST =
             Map.of(Gender.MALE, "crestFemale1", Gender.FEMALE, "crestMale1");
@@ -36,18 +40,73 @@ final class LayerTextures {
     }
 
     /**
-     * Reads one layer texture.
+     * Reads one layer texture of the base set on its own model.
      *
      * @param species the path of the species' id
-     * @param sex the sex whose folder holds the texture
+     * @param sex the sex that draws the texture
      * @param layer the layer name
      * @return the texels
      * @throws IOException if the file cannot be read
      */
     static Texture read(String species, Gender sex, String layer) throws IOException {
-        String path =
-                "/assets/projectnublar/textures/entity/%s/%s/%s.png"
-                        .formatted(species, sex.name().toLowerCase(Locale.ROOT), layer);
+        List<SpeciesLayers.Layer> rows =
+                SpeciesLayers.of(Constants.modLoc(species), SkinSets.BASE, sex);
+        return read(fileOf(species, "", null, isShared(rows, layer), sex, layer));
+    }
+
+    /**
+     * Returns the file of a layer by the path rules of the game.
+     *
+     * @param species the path of the species' id
+     * @param set the skin set of the layer
+     * @param model the model that draws it; null for the model of the species
+     * @param sex the sex that draws it
+     * @param layer the layer name
+     * @return the path from {@code textures/entity/} on
+     */
+    public static String fileOf(
+            String species, SkinSet set, @Nullable Identifier model, Gender sex, String layer) {
+        Identifier id = Constants.modLoc(species);
+        boolean isOwn = Objects.equals(set.model().map(SkinModel::files).orElse(null), model);
+        return fileOf(
+                species,
+                set.textureSet(),
+                isOwn ? null : (model == null ? id : model).getPath(),
+                isShared(SpeciesLayers.fitted(id, set, model, sex), layer),
+                sex,
+                layer);
+    }
+
+    private static String fileOf(
+            String species,
+            String textureSet,
+            @Nullable String otherModel,
+            boolean isShared,
+            Gender sex,
+            String layer) {
+        return species
+                + "/"
+                + (textureSet.isEmpty() ? "" : textureSet + "/")
+                + (otherModel == null ? "" : "on_" + otherModel + "/")
+                + (isShared ? "shared" : sex.name().toLowerCase(Locale.ROOT))
+                + "/"
+                + layer
+                + ".png";
+    }
+
+    private static boolean isShared(List<SpeciesLayers.Layer> rows, String layer) {
+        return rows.stream().anyMatch(row -> row.name().equals(layer) && row.sharedByGenders());
+    }
+
+    /**
+     * Reads one texture.
+     *
+     * @param file the path from {@code textures/entity/} on, as {@link #fileOf} gives it
+     * @return the texels
+     * @throws IOException if the file cannot be read
+     */
+    public static Texture read(String file) throws IOException {
+        String path = "/assets/projectnublar/textures/entity/" + file;
         try (InputStream stream = LayerTextures.class.getResourceAsStream(path)) {
             assertNotNull(stream, path + " is not on the test class path");
             BufferedImage image = ImageIO.read(stream);
@@ -63,7 +122,18 @@ final class LayerTextures {
      * gender's crest left out. A texel that no face uses never draws.
      */
     static boolean[] onModel(String species, Gender sex, int width, int height) throws IOException {
-        JsonObject geo = geo(species, sex);
+        return onModel(species, null, sex, width, height);
+    }
+
+    /**
+     * Whether each texel lies on a face of a model, as {@link #onModel(String, Gender, int, int)}.
+     *
+     * @param model the model of a skin set; null for the one that the sex has from its species
+     */
+    static boolean[] onModel(
+            String species, @Nullable Identifier model, Gender sex, int width, int height)
+            throws IOException {
+        JsonObject geo = model == null ? geo(species, sex) : geo(model.getPath());
         JsonObject description = geo.getAsJsonObject("description");
         double scaleX = (double) width / GsonHelper.getAsInt(description, "texture_width");
         double scaleY = (double) height / GsonHelper.getAsInt(description, "texture_height");
@@ -109,7 +179,16 @@ final class LayerTextures {
                         ? LayerTextures.class.getResource(folder + "_male.geo.json")
                         : null;
         URL url = male != null ? male : LayerTextures.class.getResource(folder + ".geo.json");
-        assertNotNull(url, folder + ".geo.json is not on the test class path");
+        return geo(url, folder);
+    }
+
+    private static JsonObject geo(String model) throws IOException {
+        String path = "/assets/projectnublar/geckolib/models/entity/" + model;
+        return geo(LayerTextures.class.getResource(path + ".geo.json"), path);
+    }
+
+    private static JsonObject geo(@Nullable URL url, String path) throws IOException {
+        assertNotNull(url, path + ".geo.json is not on the test class path");
         try (Reader reader = new InputStreamReader(url.openStream(), StandardCharsets.UTF_8)) {
             return GsonHelper.parse(reader)
                     .getAsJsonArray("minecraft:geometry")
@@ -181,5 +260,5 @@ final class LayerTextures {
      * @param height the height in texels
      * @param argb the texels, row by row
      */
-    record Texture(int width, int height, int[] argb) {}
+    public record Texture(int width, int height, int[] argb) {}
 }

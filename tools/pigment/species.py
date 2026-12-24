@@ -10,7 +10,7 @@ ART = ROOT / "common/src/main/resources/assets/projectnublar"
 TX, MODELS = ART / "textures/entity", ART / "geckolib/models/entity"
 # Layers in drawing order, as the game stacks them, without eyelids. A Triceratops shows one horn layer.
 TRIKE_F = "base belly osteoderms toes mouth nostrils eyes horn1".split()
-TRIKE_M = "base midtone darkercolor pattern head brown spots toes mouth eyesockets nostrils eyes horn1_v2".split()
+TRIKE_M = "base midtone darkercolor pattern head brown spots toes mouth eyesockets nostrils eyes horn1".split()
 SKINS = {
     ("tyrannosaurus_rex", "", "male"): "base belly yellow back pattern feet mouth teeth eyes nostrils claws".split(),
     ("tyrannosaurus_rex", "", "female"): "base belly back pattern mouth teeth eyes nostrils claws".split(),
@@ -35,13 +35,9 @@ SKINS = {
     ("dilophosaurus", "jptg", "female"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
     ("dilophosaurus", "jptg", "male"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
 }
-# Cut from the artist's JWD skin and approved (the lead, 2026-12-23). Task 27 copies it over the male's files in the mod.
-DRAFTS = {("dilophosaurus", "", "male"): ROOT / "docs/mockups/skins/dilophosaurus-jp-male"}
 
 
 def layer_file(species, texture_set, sex, layer):
-    if (species, texture_set, sex) in DRAFTS:
-        return DRAFTS[species, texture_set, sex] / f"{layer}.png"
     base = TX / species / texture_set if texture_set else TX / species
     own = base / sex / f"{layer}.png"
     return own if own.exists() else base / "shared" / f"{layer}.png"

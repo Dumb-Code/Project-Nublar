@@ -751,11 +751,14 @@ class HatchColoursTest {
         }
     }
 
-    /** Every colour layer of the six files is a row of its sex, so the table changes no hatch. */
+    /**
+     * Every colour layer of the six files but the fitted crest is a row of its sex, so the table
+     * changes no other colour of a hatch.
+     */
     @Test
     void theLayerTableChangesNoColourOfAShippedSpecies() {
         for (String name : SpeciesDataCodecTest.SHIPPED) {
-            SpeciesData species = SpeciesDataCodecTest.shipped(name);
+            SpeciesData species = SpeciesDataCodecTest.shippedWithNoCrest(name);
             var rows = new SpeciesLayers.OfSpecies(Constants.modLoc(name));
             for (int seed = 0; seed < 20; seed++) {
                 HatchColours.Result hatch =

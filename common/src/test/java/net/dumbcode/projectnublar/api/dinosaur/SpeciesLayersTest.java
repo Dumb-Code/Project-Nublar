@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
@@ -27,16 +29,18 @@ import org.junit.jupiter.api.Test;
  * has no registered entity type, so the lists of that day are written out here. Before the table,
  * the male Tyrannosaurus layers {@code feet} and {@code yellow} and the male Brachiosaurus layer
  * {@code blue} stood in the shared list behind a gender test, so the female lists here do not hold
- * them. Two things are newer than that day, from F1.5b Task 17: the male Brachiosaurus {@code blue}
- * drew fixed and is a colour layer at the same place, and the Velociraptor had only its {@code
- * base}.
+ * them. Some things are newer than that day: the male Brachiosaurus {@code blue} drew fixed and is a
+ * colour layer at the same place; the Velociraptor had only its {@code base}; every species has
+ * eyelids; a Triceratops has the yellow tips of its horns; and the male Dilophosaurus has a skin of
+ * its own, with three layers fewer than the female.
  */
 class SpeciesLayersTest {
     private static final int FIXED = -1;
 
     /**
      * The twelve Triceratops horn layers that {@code withTriceratopsHorns} put after the other
-     * layers of both sexes: horn set 1 to 4, each in brown, grey and black.
+     * layers of both sexes, horn set 1 to 4, each in brown, grey and black, and after them the
+     * yellow tips of each horn set.
      */
     private static final List<Row> HORNS =
             List.of(
@@ -51,7 +55,11 @@ class SpeciesLayersTest {
                     row("horn3_black", FIXED),
                     row("horn4", FIXED),
                     row("horn4_grey", FIXED),
-                    row("horn4_black", FIXED));
+                    row("horn4_black", FIXED),
+                    row("horn1_yellow", FIXED),
+                    row("horn2_yellow", FIXED),
+                    row("horn3_yellow", FIXED),
+                    row("horn4_yellow", FIXED));
 
     /** The lists of that day by species path and sex, in list order. */
     private static final Map<String, Map<Gender, List<Row>>> BEFORE_THE_TABLE =
@@ -67,7 +75,8 @@ class SpeciesLayersTest {
                                     row("teeth", FIXED),
                                     row("eyes", FIXED),
                                     row("nostrils", FIXED),
-                                    row("claws", FIXED)),
+                                    row("claws", FIXED),
+                                    row("eyelids", FIXED)),
                             List.of(
                                     row("base", 0),
                                     row("belly", 2),
@@ -79,7 +88,8 @@ class SpeciesLayersTest {
                                     row("nostrils", FIXED),
                                     row("claws", FIXED),
                                     row("feet", 3, "mouth"),
-                                    row("yellow", 2, "back"))),
+                                    row("yellow", 2, "back"),
+                                    row("eyelids", FIXED))),
                     "velociraptor",
                     sexes(
                             List.of(
@@ -92,7 +102,8 @@ class SpeciesLayersTest {
                                     row("claws", FIXED),
                                     row("mouth", FIXED),
                                     row("nostrils", FIXED),
-                                    row("eyes", FIXED)),
+                                    row("eyes", FIXED),
+                                    row("eyelids", FIXED)),
                             List.of(
                                     row("base", 0),
                                     row("belly", 2),
@@ -103,9 +114,10 @@ class SpeciesLayersTest {
                                     row("claws", FIXED),
                                     row("mouth", FIXED),
                                     row("nostrils", FIXED),
-                                    row("eyes", FIXED))),
+                                    row("eyes", FIXED),
+                                    row("eyelids", FIXED))),
                     "dilophosaurus",
-                    sexes(dilophosaurus(), dilophosaurus()),
+                    sexes(femaleDilophosaurus(), maleDilophosaurus()),
                     "triceratops",
                     sexes(
                             withHorns(
@@ -137,7 +149,8 @@ class SpeciesLayersTest {
                                     row("eyes", FIXED),
                                     row("mouth", FIXED),
                                     row("nostrils", FIXED),
-                                    row("toes", FIXED)),
+                                    row("toes", FIXED),
+                                    row("eyelids", FIXED)),
                             List.of(
                                     row("back", 1),
                                     row("belly", 2, "back"),
@@ -145,7 +158,8 @@ class SpeciesLayersTest {
                                     row("eyes", FIXED),
                                     row("mouth", FIXED),
                                     row("nostrils", FIXED),
-                                    row("toes", FIXED))),
+                                    row("toes", FIXED),
+                                    row("eyelids", FIXED))),
                     "gallimimus",
                     sexes(
                             List.of(
@@ -211,6 +225,161 @@ class SpeciesLayersTest {
         }
     }
 
+    /**
+     * The layers of each other skin set as the artist stacked them. A name in brackets is a detail
+     * layer, and a star marks a layer with one file for both sexes.
+     */
+    @Test
+    void eachSetHasItsOwnLayersInTheOrderOfTheArtist() {
+        assertSet(
+                "velociraptor",
+                "sorna",
+                "base belly stripes eyesockets feet (claws)* (mouth)* (nostrils) (eyes) (eyelids)",
+                "base belly red stripes blue eyesockets (claws)* (mouth)* (nostrils) (eyes) quills"
+                        + " (eyelids)");
+        String jptg =
+                "base* back* belly* pattern* whiteoutline* (mouth)* (nostrils)* (teeth)* (eyes)*"
+                        + " (frills)* (frillsgreen)* (frillsred)* (claws)* (eyelids)*";
+        assertSet("dilophosaurus", "jptg", jptg, jptg);
+        String horns =
+                " (horn1)* (horn1_grey)* (horn1_black)* (horn2)* (horn2_grey)* (horn2_black)*"
+                        + " (horn3)* (horn3_grey)* (horn3_black)* (horn4)* (horn4_grey)*"
+                        + " (horn4_black)* (horn1_yellow)* (horn2_yellow)* (horn3_yellow)*"
+                        + " (horn4_yellow)*";
+        assertSet(
+                "triceratops",
+                "sorna",
+                "belly midtone darkgreen purple feet (toes)* (mouth) snout eyesockets (nostrils)*"
+                        + " (eyes)* (eyelids)"
+                        + horns,
+                "belly midtone darkgreen feet white osteoderms (toes)* (mouth) (nostrils)* (eyes)*"
+                        + " (eyelids)"
+                        + horns);
+        String brachiosaurus =
+                "red belly* stripes (eyes)* (mouth)* (nostrils)* (toes)* (eyelids)";
+        assertSet("brachiosaurus", "sorna", brachiosaurus, brachiosaurus);
+        assertSet(
+                "gallimimus",
+                "jw",
+                "darker-color belly stripes (claws) (nostrils)* (mouth)* (eyes)* (eyelids)",
+                "lighter-color head-light body-spots white leg-spots (claws) (nostrils)* (mouth)*"
+                        + " (eyes)* (eyelids)");
+    }
+
+    /** A young of a JW male takes the white of its father as its belly. */
+    @Test
+    void theWhiteOfTheMaleJwGallimimusIsItsBelly() {
+        List<String> bellies =
+                SpeciesLayers.of(Constants.modLoc("gallimimus"), "jw", Gender.MALE).stream()
+                        .filter(layer -> layer.kind() == SpeciesLayers.Kind.BELLY)
+                        .map(SpeciesLayers.Layer::name)
+                        .toList();
+
+        assertEquals(List.of("white"), bellies);
+    }
+
+    /** What each body can wear of the other set of its species, so a young can mix the two. */
+    @Test
+    void theRaptorAndTheBrachiosaurusHaveLayersForTheModelOfTheirOtherSet() {
+        assertFitted(
+                "velociraptor",
+                "",
+                "velociraptor_sorna",
+                "base belly back stripes head feet crest",
+                "base belly yellow stripes head feet crest");
+        assertFitted(
+                "velociraptor",
+                "sorna",
+                null,
+                "base belly stripes eyesockets feet crest",
+                "base belly red stripes blue eyesockets quills crest");
+        assertFitted(
+                "brachiosaurus",
+                "",
+                "brachiosaurus_sorna",
+                "base back belly",
+                "base back belly blue");
+        assertFitted(
+                "brachiosaurus",
+                "sorna",
+                null,
+                "base red belly* stripes",
+                "base red belly* stripes");
+        // A model that nothing was painted for.
+        assertFitted("velociraptor", "", "brachiosaurus_sorna", "", "");
+        assertFitted("velociraptor", "sorna", "brachiosaurus_sorna", "", "");
+        assertFitted("triceratops", "sorna", "velociraptor_sorna", "", "");
+    }
+
+    /** A young gets the crest and the quills each from one parent, and shows one crest. */
+    @Test
+    void theCrestAndTheQuillsAreTraitsAndTheCrestHidesTheOneOfTheBody() {
+        for (Gender sex : Gender.values()) {
+            SpeciesLayers.Layer nublar =
+                    fitted("velociraptor", "", "velociraptor_sorna", sex).getLast();
+            SpeciesLayers.Layer sorna = fitted("velociraptor", "sorna", null, sex).getLast();
+
+            assertEquals("crest", nublar.trait());
+            assertEquals("crest", sorna.trait());
+            assertEquals(
+                    Set.of(
+                            "crest1LSorna",
+                            "crest2LSorna",
+                            "crest3LSorna",
+                            "crest4LSorna",
+                            "crest1RSorna",
+                            "crest2RSorna",
+                            "crest3RSorna",
+                            "crest4RSorna"),
+                    Set.copyOf(nublar.hides()));
+            assertEquals(
+                    Set.of("crest1LNublar", "crest2LNublar", "crest1RNublar", "crest2RNublar"),
+                    Set.copyOf(sorna.hides()));
+        }
+        for (SpeciesLayers.Layer row :
+                SpeciesLayers.of(Constants.modLoc("velociraptor"), "sorna", Gender.MALE)) {
+            assertEquals(row.name().equals("quills") ? "quills" : null, row.trait(), row.name());
+            assertEquals(List.of(), row.hides(), row.name());
+        }
+    }
+
+    /** Checks the rows of a set for each sex, on its own model. */
+    private static void assertSet(String species, String set, String female, String male) {
+        Identifier id = Constants.modLoc(species);
+        String where = species + " " + set;
+        assertEquals(female, words(SpeciesLayers.of(id, set, Gender.FEMALE)), where + " female");
+        assertEquals(male, words(SpeciesLayers.of(id, set, Gender.MALE)), where + " male");
+    }
+
+    private static void assertFitted(
+            String species, String set, @Nullable String model, String female, String male) {
+        String where = species + " " + set + " on " + model;
+        assertEquals(female, words(fitted(species, set, model, Gender.FEMALE)), where + " female");
+        assertEquals(male, words(fitted(species, set, model, Gender.MALE)), where + " male");
+    }
+
+    /** The rows of a shipped skin set for a model; null for the model of the species. */
+    private static List<SpeciesLayers.Layer> fitted(
+            String species, String setId, @Nullable String model, Gender sex) {
+        SkinSet set = SkinSets.resolve(SkinSets.of(SpeciesDataCodecTest.shipped(species)), setId);
+        assertEquals(setId, set.id(), species);
+        return SpeciesLayers.fitted(
+                Constants.modLoc(species),
+                set,
+                model == null ? null : Constants.modLoc(model),
+                sex);
+    }
+
+    private static String words(List<SpeciesLayers.Layer> rows) {
+        return rows.stream()
+                .map(row ->
+                        (row.kind() == SpeciesLayers.Kind.DETAIL
+                                        ? "(" + row.name() + ")"
+                                        : row.name())
+                                + (row.sharedByGenders() ? "*" : ""))
+                .collect(Collectors.joining(" "));
+    }
+
     @Test
     void aHornLayerIsADetail() {
         Identifier triceratops = Constants.modLoc("triceratops");
@@ -247,8 +416,25 @@ class SpeciesLayersTest {
         assertEquals(List.of(), DinoLayerLists.bySex(stegosaurus).forAnimal(true));
     }
 
-    /** The Dilophosaurus list of both sexes: the art has the red on top of the white outline. */
-    private static List<Row> dilophosaurus() {
+    /** The male skin has no paint for the white outline and two layers of the frill. */
+    private static List<Row> maleDilophosaurus() {
+        return List.of(
+                row("back", 1),
+                row("belly", 2),
+                row("pattern", 3),
+                row("red", 3),
+                row("mouth", FIXED),
+                row("nostrils", FIXED),
+                row("teeth", FIXED),
+                row("eyes", FIXED),
+                row("frills", FIXED),
+                row("frillsred", FIXED),
+                row("claws", FIXED),
+                row("eyelids", FIXED));
+    }
+
+    /** The female Dilophosaurus: the art has the red on top of the white outline. */
+    private static List<Row> femaleDilophosaurus() {
         return List.of(
                 row("back", 1),
                 row("belly", 2),
@@ -263,7 +449,8 @@ class SpeciesLayersTest {
                 row("frillsgreen", FIXED),
                 row("frillswhite", FIXED),
                 row("frillsred", FIXED),
-                row("claws", FIXED));
+                row("claws", FIXED),
+                row("eyelids", FIXED));
     }
 
     private static List<Row> withHorns(Row... rows) {

@@ -1,30 +1,44 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.HatchInput;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
+import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SkinData;
 import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
 import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
@@ -62,7 +76,8 @@ import net.tslat.smartbrainlib.util.BrainUtil;
  * <p>The species files need no set for these tests: a test that needs one gives a species the set
  * {@link #SET}, as a data pack does, and puts the loaded records back. So such a test runs only on
  * the GameTest server ({@link SpeciesRecordSwap}), in an environment of its own. The tests of the
- * female Dilophosaurus and the male Tyrannosaurus read the shipped records.
+ * female Dilophosaurus, of the male Tyrannosaurus and of the sets that the mod has itself read the
+ * shipped records.
  */
 public final class SkinSetGameTests {
     private static final String SET = "test";
@@ -95,6 +110,196 @@ public final class SkinSetGameTests {
 
     private SkinSetGameTests() {
         throw new AssertionError("No SkinSetGameTests instances");
+    }
+
+    // The sets of the mod.
+
+    /**
+     * The five species with a second look: the fossils of these biomes give it, each sex has its
+     * own layers there, and each of those that takes a colour has one to hatch in.
+     */
+    public static void eachBetaSetIsListedWithItsRowsForBothSexes(GameTestHelper helper) {
+        assertSets(helper, EntityInit.TYRANNOSAURUS_REX.get(), "", Set.of(), 0, 0);
+        assertSets(
+                helper,
+                EntityInit.VELOCIRAPTOR.get(),
+                "sorna",
+                Set.of(BiomeGroup.BADLANDS, BiomeGroup.HILLS, BiomeGroup.CAVES),
+                10,
+                12);
+        assertSets(
+                helper,
+                EntityInit.DILOPHOSAURUS.get(),
+                "jptg",
+                Set.of(BiomeGroup.BADLANDS),
+                14,
+                14);
+        assertSets(
+                helper,
+                EntityInit.TRICERATOPS.get(),
+                "sorna",
+                Set.of(
+                        BiomeGroup.BADLANDS, BiomeGroup.FOREST, BiomeGroup.TAIGA, BiomeGroup.HILLS),
+                28,
+                27);
+        assertSets(
+                helper,
+                EntityInit.BRACHIOSAURUS.get(),
+                "sorna",
+                Set.of(BiomeGroup.DESERT, BiomeGroup.FOREST, BiomeGroup.HILLS),
+                8,
+                8);
+        assertSets(
+                helper,
+                EntityInit.GALLIMIMUS.get(),
+                "jw",
+                Set.of(BiomeGroup.BADLANDS, BiomeGroup.CAVES),
+                8,
+                10);
+        helper.succeed();
+    }
+
+    /**
+     * Checks the sets that the server loaded for a species.
+     *
+     * @param second the id of the set beside the base set; empty for none
+     * @param biomes the biome groups of that set
+     * @param femaleRows how many layers its female has
+     * @param maleRows how many layers its male has
+     */
+    private static void assertSets(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            String second,
+            Set<BiomeGroup> biomes,
+            int femaleRows,
+            int maleRows) {
+        SpeciesData species = SpeciesRegistry.get(type);
+        Identifier id = EntityType.getKey(type);
+        List<SkinSet> sets = SkinSets.of(species);
+        List<String> expected =
+                second.isEmpty() ? List.of(SkinSets.BASE) : List.of(SkinSets.BASE, second);
+        helper.assertValueEqual(sets.stream().map(SkinSet::id).toList(), expected, "sets of " + id);
+        if (second.isEmpty()) {
+            return;
+        }
+        SkinSet set = sets.getLast();
+        helper.assertValueEqual(Set.copyOf(set.biomeGroups()), biomes, "the biomes of " + id);
+        for (Gender sex : Gender.values()) {
+            String what = id + " " + second + " " + sex;
+            List<SpeciesLayers.Layer> rows = SpeciesLayers.of(id, second, sex);
+            helper.assertValueEqual(
+                    rows.size(), sex == Gender.MALE ? maleRows : femaleRows, "the layers of " + what);
+            for (SpeciesLayers.Layer row : rows) {
+                VariantLayer key = new VariantLayer(second, row.name());
+                boolean hasColours =
+                        species.look().palettes().stream()
+                                .anyMatch(entry -> entry.key().equals(key) && entry.isFor(sex));
+                helper.assertValueEqual(
+                        hasColours,
+                        row.kind() != SpeciesLayers.Kind.DETAIL,
+                        "colours for " + row.name() + " of " + what);
+            }
+        }
+    }
+
+    /** The Sorna Velociraptor has a longer head, and is as tall as every Velociraptor. */
+    public static void aSornaVelociraptorHasItsOwnModelFiles(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur nublar = spawn(helper, type, SkinSets.BASE);
+        Dinosaur sorna = spawn(helper, type, "sorna");
+
+        helper.assertValueEqual(
+                nublar.drawnModel(), Constants.modLoc("velociraptor"), "the Nublar model");
+        helper.assertValueEqual(
+                sorna.drawnModel(), Constants.modLoc("velociraptor_sorna"), "the Sorna model");
+        assertNear(helper, BodyMass.heightBlocks(sorna), 2.1, "the height");
+        assertNear(helper, 3.515 * sorna.scaleFactor(), 2.1, "the drawn height");
+        nublar.discard();
+        sorna.discard();
+        helper.succeed();
+    }
+
+    /** Only the Sorna male has quills on his head. */
+    public static void theMaleSornaSetHasTheQuillRowAndTheFemaleHasNot(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        List<SkinSet> sets = SkinSets.of(SpeciesRegistry.get(type));
+        LookRows.Fitted rows = new SpeciesLayers.OfSpecies(EntityType.getKey(type));
+        VariantLayer quills = new VariantLayer("sorna", "quills");
+
+        helper.assertTrue(
+                LookRows.defaultOrder(rows, sets, "sorna", Gender.MALE).contains(quills),
+                "a Sorna male has no quills");
+        helper.assertFalse(
+                LookRows.available(rows, sets, "sorna", Gender.FEMALE).contains(quills),
+                "a Sorna female can have quills");
+        helper.assertFalse(
+                LookRows.defaultOrder(rows, sets, SkinSets.BASE, Gender.MALE).contains(quills),
+                "a Nublar male has quills");
+        helper.succeed();
+    }
+
+    /**
+     * Each body with its own crest or the other one, with head quills or none. The Sequencer takes
+     * all eight for a male on a drive that has all of the DNA and a hatch of each set.
+     */
+    public static void eachOfTheEightMaleRaptorLooksPassesTheLayerCheck(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        List<SkinSet> sets = SkinSets.of(SpeciesRegistry.get(type));
+        LookRows.Fitted rows = new SpeciesLayers.OfSpecies(EntityType.getKey(type));
+        DNAData sample = new DNAData();
+        sample.setEntityType(type);
+        sample.setDnaPercentage(1);
+        DriveData drive =
+                DriveData.EMPTY
+                        .withSample(sample)
+                        .withId(new UUID(27, 1))
+                        .withHatch(type)
+                        .withHatch(type, "sorna");
+        EditContext context =
+                EditContext.of(drive, BaseSpecies.of(type, SpeciesRegistry::get));
+        VariantLayer quills = new VariantLayer("sorna", "quills");
+        for (String body : List.of(SkinSets.BASE, "sorna")) {
+            String other = body.equals(SkinSets.BASE) ? "sorna" : SkinSets.BASE;
+            for (boolean hasOtherCrest : new boolean[] {false, true}) {
+                for (boolean hasQuills : new boolean[] {false, true}) {
+                    List<VariantLayer> order =
+                            new ArrayList<>(LookRows.defaultOrder(rows, sets, body, Gender.MALE));
+                    order.remove(quills);
+                    if (hasQuills) {
+                        order.add(quills);
+                    }
+                    if (hasOtherCrest) {
+                        order.add(new VariantLayer(other, "crest"));
+                    }
+                    helper.assertValueEqual(
+                            EditRules.check(maleRaptor(type, body, order), context),
+                            EditVerdict.OK,
+                            "the body '%s', the other crest %s, quills %s"
+                                    .formatted(body, hasOtherCrest, hasQuills));
+                }
+            }
+            // The body paints its own crest, so there is no layer of it for this body.
+            helper.assertValueEqual(
+                    EditRules.check(
+                            maleRaptor(type, body, List.of(new VariantLayer(body, "crest"))),
+                            context),
+                    EditVerdict.PHENOTYPE_LAYER_INVALID,
+                    "the own crest on the body '" + body + "'");
+        }
+        helper.succeed();
+    }
+
+    private static DinoData maleRaptor(
+            EntityType<?> type, String body, List<VariantLayer> order) {
+        DinoData wish = new DinoData();
+        wish.setBaseDino(type);
+        wish.setBasePercentage(100);
+        LayerPicks picks = new LayerPicks(Map.of(BaseSpecies.BASE_LAYER, body), order);
+        Phenotype look = new Phenotype(Optional.of(body), Optional.empty(), Optional.of(picks));
+        return wish.withGenderChoice(GenderChoice.MALE, true)
+                .withLookChoices(
+                        new LookChoices(look, Optional.empty(), Optional.empty(), List.of()));
     }
 
     // Size.

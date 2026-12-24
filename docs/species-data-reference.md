@@ -36,11 +36,11 @@ How to read the table:
 | `lab_hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a lab egg hatches | planned: F1.9 |
 | `incubation_minutes` | `breeding` | whole number | Required. In minutes | planned: F1.9 |
 | `growth_days` | `growth` | whole number | Required. Not negative. In-game days from hatch to full size. With 0 each animal is an adult at once | `GrowthPass`, `Dinosaur`, `SpeciesProjection` |
-| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll), `GrowthPass`; planned: F2.4 |
+| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll), `GrowthPass`, `SkinSets` |
 | `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max`. The size roll at hatch gives no adult below it: the factor is at least `height_range_min` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
 | `height_range_max` | `growth` | number | Optional. 0.01 to 15. The size roll at hatch gives no adult above it: the factor is at most `height_range_max` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
 | `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height, each above 0 and at most 1. `hatchling` is at most `infant` | `GrowthPass` |
-| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights | `CloneRoll` |
+| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights. Each weight times `base_height_blocks` is 0.01 to 15 | `CloneRoll`, `SpeciesProjection` (for the previews of the Sequencer) |
 | `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |
 | `sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. A cathemeral species needs it. Each window is inside 0 to 24,000 and starts before it ends | `SpeciesData` (for `Rest`, `HerdNeeds`, `JourneyPolicy`) |
 | `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.12 |
@@ -67,7 +67,7 @@ How to read the table:
 | `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
-| `variants` | `look` | list of objects (see "Skin sets") | Optional, default empty. At most 16 entries. The skin sets of the species beside its base set. A value that is no list, or a list that is too long, stops the file; a mistake in one entry leaves out only that set. No Beta file sets it | `SkinSets`, `BaseSpecies`, `SpeciesValidation`; drawn from F2.4 |
+| `variants` | `look` | list of objects (see "Skin sets") | Optional, default empty. At most 16 entries. The skin sets of the species beside its base set. A value that is no list, or a list that is too long, stops the file; a mistake in one entry leaves out only that set. Every Beta file but the one of the Tyrannosaurus has one | `SkinSets`, `BaseSpecies`, `SkinLooks`, `SpeciesValidation` |
 | `named_variants` | `look` | list of objects (see "Named variants") | Optional, default empty. At most 16 entries. Variants with a name and gene values of their own, which the player picks in the Variant row of the Edit tab. No Beta file sets it | `BaseSpecies`, `SpeciesValidation` |
 | `palettes` | `look` | list of objects (see below) | Optional, default empty. At most 96 entries. Each variant and layer can have one entry per sex or one for both. The hatch rolls natural colours for layers with an applicable entry | `CloneRoll`, layer recolour |
 | `colour_range` | `look` | number | Optional, default 1.0. 0 to 3. Scales how far each rolled colour lies from its layer's centre: below 1 narrows the species' colours, above 1 widens them | `CloneRoll` |
@@ -89,8 +89,8 @@ How to read the table:
 | `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
 | `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
-| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`. The eyes of a species with no block stay dark (D812) | planned: F2.4 |
-| `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | planned: F2.4 |
+| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
+| `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | `SkinData`, `GlowMasks` |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.12 |
@@ -236,6 +236,8 @@ A species that lists no family has one by itself: the lead is the layer `base`, 
 
 No two colour layers of an animal may look the same shade. So each species needs palettes that can give every layer of the animal's own set a shade of its own, for each sex. The game checks this at each data pack load, after the other rules. It goes through the layers in this order: family leads, family members, link leads, then the others. An offset layer and a link follower go with the layer that they follow. Each layer takes the first colour of its palettes that is at least `colors.min_difference` (3.5 ΔE00) from the layers before it, on the colour that the game draws. The check tries hues in steps of 5 degrees, saturations in steps of 5 and lightnesses in steps of 2, and both ends of each range. A link follower must have palette colours inside its lead's hue ± `colors.family_hue_span` and lightness ± `colors.lightness_step`.
 
+A layer that an animal of the set draws only on another model, such as the `crest` of the Velociraptor, is left out of the check.
+
 When a layer finds no colour, the file does not load, and the log names the species, the sex and the layer. When a built-in file of the mod fails with the `colors` values of the server config, the whole game uses the default `colors.min_difference`, `colors.family_hue_span` and `colors.lightness_step` until these values change, and the log gets one line. The game tests the values at each data load and each time the server config loads or changes. At a world start the data packs load before the server config, so the files are checked with the default values first, and again when the config loads with other ones. A later change of the config checks the files at the next `/reload`.
 
 ## Skin sets
@@ -248,6 +250,12 @@ A skin set is one look of a species, for example the Sorna skin of the Velocirap
     "id": "sorna",
     "texture_set": "sorna",
     "biome_groups": ["badlands", "hills", "caves"],
+    "model": {
+      "files": "projectnublar:velociraptor_sorna",
+      "height_blocks": 3.515,
+      "bounds_width": 10.348,
+      "bounds_height": 3.515
+    },
     "overrides": {
       "growth": { "base_height_blocks": 2.3 }
     }
@@ -286,6 +294,35 @@ A mistake costs as little as it can:
 
 An animal with an `id` that its species does not have, for example after a data pack is gone, wears the base set and has the values of the species. It keeps its `id`: when the set comes back, the animal wears it again.
 
+### The skin sets of the mod
+
+Every biome group that this table does not name for a species gives the base set of that species. The Tyrannosaurus has only its base set.
+
+| Species | `id` | Look | Model | Biome groups |
+| --- | --- | --- | --- | --- |
+| Velociraptor | `sorna` | Sorna, with the Sorna crest. The male has quills on his head | `velociraptor_sorna` | badlands, hills, caves |
+| Dilophosaurus | `jptg` | One body for both sexes. The colours of the male are weaker (`male_colour_strength` 0.65) | of the species | badlands |
+| Triceratops | `sorna` | Sorna | of the species | badlands, forest, taiga, hills |
+| Brachiosaurus | `sorna` | Sorna | `brachiosaurus_sorna` | desert, forest, hills |
+| Gallimimus | `jw` | JW | of the species | badlands, caves |
+
+### The textures of a skin set
+
+The class `SpeciesLayers` lists the layers of each set of the mod. A set that it does not know, such as one of a data pack, has the layers of the base set and its own files. `docs/art/f2.4-art-manifest.md` lists every file. A path starts at `assets/projectnublar/textures/entity/<species>/`:
+
+| File | What |
+| --- | --- |
+| `<male or female>/<layer>.png` | A layer of the base set |
+| `<texture_set>/<male or female>/<layer>.png` | A layer of another set |
+| `shared/<layer>.png` in place of the folder of the sex | A layer with one file for both sexes. Its row in `SpeciesLayers` says so |
+| `on_<model>/` in front of the folder of the sex | A layer that was painted again for the model of another set, so a young of two sets can wear it. For example `sorna/on_velociraptor/male/quills.png` |
+
+A set that lacks a file draws as the base set, and the log names the file. The layer `crest` of a Velociraptor set has files for the other model only, because the body layers paint the crest of their own model.
+
+### Colours of a pigment condition
+
+An albino, a melanistic or another animal with a pigment condition takes its colours from `assets/projectnublar/pigment/<species>.json`. That file has one entry for each skin set and sex, with the layers by their names here. A resource pack can replace it. `tools/pigment/README.md`, "The table", describes the keys.
+
 ## Named variants
 
 A named variant is a skin set with a name and gene values of its own, for example a Velociraptor with the name `blue`. The player can pick one in the Variant row of the Edit tab at 100 % DNA of the species. A pick puts on the skin set and sets the genes. It uses no edit slot.
@@ -302,7 +339,7 @@ A named variant is a skin set with a name and gene values of its own, for exampl
 | Key | Type | Rule |
 | --- | --- | --- |
 | `id` | string | Required. 1 to 32 characters: small letters, digits and `_`. Once in each file |
-| `skin` | string | Optional. The skin set: an `id` of `look.variants` (see "Skin sets"). Without the key, the variant has the species' own set. An empty text or `null` is no `id` and stops the file, and so does an `id` that the file never lists. Until F2.4 the animal draws its own set with every skin |
+| `skin` | string | Optional. The skin set: an `id` of `look.variants` (see "Skin sets"). Without the key, the variant has the species' own set. An empty text or `null` is no `id` and stops the file, and so does an `id` that the file never lists. |
 | `genes` | object: gene name to number | Required. At least one gene. The percent of each gene, −100 to 100. Only these genes: `aggression`, `intelligence`, `social`, `tamability`, `nocturnal`, `stress_tolerance`, `agility` |
 
 The animal gets each value cut to the range of the gene sliders at 100 % DNA, `editing.slider_range.at_full` in the [server config](config-reference.md). With a range of 30, `40` gives +30 and `-45` gives −30. The log names each gene that the range cuts.

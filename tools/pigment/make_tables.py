@@ -365,18 +365,15 @@ def make_skin(key):
     mask = uv_mask(load_faces(sp.model_file(*key)))
     layers = dict(sp.layers_of(*key))
     lids = sp.layer_file(species, texture_set, sex, "eyelids")
-    if key[:2] == ("velociraptor", ""):  # the mod's own file lies on an old place of the UV map
-        lids = sp.ROOT / f"docs/mockups/skins/velociraptor-eyelids/{sex}/eyelids.png"
     if lids.exists():
         layers["eyelids"] = sp.read(lids)
     horn_looks = {}
     if species == "triceratops":
         layers = {k: v for k, v in layers.items() if not k.startswith("horn")}
         old = importlib.import_module("make_pigment_trike")
-        end = "_v2" if not texture_set and sex == "male" else ""
         for colour in ("", "_grey", "_black"):
             for n in range(1, 5):
-                layers[f"horn{n}{colour}{end}"] = sp.read(sp.layer_file(species, texture_set, sex, f"horn{n}{colour}{end}"))
+                layers[f"horn{n}{colour}"] = sp.read(sp.layer_file(species, texture_set, sex, f"horn{n}{colour}"))
         for n in range(1, 5):
             layers[f"horn{n}_yellow"] = sp.read(sp.TX / f"triceratops/shared/horn{n}_yellow.png")
     own = {}

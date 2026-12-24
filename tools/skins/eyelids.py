@@ -7,8 +7,6 @@ colour lies close to the skin beside the eye. The Nublar raptors keep the artist
 
 Run from the repository root:  python -B tools/skins/eyelids.py
 Writes eyelids.png beside the eyes layer of each skin below, and the sheet docs/mockups/skins/eyelids.png.
-The mod's own eyelids of the Nublar raptor lie on an old place of the UV map. This tool replaces no file, so the new
-ones go to docs/mockups/skins/velociraptor-eyelids/.
 """
 import sys
 from pathlib import Path
@@ -22,7 +20,7 @@ from draw import HEAD, View, board  # noqa: E402
 from step import less_chroma, oklab, to_rgb  # noqa: E402
 from surface import load_faces  # noqa: E402
 
-DRAFTS = sp.ROOT / "docs/mockups/skins"
+SHEETS = sp.ROOT / "docs/mockups/skins"
 SKINS = [k for k in sp.SKINS if k[0] in ("tyrannosaurus_rex", "velociraptor", "dilophosaurus", "brachiosaurus") and k != ("dilophosaurus", "jptg", "male")]
 DRAWING = [".....", ".....", ".....", ".###.", "....."]  # the lid and its crease; a round eye has no corners
 LID, CREASE = 0.88, 0.45  # their lightness against the skin
@@ -106,9 +104,6 @@ def main():
         folder = sp.TX / species / texture_set / sex
         if texture_set == "jptg":  # one skin for both sexes
             sex, folder = "shared", folder.parent / "shared"
-        folder = sp.DRAFTS.get((species, texture_set, sex), folder)
-        if (species, texture_set) == ("velociraptor", ""):
-            folder = DRAFTS / "velociraptor-eyelids" / sex
         folder.mkdir(parents=True, exist_ok=True)
         Image.fromarray(lid).save(folder / "eyelids.png")
         whole = sp.stack(layers)
@@ -121,7 +116,7 @@ def main():
         name = f"{species.split('_')[0].capitalize()} {texture_set.upper() if texture_set == 'jptg' else texture_set.capitalize() or 'Nublar'} {sex if sex != 'shared' else 'both sexes'}"
         tiles += [(name, view.draw(whole)), ("asleep", view.draw(shut))]
         print(name, int((lid[..., 3] > 0).sum()), "texels")
-    board("Eyelids: awake and asleep", tiles, 6, (420, 300)).save(DRAFTS / "eyelids.png")
+    board("Eyelids: awake and asleep", tiles, 6, (420, 300)).save(SHEETS / "eyelids.png")
 
 
 if __name__ == "__main__":

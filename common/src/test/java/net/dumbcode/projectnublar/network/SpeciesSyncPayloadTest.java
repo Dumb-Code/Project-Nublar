@@ -139,8 +139,7 @@ class SpeciesSyncPayloadTest {
 
     /**
      * The six Beta species with as many medians as their shipped files name, each with a layer name
-     * of eight characters: the medians add most of the bytes of the join sync. The limit has room
-     * for the second skin sets of five of the species, with their medians, which are still to come.
+     * of eight characters: the medians add most of the bytes of the join sync.
      */
     @Test
     void sixSpeciesWithTheirMediansStayUnderFiveKilobytes() throws IOException {

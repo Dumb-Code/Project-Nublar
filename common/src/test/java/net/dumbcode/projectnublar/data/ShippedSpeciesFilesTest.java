@@ -291,7 +291,7 @@ class ShippedSpeciesFilesTest {
     @Test
     void aFileWithNoVariantsLoadsAsBefore() throws IOException {
         JsonObject file = velociraptorOfAPack();
-        assertFalse(file.getAsJsonObject("look").has("variants"));
+        file.getAsJsonObject("look").remove("variants");
 
         SpeciesData loaded = loaded(file, new ArrayList<>());
 

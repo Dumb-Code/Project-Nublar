@@ -99,7 +99,7 @@ def main():
     for number in range(1, 5):
         for colour, suffix in HORN_COLOURS.items():
             # Brown, Grey and Black v2: also on the two cheek spikes of the frill. Nublar male only.
-            copy(horns / colour / f"Trike_{colour}_Horn{number}_v2.png", trike / "male" / f"horn{number}{suffix}_v2.png")
+            copy(horns / colour / f"Trike_{colour}_Horn{number}_v2.png", trike / "male" / f"horn{number}{suffix}.png")
             # The Sorna set has its own folder, so it holds the v1 files too.
             copy(horns / colour / f"Trike_{colour}_Horn{number}_v1.png", trike / "sorna/shared" / f"horn{number}{suffix}.png")
         for folder in ("shared", "sorna/shared"):
@@ -127,7 +127,7 @@ def compare_nublar_male_horns(assets):
     rows = [TX / "triceratops/male" / f"{name}.png" for name in order]
     for n in range(1, 5):
         for colour, suffix in HORN_COLOURS.items():
-            horn = [TX / "triceratops/male" / f"horn{n}{suffix}_v2.png"]
+            horn = [TX / "triceratops/male" / f"horn{n}{suffix}.png"]
             if colour == "Black":
                 horn.append(TX / "triceratops/shared" / f"horn{n}_yellow.png")
             flat = assets / "triceratops/textures/showcase/JP Male" / f"JP_trike_male_{colour.lower()}_{n}.png"

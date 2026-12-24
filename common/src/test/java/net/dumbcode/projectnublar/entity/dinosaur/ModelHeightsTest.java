@@ -18,7 +18,9 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
@@ -97,6 +99,16 @@ class ModelHeightsTest {
                             BrachiosaurusEntity.ADULT_SCALE_OFFSET,
                             12.43));
 
+    /** The model of each skin set that has one: its height, and two times its reach. */
+    private static final Map<String, SkinModel> MODELS_OF_SETS =
+            Map.of(
+                    "velociraptor",
+                    new SkinModel(
+                            Constants.modLoc("velociraptor_sorna"), 3.515, 10.348, 3.515),
+                    "brachiosaurus",
+                    new SkinModel(
+                            Constants.modLoc("brachiosaurus_sorna"), 7.768, 10.057, 7.768));
+
     /** GeckoLib and the species files need vanilla's registries. */
     @BeforeAll
     static void bootstrap() {
@@ -118,6 +130,35 @@ class ModelHeightsTest {
                     height * model.scaleOffset(),
                     SHARE * model.baseHeight(),
                     model.file() + " is drawn too high or too low");
+        }
+    }
+
+    /**
+     * An animal of a set with its own model is as tall as its species, and the space that the game
+     * keeps for its culling holds the whole model at rest.
+     */
+    @Test
+    void eachSetWithItsOwnModelNamesTheMeasuredHeightAndBounds() throws IOException {
+        for (String name :
+                List.of(
+                        "tyrannosaurus_rex",
+                        "velociraptor",
+                        "dilophosaurus",
+                        "gallimimus",
+                        "triceratops",
+                        "brachiosaurus")) {
+            List<SkinModel> models =
+                    species(name).look().variants().stream()
+                            .flatMap(set -> set.model().stream())
+                            .toList();
+            SkinModel expected = MODELS_OF_SETS.get(name);
+            assertEquals(expected == null ? List.of() : List.of(expected), models, name);
+            if (expected != null) {
+                String file = expected.files().getPath();
+                assertEquals(expected.heightBlocks(), heightOf(file), MEASURED, file);
+                assertEquals(expected.boundsHeight(), heightOf(file), MEASURED, file);
+                assertEquals(expected.boundsWidth(), 2 * reachOf(file), 2 * MEASURED, file);
+            }
         }
     }
 
@@ -188,34 +229,46 @@ class ModelHeightsTest {
 
     /** The highest vertex of a model in its rest pose, in blocks above the feet. */
     private static double heightOf(String name) throws IOException {
+        return largest(name, place -> place.y);
+    }
+
+    /** The largest distance to the side of a vertex from the middle of the model, in blocks. */
+    private static double reachOf(String name) throws IOException {
+        return largest(name, place -> Math.hypot(place.x, place.z));
+    }
+
+    private static double largest(String name, ToDoubleFunction<Vector3f> value)
+            throws IOException {
         try (Reader reader = open(ASSETS + name + ".geo.json")) {
             Geometry geometry = Geometry.GSON.fromJson(reader, Geometry.class);
-            double top = Double.NEGATIVE_INFINITY;
+            double largest = Double.NEGATIVE_INFINITY;
             for (GeoBone bone : geometry.bake(Constants.modLoc("entity/" + name)).topLevelBones()) {
-                top = Math.max(top, topOf(bone, new PoseStack()));
+                largest = Math.max(largest, largest(bone, new PoseStack(), value));
             }
-            return top;
+            return largest;
         }
     }
 
-    private static double topOf(GeoBone bone, PoseStack poses) {
-        double top = Double.NEGATIVE_INFINITY;
+    private static double largest(
+            GeoBone bone, PoseStack poses, ToDoubleFunction<Vector3f> value) {
+        double largest = Double.NEGATIVE_INFINITY;
         poses.pushPose();
         RenderUtil.prepMatrixForBone(poses, bone);
         if (bone instanceof CuboidGeoBone cuboid) {
             for (GeoCube cube : cuboid.cubes) {
-                top = Math.max(top, topOf(cube, poses));
+                largest = Math.max(largest, largest(cube, poses, value));
             }
         }
         for (GeoBone child : bone.children()) {
-            top = Math.max(top, topOf(child, poses));
+            largest = Math.max(largest, largest(child, poses, value));
         }
         poses.popPose();
-        return top;
+        return largest;
     }
 
-    private static double topOf(GeoCube cube, PoseStack poses) {
-        double top = Double.NEGATIVE_INFINITY;
+    private static double largest(
+            GeoCube cube, PoseStack poses, ToDoubleFunction<Vector3f> value) {
+        double largest = Double.NEGATIVE_INFINITY;
         poses.pushPose();
         cube.translateToPivotPoint(poses);
         cube.rotate(poses);
@@ -226,11 +279,12 @@ class ModelHeightsTest {
             }
             for (GeoVertex vertex : quad.vertices()) {
                 Vector3f place = new Vector3f(vertex.posX(), vertex.posY(), vertex.posZ());
-                top = Math.max(top, poses.last().pose().transformPosition(place).y);
+                poses.last().pose().transformPosition(place);
+                largest = Math.max(largest, value.applyAsDouble(place));
             }
         }
         poses.popPose();
-        return top;
+        return largest;
     }
 
     /**

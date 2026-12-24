@@ -207,7 +207,10 @@ class ColourUnitsTest {
         assertEquals(List.of(), ColourUnits.of(look, "sorna", Gender.MALE), "no other variant");
     }
 
-    /** The Dilophosaurus draws its pattern, red and white outline with the colour index 3. */
+    /**
+     * The female Dilophosaurus draws its pattern, red and white outline with the colour index 3. The
+     * male has no white outline.
+     */
     @Test
     void threeLayersOfOneColourIndexAreThreeUnits() {
         SpeciesData.Look look = SpeciesDataCodecTest.shipped("dilophosaurus").look();
@@ -218,7 +221,7 @@ class ColourUnitsTest {
                             .filter(layer -> layer.colourIndex() == 3)
                             .map(SpeciesLayers.Layer::name)
                             .toList();
-            assertEquals(3, sameIndex.size(), sameIndex.toString());
+            assertEquals(sex == Gender.FEMALE ? 3 : 2, sameIndex.size(), sameIndex.toString());
 
             List<String> leads = leads(ColourUnits.of(look, VariantLayer.OWN_SET, sex));
 

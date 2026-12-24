@@ -300,8 +300,10 @@ class RolledLookTest {
     }
 
     /**
-     * The hatch reads which layers an animal of its skin set draws. Each of the six species draws
-     * every layer that its file lists, so the clones are those of a roll that takes the file alone.
+     * The hatch reads which layers an animal of its skin set draws. A shipped species draws every
+     * layer that its file lists for the set, so the clones are those of a roll that takes the file
+     * alone. The crest of the Velociraptor is left out here: the file has its colours for the model
+     * of another set, so a whole raptor gets none of them.
      */
     @Test
     void theLayerTableChangesNoCloneOfAShippedSpecies() {
@@ -313,7 +315,7 @@ class RolledLookTest {
                         "gallimimus",
                         "triceratops",
                         "brachiosaurus")) {
-            SpeciesData species = SpeciesDataCodecTest.shipped(name);
+            SpeciesData species = SpeciesDataCodecTest.shippedWithNoCrest(name);
             for (GenderChoice sex : List.of(GenderChoice.MALE, GenderChoice.FEMALE)) {
                 DinoData egg = egg().withGenderChoice(sex, true);
                 Set<Map<VariantLayer, LayerColour>> seen = new HashSet<>();

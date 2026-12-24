@@ -180,21 +180,24 @@ class SkinSetsTest {
             assertTrue(SpeciesLayers.isDetail(REX, "sorna", sex, "eyes"));
         }
         assertEquals("feet", SpeciesLayers.of(REX, "sorna", Gender.MALE).get(9).name());
-        assertEquals(9, SpeciesLayers.of(REX, "sorna", Gender.FEMALE).size());
+        assertEquals(10, SpeciesLayers.of(REX, "sorna", Gender.FEMALE).size());
     }
 
-    /** No layer is fitted to another model yet, so a set draws on its own model only. */
+    /**
+     * No layer of a Tyrannosaurus was painted again for another model, so each of its sets draws on
+     * its own model only. {@link SpeciesLayersTest} has the species with such layers.
+     */
     @Test
     void aSetHasItsRowsOnItsOwnModelOnly() {
         List<SkinSet> sets = SkinSets.of(speciesWith(List.of(SORNA, PLAIN)));
-        List<SpeciesLayers.Layer> rows = SpeciesLayers.of(RAPTOR, "", Gender.MALE);
+        List<SpeciesLayers.Layer> rows = SpeciesLayers.of(REX, "", Gender.MALE);
 
-        assertEquals(rows, SpeciesLayers.fitted(RAPTOR, sets.getFirst(), null, Gender.MALE));
-        assertEquals(rows, SpeciesLayers.fitted(RAPTOR, sets.get(1), SORNA_MODEL, Gender.MALE));
-        assertEquals(rows, SpeciesLayers.fitted(RAPTOR, sets.get(2), null, Gender.MALE));
+        assertEquals(rows, SpeciesLayers.fitted(REX, sets.getFirst(), null, Gender.MALE));
+        assertEquals(rows, SpeciesLayers.fitted(REX, sets.get(1), SORNA_MODEL, Gender.MALE));
+        assertEquals(rows, SpeciesLayers.fitted(REX, sets.get(2), null, Gender.MALE));
         assertEquals(
-                List.of(), SpeciesLayers.fitted(RAPTOR, sets.getFirst(), SORNA_MODEL, Gender.MALE));
-        assertEquals(List.of(), SpeciesLayers.fitted(RAPTOR, sets.get(1), null, Gender.MALE));
+                List.of(), SpeciesLayers.fitted(REX, sets.getFirst(), SORNA_MODEL, Gender.MALE));
+        assertEquals(List.of(), SpeciesLayers.fitted(REX, sets.get(1), null, Gender.MALE));
         for (SpeciesLayers.Layer row : rows) {
             assertEquals(List.of(), row.hides(), row.name());
         }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -49,6 +50,22 @@ class SpeciesDataCodecTest {
         } catch (IOException e) {
             throw new UncheckedIOException(path, e);
         }
+    }
+
+    /**
+     * The record of one of the {@link #SHIPPED} files with no colours for a crest: the Velociraptor
+     * has them for the model of another skin set, so a whole raptor gets none of them.
+     */
+    static SpeciesData shippedWithNoCrest(String species) {
+        JsonObject json = toJson(shipped(species));
+        JsonArray palettes = new JsonArray();
+        json.getAsJsonObject("look").getAsJsonArray("palettes").forEach(entry -> {
+            if (!entry.getAsJsonObject().get("layer").getAsString().equals("crest")) {
+                palettes.add(entry);
+            }
+        });
+        json.getAsJsonObject("look").add("palettes", palettes);
+        return parse(json).getOrThrow();
     }
 
     /**
