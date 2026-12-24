@@ -24,8 +24,8 @@ import org.joml.Vector3fc;
 /**
  * The printed part of one machine's egg. Client render thread only.
  *
- * <p>Resolve and cut before the renderer poses the needle and rail. The collector keeps the
- * layer lists until it draws them. Leave them unchanged for the rest of the frame.
+ * <p>Resolve and cut before submitting the egg or posing the bones, whichever comes first.
+ * The collector keeps the layer lists until draw. A deferred bone update must reuse them.
  */
 public final class CutEgg {
     private static final Identifier CAP_MODEL = Constants.modLoc("egg_print_cap");

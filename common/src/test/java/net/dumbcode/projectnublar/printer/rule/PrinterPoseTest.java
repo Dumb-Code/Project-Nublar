@@ -71,10 +71,10 @@ class PrinterPoseTest {
     void theTopOfTheEggIsAtTheNeedleAtEveryStepOfTheCut() {
         assertEquals(10.0F, PrinterPose.NEEDLE_GAP_PX);
         assertEquals(5, EggModels.all().size());
-        PrinterFrame frame = new PrinterFrame();
         Blend live = Blend.settled(true, -10);
         RunClock clock = new RunClock(0, 0, 100_000, true);
         for (var model : EggModels.all()) {
+            PrinterFrame frame = new PrinterFrame();
             float height = EggModels.heightPx(model);
             float scale = Math.min(1, 10.5F / height);
             for (int step = 0; step <= Math.ceil(height * 64); step++) {

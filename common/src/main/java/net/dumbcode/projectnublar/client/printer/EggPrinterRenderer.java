@@ -169,7 +169,7 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     protected void submitInside(
             RenderPassInfo<BlockEntityRenderState> pass, SubmitNodeCollector tasks) {
         PrinterView view = (PrinterView) pass.getGeckolibData(SCREEN_STATE);
-        view.platform.submit(
+        view.platform.submitInside(
                 itemModelResolver, pass.poseStack(), tasks, INSIDE_ORDER, pass.packedLight());
     }
 

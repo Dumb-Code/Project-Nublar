@@ -35,12 +35,20 @@ final class EggOnPlatform {
 
     final PrinterFrame frame = new PrinterFrame();
     private final CutEgg cut = new CutEgg();
-    private final LastStack<SpeciesProjection, ItemStack> stacks =
-            new LastStack<>(EggOnPlatform::printedStack);
+    private final LastStack<SpeciesProjection, ItemStack> stacks;
     private @Nullable GhostEgg ghost;
     private @Nullable SpeciesProjection species;
     private float modelHeightPx = EggModels.heightPx(EggModels.NORMAL);
     private Drawing drawing = Drawing.NONE;
+    private boolean prepared;
+
+    EggOnPlatform() {
+        this(EggOnPlatform::printedStack);
+    }
+
+    EggOnPlatform(Function<SpeciesProjection, ItemStack> create) {
+        stacks = new LastStack<>(create);
+    }
 
     void sample(EggPrinterBlockEntity machine, long gameTime, float partialTick) {
         var type = machine.eggSpecies();
@@ -59,7 +67,12 @@ final class EggOnPlatform {
                 species == null ? SpeciesData.Look.DEFAULT_EGG_SCALE : species.eggScale(),
                 gameTime,
                 partialTick);
-        drawing = drawing(frame, machine.isAssembled());
+        beginFrame(machine.isAssembled());
+    }
+
+    void beginFrame(boolean assembled) {
+        drawing = drawing(frame, assembled);
+        prepared = false;
     }
 
     static Drawing drawing(PrinterFrame frame, boolean assembled) {
@@ -100,8 +113,11 @@ final class EggOnPlatform {
         return EggVisual.stack(new EggLook(model(species), tint, true, 0, false));
     }
 
-    /** Measures the face before the bones move. Submit reuses these same quads. */
+    /** The first call from egg submission or the bone update cuts the egg for this frame. */
     PrinterFrame prepare(ItemModelResolver resolver) {
+        if (prepared) {
+            return frame;
+        }
         if (frame.egg == EggShow.PRINTING || drawing == Drawing.PRINTED) {
             ItemStack stack = stacks.forSpecies(species);
             if (stack.isEmpty()) {
@@ -111,6 +127,7 @@ final class EggOnPlatform {
                 cutAndPose(cut, frame);
             }
         }
+        prepared = true;
         return frame;
     }
 
@@ -124,12 +141,13 @@ final class EggOnPlatform {
      *
      * @param ghostOrder the order of the ghost, below the order of the glass
      */
-    void submit(
+    void submitInside(
             ItemModelResolver resolver,
             PoseStack poses,
             SubmitNodeCollector tasks,
             int ghostOrder,
             int light) {
+        prepare(resolver);
         if (drawing == Drawing.NONE) {
             return;
         }

@@ -25,7 +25,11 @@ public final class PrinterFrame {
     /** The kind of egg to draw. */
     public EggShow egg = EggShow.NONE;
 
+    private long runStart;
+    private float drawnProgress;
     private double sweepTicks;
+    private float returnFromXPx;
+    private float returnFromZPx;
 
     /** Samples a shell of the original size. */
     public void set(
@@ -51,6 +55,26 @@ public final class PrinterFrame {
             float speciesScale,
             long gameTime,
             float partialTick) {
+        float lidTarget = lid.active() ? PrinterPose.LID_OPEN_DEGREES : 0;
+        lidDegrees = lid.value(lidTarget, gameTime, partialTick);
+
+        if (egg == EggShow.PRINTING) {
+            float progress = clock.fractionAt(gameTime, partialTick);
+            // Unpaid ticks can put the clock ahead. Only a new job restarts the platform
+            // blend during a print, even when a syringe swap keeps the needle active.
+            if (this.egg == EggShow.PRINTING
+                    && runStart == platform.flipGameTime()
+                    && progress < drawnProgress) {
+                return;
+            }
+            runStart = platform.flipGameTime();
+            drawnProgress = progress;
+        } else if (this.egg == EggShow.PRINTING) {
+            // The clock and cut are gone. Return from the last offsets the player saw.
+            returnFromXPx = needleXPx;
+            returnFromZPx = railZPx;
+        }
+
         this.egg = egg;
         eggScale = PrinterPose.eggScale(eggHeightPx, speciesScale);
         eggCutPx =
@@ -63,19 +87,25 @@ public final class PrinterFrame {
         dropPx =
                 PrinterPose.dropPx(
                         platform, egg, clock, eggCutPx * eggScale, gameTime, partialTick);
-        float lidTarget = lid.active() ? PrinterPose.LID_OPEN_DEGREES : 0;
-        lidDegrees = lid.value(lidTarget, gameTime, partialTick);
-
-        needleXPx = 0;
-        railZPx = 0;
-        sweepTicks = 0;
-        if (egg == EggShow.PRINTING && needle.active() && !PrinterPose.rising(clock, gameTime)) {
-            sweepTicks = clock.fractionAt(gameTime, partialTick) * clock.runTimeTicks();
+        if (egg == EggShow.PRINTING) {
+            needleXPx = 0;
+            railZPx = 0;
+            sweepTicks =
+                    needle.active() && !PrinterPose.rising(clock, gameTime)
+                            ? drawnProgress * clock.runTimeTicks()
+                            : 0;
+        } else {
+            float remaining = needle.value(0, gameTime, partialTick);
+            needleXPx = remaining > 0 ? returnFromXPx * remaining : 0;
+            railZPx = remaining > 0 ? returnFromZPx * remaining : 0;
         }
     }
 
     /** Fits both sweeps to this frame's cut face in unscaled model pixels. */
     public void setReach(float widthPx, float depthPx) {
+        if (egg != EggShow.PRINTING) {
+            return;
+        }
         needleXPx = PrinterPose.needleXPx(widthPx * eggScale, sweepTicks);
         railZPx = PrinterPose.railZPx(depthPx * eggScale, sweepTicks);
     }

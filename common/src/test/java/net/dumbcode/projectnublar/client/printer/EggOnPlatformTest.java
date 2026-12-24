@@ -6,6 +6,7 @@ import static net.dumbcode.projectnublar.client.printer.EggOnPlatform.Drawing.PR
 import static net.dumbcode.projectnublar.client.printer.EggOnPlatform.baseYPx;
 import static net.dumbcode.projectnublar.client.printer.EggOnPlatform.drawing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,9 +31,18 @@ import net.dumbcode.projectnublar.printer.rule.Blend;
 import net.dumbcode.projectnublar.printer.rule.EggShow;
 import net.dumbcode.projectnublar.printer.rule.PrinterFrame;
 import net.dumbcode.projectnublar.printer.rule.PrinterPose;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
@@ -60,6 +70,70 @@ final class EggOnPlatformTest {
     void aReadyKindDrawsTheWholeEgg() {
         assertEquals(PRINTED, drawing(EggShow.PRINTING, 12.6F, true));
         assertEquals(PRINTED, drawing(EggShow.READY, 12.6F, true));
+    }
+
+    @Test
+    void submitInsideUsesTheCurrentCutWithoutAnEarlierPose() {
+        var platform = new EggOnPlatform(species -> new ItemStack(Items.STONE));
+        var resolver = new ShellResolver();
+        var tasks = new SubmittedEgg();
+        var poses = new PoseStack();
+        // First frame after loading a finished egg, then a paused cut and a finish off camera.
+        for (int height : new int[] {10, 3, 10}) {
+            platform.frame.egg = height == 10 ? EggShow.READY : EggShow.PRINTING;
+            platform.frame.eggCutPx = height;
+            platform.frame.eggScale = 1;
+            platform.beginFrame(true);
+            tasks.quads = List.of();
+            platform.submitInside(resolver, poses, tasks, 0, 0);
+            assertFalse(tasks.quads.isEmpty());
+            assertEquals(height, tasks.quads.getFirst().position(1).y() * 16);
+
+            // The collector keeps the list until draw. A late bone update must leave it alone.
+            var submitted = List.copyOf(tasks.quads);
+            platform.prepare(resolver);
+            assertEquals(submitted, tasks.quads);
+        }
+    }
+
+    private static final class ShellResolver extends ItemModelResolver {
+        ShellResolver() {
+            super(null);
+        }
+
+        @Override
+        public void appendItemLayers(
+                ItemStackRenderState state,
+                ItemStack stack,
+                ItemDisplayContext context,
+                @Nullable Level level,
+                @Nullable ItemOwner owner,
+                int seed) {
+            var layer = state.newLayer();
+            var low = new Vector3f();
+            var high = new Vector3f(0.25F, 10F / 16, 0);
+            var topLeft = new Vector3f(0, high.y, 0);
+            var bottomRight = new Vector3f(high.x, 0, 0);
+            layer.setExtents(() -> new Vector3f[] {low, high});
+            layer.prepareQuadList().add(face(Direction.NORTH, low, topLeft, high, bottomRight));
+        }
+    }
+
+    private static final class SubmittedEgg extends SubmitNodeStorage {
+        private List<BakedQuad> quads = List.of();
+
+        @Override
+        public void submitItem(
+                PoseStack poses,
+                ItemDisplayContext context,
+                int light,
+                int overlay,
+                int outline,
+                int[] tints,
+                List<BakedQuad> quads,
+                ItemStackRenderState.FoilType foil) {
+            this.quads = quads;
+        }
     }
 
     @Test
