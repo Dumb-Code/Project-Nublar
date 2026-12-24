@@ -172,7 +172,6 @@ final class IncubatorGeoBonesTest {
             Set.of(
                     "RoboticHand2.0 RoboticHand3.3 east",
                     "RoboticHand2.0 RoboticHand3.3 west",
-                    "RoboticHand3.2 RoboticHand3.3 south",
                     "body.0 body.1 down",
                     "body.3 body.4 down",
                     "body.3 body.4 up");
@@ -249,7 +248,7 @@ final class IncubatorGeoBonesTest {
         OLD_ARM_SIZES.forEach((name, sizes) -> changed.addAll(resizedCubes(name, sizes)));
         assertEquals(new TreeSet<>(SHAFTS), changed);
         assertSize(cubes("RoboticHand2").getFirst(), 3, 9.230_77, 3);
-        assertSize(cubes("RoboticHand3").get(2), 3.5, 2, 7.687_86);
+        assertSize(cubes("RoboticHand3").get(2), 3.5, 2, 7.667_86);
         assertSize(cubes("RoboticHand3").get(3), 3, 3, 9.225_43);
     }
 
@@ -281,6 +280,10 @@ final class IncubatorGeoBonesTest {
         for (int index : List.of(2, 3)) {
             JsonObject forearm = cubes("RoboticHand3").get(index).deepCopy();
             shift(forearm, "origin", 1, -ELBOW_LIFT);
+            if (index == 2) {
+                // Its hidden end stands 0.02 short of cube 3 inside the elbow.
+                shift(forearm, "size", 2, 0.02);
+            }
             shrink(forearm, 2, -2.012_5, OLD_FOREARM_REACH / FOREARM_REACH);
             assertEquals(FOREARM.get(index), cubeHash(forearm));
         }

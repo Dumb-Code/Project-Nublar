@@ -87,7 +87,7 @@ public final class ArmGeometry {
             List.of(
                     Cube.of(-3.775, 30.5, -3, 4.55, 2, 2).turnedX(45, 31.5, -2),
                     Cube.of(-3.525, 30, -3.5, 4.05, 3, 3).turnedX(45, 31.5, -2),
-                    Cube.of(-3.25, 30.5, -10.449_93, 3.5, 2, 7.687_86),
+                    Cube.of(-3.25, 30.5, -10.449_93, 3.5, 2, 7.667_86),
                     Cube.of(-3, 30, -11.987_5, 3, 3, 9.225_43));
 
     private static final List<Cube> HAND =
