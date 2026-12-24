@@ -644,7 +644,19 @@ public final class MachineFrameworkGameTests {
         CompoundTag expected = root.getCompoundOrEmpty("projectnublar").copy();
         CompoundTag result = loadAndSave(helper, registration, root);
         String name = registration.definition().name();
-        helper.assertValueEqual(result.getCompoundOrEmpty("projectnublar"), expected, name);
+        CompoundTag actual = result.getCompoundOrEmpty("projectnublar").copy();
+        int count = registration.definition().taskCount();
+        int[] times = actual.getIntArray("task_run_ticks").orElseThrow();
+        long[] shares = actual.getLongArray("task_share").orElseThrow();
+        helper.assertValueEqual(times.length, count, name + " durations");
+        helper.assertValueEqual(shares.length, count, name + " shares");
+        for (int i = 0; i < count; i++) {
+            helper.assertTrue(times[i] > 0, name + " duration " + i);
+            helper.assertValueEqual(shares[i], 0L, name + " initial share " + i);
+        }
+        actual.remove("task_run_ticks");
+        actual.remove("task_share");
+        helper.assertValueEqual(actual, expected, name);
         helper.assertValueEqual(result.getStringOr("dye_color", ""),
                 root.getStringOr("dye_color", ""), name + " body dye at the root");
     }

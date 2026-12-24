@@ -455,6 +455,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
             ServerConfigTestEnvironment> SERVER_CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(environment("aprocessorat25percentwithadiamondchipendsafter75percentofthediamondtime"),
+                            new ServerConfigTestEnvironment("processor.run_time_ticks.diamond", "8")),
                     Map.entry(GROWTH_OFF,
                             new ServerConfigTestEnvironment("growth.enabled", "false")),
                     Map.entry(environment("growsonfromitwhengrowthgoesonagain"),
