@@ -911,9 +911,9 @@ final class GapTurns {
         if (this.gaps.removeIf(gap -> gap.isIdle(now))) {
             this.gapsByCell.values().removeIf(gap -> !this.gaps.contains(gap));
             this.waits.values().removeIf(wait -> !this.gaps.contains(wait.gap()));
-            this.lanes.values().removeIf(kept -> now - kept.lookTick() > IDLE_TICKS);
-            this.heldTicks.values().removeIf(tick -> now - tick > IDLE_TICKS);
         }
+        this.lanes.values().removeIf(kept -> now - kept.lookTick() > IDLE_TICKS);
+        this.heldTicks.values().removeIf(tick -> now - tick > IDLE_TICKS);
     }
 
     /** One gap: its places, the herds that want to go through, and whose turn it is. */
@@ -1149,13 +1149,15 @@ final class GapTurns {
          * and are not through yet.
          */
         private int countComing(DinoGroup herd, Visit visit, LevelBodies bodies) {
-            if (!visit.hasExit(herd)) {
+            if (!visit.knowsExit(herd)) {
                 return 0;
             }
             int[] coming = new int[1];
             HerdBodies members = bodies.partOf(herd);
             for (int i = 0; i < members.count(); i++) {
                 if (!herd.isLeader(members.id(i))
+                        && visit.isExpected(
+                                herd, members.id(i), bodies.bodyOf(members.id(i)).resting())
                         && this.isComing(herd, visit, members.x(i), members.z(i))) {
                     coming[0]++;
                 }
@@ -1164,7 +1166,11 @@ final class GapTurns {
                     herd,
                     young ->
                             coming[0] +=
-                                    this.isComing(herd, visit, young.getX(), young.getZ()) ? 1 : 0);
+                                    herd.journeyActive()
+                                                    && this.isComing(
+                                                            herd, visit, young.getX(), young.getZ())
+                                            ? 1
+                                            : 0);
             return coming[0];
         }
 
@@ -1311,9 +1317,22 @@ final class GapTurns {
 
         /** Whether the leader has passed the gap on the journey that the herd is on. */
         boolean hasExit(DinoGroup herd) {
-            return !Double.isNaN(this.exitArc)
-                    && this.journey == herd.journeys()
-                    && herd.journeyActive();
+            return this.knowsExit(herd) && herd.journeyActive();
+        }
+
+        /** Whether the exit still lies on the trail of the herd: until its next journey begins. */
+        boolean knowsExit(DinoGroup herd) {
+            return !Double.isNaN(this.exitArc) && this.journey == herd.journeys();
+        }
+
+        /**
+         * Whether a member follows its leader through the gap. When the journey ends, only the late
+         * members still do: each until it is at its slot or finds no way ({@link
+         * JourneyState#followLate}), and not while it sleeps. The others graze.
+         */
+        boolean isExpected(DinoGroup herd, UUID member, boolean isResting) {
+            return this.knowsExit(herd)
+                    && (herd.journeyActive() || !isResting && herd.journey().isLate(member));
         }
 
         boolean isBehindExit(DinoGroup herd, double x, double z) {

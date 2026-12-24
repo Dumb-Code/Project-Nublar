@@ -87,7 +87,7 @@ class JourneyStateTest {
         assertFalse(JourneyPolicy.closeUpIsOver(journey.settledTicks(1399), 1));
         assertTrue(JourneyPolicy.closeUpIsOver(journey.settledTicks(1400), 1));
         journey.stop();
-        journey.noteLate(List.of(MEMBER));
+        journey.noteLate(List.of(MEMBER), 1400);
         assertSame(HerdState.GRAZE, journey.state());
         assertTrue(journey.closesUp(MEMBER));
         assertFalse(journey.closesUp(OTHER));
@@ -104,7 +104,7 @@ class JourneyStateTest {
     void aLateMemberThatTheStuckLadderDoesNotSetFreeGivesUp() {
         JourneyState journey = roaming();
         journey.stop();
-        journey.noteLate(List.of(MEMBER));
+        journey.noteLate(List.of(MEMBER), 0);
         for (int look = 0; look < 11; look++) {
             journey.followLate(MEMBER, false, true);
         }
@@ -117,11 +117,29 @@ class JourneyStateTest {
         assertFalse(journey.isLate(MEMBER));
     }
 
+    /** The next roaming journey can be due when the last one ends. */
+    @Test
+    void theNextRoamingJourneyWaitsForTheLateMembersButNotForEver() {
+        JourneyState journey = roaming();
+        journey.stop();
+        assertFalse(journey.waitsForLate(1000), "nobody is late");
+        journey.noteLate(List.of(MEMBER, OTHER), 1000);
+        assertTrue(journey.waitsForLate(1000));
+        journey.followLate(MEMBER, true, false);
+        assertTrue(journey.waitsForLate(1599), "the other one is on its way");
+        assertFalse(journey.waitsForLate(1600), "long enough");
+
+        journey.noteLate(List.of(OTHER), 2000);
+        assertTrue(journey.waitsForLate(2100));
+        journey.followLate(OTHER, true, false);
+        assertFalse(journey.waitsForLate(2100), "all are there");
+    }
+
     @Test
     void aNewJourneyOrALeaveEndsTheLateWay() {
         JourneyState journey = roaming();
         journey.stop();
-        journey.noteLate(List.of(MEMBER, OTHER));
+        journey.noteLate(List.of(MEMBER, OTHER), 0);
         journey.forget(OTHER);
         assertFalse(journey.isLate(OTHER));
         assertTrue(journey.isLate(MEMBER));

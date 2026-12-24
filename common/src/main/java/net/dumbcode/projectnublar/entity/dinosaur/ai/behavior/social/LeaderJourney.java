@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The herd leader's own moves while the herd grazes (spec "Leader", lead decision 3), in place of the old
@@ -93,7 +94,26 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         long now = level.getGameTime();
         schedule(group, entity, now);
-        return !group.grazePinned() && now >= group.nextJourneyTick() || now >= group.nextGrazeMoveTick();
+        return isRoamDue(level, group, now) || now >= group.nextGrazeMoveTick();
+    }
+
+    /**
+     * Whether the next roaming journey of a herd is due. After a long one it is due at once, and
+     * then it waits until the late members are there ({@link JourneyState#waitsForLate}). One in
+     * land that is not loaded holds nobody.
+     */
+    private static boolean isRoamDue(ServerLevel level, DinoGroup group, long now) {
+        if (group.grazePinned() || now < group.nextJourneyTick()) {
+            return false;
+        }
+        if (group.journey().waitsForLate(now)) {
+            for (UUID member : group.journey().lateMembers()) {
+                if (GroupManager.resolve(level, member) != null) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     @Override
@@ -108,7 +128,7 @@ public class LeaderJourney<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return;
         }
         RandomSource random = entity.getRandom();
-        if (!group.grazePinned() && now >= group.nextJourneyTick()) {
+        if (isRoamDue(level, group, now)) {
             // A leashed leader's ROAM journey would only become a drag (P8c), and P13a rulings Q2 and Q3 start
             // none in the rest hours or below 75% stamina: each a failed try, retried as usual (no probes).
             boolean isPack = !entity.getSpeciesData().group().roamsFreely();

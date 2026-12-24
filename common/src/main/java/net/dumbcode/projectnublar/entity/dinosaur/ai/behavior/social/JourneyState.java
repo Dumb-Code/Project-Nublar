@@ -146,6 +146,9 @@ public final class JourneyState {
      */
     private final Map<UUID, Integer> late = new HashMap<>();
 
+    /** When the herd began to graze with the {@link #late} members. */
+    private long lateSince;
+
     /** The adults that stay with a young that cannot follow, each with it ({@link YoungGuard}). */
     private final Map<UUID, UUID> guards = new HashMap<>();
 
@@ -766,9 +769,10 @@ public final class JourneyState {
 
     /**
      * Notes the members that were not at their slot when the herd began to graze: each goes on to
-     * it before it takes a graze spot. Call it after the journey ended.
+     * it before it takes a graze spot. Call it in the tick in which the journey ended.
      */
-    void noteLate(List<UUID> members) {
+    void noteLate(List<UUID> members, long now) {
+        this.lateSince = now;
         for (UUID member : members) {
             this.late.put(member, 0);
         }
@@ -781,6 +785,15 @@ public final class JourneyState {
 
     boolean isLate(UUID member) {
         return this.late.containsKey(member);
+    }
+
+    /**
+     * Whether the herd may still wait for its late members before it roams again: the next journey
+     * clears them, and one that is not through a gap yet would stand there until the herd comes
+     * near. An urgent trip does not wait.
+     */
+    boolean waitsForLate(long now) {
+        return !this.late.isEmpty() && now - this.lateSince < JourneyPolicy.GUARD_WAY_TICKS;
     }
 
     /** The late members, as a new list. */

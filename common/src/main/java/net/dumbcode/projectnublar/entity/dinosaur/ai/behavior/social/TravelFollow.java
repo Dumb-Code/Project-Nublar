@@ -124,6 +124,9 @@ final class TravelFollow implements FollowFormation.Follower {
     private double lastX = Double.NaN;
     private double lastZ = Double.NaN;
 
+    /** How long it has got no farther before a narrow place. */
+    private final FileWait fileWait = new FileWait();
+
     /** For whom it waits in single file. */
     private final TravelOrder.Turn turn = new TravelOrder.Turn();
 
@@ -342,7 +345,11 @@ final class TravelFollow implements FollowFormation.Follower {
             return;
         }
         boolean isWaiting = waitsOnPurpose(level, animal, group, control);
-        if (this.headway.wantsPath(animal, control, this.way, isWaiting, now)) {
+        boolean waitsTooLong =
+                control.isInFile()
+                        && this.fileWait.isTooLong(
+                                arc, isHeldOnPurpose(control), this.headway.mayAsk(now), now);
+        if (this.headway.wantsPath(animal, control, this.way, isWaiting, now) || waitsTooLong) {
             double farthest = leaderStands ? slot : slot + SLOT_MOVES_ON;
             double width = animal.spacingWidth();
             double goalArc = Double.NaN;
@@ -366,6 +373,11 @@ final class TravelFollow implements FollowFormation.Follower {
             }
             this.askPathOnTrail(level, animal, group, control, goalArc, now);
         }
+    }
+
+    /** Whether it stands with no mate in its way: another herd has the turn at the gap ahead. */
+    private static boolean isHeldOnPurpose(HerdMoveControl control) {
+        return control.isWaiting() && control.yieldBlocker() == null;
     }
 
     private void measureWay(Dinosaur animal, double targetX, double targetZ) {

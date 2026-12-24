@@ -294,6 +294,31 @@ class GapTurnsTest {
         assertSame(this.other, this.turn.first());
     }
 
+    /** The journey of a herd ends while two members still stand before the gap. */
+    @Test
+    void aLateMemberComesAlsoAfterTheJourneyUntilItIsThroughOrTheNextOneBegins() {
+        List<UUID> members = List.of(WALKER, SLEEPER);
+        this.herd.startJourney(JourneyPolicy.Kind.ROAM, 60, 64, 0, members, 0);
+        this.herd.trail().record(0, 64, 0);
+        Visit visit = new Visit();
+        assertFalse(visit.isExpected(this.herd, WALKER, false));
+        visit.leaderIsInside(this.herd, 0);
+        assertTrue(visit.isExpected(this.herd, WALKER, false));
+        assertTrue(visit.isExpected(this.herd, SLEEPER, false));
+
+        this.herd.endJourney(60, 64, 0);
+        this.herd.journey().noteLate(List.of(WALKER), 0);
+        assertTrue(visit.isExpected(this.herd, WALKER, false));
+        assertFalse(visit.isExpected(this.herd, WALKER, true), "it sleeps");
+        assertFalse(visit.isExpected(this.herd, SLEEPER, false));
+        this.herd.journey().followLate(WALKER, true, false);
+        assertFalse(visit.isExpected(this.herd, WALKER, false));
+
+        this.herd.journey().noteLate(List.of(WALKER), 0);
+        this.herd.startJourney(JourneyPolicy.Kind.ROAM, 0, 64, 0, members, 1_000);
+        assertFalse(visit.isExpected(this.herd, WALKER, false));
+    }
+
     /** One look at the turn, as the gap does it: a herd that is through asks for nothing. */
     private void settle(int now, Visit first, Visit second) {
         List<Claim> claims = new ArrayList<>();

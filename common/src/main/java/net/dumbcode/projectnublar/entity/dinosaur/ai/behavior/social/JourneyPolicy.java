@@ -190,7 +190,10 @@ final class JourneyPolicy {
     static final int SETTLE_TICKS = 100;
     /** The herd grazes after this time also when a member is not at its slot yet (D478, start value). */
     static final int CLOSE_UP_TICKS = 400;
-    /** While an adult is on its way back to a young, the close-up lasts at most so long (start value, a guess). */
+    /**
+     * While an adult is on its way back to a young, the close-up lasts at most so long (start
+     * value, a guess). After a journey the next roaming one waits at most so long for late members.
+     */
     static final int GUARD_WAY_TICKS = 600;
     /** A member has arrived when it is at most this far from its slot, in blocks (D478). */
     static final double ARRIVED_BLOCKS = 1.0D;

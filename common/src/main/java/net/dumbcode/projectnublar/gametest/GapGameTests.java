@@ -94,10 +94,13 @@ public final class GapGameTests {
     /**
      * A Triceratops walks 0.045 blocks per tick behind its leader and 0.1 when it catches up. A
      * herd needs about 500 ticks until its last one is through, and the second herd starts then.
-     * With the waits at the gap both herds took 1,772 to 2,139 ticks.
+     * With the waits at the gap both herds took 1,772 to 2,139 ticks in the first runs. In 1 of 19
+     * later ones 2,400 were not enough: the journey of the first herd ended with two members before
+     * the gap, and these lost the turn to the whole other herd. That is cured, and it took 1,788 to
+     * 2,016 ticks. Since an animal walks its turns on a curve, it takes 1,956 to 2,631 (8 runs).
      */
     public static void
-            twoHerdsOfSixTriceratopsPassAGapTwoWideInOppositeDirectionsWithin2400TicksAndNeverBothInTheGap(
+            twoHerdsOfSixTriceratopsPassAGapTwoWideInOppositeDirectionsWithin3000TicksAndNeverBothInTheGap(
                     GameTestHelper helper) {
         Scene scene = new Scene(helper, Opening.EMPTY);
         Herd west = scene.herd(EntityInit.TRICERATOPS.get(), 6, true, 5.5);
@@ -119,8 +122,8 @@ public final class GapGameTests {
                 })
                 .thenWaitUntil(() -> {
                     long ticks = helper.getTick() - start[0];
-                    if (ticks > 2400) {
-                        helper.fail("not all are through after 2400 ticks: " + scene.places());
+                    if (ticks > 3000) {
+                        helper.fail("not all are through after 3000 ticks: " + scene.places());
                     }
                     west.assertAllThrough();
                     east.assertAllThrough();
