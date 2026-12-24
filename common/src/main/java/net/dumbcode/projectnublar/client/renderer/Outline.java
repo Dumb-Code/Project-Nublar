@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.client.renderer;
 
 import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.base.RenderPassInfo;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -16,13 +18,19 @@ import org.jetbrains.annotations.Nullable;
  * does. Render thread only.
  */
 final class Outline {
+    /**
+     * How many colours are kept. Vanilla has 16 team colours and white; a mod whose glow changes
+     * its colour all the time must not fill the memory.
+     */
+    private static final int KEPT_COLOURS = 64;
+
     private final Body body;
 
     /**
-     * The last colour as the object that a data ticket takes. The animals of one team share it, so
-     * a herd makes none in each frame.
+     * Each colour as the object that a data ticket takes. So animals of several teams that glow
+     * together make no object in each frame.
      */
-    private Integer colour = 0;
+    private final Int2ObjectMap<Integer> colours = new Int2ObjectOpenHashMap<>();
 
     /**
      * Creates the outlines of one renderer.
@@ -59,14 +67,23 @@ final class Outline {
         if (type == null) {
             return;
         }
-        if (this.colour != state.outlineColor) {
-            this.colour = state.outlineColor;
-        }
         Integer bodyColour = state.getGeckolibData(DataTickets.RENDER_COLOR);
-        state.addGeckolibData(DataTickets.RENDER_COLOR, this.colour);
+        state.addGeckolibData(DataTickets.RENDER_COLOR, kept(state.outlineColor));
         this.body.submit(pass, tasks, type);
         // The eyelids and the glow marks follow, in the colour of the body.
         state.addGeckolibData(DataTickets.RENDER_COLOR, bodyColour);
+    }
+
+    private Integer kept(int colour) {
+        Integer kept = this.colours.get(colour);
+        if (kept == null) {
+            if (this.colours.size() >= KEPT_COLOURS) {
+                this.colours.clear();
+            }
+            kept = colour;
+            this.colours.put(colour, kept);
+        }
+        return kept;
     }
 
     /** The outline type of a body type, as vanilla picks it; null for a type with no outline. */

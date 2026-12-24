@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.animatable.GeoAnimatable;
@@ -76,6 +77,35 @@ class OutlineTest {
         State ofAnotherTeam = new State(WHITE);
         ofAnotherTeam.outlineColor = BLUE_TEAM;
         assertColour(BLUE_TEAM, submit(ofAnotherTeam, SOLID).get(1));
+    }
+
+    /**
+     * Two teams that glow side by side: each colour is one object, however often they take turns.
+     */
+    @Test
+    void eachTeamColourIsOneObject() {
+        List<Integer> given = new ArrayList<>();
+        Outline teams =
+                new Outline((pass, _, type) -> {
+                    if (type.isOutline()) {
+                        given.add(pass.getGeckolibData(DataTickets.RENDER_COLOR));
+                    }
+                });
+        for (int turn = 0; turn < 3; turn++) {
+            for (int colour : new int[] {RED_TEAM, BLUE_TEAM}) {
+                State state = new State(WHITE);
+                state.outlineColor = colour;
+                teams.submitWithBody(
+                        RenderPassInfo.create(this.renderer, state, new PoseStack(), null, true),
+                        null,
+                        SOLID);
+            }
+        }
+
+        assertEquals(List.of(RED_TEAM, BLUE_TEAM, RED_TEAM, BLUE_TEAM, RED_TEAM, BLUE_TEAM), given);
+        for (int i = 2; i < given.size(); i++) {
+            assertSame(given.get(i - 2), given.get(i));
+        }
     }
 
     @Test

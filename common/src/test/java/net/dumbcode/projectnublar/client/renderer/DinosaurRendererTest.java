@@ -68,6 +68,7 @@ class DinosaurRendererTest {
     @Test
     void theRendererAsksEachOfItsSmallClasses() throws IOException {
         String source = renderer();
+        List<String> missing = new ArrayList<>();
 
         for (String line :
                 new String[] {
@@ -77,7 +78,12 @@ class DinosaurRendererTest {
                     "withRenderLayer(new DinoEyelidLayer(this));",
                     "withRenderLayer(new DinoGlowLayer(this));",
                     "animatable.restartClipsIfModelChanged();",
+                    "animatable.drawnHandScale()",
+                    "CullingMemory.around(",
+                    "getGeckolibData(GROUP_LEADER) && !renderState.isInvisibleToPlayer",
                     "state.addGeckolibData(DinoGlowLayer.GLOW_MARKS, marks);",
+                    "if (eyes != null && DinoGlowLayer.eyesShine(",
+                    "TallLight.atHead(animal)",
                     "state.addGeckolibData(DinoGlowLayer.EYESHINE, eyes);",
                     "animal.isResting() && !animal.showsPigmentCondition()",
                     "state.addGeckolibData(DinoEyelidLayer.EYELIDS, lids);",
@@ -86,8 +92,11 @@ class DinosaurRendererTest {
                     "bones.throats().sway(snapshots, seconds);",
                     "RenderNotices.once(RenderNotices.Reason.CULLING_FALLBACK,"
                 }) {
-            assertTrue(source.contains(line), line);
+            if (!source.contains(line)) {
+                missing.add(line);
+            }
         }
+        assertEquals(List.of(), missing);
     }
 
     /** An albino, and not an animal that only carries the gene: its closed eyes are in its skin. */
@@ -121,8 +130,12 @@ class DinosaurRendererTest {
         assertEquals(1.8F, animal.drawnHandScale());
     }
 
+    /** The code of the renderer: no comment, and each line break as one space. */
     private static String renderer() throws IOException {
         Path file = SOURCES.resolve("client/renderer/DinosaurRenderer.java");
-        return Files.readString(RepositoryFiles.resolve(file));
+        return Files.readString(RepositoryFiles.resolve(file))
+                .replaceAll("(?s)/\\*.*?\\*/", "")
+                .replaceAll("//.*", "")
+                .replaceAll("\\s+", " ");
     }
 }
