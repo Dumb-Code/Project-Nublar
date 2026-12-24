@@ -37,8 +37,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>Three places lie 2,000 blocks from the start of the world. All have a chest and a marker
  * block. The place {@code control} has no fence and goes first, so its lines are there also when a
  * fence stops the server. The place {@code no_power} has two posts and their wires. The place
- * {@code power} has a Creative Generator too. Its power network asks the posts for their energy in
- * each tick, which can keep the chunk loaded, so it plays two rounds only.
+ * {@code power} has a Creative Generator too.
+ *
+ * <p>The game unloads and saves chunks only in the time that is left of a tick, and a GameTest
+ * leaves none at 20 ticks in a second. So the scene runs at 10 ticks in a second.
  *
  * <p>A round of a place: the world saves; then the chest, the marker block and the way the post
  * looks change; the player leaves at once, and returns a number of ticks after the chunk unloads.
@@ -69,17 +71,16 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class FenceUnloadClientGameTest implements FabricClientGameTest {
     private static final String C2ME_MOD = "c2me";
-    private static final int ROUNDS = 7;
-    private static final int POWER_ROUNDS = 2;
+    private static final int ROUNDS = 5;
 
     /** The ticks between the unload and the return, one after the other. */
-    private static final int[] DELAYS = {0, 1, 2, 5, 20, 100, 400};
+    private static final int[] DELAYS = {0, 1, 5, 20, 200};
 
     /** How long the player stays after the change, when only the game itself saves. */
-    private static final int[] STAYS = {0, 100, 300, 600, 1200};
+    private static final int[] STAYS = {0, 50, 150, 300, 600};
 
     /** One second between the unload and the return after such a stay. */
-    private static final int STAY_DELAY = 20;
+    private static final int STAY_DELAY = 10;
 
     private static final int GROUND_Y = -60;
 
@@ -96,7 +97,7 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
     private static final double REACH_BLOCKS = 3;
 
     private static final int TIMEOUT_TICKS = 200;
-    private static final int UNLOAD_TIMEOUT_TICKS = 600;
+    private static final int UNLOAD_TIMEOUT_TICKS = 200;
 
     /** Enough for the game's own save of a chunk that changed a first time after its load. */
     private static final int OWN_SAVE_TICKS = 5;
@@ -117,6 +118,7 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
         try (Restore _ = smallView(context);
                 TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
             PlayerInput input = new PlayerInput(context, world);
+            input.command("tick rate 10");
             for (Place place : Place.values()) {
                 Visit visit = new Visit(input, place);
                 visit.build();
@@ -160,7 +162,7 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
     private enum Place {
         CONTROL(new ChunkPos(-125, 0), false, false, ROUNDS),
         NO_POWER(new ChunkPos(0, 125), true, false, ROUNDS),
-        POWER(new ChunkPos(125, 0), true, true, POWER_ROUNDS);
+        POWER(new ChunkPos(125, 0), true, true, ROUNDS);
 
         private final ChunkPos chunk;
         private final boolean hasFence;
@@ -343,9 +345,10 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
                     this.input.context.waitTicks(stayTicks);
                 }
                 Constants.LOG.info(
-                        "fence_unload_leave | {} | delay {} | nanoTime {}",
+                        "fence_unload_leave | {} | delay {} | unsaved changes {} | nanoTime {}",
                         label(round),
                         delay,
+                        hasUnsavedChanges(),
                         System.nanoTime());
                 teleport(HOME);
                 boolean hasUnloaded = awaitUnload(watch);
@@ -358,6 +361,16 @@ public final class FenceUnloadClientGameTest implements FabricClientGameTest {
                         hasUnloaded,
                         "The chunk did not unload in " + UNLOAD_TIMEOUT_TICKS + " ticks");
             }
+        }
+
+        private boolean hasUnsavedChanges() {
+            return this.input
+                    .world
+                    .getServer()
+                    .computeOnServer(server -> {
+                        LevelChunk chunk = chunk(server.overworld());
+                        return chunk != null && chunk.isUnsaved();
+                    });
         }
 
         /** Returns whether a round before this one lost what the player built. */
