@@ -4360,7 +4360,7 @@ See Art list → Digsites and villagers.
 | Value | Rule |
 | --- | --- |
 | Explorer seats | 4 |
-| Jeep seats | 3 |
+| Jeep seats | 4 (D1180) |
 | FMTV truck seats | 2, and standing room on the deck |
 | Track speed | 0.25 blocks per tick (estimate, proposal, lead decides) |
 | Stop time | Not set (config) |
