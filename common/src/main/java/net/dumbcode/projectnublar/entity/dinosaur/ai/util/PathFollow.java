@@ -146,6 +146,9 @@ final class PathFollow {
     /** Whether the body lined up with a door or a gate in the last tick. */
     private boolean isLinedUp;
 
+    /** The last place that the body went past without coming to it. */
+    private final CutCorner cutCorner = new CutCorner();
+
     /** For how many ticks in a row the animal has been at a take-off place and could not jump. */
     private int takeOffTicks;
 
@@ -205,6 +208,15 @@ final class PathFollow {
                 this.beginPath(path);
             }
         }
+        float width = this.mob.getBbWidth();
+        float reach = width > 0.75F ? width / 2.0F : 0.75F - width / 2.0F;
+        this.cutCorner.walkOn(
+                path,
+                this.mob.position(),
+                width,
+                this.straightWay == null ? null : this.straightWay.wayFrom(path),
+                reach,
+                this.level.getGameTime());
         if (isLandingAt(path, path.getNextNodeIndex() + 1)) {
             this.walkToTakeOff(path);
             return;
@@ -212,8 +224,6 @@ final class PathFollow {
         this.takeOffTicks = 0;
         Vec3 feet = this.feet();
         Vec3 place = path.getNextEntityPos(this.mob);
-        float width = this.mob.getBbWidth();
-        float reach = width > 0.75F ? width / 2.0F : 0.75F - width / 2.0F;
         if (width > 1.0F && path.getNextNodeIndex() == path.getNodeCount() - 1) {
             reach = END_TOLERANCE;
         }
@@ -229,6 +239,7 @@ final class PathFollow {
         if (isThere
                 || (this.navigation.canCutCorner(path.getNextNode().type)
                         && this.isPast(path, feet, place))) {
+            this.cutCorner.goOn(path, isThere, this.level.getGameTime());
             path.advance();
         } else if (isLandingAt(path, path.getNextNodeIndex()) && !this.isOver(place, reach)) {
             // Something stopped the jump beside its landing, and no step leads there.
@@ -463,6 +474,11 @@ final class PathFollow {
         if (this.mob instanceof Dinosaur dinosaur && control instanceof HerdMoveControl own) {
             this.aimIntoBend(dinosaur, own);
         }
+    }
+
+    /** Returns the last corner that the body cut, also on a path before this one. */
+    CutCorner cutCorner() {
+        return this.cutCorner;
     }
 
     /** Forgets the path: it ended. */

@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
@@ -113,6 +114,11 @@ public class FenceAwareNavigation extends GroundPathNavigation
         boolean isOldBetter = found != null && !found.canReach() && inUse != null && !inUse.isDone()
                 && !this.waitsForNewPath() && inUse.getTarget().distChessboard(found.getTarget()) <= 1;
         return isOldBetter ? inUse : found;
+    }
+
+    @Override
+    public RouteReport inspect(BlockPos target) {
+        return this.search.inspect(target);
     }
 
     @Override
@@ -335,6 +341,16 @@ public class FenceAwareNavigation extends GroundPathNavigation
     @Override
     protected void followThePath() {
         this.follow.followThePath();
+    }
+
+    @Override
+    public @Nullable BlockPos lastCutCorner() {
+        return this.follow.cutCorner().place(this.level.getGameTime());
+    }
+
+    @Override
+    public int ticksSinceCutCorner() {
+        return this.follow.cutCorner().age(this.level.getGameTime());
     }
 
     @Override

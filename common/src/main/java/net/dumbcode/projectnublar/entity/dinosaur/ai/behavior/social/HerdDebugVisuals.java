@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,9 +47,12 @@ import java.util.UUID;
  * counter shared by all four layers, so once it is spent the shapes drawn later in the order above are cut,
  * layer 4 first; a very large herd could also cut into layers 2-3. While a herd is on, each draw allocates a
  * little (this drawer, a few lambdas, collection iterators); while every herd is off nothing is allocated.
- * Nothing here changes herd state: only read-only accessors.
+ * No draw changes herd state: only read-only accessors.
+ * <p>
+ * It also tells the debug stick the two spacings of an animal ({@link #spacingOf}). That lays the slots of a herd
+ * on a journey once more.
  */
-final class HerdDebugVisuals {
+public final class HerdDebugVisuals {
 
     /** A draw every this many game ticks (dust particles live about 8-40 ticks, so the shapes stay visible). */
     static final int DRAW_EVERY_TICKS = 5;
@@ -115,6 +119,63 @@ final class HerdDebugVisuals {
         if (draw.anyPlayerNear()) {
             draw.herd(leader, group);
         }
+    }
+
+    /** Which spacing an animal keeps now. */
+    public enum SpacingInUse {
+        /** The open one. */
+        OPEN,
+        /** The tight one, for the ground or the trip. */
+        TIGHT,
+        /** The rows of its band go from the tight step to the open one. */
+        OPENING,
+        /** The tight one, because the debug stick switched it on for all herds. */
+        TIGHT_EVERYWHERE
+    }
+
+    /**
+     * The two spacings of an animal behind and beside mates of its own size, from middle to middle, in blocks.
+     *
+     * @param openPitch  from row to row in open ground
+     * @param openLane   from lane to lane in open ground
+     * @param tightPitch from row to row in tight ground
+     * @param tightLane  from lane to lane in tight ground
+     * @param inUse      which of the two the animal keeps now
+     */
+    public record Spacing(double openPitch, double openLane, double tightPitch, double tightLane, SpacingInUse inUse) {
+    }
+
+    /**
+     * Returns the two spacings of an animal, and which one it keeps now: on a journey that of its row, else that of
+     * the ground on which it stands. A herd that travels lays its slots anew for it.
+     *
+     * @param animal an animal with a herd or without one; it can be dying
+     * @param level  its level
+     */
+    public static Spacing spacingOf(Dinosaur animal, ServerLevel level) {
+        TravelOrder.Size size = DinoGroup.sizeOf(animal, null);
+        double beside = HerdSpacing.personalSpace(size.width(), size.width());
+        return new Spacing(TravelOrder.openPitch(size, size), TravelOrder.openSpacing(beside),
+                TravelOrder.tightPitch(size, size), TravelOrder.tightSpacing(beside), spacingInUse(animal, level));
+    }
+
+    private static SpacingInUse spacingInUse(Dinosaur animal, ServerLevel level) {
+        if (DebugFlags.fixedTravelSpacing) {
+            return SpacingInUse.TIGHT_EVERYWHERE;
+        }
+        DinoGroup group = GroupManager.groupOf(animal);
+        double openness = Double.NaN;
+        if (group != null && group.state() == HerdState.TRAVEL) {
+            group.layAgain(level);
+            openness = group.opennessOf(animal.getUUID());
+        }
+        if (Double.isNaN(openness)) {
+            return HerdSpacing.tightGroundOf(animal) ? SpacingInUse.TIGHT : SpacingInUse.OPEN;
+        }
+        if (openness == 0D) {
+            return SpacingInUse.TIGHT;
+        }
+        return openness < 1D ? SpacingInUse.OPENING : SpacingInUse.OPEN;
     }
 
     /** Dust in the colour of these channels (0 to 1), packed as vanilla packs its own dust colours. */

@@ -157,7 +157,8 @@ public final class MachineCommand {
                                 .executes(MachineCommand::giveDrive)))
                 .then(PresetCommand.node()
                         .then(DebugSpawnCommand.node())
-                        .then(DebugWatchCommand.node())));
+                        .then(DebugWatchCommand.node())
+                        .then(DebugRouteCommand.node())));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> machineArgument() {

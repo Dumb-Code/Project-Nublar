@@ -22,6 +22,15 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoStatus;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.RoutePins;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecord.Result;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RoomRecords;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.platform.Services;
@@ -30,6 +39,8 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.dumbcode.projectnublar.world.FenceReports;
+import net.dumbcode.projectnublar.world.SearchAdmission;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -57,17 +68,23 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of the Debug Stick and of {@code /projectnublar debug spawn}, {@code watch} and {@code
- * preset} (F2.1). Run a test with {@code /test run projectnublar:<name>}, where the name is the
- * method name in lower case. The preset tests replace the species records in one tick and put them
- * back, so each has an environment of its own; the test with growth off needs {@code
- * growth.enabled} at false for its batch. The room tests need an open sky.
+ * GameTests of the Debug Stick (F2.1, F2.2) and of {@code /projectnublar debug spawn}, {@code
+ * watch}, {@code preset} (F2.1) and {@code route} (F2.2). Run a test with {@code /test run
+ * projectnublar:<name>}, where the name is the method name in lower case. The preset tests replace
+ * the species records in one tick and put them back, so each has an environment of its own; the
+ * test with growth off needs {@code growth.enabled} at false for its batch. The room tests need an
+ * open sky.
+ *
+ * <p>The tests of the path, the spacing and the pins have an environment each, because they watch
+ * that no chunk loads, switch the spacing of all herds or fill the pins of the level.
  */
 public final class DebugToolGameTests {
     private static final BlockPos MIDDLE = GrowthGameTests.MIDDLE;
@@ -86,6 +103,22 @@ public final class DebugToolGameTests {
      * package, because that would close a new cycle (ArchitectureTest).
      */
     private static final String KEYS = "commands.projectnublar.debug.";
+
+    /** Higher than an animal steps or jumps. */
+    private static final int WALL_HEIGHT = 3;
+
+    private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
+
+    /** One block with walls round it. */
+    private static final BlockPos WALLED_PLACE = new BlockPos(18, FLOOR_Y, 18);
+
+    /** The searches of one tick in the environment of the test about the path budget. */
+    private static final int PLACES = 4;
+
+    /** The first and the last fence row of the pen: 9 by 9 floor cells lie inside. */
+    private static final int PEN_FIRST = 7;
+
+    private static final int PEN_LAST = 17;
 
     private DebugToolGameTests() {
         throw new AssertionError("No DebugToolGameTests instances");
@@ -199,6 +232,589 @@ public final class DebugToolGameTests {
     private static void useStick(ServerPlayer player, Dinosaur animal) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ItemInit.DEV_STICK.get()));
         player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
+    }
+
+    // The Debug Stick: spacing, path and ground.
+
+    /**
+     * An adult Gallimimus: the chest is 1.23 ahead of its middle and the tail tip 2.95 behind it,
+     * and it is 0.8 wide. The third number is not the length of two trunks in line, 2.73. A
+     * follower walks through open ground and then through a corridor 3 wide. A dying animal has a
+     * spacing too: it lies there for some seconds and a tester can click it.
+     */
+    public static void theSpacingMessageNamesBothSpacingsAndTheOneInUse(GameTestHelper helper) {
+        int middle = 12;
+        for (BlockPos pos : BlockPos.betweenClosed(28, FLOOR_Y, 0, 42, WALL_HEIGHT, 23)) {
+            if (Math.abs(pos.getZ() - middle) > 1) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
+        LandPathGameTests.setMorning(helper);
+        List<Dinosaur> animals = new ArrayList<>();
+        for (int x : new int[] {10, 6, 3}) {
+            BlockPos place = new BlockPos(x, FLOOR_Y, middle);
+            animals.add(HerdGameTests.hatch(helper, EntityInit.GALLIMIMUS.get(), place, x));
+        }
+        Dinosaur follower = animals.get(1);
+        ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
+        holder.setShiftKeyDown(true);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            Dinosaur dying =
+                                    GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), 1);
+                            dying.setHealth(0);
+                            assertSpacing(helper, holder, dying, "tight_everywhere");
+                            assertSpacing(helper, holder, dying, "open");
+                            dying.discard();
+                            joinAndSetOff(helper, animals, new BlockPos(56, FLOOR_Y, middle));
+                        })
+                .thenWaitUntil(() -> assertIsPast(helper, follower, 14))
+                .thenExecute(() -> assertSpacing(helper, holder, follower, "tight_everywhere"))
+                // The herd walks in tight rows now, and the message tells of the rule from now on.
+                .thenExecuteAfter(
+                        SETTLE_TICKS, () -> assertSpacing(helper, holder, follower, "open"))
+                .thenWaitUntil(() -> assertIsPast(helper, follower, 34))
+                .thenExecute(() -> {
+                    assertSpacing(helper, holder, follower, "tight_everywhere");
+                    assertSpacing(helper, holder, follower, "tight");
+                    animals.forEach(Dinosaur::discard);
+                })
+                .thenSucceed();
+    }
+
+    private static void joinAndSetOff(
+            GameTestHelper helper, List<Dinosaur> animals, BlockPos goal) {
+        ServerLevel level = helper.getLevel();
+        for (int round = 0; round < 3; round++) {
+            for (Dinosaur animal : animals) {
+                new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
+            }
+        }
+        HerdScenes.assertOneHerd(helper, animals);
+        Vec3 place = Vec3.atBottomCenterOf(helper.absolutePos(goal));
+        helper.assertTrue(
+                LeaderJourney.beginRoam(animals.getFirst(), place), "the herd starts no journey");
+    }
+
+    private static void assertIsPast(GameTestHelper helper, Dinosaur animal, int x) {
+        double now = LandPathGameTests.relative(helper, animal).x;
+        helper.assertTrue(now > x, "the animal is at " + now + " and not past " + x);
+    }
+
+    /** Switches the spacing of all herds with the stick and checks what it answers. */
+    private static void assertSpacing(
+            GameTestHelper helper, ServerPlayer holder, Dinosaur animal, String inUse) {
+        sent(holder).clear();
+        useStick(holder, animal);
+        helper.assertValueEqual(
+                messages(holder, true),
+                List.of(
+                        Component.translatable(
+                                "debug.projectnublar.spacing",
+                                "4.18",
+                                "3.80",
+                                "2.80",
+                                "2.80",
+                                Component.translatable("debug.projectnublar.spacing." + inUse))),
+                "the line above the hotbar");
+    }
+
+    /** The way goes to the wall, 2 blocks before the place that was asked for. */
+    public static void thePathLineShowsTheRealEndBesideTheAskedTarget(GameTestHelper helper) {
+        wallIn(helper, WALLED_PLACE);
+        BlockPos start = WALLED_PLACE.west(8);
+        Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), start, 1);
+        ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            LandPathGameTests.findPath(helper, animal, WALLED_PLACE);
+                            helper.assertValueEqual(
+                                    infoLine(helper, holder, animal, "path"),
+                                    List.of(
+                                            0,
+                                            7,
+                                            false,
+                                            false,
+                                            textOf(helper, WALLED_PLACE.west(2)),
+                                            textOf(helper, WALLED_PLACE),
+                                            "2.0"),
+                                    "the numbers of the path line");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * An arrival over a slant way and one up a step cut no corner. Then the body stands beside a
+     * place, past it, and goes on: a cut corner. Last a path makes a detour of 3 blocks on open
+     * ground, and the straight way leaves its corner out. A walk that ends before the corner cuts
+     * none. The next one passes it, and from then on the line shows it for 200 ticks.
+     */
+    public static void aCutCornerIsShownFor200Ticks(GameTestHelper helper) {
+        BlockPos first = new BlockPos(6, FLOOR_Y, 6);
+        for (BlockPos pos : BlockPos.betweenClosed(11, FLOOR_Y, 8, 13, FLOOR_Y, 10)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        BlockPos passed = new BlockPos(5, FLOOR_Y, 16);
+        helper.setBlock(passed.east(2), Blocks.STONE);
+        BlockPos from = new BlockPos(5, FLOOR_Y, 20);
+        BlockPos corner = from.offset(3, 0, -3);
+        Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), first, 1);
+        ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
+        SearchControl walk = SearchControl.of(animal);
+        ChunkLoadWatch.guard(helper);
+        long[] cutAt = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> LandPathGameTests.findPath(helper, animal, first.offset(3, 0, 3)))
+                .thenWaitUntil(() -> assertStands(helper, animal))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            infoLine(helper, holder, animal, "no_cut_corner"),
+                            List.of(),
+                            "the line after a slant way");
+                    LandPathGameTests.findPath(helper, animal, new BlockPos(13, FLOOR_Y + 1, 9));
+                })
+                .thenWaitUntil(() -> assertStands(helper, animal))
+                .thenExecute(() -> {
+                    infoLine(helper, holder, animal, "no_cut_corner");
+                    Vec3 beside = Vec3.atBottomCenterOf(helper.absolutePos(passed));
+                    animal.snapTo(beside.add(0.3, 0, 0.5));
+                    walkOn(helper, animal, passed, passed.offset(2, 1, 0));
+                })
+                .thenWaitUntil(() -> assertCut(helper, walk))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            infoLine(helper, holder, animal, "cut_corner"),
+                            List.of(textOf(helper, passed), 0),
+                            "the place that the body went past");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(walk.lastCutCorner() == null, "too early"))
+                .thenExecute(() -> {
+                    animal.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(from)));
+                    walkOn(helper, animal, from, corner, from.east(6));
+                })
+                .thenWaitUntil(() -> assertIsPast(helper, animal, 7))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            animal.getNavigation().getPath().getNextNodeIndex(),
+                            2,
+                            "the end of the straight way");
+                    infoLine(helper, holder, animal, "no_cut_corner");
+                    animal.getNavigation().stop();
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            infoLine(helper, holder, animal, "no_cut_corner");
+                            animal.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(from)));
+                            walkOn(helper, animal, from, corner, from.east(6));
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                helper.absolutePos(corner).equals(walk.lastCutCorner()),
+                                "the last corner is at " + walk.lastCutCorner()))
+                .thenExecute(() -> cutAt[0] = helper.getTick())
+                .thenExecuteAfter(
+                        150,
+                        () ->
+                                helper.assertValueEqual(
+                                        infoLine(helper, holder, animal, "cut_corner"),
+                                        List.of(textOf(helper, corner), 150),
+                                        "the corner of the detour"))
+                .thenWaitUntil(() -> helper.assertTrue(walk.lastCutCorner() == null, "too early"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            helper.getTick() - cutAt[0], 201L, "the first tick without the line");
+                    infoLine(helper, holder, animal, "no_cut_corner");
+                    animal.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Sends an animal along the places of a path that no search made. */
+    private static void walkOn(GameTestHelper helper, Dinosaur animal, BlockPos... places) {
+        List<Node> nodes = new ArrayList<>();
+        for (BlockPos place : places) {
+            BlockPos at = helper.absolutePos(place);
+            nodes.add(new Node(at.getX(), at.getY(), at.getZ()));
+        }
+        BlockPos end = nodes.getLast().asBlockPos();
+        animal.getNavigation().stop();
+        animal.getNavigation().moveTo(new Path(nodes, end, true), 1);
+    }
+
+    private static void assertStands(GameTestHelper helper, Dinosaur animal) {
+        helper.assertTrue(animal.getNavigation().isDone(), "the animal still walks");
+    }
+
+    private static void assertCut(GameTestHelper helper, SearchControl walk) {
+        helper.assertTrue(walk.lastCutCorner() != null, "no corner is cut");
+    }
+
+    /**
+     * The cells are 9 by 9, and the line is 50 ticks old. A report of a fence makes the measure out
+     * of date in the next tick. Then the test sets the two other ends of a measure.
+     */
+    public static void theRoomLineReadsEnclosedWithItsFloorCells(GameTestHelper helper) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        PEN_FIRST, FLOOR_Y, PEN_FIRST, PEN_LAST, FLOOR_Y, PEN_LAST)) {
+            if (isOnEdge(pos.getX()) || isOnEdge(pos.getZ())) {
+                helper.setBlock(pos, Blocks.OAK_FENCE);
+            }
+        }
+        Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), MIDDLE, 1);
+        ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                RoomRecords.recordFor(animal) != null, "the pen is not measured"))
+                .thenExecuteAfter(
+                        50,
+                        () -> {
+                            assertRoom(helper, holder, animal, "room", "enclosed", 1);
+                            FenceReports.report(
+                                    helper.getLevel(),
+                                    helper.absolutePos(new BlockPos(PEN_FIRST, FLOOR_Y, 12)));
+                        })
+                .thenExecuteAfter(
+                        1, () -> assertRoom(helper, holder, animal, "room.stale", "enclosed", 2))
+                .thenExecute(() -> {
+                    RoomRecords.setForTest(animal, Result.OPEN);
+                    assertRoom(helper, holder, animal, "room", "cap_reached", 3);
+                    RoomRecords.setForTest(animal, Result.UNKNOWN);
+                    assertRoom(helper, holder, animal, "room", "unavailable", 4);
+                    animal.discard();
+                })
+                .thenSucceed();
+    }
+
+    private static boolean isOnEdge(int at) {
+        return at == PEN_FIRST || at == PEN_LAST;
+    }
+
+    /** The test sees the measure in the tick of its end or in the next one. */
+    private static void assertRoom(
+            GameTestHelper helper,
+            ServerPlayer holder,
+            Dinosaur animal,
+            String key,
+            String end,
+            int version) {
+        List<Object> line = infoLine(helper, holder, animal, key);
+        helper.assertValueEqual(
+                line.subList(0, 4),
+                List.of(
+                        Component.translatable("debug.projectnublar.room." + end),
+                        "81",
+                        "81",
+                        version),
+                "how the measure ended, its floor, its cells and its version");
+        helper.assertTrue(
+                List.of("50", "51", "52").contains(line.get(4)),
+                "the age of the measure is " + line.get(4));
+    }
+
+    /** Clicks only read: none of twenty starts a measure of the ground. */
+    public static void beforeTheFirstFillTwentyClicksQueueNoFill(GameTestHelper helper) {
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
+        for (int click = 0; click < 20; click++) {
+            helper.assertValueEqual(
+                    infoLine(helper, holder, animal, "room.none"), List.of(), "the line");
+            helper.assertFalse(RoomRecords.isMeasureQueued(animal), "a click asks for a measure");
+        }
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        RoomRecords.peek(animal) == null, "the ground is measured"))
+                .thenSucceed();
+    }
+
+    /** Uses the stick and returns the arguments of its one info line with a key. */
+    private static List<Object> infoLine(
+            GameTestHelper helper, ServerPlayer holder, Dinosaur animal, String key) {
+        sent(holder).clear();
+        useStick(holder, animal);
+        for (Component line : messages(holder, false)) {
+            if (line.getContents() instanceof TranslatableContents text
+                    && text.getKey().equals("debug.projectnublar." + key)) {
+                return List.of(text.getArgs());
+            }
+        }
+        throw helper.assertionException(
+                Component.literal("no line " + key + " in " + messages(holder, false)));
+    }
+
+    private static String textOf(GameTestHelper helper, BlockPos place) {
+        return helper.absolutePos(place).toShortString();
+    }
+
+    /** Builds a wall on the 8 blocks round a place. */
+    private static void wallIn(GameTestHelper helper, BlockPos middle) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        middle.offset(-1, 0, -1), middle.offset(1, WALL_HEIGHT - 1, 1))) {
+            if (pos.getX() != middle.getX() || pos.getZ() != middle.getZ()) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
+    }
+
+    // debug route.
+
+    /**
+     * All asks run in one tick, while the animal is on its way to another place. A stone pillar on
+     * the 7th place of the straight route changes it there or before.
+     */
+    public static void theRouteCommandComparesTwoAsksAndChangesNoPath(GameTestHelper helper) {
+        wallIn(helper, WALLED_PLACE);
+        BlockPos start = new BlockPos(4, FLOOR_Y, 12);
+        BlockPos goal = start.east(12);
+        BlockPos ownGoal = new BlockPos(8, FLOOR_Y, 4);
+        RouteScene scene = RouteScene.make(helper, start);
+        Dinosaur animal = scene.animal();
+        ChunkLoadWatch.guard(helper);
+        SearchCount.enable(true);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            Path walk = LandPathGameTests.findPath(helper, animal, ownGoal);
+                            int next = walk.getNextNodeIndex();
+
+                            scene.assertAnswers(
+                                    pin(helper, goal), "pin", "reaches", "exit.reached");
+                            helper.assertValueEqual(
+                                    List.of(scene.answer("reaches").getArgs()),
+                                    List.of(13, textOf(helper, goal)),
+                                    "the nodes and the end of the route");
+                            scene.assertAnswers("again", "reaches", "exit.reached", "same");
+                            assertDiffersLater(scene, start);
+                            scene.assertAnswers(
+                                    pin(helper, goal), "pin", "reaches", "exit.reached");
+
+                            for (int y = 0; y < WALL_HEIGHT; y++) {
+                                helper.setBlock(start.offset(6, y, 0), Blocks.STONE);
+                            }
+                            scene.assertAnswers("again", "reaches", "exit.reached", "differs");
+                            int differsAt = (int) scene.answer("differs").getArgs()[0];
+                            helper.assertTrue(
+                                    differsAt >= 2 && differsAt <= 7,
+                                    "the route differs from node " + differsAt);
+
+                            helper.assertTrue(
+                                    animal.getNavigation().getPath() == walk
+                                            && walk.getNextNodeIndex() == next
+                                            && !walk.isDone(),
+                                    "the animal has another path");
+                            helper.assertTrue(
+                                    helper.absolutePos(ownGoal)
+                                            .equals(animal.getNavigation().getTargetPos()),
+                                    "its next plan goes elsewhere");
+                            helper.assertValueEqual(
+                                    SearchControl.of(animal).lastResult(),
+                                    SearchResult.PATH,
+                                    "how its own request ended");
+                            helper.assertValueEqual(
+                                    searchesOf(animal), 1L, "the counted searches of the animal");
+
+                            // A walk in the tick of a route with no way: its search still runs.
+                            scene.assertAnswers(pin(helper, WALLED_PLACE), "pin", "ends", "exit.*");
+                            LandPathGameTests.findPath(helper, animal, ownGoal);
+
+                            scene.assertRefusals();
+                            scene.assertAnswers(
+                                    pin(helper, ownGoal), "pin", "reaches", "exit.reached");
+                        })
+                .thenWaitUntil(() -> assertStands(helper, animal))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            // It came to the pin on its own way.
+                            scene.lookAtAnimal();
+                            scene.assertAnswers("again", "no_pin");
+                            scene.assertAnswers(
+                                    pin(helper, goal), "pin", "reaches", "exit.reached");
+                            scene.assertAnswers("clear", "clear");
+                            scene.assertAnswers("clear", "no_pin");
+                            scene.assertAnswers(
+                                    pin(helper, goal), "pin", "reaches", "exit.reached");
+                            animal.discard();
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    RoutePins.placeOf(animal) == null, "the pin of a gone animal");
+                            SearchCount.enable(false);
+                        })
+                .thenSucceed();
+    }
+
+    /** The two routes have the first 24 places in common, and 29 and 30 places. */
+    private static void assertDiffersLater(RouteScene scene, BlockPos start) {
+        GameTestHelper helper = scene.helper();
+        scene.assertAnswers(pin(helper, start.east(28)), "pin", "reaches", "exit.reached");
+        List<Node> before = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            BlockPos place = helper.absolutePos(start.offset(i, 0, i < 25 ? 0 : 1));
+            before.add(new Node(place.getX(), place.getY(), place.getZ()));
+        }
+        Path other = new Path(before, before.getLast().asBlockPos(), true);
+        RoutePins.keep(scene.animal(), RouteReport.of(other, 1, 1));
+        scene.assertAnswers("again", "reaches", "exit.reached", "differs_later");
+        helper.assertValueEqual(
+                List.of(scene.answer("differs_later").getArgs()),
+                List.of(24, 29, 30),
+                "the numbers of the answer");
+    }
+
+    /**
+     * The middle of a wide body stands up to 3 blocks beside the place to which it was sent when it
+     * comes from the east or the south.
+     */
+    public static void aWideAnimalThatComesFromTheEastOrTheSouthDropsItsPin(GameTestHelper helper) {
+        BlockPos west = new BlockPos(4, FLOOR_Y, 4);
+        BlockPos north = new BlockPos(18, FLOOR_Y, 9);
+        Dinosaur fromEast =
+                LandPathGameTests.walker(helper, EntityInit.TRICERATOPS.get(), west.east(8), 1);
+        Dinosaur fromSouth =
+                LandPathGameTests.walker(helper, EntityInit.BRACHIOSAURUS.get(), north.south(9), 1);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            RoutePins.pin(fromEast, helper.absolutePos(west));
+                            RoutePins.pin(fromSouth, helper.absolutePos(north));
+                            LandPathGameTests.findPath(helper, fromEast, west);
+                            LandPathGameTests.findPath(helper, fromSouth, north);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    RoutePins.placeOf(fromEast) != null, "a pin went at once");
+                            helper.assertTrue(
+                                    RoutePins.placeOf(fromSouth) != null, "a pin went at once");
+                        })
+                .thenWaitUntil(() -> {
+                    assertStands(helper, fromEast);
+                    assertStands(helper, fromSouth);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    RoutePins.placeOf(fromEast) == null, "the Triceratops");
+                            helper.assertTrue(
+                                    RoutePins.placeOf(fromSouth) == null, "the Brachiosaurus");
+                            fromEast.discard();
+                            fromSouth.discard();
+                        })
+                .thenSucceed();
+    }
+
+    private static String pin(GameTestHelper helper, BlockPos place) {
+        BlockPos at = helper.absolutePos(place);
+        return "pin " + at.getX() + " " + at.getY() + " " + at.getZ();
+    }
+
+    private static long searchesOf(Dinosaur animal) {
+        return SearchCount.searches().stream()
+                .filter(search -> search.animal().equals(animal.getUUID()))
+                .count();
+    }
+
+    /** A new pin of the same animal takes no second place, and it is the newest one then. */
+    public static void aSeventeenthPinDropsTheOldest(GameTestHelper helper) {
+        BlockPos place = helper.absolutePos(new BlockPos(22, FLOOR_Y, 22));
+        List<Dinosaur> animals = new ArrayList<>();
+        for (int i = 0; i < 17; i++) {
+            BlockPos at = new BlockPos(2 + 3 * (i % 6), FLOOR_Y, 2 + 3 * (i / 6));
+            animals.add(GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), at, 1));
+        }
+        animals.subList(0, 16).forEach(animal -> RoutePins.pin(animal, place));
+        RoutePins.pin(animals.getFirst(), place.north());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertPins(helper, animals.subList(0, 16), -1);
+                            RoutePins.pin(animals.getLast(), place);
+                            assertPins(helper, animals, 1);
+                        })
+                .thenSucceed();
+    }
+
+    /** Checks that each animal has a pin but the one with a number. */
+    private static void assertPins(GameTestHelper helper, List<Dinosaur> animals, int without) {
+        for (int i = 0; i < animals.size(); i++) {
+            helper.assertValueEqual(
+                    RoutePins.placeOf(animals.get(i)) == null,
+                    i == without,
+                    "animal " + i + " has no pin");
+        }
+    }
+
+    /**
+     * Four searches run in a tick here. When four other animals had theirs, the command gets none.
+     * It stands in no line, so in the next tick four others get theirs again. An ask that runs
+     * takes one of the places.
+     */
+    public static void withAFullBudgetTheCommandSaysSoAndQueuesNothing(GameTestHelper helper) {
+        BlockPos start = new BlockPos(4, FLOOR_Y, 12);
+        BlockPos goal = start.east(12);
+        RouteScene scene = RouteScene.make(helper, start);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            helper.assertValueEqual(admitted(helper, PLACES), PLACES, "the others");
+                            scene.assertAnswers(pin(helper, goal), "pin", "budget");
+                            scene.assertAnswers("again", "budget");
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertValueEqual(
+                                        admitted(helper, PLACES), PLACES, "the others after it"))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(admitted(helper, 3), 3, "three others");
+                            scene.assertAnswers("again", "reaches", "exit.reached");
+                            scene.assertAnswers("again", "budget");
+                            scene.animal().discard();
+                        })
+                .thenSucceed();
+    }
+
+    /** Asks for so many searches, each for an animal of its own, and returns how many may run. */
+    private static int admitted(GameTestHelper helper, int askers) {
+        SearchAdmission gate = SearchAdmission.of(helper.getLevel(), PLACES);
+        int admitted = 0;
+        for (int i = 0; i < askers; i++) {
+            UUID stranger = UUID.randomUUID();
+            admitted +=
+                    SearchAdmission.admitAll(stranger, helper.getLevel().getGameTime(), gate)
+                            ? 1
+                            : 0;
+            SearchAdmission.withdraw(stranger, gate);
+        }
+        return admitted;
     }
 
     // debug spawn.
@@ -638,6 +1254,104 @@ public final class DebugToolGameTests {
     /** The animal that the operator looks at, another animal beside it, and the operator. */
     private record PresetScene(
             Dinosaur inSight, Dinosaur beside, CommandSourceStack source, Output output) {}
+
+    /**
+     * An animal and an operator who looks at it from 8 blocks away, farther than a player reaches.
+     */
+    private record RouteScene(
+            GameTestHelper helper,
+            Dinosaur animal,
+            ServerPlayer operator,
+            CommandSourceStack source,
+            Output output) {
+        private static final int LOOK_BLOCKS = 8;
+
+        static RouteScene make(GameTestHelper helper, BlockPos start) {
+            Dinosaur animal =
+                    LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), start, 1);
+            ServerPlayer operator = MachineFrameworkGameTests.makeMenuPlayer(helper, start);
+            Output output = new Output();
+            CommandSourceStack source =
+                    DebugToolGameTests.source(helper, start)
+                            .withEntity(operator)
+                            .withSource(output);
+            RouteScene scene = new RouteScene(helper, animal, operator, source, output);
+            scene.lookAtAnimal();
+            return scene;
+        }
+
+        void lookAtAnimal() {
+            this.operator.snapTo(this.animal.position().add(0, 0, LOOK_BLOCKS));
+            this.operator.lookAt(
+                    EntityAnchorArgument.Anchor.EYES, this.animal.getBoundingBox().getCenter());
+        }
+
+        /**
+         * Runs a route command and checks the keys of its answers, a failure included. A key that
+         * ends with a star stands for each one that begins so.
+         */
+        void assertAnswers(String command, String... keys) {
+            this.run(this.source, command);
+            List<Component> answers = this.output.messages;
+            boolean isAsExpected = answers.size() == keys.length;
+            for (int i = 0; i < keys.length && isAsExpected; i++) {
+                String expected = KEYS + "route." + keys[i];
+                String key = this.contentsOf(answers.get(i)).getKey();
+                isAsExpected =
+                        expected.endsWith("*")
+                                ? key.startsWith(expected.substring(0, expected.length() - 1))
+                                : key.equals(expected);
+            }
+            this.helper.assertTrue(isAsExpected, "route " + command + " answers " + answers);
+        }
+
+        /** Returns the answer of the last command that has a key. */
+        TranslatableContents answer(String key) {
+            for (Component answer : this.output.messages) {
+                if (this.contentsOf(answer).getKey().equals(KEYS + "route." + key)) {
+                    return this.contentsOf(answer);
+                }
+            }
+            throw this.helper.assertionException(Component.literal("no answer " + key));
+        }
+
+        /** Level 0, a place with no loaded land, and a look away from the animal. */
+        void assertRefusals() {
+            this.run(this.source.withPermission(PermissionSet.NO_PERMISSIONS), "again");
+            this.helper.assertFalse(
+                    this.output.messages.toString().contains(KEYS), "level 0 gets an answer");
+            this.run(this.source, "pin ~10000 ~ ~");
+            this.helper.assertTrue(
+                    this.output.messages.toString().contains("argument.pos.unloaded"),
+                    "a pin on land that is not loaded: " + this.output.messages);
+            this.operator.lookAt(
+                    EntityAnchorArgument.Anchor.EYES,
+                    this.operator.getEyePosition().add(0, 0, LOOK_BLOCKS));
+            this.assertAnswers("again", "no_animal");
+            this.lookAtAnimal();
+        }
+
+        private void run(CommandSourceStack asker, String command) {
+            this.output.messages.clear();
+            try {
+                execute(asker, "route " + command);
+            } catch (CommandSyntaxException e) {
+                this.output.messages.add(
+                        Component.literal("").append((Component) e.getRawMessage()));
+            }
+        }
+
+        /** The contents of an answer; the game puts a failure into an empty text. */
+        private TranslatableContents contentsOf(Component answer) {
+            Component text =
+                    answer.getSiblings().isEmpty() ? answer : answer.getSiblings().getFirst();
+            if (text.getContents() instanceof TranslatableContents contents) {
+                return contents;
+            }
+            throw this.helper.assertionException(
+                    Component.literal("no translated text: " + answer));
+        }
+    }
 
     /** The checks of a preset test. */
     @FunctionalInterface
