@@ -2,7 +2,8 @@
 
 Run from the repository root:  python -B tools/pigment/make_fixtures.py
 pigment/fixtures/<species>[-<set>]-<sex>.json: `cases`, each with the layer, the shown conditions, the strength, the
-patch strength (or none), and the texels before and after as RRGGBB. A test allows one level per channel.
+patch strength (or none), and the texels before and after as RRGGBB. A test allows one level per channel. A case with
+`packed` (the ARGB value of LayerTint.pack) has a player's colour: `before` is painted, `plain` is after LayerTint.apply.
 patterns/<model>-<pattern>-<seed>.json: the numbers, the eye blocks' layer file and the strength grid, a grey PNG of
 256 x 256 blocks beside it (0 also where the model has no face).
 """
@@ -21,6 +22,9 @@ from sheets import NO_PATCH, Animal, PAIRS, pattern  # noqa: E402
 
 OUT = sp.ROOT / "common/src/test/resources"
 ON = (("tyrannosaurus_rex", "", "male", 21), ("triceratops", "", "female", 21), ("brachiosaurus", "sorna", "male", 7))
+
+
+PLAYER = (0xFFAB7F7F, 0x9F5A9068)  # blue with no shift; a green, more colourful and darker, at 9 of 15 tint strength
 
 
 def some(rgba, count=6):
@@ -51,6 +55,13 @@ def pigment(key):
                 coat = step.recolour(animal.skin, name, before, shown)
                 after = step.patched(animal.skin, name, before, coat, np.full(len(before), patch))
                 cases.append({"layer": name, "shown": shown, "strength": 1.0, "patch": patch, "before": codes(before), "after": codes(after)})
+    for name in ("base", *animal.skin["abundant_layers"][:1]):  # with a player's colour
+        before = some(animal.layers[name])
+        for packed in PLAYER:
+            plain = step.player_colour(before, packed)
+            for shown, strength in (["hypomelanistic"], 1.0), (["isabelline"], 0.6), (["albino"], 1.0), (["cyan"], 0.6), (["hypomelanistic", "xanthic"], 1.0):
+                after = step.recolour(animal.skin, name, before, shown, strength, packed)
+                cases.append({"layer": name, "shown": shown, "strength": strength, "packed": "%08x" % packed, "before": codes(before), "plain": codes(plain), "after": codes(after)})
     species, texture_set, sex = key
     path = OUT / "pigment/fixtures" / ("-".join(p for p in key if p) + ".json")
     path.parent.mkdir(parents=True, exist_ok=True)

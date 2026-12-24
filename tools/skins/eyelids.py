@@ -1,9 +1,10 @@
 """Puts the artist's eyelid drawing on the eyes of the skins that have no lid on today's model.
 
 The artist drew one lid for every animal (ProjectNublar-Assets: Big Eatie and Little Eatie, Velociraptor Sorna,
-Triceratops, Gallimimus): the shape of the eye in a dark tone of the skin, a lighter bulge, dark corners and a dark
-crease under the bulge. DRAWING is that lid, 5 x 5 as on Big Eatie. The Sorna raptors keep the artist's three colours and the
-Nublar raptors the artist's crease; the other lids take the tones of the drawing on the skin beside the eye.
+Triceratops, Gallimimus): the shape of the eye in a dark tone of the skin with a dark crease low on it. The lead wants
+these simpler (2026-12-23): DRAWING is that lid with one lid colour and one crease, 5 x 5 as on Big Eatie. The Sorna
+raptors keep the artist's lid colour and the Nublar raptors the artist's crease; the others take their tones from the
+skin beside the eye.
 
 Run from the repository root:  python -B tools/skins/eyelids.py
 Writes eyelids.png beside the eyes layer of each skin below, and the sheet docs/mockups/skins/eyelids.png.
@@ -24,14 +25,14 @@ from surface import load_faces  # noqa: E402
 
 DRAFTS = sp.ROOT / "docs/mockups/skins"
 SKINS = [k for k in sp.SKINS if k[0] in ("tyrannosaurus_rex", "velociraptor", "dilophosaurus", "brachiosaurus") and k != ("dilophosaurus", "jptg", "male")]
-DRAWING = ["EEEEE", "EBBBE", "CBBBC", "ECCCE", "EEEEE"]  # edge, bulge, crease; a round eye has no corners
-TONES = {"B": 0.94, "E": 0.77, "C": 0.58}  # the lightness of each paint against the skin
-LIFT, LIFT_TO = 0.08, 0.42  # on a dark skin the bulge goes lighter than the skin, up to this, so the crease shows
+DRAWING = [".....", ".....", ".....", ".###.", "....."]  # the lid and its crease; a round eye has no corners
+LID, CREASE = 0.8, 0.45  # their lightness against the skin
+LIFT, LIFT_TO = 0.08, 0.42  # on a dark skin the lid goes lighter than the skin, up to this, so the crease shows
 OWN = {  # the artist's colours of the same animal
-    ("velociraptor", "sorna", "female"): {"B": "371e1e", "E": "2a1818", "C": "211212"},
-    ("velociraptor", "sorna", "male"): {"B": "2e2e39", "E": "23232b", "C": "1b1b21"},
-    ("velociraptor", "", "female"): {"C": "160e0b"},
-    ("velociraptor", "", "male"): {"C": "160e0b"},
+    ("velociraptor", "sorna", "female"): {".": "371e1e"},
+    ("velociraptor", "sorna", "male"): {".": "2e2e39"},
+    ("velociraptor", "", "female"): {"#": "160e0b"},
+    ("velociraptor", "", "male"): {"#": "160e0b"},
 }
 
 
@@ -45,9 +46,8 @@ def faces_of(faces):
 
 def on_skin(skin):
     """{paint: colour in OKLab} of a lid on a skin colour."""
-    light = {n: skin[0] * tone for n, tone in TONES.items()}
-    light["B"] = max(light["B"], min(skin[0] + LIFT, LIFT_TO))
-    return {n: less_chroma(np.array([[value, *skin[1:]]]))[0] for n, value in light.items()}
+    lid = max(skin[0] * LID, min(skin[0] + LIFT, LIFT_TO))
+    return {n: less_chroma(np.array([[light, *skin[1:]]]))[0] for n, light in ((".", lid), ("#", skin[0] * CREASE))}
 
 
 def blobs(eye):
@@ -88,7 +88,7 @@ def lids(key, eyes, skin, faces):
         colours |= {n: list(bytes.fromhex(c)) for n, c in OWN.get(key, {}).items()}
         drawing = np.array([list(row) for row in DRAWING])
         if (np.ptp(ys), np.ptp(xs)) != (4, 4):  # not an eye: a stray patch of the eyes layer
-            drawing = np.full((np.ptp(ys) + 1, np.ptp(xs) + 1), "E")
+            drawing = np.full((np.ptp(ys) + 1, np.ptp(xs) + 1), ".")
         # The crease lies toward the model's down, not the map's.
         face = inside[0]
         turned = abs(face["r"][1]) > abs(face["d"][1])

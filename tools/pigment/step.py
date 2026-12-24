@@ -15,6 +15,7 @@ GENES = (
 )
 # Only the first condition that has an entry for them moves these: a second shift would cloud an eye.
 ONCE = ("eyes", "iris_light", "pupil", "highlight", "mouth", "nostrils")
+PALE = ("hypomelanistic", "isabelline")  # they soften the animal's own colour; every other look is a colour to go to
 PATCH_B = 0.0032  # the white of a patch: neutral, a trace warm, never blue
 
 
@@ -109,29 +110,61 @@ def in_order(shown):
     return sorted(shown, key=lambda c: next(n for n, gene in enumerate(GENES) if c in gene) if c != "vitiligo" else 9)
 
 
-def recolour(skin, layer, rgb, shown, strength=1.0):
-    """The texels (n x 3, 0 to 255) of one painted layer under the shown conditions, as doubles of 0 to 255."""
+def player_colour(rgb, packed):
+    """LayerTint.apply of the game for solid texels: rgb n x 3 of 0 to 255, packed the ARGB int of LayerTint.pack."""
+    f = np.float32
+    c = np.asarray(rgb).astype(f) / f(255)
+    high, low = c.max(1), c.min(1)
+    light = (high + low) / 2
+    saturation = (high - low) / np.maximum(f(1e-6), 1 - np.abs(2 * light - 1))
+    tint, hue, sat_byte, light_byte = f((packed >> 28) & 15) / f(15), f((packed >> 16) & 255) / f(256), (packed >> 8) & 255, packed & 255
+    saturation = np.clip(saturation + f(sat_byte - 127) / f(127), 0, 1)
+    shift, moved = f(light_byte - 127) / f(127), light + f(light_byte - 127) / f(127)
+    if light_byte < 19:
+        moved = light * f(0.15) * light_byte / 19
+    elif 254 - light_byte < 19:
+        moved = 1 - (1 - light) * f(0.15) * (254 - light_byte) / 19
+    elif shift < 0:
+        moved = np.where(moved < f(0.15), f(0.15) * light / (f(0.15) - shift), moved)
+    elif shift > 0:
+        moved = np.where(moved > f(0.85), 1 - f(0.15) * (1 - light) / (f(0.15) + shift), moved)
+    chroma = (1 - np.abs(2 * moved - 1)) * saturation
+    out = np.clip(np.column_stack([moved + chroma * (np.clip(np.abs((hue * 6 + offset) % 6 - 3) - 1, 0, 1) - f(0.5)) for offset in (0, 4, 2)]), 0, 1)
+    return np.floor((c * (1 - tint) + out * tint) * 255 + f(0.5)).astype(int)
+
+
+def recolour(skin, layer, rgb, shown, strength=1.0, packed=None):
+    """The texels (n x 3, 0 to 255) of one painted layer under the shown conditions, as doubles of 0 to 255.
+    packed: the player's colour of the layer, or None."""
     entry = skin["layers"].get(layer)
+    drawn = rgb if packed is None else player_colour(rgb, packed)
     if entry is None:
-        return rgb.astype(float)
-    source = oklab(rgb / 255.0)
+        return drawn.astype(float)
+    source = oklab(drawn / 255.0)
     out = source.copy()
     moved = np.zeros(len(rgb), bool)
     for role, middle, at in parts_of(entry, rgb):
         if not at.any():
             continue
-        x, first, stacked = source[at], True, False
+        x, first, stacked, own = source[at], True, False, middle
+        if packed is not None:  # the middle colour that the paint draws, by way of 8-bit RGB as in the game
+            own = oklab(player_colour(np.rint(np.clip(to_rgb(middle[None]), 0, 1) * 255), packed) / 255.0)[0]
         for condition in in_order(shown):
             look = skin["looks"].get(condition, {}).get(role)
             if look is None or (not first and role in ONCE):
                 continue
             step = np.array(look) - middle
             if first or condition == "leucistic":
-                now = middle if first else stacked_middle
-                x = x + strength * (np.array(look) - now)
+                now = own if first else stacked_middle
+                goal = np.array(look)
+                if first and condition in PALE and packed is not None:  # as much lighter as the paint, and never more colourful
+                    share = min(1, np.hypot(*goal[1:]) / max(np.hypot(*middle[1:]), 1e-6))
+                    goal = np.array([own[0] + step[0], *(own[1:] * share)])
+                move = strength * (goal - now)
+                x = x + move
                 if role not in skin.get("straight", ()):
                     x[:, 0] = curve(x[:, 0], skin.get("curves", {}).get(condition), strength)
-                stacked_middle = now + strength * (np.array(look) - now)
+                stacked_middle = now + move
             else:
                 stacked = True
                 axis = {"axanthic": 2, "anerythristic": 1}.get(condition)
@@ -146,15 +179,15 @@ def recolour(skin, layer, rgb, shown, strength=1.0):
             keep_light = stacked or skin.get("gamut") == "chroma"
             out[at] = less_chroma(x) if keep_light else other_lightness(x)
             moved[at] = True
-    result = rgb.astype(float)
+    result = drawn.astype(float)
     result[moved] = to_rgb(out[moved]) * 255
     return result
 
 
-def patched(skin, layer, rgb, coat, patch):
+def patched(skin, layer, rgb, coat, patch, packed=None):
     """Patches of piebald and vitiligo: patch / 255 of the way in OKLab from the coat to the patch white, which has
     the lightness of the texel's leucistic look and no colour. rgb: painted; coat: under the shown conditions."""
-    white = oklab(np.clip(recolour(skin, layer, rgb, ["leucistic"]), 0, 255) / 255.0)
+    white = oklab(np.clip(recolour(skin, layer, rgb, ["leucistic"], packed=packed), 0, 255) / 255.0)
     white[:, 1] = 0
     white[:, 2] = np.minimum(PATCH_B, (1 - white[:, 0]) * 0.27)
     start = oklab(coat / 255.0)

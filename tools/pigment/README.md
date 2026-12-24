@@ -30,11 +30,11 @@ As Task 7 of the F2.4 plan, with these additions. Without them the approved shee
 
 The Velociraptor and the Dilophosaurus have several paints in most layers (orange beside black in the frill), so there `make_tables.py` finds the paints and gives each one its own colours. With one middle per layer a second paint gets a tint of its own: a blue rim on an albino. The Dilophosaurus' frill (and the male's crest) moves as one: each paint lies on one line from the look's dark colour to its bright one, by its painted lightness, so the artist's gradient and marks stay whole.
 
-An eye has the parts `pupil` (≤ 44) and `highlight` (≥ 220). As one paint, a pale iris would lift the pupil with it. A lid made by `tools/skins/eyelids.py` (the artist's drawing) has three paints: `eyelids` (the edge), `lid_bulge` and `lid_crease`. In every look they keep their share of the lightness of the skin beside the eye.
+An eye has the parts `pupil` (≤ 44) and `highlight` (≥ 220). As one paint, a pale iris would lift the pupil with it. A lid made by `tools/skins/eyelids.py` has two paints, `eyelids` and `lid_crease`. In every look both are made from the new colour of the skin beside the eye.
 
 ## The step
 
-1. The first shown condition (gene order, the dark gene first) moves the middle colour to its look's colour by `strength`, then the curve, then the gamut rule.
+1. The first shown condition (gene order, the dark gene first) moves the middle colour to its look's colour by `strength`, then the curve, then the gamut rule. **A player's colour comes before the step:** the parts are found by the painted colour, and the middle colour goes through `LayerTint.apply` too (as 8-bit RGB). Hypomelanistic and isabelline soften the player's colour instead of going to their look's colour: L of the drawn middle colour + (L of the look − L of the painted middle colour), and a and b of the drawn middle colour × min(1, chroma of the look ÷ chroma of the painted middle colour). Never add the difference of a and b: on an orange paint it is a shift toward blue, and a blue animal would get more colourful. A layer with no player's colour goes to the look's colour as for every other condition.
 2. A later condition changes a and b alone, so the first one keeps the lightness. Axanthic: b × (1 − strength). Anerythristic: a × (1 − strength). Another one adds strength × (its colour − the painted middle colour). Leucistic moves the middle to its own colour instead. A stack always uses the `chroma` rule.
 3. Eyes, mouth and nostrils take only the first condition that has a colour for them.
 4. A patch goes `patch ÷ 255` of the way in OKLab from the coat to the patch white: the lightness of the texel's leucistic look, a = 0, b = min(0.0032, (1 − L) × 0.27).

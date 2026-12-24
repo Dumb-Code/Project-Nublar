@@ -204,6 +204,26 @@
     {"layer": "toes", "shown": ["hypomelanistic", "xanthic"], "strength": 1.0, "before": "585957", "after": "ad9274"},
     {"layer": "toes", "shown": ["hypomelanistic", "xanthic"], "strength": 0.6, "before": "585957", "after": "8a7b69"},
     {"layer": "toes", "shown": ["axanthic", "anerythristic"], "strength": 1.0, "before": "585957", "after": "292a2c"},
-    {"layer": "toes", "shown": ["albino", "xanthic", "leucistic"], "strength": 0.8, "before": "585957", "after": "5e595b"}
+    {"layer": "toes", "shown": ["albino", "xanthic", "leucistic"], "strength": 0.8, "before": "585957", "after": "5e595b"},
+    {"layer": "base", "shown": ["hypomelanistic"], "strength": 1.0, "packed": "ffab7f7f", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "464676 4a4a77 50507a 52527b 53537e 323187", "after": "707290 757691 7b7c93 7e7e94 7f8097 5761a4"},
+    {"layer": "base", "shown": ["isabelline"], "strength": 0.6, "packed": "ffab7f7f", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "464676 4a4a77 50507a 52527b 53537e 323187", "after": "575889 5b5c8a 62628d 64648e 656591 41449b"},
+    {"layer": "base", "shown": ["albino"], "strength": 1.0, "packed": "ffab7f7f", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "464676 4a4a77 50507a 52527b 53537e 323187", "after": "ddd1d4 e2d5d3 e7d9d4 e9dbd4 eadcd7 c1c2ef"},
+    {"layer": "base", "shown": ["cyan"], "strength": 0.6, "packed": "ffab7f7f", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "464676 4a4a77 50507a 52527b 53537e 323187", "after": "5078b5 547cb6 5b82ba 5d85bb 5e86be 3563c8"},
+    {"layer": "base", "shown": ["hypomelanistic", "xanthic"], "strength": 1.0, "packed": "ffab7f7f", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "464676 4a4a77 50507a 52527b 53537e 323187", "after": "8f6d52 947151 9b7653 9d7853 9e7a57 75606d"},
+    {"layer": "base", "shown": ["hypomelanistic"], "strength": 1.0, "packed": "9f5a9068", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "415130 415933 465c38 465e3a 48613b 406222", "after": "717666 727f6a 77826f 778471 798773 71895e"},
+    {"layer": "base", "shown": ["isabelline"], "strength": 0.6, "packed": "9f5a9068", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "415130 415933 465c38 465e3a 48613b 406222", "after": "526341 526b44 576e49 58704b 5a734d 527435"},
+    {"layer": "base", "shown": ["albino"], "strength": 1.0, "packed": "9f5a9068", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "415130 415933 465c38 465e3a 48613b 406222", "after": "e4cdce e4d5d1 e8d7d5 e8d9d7 e9dcd8 e2dfc3"},
+    {"layer": "base", "shown": ["cyan"], "strength": 0.6, "packed": "9f5a9068", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "415130 415933 465c38 465e3a 48613b 406222", "after": "507c96 4e849b 5488a0 548aa2 568da4 499092"},
+    {"layer": "base", "shown": ["hypomelanistic", "xanthic"], "strength": 1.0, "packed": "9f5a9068", "before": "766646 72774a 7a7750 777b52 797e53 858731", "plain": "415130 415933 465c38 465e3a 48613b 406222", "after": "916e00 937700 997a0a 997c10 9c7f10 928100"},
+    {"layer": "stripes", "shown": ["hypomelanistic"], "strength": 1.0, "packed": "ffab7f7f", "before": "5a5b29", "plain": "29295b", "after": "4e5185"},
+    {"layer": "stripes", "shown": ["isabelline"], "strength": 0.6, "packed": "ffab7f7f", "before": "5a5b29", "plain": "29295b", "after": "383a6e"},
+    {"layer": "stripes", "shown": ["albino"], "strength": 1.0, "packed": "ffab7f7f", "before": "5a5b29", "plain": "29295b", "after": "c8b8bc"},
+    {"layer": "stripes", "shown": ["cyan"], "strength": 0.6, "packed": "ffab7f7f", "before": "5a5b29", "plain": "29295b", "after": "4b5b8b"},
+    {"layer": "stripes", "shown": ["hypomelanistic", "xanthic"], "strength": 1.0, "packed": "ffab7f7f", "before": "5a5b29", "plain": "29295b", "after": "704374"},
+    {"layer": "stripes", "shown": ["hypomelanistic"], "strength": 1.0, "packed": "9f5a9068", "before": "5a5b29", "plain": "2d401b", "after": "546843"},
+    {"layer": "stripes", "shown": ["isabelline"], "strength": 0.6, "packed": "9f5a9068", "before": "5a5b29", "plain": "2d401b", "after": "3d512c"},
+    {"layer": "stripes", "shown": ["albino"], "strength": 1.0, "packed": "9f5a9068", "before": "5a5b29", "plain": "2d401b", "after": "c8b8bc"},
+    {"layer": "stripes", "shown": ["cyan"], "strength": 0.6, "packed": "9f5a9068", "before": "5a5b29", "plain": "2d401b", "after": "4c6672"},
+    {"layer": "stripes", "shown": ["hypomelanistic", "xanthic"], "strength": 1.0, "packed": "9f5a9068", "before": "5a5b29", "plain": "2d401b", "after": "7a5a2b"}
   ]
 }
