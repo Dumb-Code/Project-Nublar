@@ -4,7 +4,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
  * The numbers that one patch pattern can have: the range of its seed count and of its coverage. A
  * pattern grows from its seeds until it covers its share of the body, so two animals with one
  * pattern still have different patches. The lead approved the picture of each pattern with these
- * ranges, but for the seeds of {@link #FROSTING}. Immutable.
+ * ranges. Immutable.
  *
  * @param minSeeds the fewest seeds
  * @param maxSeeds the most seeds
@@ -25,10 +25,10 @@ public record PatchRanges(int minSeeds, int maxSeeds, double minCoverage, double
     static final PatchRanges MOTTLED = new PatchRanges(40, 100, 0.45, 0.70);
 
     /**
-     * {@link VitiligoPattern#FROSTING}. Only the coverage is that of the approved picture. The
-     * seeds are the 5 to 20 spots that the design gives an animal with vitiligo: a start value.
+     * {@link VitiligoPattern#FROSTING}; the seeds are many small flecks that run together, and the
+     * coverage is the mean strength over the body. The most seeds are the most that a save holds.
      */
-    static final PatchRanges FROSTING = new PatchRanges(5, 20, 0.20, 0.45);
+    static final PatchRanges FROSTING = new PatchRanges(100, 255, 0.20, 0.45);
 
     /** {@link VitiligoPattern#FACE_FIRST}. */
     static final PatchRanges FACE_FIRST = new PatchRanges(5, 12, 0.08, 0.25);

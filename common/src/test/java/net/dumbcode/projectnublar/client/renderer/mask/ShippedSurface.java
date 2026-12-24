@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.cache.model.GeoBone;
-import com.geckolib.cache.model.GeoQuad;
 import com.geckolib.cache.model.GeoVertex;
 import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.cache.model.cuboid.GeoCube;
 import com.geckolib.loading.definition.geometry.Geometry;
 import com.geckolib.util.RenderUtil;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.image.BufferedImage;
@@ -17,11 +19,15 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.Constants;
+import net.minecraft.core.Direction;
 import org.joml.Vector3f;
 
 /** The shipped animal models as GeckoLib bakes them in their rest pose, and their layer files. */
@@ -32,14 +38,49 @@ final class ShippedSurface {
     private static final String ASSETS = "/assets/projectnublar/";
     private static final float UNITS_PER_BLOCK = 16;
 
+    /** The order of the sides of a cube in a model file; GeckoLib bakes them in another one. */
+    private static final List<Direction> SIDES =
+            List.of(
+                    Direction.NORTH,
+                    Direction.EAST,
+                    Direction.SOUTH,
+                    Direction.WEST,
+                    Direction.UP,
+                    Direction.DOWN);
+
     private ShippedSurface() {
         throw new AssertionError("No ShippedSurface instances");
     }
 
+    /** The surface of a model as the game draws it. */
     static ModelSurface of(String name) throws IOException {
+        return surface(name, read(name));
+    }
+
+    /**
+     * The surface as {@code tools/pigment/surface.py} reads the model. The tool leaves out the
+     * {@code mirror} key of a cube, which GeckoLib obeys: such a cube has its texture turned round.
+     */
+    static ModelSurface asTheToolReadsIt(String name) throws IOException {
+        JsonObject file = read(name);
+        JsonArray models = file.getAsJsonArray("minecraft:geometry");
+        for (JsonElement bone : models.get(0).getAsJsonObject().getAsJsonArray("bones")) {
+            JsonArray cubes = bone.getAsJsonObject().getAsJsonArray("cubes");
+            if (cubes != null) {
+                cubes.forEach(cube -> cube.getAsJsonObject().remove("mirror"));
+            }
+        }
+        return surface(name, file);
+    }
+
+    private static ModelSurface surface(String name, JsonObject file) {
         List<ModelSurface.Face> faces = new ArrayList<>();
         Map<String, String> parents = new HashMap<>();
-        for (GeoBone bone : bake(name).topLevelBones()) {
+        BakedGeoModel model =
+                Geometry.GSON
+                        .fromJson(file, Geometry.class)
+                        .bake(Constants.modLoc("entity/" + name));
+        for (GeoBone bone : model.topLevelBones()) {
             addBone(bone, new PoseStack(), faces, parents);
         }
         return ModelSurface.of(faces, parents, SKIN, GRID);
@@ -55,15 +96,12 @@ final class ShippedSurface {
         }
     }
 
-    private static BakedGeoModel bake(String name) throws IOException {
+    private static JsonObject read(String name) throws IOException {
         String path = ASSETS + "geckolib/models/entity/" + name + ".geo.json";
         try (var stream = ShippedSurface.class.getResourceAsStream(path)) {
             assertNotNull(stream, path);
-            var file =
-                    JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            return Geometry.GSON
-                    .fromJson(file, Geometry.class)
-                    .bake(Constants.modLoc("entity/" + name));
+            return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
         }
     }
 
@@ -80,11 +118,10 @@ final class ShippedSurface {
                 cube.translateToPivotPoint(poses);
                 cube.rotate(poses);
                 cube.translateAwayFromPivotPoint(poses);
-                for (GeoQuad quad : cube.quads()) {
-                    if (quad != null) {
-                        faces.add(face(bone.name(), quad.vertices(), poses));
-                    }
-                }
+                Arrays.stream(cube.quads())
+                        .filter(Objects::nonNull)
+                        .sorted(Comparator.comparingInt(quad -> SIDES.indexOf(quad.direction())))
+                        .forEach(quad -> faces.add(face(bone.name(), quad.vertices(), poses)));
                 poses.popPose();
             }
         }
@@ -95,39 +132,26 @@ final class ShippedSurface {
         poses.popPose();
     }
 
-    /** Puts the corners in the order of the texture box, whichever corner GeckoLib has first. */
+    /** GeckoLib's second corner has the first column; the others follow the texture box from it. */
     private static ModelSurface.Face face(String bone, GeoVertex[] vertices, PoseStack poses) {
-        GeoVertex start = vertices[0];
-        GeoVertex end = vertices[2];
-        float[][] box = {
-            {start.texU(), start.texV()},
-            {end.texU(), start.texV()},
-            {end.texU(), end.texV()},
-            {start.texU(), end.texV()}
-        };
+        GeoVertex start = vertices[1];
+        GeoVertex across = vertices[0];
+        GeoVertex down = vertices[2];
         float[] corners = new float[12];
-        for (int corner = 0; corner < 4; corner++) {
-            for (GeoVertex vertex : vertices) {
-                if (vertex.texU() == box[corner][0] && vertex.texV() == box[corner][1]) {
-                    Vector3f place =
-                            poses.last()
-                                    .pose()
-                                    .transformPosition(
-                                            new Vector3f(
-                                                    vertex.posX(), vertex.posY(), vertex.posZ()))
-                                    .mul(UNITS_PER_BLOCK);
-                    corners[3 * corner] = place.x;
-                    corners[3 * corner + 1] = place.y;
-                    corners[3 * corner + 2] = place.z;
-                }
-            }
+        int next = 0;
+        for (GeoVertex vertex : List.of(start, across, vertices[3], down)) {
+            Vector3f place = new Vector3f(vertex.posX(), vertex.posY(), vertex.posZ());
+            poses.last().pose().transformPosition(place).mul(UNITS_PER_BLOCK);
+            corners[next++] = place.x;
+            corners[next++] = place.y;
+            corners[next++] = place.z;
         }
         return new ModelSurface.Face(
                 bone,
                 corners,
                 Math.round(start.texU() * SKIN),
                 Math.round(start.texV() * SKIN),
-                Math.round(end.texU() * SKIN),
-                Math.round(end.texV() * SKIN));
+                Math.round(across.texU() * SKIN),
+                Math.round(down.texV() * SKIN));
     }
 }

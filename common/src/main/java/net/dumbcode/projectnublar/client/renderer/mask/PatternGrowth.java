@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.client.renderer.mask;
 
 import java.util.Arrays;
+import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Spreads the paint of one pattern layer over the body of an abundant animal, so its stripes grow
@@ -25,6 +27,11 @@ final class PatternGrowth {
     /** The field of noise that parts the paint of one animal from that of another. */
     private static final int RIPPLE_NOISE = 8;
 
+    /** The width of one hill of that noise. */
+    private static final int RIPPLE_UNITS = 4;
+
+    private static final String HEAD = "head";
+
     private final ModelSurface surface;
     private final SparseLayer pattern;
     private final PatchNoise ripple;
@@ -44,11 +51,39 @@ final class PatternGrowth {
             argb[pattern.index(i)] = pattern.argb(i);
         }
 
-        PatchMask.Body body = new PatchMask.Body(surface);
-        this.isHead = body.blocksOf(body.bones(PatchMask.Region.HEAD));
+        String head = firstHead();
+        this.isHead = new boolean[surface.size()];
+        for (int i = 0; i < isHead.length; i++) {
+            isHead[i] = isUnder(surface.boneOf(i), head);
+        }
         this.free = new int[surface.size()];
         this.sources = sourcesByZ();
         this.sourceZ = Arrays.stream(sources).map(i -> surface.point(2, i)).toArray();
+    }
+
+    /** The top head bone above the first face that has one: all bones below it are the head. */
+    private @Nullable String firstHead() {
+        for (ModelSurface.Face face : surface.faces()) {
+            String top = null;
+            for (String bone = face.bone(); bone != null; bone = surface.parentOfBone().get(bone)) {
+                if (bone.toLowerCase(Locale.ROOT).startsWith(HEAD)) {
+                    top = bone;
+                }
+            }
+            if (top != null) {
+                return top;
+            }
+        }
+        return null;
+    }
+
+    private boolean isUnder(String bone, @Nullable String top) {
+        for (String next = bone; next != null; next = surface.parentOfBone().get(next)) {
+            if (next.equals(top)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Counts the free texels of each block and returns the painted blocks from nose to tail. */
@@ -83,7 +118,7 @@ final class PatternGrowth {
         int[] cost = new int[surface.size()];
         Arrays.fill(nearest, NOT_FOUND);
         Arrays.fill(cost, Integer.MAX_VALUE);
-        int[][] box = new PatchMask.Body(surface).box();
+        int[][] box = surface.box();
         int farthest = box[1][0] - box[0][0] + box[1][1] - box[0][1] + box[1][2] - box[0][2];
         // A short reach first: a stripe seldom grows far, and a short search is a fast one.
         int reach = 2 * STEPS;
@@ -166,13 +201,13 @@ final class PatternGrowth {
     }
 
     private int rippled(int i, int distance) {
-        int noise =
+        double noise =
                 ripple.smooth(
-                        Math.floorDiv(surface.point(0, i), STEPS),
-                        Math.floorDiv(surface.point(1, i), STEPS),
-                        Math.floorDiv(surface.point(2, i), STEPS),
-                        4);
-        int reach = GROWTH_ONE + noise * GROWTH_RIPPLE / PatchNoise.RANGE;
+                        surface.place(0, i),
+                        surface.place(1, i),
+                        surface.place(2, i),
+                        RIPPLE_UNITS);
+        int reach = GROWTH_ONE + (int) (noise * GROWTH_RIPPLE);
         int cost = distance * GROWTH_ONE / reach;
         return isHead[i] ? cost * GROWTH_HEAD_COST / GROWTH_ONE : cost;
     }

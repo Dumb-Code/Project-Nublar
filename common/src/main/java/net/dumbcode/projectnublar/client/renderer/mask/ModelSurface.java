@@ -18,12 +18,16 @@ import java.util.Objects;
  * The unit is that of the geo file, 16 to a block: a vertex of a baked GeckoLib model is multiplied
  * by 16.
  *
+ * <p><b>Order.</b> The faces come in the order of the model file: bone by bone, cube by cube, and
+ * the sides of a cube as north, east, south, west, up, down. GeckoLib bakes the sides in another
+ * order.
+ *
  * <p><b>Texture blocks.</b> The texture is cut into squares of {@code grid} × {@code grid} texels.
  * A block that lies on more than one face has the point of the first of them in the order of the
  * list, and every one of these faces draws the same block. Immutable.
  */
 public final class ModelSurface {
-    /** The points are kept as whole numbers, this many to a unit, so that a mask is exact maths. */
+    /** The splits and the grown stripes read the points as whole numbers, this many to a unit. */
     static final int STEPS_PER_UNIT = 16;
 
     private static final int NO_FACE = -1;
@@ -35,7 +39,7 @@ public final class ModelSurface {
     private final BitSet coveredTexels;
     private final int[] blocks;
     private final int[] faceOfBlock;
-    private final int[][] points;
+    private final double[][] places;
 
     private ModelSurface(
             List<Face> faces, Map<String, String> parentOfBone, int textureSize, int grid) {
@@ -54,7 +58,7 @@ public final class ModelSurface {
 
         this.blocks = new int[(int) Arrays.stream(firstFace).filter(face -> face >= 0).count()];
         this.faceOfBlock = new int[blocks.length];
-        this.points = new int[3][blocks.length];
+        this.places = new double[3][blocks.length];
         int found = 0;
         for (int block = 0; block < firstFace.length; block++) {
             if (firstFace[block] != NO_FACE) {
@@ -62,7 +66,7 @@ public final class ModelSurface {
                 faceOfBlock[found] = firstFace[block];
                 Face face = this.faces.get(firstFace[block]);
                 for (int axis = 0; axis < 3; axis++) {
-                    points[axis][found] = pointOn(face, block, axis);
+                    places[axis][found] = placeOn(face, block, axis);
                 }
                 found++;
             }
@@ -155,7 +159,30 @@ public final class ModelSurface {
      * Returns one coordinate (0 = x, 1 = y, 2 = z) of block {@code i} in {@link #STEPS_PER_UNIT}.
      */
     int point(int axis, int i) {
-        return points[axis][i];
+        return (int) Math.floor(places[axis][i] * STEPS_PER_UNIT + 0.5);
+    }
+
+    /** Returns one coordinate (0 = x, 1 = y, 2 = z) of block {@code i}, in units. */
+    double place(int axis, int i) {
+        return places[axis][i];
+    }
+
+    /** Returns the box round all blocks in steps: the lowest corner, then the highest. */
+    int[][] box() {
+        int[][] box = new int[2][3];
+        for (int axis = 0; axis < 3; axis++) {
+            for (int i = 0; i < size(); i++) {
+                int point = point(axis, i);
+                box[0][axis] = i == 0 ? point : Math.min(box[0][axis], point);
+                box[1][axis] = i == 0 ? point : Math.max(box[1][axis], point);
+            }
+        }
+        return box;
+    }
+
+    /** Returns the face whose place block {@code i} has: the first one that shows it. */
+    Face faceOf(int i) {
+        return faces.get(faceOfBlock[i]);
     }
 
     /** Returns whether a face of the model shows a texel. */
@@ -163,19 +190,14 @@ public final class ModelSurface {
         return coveredTexels.get(texel);
     }
 
-    /**
-     * Returns one coordinate of the middle of the part of a block that lies on a face, in steps.
-     */
-    int pointOn(Face face, int block, int axis) {
-        int column = block % columns();
-        int row = block / columns();
-        double u = middle(column * grid, face.left(), face.right());
-        double v = middle(row * grid, face.top(), face.bottom());
-        return (int) Math.floor(face.at(axis, u, v) * STEPS_PER_UNIT + 0.5);
-    }
-
-    private double middle(int start, int low, int high) {
-        return (Math.max(start, low) + Math.min(start + grid, high)) / 2.0;
+    /** One coordinate of the middle of a block on a face, or of the edge that ends before it. */
+    private double placeOn(Face face, int block, int axis) {
+        double u = block % columns() * grid + grid / 2.0;
+        double v = block / columns() * grid + grid / 2.0;
+        return face.at(
+                axis,
+                Math.clamp(u, face.left(), face.right()),
+                Math.clamp(v, face.top(), face.bottom()));
     }
 
     private void cover(Face face, int number, int[] firstFace) {
@@ -203,7 +225,9 @@ public final class ModelSurface {
      *
      * @param bone the name of the bone that carries the cube
      * @param corners x, y and z of the four corners, twelve numbers, in the order of the texture:
-     *     (u0, v0), (u1, v0), (u1, v1), (u0, v1); in the space of {@link ModelSurface}
+     *     (u0, v0), (u1, v0), (u1, v1), (u0, v1); in the space of {@link ModelSurface}. Seen from
+     *     outside the cube they go round clockwise, on a mirrored face too: of the vertices of a
+     *     baked GeckoLib quad they are the numbers 1, 0, 3 and 2
      * @param u0 the first column of the texture box in texels; it is above {@code u1} on a mirrored
      *     face
      * @param v0 the first row of the texture box; it is above {@code v1} on a face that is upside
@@ -255,12 +279,29 @@ public final class ModelSurface {
 
         /** Returns one coordinate of a place of the texture box, in the unit of the corners. */
         double at(int axis, double u, double v) {
-            double start = corners[axis];
             double across = (u - u0) / (u1 - u0);
             double down = (v - v0) / (v1 - v0);
-            return start
-                    + across * (corners[ALONG_U + axis] - start)
-                    + down * (corners[ALONG_V + axis] - start);
+            return corners[axis] + across * edge(ALONG_U, axis) + down * edge(ALONG_V, axis);
+        }
+
+        /**
+         * Returns one coordinate of the direction that the face looks to, as a line of length 1.
+         */
+        double normal(int axis) {
+            double[] normal = {cross(1, 2), cross(2, 0), cross(0, 1)};
+            double length =
+                    Math.sqrt(
+                            normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+            return length == 0 ? 0 : normal[axis] / length;
+        }
+
+        private double cross(int first, int second) {
+            return edge(ALONG_V, first) * edge(ALONG_U, second)
+                    - edge(ALONG_V, second) * edge(ALONG_U, first);
+        }
+
+        private double edge(int corner, int axis) {
+            return (double) corners[corner + axis] - corners[axis];
         }
     }
 }

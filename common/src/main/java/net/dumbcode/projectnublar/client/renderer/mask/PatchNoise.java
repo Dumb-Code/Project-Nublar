@@ -4,85 +4,82 @@ package net.dumbcode.projectnublar.client.renderer.mask;
  * The chance behind a patch layout: numbers that depend only on the seed of the animal and a place
  * on its body, so an animal has the same patches after every load and on every computer.
  *
- * <p>All of it is whole-number maths on 64 bits, so another program can give the same numbers.
+ * <p>The hash is splitmix64 on 64-bit whole numbers. The rest is plain sums on doubles, in a fixed
+ * order, as in {@code tools/pigment/patterns.py}: both give the same blocks.
  */
 final class PatchNoise {
-    /** The noise runs from -RANGE to RANGE. */
-    static final int RANGE = 512;
-
     private static final long STEP = 0x9E37_79B9_7F4A_7C15L;
-    private static final int ONE = 256;
+    private static final double TWO_TO_53 = 9_007_199_254_740_992.0;
 
-    private final long seed;
+    private final long start;
 
     /**
-     * Makes one field of noise.
+     * Makes one field of chance.
      *
-     * @param seed the seed of the animal
-     * @param field which of the fields of this animal it is; two fields have nothing in common
+     * @param seed the patch seed of the animal
+     * @param salt which of the fields of this animal it is; two fields have nothing in common
      */
-    PatchNoise(long seed, int field) {
-        this.seed = mix(seed + field * STEP);
+    PatchNoise(long seed, int salt) {
+        this.start = mix(mix(seed) ^ salt);
     }
 
-    /** Returns 32 random bits for a place. */
-    int hash(int x, int y, int z) {
-        long value = mix(seed + x * STEP);
-        value = mix(value + y * STEP);
-        value = mix(value + z * STEP);
-        return (int) (value >>> 32);
+    /** Returns 64 random bits for three whole numbers. */
+    long bits(long x, long y, long z) {
+        return mix(mix(mix(start ^ x) ^ y) ^ z);
     }
 
-    /** Returns a random whole number from 0 up to, but not with, {@code bound} for a place. */
-    int below(int bound, int x, int y) {
-        return (int) ((hash(x, y, 0) & 0xFFFF_FFFFL) * bound >>> 32);
+    /** Returns a random value for three whole numbers: 0 or more, and less than 1. */
+    double value(long x, long y, long z) {
+        return (bits(x, y, z) >>> 11) / TWO_TO_53;
     }
 
     /**
-     * Returns a smooth random value: it changes little between neighbour cells and has no link
-     * between cells that are 2 × {@code size} or more apart.
+     * Returns a smooth random value: it changes little between two near places and has no link
+     * between places that are 2 × {@code cell} or more apart.
      *
-     * @param x the cell on x; a cell is one unit of the model wide
-     * @param y the cell on y
-     * @param z the cell on z
-     * @param size the width of one hill of the noise in cells, 1 or more
-     * @return a value from -{@link #RANGE} to {@link #RANGE}
+     * @param x the place on x
+     * @param y the place on y
+     * @param z the place on z
+     * @param cell the width of one hill of the noise, in the unit of the place
+     * @return a value from -1 to 1
      */
-    int smooth(int x, int y, int z, int size) {
-        int cornerX = Math.floorDiv(x, size);
-        int cornerY = Math.floorDiv(y, size);
-        int cornerZ = Math.floorDiv(z, size);
-        int partX = eased(Math.floorMod(x, size), size);
-        int partY = eased(Math.floorMod(y, size), size);
-        int partZ = eased(Math.floorMod(z, size), size);
+    double smooth(double x, double y, double z, double cell) {
+        double cornerX = Math.floor(x / cell);
+        double cornerY = Math.floor(y / cell);
+        double cornerZ = Math.floor(z / cell);
+        double partX = eased(x / cell - cornerX);
+        double partY = eased(y / cell - cornerY);
+        double partZ = eased(z / cell - cornerZ);
 
-        int near = side(cornerX, cornerY, cornerZ, partX, partY);
-        int far = side(cornerX, cornerY, cornerZ + 1, partX, partY);
-        return between(near, far, partZ) - RANGE;
+        double total = 0;
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                for (int k = 0; k < 2; k++) {
+                    double weight = share(i, partX) * share(j, partY) * share(k, partZ);
+                    total +=
+                            weight
+                                    * value(
+                                            (long) cornerX + i,
+                                            (long) cornerY + j,
+                                            (long) cornerZ + k);
+                }
+            }
+        }
+        return 2 * total - 1;
     }
 
-    private int side(int x, int y, int z, int partX, int partY) {
-        int top = between(corner(x, y, z), corner(x + 1, y, z), partX);
-        int bottom = between(corner(x, y + 1, z), corner(x + 1, y + 1, z), partX);
-        return between(top, bottom, partY);
+    private static double share(int corner, double part) {
+        return corner == 1 ? part : 1 - part;
     }
 
-    private int corner(int x, int y, int z) {
-        return (hash(x, y, z) >>> 1) % (2 * RANGE + 1);
-    }
-
-    private static int between(int from, int to, int part) {
-        return from + ((to - from) * part >> 8);
-    }
-
-    /** The way from one corner to the next as 0 to 256, slow at both ends. */
-    private static int eased(int cell, int size) {
-        int part = cell * ONE / size;
-        return part * part * (3 * ONE - 2 * part) >> 16;
+    /** The way from one corner to the next as 0 to 1, slow at both ends. */
+    private static double eased(double part) {
+        return part * part * (3 - 2 * part);
     }
 
     private static long mix(long value) {
-        long mixed = (value ^ value >>> 30) * 0xBF58_476D_1CE4_E5B9L;
+        long mixed = value + STEP;
+        mixed = (mixed ^ mixed >>> 30) * 0xBF58_476D_1CE4_E5B9L;
         mixed = (mixed ^ mixed >>> 27) * 0x94D0_49BB_1331_11EBL;
         return mixed ^ mixed >>> 31;
     }

@@ -7,14 +7,14 @@ import org.junit.jupiter.api.Test;
 
 /** {@link PatchRanges}: the ranges of the six patch patterns. */
 class PatchRangesTest {
-    /** Those of the approved pictures; the 5 to 20 seeds of the frosting are the design's spots. */
+    /** Those of the approved pictures. */
     @Test
     void eachPatternHasItsOwnRanges() {
         assertEquals(new PatchRanges(3, 7, 0.50, 0.75), PiebaldPattern.EXTREMITIES.ranges());
         assertEquals(new PatchRanges(12, 30, 0.12, 0.30), PiebaldPattern.SPLASHES.ranges());
         assertEquals(new PatchRanges(10, 25, 0.60, 0.80), PiebaldPattern.ROUNDED_SPOTS.ranges());
         assertEquals(new PatchRanges(40, 100, 0.45, 0.70), PiebaldPattern.MOTTLED.ranges());
-        assertEquals(new PatchRanges(5, 20, 0.20, 0.45), VitiligoPattern.FROSTING.ranges());
+        assertEquals(new PatchRanges(100, 255, 0.20, 0.45), VitiligoPattern.FROSTING.ranges());
         assertEquals(new PatchRanges(5, 12, 0.08, 0.25), VitiligoPattern.FACE_FIRST.ranges());
     }
 
