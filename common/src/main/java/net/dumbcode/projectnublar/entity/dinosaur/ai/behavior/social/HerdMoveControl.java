@@ -1,10 +1,12 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.LeafShapes;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LevelBodies.Body;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.profiling.Profiler;
@@ -39,7 +41,8 @@ import org.jetbrains.annotations.Nullable;
  *       {@link DinoGroup#MAX_EVALUATIONS_PER_TICK} refused stays due) the 12 headings of
  *       {@link ContextSteering} are scored. A heading is masked when the movement box cannot stand
  *       {@link HerdSteering#PROBE_NEAR} blocks ahead ({@link BodyFit}: fit, ground, hazards), when it would bring the
- *       body inside a member's hard minimum within 10 ticks ({@link HerdBodies}), or, for the heading that would be
+ *       trunk too near to another herd animal, of this herd or of another one, within 10 ticks
+ *       ({@link LevelBodies}), or, for the heading that would be
  *       picked, when the body cannot stand where the guard looks (the near probe misses a corner). The previous heading
  *       and the {@link HerdSteering#DEEP_PROBES} best open headings are also probed {@link HerdSteering#PROBE_MID} (mask) and
  *       {@link HerdSteering#PROBE_FAR} (danger) blocks ahead; the other open headings are not probed and count as
@@ -47,15 +50,16 @@ import org.jetbrains.annotations.Nullable;
  *   <li><b>Path</b>: navigation sets the wanted position (the leader, fallback paths, needs). Navigation
  *       always wins over steering.</li>
  *   <li><b>Unstack</b> and <b>side step</b> (spec "Spacing and stacking", Review Focus 7): a member inside
- *       a higher rank's hard minimum steers away ({@link CrowdRelief#updateUnstack}); a standing member a walker's
+ *       the hard minimum of an animal to which it yields ({@link HerdSpacing#yields}) steers away ({@link CrowdRelief#updateUnstack}); a standing member a walker's
  *       guard stopped at or yielded to ({@link CrowdRelief#makeWay}, playtest 2 fix P8b: the spec's "leader blocked"
  *       for every walker, {@link HerdSpacing#asksToMakeWay}), or one in the leader's line at a journey
  *       start, steps out of the line ({@link #requestSideStepOutOf}). Both run through the same steering and take
  *       priority over the follower's {@link #steerTo} for their duration ({@link #stopSteering} leaves them
- *       alone); a path still wins.</li>
+ *       alone); a path still wins, but not over a step out of the way of another herd
+ *       ({@link CrowdRelief#stepsOffPath}).</li>
  *   <li><b>Ghosting</b> (lead decision, playtest 2 fix P8b): while the member walks a herd fallback path
- *       ({@link #ghosting}), herd mates do not stop it: the guard tests blocks only, and vanilla pushing
- *       sorts the bodies out. An unstack is not armed meanwhile, nor for {@link BodyGuard#GHOST_GRACE_TICKS} after.</li>
+ *       ({@link #ghosting}), the mates of its own herd do not stop it: the guard tests blocks and the
+ *       animals of other herds only, and vanilla pushing sorts the bodies out. An unstack is not armed meanwhile, nor for {@link BodyGuard#GHOST_GRACE_TICKS} after.</li>
  *   <li><b>Move operation</b> (F2.1, row B20b, {@link #request}): while a {@link MoveOperation}
  *       runs, this control only asks it for the motion of the tick, and {@code Dinosaur.travel}
  *       moves the body by it. Everything above waits.</li>
@@ -63,10 +67,10 @@ import org.jetbrains.annotations.Nullable;
  *       a ledge, or over a high shelf under water, kicks itself onto it. The guard does not hold a
  *       swimmer on a path.</li>
  * </ul>
- * The hard minimum to every herd mate is the tight one ({@link HerdSpacing#TIGHT_GAP}) while either body
+ * The least gap to every herd animal is the tight one ({@link HerdSpacing#TIGHT_GAP}) while either body
  * stands in tight ground: side room across the body under {@link HerdSpacing#tightThreshold}, measured here
  * ({@link #tightGround}, re-measured once the body has moved {@link TightGround#TIGHT_REFRESH_DISTANCE}, never per
- * probe) and carried in the herd's {@link HerdBodies} snapshot, so the masks, the guard,
+ * probe) and carried in the snapshot of the level ({@link LevelBodies}), so the masks, the guard,
  * the unstack and the side-step clearance all keep one rule.
  * After vanilla has turned the body (at most the animal's own top turn per tick, eased in and out:
  * {@link TurnEasing}) and set the forward input, the <b>guard</b> tests the movement box {@link #GUARD_AHEAD} blocks ahead along the real
@@ -123,6 +127,8 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     private final HerdSteering herdSteering;
     private final BodyGuard bodyGuard;
     private final TightGround tightGround;
+    /** See {@link #setInFile}. */
+    private boolean isInFile;
     private final CrowdRelief crowdRelief;
     private final TurnGate turnGate;
     /** How the animal gathers speed and slows down. */
@@ -321,12 +327,46 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     }
 
     /**
-     * The follower was granted a fallback path to {@code goal}
-     * ({@link BodyGuard#fallbackRequested}).
+     * The follower asks for a fallback path to {@code goal}
+     * ({@link BodyGuard#fallbackRequested}). Public for GameTests.
      */
-    void fallbackRequested(BlockPos goal) {
+    public void fallbackRequested(BlockPos goal) {
         StuckLadder.logEpisode(this.dinosaur, "gets a herd path to " + goal);
         this.bodyGuard.fallbackRequested(goal);
+    }
+
+    /** Read-only: the goal of the fallback path that is asked for or walked ({@link BodyGuard#fallbackGoal}). */
+    @Nullable BlockPos fallbackGoal() {
+        return this.bodyGuard.fallbackGoal();
+    }
+
+    /** Whether steering takes water in which the animal swims for a way ({@link HerdSteering#setSwimAllowed}). */
+    void setSwimAllowed(boolean allowed) {
+        this.herdSteering.setSwimAllowed(allowed);
+    }
+
+    /**
+     * Whether the animal follows in single file: the trail right ahead has room for one ({@link TravelFollow}). It
+     * keeps the tight gap to its mates then, also before the narrow place, where the ground beside it is still open.
+     * With the open gap a herd that wants to go in blocks its own way. It counts for the distances between animals only:
+     * the turn and the brake before a bend go by the real ground ({@link #tightGround}).
+     */
+    void setInFile(boolean isInFile) {
+        this.isInFile = isInFile;
+    }
+
+    boolean isInFile() {
+        return this.isInFile;
+    }
+
+    /** The mate for which the steering stands, because it closes every way ({@link HerdSteering#yieldBlocker}); or null. */
+    @Nullable UUID yieldBlocker() {
+        return this.herdSteering.yieldBlocker();
+    }
+
+    /** Whether another herd animal stops this one on its way in this tick ({@link BodyGuard#blocker}). */
+    boolean isHeldByAnimal() {
+        return this.bodyGuard.blocker() != null;
     }
 
     /**
@@ -399,7 +439,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         return isWaiting() ? DebugState.WAITING : DebugState.WALKING;
     }
 
-    /** Read-only: this tick the member walks its herd fallback path and herd mates do not stop it (lead decision, playtest 2 fix P8b). */
+    /** Read-only: this tick the member walks its herd fallback path and the mates of its own herd do not stop it (lead decision, playtest 2 fix P8b). */
     boolean ghosting() {
         return this.bodyGuard.ghosting();
     }
@@ -495,13 +535,10 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
      * A walker held by this standing member asks it to step out of its line
      * ({@link CrowdRelief#askToMakeWay}).
      *
-     * @param byLeader the walker that asks is the herd leader
      * @return {@code true} if a side step was requested
      */
-    boolean askToMakeWay(
-            long now, double lineX, double lineZ, double dirX, double dirZ, double clear,
-            boolean byLeader) {
-        return this.crowdRelief.askToMakeWay(now, lineX, lineZ, dirX, dirZ, clear, byLeader);
+    boolean askToMakeWay(long now, CrowdRelief.MakeWayAsk ask) {
+        return this.crowdRelief.askToMakeWay(now, ask);
     }
 
     /** The stand and fit tests of this animal while it has no herd. Read them through {@link BodyFit#of}. */
@@ -593,9 +630,10 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.herdSteering.startTick();
         // The walk of a stuck animal out of the place that holds it wins over all others.
         boolean isLedOut = this.stuckLadder.leadsWalk();
-        boolean onPath = !isLedOut && this.mob.getNavigation().isInProgress();
+        boolean onPath = !isLedOut && this.mob.getNavigation().isInProgress()
+                && !this.crowdRelief.stepsOffPath();
         if (isLedOut || onPath) {
-            // A path wins over steering, unstacking and side steps alike.
+            // A path wins over steering, unstacking and side steps alike, but for a step out of the way of another herd.
             this.herdSteering.yieldToPath();
             this.crowdRelief.cancelOverrides();
         }
@@ -607,9 +645,9 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         }
         this.tightGround.refreshTightGround(level);
         DinoGroup group = HerdSpacing.applies(this.dinosaur) ? GroupManager.groupOf(this.dinosaur) : null;
-        HerdBodies bodies = group == null ? null : GroupManager.bodiesOf(group, level);
-        int self = bodies == null ? -1 : bodies.indexOf(this.dinosaur.getUUID());
-        if (self >= 0) {
+        LevelBodies bodies = group == null ? null : LevelBodies.of(level);
+        Body self = bodies == null ? null : bodies.bodyOf(this.dinosaur.getUUID());
+        if (self != null) {
             this.crowdRelief.updateUnstack(level, bodies, self);
             // Lying down: no steering either (FollowFormation has stopped; the hold below covers anything else).
             if (!lying && !isLedOut && !this.crowdRelief.continueOverride(level, group, bodies, self)
@@ -635,15 +673,16 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         boolean moves = this.operation == Operation.MOVE_TO;
         double moveX = this.wantedX - this.mob.getX();
         double moveZ = this.wantedZ - this.mob.getZ();
+        float yawBefore = this.mob.getYRot();
         moveAtStepSpeed(lying);
-        if (self >= 0) {
+        if (self != null) {
             if (isLedOut) {
                 // Off its herd path, so it does not pass through mates.
                 this.bodyGuard.clear();
             } else {
                 this.bodyGuard.updateGhosting(level.getGameTime());
             }
-            this.bodyGuard.guardDirection(moves, moveX, moveZ);
+            this.bodyGuard.guardDirection(moves, moveX, moveZ, yawBefore);
             boolean facesNextNode = moves && ContextSteering.facesDirection(
                     this.mob.getYRot(), moveX, moveZ, BodyGuard.GUARD_PATH_TRUST_DEGREES);
             this.bodyGuard.guard(level, group, bodies, self, onPath, facesNextNode);
@@ -773,10 +812,10 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     }
 
     /**
-     * Ticks between two evaluations of one member of a herd this size
+     * Ticks between two evaluations of one member of a band this size
      * ({@link HerdSteering#cadence}).
      */
-    static int cadence(int groupSize) {
-        return HerdSteering.cadence(groupSize);
+    static int cadence(int bandSize) {
+        return HerdSteering.cadence(bandSize);
     }
 }

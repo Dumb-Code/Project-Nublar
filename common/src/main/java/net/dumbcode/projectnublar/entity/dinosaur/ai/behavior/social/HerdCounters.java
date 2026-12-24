@@ -60,8 +60,7 @@ public final class HerdCounters {
      * @param herd the herd
      */
     public static int trailCapacity(DinoGroup herd) {
-        Objects.requireNonNull(herd, "herd");
-        return LeaderTrail.CAPACITY;
+        return Objects.requireNonNull(herd, "herd").trail().capacity();
     }
 
     /** Call it once in each tick in which a member steers by a heading ({@link Sink#steered}). */

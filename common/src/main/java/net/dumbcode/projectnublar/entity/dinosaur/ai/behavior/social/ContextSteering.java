@@ -2,8 +2,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 /**
  * Context steering for one herd member (spec: redesign, "Context steering"). The caller scores 12 headings
- * round the circle: it marks headings that are blocked (masks: the clearance box does not fit 1 or 2 blocks
- * ahead, a hazard or a drop, or a member's hard minimum within 10 ticks) and adds penalties (danger). This
+ * round the circle: it marks headings that are blocked (masks: the body does not fit 1 or 2 blocks
+ * ahead, a hazard or a drop, or the hard minimum of another herd animal within 10 ticks) and adds penalties
+ * (danger). This
  * class adds interest (how well a heading points at the desired direction, minus a turn cost), keeps the
  * previous heading unless another is clearly better (hysteresis), and stops when nothing beats standing
  * still. Heading {@code i} faces Minecraft yaw {@code i x 30} degrees, direction {@code (-sin yaw, cos yaw)}.
@@ -35,7 +36,7 @@ final class ContextSteering {
      * back (interest below -0.5) does not, so a dead end stops the walker instead of turning it round.
      */
     static final double STOP_SCORE = -0.3D;
-    /** Danger when the clearance box does not fit 3 blocks ahead. */
+    /** Danger when the body does not fit 3 blocks ahead, or when its nose or its tail tip would be in a block. */
     static final double DANGER_BLOCKED_FAR = 0.5D;
     /** Danger when a member stands within the graze spacing of the first step. */
     static final double DANGER_NEAR_MEMBER = 0.3D;
@@ -43,18 +44,18 @@ final class ContextSteering {
     static final double SLOW_RADIUS = 3.0D;
     static final double MIN_ARRIVAL_FACTOR = 0.3D;
     /**
-     * A walker slows when the nearest member on its heading is closer than this past the hard minimum:
-     * one block, {@link TravelOrder#TIGHT_MARGIN}. A follower in a tight travel slot stands exactly that far
-     * past the member ahead's hard minimum and must not be slowed there, or it cannot hold the slot at the
-     * leader's pace (playtest 1, spacing point F). Blocks never bring the free distance under 2 (the mid
-     * probe masks the heading), so only members slow a walker.
+     * A walker slows when it is free to go less than this toward the nearest body on its heading. The free
+     * distance is measured so that this much is left in the walker's travel slot ({@link HerdSpacing#freeBehind}):
+     * a follower must not be slowed there, or it cannot hold the slot at the leader's pace (playtest 1, spacing
+     * point F). Blocks never bring the free distance under 2 (the mid probe masks the heading), so only bodies
+     * slow a walker.
      */
     static final double FREE_SLOW_DISTANCE = TravelOrder.TIGHT_MARGIN;
     static final double MIN_FREE_FACTOR = 0.4D;
     /**
-     * Speed matching (playtest 4 fix P12b, motion cause 2): a walker closing on a moving herd mate ahead on its
-     * heading settles this far past the mate's hard minimum. The tight travel margin ({@link TravelOrder#TIGHT_MARGIN}),
-     * so a follower in a tight slot is not held back, and well outside the guard's look-ahead (0.6).
+     * Speed matching (playtest 4 fix P12b, motion cause 2): a walker closing on a moving body ahead on its
+     * heading settles where this much of the free distance is left: at its travel slot, with its chest at the tail
+     * tip ahead in open ground ({@link HerdSpacing#freeBehind}).
      */
     static final double MATCH_SETTLE_FREE = TravelOrder.TIGHT_MARGIN;
     /**
@@ -79,8 +80,8 @@ final class ContextSteering {
      * row; a longer stop counts as blocked, so the stuck rule asks for a fallback path (playtest 1 fix P2:
      * before, a yield never ended). 160 ticks (8 s) is four stuck windows ({@link ProgressMonitor#WINDOW_TICKS}),
      * safely above the longest legitimate yield: a herd mate crossing the walker's path at the graze speed
-     * clears the hard minimum zone plus its own body (2 x 2.2 + 1.2 = 5.6 blocks for Gallimimus at 0.050
-     * blocks per tick, {@link GroundSpeed}) in about 113 ticks; at the journey speed in about 64, an unstack
+     * carries its trunk through the hard minimum zone (0.8 + 2 x 1.0 + 1.63 = 4.43 blocks for Gallimimus at 0.050
+     * blocks per tick, {@link GroundSpeed}) in about 89 ticks; at the journey speed in about 50, an unstack
      * or side step in at most 40. The margin keeps a crosser from timing the walker out just as it clears
      * ({@code ContextSteeringTest} checks the bound from the constants). A stop that lasts longer is a
      * deadlock (members masking each other, a standing member ahead in a corridor) that only a path breaks.
@@ -109,10 +110,6 @@ final class ContextSteering {
 
     static double dirZ(int heading) {
         return DIR_Z[heading];
-    }
-
-    static float yawOf(int heading) {
-        return (float) (heading * STEP_DEGREES);
     }
 
     /** An angle in degrees, wrapped into [-180, 180). */
@@ -173,29 +170,28 @@ final class ContextSteering {
     }
 
     /**
-     * Lead decision 14 for a {@link #STOP} pick: the walker is <b>yielding</b> (stopped by members: waiting,
-     * not stuck) only if a heading that members alone masked would otherwise have been walked, that is its
-     * score beats {@link #STOP_SCORE} and every heading open to both blocks and members. Otherwise blocks
-     * stopped it (or nothing was worth walking), and the caller counts the stop as blocked. A member mask
-     * on a heading the walker would not have taken anyway (behind it, or worse than an open one) is not a
-     * yield: before this rule any such mask made the stop a wait, and a member stopped by trees with a herd
-     * mate behind it waited for ever (playtest 1, C1).
-     *
-     * @param crowded per heading: open to blocks, masked by a member's hard minimum (a subset of {@code masked})
-     * @param masked  per heading: removed from the choice (blocks, members, or not probed)
-     * @param danger  per heading: subtracted from the interest
-     * @param maxTurn the walker's top turn, in degrees per tick
+     * The danger of a heading for the ends of the body that no box test covers: {@link #DANGER_BLOCKED_FAR} when
+     * the nose or the tail tip would be in a block after the turn to that heading, else 0. It counts once, also with
+     * both ends in blocks, so in a narrow place a heading stays open that is blocked at both ends and 3 blocks ahead.
      */
-    static boolean yielding(double desiredX, double desiredZ, float currentYaw, boolean[] crowded, boolean[] masked,
-                            double[] danger, double maxTurn) {
-        return yieldHeading(desiredX, desiredZ, currentYaw, crowded, masked, danger, maxTurn) != STOP;
+    static double spineDanger(boolean isNoseInBlock, boolean isTailInBlock) {
+        return isNoseInBlock || isTailInBlock ? DANGER_BLOCKED_FAR : 0D;
     }
 
     /**
-     * The heading a {@link #yielding} walker would have walked: the best-scoring crowded heading that beats
-     * {@link #STOP_SCORE} and every open heading, or {@link #STOP} when the walker is not yielding. The
-     * member that masked it is the one the walker yields to, and the one it asks to make way (playtest 2 fix
-     * P8b). Same arguments as {@link #yielding}.
+     * Lead decision 14 for a {@link #STOP} pick: the heading that the walker would have walked but for another
+     * animal, or {@link #STOP} when blocks stopped it. The walker is <b>yielding</b> (stopped by animals: waiting,
+     * not stuck) only if a heading that they alone masked scores better than {@link #STOP_SCORE} and than every
+     * heading open to both blocks and animals; the best such heading is the one. The animal that masked it is the
+     * one to which the walker yields, and the one that it asks to make way (playtest 2 fix P8b). A mask on a heading
+     * that the walker would not have taken anyway (behind it, or worse than an open one) is no yield: before this
+     * rule any such mask made the stop a wait, and a member stopped by trees with a herd mate behind it waited for
+     * ever (playtest 1, C1).
+     *
+     * @param crowded per heading: open to blocks, masked by the hard minimum of an animal (a subset of {@code masked})
+     * @param masked  per heading: removed from the choice (blocks, animals, or not probed)
+     * @param danger  per heading: subtracted from the interest
+     * @param maxTurn the walker's top turn, in degrees per tick
      */
     static int yieldHeading(double desiredX, double desiredZ, float currentYaw, boolean[] crowded, boolean[] masked,
                             double[] danger, double maxTurn) {
@@ -221,7 +217,7 @@ final class ContextSteering {
 
     /**
      * Whether a stop that has lasted {@code stopTicks} ticks in a row still counts as waiting: it must be a
-     * yield ({@link #yielding}) no longer than {@link #MAX_WAIT_TICKS}. After that it counts as blocked.
+     * yield ({@link #yieldHeading}) no longer than {@link #MAX_WAIT_TICKS}. After that it counts as blocked.
      */
     static boolean waiting(boolean yielding, int stopTicks) {
         return yielding && stopTicks <= MAX_WAIT_TICKS;
@@ -250,7 +246,7 @@ final class ContextSteering {
      *
      * @param wanted the walker's wanted ground speed, in blocks per tick
      * @param ahead  the mate's ground speed along the heading (0 or more)
-     * @param free   free distance from the walker to the mate's hard minimum along the heading
+     * @param free   how far the walker is free to go toward the mate ({@link HerdSpacing#freeBehind})
      * @param floor  the ground speed of the slowest walk ({@link GroundSpeed#minWalkModifier})
      * @return the ground speed to walk, at most {@code wanted}; 0 to stand
      */
@@ -298,10 +294,5 @@ final class ContextSteering {
         }
         double toward = Math.toDegrees(Math.atan2(-dx, dz));
         return Math.abs(wrapDegrees(yaw - toward)) <= limitDegrees;
-    }
-
-    /** The heading closest to a yaw. */
-    static int nearestHeading(float yaw) {
-        return Math.floorMod((int) Math.round(yaw / STEP_DEGREES), HEADINGS);
     }
 }

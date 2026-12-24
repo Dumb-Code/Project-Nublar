@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -16,7 +18,9 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -24,6 +28,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -41,7 +47,8 @@ import java.util.function.Predicate;
  *       columns when the centre lies on a column boundary; before P12c any footprint column was
  *       enough, so a body 0.6 past a rim "stood"), with no hazard (fluid, fire, cactus, fences,
  *       walls, electric fences ...) under any column on the way down and none in the feet layer.
- *       The stand height is the highest ground top under the box.</li>
+ *       The stand height is the highest ground top under the box. Water is a hazard, or ground for
+ *       an animal that wades there: the caller says which ({@link Footing}).</li>
  * </ul>
  * Results are cached, keyed by {@link ProbeGrid#probeKey}; probe positions are rounded to 0.25
  * first ({@link ProbeGrid}), and each exact size of a body has keys of its own, so a cached answer
@@ -96,7 +103,18 @@ public final class BodyFit {
     private static final byte FIT_NO = 1;
     private static final byte FIT_YES = 2;
 
-    private final Long2DoubleOpenHashMap standCache = new Long2DoubleOpenHashMap();
+    /** What water is for the question where an animal can stand. */
+    enum Footing {
+        /** No water: for a place where the animal grazes or rests, because it does not lie down in water. */
+        DRY,
+        /** Water in which it wades is ground, by the test of the path search; water in which it swims is not. */
+        WADE,
+        /** Water in which it swims is a way too: the herd swims behind its leader. */
+        SWIM
+    }
+
+    /** The stand results, for each answer to the question about the water. */
+    private final Map<Footing, Long2DoubleOpenHashMap> standCaches = new EnumMap<>(Footing.class);
     private final Long2ByteOpenHashMap fitCache = new Long2ByteOpenHashMap();
     /**
      * The number of each exact size of a body in the keys of the two caches ({@link #bodyNumber}).
@@ -116,9 +134,20 @@ public final class BodyFit {
     private BlockFilter scanFilter = BlockFilter.VANILLA;
     private Predicate<BlockState> scanCovers = state -> false;
     private int scanStart;
+    /** The question about the water of the test that runs, and whether it has met water that is no hazard for it. */
+    private Footing scanFooting = Footing.DRY;
+    private boolean scanMetWater;
+    /** {@link #isHazard}, kept so that no test makes a new object. */
+    private final Predicate<BlockState> hazardOfScan = this::isHazard;
+    /** The collision context of the animal whose batch of tests runs ({@link #startBatch}); null outside a batch. */
+    private @Nullable CollisionContext batchContext;
 
     BodyFit() {
-        this.standCache.defaultReturnValue(STAND_ABSENT);
+        for (Footing footing : Footing.values()) {
+            Long2DoubleOpenHashMap cache = new Long2DoubleOpenHashMap();
+            cache.defaultReturnValue(STAND_ABSENT);
+            this.standCaches.put(footing, cache);
+        }
         this.fitCache.defaultReturnValue(FIT_ABSENT);
         this.bodyNumbers.defaultReturnValue(-1);
     }
@@ -138,33 +167,70 @@ public final class BodyFit {
     }
 
     /**
+     * Begins a batch of tests of one animal that does not move meanwhile: they share one collision context. Always
+     * end it ({@link #endBatch}): the context holds the animal, and these tests outlive it.
+     */
+    void startBatch(Dinosaur walker) {
+        this.batchContext = CollisionContext.of(walker);
+    }
+
+    void endBatch() {
+        this.batchContext = null;
+    }
+
+    private CollisionContext contextOf(Dinosaur walker) {
+        return this.batchContext == null ? CollisionContext.of(walker) : this.batchContext;
+    }
+
+    /** {@link #standY(ServerLevel, Dinosaur, double, double, double, Footing)} on dry land. */
+    double standY(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return standY(level, walker, x, feetY, z, Footing.DRY);
+    }
+
+    /**
      * The feet height at which the walker's box stands with its bottom centre at (x, z), starting
      * from {@code feetY} (stepping up at most {@link #STEP_HEIGHT}, down at most
-     * {@link #MAX_DROP}), or NaN if it cannot stand there (no fit, no ground, or a hazard). Cached
+     * {@link #MAX_DROP}), or NaN if it cannot stand there (no fit, no ground, or a hazard). Where it swims, with
+     * {@link Footing#SWIM}, its feet stay at the height at which they are free. Cached
      * for {@link #STAND_CACHE_TICKS}.
      */
-    double standY(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+    double standY(ServerLevel level, Dinosaur walker, double x, double feetY, double z, Footing footing) {
         double qx = ProbeGrid.quantise(x);
         double qy = ProbeGrid.quantiseFeet(feetY);
         double qz = ProbeGrid.quantise(z);
         if (walker.isCharging()) {
             // Logs can be air for it, and for none of its mates: its answers stay out of the cache.
-            return standUncached(level, walker, qx, qy, qz);
+            return standUncached(level, walker, qx, qy, qz, footing);
         }
         refresh(level);
         int body = bodyNumber(walker.getBbWidth(), walker.getBbHeight());
         long key = ProbeGrid.probeKey(qx, qy, qz, body);
-        double cached = this.standCache.get(key);
+        Long2DoubleOpenHashMap cache = this.standCaches.get(footing);
+        double cached = cache.get(key);
         if (cached != STAND_ABSENT) {
             return cached;
         }
-        double result = standUncached(level, walker, qx, qy, qz);
-        this.standCache.put(key, result);
+        double result = standUncached(level, walker, qx, qy, qz, footing);
+        cache.put(key, result);
         return result;
     }
 
-    boolean canStand(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
-        return !Double.isNaN(standY(level, walker, x, feetY, z));
+    boolean canStand(ServerLevel level, Dinosaur walker, double x, double feetY, double z, Footing footing) {
+        return !Double.isNaN(standY(level, walker, x, feetY, z, footing));
+    }
+
+    /**
+     * Whether the block at a point stops the animal: the point is the end of its nose or of its tail, which no box
+     * test covers. {@code false} where the land is not loaded. Not cached.
+     */
+    boolean isSolidAt(ServerLevel level, Dinosaur walker, double x, double y, double z) {
+        this.pos.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+        if (!isColumnLoaded(level, this.pos.getX(), this.pos.getZ())) {
+            return false;
+        }
+        BlockState state = level.getBlockState(this.pos);
+        return !state.isAir()
+                && !BlockReads.shape(level, this.pos, state, walker.blockFilter(), contextOf(walker)).isEmpty();
     }
 
     /**
@@ -176,6 +242,16 @@ public final class BodyFit {
      */
     boolean hasRoomExactly(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
         return !Double.isNaN(feetWithRoom(level, walker, x, feetY, z));
+    }
+
+    /**
+     * Whether the body touches fire or lava at the very place, at the height of its feet. {@link #canStand} rounds to
+     * the grid, so a body could walk up to an eighth of a block inside, and a touch is enough to burn. Not for water
+     * and fences: a body as wide as a dam hangs over them by a hair, and that does no harm. A pool that is level with
+     * the ground lies under the feet, so it does not count.
+     */
+    boolean isBurningAt(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return isAnyAtFeet(level, walker, x, feetY, z, NodeEvaluator::isBurningBlock);
     }
 
     /**
@@ -339,7 +415,7 @@ public final class BodyFit {
 
     /**
      * How far the box can stand sideways from (x, z) along the unit direction (sideX, sideZ), in steps of
-     * {@link #SIDE_ROOM_STEP}, at most {@link #MAX_SIDE_ROOM}.
+     * {@link #SIDE_ROOM_STEP}, at most {@link #MAX_SIDE_ROOM}. Water in which the animal wades is room.
      */
     float sideRoom(ServerLevel level, Dinosaur walker, double x, double feetY, double z,
                    double sideX, double sideZ) {
@@ -356,7 +432,7 @@ public final class BodyFit {
                    double sideX, double sideZ, double enough) {
         double limit = Math.min(enough, MAX_SIDE_ROOM);
         for (double shift = SIDE_ROOM_STEP; ; shift += SIDE_ROOM_STEP) {
-            if (!canStand(level, walker, x + sideX * shift, feetY, z + sideZ * shift)) {
+            if (!canStand(level, walker, x + sideX * shift, feetY, z + sideZ * shift, Footing.WADE)) {
                 return (float) (shift - SIDE_ROOM_STEP);
             }
             if (shift >= limit - EPSILON) {
@@ -379,15 +455,17 @@ public final class BodyFit {
 
     /** Forgets every answer, and with them the numbers of the bodies in their keys. */
     private void clear() {
-        this.standCache.clear();
+        for (Long2DoubleOpenHashMap cache : this.standCaches.values()) {
+            cache.clear();
+        }
         this.fitCache.clear();
         this.bodyNumbers.clear();
     }
 
     private double standUncached(
-            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, Footing footing) {
         double feet = feetWithRoom(level, walker, x, feetY, z);
-        return Double.isNaN(feet) ? Double.NaN : groundAt(level, walker, x, feet, z);
+        return Double.isNaN(feet) ? Double.NaN : groundAt(level, walker, x, feet, z, footing);
     }
 
     /**
@@ -407,9 +485,37 @@ public final class BodyFit {
     }
 
     /** The ground under a box that is free at this feet height, or NaN for none or for a hazard. */
-    private double groundAt(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
-        return feetHazard(level, walker, x, feetY, z)
-                ? Double.NaN : groundBelow(level, walker, x, feetY, z);
+    private double groundAt(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, Footing footing) {
+        this.scanFooting = footing;
+        this.scanMetWater = false;
+        if (feetHazard(level, walker, x, feetY, z)) {
+            return Double.NaN;
+        }
+        double ground = groundBelow(level, walker, x, feetY, z);
+        if (!this.scanMetWater) {
+            return ground;
+        }
+        // In water the middle of the body decides how the animal moves, as in the path search. With no ground in
+        // reach it looks at the water right under the feet.
+        double feet = Double.isNaN(ground) ? feetY - EPSILON : ground + EPSILON;
+        if (!WaterNodes.wouldSwimAt(walker, BlockPos.containing(x, feet, z))) {
+            return ground;
+        }
+        return footing == Footing.SWIM ? feetY : Double.NaN;
+    }
+
+    /**
+     * Whether a block is a hazard for the test that runs. With {@link Footing#DRY} each fluid is one. Else water is
+     * none, but what lies in it can be, such as a fence under water.
+     */
+    private boolean isHazard(BlockState state) {
+        if (this.scanFooting == Footing.DRY || !WaterSpots.isWater(state)) {
+            return BlockReads.isHazard(state);
+        }
+        this.scanMetWater = true;
+        return state.hasProperty(BlockStateProperties.WATERLOGGED)
+                && BlockReads.isHazard(state.setValue(BlockStateProperties.WATERLOGGED, false));
     }
 
     /**
@@ -459,7 +565,7 @@ public final class BodyFit {
     private double highestIn(ServerLevel level, Dinosaur walker, AABB box) {
         BlockFilter filter = walker.blockFilter();
         Predicate<BlockState> covers = ThinCover.readAsAir(walker);
-        CollisionContext context = CollisionContext.of(walker);
+        CollisionContext context = contextOf(walker);
         double highest = Double.NaN;
         for (int bx = Mth.floor(box.minX); bx <= Mth.floor(box.maxX); bx++) {
             for (int bz = Mth.floor(box.minZ); bz <= Mth.floor(box.maxZ); bz++) {
@@ -595,9 +701,15 @@ public final class BodyFit {
         return BlockReads.isBrokenCover(level, pos, readAsAir);
     }
 
-    /** A hazard in the feet layer (water has no collision shape, so the fit test does not see it). */
+    /** A hazard in the feet layer (a fluid has no collision shape, so the fit test does not see it). */
     private boolean feetHazard(
             ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return isAnyAtFeet(level, walker, x, feetY, z, this.hazardOfScan);
+    }
+
+    /** Whether one of the blocks that the box touches in the layer of its feet is of a kind. */
+    private boolean isAnyAtFeet(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, Predicate<BlockState> kind) {
         double half = walker.getBbWidth() / 2D;
         int y = Mth.floor(feetY + EPSILON);
         int lastX = Mth.floor(x + half - EPSILON);
@@ -605,7 +717,7 @@ public final class BodyFit {
         for (int bx = Mth.floor(x - half + EPSILON); bx <= lastX; bx++) {
             for (int bz = Mth.floor(z - half + EPSILON); bz <= lastZ; bz++) {
                 if (isColumnLoaded(level, bx, bz)
-                        && BlockReads.isHazard(level.getBlockState(this.pos.set(bx, y, bz)))) {
+                        && kind.test(level.getBlockState(this.pos.set(bx, y, bz)))) {
                     return true;
                 }
             }
@@ -624,7 +736,7 @@ public final class BodyFit {
     private double groundBelow(
             ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
         this.scanLevel = level;
-        this.scanContext = CollisionContext.of(walker);
+        this.scanContext = contextOf(walker);
         this.scanFilter = walker.blockFilter();
         this.scanCovers = ThinCover.readAsAir(walker);
         this.scanStart = Mth.floor(feetY - EPSILON);
@@ -638,7 +750,7 @@ public final class BodyFit {
      * One column of {@link #groundBelow}: the top of the first collision shape from the row under
      * the feet down {@link #MAX_DROP} more rows, NaN if none or if the column is not loaded,
      * {@link GroundSupport#HAZARD} if a hazard comes first. A lily pad that the body breaks is no
-     * ground: the water under it is the hazard.
+     * ground: the water under it is what the animal comes to.
      */
     private double scanColumn(int bx, int bz) {
         if (!isColumnLoaded(this.scanLevel, bx, bz)) {
@@ -646,7 +758,7 @@ public final class BodyFit {
         }
         for (int by = this.scanStart; by >= this.scanStart - MAX_DROP; by--) {
             BlockState state = this.scanLevel.getBlockState(this.pos.set(bx, by, bz));
-            if (BlockReads.isHazard(state)) {
+            if (isHazard(state)) {
                 return GroundSupport.HAZARD;
             }
             double top = BlockReads.groundTop(

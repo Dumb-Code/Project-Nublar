@@ -1,9 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import java.util.List;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LevelBodies.Body;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -11,9 +11,11 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * How one herd member gets out of a crowd: it steers away from a higher rank that it stands in, it
- * steps out of the line of a walker, and as a walker it asks a standing member to make way. A part
- * of {@link HerdMoveControl}, which keeps the order of the tick. The server thread only.
+ * How one herd member gets out of a crowd: it steers away from an animal that goes before it and in
+ * which it stands, it steps out of the line of a walker, and as a walker it asks a standing animal
+ * to make way. The other animal can be of another herd: {@link HerdSpacing#yields} says who goes
+ * first. A part of {@link HerdMoveControl}, which keeps the order of the tick. The server thread
+ * only.
  */
 final class CrowdRelief {
     /**
@@ -34,7 +36,7 @@ final class CrowdRelief {
 
     /**
      * Spec "Leader blocked": the leader is held at the same standing member for this many ticks,
-     * then it asks it to make way.
+     * then it asks it to make way. A follower that an animal of another herd holds does so too.
      */
     static final int LEADER_BLOCKED_TICKS = 10;
 
@@ -49,9 +51,8 @@ final class CrowdRelief {
 
     /**
      * The blocking member steps sideways until it is the hard minimum plus this margin beside the
-     * walker's line (2.7 for Gallimimus in the open, 2.2 in tight ground). The spec's fixed 2
-     * blocks lie inside the 2.2-block minimum of lead decision 4, so the walker would stop at the
-     * member again.
+     * walker's line (2.3 for Gallimimus in the open, 1.8 in tight ground). With no margin the
+     * walker would stop at the member again.
      */
     static final double SIDE_STEP_MARGIN = 0.5D;
 
@@ -81,10 +82,22 @@ final class CrowdRelief {
     static final int MAKE_WAY_LOG_MIN_TICKS = 100;
 
     /**
+     * An unstack that steering has stood on (no open heading) for this many ticks in a row tries
+     * the next way out. The four ways fit into {@link #UNSTACK_MAX_TICKS}.
+     */
+    static final int WAY_OUT_STUCK_TICKS = 10;
+
+    /**
      * An unstack gives up after this many ticks (a stack the masks cannot leave, such as a corner).
      * If the member is still crowded it starts again after another {@link #UNSTACK_AFTER_TICKS}.
      */
     static final int UNSTACK_MAX_TICKS = 40;
+
+    /**
+     * So many ticks in which an unstack still turns do not count: a half turn takes 22. Without a
+     * limit two ways out that take turns would keep the body turning for ever.
+     */
+    static final int UNSTACK_TURN_TICKS = 22;
 
     private final Dinosaur dinosaur;
     private final HerdMoveControl control;
@@ -100,17 +113,35 @@ final class CrowdRelief {
 
     private boolean unstacking;
 
-    /** Ticks the current unstack has run, against {@link #UNSTACK_MAX_TICKS}. */
+    /** Ticks the current unstack has run ({@link #isUnstackOver}). */
     private int unstackTicks;
+
+    /** The ticks of these in which the body still turned to its way out. */
+    private int unstackTurnTicks;
+
+    /** The way out that the current unstack tries ({@link HerdSpacing#wayOut}). */
+    private int wayOut;
 
     private boolean sideStepping;
     private double sideX;
     private double sideZ;
     private int sideTicks;
 
+    /** The side step goes on although a path is in progress ({@link #stepsOffPath}). */
+    private boolean leavesPath;
+
+    /** The side step goes across the walker's line, not to the side where the body stands. */
+    private boolean isAcross;
+
+    /** The side on which the last side step found no heading, or null. */
+    private @Nullable Side closedSide;
+
+    /** The game time at which {@link #closedSide} was found closed. */
+    private long closedSideTick = DinoGroup.UNSET;
+
     /**
-     * Ticks in a row this walker was held (guard or yield) by {@link #makeWayBlocker}, a
-     * lower-ranked standing member.
+     * Ticks in a row this walker was held (guard or yield) by {@link #makeWayBlocker}, a standing
+     * animal that yields to it or does not want to move.
      */
     private int makeWayTicks;
 
@@ -150,6 +181,8 @@ final class CrowdRelief {
     private void endUnstack() {
         this.unstacking = false;
         this.unstackTicks = 0;
+        this.unstackTurnTicks = 0;
+        this.wayOut = 0;
         if (!this.sideStepping) {
             this.steering.resetHeading();
             this.control.setWait();
@@ -161,6 +194,7 @@ final class CrowdRelief {
      */
     private void endSideStep() {
         this.sideStepping = false;
+        this.leavesPath = false;
         this.steering.resetHeading();
         this.control.setWait();
     }
@@ -175,9 +209,22 @@ final class CrowdRelief {
         if (overriding()) {
             this.unstacking = false;
             this.unstackTicks = 0;
+            this.unstackTurnTicks = 0;
+            this.wayOut = 0;
             this.sideStepping = false;
+            this.leavesPath = false;
             this.steering.resetHeading();
         }
+    }
+
+    /**
+     * Whether the animal steps out of the way of another herd while its own path is in progress.
+     * The path stays, and the animal walks on along it after the step. In one herd a path wins over
+     * a side step, because only the leader walks a journey path there, and nobody asks the leader.
+     * Two herds have two leaders, and two that meet head-on on their paths would hold each other.
+     */
+    boolean stepsOffPath() {
+        return this.sideStepping && this.leavesPath;
     }
 
     /**
@@ -198,7 +245,7 @@ final class CrowdRelief {
     }
 
     /**
-     * Whether a lower-ranked standing member holds this walker ({@link #makeWay}: the count runs).
+     * Whether a standing animal holds this walker ({@link #makeWay}: the count runs).
      */
     boolean isAsking() {
         return this.makeWayTicks > 0;
@@ -219,6 +266,8 @@ final class CrowdRelief {
      */
     void requestSideStep(double x, double z) {
         this.sideStepping = true;
+        this.leavesPath = false;
+        this.isAcross = false;
         this.sideX = x;
         this.sideZ = z;
         this.sideTicks = 0;
@@ -227,13 +276,50 @@ final class CrowdRelief {
         this.steering.resetHeading();
     }
 
+    /** A side of a walker's line, seen from an animal that is asked to step out of it. */
+    enum Side {
+        /** The side on which the middle of the animal stands. */
+        OWN,
+        /** The side beyond the line. */
+        ACROSS
+    }
+
+    /**
+     * Whether a side step goes across the walker's line. The side on which the last step found no
+     * heading counts as a side with no room ({@link HerdSpacing#crossesLine}). A long animal of
+     * another herd can often turn to one side only, and without this it tried the closed one again
+     * and again.
+     *
+     * @param closedSide the side on which the last step found no heading a moment ago, or null
+     */
+    static boolean stepsAcross(
+            @Nullable Side closedSide,
+            float ownRoom,
+            float otherRoom,
+            double lateral,
+            double needed) {
+        return HerdSpacing.crossesLine(
+                closedSide == Side.OWN ? 0F : ownRoom,
+                closedSide == Side.ACROSS ? 0F : otherRoom,
+                lateral,
+                needed);
+    }
+
+    /** The side that a step found closed within the last {@link #MAKE_WAY_COOLDOWN_TICKS}. */
+    private @Nullable Side closedSide(long now) {
+        boolean isRecent =
+                this.closedSide != null && now - this.closedSideTick <= MAKE_WAY_COOLDOWN_TICKS;
+        return isRecent ? this.closedSide : null;
+    }
+
     /**
      * Step out of the line through (lineX, lineZ) along the unit direction (dirX, dirZ): sideways,
      * perpendicular to the line, until the body is {@code clear} beside the line, so one step
      * clears the way. On this body's own side ({@link HerdSpacing#sideStep}) unless that side has
      * less room than the step needs and crossing the line ends clearer of it ({@link
      * HerdSpacing#crossesLine}: the side with room, playtest 2 fix P8b; at most two {@code
-     * BodyFit.sideRoom} measures per request); a step goes no farther than the room found on its
+     * BodyFit.sideRoom} measures per request), or the last step found no heading there a moment ago
+     * ({@link #stepsAcross}); a step goes no farther than the room found on its
      * side (fix P12c for its own side, {@link HerdSpacing#ownSideReach}: the room ends at a wall or
      * a rim). The target lies one {@link HerdSteering#ARRIVED} beyond that, because steering stops
      * ARRIVED short of its target. A walker's guard uses the direction of its member test as the
@@ -257,9 +343,11 @@ final class CrowdRelief {
         // How far the body must get on its own side; the target lies ARRIVED beyond it.
         double needed = clear - lateral;
         double reach = needed + HerdSteering.ARRIVED;
+        boolean goesAcross = false;
         DinoGroup group = GroupManager.groupOf(this.dinosaur);
         if (group != null && this.dinosaur.level() instanceof ServerLevel level) {
             BodyFit fit = group.fit();
+            Side closed = closedSide(level.getGameTime());
             float ownRoom =
                     fit.sideRoom(
                             level,
@@ -273,7 +361,7 @@ final class CrowdRelief {
             // Fix P12c: on its own side the step goes no farther than the room there (a wall, a
             // rim).
             reach = HerdSpacing.ownSideReach(needed, ownRoom, HerdSteering.ARRIVED);
-            if (ownRoom < needed) {
+            if (ownRoom < needed || closed == Side.OWN) {
                 // Crossing the line: from lateral on this side to clear on the other.
                 double crossNeeded = clear + lateral;
                 float otherRoom =
@@ -286,50 +374,52 @@ final class CrowdRelief {
                                 -side.x,
                                 -side.z,
                                 crossNeeded);
-                if (HerdSpacing.crossesLine(ownRoom, otherRoom, lateral, needed)) {
+                goesAcross = stepsAcross(closed, ownRoom, otherRoom, lateral, needed);
+                if (goesAcross) {
                     side = new Vec3(-side.x, 0D, -side.z);
                     reach = Math.min(crossNeeded, otherRoom) + HerdSteering.ARRIVED;
                 }
             }
         }
         requestSideStep(x + side.x * reach, z + side.z * reach);
+        this.isAcross = goesAcross;
         return true;
     }
 
     /**
      * A walker held by this standing member asks it to step out of its line ({@link #makeWay}):
-     * honoured at most once per {@link #MAKE_WAY_COOLDOWN_TICKS}, never during a side step or a
-     * path of this member's own, through {@link #requestSideStepOutOf}. A member that sits down or
-     * rests answers only by {@link HerdBodies#answersMakeWay} (playtest 4 fix P12b, fix round 1):
-     * the leader's ask gets a resting member up (its resting memory is cleared, so {@code Rest}
-     * stops and the getting-up behaviour plays; the side step waits for it, {@link
-     * #continueSideStep}), once its sit-down phase has ended. A follower's ask never gets it up:
-     * the follower goes round it, waits, or after the yield time-out walks a fallback path. A
-     * refusal for lying down does not start the cooldown.
+     * honoured at most once per {@link #MAKE_WAY_COOLDOWN_TICKS}, never during a side step, and
+     * during a path of this member's own only for a walker of another herd ({@link #stepsOffPath}).
+     * The step goes through {@link #requestSideStepOutOf}. A member that sits down or rests answers
+     * only by {@link HerdBodies#answersMakeWay} (playtest 4 fix P12b, fix round 1): the ask of
+     * its own leader gets a resting member up (its resting memory is cleared, so {@code Rest} stops
+     * and the getting-up behaviour plays; the side step waits for it, {@link #continueSideStep}),
+     * once its sit-down phase has ended. A follower's ask never gets it up: the follower goes round
+     * it, waits, or after the yield time-out walks a fallback path. A refusal for lying down does
+     * not start the cooldown.
      *
-     * @param byLeader the walker that asks is the herd leader
      * @return {@code true} if a side step was requested
      */
-    boolean askToMakeWay(
-            long now,
-            double lineX,
-            double lineZ,
-            double dirX,
-            double dirZ,
-            double clear,
-            boolean byLeader) {
+    boolean askToMakeWay(long now, MakeWayAsk ask) {
+        boolean byOwnLeader = ask.byLeader() && !ask.byOtherHerd();
         if (!HerdBodies.answersMakeWay(
-                this.dinosaur.isSitting(), this.dinosaur.isResting(), byLeader)) {
+                this.dinosaur.isSitting(), this.dinosaur.isResting(), byOwnLeader)) {
             return false;
         }
         if (this.askedTick != DinoGroup.UNSET && now - this.askedTick < MAKE_WAY_COOLDOWN_TICKS) {
             return false;
         }
-        if (this.sideStepping || this.dinosaur.getNavigation().isInProgress()) {
+        boolean isOnPath = this.dinosaur.getNavigation().isInProgress();
+        if (this.sideStepping || (isOnPath && !ask.byOtherHerd())) {
             return false;
         }
         this.askedTick = now;
-        boolean requested = requestSideStepOutOf(lineX, lineZ, dirX, dirZ, clear);
+        boolean requested =
+                requestSideStepOutOf(
+                        ask.lineX(), ask.lineZ(), ask.dirX(), ask.dirZ(), ask.clearBlocks());
+        if (requested) {
+            this.leavesPath = isOnPath;
+        }
         if (requested && this.dinosaur.isResting()) {
             // The leader's ask (answersMakeWay): get up first, as before P12b. Rest stops on the
             // brain's next tick, which runs before this move control's next tick, so
@@ -340,18 +430,38 @@ final class CrowdRelief {
     }
 
     /**
-     * Spec "Unstack": after {@link #UNSTACK_AFTER_TICKS} inside a higher rank's hard minimum, an
-     * idle member steers away until clear; an eating member finishes first ({@code Eat} runs on a
-     * timer, and ending it early would skip the meal). A member that sits down or rests ({@link
-     * HerdMoveControl#lyingDown}) stays down (playtest 4 fix P12b, replacing lead decision 7's
-     * get-up): crowding never clears its rest state, and herd mates walk round it. Its count is
-     * kept, so once it is up and idle it unstacks at once if still crowded.
+     * What a walker asks of an animal that stands in its way: to leave its line.
+     *
+     * @param lineX a point of the line: where the walker stands
+     * @param lineZ a point of the line: where the walker stands
+     * @param dirX the unit direction of the line
+     * @param dirZ the unit direction of the line
+     * @param clearBlocks how far beside the line the way is clear
+     * @param byLeader whether the walker leads its herd
+     * @param byOtherHerd whether the walker is of another herd than the animal that it asks
      */
-    void updateUnstack(ServerLevel level, HerdBodies bodies, int self) {
+    record MakeWayAsk(
+            double lineX,
+            double lineZ,
+            double dirX,
+            double dirZ,
+            double clearBlocks,
+            boolean byLeader,
+            boolean byOtherHerd) {}
+
+    /**
+     * Spec "Unstack": after {@link #UNSTACK_AFTER_TICKS} inside the hard minimum of an animal to
+     * which it yields, an idle member steers away until clear; an eating member finishes first
+     * ({@code Eat} runs on a timer, and ending it early would skip the meal). A member that sits
+     * down or rests ({@link HerdMoveControl#lyingDown}) stays down (playtest 4 fix P12b, replacing
+     * lead decision 7's get-up): crowding never clears its rest state, and herd mates walk round
+     * it. Its count is kept, so once it is up and idle it unstacks at once if still crowded.
+     */
+    void updateUnstack(ServerLevel level, LevelBodies bodies, Body self) {
         // Not armed while ghosting through herd mates on a fallback path, nor for GHOST_GRACE_TICKS
         // after it.
         boolean ghostGrace = this.guard.isInGhostGrace(level.getGameTime());
-        if (ghostGrace || bodies.crowdedBy(self) < 0) {
+        if (ghostGrace || bodies.crowdedBy(self) == null) {
             this.crowdedTicks = 0;
             if (this.unstacking) {
                 endUnstack();
@@ -378,24 +488,55 @@ final class CrowdRelief {
 
     /**
      * Steer away from the members inside the hard minimum (masks as usual: moving apart is never
-     * masked). After {@link #UNSTACK_MAX_TICKS} it gives up and the crowded count starts over.
+     * masked). When its time is over ({@link #isUnstackOver}) it gives up and the crowded count
+     * starts over.
+     *
+     * <p>Between two mates the way straight out can lead into the next one, and the ways beside it
+     * score under standing still in a crowd. So a body that stands tries the sides and the way back
+     * too ({@link HerdSpacing#wayOut}). The masks close each way that brings it nearer to a mate.
      */
-    private void unstack(ServerLevel level, DinoGroup group, HerdBodies bodies, int self) {
-        List<HerdSpacing.Neighbour> inside = bodies.inside(self);
-        Vec3 away = HerdSpacing.away(inside);
-        if (++this.unstackTicks > UNSTACK_MAX_TICKS || away.lengthSqr() < 1.0E-12D) {
+    private void unstack(ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
+        Vec3 away = HerdSpacing.away(bodies.inside(self));
+        boolean isTurning = this.control.turnVerdict() == TurnGate.Verdict.WALK_SLOWER;
+        this.unstackTicks++;
+        this.unstackTurnTicks += isTurning ? 1 : 0;
+        if (isUnstackOver(this.unstackTicks, this.unstackTurnTicks)
+                || away.lengthSqr() < 1.0E-12D) {
             this.crowdedTicks = 0;
             endUnstack();
             return;
         }
+        if (this.steering.heading() == ContextSteering.STOP
+                && this.steering.stopTicks() >= WAY_OUT_STUCK_TICKS) {
+            this.wayOut++;
+            this.steering.resetHeading();
+        }
+        Vec3 way = HerdSpacing.wayOut(away, this.wayOut);
         this.steering.moveToward(
                 level,
                 group,
                 bodies,
                 self,
-                this.dinosaur.getX() + away.x * UNSTACK_REACH,
-                this.dinosaur.getZ() + away.z * UNSTACK_REACH,
+                this.dinosaur.getX() + way.x * UNSTACK_REACH,
+                this.dinosaur.getZ() + way.z * UNSTACK_REACH,
                 UNSTACK_SPEED);
+    }
+
+    /**
+     * Whether an unstack has used up its time: {@link #UNSTACK_MAX_TICKS}, and up to {@link
+     * #UNSTACK_TURN_TICKS} more in which it turned in open ground. Without these the time ended
+     * just before a body was clear that had to turn round first.
+     */
+    static boolean isUnstackOver(int ticks, int turnTicks) {
+        return ticks - Math.min(turnTicks, UNSTACK_TURN_TICKS) > UNSTACK_MAX_TICKS;
+    }
+
+    /**
+     * After how many ticks a held walker asks the animal in its way to step aside. A follower
+     * queues behind stop-and-go mates, but not behind the animals of another herd.
+     */
+    static int askAfterTicks(boolean isLeader, boolean isOtherHerd) {
+        return isLeader || isOtherHerd ? LEADER_BLOCKED_TICKS : MAKE_WAY_ASK_TICKS;
     }
 
     /**
@@ -403,7 +544,8 @@ final class CrowdRelief {
      *
      * @return {@code false} if none of the two runs
      */
-    boolean continueOverride(ServerLevel level, DinoGroup group, HerdBodies bodies, int self) {
+    boolean continueOverride(
+            ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
         if (this.sideStepping) {
             continueSideStep(level, group, bodies, self);
         } else if (this.unstacking) {
@@ -419,7 +561,8 @@ final class CrowdRelief {
      * #SIDE_STEP_MAX_TICKS} of walking (the wait does not count: a get-up alone takes about 69
      * ticks).
      */
-    private void continueSideStep(ServerLevel level, DinoGroup group, HerdBodies bodies, int self) {
+    private void continueSideStep(
+            ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
         double dx = this.sideX - this.dinosaur.getX();
         double dz = this.sideZ - this.dinosaur.getZ();
         if (dx * dx + dz * dz < HerdSteering.ARRIVED * HerdSteering.ARRIVED) {
@@ -434,8 +577,10 @@ final class CrowdRelief {
                 && this.steering.stopTicks() >= SIDE_STEP_STUCK_TICKS) {
             // No room: steering has stood on the step (every heading masked) for a while. The ask
             // cooldown is dropped, so the walker may ask again as soon as its own count runs out,
-            // not 60 ticks later.
+            // not 60 ticks later. That step tries the other side.
             this.askedTick = DinoGroup.UNSET;
+            this.closedSide = this.isAcross ? Side.ACROSS : Side.OWN;
+            this.closedSideTick = level.getGameTime();
             endSideStep();
             return;
         }
@@ -449,92 +594,103 @@ final class CrowdRelief {
 
     /**
      * Spec "Leader blocked", for every walker (playtest 2 fix P8b, traffic causes R1 and R5): this
-     * walker was held by the same <b>standing</b> member, one that does not want to move or one it
-     * <b>outranks</b> ({@link HerdSpacing#asksToMakeWay}; the herd leader is never asked, spec "Who
-     * yields: leader first": followers go round a standing leader or wait), for {@link
-     * #LEADER_BLOCKED_TICKS} (the leader) or {@link #MAKE_WAY_ASK_TICKS} (a follower) ticks in a
-     * row, by the guard (on a heading or on a path) or by a yield to it (steering stopped because
-     * that member masked the heading it would have walked, {@link HerdSteering#yieldBlocker}). That
-     * member is asked to step out of the walker's line, the guard's member-test direction for a
-     * guard hold ({@link BodyGuard#guardDirection}) or the yielded heading, until it is the
-     * standing hard minimum (tight where either stands in tight ground) plus {@link
-     * #SIDE_STEP_MARGIN} beside it ({@link #askToMakeWay}; a blocker that sits down refuses, and a
-     * resting one gets up only for the leader, playtest 4 fix P12b and its fix round 1). Two
-     * walkers that meet head-on both stop; the higher rank asks, the lower one steps aside, or in a
-     * corridor walks along it away from the asker (the headings toward it are masked), which is its
-     * back-off. Between two members that want to move, asks go down the ranks only; a member that
-     * does not want to move is never held, so it never asks back; and each member answers at most
-     * once per {@link #MAKE_WAY_COOLDOWN_TICKS} (sooner after a side step that found no room):
-     * requests never ping-pong. A walking blocker is not a hold.
+     * walker was held by the same <b>standing</b> animal, one that does not want to move or one
+     * that <b>yields</b> to it ({@link HerdSpacing#asksToMakeWay}, {@link HerdSpacing#yields}; the
+     * leader of the walker's own herd is never asked, spec "Who yields: leader first": followers go
+     * round a standing leader or wait), for {@link #LEADER_BLOCKED_TICKS} (a leader) or
+     * {@link #MAKE_WAY_ASK_TICKS} (a follower) ticks in a row, by the guard (on a heading or on a
+     * path) or by a yield to it (steering stopped because that animal masked the heading it would
+     * have walked, {@link HerdSteering#yieldBlocker}). That animal is asked to step out of the
+     * walker's line, the guard's member-test direction for a guard hold ({@link
+     * BodyGuard#guardDirection}) or the yielded heading, until it is the standing hard minimum
+     * (tight where either stands in tight ground) plus {@link #SIDE_STEP_MARGIN} beside it ({@link
+     * #askToMakeWay}; a blocker that sits down refuses, and a resting one gets up only for
+     * its own leader, playtest 4 fix P12b and its fix round 1). Two walkers that meet head-on both
+     * stop; the one that goes first asks, the other one steps aside, or in a corridor walks along
+     * it away from the asker (the headings toward it are masked), which is its back-off. Between
+     * two animals that want to move, asks go one way only; an animal that does not want to move is
+     * never held, so it never asks back; and each one answers at most once per
+     * {@link #MAKE_WAY_COOLDOWN_TICKS} (sooner after a side step that found no room): requests
+     * never ping-pong. A walking blocker is not a hold.
      */
-    void makeWay(ServerLevel level, DinoGroup group, HerdBodies bodies, int self) {
-        int blocker = -1;
+    void makeWay(ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
+        Body blocker = null;
         double dirX = 0D;
         double dirZ = 0D;
-        if (this.guard.blocker() >= 0) {
+        if (this.guard.blocker() != null) {
             blocker = this.guard.blocker();
             dirX = this.guard.dirX();
             dirZ = this.guard.dirZ();
         } else if (this.steering.isActive()
                 && this.steering.heading() == ContextSteering.STOP
                 && this.steering.yieldBlocker() != null) {
-            blocker = bodies.indexOf(this.steering.yieldBlocker());
+            blocker = bodies.bodyOf(this.steering.yieldBlocker());
             dirX = this.steering.yieldDirX();
             dirZ = this.steering.yieldDirZ();
         }
-        if (blocker < 0
+        if (blocker == null
                 || !HerdSpacing.asksToMakeWay(
-                        group.isLeader(bodies.id(blocker)),
-                        bodies.walking(blocker),
-                        bodies.wantsToMove(blocker),
-                        bodies.outranks(self, blocker))) {
+                        blocker.herd() == self.herd() && group.isLeader(blocker.id()),
+                        blocker.isWalking(),
+                        blocker.wantsToMove(),
+                        HerdSpacing.yields(blocker, self))) {
             clearMakeWay();
             return;
         }
-        UUID id = bodies.id(blocker);
-        this.makeWayTicks = id.equals(this.makeWayBlocker) ? this.makeWayTicks + 1 : 1;
-        this.makeWayBlocker = id;
-        boolean leader = group.isLeader(this.dinosaur.getUUID());
-        int askAfter = leader ? LEADER_BLOCKED_TICKS : MAKE_WAY_ASK_TICKS;
-        if (this.makeWayTicks < askAfter) {
+        this.makeWayTicks = blocker.id().equals(this.makeWayBlocker) ? this.makeWayTicks + 1 : 1;
+        this.makeWayBlocker = blocker.id();
+        boolean leader = group.isLeader(self.id());
+        boolean isOtherHerd = blocker.herd() != self.herd();
+        if (this.makeWayTicks < askAfterTicks(leader, isOtherHerd)) {
             return;
         }
         this.makeWayTicks = 0;
-        Dinosaur member = GroupManager.resolve(level, id);
+        Dinosaur member = GroupManager.resolve(level, blocker.id());
         if (member != null && member.getMoveControl() instanceof HerdMoveControl control) {
-            boolean tight = this.tight.tightGround() || bodies.tight(blocker);
-            double clear =
-                    HerdSpacing.hardMinimum(
+            boolean tight =
+                    this.tight.tightGround() || this.control.isInFile() || blocker.tight();
+            double least =
+                    isOtherHerd
+                            ? HerdSpacing.clearOfOtherHerd(self, blocker, tight)
+                            : HerdSpacing.hardMinimum(
                                     this.dinosaur.spacingWidth(),
                                     member.spacingWidth(),
                                     false,
-                                    tight)
-                            + SIDE_STEP_MARGIN;
-            boolean stepped =
-                    control.askToMakeWay(
-                            level.getGameTime(),
+                                    tight);
+            double clear = least + SIDE_STEP_MARGIN;
+            MakeWayAsk ask =
+                    new MakeWayAsk(
                             this.dinosaur.getX(),
                             this.dinosaur.getZ(),
                             dirX,
                             dirZ,
                             clear,
-                            leader);
-            long now = level.getGameTime();
-            if (group.debugVisuals()
-                    && (this.makeWayLogTick == DinoGroup.UNSET
-                            || now - this.makeWayLogTick >= MAKE_WAY_LOG_MIN_TICKS)) {
-                // P13a item 8: make-way asks while the herd's debug visuals are on, at most one
-                // line per interval.
-                this.makeWayLogTick = now;
-                Constants.LOG.info(
-                        "[herd debug] make-way ask: {} {} asks {}: {}",
-                        leader ? "leader" : "member",
-                        this.dinosaur.getUUID(),
-                        id,
-                        stepped
-                                ? "steps aside"
-                                : "refused (lying down, cooldown, own path or no room)");
-            }
+                            leader,
+                            isOtherHerd);
+            boolean stepped = control.askToMakeWay(level.getGameTime(), ask);
+            logAsk(level, group, blocker.id(), leader, stepped);
         }
+    }
+
+    /**
+     * P13a item 8: make-way asks while the herd's debug visuals are on, at most one line per
+     * interval.
+     */
+    private void logAsk(
+            ServerLevel level, DinoGroup group, UUID asked, boolean byLeader, boolean stepped) {
+        long now = level.getGameTime();
+        boolean isTooSoon =
+                this.makeWayLogTick != DinoGroup.UNSET
+                        && now - this.makeWayLogTick < MAKE_WAY_LOG_MIN_TICKS;
+        if (!group.debugVisuals() || isTooSoon) {
+            return;
+        }
+        this.makeWayLogTick = now;
+        Constants.LOG.info(
+                "[herd debug] make-way ask: {} {} asks {}: {}",
+                byLeader ? "leader" : "member",
+                this.dinosaur.getUUID(),
+                asked,
+                stepped ? "steps aside" : "refused (lying down, cooldown, own path or no room)");
     }
 }

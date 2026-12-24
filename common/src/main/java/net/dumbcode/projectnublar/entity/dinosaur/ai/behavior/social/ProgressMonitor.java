@@ -7,7 +7,8 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  * gets on: the arc on the trail in travel, minus the distance to the spot in graze. Waiting (held back on
  * purpose, or yielding to members) restarts the window. Reports once per window. A stuck report restarts
  * the window but does not count as progress: {@link #lastProgressTick()} keeps the tick of the last real
- * progress, wait or reset, so a member that stays stuck is visible to checks. Pure; one per follower.
+ * progress, wait or reset, so a member that stays stuck is visible to checks. All times are game time, never a
+ * count of calls: a member that ticks with gaps is judged by the time that passed. Pure; one per follower.
  */
 final class ProgressMonitor {
 

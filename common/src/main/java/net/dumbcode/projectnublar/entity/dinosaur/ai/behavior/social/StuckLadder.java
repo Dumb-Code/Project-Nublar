@@ -315,7 +315,7 @@ final class StuckLadder {
      * steps away from mates waits for its walk too.
      */
     private boolean waitsBehindMate() {
-        return this.guard.blocker() >= 0
+        return this.guard.blocker() != null
                 || this.control.overriding()
                 || this.steering.isWaiting()
                 || (this.steering.isRequested() && this.steering.yieldTimedOut());

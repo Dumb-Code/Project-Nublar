@@ -21,7 +21,7 @@ final class TightGround {
     /**
      * No body asks for more side room than this to stand in open ground. Side room is measured up
      * to {@link BodyFit#MAX_SIDE_ROOM}, and a body in tight ground needs one step more to leave it.
-     * An adult Brachiosaurus would ask for 5.9 blocks, so with no such limit it would stand in
+     * An adult Brachiosaurus would ask for 5.7 blocks, so with no such limit it would stand in
      * tight ground on an open field too, and turn on the spot at each bend.
      */
     static final double WIDEST_THRESHOLD = BodyFit.MAX_SIDE_ROOM - HerdSpacing.TIGHT_HYSTERESIS;
@@ -47,8 +47,8 @@ final class TightGround {
     /**
      * Whether the ground across this body was tight at the last measure ({@link
      * #refreshTightGround}): neither side has {@link HerdSpacing#tightThreshold} of room for its
-     * movement box. The hard minimum to every herd mate is then the tight one ({@link
-     * HerdSpacing#hardMinimum}). Open before the first measure (a member that just joined).
+     * movement box. The gap to every herd animal is then the tight one ({@link
+     * HerdSpacing#leastGap}). Open before the first measure (a member that just joined).
      */
     boolean tightGround() {
         return this.tightGround;
@@ -76,12 +76,8 @@ final class TightGround {
         this.tightMeasuredX = x;
         this.tightMeasuredZ = z;
         BodyFit fit = BodyFit.of(this.dinosaur);
-        double threshold =
-                Math.min(
-                        HerdSpacing.tightThreshold(
-                                this.dinosaur.spacingWidth(),
-                                HerdSpacing.spacingBoxWidth(this.dinosaur)),
-                        WIDEST_THRESHOLD);
+        double width = this.dinosaur.spacingWidth();
+        double threshold = Math.min(HerdSpacing.tightThreshold(width, width), WIDEST_THRESHOLD);
         double limit = HerdSpacing.tightLimit(threshold, this.tightGround);
         double yaw = Math.toRadians(this.dinosaur.getYRot());
         double sideX = Math.cos(yaw);

@@ -1,7 +1,12 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import java.util.Arrays;
 import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit.Footing;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LevelBodies.Body;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jetbrains.annotations.Nullable;
@@ -27,7 +32,7 @@ final class HerdSteering {
     static final int DEEP_PROBES = 4;
 
     /**
-     * The shortest cadence between two evaluations of one member. A herd larger than this times
+     * The shortest cadence between two evaluations of one member. A band larger than this times
      * {@link DinoGroup#MAX_EVALUATIONS_PER_TICK} gets a longer cadence ({@link #cadence}), so the
      * cap spreads the evaluations over the cadence and every member gets one within it instead of
      * the last ones starving.
@@ -41,19 +46,19 @@ final class HerdSteering {
     private final HerdMoveControl control;
     private final boolean[] masked = new boolean[ContextSteering.HEADINGS];
 
-    /** Headings open to blocks that a member's hard minimum masked in the current evaluation. */
+    /** Headings open to blocks that the hard minimum of another animal masked in this evaluation. */
     private final boolean[] crowded = new boolean[ContextSteering.HEADINGS];
 
-    /**
-     * Per crowded heading, the index in that evaluation's {@link HerdBodies} of the nearest member
-     * that masked it.
-     */
-    private final int[] crowder = new int[ContextSteering.HEADINGS];
+    /** Per crowded heading, the nearest animal that masked it; empty between two evaluations. */
+    private final Body[] crowder = new Body[ContextSteering.HEADINGS];
 
     private final double[] danger = new double[ContextSteering.HEADINGS];
 
     /** Headings probed 2 and 3 blocks ahead in the current evaluation. */
     private final boolean[] deep = new boolean[ContextSteering.HEADINGS];
+
+    /** Of the {@link #deep} headings, those on which the body does not stand 3 blocks ahead. */
+    private final boolean[] farBlocked = new boolean[ContextSteering.HEADINGS];
 
     /**
      * Feet height the box stands at {@link #PROBE_NEAR} ahead per heading (NaN: cannot stand); the
@@ -75,8 +80,8 @@ final class HerdSteering {
     private double blockFree = PROBE_FAR;
 
     /**
-     * The last evaluation stopped for members: a heading only members masked would otherwise have
-     * been walked ({@link ContextSteering#yielding}). Stopped for blocks otherwise.
+     * The last evaluation stopped for other animals: a heading only they masked would otherwise
+     * have been walked ({@link ContextSteering#yieldHeading}). Stopped for blocks otherwise.
      */
     private boolean yieldingOnly;
 
@@ -120,6 +125,9 @@ final class HerdSteering {
     private double lastTargetX;
 
     private double lastTargetZ;
+
+    /** Whether water in which the animal swims is a way for it ({@link #setSwimAllowed}). */
+    private boolean isSwimAllowed;
 
     HerdSteering(Dinosaur dinosaur, HerdMoveControl control) {
         this.dinosaur = dinosaur;
@@ -167,6 +175,20 @@ final class HerdSteering {
         this.yieldBlocker = null;
         this.blockedTicks = 0;
         this.stopTicks = 0;
+    }
+
+    /**
+     * Whether the steering and the guard take water in which the animal swims for a way. The
+     * follower says so while the trail ahead is marked as swum by the leader. Without it such water
+     * is a hazard, and water in which the animal wades is ground in both cases.
+     */
+    void setSwimAllowed(boolean allowed) {
+        this.isSwimAllowed = allowed;
+    }
+
+    /** Where the animal may stand while it steers, for the masks and the guard. */
+    Footing footing() {
+        return this.isSwimAllowed ? Footing.SWIM : Footing.WADE;
     }
 
     /** Starts the steering of one tick: speed matching has not held the body in it yet. */
@@ -308,12 +330,12 @@ final class HerdSteering {
     }
 
     /**
-     * Ticks between two evaluations of one member of a herd this size: the cap spread over the
-     * whole herd.
+     * Ticks between two evaluations of one member of a band this size: the cap spread over the
+     * whole band.
      */
-    static int cadence(int groupSize) {
+    static int cadence(int bandSize) {
         int spread =
-                (groupSize + DinoGroup.MAX_EVALUATIONS_PER_TICK - 1)
+                (bandSize + DinoGroup.MAX_EVALUATIONS_PER_TICK - 1)
                         / DinoGroup.MAX_EVALUATIONS_PER_TICK;
         return Math.max(EVALUATE_EVERY_TICKS, spread);
     }
@@ -327,38 +349,42 @@ final class HerdSteering {
     }
 
     /**
-     * The walker's move per tick along the unit direction (hx, hz) for the member masks: {@code
-     * fullPerTick}, or, when the nearest member ahead on that line moves by the masks' own rule
-     * ({@link HerdBodies#predictedMoving}), the speed matched to it ({@link
-     * ContextSteering#matchedSpeed}, playtest 4 fix P12b) as the body will really walk it (0 to
-     * stand, else at least the floor). So the heading behind a slower mate stays open while the
-     * walker slows, instead of being masked by a prediction at full speed (motion cause 2). One
-     * pass over the snapshot per heading.
+     * The nearest animal whose hard minimum the walker would enter within 10 ticks on a heading, or
+     * {@code null} ({@link LevelBodies#crowder}).
+     *
+     * <p>The walker goes at {@code fullPerTick}, or, when the nearest animal ahead on that heading
+     * moves by the masks' own rule ({@link LevelBodies#isPredicted}), at the speed matched to it
+     * ({@link ContextSteering#matchedSpeed}, playtest 4 fix P12b) as the body will really walk it
+     * (0 to stand, else at least the floor). So the heading behind a slower mate stays open while
+     * the walker slows, instead of being masked by a prediction at full speed (motion cause 2).
      */
-    private static double maskedSpeed(
-            HerdBodies bodies,
-            int self,
-            double hx,
-            double hz,
-            double fullPerTick,
-            double attribute) {
-        int ahead = bodies.nearestAhead(self, hx, hz, ContextSteering.MATCH_RANGE);
-        if (ahead < 0 || !bodies.predictedMoving(self, ahead)) {
-            return fullPerTick;
+    static @Nullable Body crowderOn(
+            LevelBodies bodies, Body self, int heading, double fullPerTick, double attribute) {
+        double hx = ContextSteering.dirX(heading);
+        double hz = ContextSteering.dirZ(heading);
+        // At least as far ahead as the guard looks. A slow walker kept a heading that the guard
+        // refused in each tick, and stood there without waiting.
+        double perTick =
+                Math.max(fullPerTick, HerdMoveControl.GUARD_AHEAD / HerdBodies.PREDICT_TICKS);
+        Body ahead = bodies.nearestAhead(self, hx, hz, ContextSteering.MATCH_RANGE);
+        if (ahead != null && LevelBodies.isPredicted(self, ahead)) {
+            double matched =
+                    ContextSteering.matchedSpeed(
+                            fullPerTick,
+                            ahead.speedAlong(hx, hz),
+                            bodies.freeTo(self, ahead, hx, hz),
+                            walkFloor(attribute));
+            perTick =
+                    GroundSpeed.groundSpeed(
+                            GroundSpeed.walkModifier(
+                                    GroundSpeed.modifierFor(matched, attribute), attribute),
+                            attribute);
         }
-        double matched =
-                ContextSteering.matchedSpeed(
-                        fullPerTick,
-                        bodies.speedAlong(ahead, hx, hz),
-                        bodies.freeTo(self, ahead, hx, hz),
-                        walkFloor(attribute));
-        return GroundSpeed.groundSpeed(
-                GroundSpeed.walkModifier(GroundSpeed.modifierFor(matched, attribute), attribute),
-                attribute);
+        return bodies.crowder(self, hx, hz, perTick);
     }
 
     /** One tick of the follower's steering toward the target of {@link #steerTo}. */
-    void steerToTarget(ServerLevel level, DinoGroup group, HerdBodies bodies, int self) {
+    void steerToTarget(ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
         moveToward(level, group, bodies, self, this.targetX, this.targetZ, this.targetSpeed);
     }
 
@@ -369,8 +395,8 @@ final class HerdSteering {
     void moveToward(
             ServerLevel level,
             DinoGroup group,
-            HerdBodies bodies,
-            int self,
+            LevelBodies bodies,
+            Body self,
             double targetX,
             double targetZ,
             double speed) {
@@ -402,7 +428,7 @@ final class HerdSteering {
             return;
         }
         long now = level.getGameTime();
-        int cadence = cadence(group.size());
+        int cadence = cadence(group.membersPerBand(this.dinosaur));
         if (this.lastEvaluationTick == DinoGroup.UNSET) {
             // The first evaluation is staggered by entity id, so a herd that spawned together does
             // not all evaluate on the same tick.
@@ -411,9 +437,16 @@ final class HerdSteering {
         // Due from one cadence after the last evaluation until one happens: a member the herd's cap
         // refused stays due, so the members that tick last are not starved. A stopped member
         // re-evaluates on the same cadence, not every tick.
-        if (now - this.lastEvaluationTick >= cadence && group.tryEvaluate(now)) {
+        if (now - this.lastEvaluationTick >= cadence && group.tryEvaluate(this.dinosaur, now)) {
             this.lastEvaluationTick = now;
-            this.heading = evaluate(level, group, bodies, self, dx, dz, speed);
+            BodyFit fit = group.fit();
+            fit.startBatch(this.dinosaur);
+            try {
+                this.heading = evaluate(level, group, bodies, self, dx, dz, speed);
+            } finally {
+                fit.endBatch();
+                Arrays.fill(this.crowder, null);
+            }
         }
         if (this.heading == ContextSteering.STOP) {
             // Stopped by members (a heading they alone masked would have been walked): waiting, not
@@ -434,9 +467,9 @@ final class HerdSteering {
         double hz = ContextSteering.dirZ(this.heading);
         // The free distance every tick (P12b; before, only at evaluations, so the slow-down
         // stepped): blocks from the last evaluation, members from this tick's snapshot (one pass).
-        int ahead = bodies.nearestAhead(self, hx, hz, ContextSteering.MATCH_RANGE);
+        Body ahead = bodies.nearestAhead(self, hx, hz, ContextSteering.MATCH_RANGE);
         double memberFree =
-                ahead < 0 ? ContextSteering.MATCH_RANGE : bodies.freeTo(self, ahead, hx, hz);
+                ahead == null ? ContextSteering.MATCH_RANGE : bodies.freeTo(self, ahead, hx, hz);
         double free = Math.min(this.blockFree, Math.min(PROBE_FAR, memberFree));
         // The slow-down factors are fractions of the ground speed, so the modifier takes their
         // square root.
@@ -447,7 +480,7 @@ final class HerdSteering {
                                         ContextSteering.speedFactor(distance, free)),
                         attribute);
         boolean matchHolds = false;
-        if (ahead >= 0 && bodies.predictedMoving(self, ahead)) {
+        if (ahead != null && LevelBodies.isPredicted(self, ahead)) {
             // P12b: closing on a moving mate ahead, match its speed early and smoothly (motion
             // cause 2). A stand only the matching causes (the unmatched speed would walk) is a wait
             // for the mate.
@@ -457,7 +490,7 @@ final class HerdSteering {
             ground =
                     ContextSteering.matchedSpeed(
                             ground,
-                            bodies.speedAlong(ahead, hx, hz),
+                            ahead.speedAlong(hx, hz),
                             memberFree,
                             walkFloor(attribute));
         }
@@ -505,20 +538,22 @@ final class HerdSteering {
      * {@link #DEEP_PROBES} best open headings two blocks ahead (mask) and three blocks ahead
      * (danger); the other open headings are not probed and count as masked. So a wall ahead still
      * leaves the headings along the wall, and a dead end still gives "stop", at a third of the
-     * probes. The probes chain heights like {@link BodyFit#reachY}: the mid probe starts from the
-     * near probe's stand height and the far probe from the mid one's, so a 1-in-1 rise (one step up
-     * per block) stays open. Stage 3 looks at the pick once more, right before the body ({@link
-     * #pickPastCorners}).
+     * probes. The headings of stage 2 also get a danger for the ends of the body ({@link
+     * #spineDanger}). The probes chain heights like {@link BodyFit#reachY}: the mid probe starts
+     * from the near probe's stand height and the far probe from the mid one's, so a 1-in-1 rise
+     * (one step up per block) stays open. Stage 3 looks at the pick once more, right before the
+     * body ({@link #pickPastCorners}).
      */
     private int evaluate(
             ServerLevel level,
             DinoGroup group,
-            HerdBodies bodies,
-            int self,
+            LevelBodies bodies,
+            Body self,
             double dx,
             double dz,
             double speed) {
         BodyFit fit = group.fit();
+        Footing footing = footing();
         double x = this.dinosaur.getX();
         double y = this.dinosaur.getY();
         double z = this.dinosaur.getZ();
@@ -527,25 +562,30 @@ final class HerdSteering {
         // The walker's own move per tick for the member masks, by the same law as the measured
         // velocities of the others: the most it will walk this evaluation (the floor can lift a
         // slow wanted speed; the slow-down factors only lower it), matched per heading to a moving
-        // mate ahead (P12b, maskedSpeed).
+        // mate ahead (P12b, crowderOn).
         double attribute = this.dinosaur.getAttributeValue(Attributes.MOVEMENT_SPEED);
         double fullPerTick =
                 GroundSpeed.groundSpeed(GroundSpeed.walkModifier(speed, attribute), attribute);
         double width = this.dinosaur.spacingWidth();
         double spacing = HerdArea.grazeSpacing(HerdSpacing.personalSpace(width, width));
         // Spec danger "a member within the graze spacing" applies while grazing; travel slots are
-        // 3.2 to 4.2 apart (Gallimimus), so in TRAVEL it would push every follower off the line
+        // 2.8 to 4.2 apart (Gallimimus), so in TRAVEL it would push every follower off the line
         // behind the member ahead.
         boolean memberDanger = group.state() == HerdState.GRAZE;
         for (int h = 0; h < ContextSteering.HEADINGS; h++) {
             double hx = ContextSteering.dirX(h);
             double hz = ContextSteering.dirZ(h);
             this.nearY[h] =
-                    fit.standY(level, this.dinosaur, x + hx * PROBE_NEAR, y, z + hz * PROBE_NEAR);
+                    fit.standY(
+                            level,
+                            this.dinosaur,
+                            x + hx * PROBE_NEAR,
+                            y,
+                            z + hz * PROBE_NEAR,
+                            footing);
             boolean open = !Double.isNaN(this.nearY[h]);
-            double perTick = open ? maskedSpeed(bodies, self, hx, hz, fullPerTick, attribute) : 0D;
-            this.crowder[h] = open ? bodies.crowder(self, hx * perTick, hz * perTick) : -1;
-            boolean crowded = this.crowder[h] >= 0;
+            this.crowder[h] = open ? crowderOn(bodies, self, h, fullPerTick, attribute) : null;
+            boolean crowded = this.crowder[h] != null;
             this.masked[h] = !open || crowded;
             this.crowded[h] = crowded;
             this.danger[h] =
@@ -556,6 +596,7 @@ final class HerdSteering {
                             ? ContextSteering.DANGER_NEAR_MEMBER
                             : 0D;
             this.deep[h] = false;
+            this.farBlocked[h] = false;
         }
         int next = this.heading >= 0 && !this.masked[this.heading] ? this.heading : -1;
         for (int n = 0; n <= DEEP_PROBES; n++) {
@@ -584,12 +625,22 @@ final class HerdSteering {
                             this.dinosaur,
                             x + hx * PROBE_MID,
                             this.nearY[next],
-                            z + hz * PROBE_MID);
+                            z + hz * PROBE_MID,
+                            footing);
             if (Double.isNaN(midY)) {
                 this.masked[next] = true;
-            } else if (!fit.canStand(
-                    level, this.dinosaur, x + hx * PROBE_FAR, midY, z + hz * PROBE_FAR)) {
-                this.danger[next] += ContextSteering.DANGER_BLOCKED_FAR;
+            } else {
+                if (!fit.canStand(
+                        level,
+                        this.dinosaur,
+                        x + hx * PROBE_FAR,
+                        midY,
+                        z + hz * PROBE_FAR,
+                        footing)) {
+                    this.danger[next] += ContextSteering.DANGER_BLOCKED_FAR;
+                    this.farBlocked[next] = true;
+                }
+                this.danger[next] += spineDanger(level, fit, hx, hz);
             }
             next = -1;
         }
@@ -600,8 +651,7 @@ final class HerdSteering {
         }
         int pick = pickPastCorners(level, fit, dx, dz, yaw, maxTurn);
         if (pick != ContextSteering.STOP) {
-            this.blockFree =
-                    this.danger[pick] >= ContextSteering.DANGER_BLOCKED_FAR ? PROBE_MID : PROBE_FAR;
+            this.blockFree = this.farBlocked[pick] ? PROBE_MID : PROBE_FAR;
         }
         // A stop is a yield only if a member-masked heading would have won (lead decision 14). A
         // crowded heading was not probed deeper, so its score is its interest alone: the member is
@@ -614,13 +664,38 @@ final class HerdSteering {
                         : ContextSteering.STOP;
         this.yieldingOnly = yieldHeading != ContextSteering.STOP;
         if (this.yieldingOnly) {
-            this.yieldBlocker = bodies.id(this.crowder[yieldHeading]);
+            this.yieldBlocker = this.crowder[yieldHeading].id();
             this.yieldDirX = ContextSteering.dirX(yieldHeading);
             this.yieldDirZ = ContextSteering.dirZ(yieldHeading);
         } else {
             this.yieldBlocker = null;
         }
         return pick;
+    }
+
+    /**
+     * The danger that the nose or the tail tip is in a block once the body has turned to a unit
+     * direction on its place ({@link ContextSteering#spineDanger}). The nose is at the height of
+     * the eyes, the tail at the middle of the hips.
+     */
+    private double spineDanger(ServerLevel level, BodyFit fit, double hx, double hz) {
+        BodySpine spine = this.dinosaur.bodySpine();
+        double ratio = BodyMass.sizeRatio(this.dinosaur);
+        double size = Double.isNaN(ratio) ? 1 : ratio;
+        double x = this.dinosaur.getX();
+        double z = this.dinosaur.getZ();
+        double nose = spine.noseReach() * size;
+        double tail = spine.tailReach() * size;
+        double tailY =
+                this.dinosaur.getY() + (spine.rear().bottom() + spine.rear().top()) / 2 * size;
+        return ContextSteering.spineDanger(
+                fit.isSolidAt(
+                        level,
+                        this.dinosaur,
+                        x + hx * nose,
+                        this.dinosaur.getEyeY(),
+                        z + hz * nose),
+                fit.isSolidAt(level, this.dinosaur, x - hx * tail, tailY, z - hz * tail));
     }
 
     /**
@@ -656,7 +731,8 @@ final class HerdSteering {
         double z =
                 this.dinosaur.getZ() + ContextSteering.dirZ(heading) * HerdMoveControl.GUARD_AHEAD;
         double y = this.dinosaur.getY();
-        return fit.canStand(level, this.dinosaur, x, y, z)
-                && fit.hasRoomExactly(level, this.dinosaur, x, y, z);
+        return fit.canStand(level, this.dinosaur, x, y, z, footing())
+                && fit.hasRoomExactly(level, this.dinosaur, x, y, z)
+                && !fit.isBurningAt(level, this.dinosaur, x, y, z);
     }
 }

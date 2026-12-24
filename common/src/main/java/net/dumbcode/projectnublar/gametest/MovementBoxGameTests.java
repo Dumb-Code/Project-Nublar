@@ -756,15 +756,15 @@ public final class MovementBoxGameTests {
     // The distances between animals.
 
     /**
-     * The distances of a Gallimimus count its body, 1.2 blocks wide, and not the 0.8 blocks by
-     * which it walks: the graze spacing, the least distance, the room beside it that makes a place
-     * tight, and the distance at which a calf stops.
+     * The distances of a Gallimimus count the 0.8 blocks by which it walks: the graze spacing, the
+     * least gap between two trunks, the room beside it that makes a place tight, and the distance
+     * at which a calf stops.
      *
-     * <p>The passage is 5 blocks wide. One animal has 3.5 blocks of room to one side and one has
-     * 3.0; the limit is 3.45.
+     * <p>The passage is 5 blocks wide. One animal has 3.0 blocks of room to one side and one has
+     * 2.5; the limit is 2.6. The two stand one behind the other, 8 blocks apart and half a block
+     * out of line: 6.387 blocks from trunk to trunk.
      */
-    public static void aGallimimusHerdKeepsItsDistancesOfBeforeTheMovementBox(
-            GameTestHelper helper) {
+    public static void aGallimimusHerdHasTheDistancesOfItsMovementBox(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         for (int up = 0; up < 4; up++) {
             for (int x = 2; x <= 21; x++) {
@@ -774,13 +774,13 @@ public final class MovementBoxGameTests {
         }
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
         Dinosaur open = LandPathGameTests.walker(helper, type, MIDDLE, 1);
-        faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 2.75));
+        faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 3.25));
         Dinosaur tight = LandPathGameTests.walker(helper, type, MIDDLE, 1);
-        faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.25));
-        assertNear(helper, HerdSpacing.grazeSpacingOf(open), 4.2, "the graze spacing");
-        assertNear(helper, HerdSpacing.hardMinimumOf(open, tight), 2.2, "the least distance");
+        faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
+        assertNear(helper, HerdSpacing.grazeSpacingOf(open), 3.8, "the graze spacing");
+        assertNear(helper, HerdSpacing.spareGapOf(open, tight), 5.387, "the gap above the least one");
 
-        // At 0.7 of its growth: with the widths by which they walk it would stop at 3 blocks.
+        // At 0.7 of its growth: with the widths of the two bodies it would stop at 4 blocks.
         Dinosaur parent = BabyGameTests.parentAt(helper, type, BabyGameTests.at(17.5, 16.5));
         Dinosaur calf = BabyGameTests.calfOf(helper, parent, 0.7, BabyGameTests.at(10.5, 16.5));
         ChunkLoadWatch.guard(helper);
@@ -805,29 +805,29 @@ public final class MovementBoxGameTests {
                                                     == GroupManager.groupOf(tight),
                                     "the two are no herd");
                             helper.assertFalse(
-                                    isOnTightGround(open), "3.5 blocks of room is tight");
-                            helper.assertTrue(isOnTightGround(tight), "3.0 blocks of room is open");
+                                    isOnTightGround(open), "3.0 blocks of room is tight");
+                            helper.assertTrue(isOnTightGround(tight), "2.5 blocks of room is open");
                             assertNear(
                                     helper,
-                                    HerdSpacing.hardMinimumOf(open, tight),
-                                    1.7,
-                                    "the least distance in tight ground");
+                                    HerdSpacing.spareGapOf(open, tight),
+                                    5.887,
+                                    "the gap above the least one in tight ground");
                             // The first one goes to a place of the other kind, so it did look.
-                            faceEast(helper, open, new Vec3(9.5, FLOOR_Y, 3.25));
+                            faceEast(helper, open, new Vec3(9.5, FLOOR_Y, 3.75));
                         })
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
                         () -> helper.assertTrue(isOnTightGround(open), "it did not look again"))
                 .thenWaitUntil(() -> {
                     double away = calf.distanceTo(parent);
-                    helper.assertTrue(away <= 5, "the calf is " + away + " blocks away");
+                    helper.assertTrue(away <= 4, "the calf is " + away + " blocks away");
                 })
                 .thenExecuteAfter(
                         ARRIVE_TICKS,
                         () -> {
                             double away = calf.distanceTo(parent);
                             helper.assertTrue(
-                                    away >= 3.5 && away <= 5,
+                                    away >= 2.5 && away <= 4,
                                     "the calf stopped " + away + " blocks from its parent");
                         })
                 .thenSucceed();
