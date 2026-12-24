@@ -1,31 +1,341 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
+import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
-/** Reads the ground under a vehicle: what it is made of and how it slopes. */
+/**
+ * Reads the ground under a vehicle: what it is made of, how it slopes, how far down it is and how
+ * deep the water on it is. It reads loaded chunks only and changes nothing. Both sides use it, each
+ * on its own thread.
+ */
 public final class VehicleTerrain {
+    /** In water deeper than this a vehicle is slower, in blocks. */
+    private static final double SHALLOW_WATER = 0.25;
+
+    /** In water as deep as this a vehicle sinks and crawls, in blocks. */
+    private static final double DEEP_WATER = 1.0;
+
+    /** A cover as thin as a carpet does not count: the ground is what lies under it, in blocks. */
+    private static final double THIN_COVER = 0.125;
+
+    /** The place of a vehicle can be this far above or below its ground, in blocks. */
+    private static final double ROUNDING = 1.0E-3;
+
     private VehicleTerrain() {
         throw new AssertionError("No instances");
     }
 
+    // ---- What the ground is made of ----
+
     /**
-     * Writes how the ground under the rear point changes the speed and the grip.
+     * Writes how the ground under the rear point and the water change the speed and the grip.
      *
      * @param vehicle the vehicle
      * @param out takes the two factors
      */
     public static void ground(VehicleEntity vehicle, GroundKind.Factors out) {
-        out.set(1.0, 1.0);
+        VehicleHandling handling = vehicle.kind().handling();
+        VehicleHandling.GroundTable table = handling.ground();
+        VehicleHandling.Surface surface = kind(vehicle).on(table);
+        double water = vehicle.getFluidHeight(FluidTags.WATER);
+        double speed = surface.speed();
+        if (water >= DEEP_WATER) {
+            speed = table.deepWaterSpeed() / handling.engine().topSpeed();
+        } else if (water >= SHALLOW_WATER) {
+            speed *= table.wadeSpeedShare();
+        }
+        out.set(speed, surface.grip());
+    }
+
+    /** Returns whether the water at a vehicle is so deep that it sinks slowly and crawls. */
+    static boolean isInDeepWater(VehicleEntity vehicle) {
+        return vehicle.getFluidHeight(FluidTags.WATER) >= DEEP_WATER;
     }
 
     /**
-     * Sets a pose on the ground under the wheels.
+     * Returns the kind of the block on which the rear point of a vehicle stands. A thin layer of
+     * snow counts, a carpet does not. Where no ground is near, over a cliff or in the air, it is
+     * still the kind that the vehicle had last.
      *
      * @param vehicle the vehicle
+     */
+    public static GroundKind kind(VehicleEntity vehicle) {
+        GroundKind found = kindUnderRearPoint(vehicle);
+        if (found != null) {
+            vehicle.terrain.lastKind = found;
+        }
+        return vehicle.terrain.lastKind;
+    }
+
+    private static @Nullable GroundKind kindUnderRearPoint(VehicleEntity vehicle) {
+        VehicleSpec spec = vehicle.spec();
+        float yaw = vehicle.getYRot();
+        int x = Mth.floor(vehicle.getX() + VehicleSpec.offsetX(spec.rearPoint(), 0.0, yaw));
+        int z = Mth.floor(vehicle.getZ() + VehicleSpec.offsetZ(spec.rearPoint(), 0.0, yaw));
+        BlockGetter chunk = chunkAt(vehicle.level(), x, z);
+        if (chunk == null) {
+            return null;
+        }
+
+        BlockPos.MutableBlockPos cell = vehicle.terrain.cell;
+        int lowest = Mth.floor(vehicle.getY() - reach(spec));
+        for (int y = Mth.floor(vehicle.getY() + ROUNDING); y >= lowest; y--) {
+            BlockState state = chunk.getBlockState(cell.set(x, y, z));
+            if (state.isAir()) {
+                continue;
+            }
+            GroundKind tagged = GroundKind.tagged(state);
+            if (tagged != null) {
+                return tagged;
+            }
+            // Plants and water hold no car, and a carpet only covers the ground.
+            VoxelShape shape = state.getCollisionShape(chunk, cell);
+            if (shape.max(Direction.Axis.Y) > THIN_COVER) {
+                return GroundKind.GRASS;
+            }
+        }
+        return null;
+    }
+
+    // ---- How the ground lies ----
+
+    /**
+     * Sets a pose on the ground under the wheels. Steps of up to one block are smooth slopes, and
+     * beside a drop the car leans by at most one block ({@link WheelGround}). Where nothing holds a
+     * wheel the pose keeps the tilt and the height that it has.
+     *
+     * @param vehicle the vehicle; it stands
      * @param out the pose of this vehicle, made for its number of wheels
      */
-    public static void groundPose(VehicleEntity vehicle, GroundPose out) {}
+    public static void groundPose(VehicleEntity vehicle, GroundPose out) {
+        VehicleSpec spec = vehicle.spec();
+        GroundPose.solve(
+                out,
+                wheels(vehicle),
+                spec.wheelForward(),
+                spec.wheelLeft(),
+                spec.baseline(),
+                spec.track(),
+                BodySprings.Setting.STRONG.travel(vehicle.kind() == VehicleKind.TRUCK));
+    }
 
-    /** What this class keeps for one vehicle, in the field {@code terrain} of the vehicle. */
-    static final class State {}
+    /** Reads the ground under the wheels. The answer holds until the next question. */
+    private static WheelGround wheels(VehicleEntity vehicle) {
+        State state = vehicle.terrain;
+        WheelGround wheels = state.wheels(vehicle.spec());
+        double x = vehicle.getX();
+        double y = vehicle.getY();
+        double z = vehicle.getZ();
+        int ticks = vehicle.tickCount - state.lastTick;
+        if (ticks == 0 && wheels.isAt(x, y, z, vehicle.getYRot())) {
+            // The wheels go on once per tick, however many ask.
+            return wheels;
+        }
+        if (ticks > 1 || VehicleDrive.isInTheAir(vehicle)) {
+            wheels.forget();
+        }
+        state.lastTick = vehicle.tickCount;
+        state.lookAt(vehicle);
+        wheels.read(state, x, y, z, vehicle.getYRot());
+        state.lookAway();
+        return wheels;
+    }
+
+    /**
+     * Returns how the car that this side runs lies on the ground now. The object is reused, and it
+     * keeps the last tilt where no wheel has ground.
+     */
+    static GroundPose poseOfTheCar(VehicleEntity vehicle) {
+        GroundPose pose = vehicle.terrain.pose(vehicle.spec());
+        groundPose(vehicle, pose);
+        return pose;
+    }
+
+    /** Returns what {@link #groundPose} has read last for this vehicle on this side. */
+    static WheelGround lastWheels(VehicleEntity vehicle) {
+        return vehicle.terrain.wheels(vehicle.spec());
+    }
+
+    /** Returns whether a wheel of a car in the air is on the ground: its nose or a side is low. */
+    static boolean touchesGround(VehicleEntity vehicle, CarState car) {
+        State state = vehicle.terrain;
+        state.lookAt(vehicle);
+        boolean touches =
+                state.wheels(vehicle.spec())
+                        .touches(
+                                state,
+                                vehicle.getX(),
+                                vehicle.getY(),
+                                vehicle.getZ(),
+                                vehicle.getYRot(),
+                                car.airPitch,
+                                car.airRoll);
+        state.lookAway();
+        return touches;
+    }
+
+    /**
+     * Returns the way down from a vehicle to what it would stand on, or NaN when that is deeper
+     * than a limit or not loaded. The vehicle does not move.
+     *
+     * @param vehicle the vehicle
+     * @param most the deepest way that counts, in blocks
+     */
+    static double wayDown(VehicleEntity vehicle, double most) {
+        VehicleMover.Surroundings around = VehicleMover.surroundings();
+        double x = vehicle.getX();
+        double y = vehicle.getY();
+        double z = vehicle.getZ();
+        around.setBoxes(vehicle, vehicle.getYRot(), vehicle.getYRot());
+        around.startRegion();
+        around.cover(around.after, x, z);
+        double reach = most + CarSpace.GROUND_REACH;
+        AABB region = around.region(y - reach, y);
+        if (!around.collectBlocks(vehicle.level(), vehicle, region)) {
+            return Double.NaN;
+        }
+        around.collectStoppers(vehicle, region);
+        around.space.at(x, y, z);
+        around.space.move(around.after, 0.0, -reach, 0.0, 0.0, vehicle.terrain.way);
+        double down = y - around.space.y();
+        return vehicle.terrain.way.cutY && down <= most + ROUNDING ? down : Double.NaN;
+    }
+
+    private static double reach(VehicleSpec spec) {
+        return spec.length() / 2.0;
+    }
+
+    private static @Nullable BlockGetter chunkAt(Level level, int x, int z) {
+        return level.getChunkForCollisions(
+                SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
+    }
+
+    /**
+     * What this class keeps for one vehicle, in the field {@code terrain} of the vehicle. It is
+     * also the world of block columns that {@link WheelGround} reads.
+     */
+    static final class State implements WheelGround.Columns {
+        /** The places of the four samples in a column whose top is not one flat face. */
+        private static final double NEAR = 0.25;
+
+        private static final double FAR = 0.75;
+
+        private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        private final CarSpace.Way way = new CarSpace.Way();
+
+        /** What {@link VehicleFoliage} looks through; the field stands here to save one more. */
+        final VehicleFoliage.Way leaves = new VehicleFoliage.Way();
+
+        /** The kind of ground on which the rear point stood last. */
+        private GroundKind lastKind = GroundKind.GRASS;
+
+        private @Nullable WheelGround wheels;
+
+        /** The tick of the vehicle in which its wheels were read last. */
+        private int lastTick;
+
+        /** How the car that this side runs stood last. */
+        private @Nullable GroundPose pose;
+
+        // Only set while a question runs.
+        private @Nullable Level level;
+        private @Nullable BlockGetter chunk;
+        private int chunkX;
+        private int chunkZ;
+        private double lowest;
+        private double highest;
+
+        private WheelGround wheels(VehicleSpec spec) {
+            if (wheels == null) {
+                wheels =
+                        new WheelGround(
+                                spec.nose(), spec.tail(), spec.wheelForward(), spec.wheelLeft());
+            }
+            return wheels;
+        }
+
+        private GroundPose pose(VehicleSpec spec) {
+            if (pose == null) {
+                pose = new GroundPose(spec.wheelCount());
+            }
+            return pose;
+        }
+
+        private void lookAt(VehicleEntity vehicle) {
+            level = vehicle.level();
+            chunk = null;
+            chunkX = Integer.MIN_VALUE;
+            lowest = vehicle.getY() - reach(vehicle.spec());
+            // Another player's car is drawn a little late, so it can still be below its ledge.
+            highest = vehicle.getY() + VehicleSpec.STEP_HEIGHT + ROUNDING;
+        }
+
+        /** Holds no level between two ticks. */
+        private void lookAway() {
+            level = null;
+            chunk = null;
+        }
+
+        /**
+         * Returns the mean height of the ground in a column. What reaches higher than a ledge that
+         * the vehicle climbs is a wall: it gives a height above that.
+         */
+        @Override
+        public double top(int x, int z) {
+            int newChunkX = SectionPos.blockToSectionCoord(x);
+            int newChunkZ = SectionPos.blockToSectionCoord(z);
+            if (newChunkX != chunkX || newChunkZ != chunkZ) {
+                chunkX = newChunkX;
+                chunkZ = newChunkZ;
+                chunk = level.getChunkForCollisions(newChunkX, newChunkZ);
+            }
+            if (chunk == null) {
+                return Double.NaN;
+            }
+
+            for (int y = Mth.floor(highest); y >= Mth.floor(lowest); y--) {
+                BlockState state = chunk.getBlockState(cell.set(x, y, z));
+                if (state.isAir()) {
+                    continue;
+                }
+                VoxelShape shape = state.getCollisionShape(chunk, cell);
+                if (shape.isEmpty()) {
+                    continue;
+                }
+                double top = y + meanTop(shape);
+                return top >= lowest ? top : Double.NaN;
+            }
+            return Double.NaN;
+        }
+
+        /** Returns the mean of the four samples; a sample with no shape counts as the bottom. */
+        private static double meanTop(VoxelShape shape) {
+            double highest = shape.max(Direction.Axis.Y);
+            double sum =
+                    topAt(shape, NEAR, NEAR)
+                            + topAt(shape, NEAR, FAR)
+                            + topAt(shape, FAR, NEAR)
+                            + topAt(shape, FAR, FAR);
+            return sum == 4.0 * highest ? highest : sum / 4.0;
+        }
+
+        private static double topAt(VoxelShape shape, double x, double z) {
+            return Math.max(0.0, shape.max(Direction.Axis.Y, z, x));
+        }
+    }
 }

@@ -121,6 +121,48 @@ public final class CarModel {
     /** The fastest fall, in blocks per tick. */
     private static final double MAX_FALL_SPEED = 1.0;
 
+    /** The speed with which a car sinks in deep water, in blocks per tick. */
+    private static final double SINK_SPEED = 0.1;
+
+    /** The speed that deep water takes from a fall in each tick, in blocks per tick. */
+    private static final double WATER_BRAKE = 0.1;
+
+    /**
+     * The speed that deep water takes from a car that is too fast for it, in blocks per second each
+     * second, whatever key is held.
+     */
+    private static final double WATER_DRAG = 20.0;
+
+    /**
+     * A ramp that throws a car up by less than this, in blocks per tick, does not lift it off: the
+     * car still touches the ground one tick later.
+     */
+    private static final double LEAST_LAUNCH = 0.1;
+
+    /** A car that nothing holds for more than this many ticks is in the air. */
+    private static final int UNHELD_TICKS = 2;
+
+    /**
+     * The most ticks that a slow car stays on an edge that is between two of its boxes. The
+     * server's guard takes a car that does not come down for about 38 ticks.
+     */
+    private static final int MOST_EDGE_TICKS = 30;
+
+    /**
+     * The longest way that a car stays on such an edge, in blocks. From one box of a truck at a
+     * slant to the next one it can be a little more than two.
+     */
+    private static final double MOST_EDGE_WAY = 3.0;
+
+    /** The nose never points further down in the air than this, in degrees. */
+    private static final double LOWEST_PITCH = -43.0;
+
+    /** The nose never points further up in the air than this, in degrees. */
+    private static final double HIGHEST_PITCH = 47.0;
+
+    /** The roll that a car loses in each tick in the air, in degrees. */
+    private static final double ROLL_FADE = 1.15;
+
     private static final int NO_CHARGE = 0;
     private static final int SMALL_CHARGE = 1;
     private static final int FULL_CHARGE = 2;
@@ -130,7 +172,10 @@ public final class CarModel {
     }
 
     /**
-     * Drives the car for one tick: boosts, steering, drift, engine, brakes, heading and fall.
+     * Drives the car for one tick: boosts, steering, drift, engine, brakes, heading and fall. In
+     * the air no key but gas and brake does anything, and these two only tilt it ({@link
+     * #airStep}): it keeps its speed, its heading and its slide. A car that sinks in deep water
+     * does the same.
      *
      * @param state the car; it is changed
      * @param input the held keys
@@ -150,20 +195,34 @@ public final class CarModel {
             boolean behindLeader) {
         state.oldSpeed = state.speed;
         state.oldHeading = state.heading;
+        state.landingSpeed = 0.0;
         boolean boosted = state.boostTicks > 0;
         countBoosts(state, handling.slipstream(), behindLeader);
         turnLock(state, input, handling.steering());
 
-        burnout(state, input, handling.drift());
-        drift(state, input, handling);
-        // Also when the old boost ran out just now: its bit was on in the last tick.
-        state.boostGap &= boosted;
+        double grip = handling.steering().grip() * groundGrip;
         double limit =
                 Math.min(VehicleHandling.MAX_SPEED, handling.engine().topSpeed() * groundSpeed);
-        changeSpeed(state, input, handling, limit);
+        boolean sinks = state.deepWater && !state.standing;
+        if (state.airTicks > 0 || sinks) {
+            letGoOfTheGround(state);
+            state.steer = state.lock * wheelAngle(state, handling, wheelbase, grip);
+            if (!sinks) {
+                airStep(state, input, handling);
+            }
+        } else {
+            burnout(state, input, handling.drift());
+            drift(state, input, handling);
+            // Also when the old boost ran out just now: its bit was on in the last tick.
+            state.boostGap &= boosted;
+            changeSpeed(state, input, handling, limit);
 
-        steer(state, input, handling, wheelbase, handling.steering().grip() * groundGrip);
-        state.skid = toward(state.skid, 0.0, SKID_FADE);
+            steer(state, input, handling, wheelbase, grip);
+            state.skid = toward(state.skid, 0.0, SKID_FADE);
+        }
+        if (state.deepWater) {
+            slowDown(state, WATER_DRAG, limit);
+        }
         rollWheels(state);
         fall(state);
     }
@@ -218,20 +277,161 @@ public final class CarModel {
     }
 
     /**
-     * Flies the car for one tick. It changes nothing yet: Task 10 of F4.3 fills it.
+     * Takes speed from a car that something holds back, such as leaves or water.
      *
-     * @param state the car
+     * @param state the car; it is changed
+     * @param loss the speed that it loses, in blocks per second each second
+     * @param limit the car gets no slower than this by it, in blocks per second
+     */
+    public static void slowDown(CarState state, double loss, double limit) {
+        double speed = Math.abs(state.speed);
+        if (speed > limit) {
+            state.speed = Math.copySign(Math.max(limit, speed - loss * DT), state.speed);
+        }
+    }
+
+    /**
+     * Returns the part of a turn of the car that its riders turn along with in this tick. No curve
+     * is sharper, so they follow it at once. Only when a slide ends in a dead stop the heading
+     * jumps to the nose, by up to the whole slide; their view then turns after it.
+     *
+     * @param owed the turn that they have not made yet; degrees or any sign
+     * @param handling the handling values of the vehicle
+     * @param wheelbase the length from the front axle to the rear point, in blocks
+     * @return the turn of this tick; the caller keeps the rest for the next one
+     */
+    public static double riderTurn(double owed, VehicleHandling handling, double wheelbase) {
+        double most = handling.largestHeadingTurnDegrees(wheelbase);
+        return Math.clamp(owed, -most, most);
+    }
+
+    // ---- Ramps, flight and landing ----
+
+    /**
+     * Notes how the ground under a standing car lies, once per tick after the move. A ramp throws a
+     * car by what this has noted, and a flight starts with this tilt.
+     *
+     * @param state the car; it is changed
+     * @param height the height of the ground under the middle of the car in the world, or NaN when
+     *     a wheel has none
+     * @param pitch the pitch of the ground, in degrees
+     * @param roll the roll of the ground, in degrees
+     */
+    public static void follow(CarState state, double height, double pitch, double roll) {
+        state.climbBefore = state.lastClimb;
+        double climb = height - state.groundHeight;
+        state.lastClimb = Double.isNaN(climb) ? 0.0 : climb;
+        state.groundHeight = height;
+        state.groundPitch = pitch;
+        state.groundRoll = roll;
+    }
+
+    /**
+     * Throws a car up whose leading wheels have just rolled over the end of a ramp. Its speed
+     * upward is that of its climb in the last two ticks, never more than its own speed, and never
+     * more than {@code air_launch_max}. A slow car that would come down on the ramp again, before
+     * its other end is past the edge, does not hop: it just rolls on.
+     *
+     * @param state the car; it is changed
+     * @param handling the handling values of the vehicle
+     * @param behind the way from the leading axle to the other end of the car, in blocks
+     * @return whether it flies now
+     */
+    public static boolean jump(CarState state, VehicleHandling handling, double behind) {
+        double way = Math.abs(state.speed) * DT;
+        double climb = Math.max(state.lastClimb, state.climbBefore);
+        double launch = Math.min(Math.min(climb, way), handling.air().airLaunchMax());
+        double ticksUntilLevel = 2.0 * launch / GRAVITY - 1.0;
+        if (launch < LEAST_LAUNCH || ticksUntilLevel * way < behind) {
+            return false;
+        }
+        startFlight(state);
+        state.verticalSpeed = launch;
+        return true;
+    }
+
+    /**
+     * Counts a tick in which nothing held the car. It is in the air from the third such tick on, or
+     * at once when the ground is far below it.
+     *
+     * @param state the car; it is changed
+     * @param overADrop whether the ground is too far below for the wheels to follow it
+     */
+    public static void unheld(CarState state, boolean overADrop) {
+        state.unheldTicks++;
+        if (state.airTicks == 0 && (overADrop || state.unheldTicks > UNHELD_TICKS)) {
+            startFlight(state);
+        }
+    }
+
+    /**
+     * Counts a tick in which a car had the edge of its ground between two boxes, and returns
+     * whether it still rolls on that edge. The next box comes within three blocks of way. When none
+     * has come by then, or after {@link #MOST_EDGE_TICKS}, the edge is gone.
+     *
+     * @param state the car; it is changed
+     */
+    public static boolean isOnEdge(CarState state) {
+        double way = Math.abs(state.speed) * DT;
+        state.edgeWay += Math.max(way / MOST_EDGE_WAY, 1.0 / MOST_EDGE_TICKS);
+        return state.edgeWay <= 1.0;
+    }
+
+    private static void startFlight(CarState state) {
+        state.airTicks = 1;
+        state.airPitch = Math.clamp(state.groundPitch, LOWEST_PITCH, HIGHEST_PITCH);
+        state.airRoll = state.groundRoll;
+        state.trim = 0.0;
+        state.touched = false;
+        state.overLip = false;
+        state.atEdge = false;
+        state.edgeWay = 0.0;
+        forgetGround(state);
+    }
+
+    /**
+     * Forgets the height of the ground: the next one that the car stands on is no climb.
+     *
+     * @param state the car; it is changed
+     */
+    public static void forgetGround(CarState state) {
+        state.groundHeight = Double.NaN;
+        state.lowestWheel = Double.NaN;
+        state.lastClimb = 0.0;
+        state.climbBefore = 0.0;
+    }
+
+    /**
+     * Tilts a flying car for one tick: gas lowers the nose, brake lifts it, the nose drops by
+     * itself, and a roll goes back to level. Once a wheel is on the ground the tilt stays as it is,
+     * and the landing is judged by it. {@link #step} calls it.
+     *
+     * @param state the car; it is changed
      * @param input the held keys
      * @param handling the handling values of the vehicle
      */
     public static void airStep(CarState state, CarInput input, VehicleHandling handling) {
-        // The flight comes with Task 10 of F4.3.
+        state.airTicks++;
+        if (state.touched) {
+            return;
+        }
+        VehicleHandling.Air air = handling.air();
+        int wanted = (input.brake() ? 1 : 0) - (input.gas() ? 1 : 0);
+        double before = state.trim;
+        state.trim = toward(before, wanted * air.airTiltMax(), air.airTiltRate());
+        state.airPitch =
+                Math.clamp(
+                        state.airPitch + state.trim - before - air.airNoseDrop(),
+                        LOWEST_PITCH,
+                        HIGHEST_PITCH);
+        state.airRoll = toward(state.airRoll, 0.0, ROLL_FADE);
     }
 
     /**
-     * Ends a flight. It changes nothing yet: Task 10 of F4.3 fills it.
+     * Ends a flight on the ground, whatever the tilt. The car drives again from now on. A bad
+     * landing, nose first or on its side, costs speed and nothing else.
      *
-     * @param state the car
+     * @param state the car; it is changed
      * @param handling the handling values of the vehicle
      * @param groundPitch the pitch of the car on the ground under it, in degrees
      * @param groundRoll the roll of the car on the ground under it, in degrees
@@ -239,8 +439,48 @@ public final class CarModel {
      */
     public static boolean land(
             CarState state, VehicleHandling handling, double groundPitch, double groundRoll) {
-        return false;
+        VehicleHandling.Air air = handling.air();
+        double most = air.badLandingDegrees();
+        boolean bad =
+                Math.abs(state.airPitch - groundPitch) > most
+                        || Math.abs(state.airRoll - groundRoll) > most;
+        if (bad) {
+            state.speed *= air.badLandingSpeed();
+        }
+        state.landingSpeed = Math.max(0.0, -state.verticalSpeed);
+        state.verticalSpeed = 0.0;
+        endFlight(state);
+        return bad;
     }
+
+    /**
+     * Ends a flight with no landing: in deep water a car floats down level.
+     *
+     * @param state the car; it is changed
+     */
+    public static void endFlight(CarState state) {
+        state.airTicks = 0;
+        state.unheldTicks = 0;
+        state.airPitch = 0.0;
+        state.airRoll = 0.0;
+        state.trim = 0.0;
+        state.touched = false;
+    }
+
+    /**
+     * Returns a speed inside what the vehicle can drive: up to its boosted top speed forward, and
+     * up to its top speed in reverse. It bounds a speed that another side has told.
+     *
+     * @param speed the speed in blocks per second; below 0 in reverse
+     * @param handling the handling values of the vehicle
+     */
+    public static double possibleSpeed(double speed, VehicleHandling handling) {
+        double reverse = handling.engine().topSpeed() * handling.engine().reverseShare();
+        return Math.clamp(
+                speed, -reverse * handling.ground().largestSpeed(), handling.boostedTopSpeed());
+    }
+
+    // ---- Boosts and bits ----
 
     /**
      * Fires a boost. A weaker one than the car has now does nothing: boosts do not add up.
@@ -334,6 +574,15 @@ public final class CarModel {
             state.boostTicks = 0;
             state.boostShare = pull;
         }
+    }
+
+    /** In the air no wheel brakes, spins or reverses the car. A drift goes on after the landing. */
+    private static void letGoOfTheGround(CarState state) {
+        state.burnTicks = 0;
+        state.reverseHold = 0;
+        state.braking = false;
+        state.hardBrake = false;
+        state.wheelsLocked = false;
     }
 
     /** Turns the front wheels toward the held key, also while the car stands. */
@@ -454,7 +703,7 @@ public final class CarModel {
             VehicleHandling handling,
             double wheelbase,
             double grip) {
-        double cap = largestWheelAngle(handling.steering(), grip, wheelbase, state.speed);
+        double cap = wheelAngle(state, handling, wheelbase, grip);
         state.steer = state.lock * cap;
         if (state.speed == 0.0) {
             straighten(state);
@@ -471,6 +720,11 @@ public final class CarModel {
         double fullSlide = Math.toRadians(handling.drift().driftSlide());
         double slide = state.drift * fullSlide * (steering ? 1.0 : SLIDE_WITHOUT_STEERING);
         state.slip = toward(state.slip, slide, fullSlide / slideTicks(state.drift, wheelbase));
+    }
+
+    private static double wheelAngle(
+            CarState state, VehicleHandling handling, double wheelbase, double grip) {
+        return largestWheelAngle(handling.steering(), grip, wheelbase, state.speed);
     }
 
     private static double slideTicks(int drift, double wheelbase) {
@@ -491,8 +745,13 @@ public final class CarModel {
     }
 
     private static void fall(CarState state) {
-        state.verticalSpeed =
-                state.standing ? 0.0 : Math.max(-MAX_FALL_SPEED, state.verticalSpeed - GRAVITY);
+        if ((state.standing || state.atEdge) && state.airTicks == 0) {
+            state.verticalSpeed = 0.0;
+        } else if (state.deepWater) {
+            state.verticalSpeed = toward(state.verticalSpeed, -SINK_SPEED, WATER_BRAKE);
+        } else {
+            state.verticalSpeed = Math.max(-MAX_FALL_SPEED, state.verticalSpeed - GRAVITY);
+        }
     }
 
     private static void stop(CarState state) {

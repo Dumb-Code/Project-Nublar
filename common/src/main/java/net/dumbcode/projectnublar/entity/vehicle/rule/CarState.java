@@ -72,17 +72,58 @@ public final class CarState {
     /** The ticks of the running flight; 0 = the car is not in the air. */
     public int airTicks;
 
-    /** The pitch in the air, in degrees. */
+    /** The pitch in the air, in degrees; above 0 the nose is up, as in {@link GroundPose}. */
     public double airPitch;
 
-    /** The roll in the air, in degrees. */
+    /** The roll in the air, in degrees; above 0 the right side is up. */
     public double airRoll;
 
     /** The part of the pitch that gas and brake gave in the air, in degrees. */
     public double trim;
 
+    /** Whether a wheel has met the ground again in this flight; the car tilts no further then. */
+    public boolean touched;
+
     /** How far the ground under the car rose in the last tick, in blocks. */
     public double lastClimb;
+
+    /** {@link #lastClimb} one tick before. */
+    public double climbBefore;
+
+    /** The height of the ground under the car after the last tick, or NaN when nobody knows it. */
+    public double groundHeight = Double.NaN;
+
+    /** The pitch of the ground under the car, in degrees. A flight starts with it. */
+    public double groundPitch;
+
+    /** The roll of the ground under the car, in degrees. */
+    public double groundRoll;
+
+    /** The lowest ground on which a wheel stands, in the world; NaN = all of them hang. */
+    public double lowestWheel = Double.NaN;
+
+    /** Whether the axle that rolls ahead is beyond the edge of a cliff or the end of a ramp. */
+    public boolean overLip;
+
+    /**
+     * Whether the edge of its ground is between two boxes of the car, so that it does not stand.
+     */
+    public boolean atEdge;
+
+    /** The way since the car stood, where 1 is the longest one on an edge. */
+    public double edgeWay;
+
+    /** The ticks for which nothing has held the car, in a flight or before one. */
+    public int unheldTicks;
+
+    /**
+     * The fall speed with which a flight ended in the last tick, in blocks per tick; 0 = the car
+     * did not land in it.
+     */
+    public double landingSpeed;
+
+    /** Whether the car is so deep in water that it sinks slowly and has no flight. */
+    public boolean deepWater;
 
     /** Whether the brake or the handbrake slowed the car in the last step. */
     public boolean braking;
@@ -157,7 +198,19 @@ public final class CarState {
         airPitch = other.airPitch;
         airRoll = other.airRoll;
         trim = other.trim;
+        touched = other.touched;
         lastClimb = other.lastClimb;
+        climbBefore = other.climbBefore;
+        groundHeight = other.groundHeight;
+        groundPitch = other.groundPitch;
+        groundRoll = other.groundRoll;
+        lowestWheel = other.lowestWheel;
+        overLip = other.overLip;
+        atEdge = other.atEdge;
+        edgeWay = other.edgeWay;
+        unheldTicks = other.unheldTicks;
+        landingSpeed = other.landingSpeed;
+        deepWater = other.deepWater;
         braking = other.braking;
         hardBrake = other.hardBrake;
         wheelsLocked = other.wheelsLocked;

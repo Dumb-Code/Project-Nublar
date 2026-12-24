@@ -1,17 +1,20 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.StateSender;
+import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Drives a vehicle on the side that runs it: keys in, one tick of the car model, the move. The
@@ -27,6 +30,21 @@ public final class VehicleDrive {
      * draws a shorter teleport as a movement, which the driver's client ends by itself.
      */
     private static final double TELEPORT_BLOCKS = 32.0;
+
+    /** Two heights this close are the same one, in blocks. */
+    private static final double SAME_HEIGHT = 1.0E-3;
+
+    /**
+     * A car is drawn at most this far behind its place, in blocks: three ticks of the highest
+     * speed. A longer way is a teleport.
+     */
+    private static final double DRAWN_BEHIND = 3.0 * VehicleHandling.MAX_SPEED / 20.0;
+
+    /** The deepest way down in one tick, in blocks. The server's guard takes no deeper one. */
+    private static final double MOST_SET_DOWN = 4.0;
+
+    /** The ground can be this much below the lowest wheel, in blocks. */
+    private static final double WHEELS_NEAR_GROUND = 0.05;
 
     private static final double TICKS_PER_SECOND = 20.0;
 
@@ -56,6 +74,7 @@ public final class VehicleDrive {
         moveCar(vehicle, car, input);
 
         State state = vehicle.drive;
+        state.turnRiders(vehicle, car);
         state.leftAt = vehicle.position();
         int bits = CarModel.bits(car, input);
         float roll = (float) car.airRoll;
@@ -81,11 +100,34 @@ public final class VehicleDrive {
         Vec3 from = vehicle.position();
         float fromYaw = vehicle.getYRot();
         boolean moved = moveCar(vehicle, car, input);
+        state.turnRiders(vehicle, car);
 
         VehicleDriverLink.publish(
                 vehicle, CarModel.bits(car, input), (float) car.airRoll, state.landing);
         if (moved) {
             VehicleContacts.moved(vehicle, from, fromYaw, car.speed);
+        }
+        countFall(vehicle, car);
+    }
+
+    /**
+     * Counts how far a car comes down that the server runs, and hurts its riders when it stands
+     * again after a deep fall. Water breaks a fall. For a car that a client drives {@link
+     * VehicleMoveCheck} counts.
+     */
+    private static void countFall(VehicleEntity vehicle, CarState car) {
+        State state = vehicle.drive;
+        double y = vehicle.getY();
+        if (car.deepWater || Double.isNaN(state.highest)) {
+            state.highest = y;
+        }
+        state.highest = Math.max(state.highest, y);
+        if (car.standing) {
+            double fall = state.highest - y;
+            state.highest = y;
+            if (fall > 0.0) {
+                VehicleRiders.fell(vehicle, fall);
+            }
         }
     }
 
@@ -113,8 +155,7 @@ public final class VehicleDrive {
      *
      * <p>A car with no room to turn keeps its yaw, but its place still takes the way to the side
      * that the turn would have given it, as far as no wall is there. So a car that lies along a
-     * wall comes free of it. At the start values that way is at most 0.17 block per tick for a Jeep
-     * and 0.37 for a truck, and 0.34 and 1.13 while the car slides into or out of a drift.
+     * wall comes free of it. That way is at most 0.2 block per tick, so nobody sees a jump.
      *
      * @param vehicle the vehicle to move
      * @param car the state of the car; it changes
@@ -126,6 +167,7 @@ public final class VehicleDrive {
         Pose pose = state.pose;
         pose.copyFrom(vehicle);
         double oldSlip = car.slip;
+        boolean stood = car.standing || car.atEdge;
         state.landing = VehicleStatePayload.NO_LANDING;
         stepPose(vehicle, car, input, pose);
         boolean rests = car.speed == 0.0 && car.oldSpeed == 0.0 && car.verticalSpeed == 0.0;
@@ -150,8 +192,127 @@ public final class VehicleDrive {
                 real.rearX,
                 real.rearZ,
                 real.cutX || real.cutZ);
+        if (real.cutY && car.verticalSpeed > 0.0) {
+            // A ceiling ends the way up.
+            car.verticalSpeed = 0.0;
+        }
+        boolean rolls = car.speed != 0.0 || car.oldSpeed != 0.0;
+        followTheGround(vehicle, car, stood && rolls);
+        vehicle.setXRot(car.airTicks > 0 ? (float) -car.airPitch : 0.0F);
         return !rests;
     }
+
+    /**
+     * Returns how the car that this side runs landed in its last tick, as {@link
+     * VehicleStatePayload} names it: not at all, well or badly.
+     *
+     * @param vehicle the vehicle
+     */
+    public static byte landing(VehicleEntity vehicle) {
+        return vehicle.drive.landing;
+    }
+
+    // ---- Ramps, slopes, flight and landing ----
+
+    /**
+     * Holds a car on falling ground, throws it from a ramp, lets it fall over an edge and lands it,
+     * after its move.
+     *
+     * <p>A car that leaves a ramp over its side has the edge between two boxes of its outline for a
+     * moment ({@link VehicleMover#isAtEdge}). It still rolls on that edge then: it does not fall,
+     * it is not set down and it does not fly, or it would shake up and down.
+     *
+     * @param holds whether the car stood before the move and rolls, so its wheels stay on a slope
+     */
+    private static void followTheGround(VehicleEntity vehicle, CarState car, boolean holds) {
+        if (car.deepWater) {
+            CarModel.endFlight(car);
+        } else if (car.airTicks > 0) {
+            if (car.standing) {
+                land(vehicle, car);
+            } else if (car.verticalSpeed <= 0.0) {
+                car.touched |= VehicleTerrain.touchesGround(vehicle, car);
+            }
+            return;
+        }
+
+        boolean overADrop = false;
+        if (car.standing) {
+            car.edgeWay = 0.0;
+        }
+        car.atEdge =
+                !car.standing && holds && CarModel.isOnEdge(car) && VehicleMover.isAtEdge(vehicle);
+        if (!car.standing && holds && !car.atEdge) {
+            overADrop = !setDown(vehicle, car);
+        }
+        if (!car.standing && !car.atEdge) {
+            car.overLip = false;
+            CarModel.forgetGround(car);
+            if (!car.deepWater) {
+                CarModel.unheld(car, overADrop);
+            }
+            return;
+        }
+        car.unheldTicks = 0;
+        if (car.speed != 0.0 && !car.deepWater) {
+            rollOverTheGround(vehicle, car);
+        }
+    }
+
+    /** Notes how the ground lies, and throws the car when a ramp ends under its wheels. */
+    private static void rollOverTheGround(VehicleEntity vehicle, CarState car) {
+        VehicleSpec spec = vehicle.spec();
+        GroundPose pose = VehicleTerrain.poseOfTheCar(vehicle);
+        WheelGround wheels = VehicleTerrain.lastWheels(vehicle);
+        boolean ahead = car.speed > 0.0;
+        boolean hangs = ahead ? wheels.isFrontHanging() : wheels.isRearHanging();
+        if (hangs && !car.overLip && wheels.isDropAcross(ahead)) {
+            double axle = spec.wheelForward()[ahead ? 0 : spec.wheelCount() - 1];
+            double behind = Math.abs(axle - (ahead ? spec.tail() : spec.nose()));
+            if (CarModel.jump(car, vehicle.kind().handling(), behind)) {
+                return;
+            }
+        }
+        car.overLip = hangs;
+        car.lowestWheel = wheels.lowestStanding();
+        CarModel.follow(car, wheels.middleHeight(), pose.pitchDegrees(), pose.rollDegrees());
+    }
+
+    /**
+     * Sets a car down on ground that falls away under it, in the same tick. So a slope or a step
+     * down at top speed is no flight. Where a wheel stands on that ground already, and only the
+     * rest of the car was still on a ledge, the ground can be farther down.
+     *
+     * @return whether the ground was near enough
+     */
+    private static boolean setDown(VehicleEntity vehicle, CarState car) {
+        double hold = vehicle.kind().handling().air().downhillHold();
+        double toTheWheels = vehicle.getY() - car.lowestWheel + WHEELS_NEAR_GROUND;
+        if (hold > 0.0 && toTheWheels > hold) {
+            hold = Math.min(MOST_SET_DOWN, toTheWheels);
+        }
+        double down = hold > 0.0 ? VehicleTerrain.wayDown(vehicle, hold) : Double.NaN;
+        if (Double.isNaN(down)) {
+            return false;
+        }
+        VehicleMover.Result real = vehicle.drive.result;
+        VehicleMover.move(vehicle, new Vec3(0.0, -down, 0.0), vehicle.getYRot(), real);
+        car.standing = real.stands;
+        return real.stands;
+    }
+
+    private static void land(VehicleEntity vehicle, CarState car) {
+        VehicleTerrain.lastWheels(vehicle).forget();
+        GroundPose pose = VehicleTerrain.poseOfTheCar(vehicle);
+        double pitch = pose.pitchDegrees();
+        double roll = pose.rollDegrees();
+        boolean bad = CarModel.land(car, vehicle.kind().handling(), pitch, roll);
+        vehicle.drive.landing =
+                bad ? VehicleStatePayload.BAD_LANDING : VehicleStatePayload.GOOD_LANDING;
+        CarModel.follow(car, VehicleTerrain.lastWheels(vehicle).middleHeight(), pitch, roll);
+    }
+
+    // ---- One tick of the car model ----
 
     /**
      * Works out where a car wants to be after one tick, before any wall is asked. The car model
@@ -164,16 +325,22 @@ public final class VehicleDrive {
      */
     public static void stepPose(VehicleEntity vehicle, CarState car, CarInput input, Pose pose) {
         VehicleSpec spec = vehicle.spec();
+        VehicleHandling handling = vehicle.kind().handling();
         GroundKind.Factors ground = vehicle.drive.ground;
-        VehicleTerrain.ground(vehicle, ground);
+        if (car.speed != 0.0 || !car.standing || !input.equals(CarInput.ofBits(0))) {
+            // A parked car reads no block.
+            VehicleTerrain.ground(vehicle, ground);
+            car.deepWater = VehicleTerrain.isInDeepWater(vehicle);
+        }
         CarModel.step(
                 car,
                 input,
-                vehicle.kind().handling(),
+                handling,
                 spec.wheelbase(),
                 ground.speed,
                 ground.grip,
                 VehicleSlipstream.behindLeader(vehicle, car));
+        slowInLeaves(vehicle, car, handling.hits());
 
         double way = CarModel.wantedForward(car);
         double angle = car.heading - car.skid;
@@ -187,27 +354,46 @@ public final class VehicleDrive {
             pose.z += VehicleMover.swingZ(spec, pose.yaw, yaw);
             pose.yaw = yaw;
         }
+        pose.pitch = car.airTicks > 0 ? (float) -car.airPitch : 0.0F;
+    }
+
+    /** Leaves cost speed. Only a player with a client breaks them, so only his car is slowed. */
+    private static void slowInLeaves(
+            VehicleEntity vehicle, CarState car, VehicleHandling.Hits hits) {
+        boolean breaks = vehicle.level().isClientSide() || vehicle.driver() instanceof ServerPlayer;
+        if (breaks
+                && car.speed > hits.foliageBreakSpeed()
+                && VehicleFoliage.isAhead(vehicle, car.speed)) {
+            CarModel.slowDown(car, hits.foliageSlowdown(), hits.foliageBreakSpeed());
+        }
     }
 
     /**
      * Hands a car to the server when its driver leaves the wheel, so that it rolls on straight
-     * ahead with the speed that it had, and stops.
+     * ahead with the speed that it had, and stops. The speed that a client gave it counts up to the
+     * most that this vehicle can drive. In the air it keeps its tilt.
      *
      * @param vehicle the vehicle, on the server
      */
     public static void takeOver(VehicleEntity vehicle) {
         CarState car = vehicle.car();
-        double speed = speedHere(vehicle);
-        double fall = vehicle.drive.followed ? 0.0 : car.verticalSpeed;
-        vehicle.drive.followed = false;
+        State state = vehicle.drive;
+        double speed = CarModel.possibleSpeed(speedHere(vehicle), vehicle.kind().handling());
+        double fall = state.followed ? 0.0 : car.verticalSpeed;
+        if (state.followed) {
+            state.highest = Double.NaN;
+        }
+        state.followed = false;
         restart(vehicle, speed);
         car.verticalSpeed = fall;
+        flyOn(vehicle);
     }
 
     /**
-     * Stops the car on the driver's client after the server has set the vehicle back.
+     * Stops the car at once: on the driver's client after the server has set the vehicle back, and
+     * on the server when the driver leaves the game.
      *
-     * @param vehicle the vehicle, already at its corrected place
+     * @param vehicle the vehicle, already at its place
      */
     public static void corrected(VehicleEntity vehicle) {
         restart(vehicle, 0.0);
@@ -230,24 +416,41 @@ public final class VehicleDrive {
                 * TICKS_PER_SECOND;
     }
 
+    /** Returns whether a vehicle flies, as this side knows it. */
+    static boolean isInTheAir(VehicleEntity vehicle) {
+        return vehicle.drive.followed ? vehicle.flag(CarModel.AIR) : vehicle.car().airTicks > 0;
+    }
+
     /**
      * Returns by how many degrees the riders turned with a vehicle in this tick. They look along
      * the way that the car rolls, so a drift does not swing their view; {@code VehicleView} adds
-     * the slide to the driver's camera. A side that only follows the car knows no more than the yaw
-     * of its body.
+     * the slide to the driver's camera. No turn is faster than the sharpest curve ({@link
+     * CarModel#riderTurn}), also when a drift ends in a dead stop. A side that only follows the car
+     * knows no more than the yaw of its body.
      */
-    static float turnOfThisTick(VehicleEntity vehicle) {
+    public static float turnOfThisTick(VehicleEntity vehicle) {
         if (vehicle.drive.followed) {
             return Mth.wrapDegrees(vehicle.getYRot() - vehicle.yRotO);
         }
-        CarState car = vehicle.car();
-        return (float) Math.toDegrees(car.oldHeading - car.heading);
+        return vehicle.drive.riderTurn;
+    }
+
+    /**
+     * Returns the turn in degrees that the riders have not made yet, in the direction of {@link
+     * #turnOfThisTick}. It is 0 but for some ticks after a slide has ended in a dead stop: then
+     * their view still turns after the nose.
+     *
+     * @param vehicle the vehicle
+     */
+    public static double owedTurn(VehicleEntity vehicle) {
+        return vehicle.drive.followed ? 0.0 : vehicle.drive.owedTurn;
     }
 
     /**
      * Makes the car ready for the local driver. In his first tick at the wheel it goes on with the
-     * speed that he saw. A teleport that vanilla draws as a movement ends here at its target, and
-     * the car stands there; else his next packet would name the target while he drives elsewhere.
+     * speed that he saw, from where he saw it. A teleport that vanilla draws as a movement ends
+     * here at its target, and the car stands there; else his next packet would name the target
+     * while he drives elsewhere.
      */
     private static void takeTheWheel(VehicleEntity vehicle) {
         State state = vehicle.drive;
@@ -255,21 +458,46 @@ public final class VehicleDrive {
         InterpolationHandler drawn = vehicle.getInterpolation();
         boolean moving = drawn.hasActiveInterpolation();
         if (moving) {
-            vehicle.setPos(drawn.position());
-            vehicle.setYRot(drawn.yRot());
-            vehicle.setXRot(drawn.xRot());
+            if (!state.followed || !goesOnFrom(vehicle.position(), drawn.position())) {
+                vehicle.setPos(drawn.position());
+                vehicle.setYRot(drawn.yRot());
+                vehicle.setXRot(drawn.xRot());
+            }
             drawn.cancel();
         }
 
         if (state.followed) {
             state.followed = false;
             state.sender.forget();
-            double topSpeed = vehicle.topSpeedBlocksPerSecond();
-            restart(vehicle, Math.clamp(seenSpeed, -topSpeed, topSpeed));
+            restart(vehicle, CarModel.possibleSpeed(seenSpeed, vehicle.kind().handling()));
+            flyOn(vehicle);
         } else if (moving || !vehicle.position().closerThan(state.leftAt, TELEPORT_BLOCKS)) {
             // No drawing of the way between the two places.
             vehicle.setOldPosAndRot();
             corrected(vehicle);
+        }
+    }
+
+    /**
+     * Returns whether a new driver goes on from where he sees the car. It is drawn two or three
+     * ticks behind the place that the server has told, and a jump to that place would be three
+     * ticks of way in one. The server takes the step back, because it is no longer than a few ticks
+     * of driving. At another height, on a ledge or in the air, the place of the server counts.
+     *
+     * @param seen where the car is drawn
+     * @param told where the server has it
+     */
+    static boolean goesOnFrom(Vec3 seen, Vec3 told) {
+        return Math.abs(seen.y - told.y) < SAME_HEIGHT && seen.closerThan(told, DRAWN_BEHIND);
+    }
+
+    /** Lets a car that is in the air for everybody else fly on with its tilt. */
+    private static void flyOn(VehicleEntity vehicle) {
+        if (vehicle.flag(CarModel.AIR)) {
+            CarState car = vehicle.car();
+            car.airTicks = 1;
+            car.airPitch = -vehicle.getXRot();
+            car.airRoll = vehicle.roll();
         }
     }
 
@@ -289,6 +517,8 @@ public final class VehicleDrive {
         car.speed = speed;
         car.oldSpeed = speed;
         car.standing = false;
+        vehicle.drive.owedTurn = 0.0;
+        vehicle.drive.riderTurn = 0.0F;
     }
 
     /**
@@ -360,5 +590,22 @@ public final class VehicleDrive {
         private double drawnX;
 
         private double drawnZ;
+
+        /** The highest place since a car that the server runs last stood; NaN = not known. */
+        private double highest = Double.NaN;
+
+        /** The turn in degrees that the riders have not made yet, and the one of this tick. */
+        private double owedTurn;
+
+        private float riderTurn;
+
+        private void turnRiders(VehicleEntity vehicle, CarState car) {
+            owedTurn += Math.toDegrees(car.oldHeading - car.heading);
+            double turn =
+                    CarModel.riderTurn(
+                            owedTurn, vehicle.kind().handling(), vehicle.spec().wheelbase());
+            owedTurn -= turn;
+            riderTurn = (float) turn;
+        }
     }
 }
