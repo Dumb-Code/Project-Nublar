@@ -229,6 +229,8 @@
   "look": {
     "_egg_model": "Optional. projectnublar:normal, round, tall_3, tyrannosaurus or velociraptor. At most 64 bytes.",
     "egg_model": "projectnublar:normal",
+    "_egg_scale": "Optional. Scale of the placed shell and the egg in the printer. From 0.5 to 2.0. Default 1.0. The nest, item and baby keep their size.",
+    "egg_scale": 1.0,
     "_egg_tint": "Optional. The color of the shell. Default #FFFFFF.",
     "egg_tint": "#EAD9C9",
     "_variants": "Optional. The skins of the species, at most 16.",
