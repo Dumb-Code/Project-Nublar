@@ -5,8 +5,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.clientgametest.VehicleEdgeClientGameTest.Case;
+import net.dumbcode.projectnublar.clientgametest.VehicleEdgeClientGameTest.Way;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
@@ -32,6 +35,12 @@ final class EdgeFall {
 
     /** The tail comes no higher than this above its place in the tick before the edge. */
     private static final double MOST_TAIL_RISE = 0.3;
+
+    /**
+     * At a larger angle the tail comes down by less than this in one tick, in blocks. It is 0.41 at
+     * most, and a slam was 0.8.
+     */
+    private static final double MOST_TAIL_DROP_SHARPLY = 0.6;
 
     /** The nose goes up by no more than this again after its lowest place. */
     private static final double MOST_NOSE_RISE = 0.05;
@@ -84,6 +93,7 @@ final class EdgeFall {
     private final VehicleRun run;
 
     private final boolean isDriver;
+    private final boolean isSharp;
 
     /** The tick before the edge, and all since then. */
     private final List<Look> looks = new ArrayList<>();
@@ -92,6 +102,7 @@ final class EdgeFall {
     private double lowestNose = Double.POSITIVE_INFINITY;
     private double leastWay = Double.POSITIVE_INFINITY;
     private double tailRise = Double.NEGATIVE_INFINITY;
+    private double tailDrop;
     private double noseRise;
     private int goodLandings;
     private int badLandings;
@@ -103,16 +114,43 @@ final class EdgeFall {
      *
      * @param isDriver whether the tested player drives; only then this client knows the landing
      */
-    EdgeFall(VehicleRun run, boolean isDriver) {
+    EdgeFall(VehicleRun run, Case drive, boolean isDriver) {
         this.run = run;
         this.isDriver = isDriver;
+        this.isSharp = drive.way() == Way.OFF_SHARPLY;
+    }
+
+    /**
+     * Runs the drives with another player at the wheel, at top speed over both edges of the ramp of
+     * slabs. A fast Jeep that leaves it at a larger angle has flown off for its driver before this
+     * client draws its wheels over the edge.
+     */
+    static void drivesOfAnother(VehicleScene scene, VehicleKind kind) {
+        double top = VehicleRun.topSpeed(kind);
+        for (int side : new int[] {-1, 1}) {
+            List<Case> drives = new ArrayList<>();
+            drives.add(new Case(kind, Ramp.SLABS, side, top, Way.OFF, "of_another"));
+            if (kind == VehicleKind.JEEP) {
+                drives.add(
+                        new Case(
+                                kind,
+                                Ramp.SLABS,
+                                side,
+                                top,
+                                Way.OFF_SHARPLY,
+                                "of_another_sharply"));
+            }
+            for (Case drive : drives) {
+                VehicleRun.part(scene, drive.name(), () -> ofAnother(scene, drive));
+            }
+        }
     }
 
     /**
      * Another player drives over the edge with the gas held, and the tested player looks on from
      * the low side. The server runs that car, and this client draws it some ticks late.
      */
-    static void ofAnother(VehicleScene scene, VehicleEdgeClientGameTest.Case drive) {
+    private static void ofAnother(VehicleScene scene, Case drive) {
         VehicleGuest driver =
                 VehicleRun.guest(scene, "Faller", drive.start().add(-4, 0, 20 * drive.side()));
         UUID id = VehicleRun.placed(scene, drive.kind(), drive.start(), drive.yaw(), 1);
@@ -124,7 +162,7 @@ final class EdgeFall {
         scene.rollAt(id, drive.speed());
         try (VehicleRun run = new VehicleRun(scene, id, drive.name())) {
             run.atMost(drive.speed());
-            EdgeFall fall = new EdgeFall(run, false);
+            EdgeFall fall = new EdgeFall(run, drive, false);
             try {
                 run.until(
                         "its drawn body is down",
@@ -169,12 +207,17 @@ final class EdgeFall {
         }
         Look before = this.looks.get(this.looks.size() - 2);
         this.tailRise = Math.max(this.tailRise, look.tail - this.looks.getFirst().tail);
+        this.tailDrop = Math.max(this.tailDrop, before.tail - look.tail);
         this.lowestNose = Math.min(this.lowestNose, look.nose);
         this.noseRise = Math.max(this.noseRise, look.nose - this.lowestNose);
         check(
                 this.tailRise <= MOST_TAIL_RISE,
                 now,
                 "its tail goes up by " + this.tailRise + " in the fall");
+        check(
+                !this.isSharp || this.tailDrop < MOST_TAIL_DROP_SHARPLY,
+                now,
+                "its tail slams down by " + this.tailDrop + " in one tick");
         check(
                 this.noseRise <= MOST_NOSE_RISE,
                 now,
@@ -202,12 +245,13 @@ final class EdgeFall {
                 !this.isDriver || this.goodLandings > 0, "the fall over the edge has no landing");
         this.isWrong |= !this.isDown || this.badLandings > 0;
         Constants.LOG.info(
-                "Playtest fall {}: {} ticks to the ground, least way {} in a tick, tail up {}, nose"
-                        + " up again {}, {} good landings",
+                "Playtest fall {}: {} ticks to the ground, least way {} in a tick, tail up {} and"
+                        + " down by {} in a tick, nose up again {}, {} good landings",
                 this.run.name,
                 this.looks.size() - 1,
                 this.leastWay,
                 this.tailRise,
+                this.tailDrop,
                 this.noseRise,
                 this.goodLandings);
         if (this.isWrong) {

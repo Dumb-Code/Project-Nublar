@@ -59,7 +59,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>once its last wheel is over the edge the drawn body comes down in one go: its nose or its
  *       tail moves in each tick but the first, the tail goes up by at most 0.3 block, the nose by
  *       0.05 after its lowest place, and the landing is a good one with no spark. The same for the
- *       vehicle of another player, at top speed over both edges ({@link EdgeFall});
+ *       vehicle of another player, at top speed over both edges, and for his Jeep at 25 degrees
+ *       too, where the tail also drops by less than 0.6 in a tick ({@link EdgeFall});
  *   <li>20 ticks after its last wheel is down it stands level, and then the brake stops it;
  *   <li>straight up the high stairs the driver's view goes back by at most 0.15 block too, over the
  *       top as well, and the vehicle lies on the stairs before its front wheels are at the top: it
@@ -192,8 +193,13 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
     private static final int RAMP_SOUTH = 5;
     private static final double START_X = 12;
 
-    /** The vehicle leaves the ramp at this angle. */
-    private static final float ANGLE = 10;
+    /**
+     * The start of the drives at 25 degrees, in blocks from their edge. An old fault showed only
+     * from 0.23 of each 0.59 block: left is in the middle of such a part, right half a turn away.
+     */
+    private static final double SHARPLY_LEFT = 5.23;
+
+    private static final double SHARPLY_RIGHT = 4.93;
 
     /** The high stairs: as steep as a ramp can be, and longer than the truck is high. */
     private static final int HIGH = 8;
@@ -208,10 +214,19 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
     /** The way of a vehicle over the edge. */
     enum Way {
-        /** Off the side at a small angle. */
-        OFF,
+        /** Off the side at a small angle, from near the edge. */
+        OFF(10),
+        /** Off the side of the level top at a larger angle, from the middle of the ramp. */
+        OFF_SHARPLY(25),
         /** Straight up the ramp with its middle on the edge. */
-        ALONG
+        ALONG(0);
+
+        /** The angle to the ramp, in degrees. */
+        private final float angle;
+
+        Way(float angle) {
+            this.angle = angle;
+        }
     }
 
     /**
@@ -247,14 +262,19 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     .allMatch(wheel -> beyond(VehicleRun.contact(car, wheel, END_OF_TICK).z) > 0);
         }
 
-        /** Returns where the vehicle starts: before the ramp, with its side near the edge. */
+        /** Returns where the vehicle starts, before the ramp. */
         Vec3 start() {
-            double inside = this.way == Way.ALONG ? 0 : this.kind.spec().bodyWidth() / 2 + 0.6;
+            double inside =
+                    switch (this.way) {
+                        case OFF -> this.kind.spec().bodyWidth() / 2 + 0.6;
+                        case OFF_SHARPLY -> this.side < 0 ? SHARPLY_LEFT : SHARPLY_RIGHT;
+                        case ALONG -> 0;
+                    };
             return new Vec3(START_X, GROUND, edge() - this.side * inside);
         }
 
         float yaw() {
-            return EAST + (this.way == Way.ALONG ? 0 : ANGLE * this.side);
+            return EAST + this.way.angle * this.side;
         }
 
         /** Returns whether it is one of the drives off the ramp of slabs. */
@@ -318,11 +338,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                         part(scene, drive.name(), () -> overTheEdge(scene, drive, sheets));
                     }
                     if (ramp == Ramp.SLABS) {
-                        double top = VehicleRun.topSpeed(kind);
-                        for (int side : new int[] {-1, 1}) {
-                            Case drive = new Case(kind, ramp, side, top, Way.OFF, "of_another");
-                            part(scene, drive.name(), () -> EdgeFall.ofAnother(scene, drive));
-                        }
+                        EdgeFall.drivesOfAnother(scene, kind);
                     }
                 }
                 part(
@@ -579,7 +595,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         Crossing(VehicleRun run, Case drive, Sheets sheets, DrawnVehicle level, float yaw) {
             this.run = run;
             this.eyes = new Eyes(run);
-            this.fall = new EdgeFall(run, true);
+            this.fall = new EdgeFall(run, drive, true);
             this.drive = drive;
             this.sheets = sheets;
             this.level = level;
