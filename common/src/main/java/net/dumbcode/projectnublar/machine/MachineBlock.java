@@ -455,10 +455,8 @@ public class MachineBlock extends BaseEntityBlock {
         int placed;
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
                 instanceof MachineBlockEntity owner) {
-            // Loot can run before removal. A later query can still have the old block state.
-            if (!owner.takeHandover()) {
-                return List.of();
-            }
+            // Loot can run before removal. If the source is away, use the master's own data.
+            owner.takeHandover();
             placed = owner.partsMask();
             dye = owner.dye();
         } else {

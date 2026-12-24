@@ -472,9 +472,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.items = this.definition.layout().fit(items, this::warnResized);
     }
 
-    // Only a loaded source with no handover ends the search. A save before the first
-    // tick already has all the master's keys, even if the inventory is still on the part.
-    private @Nullable MachinePartBlockEntity handoverSource(ServerLevel server) {
+    private enum HandoverCheck {
+        PROBE,
+        TAKE
+    }
+
+    // A save before the first tick already has the master's keys even if the part has its items.
+    private @Nullable MachinePartBlockEntity handoverSource(
+            ServerLevel server, HandoverCheck check) {
         if (!this.handoverPos.equals(this.worldPosition)) {
             var chunk = server.getChunkSource().getChunkNow(
                     SectionPos.blockToSectionCoord(this.handoverPos.getX()),
@@ -483,11 +488,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 return null;
             }
             if (chunk.getBlockEntity(this.handoverPos) instanceof MachinePartBlockEntity part
-                    && part.handover() != null
                     && getBlockState().getBlock() instanceof MachineBlock machine
                     && machine.isPartOf(part.getBlockState(), this.handoverPos,
                             this.worldPosition)) {
-                return part;
+                if (part.handover() != null) {
+                    return part;
+                }
+            } else if (check == HandoverCheck.PROBE) {
+                // A cable can ask between placements. The first tick must still check for gaps.
+                return null;
             }
         }
         finishHandover();
@@ -504,7 +513,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     boolean isHandoverPending() {
         if (!this.handoverChecked && this.level instanceof ServerLevel server) {
-            handoverSource(server);
+            handoverSource(server, HandoverCheck.PROBE);
             return !this.handoverChecked;
         }
         return false;
@@ -515,7 +524,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (this.handoverChecked || !(this.level instanceof ServerLevel server)) {
             return true;
         }
-        MachinePartBlockEntity part = handoverSource(server);
+        MachinePartBlockEntity part = handoverSource(server, HandoverCheck.TAKE);
         if (part == null) {
             return this.handoverChecked;
         }

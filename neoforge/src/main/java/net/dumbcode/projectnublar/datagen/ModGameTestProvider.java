@@ -2645,7 +2645,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("ageneratorbuiltagainfromitsownpartshasitsdyeanditsname", 20),
             machineTest("thechassiscarriesthedyeandthename", 20),
             machineTest("theplatformblendstartsagainwhenaprintends", 40),
-            machineTest("apausedprintkeepsitsneedleflag", 160));
+            machineTest("apausedprintkeepsitsneedleflag", 160),
+            machineTest("anunmirroredprinterkeepsitslootatachunkedge", 20),
+            machineTest("anunmirroredgeneratorkeepsitslootatachunkedge", 20),
+            configuredMachineTest("amirroredgeneratorpowersthelinebesideakepttrip", 20),
+            configuredMachineTest("amirroredgeneratortripswhentherestoredlineoverloads", 20));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

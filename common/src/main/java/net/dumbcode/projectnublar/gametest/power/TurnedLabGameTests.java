@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorBlockGameTests.dropsAtEdge;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorBlockGameTests.edgeMaster;
 
 import java.util.List;
 import net.dumbcode.projectnublar.block.ConduitBlock;
@@ -9,6 +11,7 @@ import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
+import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
@@ -27,7 +30,9 @@ import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.api.PowerLine;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -420,12 +425,17 @@ public final class TurnedLabGameTests {
     }
 
     private static StructureTemplate printerTemplate(GameTestHelper helper, int parts) {
+        preparePrinter(helper, parts);
+        return capture(helper, START, new BlockPos(2, 1, 1));
+    }
+
+    private static EggPrinterBlockEntity preparePrinter(GameTestHelper helper, int parts) {
         var printer = EggPrinterFixtures.place(helper, PRINTER);
         prepare(helper, printer, EggPrinterMachine.SLOT_SYRINGE_OUTPUT, ItemInit.SYRINGE.get());
         printer.setItem(EggPrinterMachine.SLOT_EGG_OUTPUT,
                 new ItemStack(ItemInit.CRACKED_ARTIFICIAL_EGG.get()));
         helper.setBlock(PRINTER, printer.getBlockState().setValue(MachineBlock.PARTS, parts));
-        return capture(helper, START, new BlockPos(2, 1, 1));
+        return printer;
     }
 
     private static BlockPos mirrorPrinter(GameTestHelper helper, int parts) {
@@ -540,7 +550,11 @@ public final class TurnedLabGameTests {
         checkFill(helper, original, helper.absolutePos(START));
 
         var master = helper.absolutePos(COPY);
-        var printer = mirrorPrinter(helper, template, master);
+        placeHalf(helper, template, master, master);
+        var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
+        helper.assertTrue(helper.getLevel().getBlockState(master.east()).isAir(), "source present");
+        helper.assertFalse(printer.getEnergyStorage().canFill(), "cable input mid-placement");
+        placeHalf(helper, template, master, master.east());
         var source = blockEntityAt(helper, master.east(), MachinePartBlockEntity.class);
         helper.assertValueEqual(printer.roomFe(), 0, "room before handover");
         helper.assertValueEqual(printer.fill(5), 0, "network fill before handover");
@@ -603,34 +617,33 @@ public final class TurnedLabGameTests {
         var template = printerTemplate(helper, 15);
         var level = helper.getLevel();
         var chunks = level.getChunkSource();
-        var origin = helper.absolutePos(START);
-        int x = SectionPos.blockToSectionCoord(origin.getX());
-        int z = SectionPos.blockToSectionCoord(origin.getZ());
-        while (chunks.getChunkNow(x + 1, z) != null) {
-            x++;
-        }
-        var source = new BlockPos(
-                SectionPos.sectionToBlockCoord(x + 1), level.getMaxY() - 2, origin.getZ());
-        var master = source.west();
+        var master = edgeMaster(level, helper.absolutePos(START), Direction.EAST);
+        var source = master.east();
+        int x = SectionPos.blockToSectionCoord(source.getX());
+        int z = SectionPos.blockToSectionCoord(source.getZ());
         var old = level.getBlockState(master);
         helper.assertTrue(old.isAir(), "occupied master position");
         try {
             placeHalf(helper, template, master, master);
             var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
-            helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "source already loaded");
+            helper.assertTrue(chunks.getChunkNow(x, z) == null, "source already loaded");
             checkPending(helper, master);
             helper.assertValueEqual(printer.fill(5), 0, "network fill with source away");
             helper.assertValueEqual(
                     printer.getEnergyStorage().fill(7, false), 0, "cable fill with source away");
-            helper.assertTrue(Block.getDrops(printer.getBlockState(), level, master, printer)
-                    .isEmpty(), "offered temporary parts with source away");
+            var drops = Block.getDrops(printer.getBlockState(), level, master, printer);
+            helper.assertValueEqual(drops.size(), 4, "parts known before handover");
+            for (int i = 0; i < 4; i++) {
+                var plain = new ItemStack(BlockInit.EGG_PRINTER.partItems().get(i).get());
+                helper.assertTrue(ItemStack.matches(drops.get(i), plain), "plain part " + i);
+            }
             // Give the new master a payable job. An empty idle machine would also do no work.
             printer.definition().rig().accept(printer);
             MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
             helper.assertValueEqual(EggPrinterFixtures.progress(printer), 0, "work while waiting");
             helper.assertValueEqual(printer.edgeChecks(), 0, "ran work checks");
-            helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "master loaded the source");
-            level.getChunk(x + 1, z);
+            helper.assertTrue(chunks.getChunkNow(x, z) == null, "master loaded the source");
+            level.getChunk(x, z);
             var previous = level.getBlockState(source);
             helper.assertTrue(previous.isAir(), "occupied source position");
             try {
@@ -664,22 +677,95 @@ public final class TurnedLabGameTests {
                 "missing half " + cell);
     }
 
-    /** A trip reported to the empty core must stop a running engine when its save arrives. */
-    public static void aMirroredGeneratorKeepsAnEarlyTrip(GameTestHelper helper) {
-        var original = placeGenerator(helper);
-        var level = helper.getLevel();
-        var tag = original.saveWithoutMetadata(level.registryAccess());
-        tag.putBoolean("switched_off", false);
-        tag.putInt("energy", 421);
-        GridMemoryFixtures.load(helper, original, tag);
-        helper.assertTrue(original.isSwitchedOn() && !original.isTripped(), "engine off");
+    /** A plain printer with its west cell away still drops the installed base and body. */
+    public static void anUnmirroredPrinterKeepsItsLootAtAChunkEdge(GameTestHelper helper) {
+        var drops = dropsAtEdge(helper, preparePrinter(helper, 9), Direction.WEST);
+        var parts = BlockInit.EGG_PRINTER.partItems();
+        var base = new ItemStack(parts.get(0).get());
+        base.set(DataComponentInit.BODY_DYE.get(), DyeColor.BLUE);
+        var body = new ItemStack(parts.get(3).get());
+        body.set(DataComponentInit.GLASS_DYE.get(), DyeColor.RED);
+        helper.assertValueEqual(drops.size(), 2, "installed parts");
+        helper.assertTrue(ItemStack.matches(drops.get(0), base), "blue base");
+        helper.assertTrue(ItemStack.matches(drops.get(1), body), "red glass body");
+        helper.succeed();
+    }
 
-        var core = generator(helper, mirrorGenerator(helper));
-        core.setTripped(true);
-        core.tick(level, core.getBlockPos(), core.getBlockState(), core);
-        helper.assertTrue(core.isTripped(), "lost the trip on the empty core");
-        helper.assertValueEqual(core.countItem(Items.COAL), 5, "burned fuel after a trip");
-        helper.assertValueEqual(core.getEnergyStorage().getEnergy(), 421, "charge at trip");
+    /** A plain generator with its east cell away still drops all parts and a named chassis. */
+    public static void anUnmirroredGeneratorKeepsItsLootAtAChunkEdge(GameTestHelper helper) {
+        var drops = dropsAtEdge(helper, placeGenerator(helper), Direction.EAST);
+        var parts = LargeGeneratorFixtures.parts(31);
+        helper.assertValueEqual(drops.size(), 5, "installed parts");
+        for (int i = 0; i < 5; i++) {
+            var expected = new ItemStack(parts.get(i));
+            if (i == 0) {
+                expected.set(DataComponentInit.BODY_DYE.get(), DyeColor.BLUE);
+                expected.set(DataComponents.CUSTOM_NAME, Component.literal(GENERATOR_NAME));
+            }
+            helper.assertTrue(ItemStack.matches(drops.get(i), expected), "generator part " + i);
+        }
+        helper.succeed();
+    }
+
+    /** The running engine can supply the line after its neighbour restores a kept trip. */
+    public static void aMirroredGeneratorPowersTheLineBesideAKeptTrip(GameTestHelper helper) {
+        checkRestoredSupply(helper, 200, State.ON);
+    }
+
+    /** A real overload trips the restored engine only after the network counts its supply. */
+    public static void aMirroredGeneratorTripsWhenTheRestoredLineOverloads(GameTestHelper helper) {
+        checkRestoredSupply(helper, 300, State.TRIPPED);
+    }
+
+    // Each case has its own batch because it steps the level's network manager twice.
+    private static void checkRestoredSupply(GameTestHelper helper, int draw, State expected) {
+        var first = LargeGeneratorFixtures.place(helper);
+        first.running(0);
+        first.core().setTripped(true);
+        var second = LargeGeneratorFixtures.beside(helper);
+        second.running(0);
+        var template = capture(helper, LargeGeneratorFixtures.CORE.north(3), new BlockPos(4, 2, 4));
+        var copy = new Placement(helper.absolutePos(COPY), Mirror.FRONT_BACK, Rotation.NONE);
+        place(helper, template, copy);
+
+        // The two engines touch. Mirroring the four columns puts the new cores at -1 and -3.
+        BlockPos tripPos = COPY.west().south(3);
+        BlockPos enginePos = tripPos.west(2);
+        var trip = helper.getBlockEntity(tripPos, LargeGeneratorBlockEntity.class);
+        var engine = helper.getBlockEntity(enginePos, LargeGeneratorBlockEntity.class);
+        BlockPos side = enginePos.west();
+        var loads = second.consumers(List.of(side, side.north(), side.north(2)), draw);
+
+        var level = helper.getLevel();
+        var manager = PowerNetworkManager.get(level);
+        trip.tick(level, trip.getBlockPos(), trip.getBlockState(), trip);
+        helper.assertTrue(trip.staysTripped(), "missing kept trip");
+        helper.assertTrue(engine.isHandoverPending(), "second engine already loaded");
+        manager.tick(level);
+        var network = PowerFlowFixtures.networkAt(helper, enginePos);
+        boolean overload = expected == State.TRIPPED;
+        helper.assertValueEqual(network.sourceCount(), 2, "sources on the line");
+        helper.assertValueEqual(network.demandFePerTick(), overload ? 900 : 600, "line draw");
+        helper.assertValueEqual(network.supplyFePerTick(), 0, "supply before handover");
+
+        engine.tick(level, engine.getBlockPos(), engine.getBlockState(), engine);
+        helper.assertValueEqual(engine.breakerState(), State.ON, "breaker before recount");
+        helper.assertValueEqual(GeneratorSounds.tripEvents(engine), 0, "early trip sound");
+        helper.assertValueEqual(engine.getEnergyStorage().getEnergy(), 800, "first burn");
+        helper.assertValueEqual(engine.energyOnOfferFe(), 0, "lost the hold before recount");
+        manager.tick(level);
+        network = PowerFlowFixtures.networkAt(helper, enginePos);
+        helper.assertValueEqual(network.supplyFePerTick(), 800, "restored supply");
+        helper.assertTrue(trip.staysTripped(), "neighbour lost its trip");
+        helper.assertValueEqual(engine.breakerState(), expected, "breaker after recount");
+        helper.assertValueEqual(GeneratorSounds.tripEvents(engine), overload ? 1 : 0, "trips");
+        long delivered = 0;
+        for (var load : loads) {
+            delivered += load.receivedFe();
+        }
+        helper.assertValueEqual(delivered, overload ? 0L : 800L, "delivered FE");
+        helper.assertValueEqual(engine.getEnergyStorage().getEnergy(), overload ? 800 : 0,
+                "charge after feed");
         helper.succeed();
     }
 

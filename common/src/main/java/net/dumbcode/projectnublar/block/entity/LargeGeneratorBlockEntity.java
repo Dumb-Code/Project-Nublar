@@ -221,8 +221,9 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         if (part == null) {
             return handoverChecked;
         }
-        // The empty core starts off, so a trip on the new network first appears as a hold.
-        boolean networkTrip = held;
+        // The network counted no supply from the empty core. Keep its hold until the
+        // first fuel tick asks the network to count the restored engine too.
+        boolean networkHold = held;
         boolean networkRide = riding;
         long networkTripTime = tripAtGameTime;
         try (var reporter = new ProblemReporter.ScopedCollector(problemPath(), Constants.LOG)) {
@@ -235,7 +236,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         leaveForOutside(0);
         riding = networkRide;
         tripAtGameTime = networkTripTime;
-        setTripped(networkTrip);
+        held = networkHold;
         setChanged();
         markShown();
         return true;

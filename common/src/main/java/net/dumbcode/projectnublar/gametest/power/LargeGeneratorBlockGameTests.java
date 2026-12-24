@@ -458,20 +458,51 @@ public final class LargeGeneratorBlockGameTests {
         helper.succeed();
     }
 
+    /** Returns the last loaded block in this row, looking east or west toward the source. */
+    static BlockPos edgeMaster(ServerLevel level, BlockPos origin, Direction sourceSide) {
+        int x = SectionPos.blockToSectionCoord(origin.getX());
+        int z = SectionPos.blockToSectionCoord(origin.getZ());
+        var chunks = level.getChunkSource();
+        int step = sourceSide == Direction.WEST ? -1 : 1;
+        while (chunks.getChunkNow(x + step, z) != null) {
+            x += step;
+        }
+        int edge = SectionPos.sectionToBlockCoord(x, step > 0 ? 15 : 0);
+        return new BlockPos(edge, level.getMaxY() - 2, origin.getZ());
+    }
+
+    /** Loads only the owner and gets its loot before any tick or neighbour update. */
+    static List<ItemStack> dropsAtEdge(
+            GameTestHelper helper, BlockEntity original, Direction sourceSide) {
+        var level = helper.getLevel();
+        var chunks = level.getChunkSource();
+        var pos = edgeMaster(level, original.getBlockPos(), sourceSide);
+        var old = level.getBlockState(pos);
+        helper.assertTrue(old.isAir(), "occupied edge " + pos);
+        try {
+            helper.assertTrue(level.setBlock(pos, original.getBlockState(), SILENT), "owner");
+            var owner = GridMemoryFixtures.blockEntityAt(helper, pos, BlockEntity.class);
+            var saved = original.saveWithoutMetadata(level.registryAccess());
+            GridMemoryFixtures.load(helper, owner, saved);
+            var source = pos.relative(sourceSide);
+            int x = SectionPos.blockToSectionCoord(source.getX());
+            int z = SectionPos.blockToSectionCoord(source.getZ());
+            helper.assertTrue(chunks.getChunkNow(x, z) == null, "source loaded");
+            var drops = Block.getDrops(owner.getBlockState(), level, pos, owner);
+            helper.assertTrue(chunks.getChunkNow(x, z) == null, "loot loaded source");
+            return List.copyOf(drops);
+        } finally {
+            level.setBlock(pos, old, Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+        }
+    }
+
     // Use the last loaded chunk in this row. No tickets or neighbour updates at the edge.
     private static void checkUnloadedCore(LargeGeneratorFixtures placed) {
         var helper = placed.helper();
         var level = helper.getLevel();
-        BlockPos origin = placed.core().getBlockPos();
-        int x = SectionPos.blockToSectionCoord(origin.getX());
-        int z = SectionPos.blockToSectionCoord(origin.getZ());
-        var chunks = level.getChunkSource();
-        while (chunks.getChunkNow(x + 1, z) != null) {
-            x++;
-        }
-        BlockPos core =
-                new BlockPos(
-                        SectionPos.sectionToBlockCoord(x + 1), level.getMaxY() - 2, origin.getZ());
+        BlockPos core = edgeMaster(level, placed.core().getBlockPos(), Direction.EAST).east();
+        int x = SectionPos.blockToSectionCoord(core.getX());
+        int z = SectionPos.blockToSectionCoord(core.getZ());
         BlockPos part = core.west(3);
         BlockState state =
                 BlockInit.LARGE_GENERATOR
@@ -493,7 +524,8 @@ public final class LargeGeneratorBlockGameTests {
                     ItemStack.matches(placed.player().getMainHandItem(), new ItemStack(dye)),
                     "unloaded core took dye");
             helper.assertValueEqual(level.getBlockState(part), state, "unloaded core lost a part");
-            helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "part loaded the core chunk");
+            helper.assertTrue(
+                    level.getChunkSource().getChunkNow(x, z) == null, "part loaded the core chunk");
         } finally {
             level.setBlock(part, old, SILENT);
         }

@@ -939,6 +939,14 @@ public final class PowerTestInit {
                 () -> LargeGeneratorDyeGameTests::aGeneratorBuiltAgainFromItsOwnPartsHasItsDyeAndItsName);
         TEST_FUNCTIONS.register("thechassiscarriesthedyeandthename",
                 () -> LargeGeneratorDyeGameTests::theChassisCarriesTheDyeAndTheName);
+        TEST_FUNCTIONS.register("anunmirroredprinterkeepsitslootatachunkedge",
+                () -> TurnedLabGameTests::anUnmirroredPrinterKeepsItsLootAtAChunkEdge);
+        TEST_FUNCTIONS.register("anunmirroredgeneratorkeepsitslootatachunkedge",
+                () -> TurnedLabGameTests::anUnmirroredGeneratorKeepsItsLootAtAChunkEdge);
+        TEST_FUNCTIONS.register("amirroredgeneratorpowersthelinebesideakepttrip",
+                () -> TurnedLabGameTests::aMirroredGeneratorPowersTheLineBesideAKeptTrip);
+        TEST_FUNCTIONS.register("amirroredgeneratortripswhentherestoredlineoverloads",
+                () -> TurnedLabGameTests::aMirroredGeneratorTripsWhenTheRestoredLineOverloads);
     }
 
     private PowerTestInit() {

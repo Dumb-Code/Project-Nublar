@@ -312,10 +312,8 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
             return List.of();
         }
         if (owner != null) {
-            // A blast can ask before the mirrored core has had its first tick.
-            if (!owner.takeHandover()) {
-                return List.of();
-            }
+            // A blast can ask before the first tick. If the source is away, use the core as is.
+            owner.takeHandover();
             params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner);
         }
 
