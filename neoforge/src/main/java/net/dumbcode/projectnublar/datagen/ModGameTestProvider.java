@@ -75,13 +75,13 @@ import java.util.stream.Collectors;
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
  * {@code required} true), so the files show only the other values.
  *
- * <p>Seven herd tests are optional ({@code required} false): they run and report, but a failure
+ * <p>Six herd tests are optional ({@code required} false): they run and report, but a failure
  * does not fail the GameTest run or {@code build}.
  * <ul>
  * <li>{@code stackedmembersseparate}: known to be flaky (handoff, ruling P14).</li>
  * <li>{@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
- * {@code smallleadermoveskeepgraze}, {@code memberneverenterslowgap},
- * {@code herdtravelsalongtrail} and {@code herdcrossesforest}: known failures since 1.20.1, not a
+ * {@code smallleadermoveskeepgraze}, {@code herdtravelsalongtrail} and
+ * {@code herdcrossesforest}: known failures since 1.20.1, not a
  * port regression (the 1.20.1 README at commit {@code 0838bd4}: 8 or 9 of the 13 herd tests fail
  * on Forge); on 26.2 each fails in every run or in some runs (ruling P189). The herd fixes are a
  * later plan task.</li>
@@ -245,6 +245,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("ahunterdoesnotrunbackbeforepreyonastep"),
                     environment("ahunterclimbsawindingstairtoitsprey"),
                     environment("ananimalthatanotherholdsbackeatsinreach"),
+                    environment("agallimimuseatsatafeederbehindaleaf"),
+                    environment("ahungryvelociraptorhuntsacowbehindabush"),
+                    environment("atyrannosaurusunderanoakbitesaplayertwoblocksaway"),
+                    environment("avelociraptorreachesacowinlowleaves"),
+                    environment("aherdoffourtriceratopsleavesthewaterbyanexitthreewide"),
+                    environment("atriceratopsthatateattheendofalanethreewidebacksoutbeforeitturns"),
                     environment("anadultbrachiosaurusreachesafeederinaonewidealcove"),
                     environment("avelociraptordoesnoteatthroughawallorafence"),
                     environment("abrachiosaurusdoesnoteatthroughawallorafence"),
@@ -446,6 +452,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> NO_GRIEFING_ENVIRONMENTS =
             Set.of(
                     environment("withmobgriefingoffeverylilypadstays"),
+                    environment("withmobgriefingoffabreakerstillpassesleaves"),
                     environment("withmobgriefingoffthepathgoesoverthelilypads"));
 
     /** The environment of the tests that only need {@code growth.enabled} off. */
@@ -502,7 +509,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("herdtravelsalongtrail"),
                     environment("herdcrossesforest"),
                     environment("herdpassescorridor"),
-                    environment("memberneverenterslowgap"),
+                    environment("aspecieswiththesolidmodeisstoppedbyleaves"),
                     environment("aherdsizeeditchangesthegroupcapacity"),
                     environment("aherdsceneoffiftyisoneherdoffifty"));
 
@@ -539,7 +546,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             optionalHerdTest("herdtravelsalongtrail", HerdGameTests.TRACK, 3200),
             optionalHerdTest("herdcrossesforest", HerdGameTests.FOREST, 4000),
             herdTest("herdpassescorridor", HerdGameTests.CORRIDOR, 4000),
-            optionalHerdTest("memberneverenterslowgap", HerdGameTests.LOWGAP, 3500),
             new TestEntry("scalefollowsgrowthstage", HerdGameTests.ARENA, 100, SCALE_SWITCH, true),
             // Under an open sky: the adult Brachiosaurus is higher than vanilla's barrier roof.
             new TestEntry("summoneddinosaurtakesspeciesstats", HerdGameTests.ARENA, SPECIES_TEST_TICKS,
@@ -2490,6 +2496,75 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("azombiereachesthebodyandnotonlythemovementbox", 20),
             growthTest("alabhatchlingseesanadultfromitsbodybox", 80),
             ownGrowthTest("ahungryvelociraptorwithmeatinreachofitsbodystartsnohunt", 120),
+            // The leaf rule (F2.2), registered by GameTestInit.
+            ownGrowthTest("agallimimuswalksthroughaleafwallandfindsapaththroughit", 400),
+            ownGrowthTest("apigdoesneither", 200),
+            ownGrowthTest("agallimimuswalksunderathreehighcanopy", 400),
+            ownGrowthTest("agallimimuswalkstenblocksthroughfloorlevelleavesanditsheightneverrises", 400),
+            ownGrowthTest("thesameanimalstillclimbsafullblock", 400),
+            ownGrowthTest("apigstilljumpsataleafblock", 400),
+            ownGrowthTest("agallimimusjumpsafenceunderleaves", 400),
+            ownGrowthTest("aspecieswiththesolidmodeisstoppedbyleaves", 200),
+            ownGrowthTest("withmobgriefingoffabreakerstillpassesleaves", 400),
+            growthTest("magmaunderleavesisahazardforananimalthatgoesthroughthem", 20),
+            ownGrowthTest("withtheruleonandoffacowandazombiegetthesamepathnodesandbotharrive", 1000),
+            ownGrowthTest("anexplosionbesideleavesrunsnodinosaurbranch", 40),
+            ownGrowthTest("adinosaurseesthroughleavesandazombiedoesnot", 40),
+            ownGrowthTest("leavesthatuseupthesightrangehidetheprey", 40),
+            ownGrowthTest("astonebehindleaveshidestheprey", 40),
+            ownGrowthTest("ahungryvelociraptorhuntsacowbehindabush", 600),
+            ownGrowthTest("atyrannosaurusunderanoakbitesaplayertwoblocksaway", 300),
+            ownGrowthTest("avelociraptorreachesacowinlowleaves", 600),
+            ownGrowthTest("agallimimuseatsatafeederbehindaleaf", 600),
+            // One box for paths, guard and probes (F2.2), registered by GameTestInit.
+            ownGrowthTest("aherdoffourtriceratopsleavesthewaterbyanexitthreewide", 5000),
+            ownGrowthTest("aloneanimalandaherdmembergetthesamepaththroughagaptwowide", 600),
+            ownGrowthTest("acarpetunderaroofthreehighstopsnoherdmember", 600),
+            ownGrowthTest("aherdgallimimuswalksthroughanopendoor", 600),
+            ownGrowthTest("aherdmemberneverentersagaplowerthanitsbox", 800),
+            ownGrowthTest("aloneanimalneverentersagaplowerthanitsbox", 800),
+            ownGrowthTest("aherdgallimimusstandsinleavesanditsstandtestsaysfree", 600),
+            ownGrowthTest("alilypadonwaterisstillreadasacoverandalilypadonlandisnot", 600),
+            ownGrowthTest("abrachiosaurusthatissteeredatafencedoesnotstepontoit", 1000),
+            ownGrowthTest("aherdbrachiosaurusthatissteeredatafencedoesnotstepontoit", 1000),
+            ownGrowthTest("atriceratopsthatissteeredatasunkfencedoesnotstepontoit", 700),
+            ownGrowthTest("atriceratopsstillstepsontoaslabandacarpet", 700),
+            ownGrowthTest("aherdmemberthatissteeredatalowgapstopsbeforeit", 400),
+            ownGrowthTest("aherdgallimimuswalksroundthebendofalaneonewide", 500),
+            ownGrowthTest("agallimimuswalksonwhereitspathturnsbeforeahopper", 500),
+            ownGrowthTest("aherdmemberstopsbeforeapillarthatissetinitsway", 400),
+            ownGrowthTest("abrachiosaurusdoesnotstepontoafencethatendsatastonewall", 400),
+            ownGrowthTest("abrachiosaurusslidespasttheendofawallanddoesnotstepontoit", 700),
+            ownGrowthTest("abrachiosauruswalksalongarowofhoppersandrounditsend", 900),
+            ownGrowthTest("aherdbrachiosauruswalksalongcobblestonewallsandroundtheirend", 900),
+            ownGrowthTest("aherdgallimimusthatissteeredatahopperwalksroundit", 1200),
+            ownGrowthTest("aherdgallimimusthatissteeredatatrunkwalksroundit", 1200),
+            ownGrowthTest("abrachiosaurusthatisshovedatafencestillstepsontoit", 200),
+            // The turns of an animal (F2.2), registered by GameTestInit. Each watches chunk loads.
+            ownGrowthTest("anadulttriceratopsturnsroundinadeadendfivewideandbacksoutofonethreewide", 900),
+            ownGrowthTest("atriceratopsthatpausesinalanethreewidebacksoutbeforeitturns", 1500),
+            ownGrowthTest("atriceratopsthatateattheendofalanethreewidebacksoutbeforeitturns", 1800),
+            ownGrowthTest("ahalfsizeoneturnsintheonethreewide", 700),
+            ownGrowthTest("asinglepostinsidetheturnmakestheadultbackout", 700),
+            ownGrowthTest("abrachiosaurusthatturnsroundinapenstepsthroughtheturn", 400),
+            ownGrowthTest("atriceratopswithawallrightbehinditturnswithnoshuffle", 200),
+            ownGrowthTest("aturnonthespotbeginsfromthewaythatthebodyfaces", 260),
+            ownGrowthTest("anadultbrachiosaurusreadstightgroundinapenandnotintheopen", 100),
+            ownGrowthTest("nospeciesturnswithstilllegs", 2000),
+            ownGrowthTest("ananimalheldatawallstillturnstoitsnextpoint", 400),
+            ownGrowthTest("atfullrunonaquartercircleatyrannosaurushasaradiusoffourtosixblocksandaraptorofoneandahalftothree", 400),
+            ownGrowthTest("atwalkingpacebothturnattheirtoprates", 400),
+            // How an animal gathers speed and brakes (F2.2), registered by GameTestInit.
+            ownGrowthTest("abrachiosaurusreachesitswalkspeedafteraboutthirtyticksandagallimimusafteraboutsix", 150),
+            ownGrowthTest("eachspeciesbrakestorestintwothirdsofitsstarttime", 200),
+            ownGrowthTest("whenitsgoalisreachednospeciesstopsinonetick", 500),
+            ownGrowthTest("nospeciesstartsinonetick", 500),
+            ownGrowthTest("atyrannosaurusthatrunsalongawallwithacornerslowsbeforeitnevertouchesthewallspeedsupandarrives", 400),
+            ownGrowthTest("ahunterturnsatapencorneranddoesnottouchthefence", 300),
+            ownGrowthTest("ahunterturnsatacornerofstoneanddoesnottouchthewall", 300),
+            ownGrowthTest("arunningtriceratopsreachesagoalinonecurveanddoesnotcircleit", 300),
+            trackTest("atiredgallimimusfallsbacktoawalk", 200),
+            trackTest("ahunterbesidepreythatitcannotbitedowntires", 350),
             // The scale scenes (F2.2), registered by GameTestInit.
             scaleScene("aherdoftwelvewalksthestrip"),
             scaleScene("aherdoftwentywalksthestrip"));

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahunterbesidepreythatitcannotbitedowntires",
+  "function": "projectnublar:ahunterbesidepreythatitcannotbitedowntires",
+  "max_ticks": 350,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}
