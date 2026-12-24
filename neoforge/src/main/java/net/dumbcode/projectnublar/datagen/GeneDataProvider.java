@@ -397,7 +397,9 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
     /**
      * The wolf's {@code base} colour, and one palette per vanilla variant: the most common opaque
      * colour of the variant's 26.2 texture ({@code textures/entity/wolf/wolf_<variant>.png};
-     * Pale is {@code wolf.png}).
+     * Pale is {@code wolf.png}). Compare Black with Spotted and Pale with Snowy. If both OKLab
+     * lightness and chroma differ by less than 12 on a scale of 100, use the most common opaque
+     * colour of the second texture that differs from the first by at least 12 in either value.
      */
     private static Map<String, List<Integer>> wolfCoats() {
         return Map.of(
@@ -407,8 +409,8 @@ public class GeneDataProvider extends JsonCodecProvider<GeneData> {
                 "chestnut", List.of(0xE1C0AE),
                 "pale", List.of(0xD3CFCF),
                 "rusty", List.of(0x6B4234),
-                "snowy", List.of(0xD0D9DA),
-                "spotted", List.of(0x302F37),
+                "snowy", List.of(0xFFFFFA),
+                "spotted", List.of(0xB0672B),
                 "striped", List.of(0xBFA779),
                 "woods", List.of(0x493B2A));
     }

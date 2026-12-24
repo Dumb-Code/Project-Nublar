@@ -604,22 +604,38 @@ class EditPreviewTest {
         assertEquals(INSPECT.right(), WIDE.hitRight(true, true, INSPECT.right()));
     }
 
-    /** "Brachiosaurus · 100% DNA" takes 144 px of the test font and the name alone 78. */
     @Test
-    void besideTheColourWindowTheNameShowsWholeWithoutThePercent() {
+    void besideTheColourWindowTheNameIsCutAndThePercentStaysWhole() {
         var font = new EditNarrowLayoutTest.TestFont();
         Component name = Component.literal("Brachiosaurus");
-        Component text = Component.literal("Brachiosaurus · 100% DNA");
+        Component suffix = Component.literal(" · 100%");
+        FittedText title = EditPreview.fitTitle(name, suffix, 82, font);
+        assertEquals("Brach… · 100%", title.shown().getString());
+        assertEquals(78, title.width());
+        assertTrue(title.cut());
+        assertEquals("Brachiosaurus · 100%", title.full().getString());
+    }
 
-        FittedText both = EditPreview.nameBeforePercent(text, name, 144, font);
-        FittedText nameOnly = EditPreview.nameBeforePercent(text, name, 143, font);
-
-        assertEquals("Brachiosaurus · 100% DNA", both.shown().getString());
-        assertFalse(both.cut());
-        assertEquals("Brachiosaurus", nameOnly.shown().getString());
-        assertEquals(78, nameOnly.width());
-        assertTrue(nameOnly.cut(), "the whole text does not show on hover");
-        assertEquals(text, nameOnly.full());
+    @Test
+    void aClickOnALayerMakesThePreviewAgainWithTheSameEditModel() {
+        var animals = new StandInAnimals();
+        var subject = new PreviewSubject<>(animals);
+        var window = new ColourTry();
+        EditModel model = ColourControlTest.model(
+                ColourControlTest.genome(), ColourControlTest.SPECIES);
+        subject.makesNewAnimal(EntityTypes.HORSE);
+        assertTrue(subject.showsAgain(model, DRIVE, CENSOR_BELOW, null));
+        window.select(VariantLayer.ownSet("stripes"));
+        Gender sex = ColourRules.layerGender(model, window.selected());
+        assertTrue(subject.showsAgain(model, DRIVE, CENSOR_BELOW, sex));
+        subject.showGenome(model.candidate(), model.sources());
+        assertNotNull(animals.genome);
+        assertEquals(Gender.MALE, animals.genome.gender());
+        assertFalse(subject.showsAgain(model, DRIVE, CENSOR_BELOW, sex));
+        assertTrue(subject.showsAgain(model, DRIVE, CENSOR_BELOW, null));
+        subject.showGenome(model.candidate(), model.sources());
+        assertNotNull(animals.genome);
+        assertEquals(Gender.FEMALE, animals.genome.gender());
     }
 
     @Test

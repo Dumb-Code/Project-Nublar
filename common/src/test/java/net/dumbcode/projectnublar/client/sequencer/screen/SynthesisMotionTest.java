@@ -13,6 +13,16 @@ class SynthesisMotionTest {
     private final int[] periods = {31, 24, 20, 16, 13};
 
     @Test
+    void aRingIsFaintWhereItCrossesANumber() {
+        int shade = SynthesisMotion.numberShade(0);
+        assertEquals(0.35, 1 - (shade >>> 24) / 255.0, 1.0 / 255);
+        assertEquals(0xFFFFFF, shade & 0xFFFFFF);
+        int dim = SynthesisMotion.numberShade(0.5);
+        assertEquals(shade >>> 24, dim >>> 24);
+        assertEquals(0.5, (dim & 0xFF) / 255.0, 1.0 / 255);
+    }
+
+    @Test
     void everyValueIsAtRestAtZero() {
         for (int ring = 0; ring < 5; ring++) {
             assertEquals(1, SynthesisMotion.ringScale(ring, 0), EPSILON);

@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DonorTint;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
@@ -217,6 +218,20 @@ final class ColourRules {
         };
     }
 
+    /** Only a layer of one sex overrides the usual Random preview. */
+    static @Nullable Gender layerGender(EditModel model, @Nullable VariantLayer key) {
+        if (key == null || model.candidate().genderChoice() != GenderChoice.RANDOM) {
+            return null;
+        }
+        BaseSpecies species = model.sources().base();
+        boolean male = species.isColourLayer(key, GenderChoice.MALE);
+        boolean female = species.isColourLayer(key, GenderChoice.FEMALE);
+        if (male == female) {
+            return null;
+        }
+        return male ? Gender.MALE : Gender.FEMALE;
+    }
+
     /**
      * Returns the colour that a layer shows while the player has not coloured it, so the first move
      * of a tool starts from what the preview shows: the painted colour for the sex that the preview
@@ -230,13 +245,18 @@ final class ColourRules {
      * @return the colour, {@code 0xRRGGBB}; white for no layer, no species or before the sync
      */
     static int startRgb(EditModel shown, @Nullable VariantLayer key) {
+        return startRgb(shown, key, layerGender(shown, key));
+    }
+
+    static int startRgb(EditModel shown, @Nullable VariantLayer key, @Nullable Gender layerGender) {
         DinoData genome = drawn(shown.candidate(), shown);
         EntityType<?> base = genome.getBaseDino();
         SpeciesProjection species = base == null ? null : SpeciesRegistry.projection(base);
         if (key == null || species == null) {
             return LayerColour.MAX_RGB;
         }
-        Gender sex = PreviewSubject.shownGenome(genome).gender();
+        Gender sex =
+                layerGender == null ? PreviewSubject.shownGenome(genome).gender() : layerGender;
         int painted = species.paintedOf(key, sex);
         EditModel.Sources sources = shown.sources();
         LayerColour tint =

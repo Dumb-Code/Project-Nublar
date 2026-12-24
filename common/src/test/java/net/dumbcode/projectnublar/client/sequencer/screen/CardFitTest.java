@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
@@ -10,9 +11,12 @@ import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Unit;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,6 +33,64 @@ class CardFitTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void noNameTouchesItsAnimal() {
+        List<CardFit.Size> sizes = cardSizes();
+        assertEquals(45, sizes.size());
+        for (boolean narrow : new boolean[] {false, true}) {
+            CardModel.Area area = narrow ? CardModel.Area.NARROW : CardModel.Area.WIDE;
+            var room = InfoCardTextTest.placed(narrow).animalRoom();
+            int top = new SequenceLayout(narrow).cardPanel().top() + (narrow ? 17 : 2);
+            int nameBottom = top + (narrow ? 3 : 2) + 11;
+            var view = new PreviewView();
+            var card = new CardModel(new LegacyEntityPreview(), view);
+            card.setArea(area, room);
+            for (CardFit.Size size : sizes) {
+                card.fit(size);
+                for (int angle : List.of(0, 90, 180, 270)) {
+                    view.turn((angle - view.degrees()) / 30);
+                    var group = card.group(new EntityRenderState(), room.left(), top, 0, null);
+                    float head = group.entities().getFirst().y() - size.height() * group.scale();
+                    assertTrue(head > nameBottom, size.toString());
+                    // Even at maximum slide, a zoom or pan must stop at the name.
+                    assertTrue(group.bounds().top() >= nameBottom + 3, size.toString());
+                }
+            }
+        }
+    }
+
+    /** The six model bounds and the vanilla fallback sizes. Task 37 has the live renderers. */
+    private static List<CardFit.Size> cardSizes() {
+        List<CardFit.Size> sizes = new ArrayList<>();
+        sizes.add(new CardFit.Size(2 * 4.666F, 7.723F, 0)); // Brachiosaurus
+        sizes.add(new CardFit.Size(2 * 4.915F, 4.248F, 0)); // Dilophosaurus
+        sizes.add(new CardFit.Size(2 * 2.950F, 3.301F, 0)); // Gallimimus
+        sizes.add(new CardFit.Size(2 * 2.945F, 2.267F, 0)); // Triceratops
+        sizes.add(new CardFit.Size(2 * 6.194F, 4.023F, 0)); // Tyrannosaurus
+        sizes.add(new CardFit.Size(2 * 5.174F, 3.490F, 0)); // Velociraptor
+        for (EntityType<?> type : List.of(
+                EntityTypes.ARMADILLO, EntityTypes.AXOLOTL, EntityTypes.BAT,
+                EntityTypes.BEE, EntityTypes.CAMEL, EntityTypes.CAT,
+                EntityTypes.CAVE_SPIDER, EntityTypes.CHICKEN, EntityTypes.COD,
+                EntityTypes.COW, EntityTypes.DOLPHIN, EntityTypes.DONKEY,
+                EntityTypes.FOX, EntityTypes.FROG, EntityTypes.GLOW_SQUID,
+                EntityTypes.GOAT, EntityTypes.HOGLIN, EntityTypes.HORSE,
+                EntityTypes.LLAMA, EntityTypes.MOOSHROOM, EntityTypes.MULE,
+                EntityTypes.NAUTILUS, EntityTypes.OCELOT, EntityTypes.PANDA,
+                EntityTypes.PARROT, EntityTypes.PIG, EntityTypes.POLAR_BEAR,
+                EntityTypes.PUFFERFISH, EntityTypes.RABBIT, EntityTypes.SALMON,
+                EntityTypes.SHEEP, EntityTypes.SILVERFISH, EntityTypes.SNIFFER,
+                EntityTypes.SPIDER, EntityTypes.SQUID, EntityTypes.TROPICAL_FISH,
+                EntityTypes.TURTLE, EntityTypes.VILLAGER, EntityTypes.WOLF)) {
+            // Include a mushroom above the back and one above the head.
+            List<Vector3fc> points = type == EntityTypes.MOOSHROOM
+                    ? List.of(new Vector3f(0, 2, 0.5F), new Vector3f(0, 2.5F, -1))
+                    : List.of();
+            sizes.add(CardFit.ofPoints(points, type.getWidth(), type.getHeight()));
+        }
+        return sizes;
     }
 
     @Test

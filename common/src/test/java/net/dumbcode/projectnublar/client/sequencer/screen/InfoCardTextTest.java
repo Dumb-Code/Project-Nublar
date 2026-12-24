@@ -74,6 +74,32 @@ class InfoCardTextTest {
     }
 
     @Test
+    void thePreviewTitleAlwaysEndsWithThePercent() {
+        Font wide = new Font(null) {
+            @Override
+            public int width(FormattedText text) {
+                return text.getString().length() * 8;
+            }
+        };
+        for (boolean narrow : new boolean[] {false, true}) {
+            EditLayout layout = EditLayout.forFrame(narrow);
+            for (ScreenRectangle box : List.of(layout.preview, layout.besidePanel,
+                    layout.besideColour, layout.inspect)) {
+                int room = box.width() - (box == layout.inspect ? 73 : 22);
+                for (String name : List.of("Tyrannosaurus rex", "Velociraptor", "Triceratops",
+                        "Dilophosaurus", "Gallimimus", "Brachiosaurus")) {
+                    FittedText title = EditPreview.fitTitle(
+                            Component.literal(name), EditPreview.percent(100), room, wide);
+                    assertEquals(name + " · 100%", title.full().getString());
+                    assertTrue(title.shown().getString().endsWith(" · 100%"));
+                    assertTrue(title.width() <= room);
+                    assertEquals(title.cut(), title.shown().getString().contains("…"));
+                }
+            }
+        }
+    }
+
+    @Test
     void aDinosaurShowsItsPeriodAndItsDiet() {
         assertEquals(
                 "Cretaceous · Carnivore",

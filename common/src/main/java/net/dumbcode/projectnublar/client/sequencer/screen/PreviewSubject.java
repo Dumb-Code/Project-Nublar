@@ -17,8 +17,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The animal of the Edit tab's preview ({@link EditPreview}, F1.5 Task 17), and when it changes:
- * the model, the drive and the censor value of the last show, the base dinosaur and its animal, and
- * the animal's scale and size at the last fit. The preview shows again for a new model, drive or
+ * the model, drive, layer sex and censor value of the last show, the base dinosaur and its animal,
+ * and the scale and size at the last fit. The preview shows again for a new model, drive, sex or
  * censor value, gets a new animal for a new base, and fits again for a new scale, also one that a
  * new gene table gives the same genome. Hiding frees the animal, so the next show makes it again.
  * Allocates nothing while nothing changes. Client thread only.
@@ -33,6 +33,7 @@ final class PreviewSubject<A> {
     private @Nullable Object model;
     private @Nullable Object drive;
     private int censorBelow = NO_CENSOR_VALUE;
+    private @Nullable Gender layerGender;
     private @Nullable EntityType<?> base;
     private @Nullable A animal;
     private float scale = Float.NaN;
@@ -47,19 +48,28 @@ final class PreviewSubject<A> {
         this.animals = Objects.requireNonNull(animals, "animals");
     }
 
+    /** Checks a preview without a layer of one sex. */
+    boolean showsAgain(Object model, Object drive, int censorBelow) {
+        return showsAgain(model, drive, censorBelow, null);
+    }
+
     /**
-     * Returns true when the preview shows again, and keeps the values: a new model, a new drive or
-     * a new censor value, also one that the server's config changes while the page is open. The
+     * Returns true when the model, drive, selected sex or censor value changes. The
      * page makes a new model and the menu a new drive at each change, so they compare by identity.
      *
      * @param model the page's model of the candidate
      * @param drive the drive in the slot
      * @param censorBelow the value of {@code editing.preview_censor_below}
+     * @param layerGender the sex to show for the selected layer, or null for the usual preview
      */
-    boolean showsAgain(Object model, Object drive, int censorBelow) {
-        if (model == this.model && drive == this.drive && censorBelow == this.censorBelow) {
+    boolean showsAgain(Object model, Object drive, int censorBelow, @Nullable Gender layerGender) {
+        if (model == this.model
+                && drive == this.drive
+                && censorBelow == this.censorBelow
+                && layerGender == this.layerGender) {
             return false;
         }
+        this.layerGender = layerGender;
         this.model = model;
         this.drive = drive;
         this.censorBelow = censorBelow;
@@ -83,9 +93,9 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * Gives the animal the genome that it shows for a candidate ({@link #shownGenome(DinoData,
-     * EditModel.Sources)}); does nothing with no animal. Call it when the page's model changes, not
-     * per frame: it works the donor tints out again.
+     * Gives the animal the preview genome for the selected layer. Call only when
+     * {@link #showsAgain(Object, Object, int, Gender)} reports a change, because this computes
+     * the donor tints again.
      *
      * @param candidate the candidate genome
      * @param sources what the page knows besides the candidate
@@ -93,7 +103,7 @@ final class PreviewSubject<A> {
     void showGenome(DinoData candidate, EditModel.Sources sources) {
         A shown = this.animal;
         if (shown != null) {
-            this.animals.setGenome(shown, shownGenome(candidate, sources));
+            this.animals.setGenome(shown, shownGenome(candidate, sources, this.layerGender));
         }
     }
 
@@ -111,8 +121,14 @@ final class PreviewSubject<A> {
      * @return the genome to show
      */
     static DinoData shownGenome(DinoData candidate, EditModel.Sources sources) {
+        return shownGenome(candidate, sources, null);
+    }
+
+    static DinoData shownGenome(
+            DinoData candidate, EditModel.Sources sources, @Nullable Gender layerGender) {
         DinoData looked = withShownVariant(candidate, sources);
-        DinoData shown = shownGenome(looked);
+        DinoData shown =
+                layerGender == null ? shownGenome(looked) : withShownGender(looked, layerGender);
         Map<VariantLayer, LayerColour> tints =
                 DonorTint.preview(
                         looked,
@@ -204,6 +220,7 @@ final class PreviewSubject<A> {
         this.model = null;
         this.drive = null;
         this.censorBelow = NO_CENSOR_VALUE;
+        this.layerGender = null;
         this.base = null;
         this.animal = null;
         this.scale = Float.NaN;

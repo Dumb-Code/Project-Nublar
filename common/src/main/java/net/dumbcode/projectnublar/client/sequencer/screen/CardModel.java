@@ -70,6 +70,7 @@ final class CardModel {
 
     private final int[] ringEdge = new int[RING_RADIUS_Y + 1];
     private Area area = Area.WIDE;
+    private ScreenRectangle animalRoom;
     private @Nullable LivingEntity animal;
     private CardFit.Size size = new CardFit.Size(1, 1, 0);
     private float pixelsPerBlock;
@@ -112,7 +113,7 @@ final class CardModel {
     CardModel(LegacyEntityPreview previews, PreviewView view) {
         this.previews = Objects.requireNonNull(previews, "previews");
         this.view = Objects.requireNonNull(view, "view");
-        setArea(Area.WIDE);
+        this.animalRoom = ScreenRectangle.empty();
     }
 
     /**
@@ -173,12 +174,13 @@ final class CardModel {
 
     /**
      * Sets the model area. Call it when the screen places its parts, on open and on resize, and
-     * when the Inspect view opens or closes.
+     * when the Inspect view opens or closes. The visible room excludes the name's row.
      */
-    void setArea(Area area) {
+    void setArea(Area area, ScreenRectangle animalRoom) {
         this.area = area;
+        this.animalRoom = animalRoom;
         this.pictureKey = new Object();
-        fit();
+        fit(this.size);
         for (int pixelRow = 0; pixelRow < this.ringEdge.length; pixelRow++) {
             this.ringHole[pixelRow] = ellipseHalfWidth(pixelRow, -0.5);
             this.ringEdge[pixelRow] = ellipseHalfWidth(pixelRow, 0.5);
@@ -222,8 +224,7 @@ final class CardModel {
             followSex(dinosaur.getDinoData(), dinosaur::setDinoData);
         }
         this.animal = living;
-        this.size = sizeOf(living);
-        fit();
+        fit(sizeOf(living));
     }
 
     /**
@@ -240,7 +241,8 @@ final class CardModel {
     }
 
     /** Sizes the animal so that it fills the area and never leaves it while it turns. */
-    private void fit() {
+    void fit(CardFit.Size size) {
+        this.size = size;
         this.pixelsPerBlock =
                 fitPixelsPerBlock(
                         this.size.length(),
@@ -337,7 +339,7 @@ final class CardModel {
                 right - 1,
                 bottom - 1,
                 this.pixelsPerBlock * this.view.zoom(),
-                null,
+                this.animalRoom,
                 still);
     }
 

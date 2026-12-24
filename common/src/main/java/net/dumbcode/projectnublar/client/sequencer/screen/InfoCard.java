@@ -290,7 +290,6 @@ final class InfoCard {
                                 this.y + this.places.modelY,
                                 area.width(),
                                 area.height());
-        this.model.setArea(area);
         this.view.clampPan(
                 this.modelBox.left(),
                 this.modelBox.top(),
@@ -299,12 +298,24 @@ final class InfoCard {
         int nameInset = this.inspecting ? INSPECT_INSET : this.places.nameStep;
         this.nameX = this.modelBox.left() + (this.inspecting ? INSPECT_NAME_X : nameInset);
         this.nameY = this.modelBox.top() + nameInset;
+        this.model.setArea(area, animalRoom());
         int buttonRight = this.modelBox.right() - (this.inspecting ? INSPECT_INSET : 0);
         int buttonX = buttonRight - PreviewInspectButton.WIDTH;
         this.sexButton.setPosition(buttonX, this.nameY);
         this.inspectButton.setPosition(
                 buttonX, this.modelBox.bottom() - BUTTON_ROOM_BELOW - PreviewInspectButton.HEIGHT);
         refresh();
+    }
+
+    ScreenRectangle animalRoom() {
+        return animalRoom(this.modelBox, this.nameY, this.inspecting);
+    }
+
+    /** The name slides down with the model. Keep its whole row clear even during a pan. */
+    static ScreenRectangle animalRoom(ScreenRectangle box, int nameY, boolean inspecting) {
+        int top = nameY + NAME_HEIGHT + (inspecting ? 0 : SLIDE_PIXELS);
+        // The picture limits the sides. Leave it free to slide horizontally with the page.
+        return new ScreenRectangle(0, top, box.right() + box.width(), box.bottom() - top);
     }
 
     /** Returns the controls in the order of their clicks: the buttons over the hand. */

@@ -169,6 +169,14 @@ class ShareSliderTest {
     }
 
     @Test
+    void theHandleFitsTheHeightOfTheTrack() {
+        ShareSlider slider = slider();
+        assertEquals(10, slider.handleHeight());
+        slider.setRectangle(68, 7, X, 60);
+        assertEquals(7, slider.handleHeight());
+    }
+
+    @Test
     void theSetValueOfThePageCallsNothing() {
         ShareSlider slider = slider();
         slider.setValue(40);

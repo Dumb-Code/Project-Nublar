@@ -28,18 +28,18 @@ final class ColourTools {
     static final List<ColourRules.Setting> SETTINGS = List.of(ColourRules.Setting.values());
 
     /** The rows of the sliders, each a name over its track. */
-    static final int SLIDER_PITCH = 13;
+    static final int SLIDER_PITCH = 16;
 
     private static final int WHEEL_SIZE = 82;
     private static final int STRIP_WIDTH = 3;
     private static final int SLIDER_WIDTH = 68;
 
-    /** The track's middle 11 px under its name's top, as in C5 B; the handle reaches under it. */
-    private static final int SLIDER_DOWN = 6;
+    /** Leave the full line of the name and its shadow above the handle. */
+    private static final int SLIDER_DOWN = 9;
 
     /**
      * The height of a slider's click room: from its top to the next name, so the rows of a name and
-     * of a slider never share a pixel. The handle draws 3 px further down.
+     * of a slider never share a pixel.
      */
     static final int SLIDER_HIT = SLIDER_PITCH - SLIDER_DOWN;
 

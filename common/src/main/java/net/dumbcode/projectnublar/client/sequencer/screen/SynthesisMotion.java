@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import net.dumbcode.projectnublar.gui.motion.Easing;
+import net.minecraft.util.ARGB;
 
 /** The Synthesis start and float (D930). Times are in seconds and distances are in GUI pixels. */
 final class SynthesisMotion {
@@ -9,6 +10,9 @@ final class SynthesisMotion {
     static final double OPEN_AT = 1.0;
     static final double RUN_CYAN = 0.55;
     static final double RUN_GLOW = 0.75;
+
+    /** Start value for the share of ring light visible behind a number. */
+    private static final float RING_LIGHT_BEHIND_NUMBER = 0.35F;
 
     private static final double CLOSE_SECONDS = 0.94;
     private static final double OPEN_RAMP_FRACTION = 0.12;
@@ -60,6 +64,11 @@ final class SynthesisMotion {
 
     private SynthesisMotion() {
         throw new AssertionError("No instances");
+    }
+
+    /** Restore the frame behind each number, with the same dimming as the start motion. */
+    static int numberShade(double dim) {
+        return ARGB.color(1 - RING_LIGHT_BEHIND_NUMBER, ARGB.gray((float) (1 - dim)));
     }
 
     private static double smooth(double fraction) {

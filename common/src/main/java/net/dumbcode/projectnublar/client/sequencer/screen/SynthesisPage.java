@@ -78,6 +78,7 @@ final class SynthesisPage implements SequencerPage {
     private int screenLeft;
     private int countdownX;
     private int countdownY;
+    private int countdownWidth;
     private int riskLeft;
     private int stripX;
     private ScreenRectangle embryo = ScreenRectangle.empty();
@@ -376,6 +377,7 @@ final class SynthesisPage implements SequencerPage {
                                     KEY + "time.minutes",
                                     seconds / SECONDS_PER_MINUTE,
                                     seconds % SECONDS_PER_MINUTE);
+            this.countdownWidth = this.screen.getFont().width(this.countdown);
         }
         this.timeTip =
                 seconds < SECONDS_PER_MINUTE
@@ -650,12 +652,34 @@ final class SynthesisPage implements SequencerPage {
                     SynthesisLayout.TEXTURE_WIDTH,
                     SynthesisLayout.TEXTURE_HEIGHT);
         }
+        shadeNumber(
+                graphics,
+                this.countdownX - this.countdownWidth / 2,
+                this.countdownY,
+                this.countdownWidth,
+                0);
         graphics.centeredText(
                 font,
                 this.countdown,
                 this.countdownX,
                 this.countdownY,
                 MotionSettings.contrast().dimText());
+    }
+
+    /** The frame stripes are flat across each row, also where the narrow frame joins its halves. */
+    private void shadeNumber(GuiGraphicsExtractor graphics, int x, int y, int width, double dim) {
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                SequencerSprites.FRAME,
+                x,
+                y,
+                x - this.left,
+                y - this.top,
+                width,
+                SynthesisLayout.TEXT_HEIGHT,
+                SequencerSprites.FRAME_TEXTURE_WIDTH,
+                SequencerSprites.FRAME_TEXTURE_HEIGHT,
+                SynthesisMotion.numberShade(dim));
     }
 
     private void extractSlots(GuiGraphicsExtractor graphics, Font font) {
@@ -846,6 +870,12 @@ final class SynthesisPage implements SequencerPage {
             updateText(font, level, limit);
             graphics.text(
                     font, this.fittedName.shown(), this.fill.left(), this.nameY, colour, true);
+            shadeNumber(
+                    graphics,
+                    this.amountX,
+                    this.amountY,
+                    this.amountRight - this.amountX,
+                    clock.dim());
             graphics.text(
                     font,
                     this.amount,

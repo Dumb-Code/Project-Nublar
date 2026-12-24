@@ -29,10 +29,9 @@ import net.minecraft.util.Mth;
  * the screen passes the sprites and the colours. Client thread only.
  */
 public final class ShareSlider extends AbstractWidget {
-    /** The height of the widget in GUI pixels: the handle's height. */
+    /** The default height of the widget and the maximum height of its handle in GUI pixels. */
     public static final int HEIGHT = 10;
 
-    private static final int TRACK_TOP = 3;
     private static final int TRACK_HEIGHT = 4;
     private static final int HANDLE_WIDTH = 2;
     private static final int GAP = 1;
@@ -231,7 +230,8 @@ public final class ShareSlider extends AbstractWidget {
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         int left = getX();
         int right = getX() + getWidth();
-        int trackY = getY() + TRACK_TOP;
+        int height = handleHeight();
+        int trackY = getY() + (height - TRACK_HEIGHT) / 2;
         int handle = handleCentre();
         int gap = GAP + HANDLE_WIDTH / 2;
         this.colours.extractGradient(
@@ -244,7 +244,12 @@ public final class ShareSlider extends AbstractWidget {
                 trackY + 1,
                 END_DOT_SIZE,
                 END_DOT_SIZE);
-        blit(graphics, this.look.handle(), handle - HANDLE_WIDTH / 2, getY(), HANDLE_WIDTH, HEIGHT);
+        blit(graphics, this.look.handle(), handle - HANDLE_WIDTH / 2, getY(), HANDLE_WIDTH, height);
+    }
+
+    /** Returns the height of the handle, limited to the room of the slider. */
+    public int handleHeight() {
+        return Math.min(HEIGHT, getHeight());
     }
 
     /** The handle's middle: its share of the track, kept 2 px inside each end. */

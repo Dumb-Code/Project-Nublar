@@ -22,8 +22,8 @@ import org.jetbrains.annotations.Nullable;
  *       and the three newest slices flash. The light is drawn in 5 px slices of {@code
  *       helix_light}.
  *   <li>When a run ends ({@link #finish}), one sweep of light crosses the full helix. The helix
- *       stays full for the 0.8 s of the sweep, also when the next sample runs already.
- *   <li>The lit part has a soft glow while a sample runs and while the result is in the machine.
+ *       stays full for the 0.8 s of the sweep if the next sample is in place.
+ *   <li>With no sample the helix is dark, even if a leftover waits in the machine.
  *   <li>The text under the pointer gives the time left and the percent ("9s (13%)").
  * </ul>
  *
@@ -169,6 +169,12 @@ final class HelixTrack {
         double stepSeconds = Math.max(0, nowSeconds - this.nowSeconds);
         this.nowSeconds = nowSeconds;
         this.run = run;
+        if (run == Run.EMPTY) {
+            this.sweeping = false;
+            // The next sample must show its saved progress without a transition from zero.
+            this.stepped = false;
+            return;
+        }
         if (this.sweeping
                 && (MotionSettings.reducedMotion()
                         || nowSeconds - this.sweepStart >= SWEEP_SECONDS)) {
@@ -192,6 +198,9 @@ final class HelixTrack {
 
     /** Returns the width of the lit part at this frame in whole GUI pixels. */
     int litWidth() {
+        if (this.run == Run.EMPTY) {
+            return 0;
+        }
         return Math.clamp((long) Math.floor(WIDTH * this.progress.value()), 0, WIDTH);
     }
 
@@ -309,7 +318,7 @@ final class HelixTrack {
             double pulse =
                     MotionSettings.reducedMotion() ? 0 : Math.sin(this.nowSeconds * RUN_PULSE_RATE);
             blur = RUN_BLUR + RUN_BLUR_PULSE * pulse;
-        } else if (this.sweeping || this.run == Run.DONE) {
+        } else if (this.sweeping) {
             blur = DONE_BLUR;
         } else {
             return;
@@ -376,12 +385,12 @@ final class HelixTrack {
 
     /** What the machine does, as far as the helix shows it. */
     enum Run {
+        /** No sample, even if the last run left an item. */
+        EMPTY,
         /** Nothing runs: the helix shows its progress with no light and no glow. */
         NONE,
         /** A sample runs and makes progress. */
-        RUNNING,
-        /** The last run ended, and its leftover item waits in the machine. */
-        DONE
+        RUNNING
     }
 
     /** Takes the slices of light of one frame. */

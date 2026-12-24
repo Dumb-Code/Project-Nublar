@@ -27,6 +27,14 @@ class EditNarrowLayoutTest {
     }
 
     @Test
+    void theLineEndsAtThePreview() {
+        for (boolean narrow : new boolean[] {true, false}) {
+            EditLayout layout = EditLayout.forFrame(narrow);
+            assertEquals(layout.preview.left(), 96 + EditPage.subLineWidth(layout));
+        }
+    }
+
+    @Test
     void bothViewsFitBelowTheTabsWithAndWithoutTheSidePanel() {
         EditLayout layout = EditLayout.forFrame(true);
         assertEquals(new ScreenRectangle(105, 33, 205, 91), layout.preview);

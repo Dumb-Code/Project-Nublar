@@ -89,7 +89,6 @@ final class EditPage implements SequencerPage {
     private static final int SUB_LINE_Y = 33;
     private static final int SUB_LINE_U = 112;
     private static final int SUB_LINE_V = 33;
-    private static final int SUB_LINE_WIDTH = 130;
     private static final int SUB_LINE_HEIGHT = 1;
 
     private final SequencerScreen screen;
@@ -662,6 +661,10 @@ final class EditPage implements SequencerPage {
         return this.presetSave;
     }
 
+    static int subLineWidth(EditLayout layout) {
+        return layout.preview.left() - SUB_LINE_X;
+    }
+
     private void extractPageArt(GuiGraphicsExtractor graphics) {
         if (this.layout.narrow) {
             graphics.blit(
@@ -671,7 +674,7 @@ final class EditPage implements SequencerPage {
                     this.top + SUB_LINE_Y,
                     SUB_LINE_U,
                     SUB_LINE_V,
-                    SUB_LINE_WIDTH,
+                    subLineWidth(this.layout),
                     SUB_LINE_HEIGHT,
                     SEQUENCE_PAGE_WIDTH,
                     SequencerFrameLayout.HEIGHT,
@@ -793,7 +796,8 @@ final class EditPage implements SequencerPage {
         if (this.candidate.hasModel()) {
             // The one value of the editing file that the preview reads: no list copy per frame.
             int censorBelow = NublarConfig.editing().previewCensorBelow();
-            this.preview.follow(shownModel(), this.shownDrive, censorBelow);
+            this.preview.follow(
+                    shownModel(), this.shownDrive, censorBelow, this.colour.previewGender());
         }
         this.preview.extract(
                 graphics,

@@ -43,7 +43,7 @@ class HelixTrackTest {
     void theFillFollowsTheProgress() {
         assertEquals(0, track(0, Run.NONE).litWidth());
         assertEquals(101, track(0.42, Run.RUNNING).litWidth());
-        assertEquals(241, track(1, Run.DONE).litWidth());
+        assertEquals(241, track(1, Run.RUNNING).litWidth());
     }
 
     @Test
@@ -88,10 +88,25 @@ class HelixTrackTest {
     }
 
     @Test
+    void theHelixIsDarkWithoutASampleAndKeepsItsProgress() {
+        HelixTrack track = track(0.42, Run.RUNNING);
+        assertEquals(101, track.litWidth());
+        assertFalse(light(track).isEmpty());
+        track.finish(0);
+        track.step(FRAME, 0.42, Run.EMPTY);
+        assertEquals(0, track.litWidth());
+        assertFalse(track.showsReadHead());
+        assertEquals(List.of(), light(track));
+        track.step(2 * FRAME, 0.42, Run.RUNNING);
+        assertEquals(101, track.litWidth());
+        assertFalse(light(track).isEmpty());
+    }
+
+    @Test
     void withNoRunThereIsNoLight() {
         assertEquals(List.of(), light(track(0.42, Run.NONE)));
         assertFalse(track(0.42, Run.NONE).showsReadHead());
-        assertEquals(List.of(), light(track(1, Run.DONE)), "an old result does not sweep");
+        assertEquals(List.of(), light(track(1, Run.EMPTY)), "an old result does not sweep");
     }
 
     @Test
@@ -112,7 +127,7 @@ class HelixTrackTest {
         }
         assertTrue(reached > 230, "the sweep reached " + reached);
 
-        track.step(10.9, 1, Run.DONE);
+        track.step(10.9, 1, Run.NONE);
         assertEquals(List.of(), light(track), "one sweep, then it ends");
     }
 

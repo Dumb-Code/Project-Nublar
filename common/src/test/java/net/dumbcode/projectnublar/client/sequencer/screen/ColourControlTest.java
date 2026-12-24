@@ -82,6 +82,8 @@ class ColourControlTest {
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
     private static final VariantLayer STRIPES = VariantLayer.ownSet("stripes");
+    private static final VariantLayer FEET = VariantLayer.ownSet("feet");
+    private static final VariantLayer YELLOW = VariantLayer.ownSet("yellow");
     private static final int TURTLE_GREEN = 0x4E9E40;
     private static final int TURTLE_OLIVE = 0x8FA84A;
     private static final int RED = 0xFF0000;
@@ -510,6 +512,66 @@ class ColourControlTest {
         assertEquals(ARGB.opaque(PAINTED), tools.fill().top());
     }
 
+    /** The Tyrannosaurus layers on the stand-in animal. */
+    private static EditModel tyrannosaurus() {
+        BaseSpecies species = new BaseSpecies(true, false, false, List.of(VariantLayer.OWN_SET),
+                List.of(new BaseSpecies.ColourLayer(BASE, null),
+                        new BaseSpecies.ColourLayer(FEET, Gender.MALE),
+                        new BaseSpecies.ColourLayer(YELLOW, Gender.MALE)));
+        return model(horse(0), species);
+    }
+
+    @Test
+    void aLayerOfOneSexShowsThatSexOnRandom() {
+        EditModel random = tyrannosaurus();
+        List<SpeciesProjection> before = List.copyOf(SpeciesRegistry.projections().values());
+        var projection = new SpeciesProjection(EntityType.getKey(EntityTypes.HORSE), 1.6F, "",
+                List.of(painted(FEET, Gender.MALE, PAINTED), painted(FEET, Gender.FEMALE, RED),
+                        painted(YELLOW, Gender.MALE, TURTLE_OLIVE),
+                        painted(YELLOW, Gender.FEMALE, RED)));
+        try {
+            SpeciesRegistry.acceptProjections(List.of(projection));
+            ColourControl.LayerTools tools = layerTools(100, changes -> {});
+            for (VariantLayer key : List.of(FEET, YELLOW)) {
+                assertTrue(ColourRules.layers(random).contains(key));
+                tools.follow(random, key, LayerColour.UNSET, null);
+                assertEquals(Gender.MALE, tools.previewGender(true));
+                int expected = key.equals(FEET) ? PAINTED : TURTLE_OLIVE;
+                assertEquals(expected, ColourRules.startRgb(random, key));
+                assertEquals(ARGB.opaque(expected), tools.widgets.fill().top());
+            }
+        } finally {
+            SpeciesRegistry.acceptProjections(before);
+        }
+    }
+
+    @Test
+    void aSharedLayerAndAClosedWindowShowThePreviewAsToday() {
+        EditModel random = tyrannosaurus();
+        ColourControl.LayerTools tools = layerTools(100, changes -> {});
+        tools.follow(random, FEET, LayerColour.UNSET, null);
+        assertEquals(Gender.MALE, tools.previewGender(true));
+        assertNull(tools.previewGender(false));
+        tools.follow(random, BASE, LayerColour.UNSET, null);
+        assertNull(tools.previewGender(true));
+        EditModel female = model(horse(0).withGenderChoice(GenderChoice.FEMALE, true),
+                random.sources().base());
+        assertNull(ColourRules.layerGender(female, FEET));
+    }
+
+    @Test
+    void theGenderChoiceStaysRandom() {
+        EditModel model = tyrannosaurus();
+        DinoData candidate = model.candidate();
+        Gender sex = ColourRules.layerGender(model, FEET);
+        DinoData shown = PreviewSubject.shownGenome(candidate, model.sources(), sex);
+        assertEquals(Gender.MALE, shown.gender());
+        assertEquals(GenderChoice.RANDOM, shown.genderChoice());
+        assertFalse(candidate.isGenderRolled());
+        assertEquals(GenderChoice.RANDOM, candidate.genderChoice());
+        assertEquals(candidate, model.candidate());
+    }
+
     /** The sexes are painted differently, and the layers of both show while the sex is Random. */
     @Test
     void theWindowReadsThePaintedColourOfTheSexThatThePreviewShows() {
@@ -934,6 +996,25 @@ class ColourControlTest {
         Map<VariantLayer, LayerColour> tried =
                 ColourRules.swatchTry(Map.of(), targets, TURTLE_GREEN, true);
         assertEquals(EditVerdict.OK, model(genome.withLayerColours(tried), noBase).verdict());
+    }
+
+    @Test
+    void noSliderHandleTouchesALabel() {
+        ColourTools tools = new ColourTools(ContrastLevel.STANDARD, changes -> {});
+        tools.place(0, 0, 90, 4, 101);
+        for (int index = 0; index < 3; index++) {
+            ShareSlider slider = tools.slider(index);
+            int label = 101 + index * ColourTools.SLIDER_PITCH;
+            for (int percent : List.of(0, 100)) {
+                slider.setValue(percent);
+                int left = ShareSlider.handleLeft(slider.getWidth(), percent);
+                assertTrue(left >= 0 && left + 2 <= slider.getWidth());
+                assertTrue(slider.getY() >= label + 9);
+                int bottom = slider.getY() + slider.handleHeight();
+                assertTrue(bottom <= label + ColourTools.SLIDER_PITCH);
+                assertTrue(bottom <= 150, "button row");
+            }
+        }
     }
 
     @Test
