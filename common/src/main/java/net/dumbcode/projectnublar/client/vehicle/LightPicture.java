@@ -85,9 +85,7 @@ final class LightPicture extends DynamicTexture {
     static RenderType halo() {
         if (halo == null) {
             Identifier name = Constants.modLoc("dynamic/vehicle_halo");
-            halo =
-                    RenderTypes.eyes(
-                            register(name, SPOT_SIZE, SPOT_SIZE, LightPicture::spotPixel));
+            halo = RenderTypes.eyes(register(name, SPOT_SIZE, SPOT_SIZE, LightPicture::spotPixel));
         }
         return halo;
     }

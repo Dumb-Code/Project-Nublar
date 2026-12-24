@@ -177,7 +177,7 @@ final class LitColumns {
                 nextZ += perZ;
             }
             int between = find(x, z);
-            if (between >= 0 && isHigh(between, lampUp)) {
+            if (between >= 0) {
                 double leaves = Math.min(way, Math.min(nextX, nextZ));
                 double spread = way / (way - (enters + leaves) / 2.0);
                 dark = Math.max(dark, darkness(stands[between], lampUp, spread, own));

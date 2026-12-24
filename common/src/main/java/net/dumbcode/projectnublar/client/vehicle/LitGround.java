@@ -268,14 +268,13 @@ final class LitGround {
         }
 
         /**
-         * Returns how far a height is over all that the vehicle could stand on there: the plane, the
-         * level and what lies between them. Under all of that it is below 0. So the light stays on
-         * the road while a car tips over the top of a climb.
+         * Returns how far a height is over all that the vehicle could stand on there: the plane,
+         * the level and what lies between them. Under all of that it is below 0. So the light stays
+         * on the road while a car tips over the top of a climb.
          */
         private double over(double height, double forward, double left) {
             double flat = at(forward, left);
-            return height
-                    - Math.clamp(height, Math.min(flat, lowLevel), Math.max(flat, highLevel));
+            return height - Math.clamp(height, Math.min(flat, lowLevel), Math.max(flat, highLevel));
         }
     }
 
@@ -480,8 +479,8 @@ final class LitGround {
 
     /**
      * Returns the top of a wall: the light meets it at the height of the lamps, and the wall ends
-     * at the first block above that which lets light through. With such a block at that height there
-     * is no wall, and the answer is the height of the road.
+     * at the first block above that which lets light through. With such a block at that height
+     * there is no wall, and the answer is the height of the road.
      */
     private double wallTop(BlockGetter blocks, double road, double surface) {
         int ceiling = Mth.floor(highest);
@@ -708,7 +707,8 @@ final class LitGround {
                             columns.top[quad],
                             place.forwardOf(x + 0.5, z + 0.5),
                             place.leftOf(x + 0.5, z + 0.5));
-            double wanted = columns.wanted[quad] * offRoad(Math.abs(over));
+            double stands = columns.top[quad] - columns.road[columns.cell(x, z)];
+            double wanted = columns.wanted[quad] * offRoad(Math.abs(over)) * onWall(stands);
             if (shadeSeen && wanted > 0.0) {
                 wanted *= 1.0 - columns.shade(quad, over, lampX, lampZ, lampUp);
             }
@@ -724,6 +724,14 @@ final class LitGround {
     /** Returns what the way of a top off the road, up or down, leaves of its light. */
     private static double offRoad(double way) {
         return Math.clamp((REACH - way) / (REACH - FULL_REACH), 0.0, 1.0);
+    }
+
+    /**
+     * Returns what the top of a wall keeps of its light: from a block over the lamps on nothing,
+     * for they cannot shine on it from below. The steps of a hill are road and keep all.
+     */
+    private double onWall(double stands) {
+        return stands > LEDGE ? Math.clamp(1.0 - (stands - lampUp), 0.0, 1.0) : 1.0;
     }
 
     /** Returns the share that a top had in the tick before; a new column starts as it is. */

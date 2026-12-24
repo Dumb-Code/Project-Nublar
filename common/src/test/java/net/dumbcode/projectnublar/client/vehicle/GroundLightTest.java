@@ -227,16 +227,33 @@ class GroundLightTest {
             Car car = new Car(kind, world, 0.0, 0.5, 0.0F);
             car.tick();
             for (Quad quad : car.road(1.0F)) {
-                double x = quad.corners[0].x;
+                // Neither the top of the wall nor the ground behind it has light.
+                assertTrue(quad.corners[0].x < 3.0, "light at x " + quad.corners[0].x);
                 for (Corner corner : quad.corners) {
-                    if (x < 3.0) {
-                        assertEquals(FULL, corner.alpha, EXACT);
-                    } else {
-                        // The top of the wall is 3 blocks up: (9 − 3) ÷ 8, and none behind.
-                        assertEquals(67.0, quad.top(), EXACT);
-                        assertEquals(FULL * 0.75, corner.alpha, STEP);
+                    assertEquals(FULL, corner.alpha, EXACT);
+                }
+            }
+        }
+    }
+
+    /** The lamps are 1.4 blocks up: a bright strip on a wall would look as if light leaks out. */
+    @Test
+    void theTopOfAWallIsDarkAndAStepOfTheRoadIsLit() {
+        double[] expected = {1.0, 0.376, 0.0, 0.0, 0.0};
+        for (VehicleKind kind : VehicleKind.values()) {
+            for (int high = 1; high <= 5; high++) {
+                World world = new World().fill(-20, 64, 10, 20, 63 + high, 10, Blocks.STONE);
+                Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
+                car.tick();
+                double most = 0.0;
+                for (Quad quad : car.road(1.0F)) {
+                    if (quad.top() > GROUND + 0.5) {
+                        most = Math.max(most, quad.corners[0].alpha);
                     }
                 }
+                // The lamps of the truck are 0.07 lower: at 2 blocks it has 0.32.
+                double off = high == 2 ? 0.02 : EXACT;
+                assertEquals(FULL * expected[high - 1], most, off, kind + ", " + high + " high");
             }
         }
     }
@@ -283,6 +300,21 @@ class GroundLightTest {
         };
     }
 
+    /** The plane of the car then goes over the wall, as that of a car that drives up to a hill. */
+    @Test
+    void theRoadBehindAWallStaysDarkWhileAKerbLiftsTheNose() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            World world = new World().fill(-20, 64, 10, 20, 65, 10, Blocks.STONE);
+            Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
+            car.tilt(17.0, 0.0);
+            car.tick();
+            assertEquals(0.30, car.light(4.0), 0.01);
+            for (double ahead = 12.0; ahead < 34.0; ahead += 0.5) {
+                assertEquals(0.0, car.light(ahead), EXACT, kind + " at " + ahead);
+            }
+        }
+    }
+
     /** As the real light: what a player sees through does not stop it. */
     @Test
     void glassAndLeavesThrowNoShade() {
@@ -307,14 +339,28 @@ class GroundLightTest {
     void aWallEndsWhereItsGlassBegins() {
         World world = new World().fill(-20, 64, 10, 20, 65, 10, Blocks.STONE);
         world.fill(-20, 66, 10, 20, 69, 10, Blocks.GLASS);
-        // 20 blocks behind it a tower stands higher than the shade of the stone and lower than
-        // that of the glass.
-        world.fill(-20, 64, 20, 20, 68, 20, Blocks.STONE);
+        // The low wall behind it is higher than the shade of the stone and lower than that of the
+        // glass.
+        world.fill(-20, 64, 12, 20, 65, 12, Blocks.STONE);
         Car car = new Car(VehicleKind.JEEP, world, 0.5, 0.5, 0.0F);
         car.tick();
         assertEquals(0.0, car.light(12.0), EXACT);
-        // Its top is 5 blocks up: (9 − 5) ÷ 8.
-        assertEquals(0.5 * FULL, topAt(car.road(1.0F), 0, 20).corners[0].alpha, STEP);
+        // 2 blocks up: (9 − 2) ÷ 8, and 0.43 as the top of a wall.
+        assertEquals(0.376 * FULL, topAt(car.road(1.0F), 0, 12).corners[0].alpha, STEP);
+    }
+
+    /** The light meets the wall above its foot, which would let light through. */
+    @Test
+    void aWallOnAFootOfSlabsThrowsItsShade() {
+        World world = new World().fill(-20, 64, 10, 20, 64, 10, Blocks.STONE_SLAB);
+        world.fill(-20, 65, 10, 20, 67, 10, Blocks.STONE);
+        for (VehicleKind kind : VehicleKind.values()) {
+            Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
+            car.tick();
+            assertEquals(0.30, car.light(4.0), 0.01);
+            assertEquals(0.0, car.light(12.0), EXACT);
+            assertEquals(0.0, car.light(20.0), EXACT);
+        }
     }
 
     private static Quad topAt(List<Quad> quads, int x, int z) {
@@ -547,22 +593,26 @@ class GroundLightTest {
         assertEquals(0.160, car.light(12.0), 0.01);
     }
 
-    /** The plane of a car that levels out leaves a cliff far ahead faster than its light fades. */
+    /** The plane of a car that levels out leaves a hill far ahead faster than its light fades. */
     @Test
     void aTopThatGoesOutOfReachFadesAndDoesNotVanish() {
-        World world = new World().fill(-30, 64, 34, 30, 79, 60, Blocks.STONE);
+        // A slope of 1 in 1 from z 18 on: from z 35 on it is 18 blocks up.
+        World world =
+                new World((x, y, z) ->
+                        (y < GROUND + Math.clamp(z - 17, 0, 18) ? Blocks.STONE : Blocks.AIR)
+                                .defaultBlockState());
         Car car = new Car(VehicleKind.JEEP, world, 0.5, 0.5, 0.0F);
         car.tilt(26.0, 0.0);
         car.tick();
         car.tilt(0.0, 0.0);
         for (double alpha : new double[] {0.24, 0.18, 0.12, 0.06, 0.0}) {
             car.tick();
-            Quad edge = topAt(car.road(1.0F), 0, 34);
-            assertEquals(80.0, edge.top(), EXACT);
-            assertEquals(alpha, edge.corners[0].alpha, STEP);
+            Quad edge = topAt(car.road(1.0F), 0, 35);
+            assertEquals(82.0, edge.top(), EXACT);
+            assertEquals(alpha, edge.corners[1].alpha, STEP);
         }
         car.tick();
-        assertEquals(List.of(), tops(car.road(1.0F), 0, 34));
+        assertEquals(List.of(), tops(car.road(1.0F), 0, 35));
     }
 
     /** The road ahead of a fast car can come late. */
@@ -695,6 +745,24 @@ class GroundLightTest {
         assertEquals(shadow.primitiveTopology(), light.primitiveTopology());
         assertTrue(light.toString().contains("view_offset_z_layering"), light.toString());
         assertTrue(light.toString().contains("dynamic/any"), light.toString());
+    }
+
+    /**
+     * BSL shows both lights about twice as bright as the plain game. With 0.27 of their strength
+     * the road stays visible under them. The player switches his pack while the light is on.
+     */
+    @Test
+    void withAShaderPackBothLightsAreWeakerUntilItIsSwitchedOff() {
+        Car car = new Car(VehicleKind.JEEP, new World(), 0.5, 0.5, 0.0F);
+        car.lamps.braking = true;
+        car.tick();
+        car.light.dimForPack(true);
+        // 0.30 × 0.27 = 0.081 and 0.22 × 0.27 = 0.059: 20 and 15 of 255.
+        assertEquals(20.0 / 255.0, cornerAt(car.road(1.0F), 0.0, 10.0).alpha, EXACT);
+        assertEquals(15.0 / 255.0, car.shine(1.0F).getFirst().corners[0].alpha, EXACT);
+        car.light.dimForPack(false);
+        assertEquals(FULL, cornerAt(car.road(1.0F), 0.0, 10.0).alpha, EXACT);
+        assertEquals(56.0 / 255.0, car.shine(1.0F).getFirst().corners[0].alpha, EXACT);
     }
 
     // ---- Day, limits and switches ----
@@ -958,14 +1026,7 @@ class GroundLightTest {
             return Mth.ceil(GROUND + 0.5 * (z + 1)) - 1;
         }
 
-        World fill(
-                int x1,
-                int y1,
-                int z1,
-                int x2,
-                int y2,
-                int z2,
-                Block block) {
+        World fill(int x1, int y1, int z1, int x2, int y2, int z2, Block block) {
             for (int x = x1; x <= x2; x++) {
                 for (int y = y1; y <= y2; y++) {
                     for (int z = z1; z <= z2; z++) {

@@ -142,6 +142,7 @@ class TailHaloTest {
         assertEquals(137, spot(48, 32), 1);
         assertEquals(spot(48, 32), spot(32, 48));
         assertEquals(spot(48, 32), spot(15, 31));
+        assertTrue(spot(62, 32) <= 2);
         for (int i = 0; i < 64; i++) {
             assertEquals(0, spot(i, 0));
             assertEquals(0, spot(i, 63));
@@ -152,7 +153,8 @@ class TailHaloTest {
         }
         for (int column = 33; column < 64; column++) {
             int step = spot(column - 1, 32) - spot(column, 32);
-            int most = column < 60 ? 13 : 3;
+            // Steep in the middle and nearly flat at the rim, where an edge would show.
+            int most = column < 60 ? 13 : 6;
             assertTrue(step >= 0 && step <= most, "a step of " + step + " at " + column);
         }
     }

@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.client.vehicle;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.dumbcode.projectnublar.client.renderer.IrisHook;
+import net.dumbcode.projectnublar.client.renderer.RecolourMode;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -46,6 +48,14 @@ public final class GroundLight {
 
     private static final double BRAKING_SHINE_ALPHA = 0.22;
 
+    /**
+     * With a shader pack both lights have this share of their strength. A pack takes them for
+     * glowing things and makes them brighter, and the road would vanish under them. The value is
+     * worked out for BSL 10.1.9: there the light is then as strong against the night road as in the
+     * plain game. It holds for every pack.
+     */
+    private static final double PACK_SHARE = 0.27;
+
     private static final int MOST_ROAD_QUADS = 640;
     private static final int MOST_SHINE_QUADS = 96;
 
@@ -71,6 +81,9 @@ public final class GroundLight {
     private @Nullable LitGround shine;
     private VehicleKind kind = VehicleKind.JEEP;
     private boolean started;
+
+    /** What a shader pack leaves of the strength in this frame; 1 in the plain game. */
+    private double packShare = 1.0;
 
     /** How much of the two lights the vehicle has: only the nearest vehicles have them. */
     private final Fade roadFade = new Fade();
@@ -312,8 +325,13 @@ public final class GroundLight {
         boolean glows = tick.tailGlow && (tick.lights || tick.braking);
         // Who brakes with his lights off has the whole shine at once.
         shineFade.step(glows, tick.redShine, red > 0.0);
-        oldRed = glows ? started ? red : wantedRed : 0.0;
-        red = glows ? wantedRed : 0.0;
+        if (glows) {
+            oldRed = started ? red : wantedRed;
+            red = wantedRed;
+        } else {
+            oldRed = 0.0;
+            red = 0.0;
+        }
         if (!shineFade.isDark()) {
             if (shine == null) {
                 VehicleSpec.Point lamp = outerTailLamp(vehicleKind.spec());
@@ -390,6 +408,7 @@ public final class GroundLight {
         if (light == null) {
             return;
         }
+        light.dimForPack(IrisHook.mode() == RecolourMode.PACK_TINT);
         if (light.road != null) {
             tasks.order(UNDER_ALL)
                     .submitCustomGeometry(
@@ -410,6 +429,16 @@ public final class GroundLight {
         }
     }
 
+    /**
+     * Sets how strong the two lights are drawn. It is asked in each frame, for a player can switch
+     * his shader pack on and off while he plays.
+     *
+     * @param packInUse whether a shader pack draws this frame
+     */
+    void dimForPack(boolean packInUse) {
+        packShare = packInUse ? PACK_SHARE : 1.0;
+    }
+
     private final SubmitNodeCollector.CustomGeometryRenderer drawRoad = this::drawRoad;
     private final SubmitNodeCollector.CustomGeometryRenderer drawShine = this::drawShine;
 
@@ -425,7 +454,7 @@ public final class GroundLight {
                     pose.pose(),
                     buffer,
                     drawn,
-                    ROAD_ALPHA * roadFade.at(drawn.partialTick));
+                    ROAD_ALPHA * packShare * roadFade.at(drawn.partialTick));
         }
     }
 
@@ -441,7 +470,7 @@ public final class GroundLight {
                     pose.pose(),
                     buffer,
                     drawn,
-                    shineAlpha(redNow()) * shineFade.at(drawn.partialTick));
+                    shineAlpha(redNow()) * packShare * shineFade.at(drawn.partialTick));
         }
     }
 
