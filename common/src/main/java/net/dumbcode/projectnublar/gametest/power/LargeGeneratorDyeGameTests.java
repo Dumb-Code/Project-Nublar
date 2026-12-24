@@ -200,6 +200,30 @@ public final class LargeGeneratorDyeGameTests {
         helper.succeed();
     }
 
+    /** The same tools that paint and wash a finished generator must wait for assembly. */
+    public static void dyeAndSpongeNameTheMissingGeneratorPart(GameTestHelper helper) {
+        var finished = place(helper);
+        dye(finished, 15, DyeColor.RED, 1);
+        tool(finished, 15, Items.WET_SPONGE, 2);
+        helper.assertTrue(finished.core().dye().isNone(), "sponge left paint");
+        helper.getLevel().removeBlock(finished.core().getBlockPos(), false);
+
+        var chassis = new ItemStack(ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
+        chassis.set(DataComponentInit.BODY_DYE.get(), DyeColor.LIME);
+        var machine = placeItem(helper, finished.player(), chassis);
+        assertColour(machine, DyeColor.LIME);
+        machine.assertPartFirst(
+                ItemInit.ADVANCED_GENERATOR_HOUSING.get(),
+                () -> tool(machine, 15, Items.DYE.pick(DyeColor.RED), 2));
+        assertColour(machine, DyeColor.LIME);
+        machine.addPart(machine.core().getBlockPos(), ItemInit.ADVANCED_GENERATOR_HOUSING.get());
+        machine.assertPartFirst(
+                ItemInit.ADVANCED_GENERATOR_POWER_RACK.get(),
+                () -> tool(machine, 15, Items.WET_SPONGE, 2));
+        assertColour(machine, DyeColor.LIME);
+        helper.succeed();
+    }
+
     /** A Chassis carries both components even before the player fits the Housing. */
     public static void theChassisCarriesTheDyeAndTheName(GameTestHelper helper) {
         var player = makeMenuPlayer(helper, CORE);

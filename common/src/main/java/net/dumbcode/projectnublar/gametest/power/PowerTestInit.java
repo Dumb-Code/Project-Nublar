@@ -945,6 +945,16 @@ public final class PowerTestInit {
                 () -> TurnedLabGameTests::aMirroredGeneratorPowersTheLineBesideAKeptTrip);
         TEST_FUNCTIONS.register("amirroredgeneratortripswhentherestoredlineoverloads",
                 () -> TurnedLabGameTests::aMirroredGeneratorTripsWhenTheRestoredLineOverloads);
+        TEST_FUNCTIONS.register("achassisontherooffillsthepreviewcells",
+                () -> GeneratorAssemblyGameTests::aChassisOnTheRoofFillsThePreviewCells);
+        TEST_FUNCTIONS.register("anidlesequencergoesdarkwhenonlyachassisremains",
+                () -> GeneratorAssemblyGameTests::anIdleSequencerGoesDarkWhenOnlyAChassisRemains);
+        TEST_FUNCTIONS.register("anoverloadbesideachassisstillridesandtrips",
+                () -> GeneratorAssemblyGameTests::anOverloadBesideAChassisStillRidesAndTrips);
+        TEST_FUNCTIONS.register("asparepartopensthefinishedgenerator",
+                () -> GeneratorAssemblyGameTests::aSparePartOpensTheFinishedGenerator);
+        TEST_FUNCTIONS.register("dyeandspongenamethemissinggeneratorpart",
+                () -> LargeGeneratorDyeGameTests::dyeAndSpongeNameTheMissingGeneratorPart);
     }
 
     private PowerTestInit() {

@@ -6,14 +6,16 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoa
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.build;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.parts;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 
 import java.util.List;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
-import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
+import net.dumbcode.projectnublar.item.LargeGeneratorItem;
 import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -23,13 +25,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
@@ -97,29 +100,83 @@ public final class GeneratorAssemblyGameTests {
         helper.succeed();
     }
 
-    /** The actual overlay packet names the missing Housing, and the rejected stack stays put. */
+    /** An early part names its prerequisite. A spare names the next missing part instead. */
     public static void aWrongPartGivesTheMessageAndStaysInTheHand(GameTestHelper helper) {
         var player = makeMenuPlayer(helper, CORE);
         var all = parts(31);
-        var packets = ((RecordingPacketListener) player.connection).sent();
-        var expected =
-                Component.translatable(
-                        "message.projectnublar.machine.part_first",
-                        Component.translatable(all.get(1).getDescriptionId()));
         for (Item part : all.subList(2, 5)) {
             var placed = build(helper, player, CORE, 1);
-            int before = packets.size();
-            refuse(placed, part);
-            helper.assertTrue(
-                    packets.subList(before, packets.size()).stream()
-                            .anyMatch(packet -> packet instanceof ClientboundSystemChatPacket chat
-                                    && chat.overlay() && expected.equals(chat.content())),
-                    "missing Housing message for " + part);
+            placed.assertPartFirst(all.get(1), () -> refuse(placed, part));
             checkCells(placed, 1);
             placed.addPart(cell(placed, 0), all.get(1));
+            placed.assertPartFirst(all.get(2), () -> refuse(placed, all.get(1)));
             placed.addPart(cell(placed, 0), part);
-            refuse(placed, part);
+            Item next = part == all.get(2) ? all.get(3) : all.get(2);
+            placed.assertPartFirst(next, () -> refuse(placed, part));
+            checkCells(placed, 3 | (1 << all.indexOf(part)));
             helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
+        }
+        helper.succeed();
+    }
+
+    /** The next click with the last part still in a creative player's hand opens the menu. */
+    public static void aSparePartOpensTheFinishedGenerator(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        var placed = build(helper, player, CORE, 15);
+        GameType.CREATIVE.updatePlayerAbilities(player.getAbilities());
+        var console = ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get();
+        var last = cell(placed, 15);
+        placed.useAtWorldPosition(last, Direction.UP, new ItemStack(console));
+        checkCells(placed, 31);
+        assertHeld(helper, player, console, 1);
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "menu on assembly");
+        placed.useAtWorldPosition(last, Direction.UP, player.getMainHandItem());
+        helper.assertTrue(player.containerMenu instanceof LargeGeneratorMenu, "no creative menu");
+        assertHeld(helper, player, console, 1);
+        player.closeContainer();
+
+        GameType.SURVIVAL.updatePlayerAbilities(player.getAbilities());
+        for (Item spare : parts(31).subList(1, 5)) {
+            placed.useAtWorldPosition(last, Direction.UP, new ItemStack(spare));
+            helper.assertTrue(
+                    player.containerMenu instanceof LargeGeneratorMenu, "no menu for " + spare);
+            assertHeld(helper, player, spare, 1);
+            player.closeContainer();
+        }
+        helper.succeed();
+    }
+
+    /** Ordinary and sneaking roof clicks fill the sixteen cells shown by PlacementBoxes. */
+    public static void aChassisOnTheRoofFillsThePreviewCells(GameTestHelper helper) {
+        var lower = LargeGeneratorFixtures.place(helper);
+        var player = lower.player();
+        var hand = InteractionHand.MAIN_HAND;
+        var roof = lower.core().getBlockPos().above();
+        var chassis = ItemInit.ADVANCED_GENERATOR_CHASSIS.get();
+        for (boolean sneak : List.of(false, true)) {
+            player.setShiftKeyDown(sneak);
+            var stack = new ItemStack(chassis, 2);
+            player.setItemInHand(hand, stack);
+            var hit = LargeGeneratorFixtures.hit(roof, Direction.UP);
+            var context = new BlockPlaceContext(player, hand, stack, hit);
+            helper.assertTrue(LargeGeneratorItem.placesGenerator(stack), "no Chassis preview");
+            var preview = LargeGeneratorItem.placementCells(context);
+            helper.assertValueEqual(preview.size(), 16, "preview cells");
+            helper.assertValueEqual(preview.getFirst().pos(), roof.above(), "upper core");
+            var result = player.gameMode.useItemOn(player, helper.getLevel(), stack, hand, hit);
+            helper.assertTrue(result.consumesAction(), "roof placement refused");
+            assertHeld(helper, player, chassis, 1);
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, "roof opened menu");
+            for (int i = 0; i < 16; i++) {
+                var cell = preview.get(i);
+                helper.assertTrue(cell.free(), "blocked preview at " + cell.pos());
+                var state = helper.getLevel().getBlockState(cell.pos());
+                helper.assertTrue(state.is(BlockInit.LARGE_GENERATOR.get()), "missing cell " + i);
+                helper.assertValueEqual(state.getValue(LargeGeneratorBlock.CELL), i, "roof cell");
+                helper.assertValueEqual(state.getValue(LargeGeneratorBlock.PARTS), 1, "roof parts");
+            }
+            checkCells(lower, 31);
+            helper.getLevel().removeBlock(roof.above(), false);
         }
         helper.succeed();
     }
@@ -307,6 +364,10 @@ public final class GeneratorAssemblyGameTests {
             // A saved running core with a full fuel slot must not get even one burn tick.
             placed.running(0);
             tick(placed);
+            helper.assertValueEqual(
+                    placed.core().lastTickGameTime(),
+                    helper.getLevel().getGameTime(),
+                    "last tick for " + mask);
             placed.assertStored(0);
             helper.assertValueEqual(placed.core().burnTicksLeft(), 0, "burn for " + mask);
             helper.assertValueEqual(placed.core().countItem(Items.COAL), 1, "fuel for " + mask);
@@ -335,6 +396,93 @@ public final class GeneratorAssemblyGameTests {
         var left = HopperBlockEntity.addItem(null, placed.core(), fuel.copy(), null);
         helper.assertTrue(ItemStack.matches(left, fuel), "unsided insertion took fuel");
         helper.assertTrue(placed.core().isEmpty(), "fuel in unfinished generator");
+    }
+
+    /** A connected Chassis contributes no FE and must not suspend the working engine's breaker. */
+    public static void anOverloadBesideAChassisStillRidesAndTrips(GameTestHelper helper) {
+        var working = LargeGeneratorFixtures.place(helper);
+        working.running(400);
+        var cable = CORE.east(2).north();
+        var other = CORE.east(3);
+        var chassis = build(helper, makeMenuPlayer(helper, other), other, 1);
+        helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
+        var west = CORE.west();
+        var loads =
+                working.consumers(List.of(west, west.north(), west.north(2), west.north(3)), 250);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    var line = networkAt(helper, cable);
+                    helper.assertTrue(line == networkAt(helper, CORE), "engine off the line");
+                    helper.assertTrue(line == networkAt(helper, other), "Chassis off the line");
+                    helper.assertValueEqual(line.sourceCount(), 2, "sources");
+                    helper.assertValueEqual(line.demandFePerTick(), 1000, "load");
+                    helper.assertValueEqual(line.supplyFePerTick(), 800, "supply");
+                    assertRide(working, 200, 2);
+                })
+                .thenExecuteAfter(1, () -> assertRide(working, 0, 1))
+                .thenExecuteAfter(1, () -> {
+                    working.assertState(State.TRIPPED);
+                    working.assertStored(800);
+                    helper.assertFalse(working.core().isOverloaded(), "ride survived the trip");
+                    helper.assertFalse(networkAt(helper, cable).isPowered(), "line stayed lit");
+                    for (var load : loads) {
+                        helper.assertValueEqual(load.receivedFe(), 500L, "two paid feeds");
+                    }
+                    chassis.assertStored(0);
+                })
+                .thenSucceed();
+    }
+
+    private static void assertRide(LargeGeneratorFixtures working, int stored, int ticksLeft) {
+        var helper = working.helper();
+        working.assertState(State.ON);
+        working.assertStored(stored);
+        helper.assertTrue(working.core().isOverloaded(), "no overload ride");
+        helper.assertValueEqual(
+                working.update().getLongOr("trip_at_game_time", -1),
+                helper.getLevel().getGameTime() + ticksLeft,
+                "trip countdown");
+    }
+
+    /** A Chassis left on a live line cannot keep the idle Sequencer lit past its 100 ticks. */
+    public static void anIdleSequencerGoesDarkWhenOnlyAChassisRemains(GameTestHelper helper) {
+        var machine = SequencerGameTests.placeAssembled(helper, CORE);
+        var cable = CORE.east();
+        var other = cable.north();
+        build(helper, makeMenuPlayer(helper, other), other, 1);
+        helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
+        var generator = PowerFlowFixtures.placeGenerator(helper, cable.east());
+        GridMemoryFixtures.fillBuffer(generator);
+        generator.setItem(0, new ItemStack(Items.COAL, 2));
+        Runnable lit =
+                () -> helper.assertTrue(
+                        machine.isIdle() && machine.isPowered() && !machine.isDark(),
+                        "idle light off");
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    var line = networkAt(helper, cable);
+                    helper.assertValueEqual(line.sourceCount(), 2, "sources before removal");
+                    helper.assertTrue(
+                            line.hasEndpoint(machine.getBlockPos()) && line.isPowered(),
+                            "no live line to the Sequencer");
+                    lit.run();
+                })
+                .thenExecute(() -> helper.getLevel().removeBlock(generator.getBlockPos(), false))
+                .thenExecuteAfter(1, () -> {
+                    var line = networkAt(helper, cable);
+                    helper.assertTrue(line == networkAt(helper, other), "Chassis disconnected");
+                    helper.assertTrue(line.hasEndpoint(machine.getBlockPos()), "lost Sequencer");
+                    helper.assertValueEqual(line.sourceCount(), 1, "sources after removal");
+                    helper.assertFalse(line.holdsGridMemory(), "Chassis counted as away");
+                    helper.assertValueEqual(line.supplyFePerTick(), 0, "Chassis supply");
+                    helper.assertFalse(line.isPowered(), "line stayed lit");
+                })
+                .thenExecuteFor(100, lit)
+                .thenExecute(lit)
+                .thenExecuteAfter(1, () -> helper.assertTrue(
+                        machine.isIdle() && machine.isDark() && !machine.isPowered(),
+                        "idle Sequencer stayed lit past five seconds"))
+                .thenSucceed();
     }
 
     /** The last part enables ordinary menu use, fuel insertion and the 63-tick start. */

@@ -213,7 +213,9 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
             ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
         if (ItemInit.isGeneratorPart(stack.getItem())) {
-            return InteractionResult.PASS;
+            return ItemInit.isSpareGeneratorPart(stack.getItem(), state.getValue(PARTS))
+                    ? InteractionResult.TRY_WITH_EMPTY_HAND
+                    : InteractionResult.PASS;
         }
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }

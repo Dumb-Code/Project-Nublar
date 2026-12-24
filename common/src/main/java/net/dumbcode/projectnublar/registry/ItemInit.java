@@ -225,9 +225,14 @@ public class ItemInit {
         return ITEMS.register(name, () -> new GeneratorPartItem(getItemProperties(name), part));
     }
 
-    /** Returns whether the generator must leave this click to a part item. */
+    /** Returns whether this item is one of the five Advanced Generator parts. */
     public static boolean isGeneratorPart(Item item) {
         return item instanceof GeneratorPartItem;
+    }
+
+    /** Returns whether this part should allow the generator's empty-hand use. */
+    public static boolean isSpareGeneratorPart(Item item, int placed) {
+        return item instanceof GeneratorPartItem part && part.isSpare(placed);
     }
 
     public static void loadClass() {

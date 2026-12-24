@@ -9,6 +9,8 @@ import java.util.function.BiConsumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.LargeGeneratorParts;
+import net.dumbcode.projectnublar.item.GeneratorPartItem;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
@@ -25,6 +27,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -139,17 +142,19 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
-        if (!cellsChecked && level instanceof ServerLevel server) {
-            if (!takeHandover()) {
-                return;
-            }
+        boolean handoverReady = cellsChecked || takeHandover();
+        if (handoverReady && !cellsChecked && level instanceof ServerLevel server) {
             cellsChecked = checkPartCells(server, state);
             if (isRemoved()) {
                 return;
             }
         }
-        // Even an unfinished footprint needs the handover and missing-cell checks above.
         if (!LargeGeneratorBlock.isComplete(state)) {
+            // The network reads the burn clock to distinguish a ticking source from an absent one.
+            restartBurnClock();
+            return;
+        }
+        if (!handoverReady) {
             return;
         }
         long now = level.getGameTime();
@@ -260,6 +265,19 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         return LargeGeneratorBlock.isComplete(getBlockState())
                 && !isHandoverPending()
                 && super.canOpen(player);
+    }
+
+    @Override
+    public void useDye(Player player, InteractionHand hand) {
+        var state = getBlockState();
+        if (LargeGeneratorBlock.isComplete(state)) {
+            super.useDye(player, hand);
+        } else if (level instanceof ServerLevel) {
+            GeneratorPartItem.sendPartFirst(
+                    player,
+                    state.getValue(LargeGeneratorBlock.PARTS),
+                    LargeGeneratorParts.FULL_MASK);
+        }
     }
 
     // A missing chunk defers the check. A known gap breaks the machine even if another chunk waits.

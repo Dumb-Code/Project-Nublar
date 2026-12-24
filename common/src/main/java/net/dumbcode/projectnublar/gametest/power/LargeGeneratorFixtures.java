@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -15,6 +16,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -266,8 +269,23 @@ public record LargeGeneratorFixtures(
                 player, helper.getLevel(), stack, InteractionHand.MAIN_HAND, hit(pos, face));
     }
 
-    private static BlockHitResult hit(BlockPos pos, Direction face) {
+    static BlockHitResult hit(BlockPos pos, Direction face) {
         return new BlockHitResult(Vec3.atCenterOf(pos).relative(face, 0.5), face, pos, false);
+    }
+
+    void assertPartFirst(Item needed, Runnable click) {
+        var packets = ((RecordingPacketListener) player.connection).sent();
+        int before = packets.size();
+        click.run();
+        var expected =
+                Component.translatable(
+                        "message.projectnublar.machine.part_first",
+                        Component.translatable(needed.getDescriptionId()));
+        helper.assertTrue(
+                packets.subList(before, packets.size()).stream()
+                        .anyMatch(packet -> packet instanceof ClientboundSystemChatPacket chat
+                                && chat.overlay() && expected.equals(chat.content())),
+                "missing part warning for " + needed);
     }
 
     /** Places consumers whose actual drain equals their rated draw, in position order. */
