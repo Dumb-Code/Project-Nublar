@@ -63,7 +63,7 @@ public final class WinchRule {
      * A car whose way is free lies on the bank after a few ticks. With nothing under it for longer
      * than this it is over a fence or a thin wall, and it comes down behind it.
      */
-    private static final int MOST_FREE_TICKS = 10;
+    private static final int MOST_FREE_TICKS = 5;
 
     /** So far ahead of the nose the top of a bank must be free, in blocks. */
     private static final double LOOK_AHEAD = 0.25;

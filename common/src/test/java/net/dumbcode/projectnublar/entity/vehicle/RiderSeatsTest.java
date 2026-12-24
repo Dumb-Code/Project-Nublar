@@ -109,7 +109,8 @@ class RiderSeatsTest {
         RiderSeats.OnServer server = new RiderSeats.OnServer();
         assertEquals(-1.25, server.heightOnGround(-1.25, 100), CLOSE);
         assertEquals(-1.15, server.heightInFlight(101, 0.0), CLOSE);
-        assertEquals(-1.15, server.heightInFlight(101, 0.0), CLOSE, "the next rider in the same tick");
+        assertEquals(
+                -1.15, server.heightInFlight(101, 0.0), CLOSE, "the next rider in the same tick");
         assertEquals(-1.05, server.heightInFlight(102, 0.0), CLOSE);
         assertEquals(-0.05, server.heightInFlight(112, 0.0), CLOSE);
         assertEquals(0.0, server.heightInFlight(113, 0.0), CLOSE);

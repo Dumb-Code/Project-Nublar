@@ -262,11 +262,7 @@ public final class VehicleWinch {
         double half = box.size() / 2.0;
         double halfWidth = spec.bodyWidth() / 2.0;
         return new Vector3f(
-                (float)
-                        Math.clamp(
-                                forward,
-                                Math.max(box.forward() - half, spec.tail()),
-                                Math.min(box.forward() + half, spec.nose())),
+                (float) Math.clamp(forward, box.forward() - half, box.forward() + half),
                 (float)
                         Math.clamp(
                                 left,

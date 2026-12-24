@@ -181,6 +181,17 @@ class WinchRuleTest {
         assertEquals(0.0, z, EXACT, "it neither goes to the hook nor into reverse");
     }
 
+    /** The hook is straight ahead, and the driver turns the wheel to the left. */
+    @Test
+    void aTightCableSteersTheCarAndNotTheDriver() {
+        hookAt(0.0, 0.5, 15.0);
+        ground();
+        ticks(CarInput.ofBits(CarInput.GAS | CarInput.LEFT), 60);
+        assertTrue(z > 4.0, "way " + z);
+        assertEquals(0.0, x, 0.02);
+        assertEquals(0.0, car.heading, 0.01);
+    }
+
     /** At 12 blocks per second the cable is loose: the driver steers and the car rolls out. */
     @Test
     void aCarThatIsFasterThanItsCableRollsOutAndSteers() {
@@ -258,6 +269,16 @@ class WinchRuleTest {
         assertTrue(z > 3.0, "way " + z);
     }
 
+    /** The hook of a parked truck in a hole of its own is lower than the winch. */
+    @Test
+    void aLowHookLiftsACarOverABankOfTwoBlocks() {
+        hookAt(0.0, 0.5, 12.0);
+        ground();
+        bank(2.0);
+        ticks(GAS, 120);
+        assertEquals(2.0, y, 1.0E-6);
+    }
+
     @Test
     void aBlockedPullAtAThreeBlockBankWithALowHookDoesNotRise() {
         hookAt(0.0, 0.5, 12.0);
@@ -328,13 +349,16 @@ class WinchRuleTest {
         double speed = car.verticalSpeed;
         for (int tick = 0; tick < 8; tick++) {
             tick(GAS);
-            assertTrue(car.verticalSpeed - speed <= 0.12, "a blow of " + (car.verticalSpeed - speed));
+            assertTrue(
+                    car.verticalSpeed - speed <= 0.12, "a blow of " + (car.verticalSpeed - speed));
             speed = car.verticalSpeed;
         }
         assertTrue(speed > 0.0 && y > 0.1, "it rises again: " + speed + " at " + y);
     }
 
-    /** The nose comes down while the front wheels go onto the bank, and not in one blow after it. */
+    /**
+     * The nose comes down while the front wheels go onto the bank, and not in one blow after it.
+     */
     @Test
     void theNoseGoesUpAndComesDownSlowly() {
         hookAt(0.0, 3.5, 12.0);
@@ -362,12 +386,15 @@ class WinchRuleTest {
     /** Behind a thin wall there is no bank: the car does not float on to its hook. */
     @Test
     void aCarThatIsOverAThinWallComesDownBehindIt() {
-        hookAt(0.0, 3.5, 17.0);
+        hookAt(0.0, 3.5, 30.0);
         ground();
         space.addSolid(-9.0, 0.0, WALL, 9.0, 1.5, WALL + 0.25);
-        ticks(GAS, 260);
+        for (int tick = 0; tick < 260 && z < WALL + 5.0; tick++) {
+            tick(GAS);
+        }
+        assertTrue(z >= WALL + 5.0, "its tail is behind the wall: " + z);
+        assertTrue(winch.isPulling(), "the hook is still far away");
         assertEquals(0.0, y, EXACT);
-        assertTrue(z > WALL + 3.2, "it is behind the wall: " + z);
     }
 
     @Test

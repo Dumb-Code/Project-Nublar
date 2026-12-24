@@ -30,6 +30,11 @@ class VehicleWinchTest {
                 -1.4F,
                 0.5F,
                 VehicleWinch.placeOn(VehicleSpec.JEEP, FRONT_RIGHT, 1.85, -9.0, -3.0));
+        assertPlace(
+                -2.0F,
+                1.4F,
+                1.75F,
+                VehicleWinch.placeOn(VehicleSpec.JEEP, REAR_LEFT, -2.0, 9.0, 3.0));
     }
 
     /** The deck of a truck stands 0.9 above the ground. */
