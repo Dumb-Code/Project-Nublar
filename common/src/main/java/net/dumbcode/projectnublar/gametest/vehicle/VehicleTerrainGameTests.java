@@ -878,13 +878,13 @@ public final class VehicleTerrainGameTests {
      * Fills a place with natural leaves from the floor up to a height, and lays logs over them.
      * Leaves with no log near them wither while the test runs.
      */
-    private static void tree(GameTestHelper helper, int x, int z, int toX, int toZ, int height) {
+    static void tree(GameTestHelper helper, int x, int z, int toX, int toZ, int height) {
         fill(helper, x, height + 1, z, toX, height + 1, toZ, Blocks.OAK_LOG);
         fill(helper, x, 1, z, toX, height, toZ, natural());
     }
 
     /** Leaves that nobody has placed. */
-    private static BlockState natural() {
+    static BlockState natural() {
         return Blocks.OAK_LEAVES
                 .defaultBlockState()
                 .setValue(LeavesBlock.PERSISTENT, false)
@@ -925,18 +925,17 @@ public final class VehicleTerrainGameTests {
                 "it drives " + speed + " and not " + expected);
     }
 
-    private static void assertHeight(
-            GameTestHelper helper, VehicleEntity vehicle, double expected) {
+    static void assertHeight(GameTestHelper helper, VehicleEntity vehicle, double expected) {
         double y = place(helper, vehicle).y;
         helper.assertTrue(Math.abs(y - expected) < 1.0E-4, "it is at y " + y + ", not " + expected);
     }
 
-    private static void assertBlock(GameTestHelper helper, BlockPos pos, Block expected) {
+    static void assertBlock(GameTestHelper helper, BlockPos pos, Block expected) {
         BlockState found = helper.getBlockState(pos);
         helper.assertTrue(found.is(expected), "at " + pos + " is " + found);
     }
 
-    private static void assertAir(GameTestHelper helper, BlockPos pos) {
+    static void assertAir(GameTestHelper helper, BlockPos pos) {
         helper.assertTrue(
                 helper.getBlockState(pos).isAir(),
                 "at " + pos + " is still " + helper.getBlockState(pos));

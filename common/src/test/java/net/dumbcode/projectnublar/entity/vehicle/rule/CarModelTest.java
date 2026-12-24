@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -706,7 +709,7 @@ class CarModelTest {
         CarState filled = new CarState();
         CarState fresh = new CarState();
         int number = 1;
-        for (var field : CarState.class.getDeclaredFields()) {
+        for (var field : valuesOfACar()) {
             if (field.getType() == double.class) {
                 field.setDouble(filled, number);
             } else if (field.getType() == int.class) {
@@ -719,13 +722,20 @@ class CarModelTest {
 
         CarState copy = new CarState();
         copy.copyFrom(filled);
-        for (var field : CarState.class.getDeclaredFields()) {
+        for (var field : valuesOfACar()) {
             assertEquals(field.get(filled), field.get(copy), field.getName());
         }
         copy.clear();
-        for (var field : CarState.class.getDeclaredFields()) {
+        for (var field : valuesOfACar()) {
             assertEquals(field.get(fresh), field.get(copy), field.getName());
         }
+    }
+
+    /** The winch is an object of its own; {@code WinchRuleTest} copies its values. */
+    private static List<Field> valuesOfACar() {
+        return Arrays.stream(CarState.class.getDeclaredFields())
+                .filter(field -> field.getType() != WinchRule.State.class)
+                .toList();
     }
 
     private static CarInput keys(int held) {

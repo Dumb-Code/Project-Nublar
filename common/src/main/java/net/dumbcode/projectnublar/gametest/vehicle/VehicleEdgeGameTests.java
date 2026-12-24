@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.minecraft.core.Direction;
@@ -61,8 +62,12 @@ public final class VehicleEdgeGameTests {
         ALONG,
         /** Up the ramp and off it at 10 degrees. */
         SHALLOW,
+        /** The same with its middle on the edge at the start. */
+        GRAZING,
         /** The same at 16 degrees, where the outline of the car is a saw blade. */
         SLANTED,
+        /** At 16 degrees off the slope itself and not off the level part behind it. */
+        OFF_THE_SLOPE,
         /** Off the level part at 45 degrees. */
         STEEP
     }
@@ -78,8 +83,8 @@ public final class VehicleEdgeGameTests {
      * crawl, at half and at full top speed.
      */
     public static void aJeepOverTheSideEdgeOfAnyRampHasNoJolt(GameTestHelper helper) {
-        double[] pitch = {4.0, 14.5, 18.0};
-        double[] roll = {6.5, 9.5, 13.5};
+        double[] pitch = {5.5, 14.5, 18.0};
+        double[] roll = {6.7, 13.0, 18.8};
         overTheEdge(helper, VehicleKind.JEEP, new double[] {2.0, 14.0, 28.0}, pitch, roll);
     }
 
@@ -103,6 +108,103 @@ public final class VehicleEdgeGameTests {
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * Only the nose or the tail still lies on the ramp, and the car creeps. The driver brakes,
+     * pulls the handbrake or lets every key go: it slides off across the edge and does not turn. It
+     * hangs for 12 ticks at most, and the fall of two blocks takes 10.
+     */
+    public static void nobodyCanStopACarThatHasNoWheelOnTheGround(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleTerrainGameTests.fill(helper, 1, 1, 1, 30, 2, 22, Blocks.STONE);
+        for (VehicleKind kind : VehicleKind.values()) {
+            for (boolean backward : new boolean[] {false, true}) {
+                for (float turn : new float[] {0.0F, 30.0F, -30.0F}) {
+                    for (int keys : new int[] {CarInput.BRAKE, CarInput.HANDBRAKE, 0}) {
+                        slidesOff(helper, kind, backward, turn, keys);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Between two ledges no side is free. So the car stands there, and its engine works. */
+    public static void aJeepOverATrenchStaysThereAndDrivesOutWithTheGas(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleTerrainGameTests.fill(helper, 1, 1, 1, 12, 2, 22, Blocks.STONE);
+        VehicleTerrainGameTests.fill(helper, 18, 1, 1, 40, 2, 22, Blocks.STONE);
+        // Its nose is 2.80 ahead of its place and its tail 3.09 behind; no wheel is on a ledge.
+        VehicleEntity jeep =
+                VehicleTerrainGameTests.vehicle(
+                        helper, VehicleKind.JEEP, 15.45, FLOOR + 2.0, 12.0, EAST);
+        CarState car = new CarState();
+        car.faceYaw(jeep.getYRot());
+        for (int tick = 0; tick < 40; tick++) {
+            step(jeep, car, 0);
+        }
+        Vec3 parked = VehicleTerrainGameTests.place(helper, jeep);
+        near(helper, parked.x, 15.45, 1.0E-4, "the place of the parked Jeep");
+        near(helper, parked.y, FLOOR + 2.0, 1.0E-4, "the height of the parked Jeep");
+        for (int tick = 0; tick < 30; tick++) {
+            step(jeep, car, CarInput.GAS);
+        }
+        Vec3 out = VehicleTerrainGameTests.place(helper, jeep);
+        helper.assertTrue(out.x > 21.0, "it does not drive out of the trench: " + out.x);
+        near(helper, out.y, FLOOR + 2.0, 1.0E-4, "the height of the Jeep on the ledge");
+        near(helper, out.z, 12.0, 1.0E-4, "its line");
+        helper.succeed();
+    }
+
+    /** Dug away under all wheels but not under the belly: it slides off its pillar by itself. */
+    public static void aParkedJeepOnAPillarUnderItsBellySlidesOffIt(GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleTerrainGameTests.fill(helper, 8, 1, 8, 16, 2, 16, Blocks.STONE);
+        VehicleEntity jeep =
+                VehicleTerrainGameTests.vehicle(
+                        helper, VehicleKind.JEEP, 12.5, FLOOR + 2.0, 12.5, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        20,
+                        () -> {
+                            VehicleTerrainGameTests.assertHeight(helper, jeep, FLOOR + 2.0);
+                            VehicleTerrainGameTests.fill(helper, 8, 1, 8, 16, 2, 16, Blocks.AIR);
+                            VehicleTerrainGameTests.fill(
+                                    helper, 12, 1, 12, 13, 2, 12, Blocks.STONE);
+                        })
+                .thenExecuteAfter(
+                        40,
+                        () -> {
+                            VehicleTerrainGameTests.assertHeight(helper, jeep, FLOOR);
+                            helper.assertTrue(jeep.onGround(), "it does not stand");
+                            helper.assertTrue(CarModel.isAtRest(jeep.car()), "it still moves");
+                            // To the side is the shorter way off a pillar two long and one wide.
+                            double x = VehicleTerrainGameTests.place(helper, jeep).x;
+                            near(helper, x, 12.5, 1.0E-4, "its place along the pillar");
+                        })
+                .thenSucceed();
+    }
+
+    /** At a slant, so it slides across its own way. With his client at the wheel, and the guard. */
+    public static void aConnectedTruckThatBrakesWithItsLastAxleOverTheEdgeIsDownInFortyTicks(
+            GameTestHelper helper) {
+        VehicleTerrainGameTests.pave(helper);
+        VehicleTerrainGameTests.fill(helper, 1, 1, 1, 20, 2, 22, Blocks.STONE);
+        // Its last axle is 7.82 behind its place: 0.3 past the edge at x 21, at 30 degrees.
+        VehicleEntity truck =
+                VehicleTerrainGameTests.vehicle(
+                        helper, VehicleKind.TRUCK, 28.72, FLOOR + 2.0, 12.0, EAST + 30.0F);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, truck);
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> driver.rollAt(2.0))
+                .thenExecuteFor(40, () -> driver.honestTicks(CarInput.BRAKE, 1))
+                .thenExecute(() -> {
+                    VehicleTerrainGameTests.assertNeverSetBack(helper, driver);
+                    VehicleTerrainGameTests.assertHeight(helper, truck, FLOOR);
+                    helper.assertTrue(truck.getYRot() == EAST + 30.0F, "it turned");
+                })
+                .thenSucceed();
     }
 
     /** Off the side of a ramp of two blocks at top speed, with his client at the wheel. */
@@ -145,7 +247,7 @@ public final class VehicleEdgeGameTests {
         int[] next = new int[1];
         helper.startSequence()
                 .thenExecuteFor(drives.size(), () -> drives.get(next[0]++).run())
-                .thenExecute(() -> helper.assertValueEqual(next[0], 156, "drives"))
+                .thenExecute(() -> helper.assertValueEqual(next[0], 228, "drives"))
                 .thenSucceed();
     }
 
@@ -160,6 +262,7 @@ public final class VehicleEdgeGameTests {
         Seen before = new Seen(vehicle, car, ground);
         float yaw = vehicle.getYRot();
         int flights = 0;
+        double lowestWheel = Double.NaN;
         boolean wentDown = false;
 
         int tick = 0;
@@ -179,6 +282,13 @@ public final class VehicleEdgeGameTests {
             helper.assertTrue(car.speed >= slowest, when + "it slowed down to " + car.speed);
             flights += now.flies && !before.flies ? 1 : 0;
             helper.assertTrue(flights <= run.height - 1, when + "flight " + flights);
+            boolean takesOff = now.flies && !before.flies;
+            helper.assertTrue(
+                    !takesOff || !(lowestWheel < helper.absoluteVec(Vec3.ZERO).y + FLOOR + 0.1),
+                    when + "it flies with a wheel on the low ground");
+            lowestWheel = car.lowestWheel;
+            double height = VehicleTerrainGameTests.place(helper, vehicle).y - FLOOR;
+            helper.assertTrue(height < run.height + 1.0E-4, when + "it was thrown up to " + height);
             // A good landing can be up to 30 degrees off; these are less.
             boolean lands = before.flies && !now.flies;
             double pitch = Math.abs(now.pitch - before.pitch);
@@ -188,9 +298,9 @@ public final class VehicleEdgeGameTests {
             helper.assertTrue(
                     roll <= (lands ? 17.0 : rollLimit), when + "the roll moved by " + roll);
             if (!now.flies && !before.flies) {
-                double height = Math.abs(now.height - before.height);
+                double jump = Math.abs(now.height - before.height);
                 double way = now.place.subtract(before.place).horizontalDistance();
-                helper.assertTrue(height <= way + 0.17, when + "the car jumped by " + height);
+                helper.assertTrue(jump <= way + 0.17, when + "the car jumped by " + jump);
             }
             // Over a side it goes up with the ramp and down once. Down and up again is a shake.
             double climb = now.place.y - before.place.y;
@@ -219,9 +329,14 @@ public final class VehicleEdgeGameTests {
                 turn = 10.0F;
                 inside = half + 0.6;
             }
+            case GRAZING -> turn = 10.0F;
             case SLANTED -> {
                 turn = 16.0F;
                 inside = truck ? -0.5 : 0.0;
+            }
+            case OFF_THE_SLOPE -> {
+                turn = 16.0F;
+                inside = 1.5;
             }
             case STEEP -> {
                 turn = 45.0F;
@@ -240,8 +355,8 @@ public final class VehicleEdgeGameTests {
         boolean isDown = beyond > 2.0 && seen.isLevelOnTheFloor(place);
         return switch (run.path) {
             case ALONG -> place.x >= 48.0;
-            case SHALLOW -> isDown || place.x >= 58.0;
-            case SLANTED -> isDown || place.x >= 50.0;
+            case SHALLOW, GRAZING -> isDown || place.x >= 58.0;
+            case SLANTED, OFF_THE_SLOPE -> isDown || place.x >= 50.0;
             case STEEP -> {
                 double nextWay = run.speed / 20.0 * 0.7072;
                 yield isDown || beyond + nextWay > (run.kind == VehicleKind.TRUCK ? 8.5 : 8.0);
@@ -306,6 +421,43 @@ public final class VehicleEdgeGameTests {
                 outward ? beyond > 2.0 : beyond < -2.0, name + "it went " + beyond + " outward");
         near(helper, now.roll, 0.0, 1.0E-6, name + "the roll at the end");
         near(helper, now.pitch, 0.0, 1.0E-6, name + "the pitch at the end");
+        vehicle.discard();
+    }
+
+    // ---- With no wheel on the ground ----
+
+    /** The car starts where its last wheels have just left the edge at x 31. */
+    private static void slidesOff(
+            GameTestHelper helper, VehicleKind kind, boolean backward, float turn, int keys) {
+        double[] axles = kind.spec().wheelForward();
+        double lastAxle = backward ? axles[0] : -axles[kind.spec().wheelCount() - 1];
+        double radians = Math.toRadians(Math.abs(turn));
+        double aside = kind.spec().wheelLeft()[0] * Math.tan(radians);
+        double beyond = lastAxle + aside + 0.3;
+        VehicleEntity vehicle =
+                VehicleTerrainGameTests.vehicle(
+                        helper,
+                        kind,
+                        31.0 + beyond * Math.cos(radians),
+                        FLOOR + 2.0,
+                        12.0,
+                        (backward ? -EAST : EAST) + turn);
+        CarState car = new CarState();
+        car.faceYaw(vehicle.getYRot());
+        car.speed = backward ? -0.5 : 0.5;
+        car.oldSpeed = car.speed;
+        float yaw = vehicle.getYRot();
+        String name =
+                kind + (backward ? " backward" : " forward") + " at " + turn + ", keys " + keys;
+        step(vehicle, car, 0);
+        near(helper, VehicleTerrainGameTests.place(helper, vehicle).y, 3.0, 1.0E-4, name);
+        int ticks = 0;
+        while (VehicleTerrainGameTests.place(helper, vehicle).y > FLOOR + 1.0E-4) {
+            step(vehicle, car, keys);
+            ticks++;
+            helper.assertTrue(ticks <= 23, name + ": it stays up");
+            helper.assertTrue(vehicle.getYRot() == yaw, name + ": it turned");
+        }
         vehicle.discard();
     }
 

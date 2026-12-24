@@ -184,6 +184,51 @@ class WheelGroundTest {
         assertFalse(jeep.ground.isDropAcross(true));
     }
 
+    /** The tail still lies on the edge. A middle axle over the ground holds the truck. */
+    @Test
+    void aCarHangsWhenItsLastAxleHasLeftTheEdge() {
+        WheelGround.Columns cliff = (x, z) -> z < 50 ? 2.0 : 0.0;
+        for (Car car : cars()) {
+            double lastAxle = car.truck ? 7.82 : 1.69;
+            car.at(cliff, 4.5, 2.0, 50.0 + lastAxle - 0.1, 0.0F);
+            assertFalse(car.ground.isHanging());
+            car.at(cliff, 4.5, 2.0, 50.0 + lastAxle + 0.1, 0.0F);
+            assertTrue(car.ground.isHanging());
+            // Backward, with the nose on the edge.
+            double firstAxle = car.truck ? -0.5 : 1.69;
+            Car back = new Car(car.truck);
+            back.at((x, z) -> z >= 50 ? 2.0 : 0.0, 4.5, 2.0, 49.9 - firstAxle, 0.0F);
+            assertTrue(back.ground.isHanging());
+        }
+        Car truck = truck();
+        truck.at((x, z) -> z >= 43 && z < 45 ? 2.0 : 0.0, 4.5, 2.0, 50.0, 0.0F);
+        assertFalse(truck.ground.isHanging());
+    }
+
+    /** A car that slides off an edge comes down onto this ground. */
+    @Test
+    void theHighestGroundUnderTheWheelsIsKnownWhereverTheyHang() {
+        Car jeep = jeep();
+        jeep.at((x, z) -> z < 50 ? 6.0 : x < 4 ? 1.0 : 2.0, 4.5, 6.0, 51.8, 0.0F);
+        assertTrue(jeep.ground.isHanging());
+        assertEquals(2.0, jeep.ground.highestUnderWheels(), 0.0);
+        jeep.at((x, z) -> z < 50 ? 6.0 : x < 4 ? 1.0 : Double.NaN, 4.5, 6.0, 51.8, 0.0F);
+        assertEquals(1.0, jeep.ground.highestUnderWheels(), 0.0);
+        jeep.at((x, z) -> z < 50 ? 6.0 : Double.NaN, 4.5, 6.0, 51.8, 0.0F);
+        assertTrue(Double.isNaN(jeep.ground.highestUnderWheels()));
+    }
+
+    /** Its tail is on a ledge, and its wheels stand on the floor: it can brake. */
+    @Test
+    void aCarWithItsWheelsOnTheFloorDoesNotHang() {
+        Car jeep = jeep();
+        jeep.at((x, z) -> z < 20 ? 1.0 : 0.0, 4.5, 1.0, 22.8, 0.0F);
+        jeep.at((x, z) -> z < 20 ? 2.0 : 0.0, 4.5, 2.0, 22.9, 0.0F);
+        assertTrue(jeep.ground.isFrontHanging() && jeep.ground.isRearHanging());
+        assertFalse(jeep.ground.isHanging());
+        assertEquals(0.0, jeep.ground.lowestStanding(), 1.0E-9);
+    }
+
     /** A ditch of one block under a wheel is no drop that the car falls into. */
     @Test
     void aHoleUnderAnAxleDoesNotTiltTheCar() {

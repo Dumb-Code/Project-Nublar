@@ -248,6 +248,91 @@ class CarModelAirTest {
         assertEquals(30, ticksOnAnEdge(slow), 1);
     }
 
+    /** Only its body lies on the edge: no key stops it there, in either direction. */
+    @Test
+    void aCarThatSlidesOffAnEdgeKeepsItsSpeedAndItsHeadingWhateverIsHeld() {
+        CarInput everything = CarInput.ofBits(CarInput.BRAKE | CarInput.HANDBRAKE | CarInput.LEFT);
+        for (double speed : new double[] {0.0, 0.4, -9.0, 28.0}) {
+            CarState car = new CarState();
+            car.standing = true;
+            car.speed = speed;
+            car.slideX = 0.05;
+            CarModel.slide(car, true);
+            for (int tick = 0; tick < 12; tick++) {
+                drive(car, everything);
+                drive(car, GAS);
+            }
+            assertEquals(speed, car.speed, 0.0);
+            assertEquals(0.05, car.slideX, 0.0);
+            assertEquals(0.0, car.heading, 0.0);
+            assertEquals(0, CarModel.bits(car, everything) & CarModel.BRAKING);
+        }
+
+        CarState free = new CarState();
+        free.standing = true;
+        free.speed = 28.0;
+        CarModel.slide(free, true);
+        CarModel.slide(free, false);
+        drive(free, BRAKE);
+        assertEquals(27.0, free.speed, EXACT);
+    }
+
+    /** Else a car would rest in the air, or stop with a jerk where its slide ends. */
+    @Test
+    void aCarIsNotAtRestBeforeItsSlideHasRunOut() {
+        CarState car = new CarState();
+        car.standing = true;
+        assertTrue(CarModel.isAtRest(car));
+        car.slideZ = -0.1;
+        CarModel.slide(car, true);
+        assertFalse(CarModel.isAtRest(car));
+        CarModel.slide(car, false);
+        drive(car, NONE);
+        assertEquals(-0.07, car.slideZ, EXACT);
+        assertFalse(CarModel.isAtRest(car));
+        for (int tick = 0; tick < 7; tick++) {
+            drive(car, NONE);
+        }
+        assertTrue(CarModel.isAtRest(car));
+    }
+
+    /** The slide goes to the east and the car rolls to the south. */
+    @Test
+    void aWallTakesTheSlideOrTheSpeedAndNotBoth() {
+        CarState beside = new CarState();
+        beside.speed = 10.0;
+        beside.slideX = 0.2;
+        CarModel.afterMove(beside, 0.2, 0.5, 0.05, 0.5, true);
+        assertEquals(10.0, beside.speed, EXACT);
+        assertEquals(0.0, beside.skid, EXACT);
+        assertEquals(0.05, beside.slideX, EXACT);
+
+        CarState ahead = new CarState();
+        ahead.speed = 10.0;
+        ahead.slideX = 0.2;
+        CarModel.afterMove(ahead, 0.2, 0.5, 0.2, 0.25, true);
+        assertEquals(5.0, ahead.speed, EXACT);
+        assertEquals(0.0, ahead.skid, EXACT);
+        assertEquals(0.2, ahead.slideX, EXACT);
+
+        CarModel.afterMove(ahead, 0.2, 0.25, 0.2, 0.0, true);
+        assertEquals(0.0, ahead.speed, 0.0);
+        assertEquals(0.2, ahead.slideX, EXACT);
+    }
+
+    /** Else its nose would spring back to the tilt of the ramp that it left long ago. */
+    @Test
+    void aFlightThroughAWaterfallGoesOnWithItsTilt() {
+        CarState car = flying(26.0, 5.0);
+        fly(car, NONE, 10);
+        double pitch = car.airPitch;
+        CarModel.endFlight(car);
+        CarModel.unheld(car, true);
+        assertEquals(26.0 - 12.6, car.airPitch, EXACT);
+        assertEquals(pitch, car.airPitch, 0.0);
+        assertEquals(0.0, car.airRoll, 0.0);
+    }
+
     private static int ticksOnAnEdge(CarState car) {
         int ticks = 0;
         while (CarModel.isOnEdge(car)) {

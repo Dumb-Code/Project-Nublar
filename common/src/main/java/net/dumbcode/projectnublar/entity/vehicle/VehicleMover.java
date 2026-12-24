@@ -4,11 +4,16 @@ import it.unimi.dsi.fastutil.doubles.DoubleList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
+import net.dumbcode.projectnublar.registry.TagInit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.AABB;
@@ -39,6 +44,9 @@ public final class VehicleMover {
      * Jeep and 0.29 for a truck. The level finds a vehicle by its sections.
      */
     private static final double OUTLINE_OVER_SECTIONS = 0.3;
+
+    /** What lies on water is thinner than this, in blocks. Only such blocks are looked at twice. */
+    private static final double THICKEST_COVER = 0.5;
 
     /** One set of work arrays per game thread: in single player two sides move vehicles. */
     private static final ThreadLocal<Surroundings> SURROUNDINGS =
@@ -301,6 +309,45 @@ public final class VehicleMover {
     }
 
     /**
+     * Returns whether the cable of a winch lifts a vehicle that something has just stopped. It
+     * lifts a vehicle over blocks only, and not over an animal or another vehicle.
+     *
+     * @param vehicle the vehicle
+     * @param winch its winch
+     * @param hookIsHigher whether the hook is above the winch; else only a low bank lifts it
+     * @param stopped the step that something has stopped
+     */
+    static boolean isLiftedByItsCable(
+            VehicleEntity vehicle, WinchRule.State winch, boolean hookIsHigher, Result stopped) {
+        double x = vehicle.getX();
+        double y = vehicle.getY();
+        double z = vehicle.getZ();
+        Surroundings around = SURROUNDINGS.get();
+        around.setBoxes(vehicle, vehicle.getYRot(), vehicle.getYRot());
+        around.startRegion();
+        around.cover(around.after, x, z);
+        around.cover(around.after, x + 1.0, z + 1.0);
+        around.cover(around.after, x - 1.0, z - 1.0);
+        double low = WinchRule.lastGround(winch) + WinchRule.LOW_BANK;
+        AABB region = around.region(Math.min(y, low), Math.max(y, low) + around.highest());
+        return around.collectBlocks(vehicle.level(), vehicle, region)
+                && !WinchRule.isWayFree(
+                        around.space.at(x, y, z),
+                        around.after,
+                        stopped.wantedRearX,
+                        stopped.wantedRearZ)
+                && (hookIsHigher
+                        || WinchRule.isBankLow(
+                                winch,
+                                around.space,
+                                around.after,
+                                x,
+                                z,
+                                stopped.wantedRearX,
+                                stopped.wantedRearZ));
+    }
+
+    /**
      * Returns whether the server takes a vehicle for one that stands ({@link CarSpace#isHeld}).
      *
      * @param vehicle the vehicle
@@ -386,6 +433,16 @@ public final class VehicleMover {
         /** Kept here, so that a fence or a stair makes no new one. */
         private final Shapes.DoubleLineConsumer addSolid = space::addSolid;
 
+        /** Kept here for the same reason. */
+        private final BiFunction<BlockPos.MutableBlockPos, VoxelShape, VoxelShape> carrying =
+                this::withoutCovers;
+
+        /** The level, only while a question runs. */
+        private @Nullable Level blocks;
+
+        /** Whether a lily pad or the like was in the region. */
+        private boolean coverFound;
+
         private double highest;
         private double minX;
         private double minZ;
@@ -451,14 +508,35 @@ public final class VehicleMover {
             if (!isLoaded(level, region)) {
                 return false;
             }
-            for (VoxelShape shape : level.getBlockCollisions(self, region)) {
-                add(shape);
+            blocks = level;
+            coverFound = false;
+            BlockCollisions<VoxelShape> found =
+                    new BlockCollisions<>(level, self, region, false, carrying);
+            while (found.hasNext()) {
+                add(found.next());
+            }
+            blocks = null;
+            if (self != null) {
+                self.terrain.isAtCover |= coverFound;
             }
             WorldBorder border = level.getWorldBorder();
             if (self != null && border.isInsideCloseToBorder(self, region)) {
                 add(border.getCollisionShape());
             }
             return true;
+        }
+
+        /**
+         * Takes out what only lies on water, such as a lily pad: a vehicle is too heavy for it. The
+         * server breaks it ({@link VehicleFoliage}).
+         */
+        private VoxelShape withoutCovers(BlockPos.MutableBlockPos pos, VoxelShape shape) {
+            boolean thin = shape.max(Direction.Axis.Y) - pos.getY() < THICKEST_COVER;
+            if (thin && blocks.getBlockState(pos).is(TagInit.THIN_WATER_COVER)) {
+                coverFound = true;
+                return Shapes.empty();
+            }
+            return shape;
         }
 
         /** Adds every entity that stops a vehicle as a wall does. */
@@ -552,6 +630,9 @@ public final class VehicleMover {
         }
 
         private void add(VoxelShape shape) {
+            if (shape.isEmpty()) {
+                return;
+            }
             DoubleList x = shape.getCoords(Direction.Axis.X);
             DoubleList y = shape.getCoords(Direction.Axis.Y);
             DoubleList z = shape.getCoords(Direction.Axis.Z);

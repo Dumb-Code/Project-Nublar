@@ -113,6 +113,17 @@ public final class CarState {
     /** The way since the car stood, where 1 is the longest one on an edge. */
     public double edgeWay;
 
+    /** Whether the car has no wheel on the ground and slides off an edge ({@link EdgeSlide}). */
+    public boolean slides;
+
+    /**
+     * The speed of that slide to the east, in blocks per tick. It runs out when the car is free.
+     */
+    public double slideX;
+
+    /** The speed of that slide to the south, in blocks per tick. */
+    public double slideZ;
+
     /** The ticks for which nothing has held the car, in a flight or before one. */
     public int unheldTicks;
 
@@ -139,6 +150,9 @@ public final class CarState {
 
     /** The way that the rear wheels have turned, in blocks; they spin in a burnout. */
     public double rearWheelTravel;
+
+    /** What the winch does with the car; it stays empty for a car that has none. */
+    public final WinchRule.State winch = new WinchRule.State();
 
     /** The step of the charge: 0 none, 1 small, 2 full. {@link CarModel#bits} reads it. */
     int chargeLevel;
@@ -208,6 +222,9 @@ public final class CarState {
         overLip = other.overLip;
         atEdge = other.atEdge;
         edgeWay = other.edgeWay;
+        slides = other.slides;
+        slideX = other.slideX;
+        slideZ = other.slideZ;
         unheldTicks = other.unheldTicks;
         landingSpeed = other.landingSpeed;
         deepWater = other.deepWater;
@@ -218,6 +235,7 @@ public final class CarState {
         rearWheelTravel = other.rearWheelTravel;
         chargeLevel = other.chargeLevel;
         boostGap = other.boostGap;
+        winch.copyFrom(other.winch);
     }
 
     /**

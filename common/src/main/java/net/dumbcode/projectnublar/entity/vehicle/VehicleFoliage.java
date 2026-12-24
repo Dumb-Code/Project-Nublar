@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import java.util.List;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -12,11 +13,13 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * A fast vehicle breaks the leaves and vines in its way, and they cost it some speed. Leaves that a
- * player has placed stay, and so does everything that the driver may not break. A log stops the
- * vehicle as any block does.
+ * What a vehicle breaks on its way. A fast one breaks the leaves and vines ahead of it, and they
+ * cost it some speed. Leaves that a player has placed stay. A log stops the vehicle as any block
+ * does. A vehicle of any speed breaks the lily pads that it goes through; they never carry it. What
+ * the driver may not break stays.
  */
 public final class VehicleFoliage {
     /** The most blocks that one vehicle breaks in a tick. */
@@ -41,27 +44,38 @@ public final class VehicleFoliage {
     }
 
     /**
-     * Breaks the leaves ahead of a vehicle that a player with a client drives. Server side, once
-     * per tick.
+     * Breaks the lily pads in a vehicle, and the leaves ahead of one that a player with a client
+     * drives. Server side, once per tick.
      *
      * @param vehicle the vehicle
      */
     public static void tick(VehicleEntity vehicle) {
-        double speed = VehicleMoveCheck.lastSpeed(vehicle);
-        if (speed <= vehicle.kind().handling().hits().foliageBreakSpeed()
-                || !(vehicle.driver() instanceof ServerPlayer driver)
-                || !(vehicle.level() instanceof ServerLevel level)) {
+        if (!(vehicle.level() instanceof ServerLevel level)) {
             return;
         }
-
+        ServerPlayer driver = vehicle.driver() instanceof ServerPlayer player ? player : null;
         Way way = vehicle.terrain.leaves;
-        way.search(vehicle, speed / TICKS_PER_SECOND * TICKS_AHEAD, MOST_PER_TICK);
+        if (vehicle.terrain.isAtCover) {
+            vehicle.terrain.isAtCover = false;
+            way.search(vehicle, 0.0, MOST_PER_TICK, true);
+            breakFound(vehicle, way, level, driver);
+        }
+        double speed = VehicleMoveCheck.lastSpeed(vehicle);
+        if (driver != null && speed > vehicle.kind().handling().hits().foliageBreakSpeed()) {
+            way.search(vehicle, speed / TICKS_PER_SECOND * TICKS_AHEAD, MOST_PER_TICK, false);
+            breakFound(vehicle, way, level, driver);
+        }
+    }
+
+    /** Breaks what a search has found, with its drops. With no player it asks nobody, as a boat. */
+    private static void breakFound(
+            VehicleEntity vehicle, Way way, ServerLevel level, @Nullable ServerPlayer driver) {
         for (int i = 0; i < way.found; i++) {
             BlockPos pos = BlockPos.of(way.cells[i]);
             BlockState state = level.getBlockState(pos);
             // A vine is gone when the leaf above it breaks first.
-            if (isBreakable(state) && mayBreak(driver, level, pos, state)) {
-                level.destroyBlock(pos, true, driver);
+            if (way.looksFor(state) && (driver == null || mayBreak(driver, level, pos, state))) {
+                level.destroyBlock(pos, true, driver == null ? vehicle : driver);
             }
         }
     }
@@ -83,7 +97,7 @@ public final class VehicleFoliage {
      */
     static boolean isAhead(VehicleEntity vehicle, double speed) {
         Way way = vehicle.terrain.leaves;
-        way.search(vehicle, speed / TICKS_PER_SECOND * TICKS_AHEAD + SEEN_AHEAD, 1);
+        way.search(vehicle, speed / TICKS_PER_SECOND * TICKS_AHEAD + SEEN_AHEAD, 1, false);
         return way.found > 0;
     }
 
@@ -104,6 +118,9 @@ public final class VehicleFoliage {
         /** How many blocks are enough. */
         private int most;
 
+        /** Whether it looks for lily pads and not for leaves. */
+        private boolean forCovers;
+
         /** The way by which each section is grown to the front, in blocks. */
         private double ahead;
 
@@ -115,9 +132,11 @@ public final class VehicleFoliage {
          *
          * @param wayAhead the way in blocks
          * @param enough the number of blocks that are enough
+         * @param covers whether to look for lily pads, else for leaves and vines
          */
-        private void search(VehicleEntity vehicle, double wayAhead, int enough) {
+        private void search(VehicleEntity vehicle, double wayAhead, int enough, boolean covers) {
             found = 0;
+            forCovers = covers;
             most = enough;
             ahead = wayAhead;
             VehicleSpec spec = vehicle.spec();
@@ -149,6 +168,10 @@ public final class VehicleFoliage {
             }
         }
 
+        private boolean looksFor(BlockState state) {
+            return forCovers ? state.is(TagInit.THIN_WATER_COVER) : isBreakable(state);
+        }
+
         /** Looks through the part of a block column that the sections pass through. */
         private void searchColumn(VehicleEntity vehicle, int x, int z, double forward) {
             double bottom = Double.POSITIVE_INFINITY;
@@ -173,7 +196,7 @@ public final class VehicleFoliage {
             }
             int highest = Mth.ceil(vehicle.getY() + top) - 1;
             for (int y = Mth.floor(vehicle.getY() + bottom); y <= highest; y++) {
-                if (isBreakable(chunk.getBlockState(cell.set(x, y, z)))) {
+                if (looksFor(chunk.getBlockState(cell.set(x, y, z)))) {
                     add(cell.asLong(), Math.max(0.0, forward - vehicle.spec().nose()));
                 }
             }

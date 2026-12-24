@@ -314,13 +314,12 @@ public final class WheelGround implements GroundPose.Heights {
     }
 
     /**
-     * Returns the height of the lowest ground on which a corner wheel stands, in the world, or NaN
-     * when all of them hang. It can be far below the car, whose nose or tail is still on a ledge.
+     * Returns the height of the lowest ground on which a wheel stands, in the world, or NaN when
+     * all of them hang. It can be far below the car, whose nose or tail is still on a ledge.
      */
     public double lowestStanding() {
         double lowest = Double.NaN;
-        int last = axles.length - 1;
-        for (int axle = 0; axle <= last; axle += last) {
+        for (int axle = 0; axle < axles.length; axle++) {
             for (int side = LEFT; side <= RIGHT; side++) {
                 double height = placeY + heights[side][axle];
                 boolean stands = Math.abs(height - topUnder(side, axle)) <= STANDS;
@@ -330,6 +329,20 @@ public final class WheelGround implements GroundPose.Heights {
             }
         }
         return lowest;
+    }
+
+    /** Returns the height of the highest ground under a wheel, or NaN when no wheel has any. */
+    public double highestUnderWheels() {
+        double highest = Double.NaN;
+        for (int axle = 0; axle < axles.length; axle++) {
+            for (int side = LEFT; side <= RIGHT; side++) {
+                double top = topUnder(side, axle);
+                if (top > highest || Double.isNaN(highest)) {
+                    highest = top;
+                }
+            }
+        }
+        return highest;
     }
 
     /**
@@ -530,6 +543,19 @@ public final class WheelGround implements GroundPose.Heights {
     /** Returns the same for the last axle. */
     public boolean isRearHanging() {
         return rearHangs;
+    }
+
+    /**
+     * Returns whether the car has no wheel on any ground: only its body lies on an edge. A wheel on
+     * low ground, far below the edge that holds the tail, is on the ground.
+     */
+    public boolean isHanging() {
+        for (int axle = 0; axle < axles.length; axle++) {
+            if (!hangs(axle)) {
+                return false;
+            }
+        }
+        return Double.isNaN(lowestStanding());
     }
 
     /**

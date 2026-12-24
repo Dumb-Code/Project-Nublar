@@ -175,7 +175,7 @@ public final class CarModel {
      * Drives the car for one tick: boosts, steering, drift, engine, brakes, heading and fall. In
      * the air no key but gas and brake does anything, and these two only tilt it ({@link
      * #airStep}): it keeps its speed, its heading and its slide. A car that sinks in deep water
-     * does the same.
+     * does the same, and so does one that slides off an edge ({@link EdgeSlide}).
      *
      * @param state the car; it is changed
      * @param input the held keys
@@ -204,10 +204,13 @@ public final class CarModel {
         double limit =
                 Math.min(VehicleHandling.MAX_SPEED, handling.engine().topSpeed() * groundSpeed);
         boolean sinks = state.deepWater && !state.standing;
-        if (state.airTicks > 0 || sinks) {
+        if (!state.slides) {
+            EdgeSlide.runOut(state);
+        }
+        if (state.airTicks > 0 || sinks || state.slides) {
             letGoOfTheGround(state);
             state.steer = state.lock * wheelAngle(state, handling, wheelbase, grip);
-            if (!sinks) {
+            if (state.airTicks > 0 && !sinks) {
                 airStep(state, input, handling);
             }
         } else {
@@ -227,6 +230,15 @@ public final class CarModel {
         fall(state);
     }
 
+    /** Returns whether nothing moves the car: it did not move in the last step either. */
+    public static boolean isAtRest(CarState state) {
+        return state.speed == 0.0
+                && state.oldSpeed == 0.0
+                && state.verticalSpeed == 0.0
+                && state.slideX == 0.0
+                && state.slideZ == 0.0;
+    }
+
     /**
      * Returns the way that the rear point wants to go in this tick, in blocks: forward, or below 0
      * for backward. Read it after {@link #step} and before {@link #afterMove}. {@link CarState}
@@ -242,7 +254,8 @@ public final class CarModel {
     /**
      * Takes over what the move did to the car. With a cut step the car keeps the share of its speed
      * that the step kept, and slides on along the wall. A step that is cut to nothing stops the car
-     * and ends its drift, with no boost. An uncut step changes nothing.
+     * and ends its drift, with no boost. An uncut step changes nothing. What is left of a slide off
+     * an edge is no part of the speed.
      *
      * @param state the car; it is changed
      * @param wantedX the way in x that the rear point wanted to go, in blocks
@@ -261,7 +274,15 @@ public final class CarModel {
         if (!cut) {
             return;
         }
-        double way = Math.sqrt(realX * realX + realZ * realZ);
+        double slideX = partOf(state.slideX, realX);
+        double slideZ = partOf(state.slideZ, realZ);
+        double rolledX = realX - slideX;
+        double rolledZ = realZ - slideZ;
+        double way = Math.sqrt(rolledX * rolledX + rolledZ * rolledZ);
+        double toRollX = wantedX - state.slideX;
+        double toRollZ = wantedZ - state.slideZ;
+        state.slideX = slideX;
+        state.slideZ = slideZ;
         if (way < STOP_WAY) {
             stop(state);
             return;
@@ -269,11 +290,18 @@ public final class CarModel {
 
         // The share, and not the way over the time: in a braking tick the way comes from the mean
         // speed, so a wall would give a braking car speed back.
-        double wanted = Math.sqrt(wantedX * wantedX + wantedZ * wantedZ);
+        double wanted = Math.sqrt(toRollX * toRollX + toRollZ * toRollZ);
         state.speed *= Math.min(1.0, way / wanted);
         double side = Math.signum(state.speed);
         state.skid =
-                side == 0.0 ? 0.0 : wrap(state.heading - Math.atan2(realX * side, realZ * side));
+                side == 0.0
+                        ? 0.0
+                        : wrap(state.heading - Math.atan2(rolledX * side, rolledZ * side));
+    }
+
+    /** Returns how much of a slide along one axis is in the way that the car went. */
+    private static double partOf(double slide, double real) {
+        return Math.clamp(slide, Math.min(real, 0.0), Math.max(real, 0.0));
     }
 
     /**
@@ -377,6 +405,18 @@ public final class CarModel {
         return state.edgeWay <= 1.0;
     }
 
+    /**
+     * Notes after a move whether a car slides off an edge ({@link EdgeSlide}). It neither brakes
+     * nor pulls nor steers then, so nobody can stop a car in the air. When the slide is over, its
+     * speed to the side runs out in the next ticks.
+     *
+     * @param state the car; it is changed
+     * @param slides whether it slides
+     */
+    public static void slide(CarState state, boolean slides) {
+        state.slides = slides;
+    }
+
     private static void startFlight(CarState state) {
         state.airTicks = 1;
         state.airPitch = Math.clamp(state.groundPitch, LOWEST_PITCH, HIGHEST_PITCH);
@@ -386,6 +426,7 @@ public final class CarModel {
         state.overLip = false;
         state.atEdge = false;
         state.edgeWay = 0.0;
+        slide(state, false);
         forgetGround(state);
     }
 
@@ -454,11 +495,16 @@ public final class CarModel {
     }
 
     /**
-     * Ends a flight with no landing: in deep water a car floats down level.
+     * Ends a flight with no landing: in deep water a car floats down level. A flight that starts
+     * again behind a waterfall goes on with the tilt that this one has now.
      *
      * @param state the car; it is changed
      */
     public static void endFlight(CarState state) {
+        if (state.airTicks > 0) {
+            state.groundPitch = state.airPitch;
+            state.groundRoll = state.airRoll;
+        }
         state.airTicks = 0;
         state.unheldTicks = 0;
         state.airPitch = 0.0;

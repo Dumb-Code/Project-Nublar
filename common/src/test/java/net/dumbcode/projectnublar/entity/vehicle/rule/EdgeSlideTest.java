@@ -1,0 +1,193 @@
+package net.dumbcode.projectnublar.entity.vehicle.rule;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+/** A car that lies on an edge with its body only slides off to the side where it is free. */
+class EdgeSlideTest {
+    private static final double EXACT = 1.0E-9;
+
+    /** The deepest ground that counts, less a step: on open edges the car can fall so far. */
+    private static final double DEEP = 3.0;
+
+    private final CarSpace space = new CarSpace();
+    private final CarSpace.Boxes boxes = new CarSpace.Boxes();
+    private final CarState car = new CarState();
+
+    /** The measures of a vehicle: its outline and where its wheels stand. */
+    private record Car(
+            double length,
+            double width,
+            double nose,
+            double frontAxle,
+            double rearAxle,
+            double halfTrack) {}
+
+    private static final Car JEEP = new Car(5.89, 2.8, 2.8, 1.69, -1.69, 1.08);
+    private static final Car TRUCK = new Car(11.67, 3.63, 1.63, -0.5, -7.82, 1.37);
+
+    /** The edge is to the west, and the nose looks 30 degrees away from it. */
+    @Test
+    void itSlidesAcrossTheEdgeAndNotAlongTheNoseFasterInEachTick() {
+        box(-50.0, 0.0, -50.0, 0.0, 2.0, 50.0);
+        set(JEEP, -30.0F, 2.2, 0.0);
+        double[] speeds = {0.05, 0.09, 0.13, 0.17};
+        for (double speed : speeds) {
+            assertTrue(push(-30.0F, DEEP));
+            assertEquals(speed, car.slideX, EXACT);
+            assertEquals(0.0, car.slideZ, 0.0);
+        }
+    }
+
+    /** Twelve ticks: the wheels have just left the edge in the first one, and it is free after. */
+    @Test
+    void aCarWithItsWheelsBeyondAnEdgeIsFreeAfterTwelveTicksAtEveryAngle() {
+        box(-50.0, 0.0, -50.0, 0.0, 2.0, 50.0);
+        for (Car kind : new Car[] {JEEP, TRUCK}) {
+            for (int yaw = 0; yaw < 360; yaw += 3) {
+                double x = -mostWestern(kind, yaw);
+                car.clear();
+                int ticks = 1;
+                while (set(kind, yaw, x, 0.0)) {
+                    ticks++;
+                    assertTrue(ticks <= 12, kind + " at " + yaw + " still hangs");
+                    assertTrue(push(yaw, DEEP), kind + " at " + yaw + " finds no way");
+                    assertTrue(car.slideX > 0.0, kind + " at " + yaw + " slides back");
+                    assertEquals(0.0, car.slideZ, 0.0, kind + " at " + yaw);
+                    x += car.slideX;
+                }
+            }
+        }
+    }
+
+    /** It lies on a pillar with its belly, or with its nose and its tail on two blocks. */
+    @Test
+    void aCarThatIsCarriedInTheMiddleTakesTheShorterWay() {
+        box(0.0, 0.0, 0.0, 1.0, 2.0, 1.0);
+        set(JEEP, 0.0F, 0.8, 0.5);
+        assertTrue(push(0.0F, DEEP));
+        assertEquals(0.05, car.slideX, EXACT);
+        car.clear();
+        set(JEEP, 0.0F, 0.2, 0.5);
+        assertTrue(push(0.0F, DEEP));
+        assertEquals(-0.05, car.slideX, EXACT);
+
+        space.clear();
+        box(0.0, 0.0, 2.0, 1.0, 2.0, 3.0);
+        box(0.0, 0.0, -3.0, 1.0, 2.0, -2.0);
+        car.clear();
+        set(JEEP, 0.0F, 0.8, 0.0);
+        assertTrue(push(0.0F, DEEP));
+        assertEquals(0.05, car.slideX, EXACT);
+        assertEquals(0.0, car.slideZ, 0.0);
+    }
+
+    /** Along the blocks a long car would need more than three and a half blocks. */
+    @Test
+    void aCarAcrossAPillarAtASlantLeavesItToItsOwnSide() {
+        box(0.0, 0.0, 0.0, 1.0, 2.0, 1.0);
+        double half = Math.sqrt(0.5);
+        // The middle of the pillar is five blocks behind its place, and 0.3 to the left.
+        set(TRUCK, 45.0F, 0.5 - 5.0 * half - 0.3 * half, 0.5 + 5.0 * half - 0.3 * half);
+        assertTrue(push(45.0F, DEEP));
+        assertEquals(-0.05 * half, car.slideX, EXACT);
+        assertEquals(-0.05 * half, car.slideZ, EXACT);
+    }
+
+    @Test
+    void aWallTurnsTheSlideToTheOtherSideAndNoFreeSideEndsIt() {
+        box(0.0, 0.0, 0.0, 1.0, 2.0, 1.0);
+        box(2.5, 0.0, -50.0, 3.5, 6.0, 50.0);
+        set(JEEP, 0.0F, 0.8, 0.5);
+        assertTrue(push(0.0F, DEEP));
+        assertEquals(-0.05, car.slideX, EXACT);
+
+        // A trench whose walls carry its nose and its tail.
+        space.clear();
+        box(-50.0, 0.0, 2.0, 50.0, 2.0, 50.0);
+        box(-50.0, 0.0, -50.0, 50.0, 2.0, -2.0);
+        set(JEEP, 0.0F, 0.0, 0.0);
+        assertFalse(push(0.0F, DEEP));
+        assertEquals(0.0, car.slideX, 0.0);
+        assertEquals(0.0, car.slideZ, 0.0);
+    }
+
+    /** At the end of the way across the edge the car would have gone through the post. */
+    @Test
+    void aPostBesideACornerOfTheCarBlocksTheWayPastIt() {
+        box(-50.0, 0.0, -50.0, 0.0, 2.0, 50.0);
+        set(JEEP, 45.0F, 1.47, 0.0);
+        assertTrue(push(45.0F, DEEP));
+        assertEquals(0.05, car.slideX, EXACT);
+
+        box(1.17, 2.0, 2.5, 1.37, 4.0, 2.7);
+        assertFalse(push(45.0F, DEEP));
+    }
+
+    /** Its nose is on the high end. The slab before it is lower, but that is no way out. */
+    @Test
+    void aCarOnARampLeavesItAcrossItsSideAndNotDownTheSlope() {
+        box(-9.0, 0.0, 0.0, 0.0, 2.0, 50.0);
+        box(-9.0, 0.0, -1.0, 0.0, 1.5, 0.0);
+        box(-9.0, 0.0, -2.0, 0.0, 1.0, -1.0);
+        box(-9.0, 0.0, -3.0, 0.0, 0.5, -2.0);
+        set(JEEP, 0.0F, -0.1, -2.4);
+        assertTrue(push(0.0F, 1.4));
+        assertEquals(0.05, car.slideX, EXACT);
+        assertEquals(0.0, car.slideZ, 0.0);
+    }
+
+    /** On terraces no way of three blocks ends as deep as the ground under its wheels. */
+    @Test
+    void anyLowerPlaceWillDoWhenTheDeepGroundIsTooFar() {
+        box(-50.0, 0.0, -50.0, 0.0, 2.0, 50.0);
+        box(0.0, 0.0, -50.0, 50.0, 1.0, 50.0);
+        set(JEEP, 0.0F, 1.0, 0.0);
+        assertTrue(push(0.0F, DEEP));
+        assertEquals(0.05, car.slideX, EXACT);
+    }
+
+    @Test
+    void aSlideRunsOutInAFewTicks() {
+        car.slideX = 0.1;
+        car.slideZ = -0.2;
+        EdgeSlide.runOut(car);
+        assertEquals(0.07, car.slideX, EXACT);
+        assertEquals(-0.14, car.slideZ, EXACT);
+        for (int tick = 1; tick < 9; tick++) {
+            EdgeSlide.runOut(car);
+        }
+        assertEquals(0.0, car.slideX, 0.0);
+        assertEquals(0.0, car.slideZ, 0.0);
+    }
+
+    private void box(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        space.addSolid(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    /** Sets the car down two blocks high, and returns whether something carries it. */
+    private boolean set(Car kind, float yaw, double x, double z) {
+        CarSpace.Outline outline =
+                CarSpace.Outline.of(kind.length, kind.width, kind.nose, ahead -> 2.0);
+        boxes.set(outline, yaw);
+        return space.at(x, 2.0, z).isAtEdge(boxes);
+    }
+
+    private boolean push(float yaw, double down) {
+        return EdgeSlide.push(car, space, boxes, yaw, down);
+    }
+
+    /** Returns how far to the east the most western wheel is from the place of the car. */
+    private static double mostWestern(Car kind, double yaw) {
+        double sin = Math.sin(Math.toRadians(yaw));
+        double cos = Math.cos(Math.toRadians(yaw));
+        double most = Double.POSITIVE_INFINITY;
+        for (double ahead : new double[] {kind.frontAxle, kind.rearAxle}) {
+            most = Math.min(most, -kind.halfTrack * Math.abs(cos) - ahead * sin);
+        }
+        return most;
+    }
+}

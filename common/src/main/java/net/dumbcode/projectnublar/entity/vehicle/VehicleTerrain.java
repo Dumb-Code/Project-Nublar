@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.entity.vehicle;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.EdgeSlide;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -32,6 +34,9 @@ public final class VehicleTerrain {
 
     /** A cover as thin as a carpet does not count: the ground is what lies under it, in blocks. */
     private static final double THIN_COVER = 0.125;
+
+    /** A car that slides off an edge looks for its ground at most this far below, in blocks. */
+    private static final double MOST_SLIDE_DOWN = 4.0;
 
     /** The place of a vehicle can be this far above or below its ground, in blocks. */
     private static final double ROUNDING = 1.0E-3;
@@ -117,7 +122,9 @@ public final class VehicleTerrain {
     /**
      * Sets a pose on the ground under the wheels. Steps of up to one block are smooth slopes, and
      * beside a drop the car leans by at most one block ({@link WheelGround}). Where nothing holds a
-     * wheel the pose keeps the tilt and the height that it has.
+     * wheel the pose keeps the tilt that it has, and the height above the <b>vehicle's place</b>.
+     * That place can climb a stair or fall from it in the same tick, and the pose goes with it then
+     * by up to a block. A reader that draws the car must smooth the height.
      *
      * @param vehicle the vehicle; it stands
      * @param out the pose of this vehicle, made for its number of wheels
@@ -171,6 +178,24 @@ public final class VehicleTerrain {
         return vehicle.terrain.wheels(vehicle.spec());
     }
 
+    /**
+     * Returns the height of the ground under the front wheels above the place of a vehicle, in
+     * blocks: that of the lower one. It is NaN when a wheel has none in reach.
+     */
+    static double groundUnderFrontWheels(VehicleEntity vehicle) {
+        VehicleSpec spec = vehicle.spec();
+        double forward = spec.wheelForward()[0];
+        double left = spec.track() / 2.0;
+        State state = vehicle.terrain;
+        state.lookAt(vehicle);
+        double top =
+                Math.min(
+                        state.topUnder(vehicle, forward, left),
+                        state.topUnder(vehicle, forward, -left));
+        state.lookAway();
+        return top - vehicle.getY();
+    }
+
     /** Returns whether a wheel of a car in the air is on the ground: its nose or a side is low. */
     static boolean touchesGround(VehicleEntity vehicle, CarState car) {
         State state = vehicle.terrain;
@@ -216,6 +241,45 @@ public final class VehicleTerrain {
         return vehicle.terrain.way.cutY && down <= most + ROUNDING ? down : Double.NaN;
     }
 
+    /**
+     * Lets a car that has no wheel on the ground, and lies on an edge with its body only, slide on
+     * toward its free side by one tick ({@link EdgeSlide}). It asks the wheels of the last {@link
+     * #poseOfTheCar}.
+     *
+     * <p>A car whose cable pulls it does not slide: the cable holds it. An unfinished vehicle does
+     * not either; it stays where it is built.
+     *
+     * @param vehicle the vehicle
+     * @param car the state of the car; its slide changes
+     * @return whether it slides; false also when no side is free
+     */
+    static boolean slidesOff(VehicleEntity vehicle, CarState car) {
+        WheelGround wheels = lastWheels(vehicle);
+        if (!wheels.isHanging() || !vehicle.isComplete() || car.winch.isPulling()) {
+            return false;
+        }
+        VehicleMover.Surroundings around = VehicleMover.surroundings();
+        double x = vehicle.getX();
+        double y = vehicle.getY();
+        double z = vehicle.getZ();
+        double under = wheels.highestUnderWheels();
+        double down =
+                under > y - MOST_SLIDE_DOWN
+                        ? y - under - VehicleSpec.STEP_HEIGHT
+                        : MOST_SLIDE_DOWN - VehicleSpec.STEP_HEIGHT;
+        around.setBoxes(vehicle, vehicle.getYRot(), vehicle.getYRot());
+        around.startRegion();
+        around.cover(around.after, x - EdgeSlide.MOST_WAY, z - EdgeSlide.MOST_WAY);
+        around.cover(around.after, x + EdgeSlide.MOST_WAY, z + EdgeSlide.MOST_WAY);
+        AABB region = around.region(y - down, y + around.highest());
+        if (!around.collectBlocks(vehicle.level(), vehicle, region)) {
+            return false;
+        }
+        around.collectStoppers(vehicle, region);
+        around.space.at(x, y, z);
+        return EdgeSlide.push(car, around.space, around.after, vehicle.getYRot(), down);
+    }
+
     private static double reach(VehicleSpec spec) {
         return spec.length() / 2.0;
     }
@@ -243,6 +307,12 @@ public final class VehicleTerrain {
 
         /** The kind of ground on which the rear point stood last. */
         private GroundKind lastKind = GroundKind.GRASS;
+
+        /**
+         * Whether the mover or the guard has met a lily pad near the vehicle. {@link
+         * VehicleFoliage} then looks which of them it goes through.
+         */
+        boolean isAtCover;
 
         private @Nullable WheelGround wheels;
 
@@ -285,6 +355,13 @@ public final class VehicleTerrain {
             highest = vehicle.getY() + VehicleSpec.STEP_HEIGHT + ROUNDING;
         }
 
+        private double topUnder(VehicleEntity vehicle, double forward, double left) {
+            float yaw = vehicle.getYRot();
+            return top(
+                    Mth.floor(vehicle.getX() + VehicleSpec.offsetX(forward, left, yaw)),
+                    Mth.floor(vehicle.getZ() + VehicleSpec.offsetZ(forward, left, yaw)));
+        }
+
         /** Holds no level between two ticks. */
         private void lookAway() {
             level = null;
@@ -315,6 +392,10 @@ public final class VehicleTerrain {
                 }
                 VoxelShape shape = state.getCollisionShape(chunk, cell);
                 if (shape.isEmpty()) {
+                    continue;
+                }
+                if (state.is(TagInit.THIN_WATER_COVER)) {
+                    // A vehicle goes through a lily pad.
                     continue;
                 }
                 double top = y + meanTop(shape);
