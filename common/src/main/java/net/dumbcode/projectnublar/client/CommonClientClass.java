@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Client-only registries: the texture layers of each species and sex, from the layer table
- * ({@code SpeciesLayers}, through {@link DinoLayerLists}). The layer names are frozen texture-path
- * contracts ({@code textures/entity/{path}/{male|female}/{layerName}.png}).
+ * Client-only registries: the texture layers that the base skin set of each species has for each
+ * sex, from the layer table ({@code SpeciesLayers}, through {@link DinoLayerLists}). The Edit page
+ * of the Sequencer lists its detail layers from them; the skin of an animal comes from its genome
+ * ({@code SkinLooks}). The layer names are frozen texture-path contracts ({@code
+ * textures/entity/{path}/{male|female}/{layerName}.png}).
  */
 public class CommonClientClass {
 
@@ -35,9 +37,9 @@ public class CommonClientClass {
 
     /**
      * Fills the layer lists of each dinosaur of the mod from the layer table, and gives the layers
-     * the per-frame tests that the table does not hold: the eyelids show while the animal rests,
-     * and each Triceratops horn layer shows on the animals that have its horns. A layer of one sex
-     * is in the list of that sex only, so no layer needs a gender test.
+     * the tests that the table does not hold ({@link DinoLayer#isVisibleFor}): the eyelids show
+     * while the animal rests, and each Triceratops horn layer shows on the animals that have its
+     * horns. A layer of one sex is in the list of that sex only, so no layer needs a gender test.
      */
     public static void registerLayerNames() {
         for (var dinosaur : EntityInit.DINOSAURS) {
@@ -48,7 +50,7 @@ public class CommonClientClass {
         }
     }
 
-    /** Gives the eyelids and the horn layers of {@code layers} their per-frame tests. */
+    /** Gives the eyelids and the horn layers of {@code layers} their tests. */
     private static void addTests(List<DinoLayer> layers) {
         for (DinoLayer layer : layers) {
             if (EYELIDS.equals(layer.getLayerName())) {
@@ -79,7 +81,7 @@ public class CommonClientClass {
 
     /**
      * Returns the layer list for one gender of a species: the layer table's list of that sex
-     * ({@link DinoLayerLists.BySex#forAnimal}). A type with no list draws only {@code base}.
+     * ({@link DinoLayerLists.BySex#forAnimal}). A type with no list has only {@code base}.
      */
     public static List<DinoLayer> getDinoLayers(EntityType<?> type, boolean male){
         DinoLayerLists.BySex lists = LAYERS.get(type);

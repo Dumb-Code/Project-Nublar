@@ -188,6 +188,7 @@ class DinosaurFieldsTest {
                             "Dinosaur.reverseEdge",
                             "a client's listeners; the first data of the animal sets its value"),
                     notSaved("Dinosaur.cullingMemory", CLIENT_ONLY),
+                    notSaved("Dinosaur.drawnSkin", CLIENT_ONLY),
                     notSaved("Dinosaur.recolourCache", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved(

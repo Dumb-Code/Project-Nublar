@@ -9,10 +9,10 @@ import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.minecraft.resources.Identifier;
 
 /**
- * The renderer's layer lists of each species, made from the layer table ({@link SpeciesLayers}).
- * The packages {@code client} and {@code client.renderer.layer} may not name {@code api.dinosaur}
- * (a package cycle), and this package may name both. Each call makes new layers, so the caller may
- * give them its per-frame tests ({@link DinoLayer#visibleWhen}).
+ * The client's layer lists of each species, made from the layer table ({@link SpeciesLayers}). The
+ * packages {@code client} and {@code client.renderer.layer} may not name {@code api.dinosaur} (a
+ * package cycle), and this package may name both. Each call makes new layers, so the caller may
+ * give them its tests ({@link DinoLayer#visibleWhen}).
  */
 public final class DinoLayerLists {
     private DinoLayerLists() {
@@ -39,8 +39,8 @@ public final class DinoLayerLists {
     }
 
     /**
-     * Returns the renderer's two lists of a species, one per sex ({@link #of}): what the client
-     * keeps for each species and picks from by the animal's sex.
+     * Returns the two lists of a species, one per sex ({@link #of}): what the client keeps for each
+     * species and picks from by the animal's sex.
      *
      * @param species the species' entity type id
      * @return the lists of new layers
@@ -51,8 +51,8 @@ public final class DinoLayerLists {
     }
 
     /**
-     * The renderer's layer lists of one species, one per sex. Immutable lists; the layers in them
-     * take per-frame tests once, while the client builds them.
+     * The layer lists of one species, one per sex. Immutable lists; the layers in them take their
+     * tests once, while the client builds them.
      *
      * @param female the layers of a female animal
      * @param male the layers of a male animal
@@ -69,9 +69,8 @@ public final class DinoLayerLists {
         }
 
         /**
-         * Returns the layers that an animal draws: the male list for a male, else the female list.
-         * The renderer calls it each frame; it returns the same list each time and allocates
-         * nothing.
+         * Returns the layers of one sex: the male list for a male, else the female list. It returns
+         * the same list each time and allocates nothing.
          *
          * @param male whether the animal is male ({@link Dinosaur#isMale()})
          * @return the list of the animal's sex

@@ -11,12 +11,10 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
-import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
-import net.dumbcode.projectnublar.api.dinosaur.HatchInput;
 import net.dumbcode.projectnublar.api.dinosaur.HealthRules;
 import net.dumbcode.projectnublar.api.dinosaur.HiddenColours;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
@@ -35,6 +33,7 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -442,6 +441,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private int healthKeepers;
     /** Client: the last good culling box ({@link #cullingMemory}), made when the animal first draws. Not saved. */
     private @Nullable CullingMemory cullingMemory;
+    /** Client: the skin that this animal draws ({@link #drawnSkin}), made when the animal first draws. Not saved. */
+    private @Nullable DrawnSkin drawnSkin;
     /**
      * The factor of each gene from the last stat rebuild ({@link GenomeEffects}): on the server
      * from {@code apply}, on a client from the synced genome. Gene readers take it from here
@@ -655,7 +656,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 NublarConfig.species().deathXpCap());
     }
 
-    /** The colour layers drawn for this animal. Depends on gender, because a species may register a separate male set. */
+    /**
+     * The layers that the base skin set of this species has for the sex of this animal. What the animal draws comes
+     * from its genome ({@code SkinLooks}).
+     */
     public List<DinoLayer> getLayers() {
         return CommonClientClass.getDinoLayers(this.getType(), isMale());
     };
@@ -905,6 +909,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.cullingMemory = new CullingMemory();
         }
         return this.cullingMemory;
+    }
+
+    /** Client: returns what this animal remembers of its drawing, for the renderer: the same object on every call. */
+    public DrawnSkin drawnSkin() {
+        if (this.drawnSkin == null) {
+            this.drawnSkin = new DrawnSkin();
+        }
+        return this.drawnSkin;
     }
 
     /**
@@ -1695,6 +1707,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public Identifier drawnModel() {
         SkinState.OwnModel own = this.modelOfSkinSet();
         return own == null ? this.speciesModel() : own.files();
+    }
+
+    /**
+     * Returns the name of the model files that this animal has with the base set of its species. An animal whose skin
+     * set is broken draws this model. Both sides, with no allocation.
+     */
+    public Identifier modelOfSpecies() {
+        return this.speciesModel();
     }
 
     /** Returns the name of the species' own model files, which is the species id unless the sexes have two models. */
@@ -3044,15 +3064,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
         if(mate instanceof Dinosaur) {
             if (dinosaur != null) {
-                // The baby gets its own copy: synced data must not be changed in place (P121).
-                // The mother's rolled values and gender are hers: the baby rolls its own, as at a
-                // hatch (decision 16), so it is male or female at even odds.
-                DinoData babyData = mother.getDinoData().toBredYoung();
                 Dinosaur father = (Dinosaur) (mother == this ? mate : this);
-                HatchInput input = new HatchInput(dinosaur.getUUID(), EggOrigin.NEST, mother.getDinoData(),
-                        father.getDinoData(), null);
-                dinosaur.prepareHatchling(
-                        CloneRoll.roll(babyData, dinosaur.getSpeciesData(), input, level.getRandom()));
+                // The baby gets a genome of its own: synced data must not be changed in place (P121).
+                // The rolled values and the gender of the parents are theirs: the baby rolls its own.
+                dinosaur.prepareHatchling(CloneRoll.bredYoung(mother.getDinoData(), father.getDinoData(),
+                        dinosaur.getSpeciesData(), dinosaur.getUUID(), level.getRandom()));
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());
                 dinosaur.snapTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
                 this.finalizeSpawnChildFromBreeding(level, mate, dinosaur);

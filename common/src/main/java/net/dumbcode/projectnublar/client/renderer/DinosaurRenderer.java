@@ -10,16 +10,20 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import java.util.Arrays;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.model.SkinLooks;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
+import net.dumbcode.projectnublar.client.renderer.detail.RenderCounts;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.RenderKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.IdleSway;
+import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -55,17 +59,22 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The shadow is vanilla's: a radius per species, times the size of the animal ({@link #getShadowRadius}).
  *
- * <p>Colour layers are {@link DinoColourLayer}s, built once per gender with the first animal of that gender. The
- * head look of GeckoLib 4 ({@code turnsHead}) was off for every species, so no bone pass turns the head.
+ * <p>Each animal draws in one pass with one texture: its layers, laid in its colours into one finished skin
+ * ({@link SkinLooks}). So the vertex colour never holds a layer colour. The head look of GeckoLib 4
+ * ({@code turnsHead}) was off for every species, so no bone pass turns the head.
  */
 public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRenderState> {
-    /**
-     * The animal is male (gender gene 2.0, as {@link Dinosaur#isMale()}); the base texture of every species and the
-     * Brachiosaurus crests read it.
-     */
+    /** The animal is male (gender gene 2.0, as {@link Dinosaur#isMale()}); the Brachiosaurus crests read it. */
     public static final DataTicket<Boolean> MALE = DataTicket.create("projectnublar_dinosaur_male", Boolean.class);
+    /** The name of the model that the texture of the animal is painted for ({@link SkinLooks#modelOf}). */
+    public static final DataTicket<Identifier> MODEL =
+            DataTicket.create("projectnublar_dinosaur_model", Identifier.class);
+    /** The one texture of the animal in this frame: its finished skin, or what stands in for it. */
+    public static final DataTicket<Identifier> TEXTURE =
+            DataTicket.create("projectnublar_dinosaur_texture", Identifier.class);
     /** The animal is dead: its death clip lays the body beside its position, where the shadow would be. */
     private static final DataTicket<Boolean> DEAD = DataTicket.create("projectnublar_dinosaur_dead", Boolean.class);
+    // No animal has data for the next four: they serve only DinoColourLayer, which no renderer registers.
     /** Per colour layer, by its position in {@link Dinosaur#getLayers()}: its ARGB colour. */
     static final DataTicket<int[]> LAYER_COLOURS = DataTicket.create("projectnublar_dinosaur_layer_colours", int[].class);
     /** Per colour layer, by its position in {@link Dinosaur#getLayers()}: {@link DinoLayer#isVisibleFor}. */
@@ -79,16 +88,13 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** How the coloured layers draw this frame ({@link IrisHook#mode()}). */
     static final DataTicket<RecolourMode> RECOLOUR_MODE =
             DataTicket.create("projectnublar_dinosaur_recolour_mode", RecolourMode.class);
-    /** The base pass draws with the recolour render type: {@link #addRenderData} gave it a recolour. */
-    private static final DataTicket<Boolean> BASE_RECOLOURED =
-            DataTicket.create("projectnublar_dinosaur_base_recoloured", Boolean.class);
     private static final DataTicket<Float> HAND_SCALE =
             DataTicket.create("projectnublar_dinosaur_hand_scale", Float.class);
     private static final DataTicket<Matrix4f> EGG_CLIMB =
             DataTicket.create("projectnublar_dinosaur_egg_climb", Matrix4f.class);
     /**
-     * The colour of a pass that has no layer colour, for the display animal of a carcass that has darkened: white
-     * times {@link CarcassEntity#brightness}. No data for every other animal.
+     * The colour of a white pass for the display animal of a carcass that has darkened: white times
+     * {@link CarcassEntity#brightness}. No data for every other animal.
      */
     private static final DataTicket<Integer> DARK_WHITE =
             DataTicket.create("projectnublar_dinosaur_dark_white", Integer.class);
@@ -115,10 +121,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** The one colour of {@link #drawSolidBlack}, boxed once. */
     private static final Integer SOLID_BLACK = 0xFF000000;
 
-    /** The colour layers of each gender are built (once, with the first animal of that gender). */
-    private boolean maleLayersBuilt;
-    private boolean femaleLayersBuilt;
-
     /**
      * A renderer for one species, drawing {@code model}.
      *
@@ -144,9 +146,11 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     @Override
     public void addRenderData(Dinosaur animatable, Void relatedObject, LivingEntityRenderState renderState, float partialTick) {
-        boolean male = animatable.isMale();
-        buildLayers(animatable, male);
-        renderState.addGeckolibData(MALE, male);
+        renderState.addGeckolibData(MODEL, SkinLooks.modelOf(animatable));
+        renderState.addGeckolibData(TEXTURE, DebugFlags.skipDinoColourLayers
+                ? SkinLooks.baseFileOf(animatable)
+                : SkinLooks.skinOf(animatable, FrameCount.now()));
+        renderState.addGeckolibData(MALE, animatable.isMale());
         if (animatable.isDeadOrDying()) {
             renderState.addGeckolibData(DEAD, true);
         }
@@ -161,29 +165,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             renderState.addGeckolibData(DARK_WHITE, DARK_WHITES.get(tintStep));
         }
 
-        List<DinoLayer> layers = animatable.getLayers();
-        int[] colours = new int[layers.size()];
-        boolean[] visible = new boolean[layers.size()];
-        for (int i = 0; i < colours.length; i++) {
-            DinoLayer layer = layers.get(i);
-            colours[i] = animatable.layerColor(i + 1, layer);
-            visible[i] = layer.isVisibleFor(animatable);
-        }
-        renderState.addGeckolibData(LAYER_COLOURS, colours);
-        renderState.addGeckolibData(LAYER_VISIBLE, visible);
-        RecolourMode mode = IrisHook.mode();
-        LayerVertexColours recolours = animatable.layerVertexColours(layers);
-        renderState.addGeckolibData(RECOLOURS, recolours);
-        renderState.addGeckolibData(RECOLOUR_MODE, mode);
-        // An invisible animal draws as GeckoLib draws it, with vanilla's translucent or outline type.
-        Integer baseRecolour = animatable.isInvisible() ? null : mode.vertexColour(recolours, 0);
-        renderState.addGeckolibData(BASE_RECOLOURED, baseRecolour != null);
-        if (baseRecolour != null) {
-            // GeckoLib stored getRenderColor before this method; the recolour, boxed once per
-            // change of the colours, replaces it.
-            renderState.addGeckolibData(DataTickets.RENDER_COLOR, baseRecolour);
-        }
-
         // TODO(BUG): writes the {@code DINOSAUR_HEAD_POS} synched entity data from the client
         // render thread.
         getGeoModel().getBakedModel(getGeoModel().getModelResource(renderState)).getBone("head").ifPresent(head -> {
@@ -193,48 +174,15 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * Makes a render state that this renderer extracted draw the whole animal solid black, with no
-     * texture colour and no colour layer: the Sequencer Edit tab's preview of an animal with too
-     * little DNA (F1.5 Task 17). Three values of the state, and no shader pass (D309): the base
-     * pass's vertex colour is black, so every texel is black and the outline stays the model's;
-     * the base pass draws with GeckoLib's render type, not the recolour one, which reads the vertex
-     * colour as a recolour; and no colour layer draws. Call it after the state is extracted and
-     * before it is drawn. Allocates nothing.
+     * Makes a render state that this renderer extracted draw the whole animal solid black: the Sequencer Edit tab's
+     * preview of an animal with too little DNA (F1.5 Task 17). The vertex colour is black, so every texel is black and
+     * the outline stays the model's; no shader pass is needed (D309). Call it after the state is extracted and before
+     * it is drawn. Allocates nothing.
      *
      * @param state the extracted render state of a dinosaur
      */
     public static void drawSolidBlack(LivingEntityRenderState state) {
         state.addGeckolibData(DataTickets.RENDER_COLOR, SOLID_BLACK);
-        state.addGeckolibData(BASE_RECOLOURED, Boolean.FALSE);
-        boolean[] visible = state.getGeckolibData(LAYER_VISIBLE);
-        if (visible != null) {
-            // The array is new in each extraction: only this frame's state sees the change.
-            Arrays.fill(visible, false);
-        }
-    }
-
-    /**
-     * Adds a colour layer per {@link DinoLayer} of {@code animal}'s gender the first time that gender is seen.
-     * {@link DinoLayer#getRenderRequirement()} is read here, once, with this first animal of that gender.
-     */
-    private void buildLayers(Dinosaur animal, boolean male) {
-        if (male ? maleLayersBuilt : femaleLayersBuilt) {
-            return;
-        }
-        List<DinoLayer> layers = animal.getLayers();
-        int[] drawRanks = DinoLayer.drawOrder(layers);
-        for (int i = 0; i < layers.size(); i++) {
-            DinoLayer layer = layers.get(i);
-            if (layer.getRenderRequirement().apply(animal)) {
-                withRenderLayer(new DinoColourLayer(this, male, i, drawRanks[i], layer,
-                        layer.getTextureLocation(animal)));
-            }
-        }
-        if (male) {
-            maleLayersBuilt = true;
-        } else {
-            femaleLayersBuilt = true;
-        }
     }
 
     /**
@@ -290,8 +238,8 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /**
      * Gives the display animal of a carcass its look at a tint step: every colour of it is darker, and its layer
      * colours have less saturation. The layer colours change in the genome ({@link CarcassEntity#displayGenome}),
-     * where both recolour paths and {@link Dinosaur#layerColor} read them; {@link #submitRenderTasks} darkens the
-     * passes that have none. Call it when the step changes, not in each frame.
+     * where {@link SkinLooks} reads them; {@link #submitRenderTasks} darkens the whole pass. Call it when the step
+     * changes, not in each frame.
      *
      * @param display the display animal
      * @param carcass its carcass
@@ -307,10 +255,10 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * Every pass of the model goes through here. A white pass has no layer colour, so on a darkened carcass it draws
-     * in the dark white of its tint step. The other passes have their darker colour already ({@link #setTint}): from
-     * step 1 none of them is white, and a packed recolour never is.
+     * Every pass of the model goes through here. On a darkened carcass a white pass, such as the one of the skin,
+     * draws in the dark white of its tint step.
      */
+    // TODO(BUG): a layer with a saved colour gets darker two times on a carcass: here, and in its genome (setTint).
     @Override
     public void submitRenderTasks(RenderPassInfo<LivingEntityRenderState> renderPassInfo,
             OrderedSubmitNodeCollector renderTasks, @Nullable RenderType renderType) {
@@ -394,6 +342,9 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     @Override
     public void submit(LivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
+        // The number that GeckoLib keeps an animal under is its entity id.
+        int entityId = renderState.getGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID).intValue();
+        RenderCounts.count(FrameCount.now(), entityId, RenderKeys.renderCounts());
         super.submit(renderState, poseStack, submitNodeCollector, camera);
         if (renderState.getGeckolibData(GROUP_LEADER)) {
             submitLeaderCrown(renderState, poseStack, submitNodeCollector, camera);
@@ -419,32 +370,6 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     private static void crownVertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float u, float v) {
         consumer.addVertex(pose, x, y, 0F).setColor(255, 255, 255, 255).setUv(u, v).setLight(LightCoordsUtil.FULL_BRIGHT);
-    }
-
-    /**
-     * The base pass colour: the animal's layer 0 colour, as on 1.20.1, with GeckoLib's alpha
-     * ({@link LayerVertexColours#baseColour}): a screen shows the alpha of the base pass. When the
-     * base pass draws recoloured (F1.5 Task 8c), {@link #addRenderData} replaces it with the packed
-     * recolour.
-     */
-    @Override
-    public int getRenderColor(Dinosaur animatable, Void relatedObject, float partialTick) {
-        int geckoLibColour = super.getRenderColor(animatable, relatedObject, partialTick);
-        return LayerVertexColours.baseColour(animatable.layerColor(0, null), geckoLibColour);
-    }
-
-    /**
-     * The base pass draws with the recolour render type when {@link #addRenderData} gave it a recolour (its grey
-     * mask while a shader pack draws, {@link RecolourMode#PACK_TINT}); else as GeckoLib draws it.
-     */
-    @Override
-    public @Nullable RenderType getRenderType(LivingEntityRenderState renderState, Identifier texture) {
-        if (renderState.getOrDefaultGeckolibData(BASE_RECOLOURED, false)) {
-            return renderState.getGeckolibData(RECOLOUR_MODE) == RecolourMode.PACK_TINT
-                    ? RecolourRenderTypes.cutoutMask(texture)
-                    : RecolourRenderTypes.cutout(texture);
-        }
-        return super.getRenderType(renderState, texture);
     }
 
     @Override

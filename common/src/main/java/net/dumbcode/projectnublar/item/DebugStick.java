@@ -147,7 +147,10 @@ public class DebugStick extends Item {
         return "Risk behaviour: " + dinosaur.riskBehaviour().getSerializedName();
     }
 
-    /** Sneak and use in the air: switches the dinosaur colour layers off and on, to measure their frame-rate cost. */
+    /**
+     * Sneak and use in the air: while the layers are off, every dinosaur draws its base layer alone, to measure what
+     * the finished skins cost.
+     */
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!player.isShiftKeyDown()) {
@@ -155,8 +158,8 @@ public class DebugStick extends Item {
         }
         if (level.isClientSide()) {
             DebugFlags.skipDinoColourLayers = !DebugFlags.skipDinoColourLayers;
-            player.sendOverlayMessage(Component.literal("Dinosaur colour layers: "
-                    + (DebugFlags.skipDinoColourLayers ? "off (measuring)" : "on")));
+            player.sendOverlayMessage(Component.literal("Dinosaur skins: "
+                    + (DebugFlags.skipDinoColourLayers ? "base layer only (measuring)" : "all layers")));
         }
         return InteractionResult.SUCCESS;
     }

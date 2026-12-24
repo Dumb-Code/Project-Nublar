@@ -11,14 +11,17 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+/**
+ * One texture layer of the base skin set of a species for one sex, as the client lists it. The skin of an animal is laid
+ * from its genome ({@code SkinLooks}), not from these.
+ */
 public class DinoLayer {
     private final String layerName;
     private final int basicLayer;
     private final Function<Dinosaur, Boolean> renderRequirement;
     /**
-     * Per-entity visibility, checked on every frame. {@link #renderRequirement} cannot do this job: it is read once,
-     * when the renderer builds its layer list, so it can only describe things that never change for the entity.
-     * Layers that follow a changing state (for example eyelids that close while the animal rests) use this instead.
+     * Whether an animal shows this layer now: the eyelids of one that rests, the one horn layer of its horns. The
+     * skin of an animal is not made from it ({@code SkinLooks} has its own rules), so no frame asks.
      */
     private Predicate<Dinosaur> visibleWhen = dino -> true;
     /**
@@ -44,7 +47,7 @@ public class DinoLayer {
         this(layerName,basicLayer,(b) -> true);
     }
 
-    /** Sets the per-frame visibility test of this layer. Call it once, while the layer is built. */
+    /** Sets the visibility test of this layer. Call it once, while the layer is built. */
     public DinoLayer visibleWhen(Predicate<Dinosaur> visibleWhen) {
         this.visibleWhen = visibleWhen;
         return this;
