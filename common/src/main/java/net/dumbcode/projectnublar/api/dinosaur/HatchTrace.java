@@ -105,8 +105,9 @@ public record HatchTrace(
     /**
      * Returns what an animal wears and carries, for a tester to read: its skin set, the two copies
      * of each pigment gene, the conditions that it shows, their strength, the pattern and the seed
-     * of its patches, its vitiligo and the second half of a chimera. The hatch trace and the Debug
-     * Stick both write it.
+     * of its patches, its vitiligo and the second half of a chimera. The hatch trace writes it with
+     * the set id that the genome saves, also when the species does not list that set. The Debug
+     * Stick writes it with the set that the animal wears.
      *
      * @param skinSet the id of the skin set
      * @param genome the genome of the animal
