@@ -1,7 +1,5 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
-
-
 /**
  * The result of the edit check ({@link EditRules#check}): {@link #OK}, or the one reason why the
  * server refuses an edit wish. The server logs the reason; a refused wish changes nothing. The

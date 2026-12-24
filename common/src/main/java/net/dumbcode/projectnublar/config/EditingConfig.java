@@ -320,8 +320,8 @@ public final class EditingConfig {
                             builder,
                             "horn_list_threshold",
                             gates.hornListThreshold(),
-                            "The Triceratops DNA percent that opens the horn set and horn colour",
-                            "lists.");
+                            "The Triceratops DNA percent that opens the horn set, horn colour and",
+                            "yellow tips lists.");
             randomGeneRange =
                     builder.comment(
                                     "The most percent, up or down, that a random-gene donor",

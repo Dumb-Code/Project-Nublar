@@ -54,6 +54,9 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     /** The widest tag of a Phenotype row. */
     private static final int TAG_ROOM = 38;
 
+    /** The widest tag of the Pigment row: what its name leaves free, so "None" has its marks. */
+    private static final int PIGMENT_TAG_ROOM = 42;
+
     private final Consumer<DinoData> change;
     private EditModel model;
     private LookChoice choice;
@@ -401,9 +404,13 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private void fit(ToIntFunction<String> width, int room, boolean besideTag) {
+            fit(width, room, besideTag, TAG_ROOM);
+        }
+
+        private void fit(ToIntFunction<String> width, int room, boolean besideTag, int tagRoom) {
             String nameText = this.name.getString();
             String tagText = this.tag.getString();
-            String shortTag = TextFit.fit(tagText, TAG_ROOM, width);
+            String shortTag = TextFit.fit(tagText, tagRoom, width);
             int available = besideTag ? room - width.applyAsInt(shortTag) : room;
             String shortened = TextFit.fit(nameText, available, width);
             this.shown = Component.literal(shortened);
@@ -526,6 +533,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         @Override
         public @Nullable Component cutText() {
             return locked != null ? locked : Action.super.cutText();
+        }
+
+        @Override
+        public void fit(ToIntFunction<String> width) {
+            caption.fit(width, 78, true, PIGMENT_TAG_ROOM);
         }
     }
 
@@ -727,7 +739,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             Component name = PigmentPicks.name(picked);
             Component cycled = cycled(name, locked == null);
             // The cycle marks would leave a long name two letters.
-            boolean fits = this.width.applyAsInt(cycled.getString()) <= TAG_ROOM;
+            boolean fits = this.width.applyAsInt(cycled.getString()) <= PIGMENT_TAG_ROOM;
             return new Pigment(
                     new Caption(PigmentPicks.ROW, fits ? cycled : name),
                     VariantLayer.ownSet("pigment"),

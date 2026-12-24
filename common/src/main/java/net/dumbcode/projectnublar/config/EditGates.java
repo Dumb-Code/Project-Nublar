@@ -22,7 +22,8 @@ import java.util.List;
  * @param sliderRangeAtEditThreshold how far in percent a gene slider moves at the edit threshold
  * @param sliderRangeAtFull how far in percent a gene slider moves at 100 % DNA
  * @param previewCensorBelow the base DNA percent below which the preview shows a black animal
- * @param hornListThreshold the Triceratops DNA percent that opens the horn set and colour lists
+ * @param hornListThreshold the Triceratops DNA percent that opens the horn set, horn colour and
+ *     yellow tips lists
  * @param randomGeneRange the most percent, up or down, that a random-gene donor gives each gene
  * @param rabbitAlbinoChance the albino chance, 0 to 1, that rabbit DNA adds at a share of {@code
  *     donorMaxShare} or more; a lower share adds less (D579)

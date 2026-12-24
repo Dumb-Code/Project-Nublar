@@ -40,9 +40,12 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.jetbrains.annotations.Nullable;
@@ -71,6 +74,20 @@ class PigmentRowTest {
 
     /** Every text fits: no cycle mark goes for want of room. */
     private static final ToIntFunction<String> NARROW = text -> 1;
+
+    /** The advances of the vanilla font for the letters of the row. */
+    private static final ToIntFunction<String> GAME_FONT =
+            text ->
+                    text.chars()
+                            .map(letter ->
+                                    switch (letter) {
+                                        case 'i' -> 2;
+                                        case 'l' -> 3;
+                                        case ' ', 't', 'I', '‹', '›' -> 4;
+                                        case '…' -> 8;
+                                        default -> 6;
+                                    })
+                            .sum();
 
     private static EntityType<?> base;
 
@@ -194,6 +211,37 @@ class PigmentRowTest {
         assertEquals(
                 Component.translatable(GeneGrid.KEY + "row", PIGMENT, name("piebald")),
                 row(shown(model, wide)).cutText());
+    }
+
+    /**
+     * In the game's font "None" and the short names keep their marks, and Axanthic shows whole
+     * without them. No text of these rows is cut. A longer name is, and the tooltip has it.
+     */
+    @Test
+    void noneAndTheShortNamesKeepTheirCycleMarksInTheGamesFont() {
+        Language before = Language.getInstance();
+        try {
+            Language.inject(new RowTexts());
+            Component none = Component.translatable(GeneGrid.KEY + "pigment.none");
+            assertWhole(cycled(none), genome());
+            assertWhole(cycled(name("cyan")), withPigment(genome(), CYAN));
+            assertWhole(cycled(name("ino")), withPigment(genome(), PigmentCondition.INO));
+            assertWhole(name("axanthic"), withPigment(genome(), PigmentCondition.AXANTHIC));
+
+            DinoData melanistic = withPigment(genome(), PigmentCondition.MELANISTIC);
+            ChoiceList.Layers cut = shown(model(melanistic, unlocked(ALBINO)), GAME_FONT);
+            assertEquals(
+                    Component.translatable(GeneGrid.KEY + "row", PIGMENT, name("melanistic")),
+                    row(cut).cutText());
+        } finally {
+            Language.inject(before);
+        }
+    }
+
+    private void assertWhole(Component tag, DinoData genome) {
+        EditModel model = model(genome, unlocked(ALBINO));
+        assertEquals(tag, tagOf(model, GAME_FONT));
+        assertNull(row(shown(model, GAME_FONT)).cutText(), "cut: " + tag.getString());
     }
 
     /** Beside a donor swatch on a layer the click is taken, and the allowed colour stays. */
@@ -474,5 +522,45 @@ class PigmentRowTest {
         sample.setEntityType(type);
         sample.setDnaPercentage(fraction);
         return sample;
+    }
+
+    /** The English texts of the row; any other text is its key. */
+    private static final class RowTexts extends Language {
+        private final Map<String, String> texts =
+                Map.of(
+                        GeneGrid.KEY + "cycle",
+                        "‹ %s ›",
+                        GeneGrid.KEY + "pigment",
+                        "Pigment",
+                        GeneGrid.KEY + "pigment.none",
+                        "None",
+                        "pigment_condition.projectnublar.cyan",
+                        "Cyan",
+                        "pigment_condition.projectnublar.ino",
+                        "Ino",
+                        "pigment_condition.projectnublar.axanthic",
+                        "Axanthic",
+                        "pigment_condition.projectnublar.melanistic",
+                        "Melanistic");
+
+        @Override
+        public String getOrDefault(String key, String defaultValue) {
+            return this.texts.getOrDefault(key, defaultValue);
+        }
+
+        @Override
+        public boolean has(String key) {
+            return this.texts.containsKey(key);
+        }
+
+        @Override
+        public boolean isDefaultRightToLeft() {
+            return false;
+        }
+
+        @Override
+        public FormattedCharSequence getVisualOrder(FormattedText text) {
+            return sink -> true;
+        }
     }
 }
