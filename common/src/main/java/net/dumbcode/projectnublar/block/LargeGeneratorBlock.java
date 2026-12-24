@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.block;
 import com.mojang.serialization.MapCodec;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.block.effect.BlockBreakBurst;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.machine.rule.PlacementCells;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -107,6 +109,13 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
             BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return LargeGeneratorCells.collision(
                 state.getValue(PARTS), state.getValue(FACING), state.getValue(CELL));
+    }
+
+    /** Keep the sound and chips at the broken cell even when the outline spans all 16 cells. */
+    @Override
+    protected void spawnDestroyParticles(
+            Level level, Player player, BlockPos pos, BlockState state) {
+        BlockBreakBurst.spawn(level, player, pos, state);
     }
 
     @Override
@@ -236,10 +245,16 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     }
 
     /**
-     * Checks the whole footprint without loading chunks. On the server, fits one part before
-     * notifying neighbours. The caller handles the held stack and the sound.
+     * Checks the footprint and the space the part adds on both sides without loading chunks.
+     * The server fits the part before it notifies neighbours. The caller handles the item and sound.
      */
-    public static boolean tryAddPart(Level level, BlockPos core, BlockState base, int part) {
+    public static boolean tryAddPart(
+            Level level, BlockPos core, BlockState base, int part, @Nullable Player player) {
+        int placed = base.getValue(PARTS);
+        if (!MachineAssembly.canPlace(placed, part, LargeGeneratorParts.requiresMask(part))) {
+            return false;
+        }
+        int updated = placed | (1 << part);
         var cells = new BlockPos[LargeGeneratorCells.CELLS];
         Direction facing = base.getValue(FACING);
         for (int i = 0; i < cells.length; i++) {
@@ -248,13 +263,17 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
             if (blocks == null || blocks.getBlockState(pos) != base.setValue(CELL, i)) {
                 return false;
             }
+            if (!PlacementCells.canAddPart(
+                    level,
+                    pos,
+                    LargeGeneratorCells.collision(placed, facing, i),
+                    LargeGeneratorCells.collision(updated, facing, i),
+                    player)) {
+                return false;
+            }
             cells[i] = pos;
         }
 
-        int placed = base.getValue(PARTS);
-        if (!MachineAssembly.canPlace(placed, part, LargeGeneratorParts.requiresMask(part))) {
-            return false;
-        }
         if (level.isClientSide()) {
             return true;
         }
@@ -262,7 +281,7 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
         if (owner == null || !owner.takeHandover()) {
             return false;
         }
-        return updateParts(level, cells, base, base.setValue(PARTS, placed | (1 << part)));
+        return updateParts(level, cells, base, base.setValue(PARTS, updated));
     }
 
     private static boolean updateParts(

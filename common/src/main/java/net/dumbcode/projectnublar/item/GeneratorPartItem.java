@@ -61,7 +61,7 @@ public final class GeneratorPartItem extends Item {
         var base = state.setValue(LargeGeneratorBlock.CELL, 0);
         int placed = base.getValue(LargeGeneratorBlock.PARTS);
         var player = context.getPlayer();
-        if (!LargeGeneratorBlock.tryAddPart(level, core, base, part)) {
+        if (!LargeGeneratorBlock.tryAddPart(level, core, base, part, player)) {
             if (player != null && !level.isClientSide()) {
                 int required =
                         isSpare(placed)

@@ -223,11 +223,10 @@ public final class LargeGeneratorRenderer
     }
 
     Pose newPose(BakedGeoModel model) {
-        Binding binding = new Binding(model);
-        Pose pose = new Pose(model, binding);
-        if (!binding.missing.isEmpty() && warnedModels.add(model)) {
+        Pose pose = new Pose(model);
+        if (!pose.missing.isEmpty() && warnedModels.add(model)) {
             Constants.LOG.warn(
-                    "Model {} is missing Large Generator bones {}", MODEL, binding.missing);
+                    "Model {} is missing Large Generator bones {}", MODEL, pose.missing);
         }
         return pose;
     }
@@ -332,6 +331,7 @@ public final class LargeGeneratorRenderer
         private static final int DRAWERS = 7;
         private final BakedGeoModel model;
         final List<BoneSnapshot> snapshots;
+        final List<String> missing;
         private final int[] requiredParts;
         private int lastParts = LargeGeneratorParts.FULL_MASK;
         private final @Nullable BoneSnapshot screen;
@@ -357,8 +357,9 @@ public final class LargeGeneratorRenderer
         private final @Nullable BoneSnapshot body;
         private final BoneSnapshot[] doors;
 
-        private Pose(BakedGeoModel model, Binding binding) {
+        private Pose(BakedGeoModel model) {
             this.model = model;
+            Binding binding = new Binding(model);
             screen = binding.bone("screen_content");
             stored = new Display(binding, "stored");
             output = new Display(binding, "output");
@@ -401,6 +402,7 @@ public final class LargeGeneratorRenderer
                         binding.bone("door_right_front"),
                         binding.bone("door_right_rear")
                     };
+            missing = List.copyOf(binding.missing);
             snapshots = List.copyOf(binding.byName.values());
             requiredParts = new int[snapshots.size()];
             for (int i = 0; i < snapshots.size(); i++) {

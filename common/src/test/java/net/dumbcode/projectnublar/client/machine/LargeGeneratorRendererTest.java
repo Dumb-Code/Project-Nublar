@@ -21,7 +21,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -243,15 +242,9 @@ class LargeGeneratorRendererTest {
 
     @Test
     void everyBoneNameOfThePoseIsInTheGeoFile() throws IOException {
-        var model = bake();
-        Set<String> expected = new HashSet<>(model.boneLookup().get().keySet());
-        var pose = renderer().newPose(model);
-        Set<String> names = new HashSet<>();
-        for (BoneSnapshot snapshot : pose.snapshots) {
-            String name = snapshot.getBone().name();
-            assertTrue(names.add(name), name);
-        }
-        assertEquals(expected, names);
+        var pose = renderer().newPose(bake());
+        assertEquals(List.of(), pose.missing);
+        assertEquals(pose.snapshots.size(), byName(pose).size(), "duplicate bone snapshots");
     }
 
     @Test
@@ -349,21 +342,24 @@ class LargeGeneratorRendererTest {
 
     @Test
     void missingBonesLeaveTheOtherPartsWorking() throws IOException {
-        var model =
-                bake(
-                        "door_left_front",
-                        "meter_output",
-                        "digit_stored_tens_a",
-                        "screen_bolt_off",
-                        "light_port_left",
-                        "button_close",
-                        "breaker_pump");
+        String[] omitted = {
+            "door_left_front",
+            "meter_output",
+            "digit_stored_tens_a",
+            "screen_bolt_off",
+            "light_port_left",
+            "button_close",
+            "breaker_pump"
+        };
+        var model = bake(omitted);
         var pose = renderer().newPose(model);
+        assertEquals(Set.of(omitted), Set.copyOf(pose.missing));
+        assertEquals(omitted.length, pose.missing.size());
         pose.update(ride(), 0.01, 31);
         var parts = byName(pose);
-        assertEquals(model.boneLookup().get().keySet(), parts.keySet());
-        assertFalse(parts.containsKey("door_left_front"));
-        assertFalse(parts.containsKey("meter_output"));
+        for (String name : omitted) {
+            assertFalse(parts.containsKey(name), name);
+        }
         assertFalse(parts.get("light_port_right").isHidden());
         assertTrue(parts.get("door_right_front").getRotZ() > 0);
         assertEquals(0.28, parts.get("meter_output_overload").getTranslateZ(), EPSILON);

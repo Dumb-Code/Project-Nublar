@@ -85,7 +85,23 @@ public final class PlacementCells {
         if (!level.getWorldBorder().isWithinBounds(pos) || !isFree(level, pos, loaded)) {
             return false;
         }
-        VoxelShape local = state.getCollisionShape(level, pos, collision);
+        return isUnobstructed(level, pos, state.getCollisionShape(level, pos, collision), player);
+    }
+
+    /**
+     * Checks only the collision that a new part adds to a cell. Count the player even if the
+     * level has not indexed them yet, with the same exclusions as the level's entity check.
+     */
+    public static boolean canAddPart(
+            Level level, BlockPos pos, VoxelShape before, VoxelShape after, @Nullable Player player) {
+        VoxelShape added = Shapes.joinUnoptimized(after, before, BooleanOp.ONLY_FIRST);
+        boolean blocks = player != null && player.blocksBuilding
+                && !player.isRemoved() && !player.isSpectator();
+        return isUnobstructed(level, pos, added, blocks ? player : null);
+    }
+
+    private static boolean isUnobstructed(
+            Level level, BlockPos pos, VoxelShape local, @Nullable Player player) {
         if (local.isEmpty()) {
             return true;
         }

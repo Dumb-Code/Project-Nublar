@@ -1158,6 +1158,10 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "thenetworkisthesameafterareloadofthechunk",
                 () -> GeneratorSocketGameTests::theNetworkIsTheSameAfterAReloadOfTheChunk);
+        TEST_FUNCTIONS.register("ageneratorchecksonlythespaceofthenewpart",
+                () -> GeneratorShapeGameTests::aGeneratorChecksOnlyTheSpaceOfTheNewPart);
+        TEST_FUNCTIONS.register("breakingageneratorsendsoneburstatthebrokencell",
+                () -> GeneratorShapeGameTests::breakingAGeneratorSendsOneBurstAtTheBrokenCell);
     }
 
     private PowerTestInit() {
