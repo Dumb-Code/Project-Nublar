@@ -1,7 +1,7 @@
 """Make the Basic Generator's frame mask, placed block model and review sheet (D539).
 
 Run python -B tools/machine-looks/make_generator_dye.py from the repository root.
-The inventory uses the original model and texture. Neither input is written.
+The undyed item in the inventory uses the original model and texture. Neither input is written.
 """
 
 import json

@@ -69,7 +69,9 @@ final class BasicGeneratorFilesTest {
     @Test
     void theItemShowsTheBlockModel() throws IOException {
         JsonObject item =
-                read(GENERATED.resolve("items/basic_generator.json")).getAsJsonObject("model");
+                read(GENERATED.resolve("items/basic_generator.json"))
+                        .getAsJsonObject("model")
+                        .getAsJsonObject("fallback");
         assertEquals("minecraft:model", item.get("type").getAsString());
         assertEquals(MODEL, item.get("model").getAsString());
     }
