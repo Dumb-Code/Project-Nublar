@@ -261,13 +261,14 @@ public final class DinoAnimator {
      *
      * <p>GeckoLib advances time before it calls the handler. On the frame that selects a new
      * clip, {@code isTransitioning()} still describes the old clip. Set speed 1 on that frame
-     * too, so the first interval of the new timeline has the same speed as the rest of the blend.
+     * too. Only the first stage is the ease-in. The last stage is also a transition while
+     * GeckoLib wraps a loop, and the next stride must keep the gait rate.
      */
     static PlayState playGait(AnimationTest<?> state, RawAnimation animation, double gaitRate,
             @Nullable RestartableAnimationController<?> main) {
         RestartableAnimationController<?> controller = (RestartableAnimationController<?>) state.controller();
         boolean starting = !animation.equals(controller.getCurrentRawAnimation());
-        controller.setAnimationSpeed(starting || controller.isTransitioning() ? 1D : gaitRate);
+        controller.setAnimationSpeed(starting || controller.isInFirstStage() ? 1D : gaitRate);
         controller.setAnimation(animation, main, RestartableAnimationController.HandOver.WHOLE_POSE);
         return PlayState.CONTINUE;
     }

@@ -42,6 +42,7 @@ import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +55,11 @@ class DinoAnimatorTest {
     private enum Order {
         FRAME_FIRST,
         TICK_FIRST
+    }
+
+    private enum Clock {
+        EXACT,
+        MILLISECONDS
     }
 
     private enum Species {
@@ -128,7 +134,13 @@ class DinoAnimatorTest {
         if (order == Order.FRAME_FIRST) {
             scene.tick();
         }
-        scene.play(fps - 1);
+        scene.play(fps / 4);
+        if (choice == AnimationChoice.CALL) {
+            assertFirstPostKeyReached(scene.body, "hips");
+        } else if (choice == AnimationChoice.DRINK) {
+            assertFirstPostKeyReached(scene.body, "ChestCubee");
+        }
+        scene.play(fps - 1 - fps / 4);
         assertEquals(List.of(choice), scene.picks, scene.toString());
         assertEquals(List.of(expected), scene.starts, scene.toString());
     }
@@ -154,6 +166,9 @@ class DinoAnimatorTest {
                     scene.tick();
                 }
                 scene.render();
+                if (second == 0) {
+                    assertFirstPostKeyReached(scene.body, "forearmRight");
+                }
                 if (order == Order.FRAME_FIRST) {
                     scene.tick();
                 }
@@ -187,41 +202,99 @@ class DinoAnimatorTest {
     void noBoneTurnsMoreThan25DegreesInAFrameWhenAnAttackStartsOutOfARun(int fps) {
         for (Species species : List.of(Species.VELOCIRAPTOR, Species.TYRANNOSAURUS)) {
             for (Order order : Order.values()) {
-                checkRunAttack(new Scene(species, fps, order), 1);
-                checkRunAttack(new Scene(species, fps, order), 1.25);
+                for (Clock clock : Clock.values()) {
+                    for (int variant : List.of(0, 1)) {
+                        checkRunAttack(new Scene(species, fps, order, clock), variant, 0.5);
+                        checkRunAttack(new Scene(species, fps, order, clock), variant, 1);
+                        checkRunAttack(new Scene(species, fps, order, clock), variant, 1.25);
+                    }
+                }
             }
         }
     }
 
-    private static void checkRunAttack(Scene scene, double rate) {
-        scene.gait = MovementGait.Gait.RUN;
-        scene.rate = rate;
-        scene.play(scene.fps / 2);
+    private static void checkRunAttack(Scene scene, int variant, double rate) {
+        scene.startRun(rate);
         Map<String, Quaternionf> previous = scene.rotations();
         assertFalse(previous.isEmpty());
-        // The second attack takes over the legs as well as the head.
-        scene.variant = 1;
+
+        // attack1 leaves the feet running. At 20 fps the uninterrupted run alone can turn
+        // a foot 51 degrees. At those speeds check every run-only bone against a second run.
+        Scene run = null;
+        if (variant == 0 && scene.fps == 20 && rate >= 1) {
+            run = new Scene(scene.species, scene.fps, scene.order, scene.clock);
+            run.startRun(rate);
+            assertEquals(previous, run.rotations());
+        }
+
+        scene.variant = variant;
         scene.attacking = true;
         for (int frame = 0; frame < scene.fps / 2; frame++) {
             scene.frame();
+            if (variant == 0) {
+                assertFirstPostKeyReached(
+                        scene.body,
+                        scene.species == Species.VELOCIRAPTOR ? "forearmRight" : "jawLower1");
+            }
             Map<String, Quaternionf> next = scene.rotations();
             assertTrue(next.keySet().containsAll(previous.keySet()), scene.toString());
+            Map<String, Quaternionf> stride = runOnlyBones(run);
+            String pose = scene + " " + scene.starts + " at " + rate;
             for (var entry : next.entrySet()) {
-                Quaternionf before = previous.getOrDefault(entry.getKey(), new Quaternionf());
+                String name = entry.getKey();
+                if (stride.containsKey(name)) {
+                    assertEquals(stride.get(name), entry.getValue(), () -> pose + " " + name);
+                    continue;
+                }
+                Quaternionf before = previous.getOrDefault(name, new Quaternionf());
                 double dot = Math.abs(before.dot(entry.getValue()));
                 double degrees = Math.toDegrees(2 * Math.acos(Math.min(1, dot)));
-                assertTrue(degrees <= 25, scene + " " + entry.getKey() + " turned " + degrees);
+                assertTrue(degrees <= 25, () -> pose + " " + name + " turned " + degrees);
             }
             previous = next;
         }
-        assertEquals(List.of("attack2"), scene.starts);
+        assertEquals(List.of(variant == 0 ? "attack1" : "attack2"), scene.starts);
         assertFalse(scene.main.isTransitioning());
+    }
+
+    private static Map<String, Quaternionf> runOnlyBones(@Nullable Scene run) {
+        if (run == null) {
+            return Map.of();
+        }
+        run.frame();
+        Map<String, Quaternionf> stride = run.rotations();
+        for (var bone : run.species.clips.getAnimation("attack1").boneAnimations()) {
+            stride.remove(bone.boneName());
+        }
+        return stride;
+    }
+
+    /** These clips start with a rotation post key baked just after zero. */
+    private static void assertFirstPostKeyReached(ControllerState state, String name) {
+        var point = state.animationPoint();
+        var bone =
+                Arrays.stream(point.animation().boneAnimations())
+                        .filter(candidate -> candidate.boneName().equals(name))
+                        .findFirst()
+                        .orElseThrow();
+        double first = bone.rotationKeyFrames().xKeyframes()[0].startTime();
+        assertTrue(first > 0, name);
+        assertTrue(point.animTime() >= first, name + " sampled at " + point.animTime());
     }
 
     @ParameterizedTest
     @ValueSource(ints = {20, 60, 144})
     void theBlendFromRunToWalkLastsFiveTicks(int fps) {
         checkBlend(fps, MovementGait.Gait.RUN, MovementGait.Gait.WALK, 2.2);
+        for (Order order : Order.values()) {
+            for (Clock clock : Clock.values()) {
+                checkBlend(
+                        new Scene(Species.GALLIMIMUS, fps, order, clock),
+                        MovementGait.Gait.IDLE,
+                        MovementGait.Gait.WALK,
+                        0.75);
+            }
+        }
     }
 
     @ParameterizedTest
@@ -234,31 +307,46 @@ class DinoAnimatorTest {
             int fps, MovementGait.Gait from, MovementGait.Gait to, double rate) {
         for (Species species : Species.values()) {
             for (Order order : Order.values()) {
-                Scene scene = new Scene(species, fps, order);
-                scene.gait = from;
-                scene.rate = from == MovementGait.Gait.RUN ? 1.6 : 0.4;
-                scene.play(fps);
-                assertFalse(scene.movement.isTransitioning());
-                scene.switchGait(to, rate);
-                for (int frame = 0; frame <= fps / 4; frame++) {
-                    scene.frame();
-                    double elapsed = (double) frame / fps;
-                    assertEquals(
-                            elapsed,
-                            scene.movement.getCurrentTimelineTime(),
-                            TOLERANCE,
-                            scene.toString());
-                    if (frame < fps / 4) {
-                        assertTrue(scene.movement.isTransitioning(), scene.toString());
-                        assertEquals(1, scene.movement.getAnimationSpeed(), TOLERANCE);
-                    }
+                for (Clock clock : Clock.values()) {
+                    checkBlend(new Scene(species, fps, order, clock), from, to, rate);
                 }
-                // At exactly five ticks, the sum can round just below the stage boundary.
-                assertEquals(0.25, scene.movement.getTimeline().stages()[0].endTime(), TOLERANCE);
-                scene.frame();
-                assertFalse(scene.movement.isTransitioning(), scene.toString());
             }
         }
+    }
+
+    private static void checkBlend(
+            Scene scene, MovementGait.Gait from, MovementGait.Gait to, double rate) {
+        scene.gait = from;
+        scene.rate = from == MovementGait.Gait.RUN ? 1.6 : 0.4;
+        scene.play(scene.fps);
+        assertFalse(scene.movement.isTransitioning());
+        scene.switchGait(to, rate);
+        double start = scene.getAnimatableAge();
+        for (int frame = 0; frame <= scene.fps / 4; frame++) {
+            double elapsed = (scene.getAnimatableAge() - start) / 20;
+            scene.frame();
+            assertEquals(
+                    elapsed, scene.movement.getCurrentTimelineTime(), TOLERANCE, scene.toString());
+            if (frame < scene.fps / 4) {
+                assertTrue(scene.movement.isTransitioning(), scene.toString());
+                assertEquals(1, scene.movement.getAnimationSpeed(), TOLERANCE);
+            }
+        }
+        // At exactly five ticks, the sum can round just below the stage boundary.
+        assertEquals(0.25, scene.movement.getTimeline().stages()[0].endTime(), TOLERANCE);
+        if (scene.species == Species.GALLIMIMUS && to == MovementGait.Gait.WALK) {
+            assertFirstPostKeyReached(scene.legs, "legMiddleRight");
+            // move.walk starts at -7.75 degrees on X. GeckoLib reverses that axis when baking.
+            Map<String, BoneSnapshot> bones = new HashMap<>();
+            Scene.apply(scene.legs, bones);
+            assertEquals(
+                    7.75,
+                    Math.toDegrees(bones.get("legMiddleRight").getRotX()),
+                    0.001,
+                    scene.toString());
+        }
+        scene.frame();
+        assertFalse(scene.movement.isTransitioning(), scene.toString());
     }
 
     @ParameterizedTest
@@ -266,22 +354,53 @@ class DinoAnimatorTest {
     void theLegsHaveTheGaitsRateAfterTheBlend(int fps) {
         for (Species species : Species.values()) {
             for (Order order : Order.values()) {
-                Scene scene = new Scene(species, fps, order);
-                scene.gait = MovementGait.Gait.RUN;
-                scene.rate = 0.6;
-                scene.play(fps / 2);
-                scene.switchGait(MovementGait.Gait.WALK, 2.2);
-                scene.play(fps / 4);
-                assertEquals(1, scene.movement.getAnimationSpeed(), TOLERANCE);
-                scene.rate = 1.95;
-                scene.play(2);
-                assertEquals(1.95, scene.movement.getAnimationSpeed(), TOLERANCE);
-                double time = scene.movement.getCurrentAnimationTime();
-                scene.frame();
-                assertEquals(
-                        time + 1.95 / fps, scene.movement.getCurrentAnimationTime(), TOLERANCE);
+                for (Clock clock : Clock.values()) {
+                    checkStride(
+                            new Scene(species, fps, order, clock), MovementGait.Gait.WALK, 1.95);
+                    checkStride(
+                            new Scene(species, fps, order, clock), MovementGait.Gait.WALK, 0.75);
+                    checkStride(new Scene(species, fps, order, clock), MovementGait.Gait.RUN, 2);
+                }
             }
         }
+    }
+
+    private static void checkStride(Scene scene, MovementGait.Gait gait, double rate) {
+        scene.gait =
+                gait == MovementGait.Gait.WALK ? MovementGait.Gait.RUN : MovementGait.Gait.WALK;
+        scene.rate = 0.6;
+        scene.play(scene.fps / 2);
+        scene.switchGait(gait, 2.2);
+        scene.play(scene.fps / 4);
+        assertEquals(1, scene.movement.getAnimationSpeed(), TOLERANCE);
+        scene.rate = rate;
+        scene.frame();
+        if (scene.movement.isTransitioning()) {
+            scene.frame();
+        }
+        double length = scene.legs.animationPoint().animation().length();
+        double blend = scene.movement.getTimeline().stages()[0].endTime();
+        boolean wrapped = false;
+        int frames = (int) Math.ceil(length * scene.fps / rate) + 2;
+        for (int i = 0; i < frames; i++) {
+            assertEquals(rate, scene.movement.getAnimationSpeed(), TOLERANCE, scene.toString());
+            double time = scene.movement.getCurrentTimelineTime();
+            double elapsed = (scene.age(scene.frame) - scene.age(scene.frame - 1)) / 20;
+            scene.frame();
+            double step = scene.movement.getCurrentTimelineTime() - time;
+            if (step < 0) {
+                wrapped = true;
+                step += length;
+            }
+            assertEquals(rate * elapsed, step, TOLERANCE, scene.toString());
+            // The displayed sample may be one post-key offset ahead at the start of a loop.
+            assertEquals(
+                    scene.movement.getCurrentTimelineTime() - blend,
+                    scene.movement.getCurrentAnimationTime(),
+                    1.0E-5,
+                    scene.toString());
+        }
+        assertTrue(wrapped, scene.toString());
     }
 
     /** The tick and the frame read the same flags. Only a frame can load a GeckoLib timeline. */
@@ -290,6 +409,7 @@ class DinoAnimatorTest {
         private final Species species;
         private final int fps;
         private final Order order;
+        private final Clock clock;
         private final List<AnimationChoice> picks = new ArrayList<>();
         private final List<String> starts = new ArrayList<>();
         private final DinoAnimator.Actions actions = new DinoAnimator.Actions(this::pick);
@@ -314,9 +434,14 @@ class DinoAnimatorTest {
         private @Nullable ControllerState body;
 
         Scene(Species species, int fps, Order order) {
+            this(species, fps, order, Clock.EXACT);
+        }
+
+        Scene(Species species, int fps, Order order, Clock clock) {
             this.species = species;
             this.fps = fps;
             this.order = order;
+            this.clock = clock;
             movement.setSoundKeyframeHandler(event -> {});
             main.setSoundKeyframeHandler(event -> {});
         }
@@ -324,6 +449,12 @@ class DinoAnimatorTest {
         private RawAnimation pick(AnimationChoice choice) {
             picks.add(choice);
             return species.clip(choice, variant);
+        }
+
+        private void startRun(double speed) {
+            gait = MovementGait.Gait.RUN;
+            rate = speed;
+            play(fps / 2);
         }
 
         /** Schedule a gait change at a tick boundary. Leave the first new frame for the test. */
@@ -443,7 +574,13 @@ class DinoAnimatorTest {
 
         @Override
         public double getAnimatableAge() {
-            return 20.0 * frame / fps;
+            return age(frame);
+        }
+
+        private double age(int index) {
+            return clock == Clock.MILLISECONDS
+                    ? Math.round(1000.0 * index / fps) / 50.0
+                    : 20.0 * index / fps;
         }
 
         @Override
@@ -484,7 +621,7 @@ class DinoAnimatorTest {
 
         @Override
         public String toString() {
-            return species + " " + fps + " fps " + order + " frame " + frame;
+            return species + " " + fps + " fps " + clock + " " + order + " frame " + frame;
         }
     }
 }
