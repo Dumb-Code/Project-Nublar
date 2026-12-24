@@ -829,7 +829,11 @@ class VehicleBonesTest {
                 assertHolds(jeep, yaw, -9.0, 2.3 * side, -4.5);
                 assertHolds(truck, yaw, -16.0, 3.0 * side, 8.0);
             }
-            assertTrue(CullingMemory.fits(truck.getXsize(), truck.getYsize()), "Sodium's limit");
+            // Sodium hides nothing behind a hill whose box is over 204,800 cubic blocks. This box
+            // is
+            // long and narrow, so its real volume counts here and not its longer side twice.
+            double volume = truck.getXsize() * truck.getYsize() * truck.getZsize();
+            assertTrue(volume < 204_800.0, () -> "Sodium's limit: " + volume);
         }
 
         // By day a brake lamp gives the red shine only, and with no lamp the box is that of the

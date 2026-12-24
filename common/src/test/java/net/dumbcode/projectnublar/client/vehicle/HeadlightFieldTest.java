@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -12,7 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -270,6 +273,28 @@ class HeadlightFieldTest {
 
         world.serverSendsLight(SectionPos.of(-1, 4, -1), server);
         assertTrue(world.light(behindTheWall) > 0, "and stays with no way back to its cell");
+        everythingIsDarkOnceTheCarIsGone();
+    }
+
+    /** As above, with a torch under a slab right below that light: it lights nothing above it. */
+    @Test
+    void aTorchUnderASlabDoesNotHideLightThatStays() {
+        BlockPos slab = new BlockPos(-2, 65, 0);
+        BlockState upperHalf =
+                Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        for (LightWorld each : List.of(world, server)) {
+            each.fill(-1, 64, 0, -1, 79, 15);
+            each.fill(-3, 64, -1, -2, 65, 1);
+            each.serverPuts(slab, upperHalf);
+            each.serverPuts(slab.below(), Blocks.TORCH.defaultBlockState());
+        }
+        assertEquals(13, server.light(slab), "the torch lights the block of the slab");
+        assertEquals(0, server.light(slab.above()), "and nothing over it");
+
+        LightCellsTest.note(field, 1, VehicleSpec.JEEP, 1.5, 64.0, -5.5, 0.0F);
+        step();
+        world.serverSendsLight(SectionPos.of(-1, 4, -1), server);
+        assertEquals(7, world.light(slab.above()), "light with no way back to its cell");
         everythingIsDarkOnceTheCarIsGone();
     }
 

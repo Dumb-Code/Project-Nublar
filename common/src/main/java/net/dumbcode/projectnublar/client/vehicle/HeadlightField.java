@@ -566,14 +566,28 @@ public final class HeadlightField {
         return false;
     }
 
-    /** Returns whether the light of a place comes from a brighter one beside it or is its own. */
+    /**
+     * Returns whether the light of a place comes from a brighter one beside it or is its own. A
+     * slab or a stair can close the side between the two: a torch under a floor feeds nothing on
+     * it.
+     */
     private boolean isFed(World world, BlockPos pos, int light) {
+        BlockState block = world.block(pos);
+        int lost = Math.max(block.getLightDampening(), 1);
         for (Direction direction : DIRECTIONS) {
-            if (world.light(cursor.setWithOffset(pos, direction)) > light) {
+            int beside = world.light(cursor.setWithOffset(pos, direction));
+            if (beside - lost >= light
+                    && beside - lostBetween(world.block(cursor), block, direction, lost) >= light) {
                 return true;
             }
         }
-        return world.block(pos).getLightEmission() >= light;
+        return block.getLightEmission() >= light;
+    }
+
+    /** Returns how many levels light loses on its way from a block beside another one into it. */
+    private static int lostBetween(
+            BlockState beside, BlockState block, Direction toBeside, int lost) {
+        return LightEngine.getLightDampeningInto(beside, block, toBeside.getOpposite(), lost);
     }
 
     private static boolean isAtSideOfSection(BlockPos pos) {
