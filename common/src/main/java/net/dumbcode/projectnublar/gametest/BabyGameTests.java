@@ -26,6 +26,7 @@ import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -152,13 +153,13 @@ public final class BabyGameTests {
                 .thenSucceed();
     }
 
-    /** The parent and the calf are a herd, so the herd alone moves the calf. */
+    /** The calf is more than half grown and in the herd of its parent, so the herd moves it. */
     public static void aCalfInTheHerdOfItsParentDoesNotFollowByItself(GameTestHelper helper) {
         prepare(helper);
         ServerLevel level = helper.getLevel();
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
         Dinosaur parent = parentAt(helper, type, at(9.5, 12.5));
-        Dinosaur calf = still(helper, type, 0.4, at(3, 12.5));
+        Dinosaur calf = still(helper, type, 0.6, at(3, 12.5));
         calf.setDinoFamilyUuid(parent.getFamilyId());
         new JoinGroup<>().tryStart(level, parent, level.getGameTime());
         calf.setNoAi(false);
@@ -185,7 +186,7 @@ public final class BabyGameTests {
         int[] tries = new int[1];
         helper.startSequence()
                 .thenWaitUntil(() -> assertFollows(helper, calf, parent))
-                .thenExecute(() -> placeRing(helper, new BlockPos(5, FLOOR_Y, 12)))
+                .thenExecute(() -> placeRing(helper, new BlockPos(5, FLOOR_Y, 12), Blocks.STONE))
                 .thenExecuteFor(
                         STAND_TICKS,
                         () -> {
@@ -203,8 +204,8 @@ public final class BabyGameTests {
                 .thenSucceed();
     }
 
-    /** A square wall 3 blocks high round 3 x 3 free blocks. */
-    private static void placeRing(GameTestHelper helper, BlockPos middle) {
+    /** A square wall 3 blocks high round 3 x 3 free blocks; air takes it away. */
+    static void placeRing(GameTestHelper helper, BlockPos middle, Block block) {
         for (BlockPos pos :
                 BlockPos.betweenClosed(middle.offset(-2, 0, -2), middle.offset(2, 2, 2))) {
             int out =
@@ -212,7 +213,7 @@ public final class BabyGameTests {
                             Math.abs(pos.getX() - middle.getX()),
                             Math.abs(pos.getZ() - middle.getZ()));
             if (out == 2) {
-                helper.setBlock(pos, Blocks.STONE);
+                helper.setBlock(pos, block);
             }
         }
     }
@@ -612,7 +613,7 @@ public final class BabyGameTests {
     public static void aThirstyAnimalWithNoWayToItsWaterTriesOnlyNowAndThen(GameTestHelper helper) {
         prepare(helper);
         PlacedBlocks pool = new PlacedBlocks(helper).water(5, 12);
-        placeRing(helper, new BlockPos(5, FLOOR_Y, 12));
+        placeRing(helper, new BlockPos(5, FLOOR_Y, 12), Blocks.STONE);
         Dinosaur animal = walker(helper, EntityInit.VELOCIRAPTOR.get(), 0, at(12.5, 12.5));
         WalkTarget[] last = new WalkTarget[1];
         int[] tries = new int[1];
@@ -751,8 +752,8 @@ public final class BabyGameTests {
     private static void makeCalf(Dinosaur calf, Dinosaur parent) {
         calf.setDinoFamilyUuid(parent.getFamilyId());
         calf.setNoAi(false);
-        // Without a hatch place this only keeps it out of a herd with its parent, whose places
-        // would move it too.
+        // Without a hatch place this only keeps one that is more than half grown out of a herd
+        // with its parent, whose places would move it too.
         calf.setAlone(true);
         stopStrolls(calf);
     }
@@ -792,23 +793,22 @@ public final class BabyGameTests {
 
     // Checks.
 
-    private static boolean follows(Dinosaur baby, Dinosaur parent) {
+    static boolean follows(Dinosaur baby, Dinosaur parent) {
         WalkTarget target = BrainUtil.getMemory(baby, MemoryModuleType.WALK_TARGET);
         return target != null
                 && target.getTarget() instanceof EntityTracker tracker
                 && tracker.getEntity() == parent;
     }
 
-    private static void assertFollows(GameTestHelper helper, Dinosaur baby, Dinosaur parent) {
+    static void assertFollows(GameTestHelper helper, Dinosaur baby, Dinosaur parent) {
         helper.assertTrue(follows(baby, parent), "the baby does not walk to its parent");
     }
 
-    private static void assertDoesNotFollow(GameTestHelper helper, Dinosaur baby, Dinosaur parent) {
+    static void assertDoesNotFollow(GameTestHelper helper, Dinosaur baby, Dinosaur parent) {
         helper.assertFalse(follows(baby, parent), "the baby walks to its parent");
     }
 
-    private static void assertWalked(
-            GameTestHelper helper, Dinosaur animal, double startX, double least) {
+    static void assertWalked(GameTestHelper helper, Dinosaur animal, double startX, double least) {
         double walked = animal.getX() - startX;
         helper.assertTrue(walked >= least, animal + " walked only " + walked + " blocks");
     }
@@ -824,7 +824,7 @@ public final class BabyGameTests {
         assertDistance(helper, calf, parent, LEAST_STOP_BLOCKS, stopBlocks + 1);
     }
 
-    private static void assertDistance(
+    static void assertDistance(
             GameTestHelper helper, Dinosaur calf, Dinosaur parent, double least, double most) {
         double distance = calf.distanceTo(parent);
         helper.assertTrue(

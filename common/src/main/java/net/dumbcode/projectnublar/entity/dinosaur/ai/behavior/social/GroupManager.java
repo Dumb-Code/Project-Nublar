@@ -16,7 +16,7 @@ import java.util.WeakHashMap;
  * The only record of who is in which group (plan B18). One instance per level, indexed by member UUID.
  * Nothing is stored on the entity, so there is no second copy to drift out of step.
  * <p>
- * A member leaves its group only when it dies, is discarded or changes dimension: {@code Dinosaur.remove}
+ * A member leaves its group only when it dies, is discarded or changes dimension: {@code Dinosaur.onRemoval}
  * calls {@link #leave}. An animal that unloads keeps its place (its graze spot and its place in the travel
  * order), and is in its group again when it loads.
  * Groups are not saved: after a restart every animal is groupless and the groups form again within
@@ -70,11 +70,16 @@ public final class GroupManager {
         return group != null && group.isLeader(dinosaur.getUUID());
     }
 
-    /** Takes the animal out of its group. Call it on death, discard, change of dimension and taming (B19). */
+    /**
+     * Takes the animal out of its group, and ends the bonds between it and the animals that it follows or that
+     * follow it ({@link HerdYoung#forget}), also when it is in no group. Call it on death, discard, change of
+     * dimension and taming (B19).
+     */
     public static void leave(Dinosaur dinosaur) {
         if (dinosaur.level() instanceof ServerLevel level) {
             of(level).remove(dinosaur.getUUID());
         }
+        HerdYoung.forget(dinosaur);
     }
 
     /** The leader of {@code group} as an entity, or {@code null} if no member is present. */

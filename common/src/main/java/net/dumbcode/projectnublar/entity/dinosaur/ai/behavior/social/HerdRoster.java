@@ -15,6 +15,9 @@ import org.jetbrains.annotations.Nullable;
  * contract of each call. It works on UUIDs only and asks a {@link DinoGroup.Roster} which members
  * are present and how dominant they are.
  *
+ * <p>The young of the herd, up to half grown, are no members and are not here: they belong to it
+ * through the adult that they follow ({@link HerdYoung}).
+ *
  * <p>Each change of the lead is told to the herd at once, with the leader before the change. Game
  * thread only.
  */

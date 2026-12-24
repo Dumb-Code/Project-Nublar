@@ -8,6 +8,7 @@ import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.EntityRetrievalUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.HashSet;
@@ -19,14 +20,15 @@ import java.util.UUID;
  * Forms groups and merges small ones.
  * <ul>
  *   <li>A groupless animal joins the nearest group of its species that has room. If there is none, it
- *       starts a group with the nearest groupless animal of its species.</li>
+ *       starts a group with the nearest groupless animal of its species. One that has just grown past half
+ *       first tries the group of the adult that it followed.</li>
  *   <li>A leader merges its group into a nearby group of its species if that group's leader outranks it
  *       and all its members fit. Only the lower-ranked leader acts, so two groups never swap back and forth.</li>
  *   <li>Followers do nothing here.</li>
  * </ul>
- * Babies stay out of groups because they follow a parent. Tamed animals stay out because they follow
- * their owner. A lab hatchling that is alone stays out because it stays near its hatch place
- * ({@link Dinosaur#isAlone}).
+ * Young animals, up to half grown, stay out of groups because they follow an adult ({@link CalfFollow},
+ * {@link HerdYoung}). Tamed animals stay out because they follow their owner. A lab hatchling that is
+ * alone stays out because it stays near its hatch place ({@link Dinosaur#isAlone}).
  * <p>
  * The behaviour scans for animals itself, and only for groupless animals and leaders. An always-on
  * sensor would scan for every follower too, every second, for nothing. The scan radius grows with body
@@ -61,6 +63,8 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected void start(E entity) {
+        // Only an animal past half grown comes here, so its time as a young of a herd is over.
+        DinoGroup raisedIn = HerdYoung.leaveAdult(entity);
         ServerLevel level = (ServerLevel) entity.level();
         GroupManager manager = GroupManager.of(level);
         DinoGroup own = manager.groupOf(entity.getUUID());
@@ -79,15 +83,22 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
         DinoGroup.Roster roster = GroupManager.roster(level);
         if (own == null) {
-            joinNearest(manager, roster, entity, nearby);
+            joinNearest(manager, roster, entity, raisedIn, nearby);
         } else {
             mergeIntoStronger(manager, roster, entity, own, nearby);
         }
     }
 
+    /** Joins a group, first the one to which the animal belonged as a young, or starts one. */
     private static void joinNearest(GroupManager manager, DinoGroup.Roster roster, Dinosaur entity,
-                                    List<Dinosaur> nearby) {
+                                    @Nullable DinoGroup raisedIn, List<Dinosaur> nearby) {
         Set<DinoGroup> tried = new HashSet<>();
+        if (raisedIn != null && isNear(manager, raisedIn, nearby)) {
+            tried.add(raisedIn);
+            if (manager.tryJoin(raisedIn, entity.getUUID(), roster)) {
+                return;
+            }
+        }
         Dinosaur partner = null;
         for (Dinosaur other : nearby) {
             DinoGroup group = manager.groupOf(other.getUUID());
@@ -109,6 +120,16 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
+    /** Whether a member of the group is among the animals in the join reach. */
+    private static boolean isNear(GroupManager manager, DinoGroup group, List<Dinosaur> nearby) {
+        for (Dinosaur other : nearby) {
+            if (manager.groupOf(other.getUUID()) == group) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void mergeIntoStronger(GroupManager manager, DinoGroup.Roster roster, Dinosaur leader,
                                           DinoGroup own, List<Dinosaur> nearby) {
         float dominance = Dominance.of(leader);
@@ -127,8 +148,8 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
-    private static boolean canBeGrouped(Dinosaur dinosaur) {
-        return dinosaur.isAlive() && !dinosaur.isDinoBaby() && !dinosaur.isTame()
+    static boolean canBeGrouped(Dinosaur dinosaur) {
+        return dinosaur.isAlive() && !dinosaur.isYoung() && !dinosaur.isTame()
                 && !dinosaur.isAlone()
                 && dinosaur.getSpeciesData().carriedOver().canFormGroup();
     }
