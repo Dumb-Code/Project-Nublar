@@ -2960,6 +2960,8 @@ public final class GameTestInit {
                 () -> MachineClickGameTests::forEveryMachineScreenEveryKindOfClickOnEverySlotKeepsEveryItem);
         TEST_FUNCTIONS.register("acreativecloneaddsexactlytheclonedstack",
                 () -> MachineClickGameTests::aCreativeCloneAddsExactlyTheClonedStack);
+        TEST_FUNCTIONS.register("afossilblockinamodcavestoresthegroupofthelandabove",
+                () -> FossilGameTests::aFossilBlockInAModCaveStoresTheGroupOfTheLandAbove);
     }
 
     private GameTestInit() {

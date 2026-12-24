@@ -776,6 +776,28 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
+    /** Checks that the vein and its stone block both accept a forest species in a mod cave. */
+    public static void aFossilBlockInAModCaveStoresTheGroupOfTheLandAbove(GameTestHelper helper) {
+        var column = new BiomeColumn(helper, Biomes.FOREST);
+        helper.setBlock(BiomeColumn.ORIGIN, Blocks.STONE);
+        int y = column.origin.getY();
+        var id = Constants.modLoc("tyrannosaurus_rex");
+        var rex = new FossilTable.Entry(id, "cretaceous", new Band(y, y), 1,
+                new Object2IntArrayMap<>(Map.of(BiomeGroup.FOREST, 100)),
+                FossilSetReloadListener.sets().get(id), 0);
+        var table = new FossilTable(List.of(rex), Map.of(), 1);
+        var config = new FossilConfiguration(FossilForm.SINGLE_ORE, 0);
+
+        helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(column, RandomSource.create(0),
+                column.surfacePos, BiomeGroup.FOREST, table, config, NO_EXPOSED_VEIN),
+                "No fossil in the cave under the forest");
+        var ore = helper.getLevel().getBlockState(column.origin);
+        helper.assertTrue(ore.getBlock() instanceof FossilBlock
+                        && ore.getValue(FossilBlock.BIOME_GROUP) == BiomeGroup.FOREST,
+                "Expected a forest fossil at " + column.origin + ", got " + ore);
+        helper.succeed();
+    }
+
     /** A common cave with test tags. Leaves the level's registry intact. */
     private static final class ModCave extends Holder.Reference<Biome> {
         private static final TagKey<Biome> CAVE =

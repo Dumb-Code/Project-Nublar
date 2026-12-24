@@ -2434,7 +2434,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("onlyanopenincubatormovesanegg", HerdGameTests.ARENA, 20,
                     environment("machinepacketgates"), true),
             new TestEntry("onlyavalidmenucanswitchmachines", HerdGameTests.ARENA, 20,
-                    environment("machinepacketgates"), true));
+                    environment("machinepacketgates"), true),
+            fossilTest("afossilblockinamodcavestoresthegroupofthelandabove", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
