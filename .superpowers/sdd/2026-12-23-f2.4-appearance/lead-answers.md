@@ -22,3 +22,8 @@ B19. JWD: "Faint male now, artist's later": F2.4 counts as done with the fainter
 B20. Brachiosaurus cross-body skins (D809): "Make them for today's models". V2 replaces them in a later package. (Settles B15.)
 B21. The lead's words: "the JWD skin is the male skin btw", then "One set: JP female + JWD male". So the Dilophosaurus has two sets: JP (JP female, JWD male) and JPTG (one body, male at 65 %). There is no separate JWD set. River fossils give the JP set. This replaces B13, B19 and the JWD part of B16.
 B22. Arm quills late: "Merge and go on": F2.4 merges, F2.5 starts, arm quills cannot be picked until the paint arrives; the plan shows F2.4 as waiting for art.
+
+## Q6, 2026-12-24
+Question: a look and gene edits at 100 % DNA, then a drive with less than 100 %: keep the gene edits?
+Answer: No. The edits belong to the drive; old data do not carry over when the drive is swapped, as files do not move to a new storage drive.
+Built as: no edits carry over to any other drive (Task 13, round 1).
