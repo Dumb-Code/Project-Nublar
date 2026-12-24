@@ -130,6 +130,108 @@ class CarModelAirTest {
         assertEquals(6, car.airTicks);
     }
 
+    /** The driver holds the gas over the side of a ramp. A jump over its end tilts at once. */
+    @Test
+    void aKeyThatIsHeldOverASideTiltsTheCarOnlyWhenItIsPressedAnew() {
+        CarState car = overASide(10.0, 0.0, GAS);
+        fly(car, GAS, 5);
+        assertEquals(3.7, car.airPitch, EXACT);
+        assertEquals(0.0, car.trim, 0.0);
+        fly(car, NONE, 1);
+        assertEquals(2.44, car.airPitch, EXACT);
+        fly(car, GAS, 2);
+        assertEquals(-4.4, car.trim, EXACT);
+        assertEquals(-4.48, car.airPitch, EXACT);
+
+        CarState slows = overASide(10.0, 0.0, BRAKE);
+        fly(slows, BRAKE, 5);
+        assertEquals(3.7, slows.airPitch, EXACT);
+        fly(slows, GAS, 1);
+        assertEquals(-2.2, slows.trim, EXACT);
+        fly(slows, BRAKE, 1);
+        assertEquals(0.0, slows.trim, EXACT);
+    }
+
+    /** The other key is a new press, also while the first one stays down. */
+    @Test
+    void theBrakeLiftsTheNoseInAFallOverASideWithTheGasHeld() {
+        CarState car = overASide(0.0, 0.0, GAS);
+        fly(car, CarInput.ofBits(CarInput.GAS | CarInput.BRAKE), 3);
+        assertEquals(6.6, car.trim, EXACT);
+    }
+
+    /** Both wheels of an axle can hang beside the ramp when the car jumps from its end. */
+    @Test
+    void aJumpOverTheEndOfARampIsNoFallOverItsSide() {
+        CarState car = climbing(10.0, 0.25);
+        car.overSide = true;
+        car.heldKeys = CarInput.GAS;
+        assertTrue(CarModel.jump(car, VehicleHandling.JEEP_START, 0.0));
+        fly(car, GAS, 2);
+        assertEquals(-4.4, car.trim, EXACT);
+        double pitch = car.airPitch;
+        car.touched = true;
+        fly(car, GAS, 3);
+        assertEquals(pitch, car.airPitch, 0.0);
+    }
+
+    /** The nose is on the ground first. The tail would wait in the air for the landing. */
+    @Test
+    void afterAFallOverASideTheCarComesLevelFromItsFirstTouchOn() {
+        CarState car = overASide(-15.0, 12.0, GAS);
+        car.touched = true;
+        fly(car, GAS, 2);
+        assertEquals(-5.26, car.airPitch, EXACT);
+        assertEquals(2.26, car.airRoll, EXACT);
+        fly(car, GAS, 2);
+        assertEquals(0.0, car.airPitch, 0.0);
+        assertEquals(0.0, car.airRoll, 0.0);
+    }
+
+    /** From high up the nose is far down when it hits. That stays a bad landing. */
+    @Test
+    void aFallOverASideIsJudgedByItsFirstTouch() {
+        CarState high = overASide(-30.0, 0.0, NONE);
+        high.speed = 20.0;
+        fly(high, NONE, 1);
+        high.touched = true;
+        fly(high, NONE, 5);
+        assertTrue(CarModel.land(high, VehicleHandling.JEEP_START, 0.0, 0.0));
+
+        CarState leans = overASide(0.0, 33.0, NONE);
+        fly(leans, NONE, 1);
+        leans.touched = true;
+        fly(leans, NONE, 5);
+        assertTrue(CarModel.land(leans, VehicleHandling.JEEP_START, 0.0, 0.0));
+
+        CarState low = overASide(-20.0, 25.0, NONE);
+        fly(low, NONE, 1);
+        low.touched = true;
+        fly(low, NONE, 5);
+        assertFalse(CarModel.land(low, VehicleHandling.JEEP_START, 0.0, 0.0));
+        assertFalse(low.sideFall);
+    }
+
+    /** On the edge its body still carries it, and its nose begins to sink. */
+    @Test
+    void theNoseSinksWhileTheCarSlidesOffOverItsSide() {
+        CarState car = new CarState();
+        car.slides = true;
+        car.overSide = true;
+        car.slideTicks = 3;
+        CarModel.follow(car, 2.0, 0.0, 24.8);
+        CarModel.unheld(car, true);
+        assertEquals(-1.89, car.airPitch, EXACT);
+        assertEquals(24.8, car.airRoll, EXACT);
+
+        CarState overTheEnd = new CarState();
+        overTheEnd.slides = true;
+        overTheEnd.slideTicks = 3;
+        CarModel.follow(overTheEnd, 2.0, 0.0, 0.0);
+        CarModel.unheld(overTheEnd, true);
+        assertEquals(0.0, overTheEnd.airPitch, 0.0);
+    }
+
     @Test
     void theFirstStandingTickEndsTheFlightWhateverTheTilt() {
         CarState car = flying(-43.0, 32.0);
@@ -437,6 +539,16 @@ class CarModelAirTest {
         CarState car = new CarState();
         CarModel.follow(car, 10.0, pitch, roll);
         car.standing = false;
+        CarModel.unheld(car, true);
+        return car;
+    }
+
+    /** A car that has just gone over the side of a ramp, with some keys held on it. */
+    private static CarState overASide(double pitch, double roll, CarInput held) {
+        CarState car = new CarState();
+        drive(car, held);
+        car.overSide = true;
+        CarModel.follow(car, 2.0, pitch, roll);
         CarModel.unheld(car, true);
         return car;
     }

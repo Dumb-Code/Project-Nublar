@@ -34,7 +34,7 @@ public final class VehicleTerrain {
     private static final double DEEP_WATER = 1.0;
 
     /** A cover as thin as a carpet does not count: the ground is what lies under it, in blocks. */
-    private static final double THIN_COVER = 0.125;
+    public static final double THIN_COVER = 0.125;
 
     /** A car that slides off an edge looks for its ground at most this far below, in blocks. */
     private static final double MOST_SLIDE_DOWN = 4.0;
@@ -310,6 +310,19 @@ public final class VehicleTerrain {
         return vehicle.isComplete() && wheels(vehicle).driven().isHanging() && !isCarried(vehicle);
     }
 
+    /**
+     * Returns whether a vehicle was over a side edge when its ground was read last on this side. A
+     * car of another player is drawn a little late and a little too low, so nobody can ask {@link
+     * #hangsOnAnEdge} about its box.
+     *
+     * @param vehicle the vehicle
+     * @param withEveryWheel whether every wheel must have lost its ground
+     */
+    public static boolean wasOverASide(VehicleEntity vehicle, boolean withEveryWheel) {
+        WheelGround wheels = lastWheels(vehicle);
+        return wheels.isOverASide() && (!withEveryWheel || wheels.isHanging());
+    }
+
     private static boolean isCarried(VehicleEntity vehicle) {
         VehicleMover.Surroundings around = VehicleMover.surroundings();
         double x = vehicle.getX();
@@ -336,7 +349,7 @@ public final class VehicleTerrain {
         return spec.length() / 2.0;
     }
 
-    private static @Nullable BlockGetter chunkAt(Level level, int x, int z) {
+    static @Nullable BlockGetter chunkAt(Level level, int x, int z) {
         return level.getChunkForCollisions(
                 SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
     }

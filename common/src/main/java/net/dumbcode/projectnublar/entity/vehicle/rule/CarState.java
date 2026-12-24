@@ -84,6 +84,28 @@ public final class CarState {
     /** Whether a wheel has met the ground again in this flight; the car tilts no further then. */
     public boolean touched;
 
+    /**
+     * Whether the car has gone over the side of a ramp or a ledge, and not over its end ({@link
+     * WheelGround#isOverASide}). The last tick on the ground says how a flight begins.
+     */
+    public boolean overSide;
+
+    /** Whether the running flight began over a side ({@link #overSide}): it is a fall, no jump. */
+    public boolean sideFall;
+
+    /**
+     * The gas and the brake as they were held in the last step, as {@link CarInput} counts them.
+     */
+    int heldKeys;
+
+    /** Those of them that were held when a fall over a side began, and have been held since. */
+    int muteKeys;
+
+    /** The tilt in the air before a wheel met the ground, in degrees. */
+    double touchPitch;
+
+    double touchRoll;
+
     /** How far the ground under the car rose in the last tick, in blocks. */
     public double lastClimb;
 
@@ -217,11 +239,7 @@ public final class CarState {
         slipstreamKeep = other.slipstreamKeep;
         verticalSpeed = other.verticalSpeed;
         standing = other.standing;
-        airTicks = other.airTicks;
-        airPitch = other.airPitch;
-        airRoll = other.airRoll;
-        trim = other.trim;
-        touched = other.touched;
+        copyFlight(other);
         lastClimb = other.lastClimb;
         climbBefore = other.climbBefore;
         groundHeight = other.groundHeight;
@@ -248,6 +266,20 @@ public final class CarState {
         chargeLevel = other.chargeLevel;
         boostGap = other.boostGap;
         winch.copyFrom(other.winch);
+    }
+
+    private void copyFlight(CarState other) {
+        airTicks = other.airTicks;
+        airPitch = other.airPitch;
+        airRoll = other.airRoll;
+        trim = other.trim;
+        touched = other.touched;
+        overSide = other.overSide;
+        sideFall = other.sideFall;
+        heldKeys = other.heldKeys;
+        muteKeys = other.muteKeys;
+        touchPitch = other.touchPitch;
+        touchRoll = other.touchRoll;
     }
 
     /**

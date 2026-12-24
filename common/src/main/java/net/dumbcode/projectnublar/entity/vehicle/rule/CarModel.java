@@ -112,6 +112,12 @@ public final class CarModel {
     /** How fast the tyres pull a car back onto its heading after a hit, in radians per tick. */
     private static final double SKID_FADE = 0.063;
 
+    /**
+     * After the first touch of a fall over a side the rest of the car comes down by this much per
+     * tick, in degrees.
+     */
+    private static final double COMES_LEVEL = 4.87;
+
     /** A car that a wall holds below this way in one tick stands, in blocks. */
     private static final double STOP_WAY = 0.0025;
 
@@ -228,6 +234,7 @@ public final class CarModel {
         }
         rollWheels(state);
         fall(state);
+        state.heldKeys = tiltKeys(input);
     }
 
     /** Returns whether nothing moves the car: it did not move in the last step either. */
@@ -350,7 +357,8 @@ public final class CarModel {
         double climb = height - state.groundHeight;
         state.lastClimb = Double.isNaN(climb) ? 0.0 : climb;
         state.groundHeight = height;
-        state.groundPitch = pitch;
+        boolean tips = state.slides && state.overSide;
+        state.groundPitch = tips ? pitch - EdgeSlide.NOSE_SINKS * state.slideTicks : pitch;
         state.groundRoll = roll;
     }
 
@@ -373,6 +381,7 @@ public final class CarModel {
         if (launch < LEAST_LAUNCH || ticksUntilLevel * way < behind) {
             return false;
         }
+        state.overSide = false;
         startFlight(state);
         state.verticalSpeed = launch;
         return true;
@@ -424,6 +433,8 @@ public final class CarModel {
         state.airRoll = state.groundRoll;
         state.trim = 0.0;
         state.touched = false;
+        state.sideFall = state.overSide;
+        state.muteKeys = state.sideFall ? state.heldKeys : 0;
         state.overLip = false;
         state.atEdge = false;
         state.edgeWay = 0.0;
@@ -448,6 +459,10 @@ public final class CarModel {
      * itself, and a roll goes back to level. Once a wheel is on the ground the tilt stays as it is,
      * and the landing is judged by it. {@link #step} calls it.
      *
+     * <p>A fall over the side of a ramp is no jump. A key that the driver has held since before the
+     * edge does not tilt the car there, only one that he presses anew. And once a wheel is on the
+     * ground, the rest of the car comes down at once.
+     *
      * @param state the car; it is changed
      * @param input the held keys
      * @param handling the handling values of the vehicle
@@ -455,10 +470,17 @@ public final class CarModel {
     public static void airStep(CarState state, CarInput input, VehicleHandling handling) {
         state.airTicks++;
         if (state.touched) {
+            if (state.sideFall) {
+                state.airPitch = toward(state.airPitch, 0.0, COMES_LEVEL);
+                state.airRoll = toward(state.airRoll, 0.0, COMES_LEVEL);
+            }
             return;
         }
         VehicleHandling.Air air = handling.air();
-        int wanted = (input.brake() ? 1 : 0) - (input.gas() ? 1 : 0);
+        int keys = tiltKeys(input);
+        state.muteKeys &= keys;
+        keys &= ~state.muteKeys;
+        int wanted = ((keys & CarInput.BRAKE) != 0 ? 1 : 0) - ((keys & CarInput.GAS) != 0 ? 1 : 0);
         double before = state.trim;
         state.trim = toward(before, wanted * air.airTiltMax(), air.airTiltRate());
         state.airPitch =
@@ -467,6 +489,13 @@ public final class CarModel {
                         LOWEST_PITCH,
                         HIGHEST_PITCH);
         state.airRoll = toward(state.airRoll, 0.0, ROLL_FADE);
+        state.touchPitch = state.airPitch;
+        state.touchRoll = state.airRoll;
+    }
+
+    /** Returns the bits of the two keys that tilt a car in the air. */
+    private static int tiltKeys(CarInput input) {
+        return (input.gas() ? CarInput.GAS : 0) | (input.brake() ? CarInput.BRAKE : 0);
     }
 
     /**
@@ -483,9 +512,11 @@ public final class CarModel {
             CarState state, VehicleHandling handling, double groundPitch, double groundRoll) {
         VehicleHandling.Air air = handling.air();
         double most = air.badLandingDegrees();
-        boolean bad =
-                Math.abs(state.airPitch - groundPitch) > most
-                        || Math.abs(state.airRoll - groundRoll) > most;
+        // After a fall over a side the car is almost level by now: its first touch counts.
+        boolean cameLevel = state.sideFall && state.touched;
+        double pitch = cameLevel ? state.touchPitch : state.airPitch;
+        double roll = cameLevel ? state.touchRoll : state.airRoll;
+        boolean bad = Math.abs(pitch - groundPitch) > most || Math.abs(roll - groundRoll) > most;
         if (bad) {
             state.speed *= air.badLandingSpeed();
         }
@@ -512,6 +543,8 @@ public final class CarModel {
         state.airRoll = 0.0;
         state.trim = 0.0;
         state.touched = false;
+        state.sideFall = false;
+        state.muteKeys = 0;
     }
 
     /**

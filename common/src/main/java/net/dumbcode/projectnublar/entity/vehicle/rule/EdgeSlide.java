@@ -3,7 +3,8 @@ package net.dumbcode.projectnublar.entity.vehicle.rule;
 /**
  * The way of a car that lies on an edge with its body and has no wheel on the ground. It slides off
  * to the side, away from the blocks that carry it, faster in each tick as in a fall. So no car
- * hangs in the air beside a ramp, whatever its speed is. Its nose does not turn.
+ * hangs in the air beside a ramp, whatever its speed is. It keeps its heading, and its nose begins
+ * to sink.
  */
 public final class EdgeSlide {
     /**
@@ -38,6 +39,12 @@ public final class EdgeSlide {
 
     /** A car that rubs on the blocks keeps this share of its own speed in each tick. */
     private static final double RUB = 0.8;
+
+    /**
+     * The nose of a car that slides off over its side sinks by this much per tick, in degrees: half
+     * as fast as in the fall that follows. So the car does not stand still in the air.
+     */
+    public static final double NOSE_SINKS = 0.63;
 
     /** Below this speed it stands, in blocks per second. */
     private static final double STANDS = 0.05;

@@ -203,6 +203,97 @@ class WheelGroundTest {
         assertFalse(jeep.ground.isDropAcross(true));
     }
 
+    /** The fall over a side is no jump: the keys do not tilt the car there. */
+    @Test
+    void aCarThatDrivesOverASideKnowsItUntilItsWheelsHaveGroundAgain() {
+        for (int side = -1; side <= 1; side += 2) {
+            for (Car car : cars()) {
+                boolean east = side > 0;
+                WheelGround.Columns ledge = (x, z) -> x < 20 == east ? 2.0 : 0.0;
+                drive(car, ledge, 20.0 - 2.2 * side, 2.0, 30.0, side * -10.0F, 0.5);
+                assertTrue(car.ground.isHanging());
+                assertTrue(car.ground.isOverASide(), "side " + side);
+
+                car.at((x, z) -> 0.0, 20.0 + 3.0 * side, 0.0, 60.0, side * -10.0F);
+                assertFalse(car.ground.isOverASide(), "it is down");
+            }
+        }
+    }
+
+    /**
+     * At 45 degrees an edge is as much beside the car as ahead of it. Far out in the world the
+     * rounding made a side of it in one place and a front in the next.
+     */
+    @Test
+    void anEdgeAtFortyFiveDegreesIsASideEverywhereInTheWorld() {
+        for (double far :
+                new double[] {0.0, 1_234_567.0, -5_925_307.0, -9_000_097.0, 29_000_000.0}) {
+            for (Car car : cars()) {
+                WheelGround.Columns ledge = (x, z) -> x < far + 20.0 ? 2.0 : 0.0;
+                drive(car, ledge, far + 17.0, 2.0, far + 30.3, -45.0F, 0.2);
+                assertTrue(car.ground.isHanging());
+                assertTrue(car.ground.isOverASide(), "at " + far);
+            }
+        }
+    }
+
+    /** At a slant one front wheel leaves the cliff first, and the last one hangs alone. */
+    @Test
+    void aCarThatDrivesOverACliffAheadIsNeverOverASide() {
+        WheelGround.Columns cliff = (x, z) -> z < 50 ? 2.0 : 0.0;
+        for (Car car : cars()) {
+            for (float yaw = -20.0F; yaw <= 20.0F; yaw += 5.0F) {
+                for (double step : new double[] {0.1, 0.4, 1.4}) {
+                    Car next = new Car(car.truck);
+                    double z = 40.0;
+                    double x = 4.5;
+                    while (!next.ground.isHanging()) {
+                        next.at(cliff, x, 2.0, z, yaw);
+                        assertFalse(next.ground.isOverASide(), "yaw " + yaw + " at z " + z);
+                        x -= step * Math.sin(Math.toRadians(yaw));
+                        z += step * Math.cos(Math.toRadians(yaw));
+                    }
+                }
+            }
+        }
+    }
+
+    /** A teleport or a new driver starts anew: the edge of the old place counts no more. */
+    @Test
+    void aCarThatIsSomewhereElseIsNoLongerOverTheOldSide() {
+        Car jeep = jeep();
+        WheelGround.Columns ledge = (x, z) -> x < 20 ? 2.0 : 0.0;
+        drive(jeep, ledge, 17.8, 2.0, 30.0, -10.0F, 0.5);
+        assertTrue(jeep.ground.isOverASide());
+        jeep.ground.forget();
+        WheelGround.Columns cliff = (x, z) -> z < 50 ? 2.0 : 0.0;
+        jeep.at(cliff, 4.5, 2.0, 48.5, 0.0F);
+        assertTrue(jeep.ground.isFrontHanging());
+        assertFalse(jeep.ground.isOverASide());
+
+        // In the air over low ground no edge is near.
+        jeep.ground.forget();
+        jeep.at(cliff, 4.5, 2.0, 70.0, 0.0F);
+        assertTrue(jeep.ground.isHanging());
+        assertFalse(jeep.ground.isOverASide());
+    }
+
+    /** Drives a car straight on by some steps, or until it has no wheel on the ground. */
+    private static void drive(
+            Car car,
+            WheelGround.Columns world,
+            double fromX,
+            double height,
+            double fromZ,
+            float yaw,
+            double step) {
+        for (int i = 0; i < 80 && !car.ground.isHanging(); i++) {
+            double x = fromX - i * step * Math.sin(Math.toRadians(yaw));
+            double z = fromZ + i * step * Math.cos(Math.toRadians(yaw));
+            car.at(world, x, height, z, yaw);
+        }
+    }
+
     /** The tail still lies on the edge. A middle axle over the ground holds the truck. */
     @Test
     void aCarHangsWhenItsLastAxleHasLeftTheEdge() {

@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.EdgeSlide;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.core.Direction;
@@ -44,6 +45,15 @@ public final class VehicleEdgeGameTests {
     private static final double JEEP_LEAN = 24.85;
 
     private static final double TRUCK_LEAN = 20.05;
+
+    /**
+     * After the first touch of a fall over the side the car comes level this fast, in degrees per
+     * tick. The landing does the rest.
+     */
+    private static final double COMES_LEVEL = 4.88;
+
+    private static final double LANDING_PITCH = 8.5;
+    private static final double LANDING_ROLL = 11.0;
 
     /** The server needs a tick in which the driver rides, before vanilla takes his moves. */
     private static final int START_TICKS = 2;
@@ -175,7 +185,7 @@ public final class VehicleEdgeGameTests {
         }
         int[] next = new int[1];
         helper.startSequence()
-                .thenExecuteFor(drives.size(), () -> drives.get(next[0]++).run())
+                .thenExecuteFor(drives.size(), () -> runNext(drives, next))
                 .thenExecute(() -> helper.assertValueEqual(next[0], 6, "drives and bridges"))
                 .thenSucceed();
     }
@@ -401,21 +411,45 @@ public final class VehicleEdgeGameTests {
         // One drive per tick, so that no tick of the server gets long.
         int[] next = new int[1];
         helper.startSequence()
-                .thenExecuteFor(drives.size(), () -> drives.get(next[0]++).run())
+                .thenExecuteFor(drives.size(), () -> runNext(drives, next))
                 .thenExecute(() -> helper.assertValueEqual(next[0], 228, "drives"))
                 .thenSucceed();
     }
 
+    /**
+     * Runs one drive. A failed one runs again in the next tick, because a test goes on for one tick
+     * after a failure and reports only the last one.
+     */
+    private static void runNext(List<Runnable> drives, int[] next) {
+        drives.get(next[0]).run();
+        next[0]++;
+    }
+
+    /** A vehicle that a failed drive left behind would stop the next one. */
     private static void drive(
             GameTestHelper helper, Case run, double pitchLimit, double rollLimit) {
         VehicleEntity vehicle = atTheStart(helper, run);
+        try {
+            drive(helper, run, vehicle, pitchLimit, rollLimit);
+        } finally {
+            vehicle.discard();
+        }
+    }
+
+    private static void drive(
+            GameTestHelper helper,
+            Case run,
+            VehicleEntity vehicle,
+            double pitchLimit,
+            double rollLimit) {
         CarState car = new CarState();
         car.faceYaw(vehicle.getYRot());
         car.speed = run.speed;
         car.oldSpeed = run.speed;
         GroundPose ground = new GroundPose(run.kind.spec().wheelCount());
-        Seen before = new Seen(vehicle, car, ground);
+        Seen before = new Seen(vehicle, car, ground, 0);
         float yaw = vehicle.getYRot();
+        int slideTicks = 0;
         int flights = 0;
         double lowestWheel = Double.NaN;
         boolean wentDown = false;
@@ -426,7 +460,8 @@ public final class VehicleEdgeGameTests {
             String when = run + ", tick " + tick + ": ";
             step(vehicle, car, CarInput.GAS);
             car.speed = Math.min(car.speed, run.speed);
-            Seen now = new Seen(vehicle, car, ground);
+            slideTicks = car.slides && car.overSide ? slideTicks + 1 : 0;
+            Seen now = new Seen(vehicle, car, ground, slideTicks);
             helper.assertTrue(tick < 1000, when + "it does not get on");
             helper.assertTrue(vehicle.getYRot() == yaw, when + "it turned");
             // One block of climb per move is less than a Jeep at 28 needs on two stairs.
@@ -444,14 +479,10 @@ public final class VehicleEdgeGameTests {
             lowestWheel = car.lowestWheel;
             double height = VehicleTerrainGameTests.place(helper, vehicle).y - FLOOR;
             helper.assertTrue(height < run.height + 1.0E-4, when + "it was thrown up to " + height);
-            // A good landing can be up to 30 degrees off; these are less.
-            boolean lands = before.flies && !now.flies;
-            double pitch = Math.abs(now.pitch - before.pitch);
+            assertTurnsEvenly(helper, when, before, now, car.touched, pitchLimit, rollLimit);
             helper.assertTrue(
-                    pitch <= (lands ? 24.5 : pitchLimit), when + "the pitch moved by " + pitch);
-            double roll = Math.abs(now.roll - before.roll);
-            helper.assertTrue(
-                    roll <= (lands ? 17.0 : rollLimit), when + "the roll moved by " + roll);
+                    VehicleDrive.landing(vehicle) != VehicleStatePayload.BAD_LANDING,
+                    when + "it landed badly");
             if (!now.flies && !before.flies) {
                 double jump = Math.abs(now.height - before.height);
                 double way = now.place.subtract(before.place).horizontalDistance();
@@ -464,7 +495,26 @@ public final class VehicleEdgeGameTests {
             before = now;
         }
         assertEndsOnTheGround(helper, run, vehicle, before);
-        vehicle.discard();
+    }
+
+    private static void assertTurnsEvenly(
+            GameTestHelper helper,
+            String when,
+            Seen before,
+            Seen now,
+            boolean touched,
+            double pitchLimit,
+            double rollLimit) {
+        boolean lands = before.flies && !now.flies;
+        // The nose sinks a little on top of what the ground does, but only in a slide.
+        double ground = pitchLimit + (now.slides ? EdgeSlide.NOSE_SINKS : 0.0);
+        double mostPitch = touched ? Math.max(COMES_LEVEL, pitchLimit) : ground;
+        double pitch = Math.abs(now.pitch - before.pitch);
+        helper.assertTrue(
+                pitch <= (lands ? LANDING_PITCH : mostPitch), when + "the pitch moved by " + pitch);
+        double roll = Math.abs(now.roll - before.roll);
+        helper.assertTrue(
+                roll <= (lands ? LANDING_ROLL : rollLimit), when + "the roll moved by " + roll);
     }
 
     private static VehicleEntity atTheStart(GameTestHelper helper, Case run) {
@@ -552,7 +602,7 @@ public final class VehicleEdgeGameTests {
         Vec3 start = vehicle.position();
         for (int tick = 0; tick < 40; tick++) {
             step(vehicle, car, 0);
-            Seen now = new Seen(vehicle, car, ground);
+            Seen now = new Seen(vehicle, car, ground, 0);
             near(helper, now.roll, -lean * side, 0.05, name + "the roll");
             near(helper, now.pitch, 0.0, 1.0E-6, name + "the pitch");
             helper.assertTrue(vehicle.position().equals(start), name + "it moved");
@@ -561,12 +611,12 @@ public final class VehicleEdgeGameTests {
         // A turn of 25 degrees, then straight on at 6 blocks per second.
         int turn = outward == side > 0 ? CarInput.RIGHT : CarInput.LEFT;
         double beyond = 0.0;
-        Seen now = new Seen(vehicle, car, ground);
+        Seen now = new Seen(vehicle, car, ground, 0);
         for (int tick = 0; tick < 60; tick++) {
             boolean turns = Math.abs(vehicle.getYRot() - EAST) < 25.0F;
             step(vehicle, car, CarInput.GAS | (turns ? turn : 0));
             car.speed = Math.min(car.speed, 6.0);
-            now = new Seen(vehicle, car, ground);
+            now = new Seen(vehicle, car, ground, 0);
             beyond = (vehicle.getZ() - start.z) * side;
             if (!now.flies && now.roll == 0.0 && Math.abs(beyond) > 2.0) {
                 break;
@@ -619,6 +669,15 @@ public final class VehicleEdgeGameTests {
         double end = kind == VehicleKind.TRUCK ? 51.0 : 45.0;
         VehicleEntity vehicle =
                 VehicleTerrainGameTests.vehicle(helper, kind, start, FLOOR + 4.0, 12.5, EAST);
+        try {
+            overTheSleepers(helper, vehicle, end, kind + ", gaps of " + gap + ", x ");
+        } finally {
+            vehicle.discard();
+        }
+    }
+
+    private static void overTheSleepers(
+            GameTestHelper helper, VehicleEntity vehicle, double end, String what) {
         CarState car = new CarState();
         car.faceYaw(vehicle.getYRot());
         car.speed = 2.0;
@@ -628,13 +687,12 @@ public final class VehicleEdgeGameTests {
             step(vehicle, car, CarInput.GAS);
             car.speed = Math.min(car.speed, 2.0);
             place = VehicleTerrainGameTests.place(helper, vehicle);
-            String name = kind + ", gaps of " + gap + ", x " + place.x;
+            String name = what + place.x;
             near(helper, place.y, FLOOR + 4.0, 1.0E-4, name + ": the height");
             near(helper, place.z, 12.5, 1.0E-4, name + ": the line");
             ticks++;
             helper.assertTrue(ticks < 600, name + ": it does not get on");
         }
-        vehicle.discard();
     }
 
     private static void slidesOff(
@@ -703,10 +761,17 @@ public final class VehicleEdgeGameTests {
 
     // ---- Helpers ----
 
-    /** How a car stands or flies after a tick, as the driver's client has it. */
+    /**
+     * How a car stands or flies after a tick, as the driver's client has it. While it slides off
+     * over a side its nose sinks already.
+     */
     private static final class Seen {
         private final Vec3 place;
         private final boolean flies;
+
+        /** Whether it slides off over a side with no wheel on the ground. */
+        private final boolean slides;
+
         private final double pitch;
 
         /** Above 0 the right side is up. */
@@ -715,16 +780,17 @@ public final class VehicleEdgeGameTests {
         /** The height of the drawn car in the world. */
         private final double height;
 
-        Seen(VehicleEntity vehicle, CarState car, GroundPose ground) {
+        Seen(VehicleEntity vehicle, CarState car, GroundPose ground, int slideTicks) {
             place = vehicle.position();
             flies = car.airTicks > 0;
+            slides = slideTicks > 0;
             if (flies) {
                 pitch = car.airPitch;
                 roll = car.airRoll;
                 height = place.y;
             } else {
                 VehicleTerrain.groundPose(vehicle, ground);
-                pitch = ground.pitchDegrees();
+                pitch = ground.pitchDegrees() - EdgeSlide.NOSE_SINKS * slideTicks;
                 roll = ground.rollDegrees();
                 height = place.y + ground.chassisHeight();
             }

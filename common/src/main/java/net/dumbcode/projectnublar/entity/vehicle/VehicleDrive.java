@@ -337,6 +337,7 @@ public final class VehicleDrive {
         GroundPose pose = VehicleTerrain.poseOfTheCar(vehicle);
         WheelGround wheels = VehicleTerrain.lastWheels(vehicle);
         CarModel.slide(car, VehicleTerrain.slidesOff(vehicle, car));
+        car.overSide = wheels.isOverASide();
         if (car.deepWater) {
             CarModel.forgetGround(car);
             car.lowestWheel = wheels.lowestStanding();

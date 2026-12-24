@@ -60,6 +60,9 @@ public final class WheelGround implements GroundPose.Heights {
     /** A car that rolls goes up or down by no more than this from one read to the next. */
     private static final double DEEPEST = 4.1;
 
+    /** Two ways to an edge that differ by less than this are the same, in blocks. */
+    private static final double ROUNDING = 1.0E-6;
+
     /** Columns are kept for this many blocks around the car; the truck reaches 10.3 blocks. */
     private static final int REACH = 13;
 
@@ -120,6 +123,9 @@ public final class WheelGround implements GroundPose.Heights {
     private boolean frontHangs;
 
     private boolean rearHangs;
+
+    /** Whether the edge that the first hanging axle has lost runs along the car. */
+    private boolean overASide;
 
     /**
      * Creates the reader for one kind of car.
@@ -243,8 +249,14 @@ public final class WheelGround implements GroundPose.Heights {
             ease(LEFT, axle, leftHung);
             ease(RIGHT, axle, rightHung);
         }
+        boolean hungBefore = frontHangs || rearHangs;
         frontHangs = hangs(0);
         rearHangs = hangs(axles.length - 1);
+        if (!frontHangs && !rearHangs) {
+            overASide = false;
+        } else if (!hungBefore) {
+            overASide = isDropBeside(frontHangs ? 0 : axles.length - 1);
+        }
     }
 
     /** Returns how far the car has driven since the last read; when it did not, it starts anew. */
@@ -255,6 +267,8 @@ public final class WheelGround implements GroundPose.Heights {
             Arrays.fill(lastHeights[RIGHT], Double.NaN);
             Arrays.fill(comesDown[LEFT], false);
             Arrays.fill(comesDown[RIGHT], false);
+            frontHangs = false;
+            rearHangs = false;
             way = 0.0;
         }
         lastX = placeX;
@@ -579,10 +593,32 @@ public final class WheelGround implements GroundPose.Heights {
      */
     public boolean isDropAcross(boolean front) {
         int axle = front ? 0 : axles.length - 1;
-        double leftWay = wayToEdge(LEFT, axle);
-        double rightWay = wayToEdge(RIGHT, axle);
+        return isDropAcross(wayToEdge(LEFT, axle), wayToEdge(RIGHT, axle));
+    }
+
+    private boolean isDropAcross(double leftWay, double rightWay) {
         return Math.max(leftWay, rightWay) < Double.POSITIVE_INFINITY
                 && Math.abs(leftWay - rightWay) <= track;
+    }
+
+    /**
+     * Returns whether an axle that hangs has an edge near it that runs along the car. An edge at 45
+     * degrees counts too, or far away from the middle of the world the rounding would decide.
+     */
+    private boolean isDropBeside(int axle) {
+        double leftWay = wayToEdge(LEFT, axle);
+        double rightWay = wayToEdge(RIGHT, axle);
+        return Math.min(leftWay, rightWay) < Double.POSITIVE_INFINITY
+                && Math.abs(leftWay - rightWay) > track - ROUNDING;
+    }
+
+    /**
+     * Returns whether the car has gone over the side of a ramp or a ledge, and not over its end:
+     * the edge ran more along the car than across it when an axle lost it. That holds until both
+     * end axles have ground again.
+     */
+    public boolean isOverASide() {
+        return overASide;
     }
 
     private boolean hangs(int axle) {

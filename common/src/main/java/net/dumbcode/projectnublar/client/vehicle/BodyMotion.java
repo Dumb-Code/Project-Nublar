@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.entity.vehicle.WheelStance;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.EdgeSlide;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.minecraft.SharedConstants;
 import net.minecraft.util.Mth;
@@ -31,6 +32,9 @@ import org.joml.Vector3f;
  * while the other end climbs ({@link WheelStance}). So a wheel that loses the ground beside a ramp,
  * a landing on one corner and the change between ground and air give no jerk, and no tyre is drawn
  * deep in the ground.
+ *
+ * <p>A car that goes over the side of a ramp never stops on its way down. The corner that touches
+ * the ground first stays there while the rest comes down.
  *
  * <p>Client thread only.
  */
@@ -79,6 +83,24 @@ public final class BodyMotion {
 
     /** A teleported vehicle with no wheel on the ground is drawn this far down, in blocks. */
     private static final double LOWEST_ON_EDGE = 1.5;
+
+    /** A car that slides off over the side of a ramp sinks by this much per tick, in blocks. */
+    private static final double SLIDE_SINKS = 0.05;
+
+    /** A slide lasts no longer than this, in ticks. After it the model stays where it is. */
+    private static final int LONGEST_SLIDE = 12;
+
+    /**
+     * The same for a car of another player. He sees the flight begin so early that a slide lasts 3
+     * ticks at most. If it lasts longer, the car only lies across a ditch.
+     */
+    private static final int LONGEST_SEEN_SLIDE = 4;
+
+    /** Ground that is lower than the edge of a ramp by this is beside the ramp, in blocks. */
+    private static final double BELOW_THE_EDGE = 0.3;
+
+    /** A car that another player sees sink faster than this is still in its fall, in blocks. */
+    private static final double FALLS_STILL = 0.05;
 
     /** The blocks under a car on a steep ramp lift it by at most the way of the tick and this. */
     private static final double CARRIED_RISE = 0.25;
@@ -169,6 +191,25 @@ public final class BodyMotion {
     private double sinking;
 
     private int looseTicks;
+
+    /** Whether the car is in the air ({@link Tick#flies}), as the one who looks sees it. */
+    private boolean flies;
+
+    /** The ticks for which the car has slid off over a side with no wheel on the ground. */
+    private int slideTicks;
+
+    /** Whether it sinks in this tick, because it slides off. */
+    private boolean slideSinks;
+
+    /** Whether the car slides off over a side, or flies since it did. */
+    private boolean fallsOff;
+
+    /** The height of the edge over which it falls, in the world. */
+    private double edgeY;
+
+    /** Whether the model has touched the ground in that fall. It is level a few ticks later. */
+    private boolean comesDown;
+
     private int airTicks;
 
     /** Whether the model still turns onto its wheels after a flight. */
@@ -235,6 +276,12 @@ public final class BodyMotion {
 
         /** Whether the vehicle stands on something. */
         boolean stands;
+
+        /** Whether it lies on the side edge of a ramp with its body only, and slides off. */
+        boolean slidesOff;
+
+        /** Whether a flight that begins now is a fall over a side, and no jump. */
+        boolean leansOver;
 
         /** The fall speed of a landing in this tick, in blocks per tick; below 0 for none. */
         double landing;
@@ -322,6 +369,8 @@ public final class BodyMotion {
             now.hangs = car.winch.isLifted();
             now.pitchComesLate = false;
             now.stands = car.standing;
+            now.slidesOff = car.slides && car.overSide;
+            now.leansOver = car.sideFall;
             now.landing = car.landingSpeed > 0.0 ? car.landingSpeed : -1.0;
             now.speed = car.speed;
             now.heading = car.heading;
@@ -335,6 +384,11 @@ public final class BodyMotion {
             now.hangs = VehicleDrive.isOnItsCable(vehicle);
             now.pitchComesLate = true;
             now.stands = vehicle.onGround();
+            if (!now.air) {
+                now.leansOver = VehicleTerrain.wasOverASide(vehicle, false);
+            }
+            now.slidesOff =
+                    now.stands && now.way > 0.0 && VehicleTerrain.wasOverASide(vehicle, true);
             now.landing = landingEvent ? seenFall : -1.0;
             now.speed = WheelSpin.wayForward(vehicle) * SharedConstants.TICKS_PER_SECOND;
             now.heading = -Math.toRadians(vehicle.getYRot());
@@ -371,6 +425,9 @@ public final class BodyMotion {
             terrain.accept(ground);
         }
         stance.read(ground, tick.y);
+        // Another player's client still sees the car fall when it has landed for its driver.
+        boolean fallsStill = tick.pitchComesLate && tick.oldY - tick.y > FALLS_STILL;
+        flies = tick.flies() || (fallsOff && fallsStill);
         findWantedTilt(tick, first);
         if (first) {
             pitch = wantedPitch;
@@ -379,7 +436,7 @@ public final class BodyMotion {
         } else {
             turn(tick, drawnY);
             boolean tilted = Math.abs(wantedPitch - pitch) > SETTLED;
-            cameFromCable = tick.hangs || (cameFromCable && (tilted || tick.flies()));
+            cameFromCable = tick.hangs || (cameFromCable && (tilted || flies));
             height = nextHeight(tick, drawnY) - tick.y;
         }
         viewPitch += Math.clamp(pitch - viewPitch, -MAX_TURN, MAX_TURN);
@@ -434,34 +491,73 @@ public final class BodyMotion {
     // ---- The tilt ----
 
     private void findWantedTilt(Tick tick, boolean first) {
-        boolean flight = tick.flies();
-        airTicks = flight ? airTicks + 1 : 0;
+        airTicks = flies ? airTicks + 1 : 0;
         looseTicks = stance.aCornerHangs() ? LOOSE_TICKS : Math.max(0, looseTicks - 1);
-        if (first || !flight) {
+        int longest = tick.pitchComesLate ? LONGEST_SEEN_SLIDE : LONGEST_SLIDE;
+        boolean slides = tick.slidesOff && !flies;
+        slideSinks = slides && slideTicks < longest;
+        slideTicks = slides ? Math.min(slideTicks + 1, longest) : 0;
+        boolean fell = fallsOff;
+        fallsOff = slideTicks > 0 || (flies && (fell || (airTicks == 1 && tick.leansOver)));
+        if (fallsOff && !fell) {
+            edgeY = tick.oldY;
+        }
+        if (first || !flies) {
             wantedPitch = ground.pitchDegrees();
             wantedRoll = ground.rollDegrees();
         } else if (tick.hangs || !tick.pitchComesLate || airTicks > PITCH_DELAY_TICKS) {
             wantedPitch = tick.airPitch;
             wantedRoll = tick.airRoll;
+        } else if (fallsOff) {
+            wantedPitch = pitch - EdgeSlide.NOSE_SINKS;
         }
     }
 
     private void turn(Tick tick, double drawnY) {
-        boolean flies = tick.flies();
         boolean tilted =
                 Math.abs(wantedPitch - pitch) > SETTLED || Math.abs(wantedRoll - roll) > SETTLED;
         settles = flies || (settles && tilted);
-        double free = settles && !flies ? MAX_TURN : 0.0;
+        // After a jump the body goes to the ground only when the car has landed.
+        double falls = tick.oldY - tick.y;
+        comesDown = fallsOff && flies && (comesDown || isOnLowerGround(tick.y, drawnY - falls));
+        if (comesDown) {
+            double share = tiltOnOneCorner(tick.y, heightInTheAir(tick, drawnY));
+            wantedPitch = share * pitch;
+            wantedRoll = share * roll;
+        }
+        double free = settles && (!flies || comesDown) ? MAX_TURN : 0.0;
         // Nothing beside a car comes fast, so the roll always starts softly.
         rollStep = nextStep(wantedRoll - roll, rollStep, flies, true, MAX_TURN, free);
         roll += rollStep;
 
         if (!settles) {
             wantedPitch = stance.pitchAboutTheWheels(ground, tick.y, pitch, roll, drawnY);
+            wantedPitch -= EdgeSlide.NOSE_SINKS * slideTicks;
         }
         double most = settles ? MAX_TURN : stance.mostPitch(tick.way);
         pitchStep = nextStep(wantedPitch - pitch, pitchStep, flies, flies, most, free);
         pitch += pitchStep;
+    }
+
+    /**
+     * Returns the share of its tilt with which a falling model stands on the corner that touches
+     * the ground. So the rest comes down as fast as the car falls.
+     */
+    private double tiltOnOneCorner(double placeY, double nextY) {
+        double level = placeY + stance.highestTop(0.0, 0.0);
+        double tilted = placeY + stance.highestTop(pitch, roll);
+        return tilted > level ? Math.clamp((nextY - level) / (tilted - level), 0.0, 1.0) : 0.0;
+    }
+
+    /** Returns whether a wheel of the model has come down to ground that is lower than the edge. */
+    private boolean isOnLowerGround(double placeY, double drawnY) {
+        for (int wheel = 0; wheel < wheelOffset.length; wheel++) {
+            double top = placeY + stance.tops()[wheel];
+            if (top < edgeY - BELOW_THE_EDGE && top - stance.rise(wheel, pitch, roll) > drawnY) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -502,12 +598,15 @@ public final class BodyMotion {
             return tick.hangs ? next : Math.max(next, highestGroundBelow(tick.y));
         }
         double highest = stance.highest(pitch, roll);
-        if (tick.flies()) {
-            double step = Math.min(AIR_HEIGHT_STEP, AIR_HEIGHT_SHARE * Math.abs(way));
-            double next = drawnY + way + Math.clamp(-height, -step, step);
+        if (flies) {
+            double next = heightInTheAir(tick, drawnY);
             // What the wheels are above stops a fall, and only what they touch lifts the car.
             next = Math.max(next, Math.min(tick.y + stance.highestTop(pitch, roll), drawnY));
             return Math.max(next, Math.min(highest, drawnY + tick.way + MAX_RISE));
+        }
+        if (slideSinks) {
+            double onBlocks = tick.y + stance.highestTop(pitch, roll);
+            return Math.max(drawnY - SLIDE_SINKS, Math.min(onBlocks, drawnY));
         }
         double deepest = tick.y - kind.spec().length() / 2.0;
         boolean teleported = drawnY > tick.y + TELEPORT || drawnY < deepest - TELEPORT;
@@ -534,6 +633,31 @@ public final class BodyMotion {
             fall = Math.min(fall, FIRST_FALL);
         }
         return Math.clamp(wanted, drawnY - fall, drawnY + tick.way + MAX_RISE);
+    }
+
+    /** Returns the height to which the model goes in a tick of a flight with no ground near. */
+    private double heightInTheAir(Tick tick, double drawnY) {
+        double way = tick.y - tick.oldY;
+        double step = Math.min(AIR_HEIGHT_STEP, AIR_HEIGHT_SHARE * Math.abs(way));
+        double next = drawnY + way + Math.clamp(-height, -step, step);
+        if (!fallsOff) {
+            return next;
+        }
+        // It falls on at least as fast as in the tick before, also when its nose is down.
+        return Math.min(next, drawnY + Math.min(fallOffASide(way, step), -sinking));
+    }
+
+    /**
+     * Returns the way up of the model in a tick of a fall over a side; below 0 it goes down. A
+     * model that leaned on the edge is lower than the vehicle's place. It lags behind the fall
+     * until the two agree, but only as far as its tail does not go up with the sinking nose.
+     */
+    private double fallOffASide(double way, double most) {
+        double tail = ground.pivotForward() - kind.spec().tail();
+        double lifted =
+                tail * (Math.sin(Math.toRadians(oldPitch)) - Math.sin(Math.toRadians(pitch)));
+        double lags = Math.clamp(-way - lifted, 0.0, most);
+        return way + Math.clamp(-height, 0.0, lags);
     }
 
     /**
@@ -582,7 +706,7 @@ public final class BodyMotion {
 
     private void moveSprings(Tick tick, boolean first, double drawnY) {
         boolean lands = tick.landing >= 0.0;
-        double rise = first || tick.flies() || lands ? 0.0 : tick.y + height - drawnY;
+        double rise = first || flies || lands ? 0.0 : tick.y + height - drawnY;
         double landing = lands ? 2.0 * Math.max(tick.landing, SOFTEST_LANDING) : 0.0;
         if (tick.handedOver) {
             seenSpeed = tick.speed;

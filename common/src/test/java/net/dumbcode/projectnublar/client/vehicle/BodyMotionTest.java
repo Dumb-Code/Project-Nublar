@@ -885,6 +885,117 @@ class BodyMotionTest {
         }
     }
 
+    /**
+     * A car that lies across a ditch has no wheel on the ground, and to another player it seems to
+     * slide off. Its nose sank by 49 degrees while it drove along the ditch.
+     */
+    @Test
+    void aCarAcrossADitchSinksForAFewTicksAndStaysThere() {
+        for (boolean watched : new boolean[] {false, true}) {
+            BodyMotion motion = new BodyMotion();
+            BodyMotion.Tick tick = VehicleBonesTest.standing();
+            tick.pitchComesLate = watched;
+            tick.way = 0.2;
+            motion.step(VehicleKind.JEEP, tick, pose -> tilt(pose, 0.0, 0.0));
+            tick.slidesOff = true;
+            for (int i = 1; i < 80; i++) {
+                tick.count = i;
+                motion.step(VehicleKind.JEEP, tick, BodyMotionTest::noGround);
+            }
+            assertEquals(watched ? -2.52 : -7.56, motion.pitchDegrees(), 0.05);
+            assertEquals(watched ? -0.2 : -0.6, motion.height(), 0.01);
+        }
+    }
+
+    /**
+     * It fell from a ledge 10 blocks up. The top of the ledge is still beside its rear wheels, and
+     * that is not the ground on which it comes down.
+     */
+    @Test
+    void afterAFallOverASideTheBodyComesLevelOnceAWheelIsOnTheLowGround() {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = slidOff(motion);
+        for (int i = 0; i < 6; i++) {
+            fallOn(motion, tick, 0.2, 10.0);
+        }
+        assertEquals(-12.0, motion.pitchDegrees(), 0.01);
+        assertEquals(20.0, motion.rollDegrees(), 0.01);
+
+        int ticks = 0;
+        while (motion.pitchDegrees() < -11.9) {
+            fallOn(motion, tick, 0.2, 8.0);
+            ticks++;
+            assertTrue(ticks < 12, "it does not come level");
+        }
+        assertTrue(ticks > 3, "it came level above the ground");
+        for (int i = 0; i < 5; i++) {
+            fallOn(motion, tick, 0.2, 8.0);
+        }
+        assertEquals(0.0, motion.pitchDegrees(), 0.01);
+        assertEquals(0.0, motion.rollDegrees(), 0.01);
+    }
+
+    /** The picture must forget the ledge, or the next jump over a ramp would level out too. */
+    @Test
+    void aJumpAfterAFallOverASideKeepsItsTiltUntilItLands() {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = slidOff(motion);
+        fallOn(motion, tick, 2.0, 8.0);
+        tick.air = false;
+        tick.stands = true;
+        tick.leansOver = false;
+        for (int i = 0; i < 20; i++) {
+            fallOn(motion, tick, 0.0, 8.0);
+        }
+        assertEquals(0.0, motion.pitchDegrees(), 0.01);
+
+        tick.air = true;
+        tick.stands = false;
+        for (int i = 0; i < 6; i++) {
+            fallOn(motion, tick, -0.3, 8.0);
+        }
+        // Its nose is on the ground at the end, and the vehicle's place is still above it.
+        for (int i = 0; i < 8; i++) {
+            fallOn(motion, tick, 0.2, 8.0);
+        }
+        assertEquals(-12.0, motion.pitchDegrees(), 0.01);
+        assertEquals(20.0, motion.rollDegrees(), 0.01);
+    }
+
+    /** Returns the first tick of a flight that began over a side edge 10 blocks up. */
+    private static BodyMotion.Tick slidOff(BodyMotion motion) {
+        BodyMotion.Tick tick = VehicleBonesTest.standing();
+        tick.y = 10.0;
+        tick.oldY = 10.0;
+        motion.step(VehicleKind.JEEP, tick, pose -> tilt(pose, 0.0, 20.0));
+        tick.count++;
+        tick.way = 0.5;
+        tick.slidesOff = true;
+        motion.step(VehicleKind.JEEP, tick, BodyMotionTest::noGround);
+        tick.slidesOff = false;
+        tick.stands = false;
+        tick.air = true;
+        tick.leansOver = true;
+        tick.airPitch = -12.0;
+        tick.airRoll = 20.0;
+        return tick;
+    }
+
+    /** Lets a car fall on by a way, with the top of the blocks under its wheels at a height. */
+    private static void fallOn(BodyMotion motion, BodyMotion.Tick tick, double way, double top) {
+        tick.count++;
+        tick.oldY = tick.y;
+        tick.y -= way;
+        motion.step(
+                VehicleKind.JEEP,
+                tick,
+                pose -> {
+                    double up = top - tick.y;
+                    VehicleBonesTest.onHeights(VehicleKind.JEEP, pose, up, up, up, up);
+                    Arrays.fill(motion.wheelTops(), up);
+                });
+    }
+
     @Test
     void aWheelThatFindsAndLosesTheSameEdgeDoesNotRockTheCar() {
         assertTrue(rockingAt(Double.NaN) < 0.01, "the ground beside the edge is too deep");
