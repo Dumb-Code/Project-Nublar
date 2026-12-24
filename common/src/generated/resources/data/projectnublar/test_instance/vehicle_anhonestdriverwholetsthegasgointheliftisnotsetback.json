@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_anhonestdriverwholetsthegasgointheliftisnotsetback",
+  "function": "projectnublar:vehicle_anhonestdriverwholetsthegasgointheliftisnotsetback",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aconnectedhonestwinchliftisneversetbackandarisewithnowinchis",
+  "function": "projectnublar:vehicle_aconnectedhonestwinchliftisneversetbackandarisewithnowinchis",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

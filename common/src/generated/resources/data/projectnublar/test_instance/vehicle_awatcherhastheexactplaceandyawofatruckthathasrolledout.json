@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_awatcherhastheexactplaceandyawofatruckthathasrolledout",
+  "function": "projectnublar:vehicle_awatcherhastheexactplaceandyawofatruckthathasrolledout",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

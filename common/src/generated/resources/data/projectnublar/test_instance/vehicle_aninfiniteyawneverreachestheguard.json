@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aninfiniteyawneverreachestheguard",
+  "function": "projectnublar:vehicle_aninfiniteyawneverreachestheguard",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

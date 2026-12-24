@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_adriverwhogetsoutinaslideleavesacarthatcomestorest",
+  "function": "projectnublar:vehicle_adriverwhogetsoutinaslideleavesacarthatcomestorest",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

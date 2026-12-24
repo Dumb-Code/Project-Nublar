@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_acopybehindtheportalstopsthetripwithnotext",
+  "function": "projectnublar:vehicle_acopybehindtheportalstopsthetripwithnotext",
+  "max_ticks": 1200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

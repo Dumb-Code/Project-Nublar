@@ -1,0 +1,9 @@
+{
+  "values": [
+    "#minecraft:logs",
+    "#minecraft:fences",
+    "#minecraft:walls",
+    "projectnublar:low_security_electric_fence_post",
+    "projectnublar:high_security_electric_fence_post"
+  ]
+}

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client;
 
 import java.util.List;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.incubator.IncubatorRenderer;
 import net.dumbcode.projectnublar.client.incubator.IncubatorScreen;
@@ -22,6 +23,9 @@ import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.EditView;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.client.vehicle.VehicleClientInit;
+import net.dumbcode.projectnublar.client.vehicle.VehicleHud;
+import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
@@ -34,6 +38,10 @@ import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -63,14 +71,21 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 public final class NeoForgeClientEvents {
 
     /**
-     * Registers the dust puff provider after the particle engine is created and before the first
-     * resource reload binds the sprites.
+     * Registers the providers of the dust puff and of the vehicles' particles after the particle
+     * engine is created and before the first resource reload binds the sprites.
      *
      * @param event the particle provider registration event
      */
     @SubscribeEvent
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ParticleInit.DUST_PUFF.get(), DustPuffParticle.Provider::new);
+        VehicleClientInit.registerParticles(new VehicleClientInit.ParticleRegistrar() {
+            @Override
+            public <T extends ParticleOptions> void register(
+                    ParticleType<T> type, Function<SpriteSet, ParticleProvider<T>> provider) {
+                event.registerSpriteSet(type, provider::apply);
+            }
+        });
     }
 
     /**
@@ -109,6 +124,7 @@ public final class NeoForgeClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         ClientRegistrationHolder.registerEntityRenderers();
+        VehicleClientInit.registerRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
         event.registerBlockEntityRenderer(BlockInit.PROCESSOR_MACHINE.masterType().get(),
                 ProcessorRenderer::new);
@@ -179,8 +195,8 @@ public final class NeoForgeClientEvents {
      * Queues the menu screens for the first client tick, before any menu can open (Fabric registers
      * them on {@code CLIENT_STARTED}, the same moment), then registers the colour layers and gene
      * widgets. Each dinosaur's model picks its own gender's base texture, so no texture loads here.
-     * Last, it queues the machine framework's client hooks and the Sequencer screen's colour try,
-     * edit answer and edit view listeners for the client thread. It also gives the mod list
+     * Last, it queues the client hooks of the machine framework and of the vehicles and the
+     * Sequencer screen's colour try, edit answer and edit view listeners for the client thread. It also gives the mod list
      * NeoForge's config screen, so its Config button opens the three config files.
      *
      * @param event the client setup event
@@ -192,6 +208,7 @@ public final class NeoForgeClientEvents {
         event.getContainer().registerExtensionPoint(
                 IConfigScreenFactory.class, ConfigurationScreen::new);
         event.enqueueWork(MachineClientHooks::register);
+        event.enqueueWork(VehicleClientInit::init);
         event.enqueueWork(
                 () -> NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial));
         event.enqueueWork(
@@ -216,7 +233,7 @@ public final class NeoForgeClientEvents {
 
     /**
      * Registers the machine hover box ({@link HoverBoxOverlay}) as a HUD layer above the
-     * crosshair.
+     * crosshair, and what a vehicle's rider reads ({@link VehicleHud}) above the hotbar.
      *
      * @param event the GUI layer registration event
      */
@@ -224,10 +241,12 @@ public final class NeoForgeClientEvents {
     public static void registerGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, HoverBoxOverlay.LAYER_ID,
                 HoverBoxOverlay::extract);
+        event.registerAbove(VanillaGuiLayers.HOTBAR, VehicleHud.LAYER_ID, VehicleHud::extract);
     }
 
     /**
-     * Registers the machine keys ({@link MachineKeys}) and their "Project Nublar" category.
+     * Registers the machine keys ({@link MachineKeys}) and the vehicle keys ({@link VehicleKeys}),
+     * each with their own category.
      *
      * @param event the key mapping registration event
      */
@@ -235,6 +254,8 @@ public final class NeoForgeClientEvents {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.registerCategory(MachineKeys.CATEGORY);
         event.register(MachineKeys.TOGGLE_STATUS_DISPLAY);
+        event.registerCategory(VehicleKeys.CATEGORY);
+        VehicleKeys.ALL.forEach(event::register);
     }
 
     private NeoForgeClientEvents() {

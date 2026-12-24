@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_apassengersmovepacketchangesnothing",
+  "function": "projectnublar:vehicle_apassengersmovepacketchangesnothing",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

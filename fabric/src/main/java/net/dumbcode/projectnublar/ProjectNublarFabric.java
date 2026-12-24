@@ -20,6 +20,8 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.data.WeightClassReloadListener;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
@@ -28,6 +30,7 @@ import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
+import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
@@ -49,6 +52,8 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -60,11 +65,14 @@ import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.config.ModConfig;
@@ -76,7 +84,8 @@ import net.neoforged.fml.config.ModConfig;
  * animal card and gene data sync, the wire-spool repair and the power network tick, the
  * Sequencer's view and answer hooks and the count of the server file's loads, the growth clock's
  * tick and join sync, the hook of each server data load, the reset of the weight classes at each
- * server stop, plus the Fabric-only
+ * server stop, the vehicles with their packets and the join, leave and damage hooks of their
+ * riders, plus the Fabric-only
  * Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
  */
@@ -171,6 +180,11 @@ public class ProjectNublarFabric implements ModInitializer {
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
+        // The vehicles and their GameTests; only the loader entry points name these packages.
+        VehicleInit.loadClass();
+        VehicleTestInit.testBreakEvent(FabricBreakEvent::listen);
+        VehicleTestInit.loadClass();
+        VehicleHooks.install();
         SequencerMenu.setColourButtons(SequencerColourButtons::press);
         SequencerMenu.setViewSender(EditViews::send);
         UpdateEditInfoPacket.setServerAnswer(EditAnswers::edit);
@@ -233,10 +247,16 @@ public class ProjectNublarFabric implements ModInitializer {
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 FossilPouchItem.tryEmptyInto(level, player, hand, hit.getBlockPos())
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
+        // LEAVE fires before the player is saved, so the vehicle that he rides stays in the park.
+        ServerPlayerEvents.JOIN.register(VehicleHooks::onJoin);
+        ServerPlayerEvents.LEAVE.register(VehicleHooks::onLeave);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                (victim, source, amount) -> VehicleHooks.allowDamage(victim, source));
         // The machine framework's tester commands, and turbo off at each server start.
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 MachineCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
+        ServerLifecycleEvents.SERVER_STARTING.register(ProjectNublarFabric::calmGameTestWorld);
         // At the stop, not at a start: the next world's data load runs before its server starts.
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WeightClassReloadListener.forget());
         // The power network manager of each server level runs at the end of the level's tick.
@@ -245,6 +265,17 @@ public class ProjectNublarFabric implements ModInitializer {
         ServerTickEvents.END_LEVEL_TICK.register(
                 level -> GrowthClock.get(level.getServer()).tick(level));
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
+    }
+
+    /**
+     * Turns natural spawns and the change of weather off in the world of the GameTests, as NeoForge
+     * does in its own {@code GameTestServer}. Else a monster of the night can walk into a test.
+     */
+    private static void calmGameTestWorld(MinecraftServer server) {
+        if (server instanceof GameTestServer) {
+            server.getGameRules().set(GameRules.SPAWN_MOBS, false, null);
+            server.getGameRules().set(GameRules.ADVANCE_WEATHER, false, null);
+        }
     }
 
     /**

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aftertwentymovesinoneticktherestisleftunread",
+  "function": "projectnublar:vehicle_aftertwentymovesinoneticktherestisleftunread",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

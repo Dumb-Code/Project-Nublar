@@ -4267,11 +4267,11 @@ See Art list → Digsites and villagers.
 #### At a glance
 
 - **Assembly.** The player builds a vehicle part by part, like a lab machine. Each part shows on the model as it goes on.
-- **Body decides.** A Jeep body makes a Jeep. An Explorer body makes a Ford Explorer, which also needs a Tour Computer. A truck body makes an FMTV truck.
+- **Body decides.** A Jeep body makes a Jeep. An Explorer body makes a Ford Explorer, which also needs a Tour Computer. A truck chassis makes an FMTV truck, which also takes a cab and a cargo deck.
 - **Driving.** The player drives the Jeep or the FMTV truck around the park. A vehicle needs no fuel.
-- **Looks.** Dye tints a vehicle's colours and is used up. A Wrench changes its variation: the Jeep has 3, the Explorer 4 and the FMTV truck only 1.
+- **Looks.** Dye colours a vehicle and is used up. A Wrench changes its variation: the Jeep has 3, the Explorer 4 and the FMTV truck only 1.
 - **Motion.** The wheels turn with the speed, the front wheels steer, and the doors swing open when a player gets in or out.
-- **Handling.** Arcade handling makes driving fun. The driver can drift for a boost, ride the slipstream of another vehicle, tilt the vehicle in the air and do air tricks. The Jeep has it, and so does the Explorer when the player drives it by hand.
+- **Handling.** Each vehicle drives like a small arcade car. It drifts, jumps off ramps and rides the slipstream of another vehicle. The body rocks on its springs, the headlights light the road at night, and the wipers run in rain and snow.
 - **Hits.** At low speed a vehicle pushes mobs and players aside. At high speed it hurts what it hits.
 - **Tours.** The player lays a visible road-marker track and sets stops. The Ford Explorer follows the track and stops at each stop. Off the track, the player drives the Explorer by hand.
 
@@ -4282,13 +4282,16 @@ See Art list → Digsites and villagers.
 - Vehicle damage, wrecks and repair. They come in a later release (D206, Unassigned backlog). The hit rules below stay.
 - A Tour Station. The player starts each tour by hand.
 - Fuel.
+- Spins and rolls in the air.
 
 #### Assembly
 
 - Three vehicles in Beta: the Jeep Wrangler and the FMTV truck (driven), and the 1992 Ford Explorer (tour).
 - Order: body, 4 wheels placed one by one, seats. The FMTV truck takes 6 wheels. The Explorer adds a Tour Computer last.
 - The body sets the vehicle: Jeep, Explorer or FMTV truck. Wheels and seats serve all three. Only the Explorer takes a Tour Computer.
-- The body and each wheel show on the model when placed. The Explorer and the FMTV truck seats show the cabin. The Jeep seats and the Tour Computer have no model part and show in the tooltip. The finished vehicle becomes the driveable vehicle.
+- The body rests on the ground until it has wheels. A wheel goes on where the player clicks. A see-through ghost of the next part shows while he holds it.
+- The body, each wheel and the seats show on the model when placed. The Tour Computer has no model part and shows in the tooltip.
+- To take a vehicle back, the player sneaks and uses the Wrench on it while it stands empty: the last part comes off. A few hits break it into all its parts.
 
 #### Variations and colour
 
@@ -4296,32 +4299,50 @@ See Art list → Digsites and villagers.
 - Jeep: 1 roll bar, 2 soft top, 3 open.
 - Explorer: 1v roof rack, 2v, 3v, 4v.
 - FMTV truck: one variation.
-- Dye on a vehicle tints its colours. The vehicle uses up the dye.
+- One key opens and closes the soft top of the Jeep.
+- On the Jeep a dye colours the body, and sneak and use colours the stripes. On the FMTV truck it colours the whole camouflage. A wet sponge takes the dye off.
 
 #### Collisions
 
-- **Leaves and vines (D485, proposal, lead decides).** A driven vehicle that moves faster than about 4 blocks per second (proposal, lead decides) breaks the leaves and vines in its path, so it can drive through a jungle. It never breaks logs, and it leaves player-placed leaves alone. A broken block drops what it drops when a player breaks it by hand.
-- Below a speed threshold, a vehicle pushes mobs and players aside with no damage. An adult Tyrannosaurus, Triceratops or Brachiosaurus that resists knockback fully does not move and stops it.
-- Above it, a vehicle hurts what it hits, more at a higher speed. The threshold is a config value.
-- A vehicle that meets an electric fence stops like at a wall. A live fence shocks the driver once.
-- Two moving vehicles bump and stop. A moving one pushes a parked one slowly ahead (D999).
-- The FMTV truck and the long flatbed are solid along their whole length (D998).
+- **Leaves and vines.** Above 4 blocks per second a driven vehicle breaks natural leaves and vines in its path. Thick leaves cost some speed. A log stops it. Player-placed leaves stay.
+- Slow hits push mobs and players aside with no damage. From half of its top speed a vehicle hurts what it hits: 2 hearts, up to 10 hearts at top speed.
+- An adult Tyrannosaurus, Triceratops or Brachiosaurus stops a vehicle.
+- A parked vehicle is solid in the shape of its model, and a player can walk through its gaps. An adult Triceratops, Tyrannosaurus or Brachiosaurus moves a parked Jeep, and an adult Tyrannosaurus or Brachiosaurus also the FMTV truck. Animals of about the size of a cow or more shove a Jeep a little.
+- A vehicle stops at a fence as at a wall. A live fence shocks the driver once, and a gate opens for a driven vehicle (F4.4).
+- Two moving vehicles bump and stop. A moving one pushes a parked one slowly ahead.
+- Riders take half of the fall damage, and only on falls of more than about 10 blocks.
+- In water up to 1 block deep a vehicle drives at half speed. In deeper water it crawls along the bottom.
+- Behind a closed roof no bite or punch reaches the riders. Arrows, spit and explosions do.
 
 #### Handling
 
-The driver has four arcade moves. They work on the Jeep, and on the Explorer while the player drives it by hand. The FMTV truck has them too (proposal, lead decides). On the tour track the Explorer has none.
-
 | Move | How the driver does it | What happens |
 | --- | --- | --- |
-| Drift boost | Hold jump while steering at speed | The rear slides out and tyre smoke builds. A short drift charges a small boost, a long drift a full boost. Release jump for the speed burst |
-| Slipstream | Drive close behind another moving vehicle | Wind lines show the slipstream. After a moment the follower gains speed. It keeps the gain for a short time after it pulls out to pass |
-| Air pitch | Press forward or back in the air | The vehicle tilts nose down or nose up. A level landing keeps the speed. A nose-first or tail-first landing loses speed but does no damage |
-| Air trick | Press jump in the air | The vehicle spins or rolls once. A clean landing gives a short speed boost. A landing in the middle of the trick counts as a bad landing |
+| Steer | A and D | The vehicle turns only while it rolls, and keeps its speed |
+| Drift boost | Hold the handbrake (Space) while steering at speed | The rear slides out and smoke builds. A short drift charges a small boost, a long drift a full one. Let go for the speed burst |
+| Burnout start | Hold brake and gas at standstill, then let go of the brake | The rear wheels spin and smoke, and the vehicle leaps off |
+| Slipstream | Drive close behind another moving vehicle | After a moment the vehicle gains speed and keeps it for a short time after it pulls out |
+| Jump | Drive off a ramp | The nose drops slowly, and W and S shift it a little. A flat landing keeps the speed. A nose-first or tail-first landing costs half of it and does no damage |
 
-- One key does two jobs: jump drifts on the ground and starts a trick in the air.
-- A drift ends with no boost when the vehicle hits something or slows below drift speed.
-- A touring Explorer counts as a vehicle to follow, so a Jeep can ride its slipstream.
+- Road, dirt, grass, sand, mud and ice have their own grip and speed.
 - A new boost replaces a weaker one. Boosts do not add up.
+- A touring Explorer counts as a vehicle to follow. On the tour track the Explorer has none of these moves.
+- The server config holds the handling of each vehicle. Each player sets his own keys in the Controls screen.
+
+#### Riders
+
+- One key moves a rider to the next free seat. Riders can shoot, eat and use items from their seat.
+- Players stand and ride on the roofs and on the truck's deck.
+- The FMTV truck carries goods in 27 slots.
+- **Winch:** a key hooks the Jeep's rope onto a tree, a post or another vehicle ahead, and the gas pulls the Jeep out.
+- **Radio:** a music disc in a vehicle plays from the moving vehicle.
+- **Find my car:** a dot on the locator bar shows the player his parked vehicle.
+
+#### Views and lights
+
+- The driver view is that of a car game: the dashboard stands still, the hands hold the wheel, and the road moves. The outside view follows the vehicle. One key looks back.
+- The driver sees his speed as a small number in the corner and as a needle on the dashboard.
+- The headlights go on in the dark while somebody drives. They light the road for every player near. A key switches them.
 
 #### Tours
 
@@ -4339,42 +4360,44 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | Value | Rule |
 | --- | --- |
 | Explorer seats | 4 |
-| Jeep seats | 2 (proposal, lead decides) |
-| FMTV truck seats | 2 (proposal, lead decides) |
+| Jeep seats | 4 (D1180) |
+| FMTV truck seats | 2, and standing room on the deck |
 | Track speed | 0.25 blocks per tick (estimate, proposal, lead decides) |
-| Stop time, top speeds, hit speed threshold | Not set (config) |
-| Drift speed | 60 % of top speed or more (proposal, lead decides) |
-| Drift boost | Small after 1 s of drift: +25 % top speed for 1 s. Full after 2 s: +25 % for 2 s (proposal, lead decides) |
-| Slipstream | Up to 6 blocks behind and about 1 block to each side. After 1.5 s: +15 % top speed, kept for 2 s after leaving (proposal, lead decides) |
-| Air pitch | Up to 90° per second (proposal, lead decides) |
-| Air trick | One spin or roll in 0.5 s. A clean landing gives +20 % top speed for 1 s (proposal, lead decides) |
-| Bad landing | More than 30° off the ground slope. The vehicle loses half its speed (proposal, lead decides) |
+| Stop time | Not set (config) |
+| Top speed | Jeep 28 blocks per second in 4 s, FMTV truck 20 in 6.5 s |
+| Drift | From 40 % of top speed. Small boost after 1 s, full after 2 s: +25 % top speed for 1 s or 2 s |
+| Slipstream | Up to 6 blocks behind. After 1.5 s: +15 % top speed, kept for 2 s after leaving |
+| Bad landing | More than 30° off the ground slope. The vehicle loses half its speed |
+
+These are start values for the playtest.
 
 #### Animations
 
 - Code drives all motion. No keyframed clips.
 - The wheels spin with the speed, and the front wheels steer.
 - The doors swing open when a player gets in or out, where the model has door parts.
-- The body slides sideways in a drift, tilts in the air, and spins or rolls in a trick. Code turns the whole model.
+- The body moves on springs: nose up on the gas, down on the brake, outward in a turn, down on a landing.
+- The wipers sweep, the steering wheel turns with the front wheels.
 
 #### Sounds
 
-- Stop chime.
-- Engine idle and drive, horn, door, crash (proposal, lead decides).
-- Tyre skid in a drift, boost burst, slipstream wind, landing thud (proposal, lead decides).
+- Engine idle, drive, start and stop, horn and door, one set for the Jeep and one for the FMTV truck.
+- Crash (slow and hard), tyre skid, wheels on dirt, boost, slipstream wind, landing, building parts, winch, drift charge.
+- Stop chime of the tour.
 
 #### Effects
 
-- Tyre smoke in a drift. It grows thicker as the boost charges.
-- A puff from the exhaust when a boost fires.
-- Wind lines around a vehicle in a slipstream.
-- A vanilla particle can serve for each, or the agent makes the sprite (D330).
+- Drift smoke in the colour of the ground, with sparks as the boost charges, and tyre marks that fade in 10 seconds. Hard braking at high speed leaves tyre marks, too. The marks show the tread of the vehicle.
+- A running engine shakes the body a little and smokes from the exhaust, more on the gas.
+- Short backfire pops from the exhaust on a boost.
+- Short wind lines in a slipstream. A dust ring and a short shake on a landing, sparks on a bad one.
+- A faint beam in front of the headlights.
 
 #### Models
 
 | Model | Variations | Size (blocks) |
 | --- | --- | --- |
-| Jeep | 3, each with and without wheels | 2.12 × 2.03 × 4.21 |
+| Jeep | 3 | 2.97 × 2.85 × 5.89 (1.4 times its file) |
 | Explorer | 4, with and without wheels, plus `Wheels.bbmodel` | About 3.32 × 2.7 to 3.1 × 6.13 |
 | FMTV truck | 1, with a group for each wheel and each door | 3.99 × 3.81 × 11.67 |
 
@@ -4392,7 +4415,9 @@ The driver has four arcade moves. They work on the Jeep, and on the Explorer whi
 | Seats | 5 leather |
 | Jeep body | About 10 iron and 1 glass pane |
 | Explorer body | About 20 iron, with a block of iron, and 3 glass panes |
-| FMTV truck body | Not drafted yet |
+| FMTV truck chassis | About 28 iron, with 2 blocks of iron and 2 iron trapdoors (start value, open) |
+| FMTV truck cab | 5 iron and 1 glass pane (start value, open) |
+| FMTV truck cargo deck | 3 iron and 1 chest (start value, open) |
 | Tour Computer | A comparator, 2 redstone and 1 gold |
 | Tour track | 6 iron, 1 redstone and 2 smooth stone. 16 per craft, like a powered rail |
 | Tour stop marker | A tour track and a redstone lamp |
@@ -4405,11 +4430,11 @@ See Art list → Vehicles.
 
 #### Today in the code
 
-- Nothing exists. Vehicles and the tour track have no code.
+- Nothing exists. Vehicles and the tour track have no code. A driving mock-up shows the handling and the looks: `build/mockups/f4.3/vehicles` on the lead's computer.
 
 **Engineering:** backlog F4.3.
 
-**Changed since last review:** Assembly stages are body, wheels, seats and Tour Computer: no chassis or engine part. Vehicles are assembled from parts, not crafted as one Jeep item and one Explorer item. Shared parts plus a body per vehicle. Explorer needs a Tour Computer. Damage and wrecks moved to a later release. No Tour Station. Stop marker lamp lights at a stop. Arcade handling in Beta: drift boost, slipstream, air pitch and air tricks on the Jeep and the hand-driven Explorer.
+**Changed since last review:** The vehicles drive like real cars, with springs, headlights and wipers. Air tricks are out, and the handling can be configured.
 
 ### Guns
 

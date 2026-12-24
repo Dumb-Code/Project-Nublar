@@ -25,6 +25,7 @@ import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
 import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
@@ -87,17 +88,20 @@ public class ModLangProvider extends LanguageProvider {
             "velociraptor", "Velociraptor Mongoliensis");
 
     /** The words of a config key that a player sees in another form. */
-    private static final Map<String, String> CONFIG_WORDS = Map.of(
-            "behaviour", "behavior",
-            "conduit", "cable",
-            "dna", "DNA",
-            "fe", "FE",
-            "mb", "mB",
-            "my", "(million years)",
-            "ssd", "SSD",
-            "x", "X",
-            "xp", "XP",
-            "y", "Y");
+    private static final Map<String, String> CONFIG_WORDS = Map.ofEntries(
+            Map.entry("behaviour", "behavior"),
+            Map.entry("conduit", "cable"),
+            Map.entry("dna", "DNA"),
+            Map.entry("fe", "FE"),
+            Map.entry("fov", "FOV"),
+            Map.entry("mb", "mB"),
+            Map.entry("my", "(million years)"),
+            Map.entry("recentre", "recenter"),
+            Map.entry("ssd", "SSD"),
+            Map.entry("tyre", "tire"),
+            Map.entry("x", "X"),
+            Map.entry("xp", "XP"),
+            Map.entry("y", "Y"));
 
     public ModLangProvider(PackOutput gen) {
         super(gen, Constants.MODID, "en_us");
@@ -386,6 +390,91 @@ public class ModLangProvider extends LanguageProvider {
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
         addSyringe();
+        addVehicles();
+        addVehicleKeys();
+        addVehicleSubtitles();
+    }
+
+    /**
+     * The vehicles, their items and tab, the messages of building and boarding, and the death
+     * messages of a vehicle's hit.
+     */
+    private void addVehicles() {
+        add("itemGroup.projectnublar.vehicles", "Project Nublar: Vehicles");
+        addEntityType(VehicleInit.JEEP, "Jeep");
+        addEntityType(VehicleInit.TRUCK, "FMTV Truck");
+        addEntityType(VehicleInit.SECTION, "Vehicle Section");
+        addItem(VehicleInit.WHEEL, "Vehicle Wheel");
+        addItem(VehicleInit.SEATS, "Vehicle Seats");
+        addItem(VehicleInit.JEEP_BODY, "Jeep Body");
+        addItem(VehicleInit.TRUCK_CHASSIS, "FMTV Truck Chassis");
+        addItem(VehicleInit.TRUCK_CAB, "FMTV Truck Cab");
+        addItem(VehicleInit.TRUCK_DECK, "FMTV Truck Deck");
+        addItem(VehicleInit.WRENCH, "Wrench");
+
+        add("message.projectnublar.vehicle.no_room", "Not enough room for the vehicle");
+        add("message.projectnublar.vehicle.part_first", "Add the %s first");
+        add("message.projectnublar.vehicle.no_place", "There is no free place for this part");
+        add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
+
+        // The second name is the driver, or the vehicle when it rolls with no driver.
+        String runOver = "%1$s was run over by %2$s";
+        add("death.attack.projectnublar.vehicle_hit", runOver);
+        // Vanilla asks for this one when the driver holds an item with a name of its own.
+        add("death.attack.projectnublar.vehicle_hit.item", runOver);
+        add("death.attack.projectnublar.vehicle_hit.player",
+                "%1$s was run over by a vehicle while fighting %2$s");
+    }
+
+    /** The heading and the eleven keys of the vehicles in the Controls screen. */
+    private void addVehicleKeys() {
+        add("key.category.projectnublar.vehicles", "Project Nublar: Vehicles");
+        String key = "key.projectnublar.vehicle.";
+        add(key + "gas", "Gas");
+        add(key + "brake", "Brake and Reverse");
+        add(key + "left", "Steer Left");
+        add(key + "right", "Steer Right");
+        add(key + "handbrake", "Handbrake");
+        add(key + "horn", "Horn");
+        add(key + "seat", "Change Seat");
+        add(key + "look_back", "Look Back");
+        add(key + "lights", "Lights");
+        add(key + "winch", "Winch");
+        add(key + "roof", "Soft Top");
+        // The last line of the key list of a parked vehicle, beside vanilla's own sneak key.
+        add("gui.projectnublar.vehicle.get_out", "Get Out");
+    }
+
+    /** One subtitle for each of the 27 vehicle sounds. */
+    private void addVehicleSubtitles() {
+        String subtitle = "subtitles.projectnublar.vehicle.";
+        add(subtitle + "jeep_engine.idle", "Jeep idles");
+        add(subtitle + "jeep_engine.driving", "Jeep drives");
+        add(subtitle + "truck_engine.idle", "Truck idles");
+        add(subtitle + "truck_engine.driving", "Truck drives");
+        add(subtitle + "jeep_starts_and_stops.start", "Jeep starts");
+        add(subtitle + "jeep_starts_and_stops.stop", "Jeep stops");
+        add(subtitle + "truck_starts_and_stops.start", "Truck starts");
+        add(subtitle + "truck_starts_and_stops.stop", "Truck stops");
+        add(subtitle + "jeep_horn.play", "Jeep honks");
+        add(subtitle + "truck_horn.play", "Truck honks");
+        add(subtitle + "jeep_door.open", "Jeep door opens");
+        add(subtitle + "jeep_door.close", "Jeep door closes");
+        add(subtitle + "truck_door.open", "Truck door opens");
+        add(subtitle + "truck_door.close", "Truck door closes");
+        add(subtitle + "crash.slow_bump", "Vehicle bumps");
+        add(subtitle + "crash.hard_crash", "Vehicle crashes");
+        add(subtitle + "drift_on_road.drift", "Tires squeal");
+        add(subtitle + "drift_and_drive_on_dirt.dirt", "Tires crunch");
+        add(subtitle + "boost.play", "Vehicle boosts");
+        add(subtitle + "slipstream.wind", "Wind rushes past");
+        add(subtitle + "landing.play", "Vehicle lands");
+        add(subtitle + "building_the_car.body", "Vehicle part fitted");
+        add(subtitle + "building_the_car.wheel", "Wheel fitted");
+        add(subtitle + "building_the_car.seat", "Seats fitted");
+        add(subtitle + "winch.winch", "Winch pulls");
+        add(subtitle + "drift_charge.small", "Drift charges");
+        add(subtitle + "drift_charge.full", "Drift fully charged");
     }
 
     private void addSyringe() {

@@ -340,5 +340,194 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.power_down",
     "sounds": ["projectnublar:block/incubator/power_down"]
+  },
+
+  "vehicle.jeep_engine.idle":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.jeep_engine.idle",
+    "sounds": ["projectnublar:vehicle/jeep_engine_idle"]
+  },
+
+  "vehicle.jeep_engine.driving":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.jeep_engine.driving",
+    "sounds": ["projectnublar:vehicle/jeep_engine_driving"]
+  },
+
+  "vehicle.truck_engine.idle":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.truck_engine.idle",
+    "sounds": ["projectnublar:vehicle/truck_engine_idle"]
+  },
+
+  "vehicle.truck_engine.driving":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.truck_engine.driving",
+    "sounds": ["projectnublar:vehicle/truck_engine_driving"]
+  },
+
+  "vehicle.jeep_starts_and_stops.start":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.jeep_starts_and_stops.start",
+    "sounds": ["projectnublar:vehicle/jeep_starts_and_stops_start"]
+  },
+
+  "vehicle.jeep_starts_and_stops.stop":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.jeep_starts_and_stops.stop",
+    "sounds": ["projectnublar:vehicle/jeep_starts_and_stops_stop"]
+  },
+
+  "vehicle.truck_starts_and_stops.start":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.truck_starts_and_stops.start",
+    "sounds": ["projectnublar:vehicle/truck_starts_and_stops_start"]
+  },
+
+  "vehicle.truck_starts_and_stops.stop":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.truck_starts_and_stops.stop",
+    "sounds": ["projectnublar:vehicle/truck_starts_and_stops_stop"]
+  },
+
+  "vehicle.jeep_horn.play":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.jeep_horn.play",
+    "sounds": ["projectnublar:vehicle/jeep_horn_play"]
+  },
+
+  "vehicle.truck_horn.play":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.truck_horn.play",
+    "sounds": ["projectnublar:vehicle/truck_horn_play"]
+  },
+
+  "vehicle.jeep_door.open":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.jeep_door.open",
+    "sounds": ["projectnublar:vehicle/jeep_door_open"]
+  },
+
+  "vehicle.jeep_door.close":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.jeep_door.close",
+    "sounds": ["projectnublar:vehicle/jeep_door_close"]
+  },
+
+  "vehicle.truck_door.open":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.truck_door.open",
+    "sounds": ["projectnublar:vehicle/truck_door_open"]
+  },
+
+  "vehicle.truck_door.close":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.truck_door.close",
+    "sounds": ["projectnublar:vehicle/truck_door_close"]
+  },
+
+  "vehicle.crash.slow_bump":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.crash.slow_bump",
+    "sounds": ["projectnublar:vehicle/crash_slow_bump"]
+  },
+
+  "vehicle.crash.hard_crash":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.crash.hard_crash",
+    "sounds": ["projectnublar:vehicle/crash_hard_crash"]
+  },
+
+  "vehicle.drift_on_road.drift":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.drift_on_road.drift",
+    "sounds": ["projectnublar:vehicle/drift_on_road_drift"]
+  },
+
+  "vehicle.drift_and_drive_on_dirt.dirt":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.drift_and_drive_on_dirt.dirt",
+    "sounds": ["projectnublar:vehicle/drift_and_drive_on_dirt_dirt"]
+  },
+
+  "vehicle.boost.play":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.boost.play",
+    "sounds": ["projectnublar:vehicle/boost_play"]
+  },
+
+  "vehicle.slipstream.wind":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.slipstream.wind",
+    "sounds": ["projectnublar:vehicle/slipstream_wind"]
+  },
+
+  "vehicle.landing.play":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.landing.play",
+    "sounds": ["projectnublar:vehicle/landing_play"]
+  },
+
+  "vehicle.building_the_car.body":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.building_the_car.body",
+    "sounds": ["projectnublar:vehicle/building_the_car_body"]
+  },
+
+  "vehicle.building_the_car.wheel":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.building_the_car.wheel",
+    "sounds": ["projectnublar:vehicle/building_the_car_wheel"]
+  },
+
+  "vehicle.building_the_car.seat":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.building_the_car.seat",
+    "sounds": ["projectnublar:vehicle/building_the_car_seat"]
+  },
+
+  "vehicle.winch.winch":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.winch.winch",
+    "sounds": ["projectnublar:vehicle/winch_winch"]
+  },
+
+  "vehicle.drift_charge.small":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.drift_charge.small",
+    "sounds": ["projectnublar:vehicle/drift_charge_small"]
+  },
+
+  "vehicle.drift_charge.full":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.drift_charge.full",
+    "sounds": ["projectnublar:vehicle/drift_charge_full"]
   }
 }

@@ -27,20 +27,20 @@ import org.jetbrains.annotations.Nullable;
  *       mode and the worldgen switches. Both sides load it at game start; the server does not
  *       send it to clients.</li>
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval, the
- *       lab speed, Incubator settings and Processor settings. The loader loads it before the server
- *       levels load and unloads it when the server stops. The server sends it to each client that
- *       joins.</li>
+ *       lab speed, Incubator settings, Processor settings and how the vehicles drive. The loader
+ *       loads it before the server levels load and unloads it when the server stops. The server
+ *       sends it to each client that joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
- *       settings, the species name form, and the motion and contrast of machine screens. Only
- *       the physical client loads this file.</li>
+ *       settings, the species name form, the motion and contrast of machine screens, and the
+ *       looks of the vehicles. Only the physical client loads this file.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except the lab speed, Incubator, Processor, fossil yield and
- * {@link #species()} getters, which return their defaults. Worldgen workers also read the fossil
- * generation settings.
+ * throws it while no server runs, except the lab speed, Incubator, Processor, fossil yield,
+ * {@link #species()} and {@link #vehicles()} getters, which return their defaults. Worldgen
+ * workers also read the fossil generation settings.
  *
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
  * the file; a value of the wrong type takes the default.
@@ -913,6 +913,20 @@ public final class NublarConfig {
         return server.species;
     }
 
+    /**
+     * The {@code vehicles} block of the server file: how each vehicle drives, and what holds for
+     * all of them. The server sends the file to each client, so the client that drives uses the
+     * server's values. Its getters return their defaults while no server file is loaded.
+     */
+    public static VehicleConfig vehicles() {
+        return server.vehicles;
+    }
+
+    /** The {@code vehicles} block of the client file; {@link VehicleConfig#looks()} gives it. */
+    static VehicleConfig.Looks vehicleLooks() {
+        return client.vehicleLooks;
+    }
+
     private record OreSettings(ModConfigSpec.DoubleValue rarity, ModConfigSpec.IntValue size) {
     }
 
@@ -1355,6 +1369,7 @@ public final class NublarConfig {
         private final EditingConfig editing;
         private final ColourConfig colours;
         private final SpeciesCoreConfig species;
+        private final VehicleConfig vehicles;
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
@@ -1476,6 +1491,7 @@ public final class NublarConfig {
             editing = new EditingConfig(builder);
             colours = new ColourConfig(builder);
             species = new SpeciesCoreConfig(builder);
+            vehicles = new VehicleConfig(builder);
         }
 
         private static ModConfigSpec.DoubleValue defineBulbScale(ModConfigSpec.Builder builder,
@@ -1553,6 +1569,7 @@ public final class NublarConfig {
         private final ModConfigSpec.BooleanValue fullSpeciesNames;
         private final ModConfigSpec.BooleanValue screenReducedMotion;
         private final ModConfigSpec.ConfigValue<String> screenContrast;
+        private final VehicleConfig.Looks vehicleLooks;
 
         private Client(ModConfigSpec.Builder builder) {
             defineVersion(builder);
@@ -1610,6 +1627,7 @@ public final class NublarConfig {
                     .defineInList("contrast", "standard",
                             Arrays.asList("standard", "medium", "high"));
             builder.pop();
+            vehicleLooks = new VehicleConfig.Looks(builder);
         }
     }
 

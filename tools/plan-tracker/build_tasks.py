@@ -32,7 +32,7 @@ PKG_RE = re.compile(r"^### ((?:M0\.\w+|F\d\.\d+[a-z]?|BH\.\d+|R\d\d)): (.+)$")
 PARKED = {"F4.7"}
 MS_RE = re.compile(r"^## (M\d|Beta hardening|Release 1)\b\.? ?(.*)$")
 CHECK_RE = re.compile(r"^- \[( |x|X)\] (.+)$")
-TASK_RE = re.compile(r"^### Task (\d+)([a-z]?)[^:]*: (.+)$")
+TASK_RE = re.compile(r"^### Task (\d+)([A-Za-z]?)[^:]*: (.+)$")
 MS_ID = {"Beta hardening": "BH", "Release 1": "R1"}
 MS_NAME = {
     "M0": "M0 Port and foundation", "M1": "M1 Fossil to egg", "M2": "M2 Dinosaurs",
@@ -213,7 +213,7 @@ def parse_plan(pkg, ms, rel_path, label, ref=None):
                 "id": f"{pkg}-{label}{int(t.group(1)):02d}{t.group(2)}", "milestone": MS_NAME[ms], "package": pkg,
                 "kind": "Plan task", "section": f"Task {t.group(1)}{t.group(2)}", "task": cap(clean(t.group(3))),
                 "ticked": False, "source": f"{rel_path}:{n}",
-                "num": int(t.group(1)) + ((ord(t.group(2)) - ord("a") + 1) / 10 if t.group(2) else 0),
+                "num": int(t.group(1)) + ((ord(t.group(2).lower()) - ord("a") + 1) / 10 if t.group(2) else 0),
             })
     return out
 

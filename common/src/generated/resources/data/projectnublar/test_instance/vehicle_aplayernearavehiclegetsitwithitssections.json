@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_aplayernearavehiclegetsitwithitssections",
+  "function": "projectnublar:vehicle_aplayernearavehiclegetsitwithitssections",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
