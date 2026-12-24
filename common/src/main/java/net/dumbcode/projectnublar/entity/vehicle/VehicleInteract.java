@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.vehicle;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelPick;
 import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
-import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -217,12 +216,16 @@ public final class VehicleInteract {
         return InteractionResult.SUCCESS;
     }
 
-    /** Colours the body, or with sneak the stripes of a Jeep. The truck has one zone only. */
+    /**
+     * Colours what the player aims at: the number, the seats or the body. With sneak it is always
+     * the stripes of a Jeep. From outside a truck takes a dye only on its camouflage.
+     */
     private static InteractionResult useDye(VehicleEntity vehicle, Player player, ItemStack held) {
         if (!vehicle.level().isClientSide() && player.mayBuild()) {
             boolean stripes = vehicle.kind() == VehicleKind.JEEP && player.isSecondaryUseActive();
-            MachineDye.Zone zone = stripes ? MachineDye.Zone.GLASS : MachineDye.Zone.BODY;
-            vehicle.setDye(DyeUse.apply(vehicle.dye(), zone, held, player));
+            VehiclePaint.Zone zone =
+                    stripes ? VehiclePaint.Zone.STRIPES : DyeTarget.of(vehicle, player);
+            VehiclePaint.use(vehicle, player, held, zone);
         }
         return InteractionResult.SUCCESS;
     }
