@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:beginwritesthepullofthedriveintotheegg",
+  "function": "projectnublar:beginwritesthepullofthedriveintotheegg",
+  "max_ticks": 200,
+  "structure": "projectnublar:herd_arena"
+}
