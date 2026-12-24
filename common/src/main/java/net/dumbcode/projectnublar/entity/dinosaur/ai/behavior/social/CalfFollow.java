@@ -284,8 +284,6 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
 
     /** The width that the herd counts for the distance between two animals. */
     private static double bodyWidth(LivingEntity animal) {
-        return animal instanceof Dinosaur dinosaur
-                ? dinosaur.spacingWidth()
-                : animal.getBbWidth();
+        return animal instanceof Dinosaur dinosaur ? dinosaur.spacingWidth() : animal.getBbWidth();
     }
 }

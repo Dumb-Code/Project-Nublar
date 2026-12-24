@@ -134,7 +134,9 @@ final class PathSearch {
     /** The game time at which it asked last. */
     private long waitingAskTime;
 
-    /** The gates that refused it. Its herd can have others for it by the time it leaves the line. */
+    /**
+     * The gates that refused it. Its herd can have others for it by the time it leaves the line.
+     */
     private SearchAdmission[] waitingGates = NO_GATES;
 
     /** Whether it belongs to a walk target. Then it ends when the animal has none any more. */
@@ -465,7 +467,9 @@ final class PathSearch {
         return true;
     }
 
-    /** Leaves the line of each gate that refused the request before and that it does not pass now. */
+    /**
+     * Leaves the line of each gate that refused the request before and that it does not pass now.
+     */
     private void leaveOtherLines(SearchAdmission[] gates) {
         for (SearchAdmission old : this.waitingGates) {
             if (!Arrays.asList(gates).contains(old)) {
@@ -502,7 +506,9 @@ final class PathSearch {
                 && !this.waiting.isSameAs(goal);
     }
 
-    /** The gates that a search passes, in the order of asking: those of the herd, then the level. */
+    /**
+     * The gates that a search passes, in the order of asking: those of the herd, then the level.
+     */
     private SearchAdmission[] gates(Goal goal) {
         if (!(this.level instanceof ServerLevel server)) {
             return NO_GATES;

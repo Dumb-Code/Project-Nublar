@@ -312,8 +312,7 @@ public final class SpeciesSpeedGameTests {
         DinoGroup group = groupOf(helper, herd);
         Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
         Dinosaur follower = herd.getFirst() == leader ? herd.getLast() : herd.getFirst();
-        BlockPos goal =
-                BlockPos.containing(helper.relativeVec(follower.position())).east(16);
+        BlockPos goal = BlockPos.containing(helper.relativeVec(follower.position())).east(16);
         Stride stride = new Stride();
         helper.startSequence()
                 .thenExecuteAfter(
@@ -411,9 +410,9 @@ public final class SpeciesSpeedGameTests {
      * row, whose slots are {@link #SLOT_DISTANCE} from the leader.
      *
      * <p>The most aggressive one leads, and the two others start near their slots behind it: their
-     * trunks have room also while they face each other. A
-     * follower that starts beside the leader takes a path to the trail and may bunch up with the
-     * other one there, which is a matter of joining and not of keeping a formation.
+     * trunks have room also while they face each other. A follower that starts beside the leader
+     * takes a path to the trail and may bunch up with the other one there, which is a matter of
+     * joining and not of keeping a formation.
      */
     public static void aHerdOfThreeTriceratopsKeepsItsFormationOnAJourneyOf40Blocks(
             GameTestHelper helper) {

@@ -174,8 +174,8 @@ public final class JourneyGameTests {
                     herd.setBars(herd.follower(0), FULL, 20);
                     herd.roamEast();
                 })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(drinks(herd.follower(0)), "it does not drink"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(drinks(herd.follower(0)), "it does not drink"))
                 .thenWaitUntil(() -> {
                     herd.assertTravels();
                     helper.assertTrue(
@@ -296,8 +296,8 @@ public final class JourneyGameTests {
                     // Its walk takes over the trip of the drag, which would end soon.
                     herd.always(herd::assertTravels);
                 })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(drinks(herd.leader()), "the leader does not drink"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(drinks(herd.leader()), "the leader does not drink"))
                 .thenExecute(() -> herd.always(() -> {}))
                 .thenWaitUntil(() -> {
                     assertIsEastOf(helper, herd.follower(0), 32);
@@ -328,8 +328,7 @@ public final class JourneyGameTests {
                     herd.assertTravels();
                     herd.setBars(herd.leader(), FULL, 20);
                     herd.always(() -> {
-                        helper.assertTrue(
-                                herd.leader().isLeashed(), "it is on no lead any more");
+                        helper.assertTrue(herd.leader().isLeashed(), "it is on no lead any more");
                         helper.assertFalse(drinks(herd.leader()), "it went to the water");
                         String trip = herd.group().describe(herd.leader().getUUID());
                         helper.assertTrue(
@@ -352,8 +351,8 @@ public final class JourneyGameTests {
     // The close-up at the end.
 
     /**
-     * The last member stands still at the end of the way and for 150 ticks of the close-up. The herd
-     * does not graze before it is at its slot too.
+     * The last member stands still at the end of the way and for 150 ticks of the close-up. The
+     * herd does not graze before it is at its slot too.
      */
     public static void
             afterAJourneyEveryMemberOfAFiveAnimalGallimimusHerdStandsWithinOneBlockOfItsSlot(
@@ -400,8 +399,7 @@ public final class JourneyGameTests {
                 .thenExecute(() -> {
                     last[0] = herd.follower(3);
                     last[0].setNoAi(true);
-                    last[0].setPos(
-                            helper.absoluteVec(new Vec3(8.5, FLOOR_Y, MIDDLE_ROW + 0.5)));
+                    last[0].setPos(helper.absoluteVec(new Vec3(8.5, FLOOR_Y, MIDDLE_ROW + 0.5)));
                     herd.roamTo(new Vec3(32.5, Double.NaN, MIDDLE_ROW + 0.5));
                 })
                 .thenWaitUntil(() -> herd.assertPhase(Phase.SETTLING))
@@ -419,9 +417,8 @@ public final class JourneyGameTests {
     }
 
     /** It stands still from the start of the journey until the herd grazes at the other end. */
-    public static void
-            aRearMemberThatIsHeldAndFreedLateStillReachesItsSlotAndTheLogNamesTheCloseUp(
-                    GameTestHelper helper) {
+    public static void aRearMemberThatIsHeldAndFreedLateStillReachesItsSlotAndTheLogNamesTheCloseUp(
+            GameTestHelper helper) {
         Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 5);
         ChunkLoadWatch.guard(helper);
         Dinosaur[] held = new Dinosaur[1];
@@ -450,8 +447,8 @@ public final class JourneyGameTests {
     }
 
     /**
-     * A member that never moves stands so near to the straight way that the leader has 0.4 blocks of
-     * room there, and the two must keep 1. So the leader stops before it, and the same leg again
+     * A member that never moves stands so near to the straight way that the leader has 0.4 blocks
+     * of room there, and the two must keep 1. So the leader stops before it, and the same leg again
      * would stop there each time. A heading to the other side leads it past.
      */
     public static void aLeaderHeldByAMemberThatNeverMovesTakesAnotherHeadingAndGoesOn(
@@ -480,8 +477,9 @@ public final class JourneyGameTests {
                         last[0] = now;
                     });
                 })
-                .thenWaitUntil(() -> helper.assertTrue(
-                        stood[0] >= 60, "the member did not stop it: it stood " + stood[0]))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                stood[0] >= 60, "the member did not stop it: it stood " + stood[0]))
                 .thenWaitUntil(() -> {
                     double away = herd.leader().distanceTo(still[0]);
                     helper.assertTrue(away > 8, "it is " + away + " blocks past the member");
@@ -519,9 +517,12 @@ public final class JourneyGameTests {
                             Dinosaur leader = pack.leader();
                             helper.assertTrue(
                                     pack.phase() == Phase.NONE,
-                                    pack.group().describe(leader.getUUID()) + " at "
-                                            + place(helper, leader) + "; water: "
-                                            + leader.hasWaterInReach() + ", food: "
+                                    pack.group().describe(leader.getUUID())
+                                            + " at "
+                                            + place(helper, leader)
+                                            + "; water: "
+                                            + leader.hasWaterInReach()
+                                            + ", food: "
                                             + leader.hasFoodInReach());
                             Vec3 now = leader.position();
                             walked[0] += now.distanceTo(last[0]);
@@ -629,7 +630,8 @@ public final class JourneyGameTests {
                                     leader.z - pack.group().centreZ());
                     helper.assertTrue(fromCentre < 3, "its home area is still elsewhere");
                     double walked = place(helper, pack.leader()).distanceTo(pack.middle());
-                    // It knows of water up to 20 blocks away along each axis: on a slanted way after
+                    // It knows of water up to 20 blocks away along each axis: on a slanted way
+                    // after
                     // 10 blocks, on a straight one after 18.
                     helper.assertTrue(
                             walked > 7 && walked < 36, "it settled after " + walked + " blocks");
@@ -688,7 +690,9 @@ public final class JourneyGameTests {
                 .thenSucceed();
     }
 
-    /** A hungry leader looks for prey all the time. When a journey is due, it starts the journey. */
+    /**
+     * A hungry leader looks for prey all the time. When a journey is due, it starts the journey.
+     */
     public static void aHungryPackWithNoPreyStartsARoamingJourneyWhenOneIsDue(
             GameTestHelper helper) {
         Scene pack = Scene.inField(helper, EntityInit.VELOCIRAPTOR.get(), 3);
@@ -712,8 +716,8 @@ public final class JourneyGameTests {
     /**
      * The leader stands 18 blocks before the end of the loaded land and sees no water and no food.
      * There is land for a first leg, but the leader cannot know what lies behind the end, so it
-     * starts no journey. In the middle of the arena, where all land in its reach is loaded, the same
-     * two looks start one.
+     * starts no journey. In the middle of the arena, where all land in its reach is loaded, the
+     * same two looks start one.
      */
     public static void aPackAtTheEdgeOfTheLoadedLandStartsNoJourneyForWhatItCannotKnow(
             GameTestHelper helper) {
@@ -756,8 +760,7 @@ public final class JourneyGameTests {
     }
 
     /** The behaviour rests for 20 ticks after each look. */
-    private static void look(
-            GameTestHelper helper, Scene pack, LeaderJourney<Dinosaur> journeys) {
+    private static void look(GameTestHelper helper, Scene pack, LeaderJourney<Dinosaur> journeys) {
         ServerLevel level = helper.getLevel();
         BrainUtil.clearMemory(pack.leader(), MemoryModuleType.WALK_TARGET);
         LeaderJourney.makeJourneyDue(pack.leader());
@@ -789,8 +792,8 @@ public final class JourneyGameTests {
     // Young.
 
     /**
-     * Both start in a small pen of oak fence with a gap on one side. The adult can jump out, but its
-     * young cannot, so its strolls lead through the gap.
+     * Both start in a small pen of oak fence with a gap on one side. The adult can jump out, but
+     * its young cannot, so its strolls lead through the gap.
      */
     public static void aLoneGallimimusWithAYoungWandersRoundAnOakFenceAndNotOverIt(
             GameTestHelper helper) {
@@ -806,8 +809,7 @@ public final class JourneyGameTests {
                 .thenWaitUntil(family::assertTogether)
                 .thenWaitUntil(() -> {
                     Vec3 place = place(helper, family.adult);
-                    boolean isInside =
-                            place.x > 7 && place.x < 16 && place.z > 7 && place.z < 16;
+                    boolean isInside = place.x > 7 && place.x < 16 && place.z > 7 && place.z < 16;
                     helper.assertFalse(isInside, "it is still in the pen at " + place);
                 })
                 .thenExecute(() -> {
@@ -833,11 +835,9 @@ public final class JourneyGameTests {
         helper.startSequence()
                 .thenWaitUntil(family::assertTogether)
                 .thenExecute(() -> BabyGameTests.makeThirsty(family.adult))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(drinks(family.adult), "it does not drink"))
+                .thenWaitUntil(() -> helper.assertTrue(drinks(family.adult), "it does not drink"))
                 .thenWaitUntil(() -> {
-                    farthest[0] =
-                            Math.max(farthest[0], family.adult.distanceTo(family.young));
+                    farthest[0] = Math.max(farthest[0], family.adult.distanceTo(family.young));
                     helper.assertFalse(drinks(family.adult), "it still drinks");
                 })
                 .thenExecute(() -> {
@@ -955,10 +955,12 @@ public final class JourneyGameTests {
 
     /** As above, but the middle of the young lies in the block of the fence: it leans on it. */
     public static void aLeaderGoesBackOverTheFenceToAYoungThatLeansOnItToo(GameTestHelper helper) {
-        leaveYoungForWater(helper, young -> {
-            young.setNoAi(true);
-            young.setPos(helper.absoluteVec(new Vec3(13.07, FLOOR_Y, 12.2)));
-        });
+        leaveYoungForWater(
+                helper,
+                young -> {
+                    young.setNoAi(true);
+                    young.setPos(helper.absoluteVec(new Vec3(13.07, FLOOR_Y, 12.2)));
+                });
     }
 
     private static void leaveYoungForWater(GameTestHelper helper, Consumer<Dinosaur> whileAway) {
@@ -976,8 +978,8 @@ public final class JourneyGameTests {
                         helper.assertTrue(
                                 HerdYoung.herdOf(young) == herd.group(), "it is no young of them"))
                 .thenExecute(() -> herd.setBars(herd.leader(), FULL, 50))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(drinks(herd.leader()), "the leader does not drink"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(drinks(herd.leader()), "the leader does not drink"))
                 .thenExecute(() -> whileAway.accept(young))
                 .thenWaitUntil(() -> {
                     double x = place(helper, herd.leader()).x;

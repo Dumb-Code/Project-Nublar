@@ -36,18 +36,18 @@ import org.jetbrains.annotations.Nullable;
  *       LeaderJourney#roamJumpLimit}). The leader never goes back while another adult can: it would
  *       take the whole herd along. With no other adult it does so after its journey, as a parent
  *       with no herd ({@link #tickLeader}).
- *   <li><b>A parent with no herd</b> (one object of this class per animal): its stroll takes no jump
- *       that its young cannot make ({@link #mayStrollTo}). On a hunt and on its way to food or
+ *   <li><b>A parent with no herd</b> (one object of this class per animal): its stroll takes no
+ *       jump that its young cannot make ({@link #mayStrollTo}). On a hunt and on its way to food or
  *       water it jumps. When that walk is over and a young stands on the other side of the jump, it
  *       goes back before it strolls again ({@link #tickAlone}).
  * </ul>
  *
- * <p>Which young follow an adult says {@link HerdYoung}. That bond stays when the two are far apart,
- * and it ends when the young takes another adult, so a way back ends then too.
+ * <p>Which young follow an adult says {@link HerdYoung}. That bond stays when the two are far
+ * apart, and it ends when the young takes another adult, so a way back ends then too.
  *
- * <p>Cost: a herd whose trail has a jump makes one look per 20 ticks: for each member and each young
- * one search of the trail. An adult with no herd and a leader have one compare per tick, and the
- * look at its young only after a jump. Server thread only.
+ * <p>Cost: a herd whose trail has a jump makes one look per 20 ticks: for each member and each
+ * young one search of the trail. An adult with no herd and a leader have one compare per tick, and
+ * the look at its young only after a jump. Server thread only.
  */
 public final class YoungGuard {
     /** Animals that are held within this distance of each other have one adult. In blocks. */
@@ -189,15 +189,13 @@ public final class YoungGuard {
         while (!next.isEmpty()) {
             Held one = next.remove();
             together.add(one);
-            open.removeIf(
-                    other -> {
-                        boolean isNear =
-                                Math.hypot(other.x - one.x, other.z - one.z) <= GROUP_BLOCKS;
-                        if (isNear) {
-                            next.add(other);
-                        }
-                        return isNear;
-                    });
+            open.removeIf(other -> {
+                boolean isNear = Math.hypot(other.x - one.x, other.z - one.z) <= GROUP_BLOCKS;
+                if (isNear) {
+                    next.add(other);
+                }
+                return isNear;
+            });
         }
         return together;
     }
@@ -236,8 +234,7 @@ public final class YoungGuard {
     }
 
     /** Sends an adult to a young. Its own needs come first, and near the young it stays. */
-    private static void sendTo(
-            ServerLevel level, LeaderTrail trail, UUID guardId, UUID youngId) {
+    private static void sendTo(ServerLevel level, LeaderTrail trail, UUID guardId, UUID youngId) {
         Dinosaur guard = GroupManager.resolve(level, guardId);
         Dinosaur young = GroupManager.resolve(level, youngId);
         if (guard == null
@@ -306,7 +303,9 @@ public final class YoungGuard {
                                 young.getY()));
     }
 
-    /** Whether a block at this height reaches no higher than the feet: air, or a slab under them. */
+    /**
+     * Whether a block at this height reaches no higher than the feet: air, or a slab under them.
+     */
     static boolean isUnderfoot(VoxelShape shape, int blockY, double feetY) {
         return blockY + shape.max(Direction.Axis.Y) <= feetY;
     }

@@ -116,9 +116,7 @@ class CalfDistanceTest {
     private record Adult(String species, double boxWidth) {
         /** The width of the box, with the size shares of the species files. */
         double width(double growth, double sizeFactor) {
-            return this.boxWidth
-                    * GrowthCurve.sizeShare(growth, 0.08, 0.32, 0.25)
-                    * sizeFactor;
+            return this.boxWidth * GrowthCurve.sizeShare(growth, 0.08, 0.32, 0.25) * sizeFactor;
         }
     }
 }

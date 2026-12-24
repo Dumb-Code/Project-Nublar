@@ -83,8 +83,8 @@ public final class JourneyWaterGameTests {
         helper.startSequence()
                 .thenWaitUntil(herd::join)
                 .thenExecute(herd::roamEast)
-                .thenWaitUntil(() ->
-                        herd.animalList.forEach(animal -> assertIsEastOf(helper, animal, 30)))
+                .thenWaitUntil(
+                        () -> herd.animalList.forEach(animal -> assertIsEastOf(helper, animal, 30)))
                 .thenExecute(() -> pond.end(herd.animals()))
                 .thenSucceed();
     }
@@ -97,7 +97,8 @@ public final class JourneyWaterGameTests {
             GameTestHelper helper) {
         Scene herd = Scene.inField(helper, EntityInit.GALLIMIMUS.get(), 2);
         SwimLake moat = SwimLake.pit(helper, 75, 85, 51, 61, 3);
-        moat.fill(new BlockPos(79, FLOOR_Y - 3, 55), new BlockPos(81, FLOOR_Y - 1, 57), Blocks.STONE);
+        moat.fill(
+                new BlockPos(79, FLOOR_Y - 3, 55), new BlockPos(81, FLOOR_Y - 1, 57), Blocks.STONE);
         ChunkLoadWatch.guard(helper);
         herd.watch(animal -> assertDoesNotSwim(helper, animal));
         SearchCount.enable(true);
@@ -150,12 +151,11 @@ public final class JourneyWaterGameTests {
                             refusalsOf(herd.leader()) >= 5, "the leader was not refused 5 times");
                     crowd.leave();
                 })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(walkOf(herd.leader()) != null, "it does not walk"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(walkOf(herd.leader()) != null, "it does not walk"))
                 .thenExecute(() -> {
                     Vec3 goal =
-                            helper.relativeVec(
-                                    walkOf(herd.leader()).getTarget().currentPosition());
+                            helper.relativeVec(walkOf(herd.leader()).getTarget().currentPosition());
                     helper.assertTrue(
                             Math.abs(goal.x - start[0] - 24) < 1.5
                                     && Math.abs(goal.z - start[1]) < 2,
@@ -193,8 +193,7 @@ public final class JourneyWaterGameTests {
                     crowd.askForNextTick();
                     herd.assertPhase(Phase.CALLING, Phase.WALKING, Phase.WAITING);
                     int refusals = refusalsOf(herd.leader());
-                    boolean isEnough =
-                            refusals >= REFUSED_TICKS && walkOf(herd.leader()) == null;
+                    boolean isEnough = refusals >= REFUSED_TICKS && walkOf(herd.leader()) == null;
                     helper.assertTrue(isEnough, "the leader was refused " + refusals + " times");
                     crowd.leave();
                 })
@@ -298,8 +297,8 @@ public final class JourneyWaterGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenWaitUntil(herd::join)
-                .thenExecute(() ->
-                        herd.roamTo(new Vec3(RIVER_LAST + 7, Double.NaN, MIDDLE_ROW + 0.5)))
+                .thenExecute(
+                        () -> herd.roamTo(new Vec3(RIVER_LAST + 7, Double.NaN, MIDDLE_ROW + 0.5)))
                 .thenWaitUntil(() -> herd.assertPhase(Phase.GATHERING))
                 .thenExecute(() -> assertHasRoomBehind(helper, place(helper, herd.leader()).x))
                 .thenWaitUntil(() -> herd.assertPhase(Phase.SETTLING))
@@ -320,14 +319,13 @@ public final class JourneyWaterGameTests {
     }
 
     /**
-     * As above, but 3 blocks behind the river the way goes between two walls, where the animals have
-     * room for a single file only. The herd is longer there, so the leader walks on farther: 20.6
-     * blocks, against 15 on open ground. At the end each member stands on land at its slot. The file
-     * can grow by a block while the leader waits, and then the last one has its slot at the edge: it
-     * stands ahead of it on land.
+     * As above, but 3 blocks behind the river the way goes between two walls, where the animals
+     * have room for a single file only. The herd is longer there, so the leader walks on farther:
+     * 20.6 blocks, against 15 on open ground. At the end each member stands on land at its slot.
+     * The file can grow by a block while the leader waits, and then the last one has its slot at
+     * the edge: it stands ahead of it on land.
      */
-    public static void whereTheBankIsNarrowTheLeaderMakesRoomForASingleFile(
-            GameTestHelper helper) {
+    public static void whereTheBankIsNarrowTheLeaderMakesRoomForASingleFile(GameTestHelper helper) {
         swapBands(helper, 3);
         Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 9);
         SwimLake river = SwimLake.pit(helper, RIVER_FIRST, RIVER_LAST, FIRST_ROW, LAST_ROW, 3);
@@ -355,9 +353,10 @@ public final class JourneyWaterGameTests {
                 })
                 .thenWaitUntil(() -> herd.assertPhase(Phase.SETTLING))
                 .thenExecute(() ->
-                        herd.always(() -> missing.removeIf(animal ->
-                                herd.blocksFromSlot(animal) <= 1
-                                        && place(helper, animal).x > RIVER_LAST + 1)))
+                        herd.always(() ->
+                                missing.removeIf(animal ->
+                                        herd.blocksFromSlot(animal) <= 1
+                                                && place(helper, animal).x > RIVER_LAST + 1)))
                 .thenWaitUntil(() -> {
                     // Later the herd grazes, and a member can come past its old slot by chance.
                     herd.assertPhase(Phase.SETTLING);
@@ -389,15 +388,19 @@ public final class JourneyWaterGameTests {
      */
     public static void aLeaderWhoseWalkEndsAsItClimbsOutWaitsOnTheLandBetweenTwoWatersToo(
             GameTestHelper helper) {
-        crossTwoWaters(helper, leader -> {
-            if (leader.waterMode() == Mode.SWIM && !leader.isInWater()) {
-                BrainUtil.clearMemory(leader, MemoryModuleType.WALK_TARGET);
-                leader.getNavigation().stop();
-            }
-        });
+        crossTwoWaters(
+                helper,
+                leader -> {
+                    if (leader.waterMode() == Mode.SWIM && !leader.isInWater()) {
+                        BrainUtil.clearMemory(leader, MemoryModuleType.WALK_TARGET);
+                        leader.getNavigation().stop();
+                    }
+                });
     }
 
-    /** @param eachTick what happens to the leader on every tick until it waits */
+    /**
+     * @param eachTick what happens to the leader on every tick until it waits
+     */
     private static void crossTwoWaters(GameTestHelper helper, Consumer<Dinosaur> eachTick) {
         swapBands(helper, 3);
         Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 9);
@@ -458,8 +461,8 @@ public final class JourneyWaterGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenWaitUntil(herd::join)
-                .thenExecute(() ->
-                        herd.roamTo(new Vec3(RIVER_LAST + 5, Double.NaN, MIDDLE_ROW + 0.5)))
+                .thenExecute(
+                        () -> herd.roamTo(new Vec3(RIVER_LAST + 5, Double.NaN, MIDDLE_ROW + 0.5)))
                 .thenWaitUntil(() -> herd.assertPhase(Phase.SETTLING))
                 .thenExecute(() ->
                         herd.always(() -> {
@@ -467,9 +470,12 @@ public final class JourneyWaterGameTests {
                                 double x = place(helper, animal).x;
                                 helper.assertTrue(
                                         x > RIVER_LAST && !animal.isInWater(),
-                                        "one is in the water or behind it at x " + x + ", "
+                                        "one is in the water or behind it at x "
+                                                + x
+                                                + ", "
                                                 + herd.blocksFromSlot(animal)
-                                                + " blocks from its slot, in " + herd.phase());
+                                                + " blocks from its slot, in "
+                                                + herd.phase());
                             }
                         }))
                 .thenWaitUntil(() -> herd.assertPhase(Phase.NONE))
@@ -478,8 +484,7 @@ public final class JourneyWaterGameTests {
                     // One slot lies on this bank, and the crowd can keep that one from it. The
                     // others have arrived where they came out.
                     for (int late = 2; late <= 8; late++) {
-                        assertEnd(
-                                helper, herd, "close-up not complete: " + late + " of 8", false);
+                        assertEnd(helper, herd, "close-up not complete: " + late + " of 8", false);
                     }
                 })
                 .thenIdle(200)
@@ -527,9 +532,10 @@ public final class JourneyWaterGameTests {
                             double x = place(helper, herd.leader()).x;
                             helper.assertTrue(x < gatherX[0] + 2, "the leader walks on to " + x);
                             rear.forEach(animal -> animal.setNoAi(false));
-                            herd.always(() -> rear.removeIf(animal ->
-                                    herd.blocksFromSlot(animal) <= 1
-                                            && place(helper, animal).x > RIVER_LAST + 1));
+                            herd.always(() ->
+                                    rear.removeIf(animal ->
+                                            herd.blocksFromSlot(animal) <= 1
+                                                    && place(helper, animal).x > RIVER_LAST + 1));
                         })
                 .thenWaitUntil(() -> herd.assertPhase(Phase.NONE))
                 .thenExecute(() -> {
@@ -552,9 +558,10 @@ public final class JourneyWaterGameTests {
     }
 
     /**
-     * The pack lacks food, and a carcass lies behind the river. The walk of the leader ends 3 blocks
-     * from the river, as each walk does after some time, and there it finds the carcass. The journey
-     * ends, but not at once: the leader makes room on the bank and waits for the others first.
+     * The pack lacks food, and a carcass lies behind the river. The walk of the leader ends 3
+     * blocks from the river, as each walk does after some time, and there it finds the carcass. The
+     * journey ends, but not at once: the leader makes room on the bank and waits for the others
+     * first.
      */
     public static void aPackThatFindsACarcassBehindARiverGathersThereBeforeItsJourneyEnds(
             GameTestHelper helper) {
@@ -590,7 +597,8 @@ public final class JourneyWaterGameTests {
                 })
                 .thenWaitUntil(() -> pack.assertPhase(Phase.SETTLING))
                 .thenExecute(() -> {
-                    // 2 lengths of a Velociraptor of 4.61 blocks. The trail has one point per block,
+                    // 2 lengths of a Velociraptor of 4.61 blocks. The trail has one point per
+                    // block,
                     // so the way since the river can be up to a block shorter.
                     double inland = gatherX[0] - (RIVER_LAST + 1);
                     helper.assertTrue(
@@ -613,8 +621,7 @@ public final class JourneyWaterGameTests {
      * When the leader is out of the river, a wall closes the far bank. The follower finds no way
      * out there. It does not swim at the wall for ever: it goes back to the near bank.
      */
-    public static void aSwimmerWithNoWayOutBehindItsLeaderGoesToAnotherBank(
-            GameTestHelper helper) {
+    public static void aSwimmerWithNoWayOutBehindItsLeaderGoesToAnotherBank(GameTestHelper helper) {
         Scene herd = Scene.onTrack(helper, EntityInit.GALLIMIMUS.get(), 2);
         SwimLake river = SwimLake.pit(helper, RIVER_FIRST, RIVER_LAST, FIRST_ROW, LAST_ROW, 3);
         ChunkLoadWatch.guard(helper);
@@ -672,9 +679,8 @@ public final class JourneyWaterGameTests {
      * lead over each edge in turn. On the east side the ground lies 10 blocks below the herd, which
      * is too low for the point of a leg.
      */
-    public static void
-            aHerdOnAPlateauKeepsEveryMemberOnTopAndEachLegPointWithinEightBlocksOfHeight(
-                    GameTestHelper helper) {
+    public static void aHerdOnAPlateauKeepsEveryMemberOnTopAndEachLegPointWithinEightBlocksOfHeight(
+            GameTestHelper helper) {
         int first = 34;
         int last = 77;
         Obstacle plateau = new Obstacle(helper);

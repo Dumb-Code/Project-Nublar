@@ -69,8 +69,7 @@ class SteeringShiftTest {
                 double speed = 0.09 + 0.05 * Math.sin(3 * i);
                 float yaw = (float) (12 * Math.sin(11 * i));
                 level.add(
-                        TrunkGapTest.gallimimus(
-                                i + 1, shiftX + x, shiftZ + z + speed * tick, yaw));
+                        TrunkGapTest.gallimimus(i + 1, shiftX + x, shiftZ + z + speed * tick, yaw));
             }
         }
         Steering[] result = new Steering[ANIMALS];
@@ -85,8 +84,7 @@ class SteeringShiftTest {
         boolean[] masked = new boolean[ContextSteering.HEADINGS];
         double[] danger = new double[ContextSteering.HEADINGS];
         for (int heading = 0; heading < masked.length; heading++) {
-            masked[heading] =
-                    HerdSteering.crowderOn(level, self, heading, pace, ATTRIBUTE) != null;
+            masked[heading] = HerdSteering.crowderOn(level, self, heading, pace, ATTRIBUTE) != null;
             boolean isNearMate =
                     level.anyWithin(
                             self,
@@ -95,11 +93,9 @@ class SteeringShiftTest {
                             2.7);
             danger[heading] = isNearMate ? ContextSteering.DANGER_NEAR_MEMBER : 0;
         }
-        int pick =
-                ContextSteering.pick(0, 1, self.yaw(), ContextSteering.STOP, masked, danger, 10);
+        int pick = ContextSteering.pick(0, 1, self.yaw(), ContextSteering.STOP, masked, danger, 10);
         Body ahead = level.nearestAhead(self, 0, 1, ContextSteering.MATCH_RANGE);
-        double free =
-                ahead == null ? ContextSteering.MATCH_RANGE : level.freeTo(self, ahead, 0, 1);
+        double free = ahead == null ? ContextSteering.MATCH_RANGE : level.freeTo(self, ahead, 0, 1);
         double speed =
                 ahead == null
                         ? pace

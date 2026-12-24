@@ -82,7 +82,8 @@ class LevelBodiesTest {
     }
 
     @Test
-    void aStandingGallimimusSixteenBlocksAwayIsFoundWithARadiusOfSixteenAndNotWithFifteenPointNine() {
+    void
+            aStandingGallimimusSixteenBlocksAwayIsFoundWithARadiusOfSixteenAndNotWithFifteenPointNine() {
         LevelBodies level = snapshot(animal(1, -3, 0), animal(2, -19, 0));
         assertEquals(Set.of(1, 2), idsNear(level, -3, 0, 16));
         assertEquals(Set.of(1), idsNear(level, -3, 0, 15.9));

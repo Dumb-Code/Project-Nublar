@@ -295,13 +295,12 @@ public final class HerdBodyGameTests {
                             x > 24 && fromSlot < AT_SLOT,
                             "the follower is at " + x + ", " + fromSlot + " from its slot");
                 })
-                .thenExecute(
-                        () ->
-                                helper.assertTrue(
-                                        wetTicks[0] > 20,
-                                        "the follower went round the water: it was in it for "
-                                                + wetTicks[0]
-                                                + " ticks"))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                wetTicks[0] > 20,
+                                "the follower went round the water: it was in it for "
+                                        + wetTicks[0]
+                                        + " ticks"))
                 .thenSucceed();
     }
 
@@ -323,9 +322,10 @@ public final class HerdBodyGameTests {
         // It has no walks of its own now: only the steering below moves it.
         walker.removeFreeWill();
         double z = 14.1 - walker.getBbWidth() / 2;
-        AABB fire = AABB.encapsulatingFullBlocks(
-                helper.absolutePos(new BlockPos(30, FLOOR_Y, 14)),
-                helper.absolutePos(new BlockPos(33, FLOOR_Y, 14)));
+        AABB fire =
+                AABB.encapsulatingFullBlocks(
+                        helper.absolutePos(new BlockPos(30, FLOOR_Y, 14)),
+                        helper.absolutePos(new BlockPos(33, FLOOR_Y, 14)));
         Vec3 goal = helper.absoluteVec(new Vec3(44, FLOOR_Y, z));
         ChunkLoadWatch.guard(helper);
         helper.onEachTick(() -> {
@@ -372,11 +372,10 @@ public final class HerdBodyGameTests {
                                     MemoryModuleType.WALK_TARGET,
                                     new WalkTarget(goal, 0.8F, 1));
                         })
-                .thenWaitUntil(
-                        () ->
-                                helper.assertTrue(
-                                        follower.getNavigation().isInProgress(),
-                                        "the follower has no path yet"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                follower.getNavigation().isInProgress(),
+                                "the follower has no path yet"))
                 .thenExecuteAfter(
                         2,
                         () ->
@@ -506,8 +505,7 @@ public final class HerdBodyGameTests {
                     group().state() == HerdState.GRAZE,
                     "the herd is still on its way, " + nearest + " blocks from its goal");
             helper.assertTrue(
-                    nearest <= AT_GOAL,
-                    "the journey ended " + nearest + " blocks from its goal");
+                    nearest <= AT_GOAL, "the journey ended " + nearest + " blocks from its goal");
         }
     }
 

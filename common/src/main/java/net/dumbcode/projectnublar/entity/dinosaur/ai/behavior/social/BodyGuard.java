@@ -426,18 +426,18 @@ final class BodyGuard {
      * which it wades), or the trunk 0.6 ahead along the move direction ({@link #guardDirection})
      * comes too near to another herd animal, of this herd or of another one ({@link
      * LevelBodies#blockerAt}). The ground is tested only for a body on the ground that does not
-     * swim, and on a vanilla path only while the yaw lags the next
-     * node by more than {@link #GUARD_PATH_TRUST_DEGREES} ({@link
-     * GroundSupport#guardChecksGround}): the nodes passed the rim rules, so a leader on a rim node
-     * or a ridge is never held; a held body keeps turning toward its node and walks on once it
-     * faces it, unless the turn swings it into a mate ({@link #holdTurn}). A bank that is too high
-     * for the fit test, and not for the step of this body, does not stop it ({@link #stepsUp}). A
-     * body that walks along its path is stopped only by a block in the place to which it goes, not
-     * by a corner beside its way ({@link #isWayFree}). A swimmer on a path has no guard: at a bank
-     * its box touches the ground on which it climbs out, and a mate that stands on the ledge would
-     * keep it in the water. Bodies in water push each other apart, as on the fallback path. The
-     * horizontal velocity is cut too: with friction alone a body coasts on 1.2 times its last move
-     * (0.24 blocks at the catch-up speed), a good part of the 0.6 the probe looked ahead.
+     * swim, and on a vanilla path only while the yaw lags the next node by more than {@link
+     * #GUARD_PATH_TRUST_DEGREES} ({@link GroundSupport#guardChecksGround}): the nodes passed the
+     * rim rules, so a leader on a rim node or a ridge is never held; a held body keeps turning
+     * toward its node and walks on once it faces it, unless the turn swings it into a mate ({@link
+     * #holdTurn}). A bank that is too high for the fit test, and not for the step of this body,
+     * does not stop it ({@link #stepsUp}). A body that walks along its path is stopped only by a
+     * block in the place to which it goes, not by a corner beside its way ({@link #isWayFree}). A
+     * swimmer on a path has no guard: at a bank its box touches the ground on which it climbs out,
+     * and a mate that stands on the ledge would keep it in the water. Bodies in water push each
+     * other apart, as on the fallback path. The horizontal velocity is cut too: with friction alone
+     * a body coasts on 1.2 times its last move (0.24 blocks at the catch-up speed), a good part of
+     * the 0.6 the probe looked ahead.
      *
      * @param onPath a vanilla path is in progress (the leader's walks, need walks, fallback paths)
      * @param facesNextNode the yaw is within {@link #GUARD_PATH_TRUST_DEGREES} of the wanted
@@ -651,11 +651,11 @@ final class BodyGuard {
      * vanilla's exit) held {@link #PATH_HOLD_TICKS} ticks in a row at blocks (herd mates never hold
      * it: {@link #ghosting}), or {@link #OTHER_HERD_HOLD_TICKS} ticks at an animal of another herd,
      * while the body faces its next node ({@link ContextSteering#facesDirection}: turning ticks do
-     * not count), is stopped: the walk behaviour
-     * ends on {@code isDone()}, the walk target is cleared, and the follower's stuck rule re-plans
-     * from where the body stands. The member's fallback cooldown restarts ({@link
-     * FallbackBudget#holdEnded}), so it does not ask for the same path again at once. The leader
-     * never walks fallback paths; its blocker steps aside instead ({@link CrowdRelief#makeWay}).
+     * not count), is stopped: the walk behaviour ends on {@code isDone()}, the walk target is
+     * cleared, and the follower's stuck rule re-plans from where the body stands. The member's
+     * fallback cooldown restarts ({@link FallbackBudget#holdEnded}), so it does not ask for the
+     * same path again at once. The leader never walks fallback paths; its blocker steps aside
+     * instead ({@link CrowdRelief#makeWay}).
      */
     void holdPath(ServerLevel level, DinoGroup group) {
         // Mates of its own herd do not hold a fallback path, so a blocker is of another one.

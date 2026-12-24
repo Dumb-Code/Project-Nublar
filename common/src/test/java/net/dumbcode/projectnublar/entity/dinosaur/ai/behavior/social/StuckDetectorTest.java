@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.StuckDetector.Doing;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.StuckDetector.Report;
 import net.minecraft.world.phys.Vec3;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

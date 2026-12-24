@@ -58,8 +58,7 @@ class YoungGuardTest {
     void youngWithinSixteenBlocksShareOneAdult() {
         assertEquals(
                 1,
-                YoungGuard.nameGuards(
-                                List.of(held(YOUNG, null, 0), held(SECOND, null, 16)), ADULTS)
+                YoungGuard.nameGuards(List.of(held(YOUNG, null, 0), held(SECOND, null, 16)), ADULTS)
                         .size());
         // A chain: the third is 32 blocks from the first, and 16 from the second.
         assertEquals(
@@ -78,8 +77,7 @@ class YoungGuardTest {
                 "two groups: each has an adult of its own");
         assertEquals(
                 Map.of(FAR, SECOND),
-                YoungGuard.nameGuards(
-                        List.of(held(YOUNG, null, 0), held(SECOND, FAR, 5)), ADULTS),
+                YoungGuard.nameGuards(List.of(held(YOUNG, null, 0), held(SECOND, FAR, 5)), ADULTS),
                 "the parent of one of them stays for both");
     }
 
@@ -92,8 +90,7 @@ class YoungGuardTest {
         BlockPos fence = new BlockPos(13, 64, 12);
         Vec3 post = new Vec3(0.5, 0.75, 0.5);
         assertEquals(
-                inside,
-                YoungGuard.besideObstacle(new Vec3(13.07, 64, 12.2), fence, post, isFree));
+                inside, YoungGuard.besideObstacle(new Vec3(13.07, 64, 12.2), fence, post, isFree));
         assertEquals(
                 outside,
                 YoungGuard.besideObstacle(new Vec3(13.9, 64, 12.2), fence, post, isFree),

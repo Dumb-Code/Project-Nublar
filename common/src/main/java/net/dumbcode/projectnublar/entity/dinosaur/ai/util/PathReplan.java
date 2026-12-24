@@ -38,8 +38,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li><b>The waits</b> ({@link #mayAsk}): after a new plan the next one waits {@value
  *       #PLAN_GAP_TICKS} ticks, as in vanilla. After one that found no way to the goal the animal
  *       keeps its old path, and the next one to that goal waits {@value #FAILED_TICKS} ticks. A
- *       mark stays until its ask. On a path in doubt ({@link #isInDoubt}) the animal walks on
- *       until a block lies right before it.
+ *       mark stays until its ask. On a path in doubt ({@link #isInDoubt}) the animal walks on until
+ *       a block lies right before it.
  *   <li><b>A path that is given up</b> ({@link #giveUp}): a jump on it failed, or it leads into a
  *       danger right before the body. The animal asks at once and past the waits, and it takes what
  *       the search gives, also a path that ends before the goal. While that search is refused it

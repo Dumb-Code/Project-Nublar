@@ -778,7 +778,8 @@ public final class MovementBoxGameTests {
         Dinosaur tight = LandPathGameTests.walker(helper, type, MIDDLE, 1);
         faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
         assertNear(helper, HerdSpacing.grazeSpacingOf(open), 3.8, "the graze spacing");
-        assertNear(helper, HerdSpacing.spareGapOf(open, tight), 5.387, "the gap above the least one");
+        assertNear(
+                helper, HerdSpacing.spareGapOf(open, tight), 5.387, "the gap above the least one");
 
         // At 0.7 of its growth: with the widths of the two bodies it would stop at 4 blocks.
         Dinosaur parent = BabyGameTests.parentAt(helper, type, BabyGameTests.at(17.5, 16.5));

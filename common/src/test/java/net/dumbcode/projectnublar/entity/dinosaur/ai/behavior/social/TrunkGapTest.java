@@ -140,8 +140,7 @@ class TrunkGapTest {
     @Test
     void theChestIsAtTheTailTipAtFourPointOneEight() {
         Body follower = gallimimus(1, 0, 0, 0);
-        assertEquals(
-                0, HerdSpacing.chestBehindTail(follower, gallimimus(2, 0, 4.18, 0)), EPSILON);
+        assertEquals(0, HerdSpacing.chestBehindTail(follower, gallimimus(2, 0, 4.18, 0)), EPSILON);
         assertEquals(
                 -1.38, HerdSpacing.chestBehindTail(follower, gallimimus(2, 0, 2.8, 0)), EPSILON);
     }
@@ -174,9 +173,7 @@ class TrunkGapTest {
     void steppingAwayWhenAlreadyTooCloseIsAllowed() {
         Trunk own = trunk(0, 0, 90);
         assertFalse(HerdSpacing.wouldCrowd(own, -0.3, 0, trunk(1, 0, 0), 0, 0, 1, 10));
-        assertTrue(
-                HerdSpacing.wouldCrowd(
-                        own.facing(1, 0), 0.3, 0, trunk(1.9, 0, 0), 0, 0, 1, 10));
+        assertTrue(HerdSpacing.wouldCrowd(own.facing(1, 0), 0.3, 0, trunk(1.9, 0, 0), 0, 0, 1, 10));
         // Axes that cross: only the way out is open.
         assertFalse(HerdSpacing.wouldCrowd(own, -0.3, 0, trunk(0.1, 0, 90), 0, 0, 1, 10));
         assertTrue(HerdSpacing.wouldCrowd(own, 0.3, 0, trunk(0.1, 0, 90), 0, 0, 1, 10));
@@ -211,13 +208,10 @@ class TrunkGapTest {
     @Test
     void aBodyBehindOrBesideTheWayLeavesItFree() {
         Body walker = gallimimus(1, 0, 0, 0);
-        assertEquals(
-                Double.POSITIVE_INFINITY, free(walker, gallimimus(2, 0, -5, 0), Double.NaN));
-        assertEquals(
-                Double.POSITIVE_INFINITY, free(walker, gallimimus(2, 1.81, 5, 0), Double.NaN));
+        assertEquals(Double.POSITIVE_INFINITY, free(walker, gallimimus(2, 0, -5, 0), Double.NaN));
+        assertEquals(Double.POSITIVE_INFINITY, free(walker, gallimimus(2, 1.81, 5, 0), Double.NaN));
         // It is too near already, but the walker goes away from it.
-        assertEquals(
-                Double.POSITIVE_INFINITY, free(walker, gallimimus(2, 0, -1, 0), Double.NaN));
+        assertEquals(Double.POSITIVE_INFINITY, free(walker, gallimimus(2, 0, -1, 0), Double.NaN));
     }
 
     @Test

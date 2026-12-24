@@ -46,7 +46,9 @@ final class HerdSteering {
     private final HerdMoveControl control;
     private final boolean[] masked = new boolean[ContextSteering.HEADINGS];
 
-    /** Headings open to blocks that the hard minimum of another animal masked in this evaluation. */
+    /**
+     * Headings open to blocks that the hard minimum of another animal masked in this evaluation.
+     */
     private final boolean[] crowded = new boolean[ContextSteering.HEADINGS];
 
     /** Per crowded heading, the nearest animal that masked it; empty between two evaluations. */
@@ -489,10 +491,7 @@ final class HerdSteering {
                             > 0D;
             ground =
                     ContextSteering.matchedSpeed(
-                            ground,
-                            ahead.speedAlong(hx, hz),
-                            memberFree,
-                            walkFloor(attribute));
+                            ground, ahead.speedAlong(hx, hz), memberFree, walkFloor(attribute));
         }
         // Floored at the walk animation's modifier, or the body stands if it is under the stop
         // threshold (a follower easing into its slot behind a stopped leader, or matched behind a

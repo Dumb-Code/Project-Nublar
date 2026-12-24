@@ -84,7 +84,10 @@ final class JourneyScenes {
         private final Map<Dinosaur, float[]> bars = new HashMap<>();
 
         private Scene(
-                GameTestHelper helper, EntityType<? extends Dinosaur> type, int count, Vec3 middle) {
+                GameTestHelper helper,
+                EntityType<? extends Dinosaur> type,
+                int count,
+                Vec3 middle) {
             LandPathGameTests.setMorning(helper);
             this.helper = helper;
             this.middle = middle;
@@ -251,9 +254,8 @@ final class JourneyScenes {
 
         /** Checks each member on every tick from now on. */
         void watch(Consumer<Dinosaur> check) {
-            this.helper.onEachTick(() -> this.animalList.stream()
-                    .filter(Dinosaur::isAlive)
-                    .forEach(check));
+            this.helper.onEachTick(
+                    () -> this.animalList.stream().filter(Dinosaur::isAlive).forEach(check));
         }
 
         /** A roaming journey along the track, in legs as in play: its goal has no height. */
@@ -318,8 +320,7 @@ final class JourneyScenes {
             this.adult.setAlone(true);
             this.adult.setNoAi(false);
             this.young =
-                    BabyGameTests.calfOf(
-                            helper, this.adult, 0.3, BabyGameTests.at(youngX, youngZ));
+                    BabyGameTests.calfOf(helper, this.adult, 0.3, BabyGameTests.at(youngX, youngZ));
             helper.onEachTick(() -> {
                 DinoNeedsUtils.setCurrentStamina(
                         this.adult, DinoNeedsUtils.getMaxStamina(this.adult));
@@ -381,9 +382,7 @@ final class JourneyScenes {
     static final class Obstacle {
         /** No drops and no neighbour updates: water beside a block that goes must not flow. */
         private static final int REMOVE_FLAGS =
-                Block.UPDATE_CLIENTS
-                        | Block.UPDATE_KNOWN_SHAPE
-                        | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
         private final GameTestHelper helper;
         private final Map<BlockPos, BlockState> before = new HashMap<>();
@@ -409,8 +408,7 @@ final class JourneyScenes {
     }
 
     /** A closed ring of oak fence on the floor. */
-    static Obstacle fenceRing(
-            GameTestHelper helper, int firstX, int lastX, int firstZ, int lastZ) {
+    static Obstacle fenceRing(GameTestHelper helper, int firstX, int lastX, int firstZ, int lastZ) {
         Obstacle fence = new Obstacle(helper);
         for (int x = firstX; x <= lastX; x++) {
             for (int z = firstZ; z <= lastZ; z++) {
@@ -527,8 +525,7 @@ final class JourneyScenes {
                 "it walks to the feeder");
     }
 
-    static void assertDoesNotWalkTo(
-            GameTestHelper helper, Dinosaur animal, BlockPos place) {
+    static void assertDoesNotWalkTo(GameTestHelper helper, Dinosaur animal, BlockPos place) {
         WalkTarget walk = walkOf(animal);
         helper.assertFalse(
                 walk != null && walk.getTarget().currentBlockPosition().equals(place),
@@ -540,8 +537,7 @@ final class JourneyScenes {
     }
 
     static void assertDoesNotSwim(GameTestHelper helper, Dinosaur animal) {
-        helper.assertFalse(
-                animal.waterMode() == Mode.SWIM, "it swims at " + place(helper, animal));
+        helper.assertFalse(animal.waterMode() == Mode.SWIM, "it swims at " + place(helper, animal));
     }
 
     static void assertIsEastOf(GameTestHelper helper, Entity entity, double x) {
@@ -563,12 +559,12 @@ final class JourneyScenes {
     static void assertIsAcross(GameTestHelper helper, Dinosaur animal) {
         double x = place(helper, animal).x;
         helper.assertTrue(
-                x > RIVER_LAST && !animal.isInWater(), "it is not on the far bank: it is at x " + x);
+                x > RIVER_LAST && !animal.isInWater(),
+                "it is not on the far bank: it is at x " + x);
     }
 
     /** Each new walk target of a leader on a journey is a leg: 24 blocks from where it stands. */
-    static void assertWalksLegsOnly(
-            GameTestHelper helper, Dinosaur leader, WalkTarget[] lastWalk) {
+    static void assertWalksLegsOnly(GameTestHelper helper, Dinosaur leader, WalkTarget[] lastWalk) {
         WalkTarget walk = walkOf(leader);
         if (walk != null && walk != lastWalk[0]) {
             Vec3 way = walk.getTarget().currentPosition().subtract(leader.position());
@@ -579,8 +575,7 @@ final class JourneyScenes {
         lastWalk[0] = walk;
     }
 
-    static void assertEnd(
-            GameTestHelper helper, Scene herd, String text, boolean isExpected) {
+    static void assertEnd(GameTestHelper helper, Scene herd, String text, boolean isExpected) {
         String line = HerdLeading.lastJourneyEnd(herd.leader());
         helper.assertTrue(line.contains(text) == isExpected, "the log line is: " + line);
     }

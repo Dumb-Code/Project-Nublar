@@ -285,8 +285,8 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Returns whether a carcass with meat lies in the range in which a meat eater looks for one, for
-     * an animal that eats meat. It costs one entity query.
+     * Returns whether a carcass with meat lies in the range in which a meat eater looks for one,
+     * for an animal that eats meat. It costs one entity query.
      *
      * @param level the level of the animal
      * @param animal the animal

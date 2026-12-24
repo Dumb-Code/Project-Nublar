@@ -244,9 +244,7 @@ final class CrowdRelief {
         return this.sideStepping;
     }
 
-    /**
-     * Whether a standing animal holds this walker ({@link #makeWay}: the count runs).
-     */
+    /** Whether a standing animal holds this walker ({@link #makeWay}: the count runs). */
     boolean isAsking() {
         return this.makeWayTicks > 0;
     }
@@ -319,12 +317,12 @@ final class CrowdRelief {
      * less room than the step needs and crossing the line ends clearer of it ({@link
      * HerdSpacing#crossesLine}: the side with room, playtest 2 fix P8b; at most two {@code
      * BodyFit.sideRoom} measures per request), or the last step found no heading there a moment ago
-     * ({@link #stepsAcross}); a step goes no farther than the room found on its
-     * side (fix P12c for its own side, {@link HerdSpacing#ownSideReach}: the room ends at a wall or
-     * a rim). The target lies one {@link HerdSteering#ARRIVED} beyond that, because steering stops
-     * ARRIVED short of its target. A walker's guard uses the direction of its member test as the
-     * line ({@link BodyGuard#guardDirection}), a yield the heading it yielded on; a journey start
-     * the line to the journey target.
+     * ({@link #stepsAcross}); a step goes no farther than the room found on its side (fix P12c for
+     * its own side, {@link HerdSpacing#ownSideReach}: the room ends at a wall or a rim). The target
+     * lies one {@link HerdSteering#ARRIVED} beyond that, because steering stops ARRIVED short of
+     * its target. A walker's guard uses the direction of its member test as the line ({@link
+     * BodyGuard#guardDirection}), a yield the heading it yielded on; a journey start the line to
+     * the journey target.
      *
      * @return {@code false} if the body already stands {@code clear} beside the line (nothing
      *     requested)
@@ -391,12 +389,12 @@ final class CrowdRelief {
      * honoured at most once per {@link #MAKE_WAY_COOLDOWN_TICKS}, never during a side step, and
      * during a path of this member's own only for a walker of another herd ({@link #stepsOffPath}).
      * The step goes through {@link #requestSideStepOutOf}. A member that sits down or rests answers
-     * only by {@link HerdBodies#answersMakeWay} (playtest 4 fix P12b, fix round 1): the ask of
-     * its own leader gets a resting member up (its resting memory is cleared, so {@code Rest} stops
-     * and the getting-up behaviour plays; the side step waits for it, {@link #continueSideStep}),
-     * once its sit-down phase has ended. A follower's ask never gets it up: the follower goes round
-     * it, waits, or after the yield time-out walks a fallback path. A refusal for lying down does
-     * not start the cooldown.
+     * only by {@link HerdBodies#answersMakeWay} (playtest 4 fix P12b, fix round 1): the ask of its
+     * own leader gets a resting member up (its resting memory is cleared, so {@code Rest} stops and
+     * the getting-up behaviour plays; the side step waits for it, {@link #continueSideStep}), once
+     * its sit-down phase has ended. A follower's ask never gets it up: the follower goes round it,
+     * waits, or after the yield time-out walks a fallback path. A refusal for lying down does not
+     * start the cooldown.
      *
      * @return {@code true} if a side step was requested
      */
@@ -544,8 +542,7 @@ final class CrowdRelief {
      *
      * @return {@code false} if none of the two runs
      */
-    boolean continueOverride(
-            ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
+    boolean continueOverride(ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
         if (this.sideStepping) {
             continueSideStep(level, group, bodies, self);
         } else if (this.unstacking) {
@@ -597,21 +594,20 @@ final class CrowdRelief {
      * walker was held by the same <b>standing</b> animal, one that does not want to move or one
      * that <b>yields</b> to it ({@link HerdSpacing#asksToMakeWay}, {@link HerdSpacing#yields}; the
      * leader of the walker's own herd is never asked, spec "Who yields: leader first": followers go
-     * round a standing leader or wait), for {@link #LEADER_BLOCKED_TICKS} (a leader) or
-     * {@link #MAKE_WAY_ASK_TICKS} (a follower) ticks in a row, by the guard (on a heading or on a
-     * path) or by a yield to it (steering stopped because that animal masked the heading it would
-     * have walked, {@link HerdSteering#yieldBlocker}). That animal is asked to step out of the
-     * walker's line, the guard's member-test direction for a guard hold ({@link
-     * BodyGuard#guardDirection}) or the yielded heading, until it is the standing hard minimum
-     * (tight where either stands in tight ground) plus {@link #SIDE_STEP_MARGIN} beside it ({@link
-     * #askToMakeWay}; a blocker that sits down refuses, and a resting one gets up only for
-     * its own leader, playtest 4 fix P12b and its fix round 1). Two walkers that meet head-on both
-     * stop; the one that goes first asks, the other one steps aside, or in a corridor walks along
-     * it away from the asker (the headings toward it are masked), which is its back-off. Between
-     * two animals that want to move, asks go one way only; an animal that does not want to move is
-     * never held, so it never asks back; and each one answers at most once per
-     * {@link #MAKE_WAY_COOLDOWN_TICKS} (sooner after a side step that found no room): requests
-     * never ping-pong. A walking blocker is not a hold.
+     * round a standing leader or wait), for {@link #LEADER_BLOCKED_TICKS} (a leader) or {@link
+     * #MAKE_WAY_ASK_TICKS} (a follower) ticks in a row, by the guard (on a heading or on a path) or
+     * by a yield to it (steering stopped because that animal masked the heading it would have
+     * walked, {@link HerdSteering#yieldBlocker}). That animal is asked to step out of the walker's
+     * line, the guard's member-test direction for a guard hold ({@link BodyGuard#guardDirection})
+     * or the yielded heading, until it is the standing hard minimum (tight where either stands in
+     * tight ground) plus {@link #SIDE_STEP_MARGIN} beside it ({@link #askToMakeWay}; a blocker that
+     * sits down refuses, and a resting one gets up only for its own leader, playtest 4 fix P12b and
+     * its fix round 1). Two walkers that meet head-on both stop; the one that goes first asks, the
+     * other one steps aside, or in a corridor walks along it away from the asker (the headings
+     * toward it are masked), which is its back-off. Between two animals that want to move, asks go
+     * one way only; an animal that does not want to move is never held, so it never asks back; and
+     * each one answers at most once per {@link #MAKE_WAY_COOLDOWN_TICKS} (sooner after a side step
+     * that found no room): requests never ping-pong. A walking blocker is not a hold.
      */
     void makeWay(ServerLevel level, DinoGroup group, LevelBodies bodies, Body self) {
         Body blocker = null;
@@ -647,8 +643,7 @@ final class CrowdRelief {
         this.makeWayTicks = 0;
         Dinosaur member = GroupManager.resolve(level, blocker.id());
         if (member != null && member.getMoveControl() instanceof HerdMoveControl control) {
-            boolean tight =
-                    this.tight.tightGround() || this.control.isInFile() || blocker.tight();
+            boolean tight = this.tight.tightGround() || this.control.isInFile() || blocker.tight();
             double least =
                     isOtherHerd
                             ? HerdSpacing.clearOfOtherHerd(self, blocker, tight)

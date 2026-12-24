@@ -169,7 +169,8 @@ class JourneyStateTest {
         JourneyState journey = roaming();
         assertTrue(journey.pathEnded(9, 0, 100));
         journey.leaderIsHeld(150);
-        // At tick 200 it is as near to its target as it ever comes, and then a block back and forth.
+        // At tick 200 it is as near to its target as it ever comes, and then a block back and
+        // forth.
         for (int now = 200; now < 800; now += 100) {
             assertTrue(journey.pathEnded(now % 200 == 0 ? 10 : 9, 0, now), "at tick " + now);
             journey.leaderIsHeld(now + 50);
@@ -254,8 +255,7 @@ class JourneyStateTest {
         assertEquals(20, HerdLeading.shoreBehind(trail, Double.NaN, 16.5), 1.0E-9);
         assertTrue(Double.isNaN(HerdLeading.shoreBehind(trail, Double.NaN, 21)));
         trail.record(26, 64, 0, LeaderTrail.Mark.SWIM, 0);
-        assertTrue(
-                Double.isNaN(HerdLeading.shoreBehind(trail, Double.NaN, 4)), "the leader swims");
+        assertTrue(Double.isNaN(HerdLeading.shoreBehind(trail, Double.NaN, 4)), "the leader swims");
     }
 
     @Test
@@ -284,8 +284,7 @@ class JourneyStateTest {
                     trail.record(
                             x, 64, 0, swims ? LeaderTrail.Mark.SWIM : LeaderTrail.Mark.NONE, 0);
                     if (swims) {
-                        journey.leaderSwims(
-                                trail.headArc(), HerdLeading.placeAhead(trail, x, 0));
+                        journey.leaderSwims(trail.headArc(), HerdLeading.placeAhead(trail, x, 0));
                     } else if (x >= bank + 0.6) {
                         journey.leaderIsOnLand(trail.headArc());
                     }

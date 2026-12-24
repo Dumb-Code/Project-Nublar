@@ -111,8 +111,7 @@ public final class LevelBodies {
         long now = level.getGameTime();
         if (snapshot.tick != now) {
             snapshot.begin(now);
-            GroupManager.forEachLoaded(
-                    level, (herd, member) -> snapshot.add(bodyOf(member, herd)));
+            GroupManager.forEachLoaded(level, (herd, member) -> snapshot.add(bodyOf(member, herd)));
         }
         return snapshot;
     }
@@ -512,8 +511,7 @@ public final class LevelBodies {
             double after = turned.gapTo(trunk);
             leavesOne |= now < HerdSpacing.leastGap(self, other) && after > now;
             boolean swingsThrough =
-                    other.herd() != self.herd()
-                            && HerdSpacing.turnCrowds(own, onTheWay, trunk, 0);
+                    other.herd() != self.herd() && HerdSpacing.turnCrowds(own, onTheWay, trunk, 0);
             anySwingsThrough |= swingsThrough;
             if (distanceSqr >= nearestSqr) {
                 continue;
@@ -649,8 +647,7 @@ public final class LevelBodies {
     }
 
     private static boolean isOnOneSpot(Neighbour neighbour) {
-        return Mth.lengthSquared(neighbour.dx(), neighbour.dz())
-                < PARTING_OFFSET * PARTING_OFFSET;
+        return Mth.lengthSquared(neighbour.dx(), neighbour.dz()) < PARTING_OFFSET * PARTING_OFFSET;
     }
 
     private static Neighbour parting(Body self, Neighbour neighbour) {

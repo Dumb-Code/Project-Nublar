@@ -72,7 +72,9 @@ public final class JourneyState {
 
     private double jumpTop;
 
-    /** The highest rise that every animal of the herd jumps ({@link LeaderJourney#roamJumpLimit}). */
+    /**
+     * The highest rise that every animal of the herd jumps ({@link LeaderJourney#roamJumpLimit}).
+     */
     private double jumpLimit;
 
     private long pauseStartTick = DinoGroup.UNSET;
@@ -120,7 +122,9 @@ public final class JourneyState {
     /** See {@link #shoreArc}. */
     private double shoreArc = Double.NaN;
 
-    /** The exact places at which the leader began and ended its last swim ({@link #waterMiddle}). */
+    /**
+     * The exact places at which the leader began and ended its last swim ({@link #waterMiddle}).
+     */
     private double swimStart = Double.NaN;
 
     private double swimEnd = Double.NaN;
@@ -322,7 +326,10 @@ public final class JourneyState {
 
     // What drives the journey.
 
-    /** The need whose own walk drives this urgent journey; {@code null} for a drag and a roaming one. */
+    /**
+     * The need whose own walk drives this urgent journey; {@code null} for a drag and a roaming
+     * one.
+     */
     HerdNeeds.@Nullable Need need() {
         return this.need;
     }
@@ -702,8 +709,8 @@ public final class JourneyState {
 
     /**
      * Whether the herd walks as one short column, with no gap between its bands, because of deep
-     * water: from the moment the leader swims until the herd is across. When the journey ends on the
-     * far bank it holds until the next one, so that no slot lies in the water.
+     * water: from the moment the leader swims until the herd is across. When the journey ends on
+     * the far bank it holds until the next one, so that no slot lies in the water.
      */
     boolean closesRanks() {
         return this.closesRanks;
