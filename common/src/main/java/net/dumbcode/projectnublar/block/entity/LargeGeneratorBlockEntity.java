@@ -6,7 +6,6 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import java.util.Objects;
 import java.util.function.BiConsumer;
-import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.machine.MachineMenu;
@@ -23,7 +22,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -34,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The Large Generator's power source, inventory, menu and smoke outlets. Game thread only. */
 public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
-        implements BalmContainerProvider, GeoBlockEntity {
+        implements GeoBlockEntity {
     /** Start value for the shortest interval between energy-only ride updates, in ticks. */
     private static final int RIDE_SYNC_TICKS = 4;
 
@@ -70,11 +68,6 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         for (int i = 0; i < cells.length; i++) {
             cells[i] = LargeGeneratorCells.cellPos(worldPosition, facing, i);
         }
-    }
-
-    @Override
-    public Container getContainer() {
-        return this;
     }
 
     @Override

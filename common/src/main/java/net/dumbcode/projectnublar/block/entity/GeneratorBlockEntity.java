@@ -4,6 +4,7 @@ import com.mojang.serialization.DynamicOps;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
@@ -37,6 +38,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -52,6 +54,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -125,7 +128,8 @@ import java.util.function.Consumer;
  * only, and the 1.20.1 energy library did reach those blocks.
  */
 public class GeneratorBlockEntity extends SyncingContainerBlockEntity
-        implements BalmEnergyStorageProvider, HoverInfoProvider, PowerSource {
+        implements WorldlyContainer, BalmContainerProvider, BalmEnergyStorageProvider,
+        HoverInfoProvider, PowerSource {
     // The compiler inlines the mod name, keeping this package independent of the root logger field.
     private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
 
@@ -196,6 +200,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     private final GeneratorRules rules;
     private final NonNullList<ItemStack> fuel;
+    private final int[] fuelSlots;
     private CompoundTag added = new CompoundTag();
     private MachineDye dye = MachineDye.NONE;
     private final List<OutsideNeighbour> neighbours = new ArrayList<>(DIRECTIONS.length);
@@ -276,6 +281,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         super(type, pos, state);
         this.rules = Objects.requireNonNull(rules);
         this.fuel = NonNullList.withSize(rules.fuelSlots(), ItemStack.EMPTY);
+        this.fuelSlots = new int[rules.fuelSlots()];
+        for (int slot = 0; slot < this.fuelSlots.length; slot++) {
+            this.fuelSlots[slot] = slot;
+        }
         this.switchedOff = rules.startsOff();
         this.sounds = new GeneratorSounds(rules.sounds());
     }
@@ -1075,10 +1084,32 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
     }
 
-    /** Returns true for fuel only ({@link FuelValues#isFuel}); hoppers obey it too. */
+    @Override
+    public final Container getContainer() {
+        return this;
+    }
+
+    /** Returns the same slots on every face. Callers must leave the shared array unchanged. */
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        return this.fuelSlots;
+    }
+
+    /** Accepts furnace fuel only in a generator that burns it. */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return this.level != null && this.level.fuelValues().isFuel(stack);
+        return this.level != null && !isCreative() && this.level.fuelValues().isFuel(stack);
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+        return canPlaceItem(slot, stack);
+    }
+
+    /** Keeps fuel in the generator. A pipe can take the bucket as soon as the lava lights. */
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return this.level != null && !this.level.fuelValues().isFuel(stack);
     }
 
     /** Returns true while the generator stands and the player is in the vanilla reach of it. */

@@ -10,6 +10,8 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorRules;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests.Pipe;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -38,11 +40,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the Basic Generator and the Creative Generator (F1.11): the burn at furnace rate,
@@ -71,6 +75,7 @@ import net.minecraft.world.phys.Vec3;
 public final class GeneratorGameTests {
     /** Where the generator stands; nothing next to it takes energy. */
     private static final BlockPos GENERATOR = new BlockPos(3, FLOOR_Y, 3);
+    private static final BlockPos LARGE_CORE = new BlockPos(8, FLOOR_Y, 8);
     /** The coal in the generator's slot. */
     private static final int COAL = 4;
     /** A full stack of coal: a container with it gives a comparator signal. */
@@ -114,6 +119,146 @@ public final class GeneratorGameTests {
     private static final int ENERGY_LINE = 4;
 
     private GeneratorGameTests() {
+    }
+
+    /** Checks a hopper that can take the empty bucket from the same slot. */
+    public static void aHopperUnderABasicGeneratorWithCoalTakesNothing(GameTestHelper helper) {
+        var generator = placeBasic(helper, GENERATOR);
+        var hopper = MachineFrameworkGameTests.placeHopper(
+                helper, GENERATOR.below(), Direction.EAST);
+        generator.setItem(0, new ItemStack(Items.BUCKET));
+        takeBucket(helper, generator, hopper);
+        hopper.clearContent();
+
+        generator.setItem(0, new ItemStack(Items.COAL, COAL));
+        helper.assertFalse(HopperBlockEntity.suckInItems(helper.getLevel(), hopper),
+                "the hopper took coal");
+        helper.assertTrue(hopper.isEmpty(), "items in the hopper");
+        helper.assertValueEqual(generator.countItem(Items.COAL), COAL, "coal left");
+        helper.succeed();
+    }
+
+    /** Checks the hopper immediately before and after the generator lights the lava. */
+    public static void afterALavaBucketBurnedTheHopperTakesTheEmptyBucket(GameTestHelper helper) {
+        var generator = placeBasic(helper, GENERATOR);
+        var hopper = MachineFrameworkGameTests.placeHopper(
+                helper, GENERATOR.below(), Direction.EAST);
+        generator.setItem(0, new ItemStack(Items.LAVA_BUCKET));
+        helper.assertFalse(HopperBlockEntity.suckInItems(helper.getLevel(), hopper),
+                "the hopper took the lava");
+        helper.assertTrue(hopper.isEmpty(), "items in the hopper before ignition");
+        helper.assertValueEqual(generator.countItem(Items.LAVA_BUCKET), 1, "lava before ignition");
+
+        generator.tick(helper.getLevel(), generator.getBlockPos(), generator.getBlockState(),
+                generator);
+        helper.assertTrue(generator.burnTicksLeft() > 0, "the lava did not light");
+        takeBucket(helper, generator, hopper);
+        helper.succeed();
+    }
+
+    private static void takeBucket(GameTestHelper helper, GeneratorBlockEntity generator,
+            HopperBlockEntity hopper) {
+        helper.assertValueEqual(generator.countItem(Items.BUCKET), 1, "bucket before pull");
+        helper.assertTrue(HopperBlockEntity.suckInItems(helper.getLevel(), hopper),
+                "the hopper missed the empty bucket");
+        helper.assertValueEqual(hopper.countItem(Items.BUCKET), 1, "bucket in the hopper");
+        helper.assertTrue(generator.isEmpty(), "an item stayed in the generator");
+    }
+
+    /** Checks fuel at all faces of the Basic Generator and the Large Generator's core and part. */
+    public static void aPipePutsCoalIntoBothGeneratorsThroughEachSideAndTakesNoneOut(
+            GameTestHelper helper, Pipe pipe) {
+        var basic = placeBasic(helper, GENERATOR);
+        var large = placeLarge(helper);
+        for (Direction side : Direction.values()) {
+            checkFuel(helper, pipe, basic, GENERATOR, side);
+            checkFuel(helper, pipe, large, LARGE_CORE, side);
+            checkFuel(helper, pipe, large, LARGE_CORE.above(), side);
+        }
+        helper.succeed();
+    }
+
+    /** Checks that a pipe reaches all four slots and leaves coal in the other slots. */
+    public static void fromALargeGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
+            GameTestHelper helper, Pipe pipe) {
+        var large = placeLarge(helper);
+        for (Direction side : Direction.values()) {
+            for (int bucketSlot = 0; bucketSlot < 4; bucketSlot++) {
+                checkBucket(helper, pipe, large, LARGE_CORE, side, bucketSlot);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Checks fuel and empty buckets without a face, including a lookup at a part cell. */
+    public static void aPipeWithNoSideFollowsTheSameRule(GameTestHelper helper, Pipe pipe) {
+        var basic = placeBasic(helper, GENERATOR);
+        checkFuel(helper, pipe, basic, GENERATOR, null);
+        basic.setItem(0, new ItemStack(Items.BUCKET));
+        helper.assertValueEqual(pipe.move(helper.getLevel(), basic.getBlockPos(),
+                new ItemStack(Items.BUCKET), ItemStack.EMPTY, true), 1, "Basic bucket");
+        helper.assertTrue(basic.isEmpty(), "the Basic Generator kept the bucket");
+
+        var large = placeLarge(helper);
+        for (BlockPos cell : List.of(LARGE_CORE, LARGE_CORE.above())) {
+            checkFuel(helper, pipe, large, cell, null);
+            checkBucket(helper, pipe, large, cell, null, 3);
+        }
+
+        BlockPos creativePos = GENERATOR.east(2);
+        helper.setBlock(creativePos, BlockInit.CREATIVE_GENERATOR.get());
+        var creative = helper.getBlockEntity(creativePos, GeneratorBlockEntity.class);
+        helper.assertValueEqual(pipe.move(helper.getLevel(), creative.getBlockPos(),
+                ItemStack.EMPTY, new ItemStack(Items.COAL), true), 0, "Creative fuel");
+        helper.assertTrue(creative.isEmpty(), "the Creative Generator took coal");
+        helper.succeed();
+    }
+
+    private static LargeGeneratorBlockEntity placeLarge(GameTestHelper helper) {
+        var player = MachineFrameworkGameTests.makeMenuPlayer(helper, LARGE_CORE);
+        player.setYRot(Direction.NORTH.toYRot());
+        player.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(BlockInit.LARGE_GENERATOR.get()));
+        var placed = MachineFrameworkGameTests.use(
+                helper, player, LARGE_CORE.below(), Direction.UP);
+        helper.assertTrue(placed.consumesAction(), "could not place the Large Generator");
+        return helper.getBlockEntity(LARGE_CORE, LargeGeneratorBlockEntity.class);
+    }
+
+    private static void checkFuel(GameTestHelper helper, Pipe pipe, GeneratorBlockEntity generator,
+            BlockPos cell, @Nullable Direction side) {
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(cell);
+        String where = " at " + cell + " through " + side;
+        var coal = new ItemStack(Items.COAL, COAL);
+        helper.assertValueEqual(pipe.move(level, pos, side, ItemStack.EMPTY, coal, true),
+                COAL, "coal in" + where);
+        helper.assertValueEqual(generator.countItem(Items.COAL), COAL, "inserted coal" + where);
+        helper.assertValueEqual(pipe.move(level, pos, side, coal, ItemStack.EMPTY, true),
+                0, "coal out" + where);
+        helper.assertValueEqual(generator.countItem(Items.COAL), COAL, "coal left" + where);
+        generator.clearContent();
+        helper.assertValueEqual(pipe.move(level, pos, side, ItemStack.EMPTY,
+                new ItemStack(Items.BUCKET), true), 0, "empty bucket in" + where);
+        helper.assertTrue(generator.isEmpty(), "non-fuel in the generator" + where);
+    }
+
+    private static void checkBucket(GameTestHelper helper, Pipe pipe,
+            LargeGeneratorBlockEntity large, BlockPos cell, @Nullable Direction side,
+            int bucketSlot) {
+        for (int slot = 0; slot < 4; slot++) {
+            large.setItem(slot, new ItemStack(slot == bucketSlot ? Items.BUCKET : Items.COAL));
+        }
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(cell);
+        String where = " at " + cell + " through " + side + ", bucket in slot " + bucketSlot;
+        helper.assertValueEqual(pipe.move(level, pos, side, new ItemStack(Items.BUCKET),
+                ItemStack.EMPTY, true), 1, "bucket out" + where);
+        helper.assertTrue(large.getItem(bucketSlot).isEmpty(), "bucket stayed" + where);
+        helper.assertValueEqual(pipe.move(level, pos, side, new ItemStack(Items.COAL, 3),
+                ItemStack.EMPTY, true), 0, "coal out" + where);
+        helper.assertValueEqual(large.countItem(Items.COAL), 3, "coal left" + where);
+        large.clearContent();
     }
 
     /**

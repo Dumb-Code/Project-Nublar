@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import dev.architectury.registry.registries.RegistrySupplier;
-import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -83,15 +82,6 @@ public class BlockInit {
     public static final MachineRegistration<IncubatorBlockEntity> INCUBATOR =
             MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
                     IncubatorMachine.DEFINITION, IncubatorBlockEntity::new, IncubatorBlock::new);
-
-    /**
-     * The machines that give a pipe with no face the rules of a pipe at a face. The item wrappers
-     * of both loaders ask a machine less for a lookup with no face, so each loader answers it for
-     * these machines itself ({@code MachineItemLookup}). The Sequencer is not one of them: its pipe
-     * GameTest takes the drive and the sample out with no face.
-     */
-    public static final List<MachineRegistration<?>> FACE_RULES_FOR_EVERY_PIPE =
-            List.of(PROCESSOR_MACHINE, EGG_PRINTER, INCUBATOR);
 
     public static DeferredSupplier<Block> ELECTRIC_FENCE = registerBlock("electric_fence",
             properties -> new ElectricFenceBlock(properties.noLootTable().noOcclusion()));

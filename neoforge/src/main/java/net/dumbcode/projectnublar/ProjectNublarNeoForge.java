@@ -21,7 +21,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -98,6 +100,27 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
                 FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
                         helper, new NeoForgeConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("apipewithnosidefollowsthesamerule", () -> helper ->
+                GeneratorGameTests.aPipeWithNoSideFollowsTheSameRule(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("fromalargegeneratorwithcoalandanemptybucketonlythebucketcomesout", () -> helper ->
+                GeneratorGameTests.fromALargeGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("apipeputscoalintobothgeneratorsthrougheachsideandtakesnoneout", () -> helper ->
+                GeneratorGameTests.aPipePutsCoalIntoBothGeneratorsThroughEachSideAndTakesNoneOut(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("theincubatortakesplantmatterfromapipeandgivesnothingout", () -> helper ->
+                MachinePipeGameTests.theIncubatorTakesPlantMatterFromAPipeAndGivesNothingOut(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackchangesnothing", () -> helper ->
+                MachinePipeGameTests.aTransferThatIsTakenBackChangesNothing(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("achipatankupgradeandtheinputofarunstay", () -> helper ->
+                MachinePipeGameTests.aChipATankUpgradeAndTheInputOfARunStay(
+                        helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("themachinesowninputsgoinanditsoutputcomesout", () -> helper ->
+                MachinePipeGameTests.theMachinesOwnInputsGoInAndItsOutputComesOut(
+                        helper, NeoForgeItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",

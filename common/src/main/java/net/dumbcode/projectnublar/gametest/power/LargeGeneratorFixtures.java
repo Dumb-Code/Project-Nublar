@@ -88,7 +88,7 @@ public record LargeGeneratorFixtures(
         core.setChanged();
     }
 
-    /** Checks a pipe's insert, aborted extract and committed extract on an empty generator. */
+    /** Checks that the pipe can take only the bucket. Leaves the core empty for the next cell. */
     public void checkFuelTransfer(BlockPos cellPos, SequencerPipeGameTests.Pipe pipe) {
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(cellPos);
@@ -97,11 +97,22 @@ public record LargeGeneratorFixtures(
                 pipe.move(level, pos, ItemStack.EMPTY, coal, true), 2, "insert at " + cellPos);
         helper.assertValueEqual(core.countItem(Items.COAL), 2, "fuel after insert");
         helper.assertValueEqual(
-                pipe.move(level, pos, coal, ItemStack.EMPTY, false), 2, "trial at " + cellPos);
-        helper.assertValueEqual(core.countItem(Items.COAL), 2, "fuel after rollback");
+                pipe.move(level, pos, coal, ItemStack.EMPTY, false), 0, "trial at " + cellPos);
         helper.assertValueEqual(
-                pipe.move(level, pos, coal, ItemStack.EMPTY, true), 2, "extract at " + cellPos);
-        helper.assertValueEqual(core.countItem(Items.COAL), 0, "fuel after extract");
+                pipe.move(level, pos, coal, ItemStack.EMPTY, true), 0, "extract at " + cellPos);
+        helper.assertValueEqual(core.countItem(Items.COAL), 2, "fuel after refusal");
+
+        var bucket = new ItemStack(Items.BUCKET);
+        core.setItem(1, bucket.copy());
+        helper.assertValueEqual(
+                pipe.move(level, pos, bucket, ItemStack.EMPTY, false), 1, "trial at " + cellPos);
+        helper.assertValueEqual(core.countItem(Items.BUCKET), 1, "bucket after rollback");
+        helper.assertValueEqual(
+                pipe.move(level, pos, bucket, ItemStack.EMPTY, true), 1, "bucket at " + cellPos);
+        helper.assertValueEqual(core.countItem(Items.BUCKET), 0, "bucket after extract");
+        helper.assertValueEqual(core.countItem(Items.COAL), 2, "fuel after bucket extract");
+        core.clearContent();
+        core.setChanged();
     }
 
     /** Fills the energy buffer without burning fuel. */

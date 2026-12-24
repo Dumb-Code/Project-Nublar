@@ -2435,7 +2435,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("machinepacketgates"), true),
             new TestEntry("onlyavalidmenucanswitchmachines", HerdGameTests.ARENA, 20,
                     environment("machinepacketgates"), true),
-            fossilTest("afossilblockinamodcavestoresthegroupofthelandabove", 20));
+            fossilTest("afossilblockinamodcavestoresthegroupofthelandabove", 20),
+            machineTest("themachinesowninputsgoinanditsoutputcomesout", 20),
+            machineTest("achipatankupgradeandtheinputofarunstay", 20),
+            machineTest("atransferthatistakenbackchangesnothing", 20),
+            machineTest("theincubatortakesplantmatterfromapipeandgivesnothingout", 20),
+            machineTest("ahopperunderabasicgeneratorwithcoaltakesnothing", 20),
+            machineTest("afteralavabucketburnedthehoppertakestheemptybucket", 20),
+            machineTest("apipeputscoalintobothgeneratorsthrougheachsideandtakesnoneout", 20),
+            machineTest("fromalargegeneratorwithcoalandanemptybucketonlythebucketcomesout", 20),
+            machineTest("apipewithnosidefollowsthesamerule", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

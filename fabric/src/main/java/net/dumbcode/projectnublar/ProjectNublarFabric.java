@@ -20,7 +20,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachinePipeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
@@ -118,6 +120,27 @@ public class ProjectNublarFabric implements ModInitializer {
         GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
                 FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
                         helper, new FabricConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("apipewithnosidefollowsthesamerule", () -> helper ->
+                GeneratorGameTests.aPipeWithNoSideFollowsTheSameRule(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("fromalargegeneratorwithcoalandanemptybucketonlythebucketcomesout", () -> helper ->
+                GeneratorGameTests.fromALargeGeneratorWithCoalAndAnEmptyBucketOnlyTheBucketComesOut(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("apipeputscoalintobothgeneratorsthrougheachsideandtakesnoneout", () -> helper ->
+                GeneratorGameTests.aPipePutsCoalIntoBothGeneratorsThroughEachSideAndTakesNoneOut(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("theincubatortakesplantmatterfromapipeandgivesnothingout", () -> helper ->
+                MachinePipeGameTests.theIncubatorTakesPlantMatterFromAPipeAndGivesNothingOut(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("atransferthatistakenbackchangesnothing", () -> helper ->
+                MachinePipeGameTests.aTransferThatIsTakenBackChangesNothing(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("achipatankupgradeandtheinputofarunstay", () -> helper ->
+                MachinePipeGameTests.aChipATankUpgradeAndTheInputOfARunStay(
+                        helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("themachinesowninputsgoinanditsoutputcomesout", () -> helper ->
+                MachinePipeGameTests.theMachinesOwnInputsGoInAndItsOutputComesOut(
+                        helper, FabricItemPipe::move));
         MachineFluidStorage.register();
         MachineItemLookup.register();
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",

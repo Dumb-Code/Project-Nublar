@@ -2962,6 +2962,10 @@ public final class GameTestInit {
                 () -> MachineClickGameTests::aCreativeCloneAddsExactlyTheClonedStack);
         TEST_FUNCTIONS.register("afossilblockinamodcavestoresthegroupofthelandabove",
                 () -> FossilGameTests::aFossilBlockInAModCaveStoresTheGroupOfTheLandAbove);
+        TEST_FUNCTIONS.register("ahopperunderabasicgeneratorwithcoaltakesnothing",
+                () -> GeneratorGameTests::aHopperUnderABasicGeneratorWithCoalTakesNothing);
+        TEST_FUNCTIONS.register("afteralavabucketburnedthehoppertakestheemptybucket",
+                () -> GeneratorGameTests::afterALavaBucketBurnedTheHopperTakesTheEmptyBucket);
     }
 
     private GameTestInit() {

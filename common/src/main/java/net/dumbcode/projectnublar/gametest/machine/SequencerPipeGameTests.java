@@ -4,11 +4,13 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The GameTest of a pipe that only tests a transfer (F1.4 final fixes). Both loaders' item transfer
@@ -44,24 +46,35 @@ public final class SequencerPipeGameTests {
     @FunctionalInterface
     public interface Pipe {
         /**
-         * Takes one stack out of the machine at a cell and puts another one in, in one transaction,
-         * with no block face.
+         * Takes one stack out and puts another in through the same lookup in one transaction.
          *
          * @param level the level
          * @param cell the cell of the machine, an absolute position
+         * @param side the face of the cell, or null for a request without a face
          * @param take the stack to take out; empty for none
          * @param put the stack to put in; empty for none
          * @param commit true to keep the change, false to give it up
          * @return the number of items that moved, both ways together
          */
-        int move(ServerLevel level, BlockPos cell, ItemStack take, ItemStack put, boolean commit);
+        int move(
+                ServerLevel level,
+                BlockPos cell,
+                @Nullable Direction side,
+                ItemStack take,
+                ItemStack put,
+                boolean commit);
+
+        /** Requests the same transfer without specifying a face. */
+        default int move(
+                ServerLevel level, BlockPos cell, ItemStack take, ItemStack put, boolean commit) {
+            return move(level, cell, null, take, put, commit);
+        }
     }
 
     /**
-     * A pipe at the master cell, then one at a part cell, tests a transfer of each ingredient, a
-     * swap of the drive and a take-out of the sample, and gives each up, in the middle of a run:
-     * the four levels stay 0, also after the next ticks, and the run goes on from where it was. The
-     * same ingredients, moved for good, then fill the levels.
+     * A pipe at the master and at a part tests each ingredient during a run. The Sequencer refuses
+     * a drive swap and a sample removal. The run continues and the four levels stay at zero until
+     * the pipe commits the ingredients.
      *
      * @param helper the test's helper
      * @param pipe the loader's pipe
@@ -83,8 +96,9 @@ public final class SequencerPipeGameTests {
                             helper.assertTrue(before[0] > 0, "the run did not start");
                             for (BlockPos cell : new BlockPos[] {MASTER, MASTER.above()}) {
                                 moveIngredients(helper, pipe, cell, false);
-                                move(helper, pipe, cell, drive, hardDrive(), false);
-                                move(helper, pipe, cell, sample, ItemStack.EMPTY, false);
+                                isRefused(helper, pipe, cell, drive, hardDrive());
+                                isRefused(helper, pipe, cell, sample, ItemStack.EMPTY);
+                                assertInputs(helper, sequencer, drive, sample);
                             }
                             assertLevels(helper, sequencer, 0, 0, "after the tests");
                             helper.assertValueEqual(
@@ -110,25 +124,37 @@ public final class SequencerPipeGameTests {
 
     private static void moveIngredients(
             GameTestHelper helper, Pipe pipe, BlockPos cell, boolean commit) {
-        move(helper, pipe, cell, ItemStack.EMPTY, new ItemStack(Items.WATER_BUCKET), commit);
-        move(helper, pipe, cell, ItemStack.EMPTY, new ItemStack(Items.BONE_MEAL, MATTER), commit);
-        move(helper, pipe, cell, ItemStack.EMPTY, new ItemStack(Items.SUGAR, MATTER), commit);
-        move(helper, pipe, cell, ItemStack.EMPTY, new ItemStack(Items.OAK_LEAVES, MATTER), commit);
+        moves(helper, pipe, cell, new ItemStack(Items.WATER_BUCKET), commit);
+        moves(helper, pipe, cell, new ItemStack(Items.BONE_MEAL, MATTER), commit);
+        moves(helper, pipe, cell, new ItemStack(Items.SUGAR, MATTER), commit);
+        moves(helper, pipe, cell, new ItemStack(Items.OAK_LEAVES, MATTER), commit);
     }
 
-    /** Moves the two stacks through the pipe and checks that the Sequencer took part in full. */
-    private static void move(
+    private static void moves(
+            GameTestHelper helper, Pipe pipe, BlockPos cell, ItemStack put, boolean commit) {
+        int moved =
+                pipe.move(
+                        helper.getLevel(), helper.absolutePos(cell), ItemStack.EMPTY, put, commit);
+        helper.assertValueEqual(moved, put.getCount(), "insert " + put + " at " + cell);
+    }
+
+    private static void isRefused(
+            GameTestHelper helper, Pipe pipe, BlockPos cell, ItemStack take, ItemStack put) {
+        int moved = pipe.move(helper.getLevel(), helper.absolutePos(cell), take, put, false);
+        helper.assertValueEqual(moved, 0, "pipe at " + cell + " took " + take + " or put " + put);
+    }
+
+    private static void assertInputs(
             GameTestHelper helper,
-            Pipe pipe,
-            BlockPos cell,
-            ItemStack take,
-            ItemStack put,
-            boolean commit) {
-        int moved = pipe.move(helper.getLevel(), helper.absolutePos(cell), take, put, commit);
-        helper.assertValueEqual(
-                moved,
-                take.getCount() + put.getCount(),
-                "items that the pipe at " + cell + " moved: out " + take + ", in " + put);
+            SequencerBlockEntity sequencer,
+            ItemStack drive,
+            ItemStack sample) {
+        helper.assertTrue(
+                ItemStack.matches(sequencer.getItem(SequencerMachine.SLOT_STORAGE), drive),
+                "the pipe changed the drive");
+        helper.assertTrue(
+                ItemStack.matches(sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT), sample),
+                "the pipe changed the sample");
     }
 
     private static ItemStack hardDrive() {

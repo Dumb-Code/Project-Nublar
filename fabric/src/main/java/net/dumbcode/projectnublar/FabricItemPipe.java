@@ -5,21 +5,25 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
-/**
- * The pipe of the Sequencer's pipe GameTest on Fabric ({@code SequencerPipeGameTests.Pipe}): item
- * transfers through the Fabric Transfer API.
- */
+/** The machine and generator GameTests' pipe through the Fabric Transfer API. */
 final class FabricItemPipe {
     private FabricItemPipe() {
         throw new AssertionError("No instances");
     }
 
     static int move(
-            ServerLevel level, BlockPos cell, ItemStack take, ItemStack put, boolean commit) {
-        Storage<ItemVariant> storage = ItemStorage.SIDED.find(level, cell, null);
+            ServerLevel level,
+            BlockPos cell,
+            @Nullable Direction side,
+            ItemStack take,
+            ItemStack put,
+            boolean commit) {
+        Storage<ItemVariant> storage = ItemStorage.SIDED.find(level, cell, side);
         if (storage == null) {
             return 0;
         }
