@@ -1,13 +1,22 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.RiderSeats.Tilt;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -212,6 +221,49 @@ class RiderSeatsTest {
         Arrays.fill(server.stance(VehicleKind.TRUCK).tops(), 0.0);
         server.stand(VehicleKind.TRUCK, pose, 64.5, 0.2, 103);
         assertEquals(-0.4, server.height(), CLOSE);
+    }
+
+    /** The game looks for a block 0.24 around the eyes, and so does the limit for them. */
+    @Test
+    void aCeilingBesideTheEyesCountsAsOneOverThem() {
+        TestBootstrap.ensure();
+        BlockGetter roof = new Roof();
+        assertTrue(RiderSeats.hasCeiling(roof, 3.5, 67.2, 5.5), "under it");
+        assertTrue(RiderSeats.hasCeiling(roof, 2.8, 67.2, 5.5), "0.2 beside it");
+        assertTrue(RiderSeats.hasCeiling(roof, 3.5, 67.2, 6.2), "0.2 behind it");
+        assertFalse(RiderSeats.hasCeiling(roof, 2.7, 67.2, 5.5), "0.3 beside it");
+        assertTrue(RiderSeats.hasCeiling(roof, 3.5, 66.6, 5.5), "1.4 below it");
+        assertFalse(RiderSeats.hasCeiling(roof, 3.5, 66.4, 5.5), "1.6 below it");
+        assertFalse(RiderSeats.hasCeiling(roof, 3.5, 69.1, 5.5), "above it");
+    }
+
+    /** One block of stone in the air, at 3, 68, 5. */
+    private static final class Roof implements BlockGetter {
+        @Override
+        public BlockState getBlockState(BlockPos place) {
+            boolean isRoof = place.getX() == 3 && place.getY() == 68 && place.getZ() == 5;
+            return (isRoof ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos place) {
+            return getBlockState(place).getFluidState();
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos place) {
+            return null;
+        }
+
+        @Override
+        public int getHeight() {
+            return 384;
+        }
+
+        @Override
+        public int getMinY() {
+            return -64;
+        }
     }
 
     /** Puts a truck on even ground at a height from the place of the vehicle. */

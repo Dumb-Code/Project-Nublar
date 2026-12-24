@@ -303,6 +303,11 @@ public final class WheelGround implements GroundPose.Heights {
         lastX = Double.NaN;
     }
 
+    /** Returns whether the next read is that of a car that has just come here. */
+    boolean hasForgotten() {
+        return Double.isNaN(lastX);
+    }
+
     /** Returns whether the last read was for this place. */
     public boolean isAt(double x, double y, double z, float yawDegrees) {
         return x == lastX && y == lastY && z == lastZ && yawDegrees == lastYaw;
@@ -745,6 +750,14 @@ public final class WheelGround implements GroundPose.Heights {
 
     private double worldZ(double forward, double left) {
         return placeZ + left * sin + forward * cos;
+    }
+
+    /**
+     * Returns the top of a block column at the place of the last read, in the world. It asks the
+     * world only for a column that the read did not need.
+     */
+    double columnTop(int x, int z) {
+        return top(x, z);
     }
 
     private double top(int x, int z) {

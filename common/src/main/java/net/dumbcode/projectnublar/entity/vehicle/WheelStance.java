@@ -25,7 +25,16 @@ public final class WheelStance {
     public static final double SETTLED = 0.05;
 
     /** The share of the pitch of a ramp that a car takes on while it drives its wheelbase. */
-    private static final double PITCH_SHARE = 0.7;
+    private static final double JEEP_PITCH_SHARE = 0.7;
+
+    /** The middle axle of a truck lifts it in a shorter way than its whole wheelbase. */
+    private static final double TRUCK_PITCH_SHARE = 1.25;
+
+    /**
+     * The tyres of a Jeep may be this much deeper in the ground than its springs lift them, in
+     * blocks. So its body skips the small edges of a ramp, and its driver does not hop on them.
+     */
+    private static final double JEEP_SINKS = 0.15;
 
     /**
      * Blocks carry a car with no other ground when a wheel is this far in them, in blocks. The
@@ -44,6 +53,10 @@ public final class WheelStance {
 
     private final VehicleSpec spec;
     private final double travel;
+    private final double pitchShare;
+
+    /** How far a wheel may be in its ground before the springs lift it, in blocks. */
+    private final double deepest;
 
     /** Per wheel: the height of its ground in the world, and whether it has one. */
     private final double[] ground;
@@ -63,7 +76,10 @@ public final class WheelStance {
      */
     public WheelStance(VehicleKind kind) {
         spec = kind.spec();
-        travel = BodySprings.Setting.STRONG.travel(kind == VehicleKind.TRUCK);
+        boolean heavy = kind == VehicleKind.TRUCK;
+        travel = BodySprings.Setting.STRONG.travel(heavy);
+        pitchShare = heavy ? TRUCK_PITCH_SHARE : JEEP_PITCH_SHARE;
+        deepest = heavy ? travel : travel + JEEP_SINKS;
         ground = new double[spec.wheelCount()];
         touches = new boolean[spec.wheelCount()];
         tops = new double[spec.wheelCount()];
@@ -76,7 +92,7 @@ public final class WheelStance {
      * VehicleTerrain#groundPose} must have looked at the ground of this place before.
      */
     public void readTops(VehicleEntity vehicle) {
-        WheelGround wheels = VehicleTerrain.lastWheels(vehicle);
+        WheelGround wheels = VehicleTerrain.lastDrawnWheels(vehicle);
         for (int wheel = 0; wheel < tops.length; wheel++) {
             tops[wheel] = wheels.top(wheel);
         }
@@ -155,10 +171,10 @@ public final class WheelStance {
 
     /**
      * Returns the least height in the world of a tilted body: the lowest wheel is on its ground
-     * there, and the others are in it by no more than their springs can lift them.
+     * there, and the others are in it by about as much as their springs can lift them.
      */
     public double lowest(double pitch, double roll) {
-        double lowest = highest(pitch, roll) - travel;
+        double lowest = highest(pitch, roll) - deepest;
         double least = Double.POSITIVE_INFINITY;
         for (int wheel = 0; wheel < ground.length; wheel++) {
             if (touches[wheel]) {
@@ -200,7 +216,7 @@ public final class WheelStance {
      * @param way how far the car has gone in the tick, in blocks
      */
     public double mostPitch(double way) {
-        return Math.max(MAX_TURN, PITCH_SHARE * Math.toDegrees(way / spec.wheelbase()));
+        return Math.max(MAX_TURN, pitchShare * Math.toDegrees(way / spec.wheelbase()));
     }
 
     /**

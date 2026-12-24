@@ -145,6 +145,11 @@ public final class BodyMotion {
     private double pitch;
 
     private double oldPitch;
+
+    /** The pitch for the tilt of the driver's camera: it follows {@link #pitch} more calmly. */
+    private double viewPitch;
+
+    private double oldViewPitch;
     private double roll;
     private double oldRoll;
 
@@ -358,6 +363,7 @@ public final class BodyMotion {
         double drawnY = tick.oldY + height;
         oldHeight = height;
         oldPitch = pitch;
+        oldViewPitch = viewPitch;
         oldRoll = roll;
         System.arraycopy(wheelOffset, 0, oldWheelOffset, 0, wheelOffset.length);
 
@@ -376,6 +382,7 @@ public final class BodyMotion {
             cameFromCable = tick.hangs || (cameFromCable && (tilted || tick.flies()));
             height = nextHeight(tick, drawnY) - tick.y;
         }
+        viewPitch += Math.clamp(pitch - viewPitch, -MAX_TURN, MAX_TURN);
         moveWheels(tick, first);
         moveSprings(tick, first, drawnY);
         shake(tick);
@@ -401,6 +408,8 @@ public final class BodyMotion {
     /** A vehicle that has just come into view does not move there from the zero of its fields. */
     private void keepAsOld() {
         oldPitch = pitch;
+        viewPitch = pitch;
+        oldViewPitch = pitch;
         oldRoll = roll;
         oldHeight = height;
         System.arraycopy(wheelOffset, 0, oldWheelOffset, 0, wheelOffset.length);
@@ -688,6 +697,7 @@ public final class BodyMotion {
         out.kind = kind;
         out.pivotForward = ground == null ? 0.0 : ground.pivotForward();
         out.pitch = Math.toRadians(Mth.lerp(partialTick, oldPitch, pitch));
+        out.viewPitch = Math.toRadians(Mth.lerp(partialTick, oldViewPitch, viewPitch));
         out.roll = Math.toRadians(Mth.lerp(partialTick, oldRoll, roll));
         out.height = Mth.lerp(partialTick, oldHeight, height);
         out.nose = Mth.lerp(partialTick, springs.oldNoseRadians(), springs.noseRadians());
@@ -739,6 +749,7 @@ public final class BodyMotion {
         private VehicleKind kind = VehicleKind.JEEP;
         private double pivotForward;
         private double pitch;
+        private double viewPitch;
         private double roll;
         private double height;
         private double nose;
@@ -779,6 +790,14 @@ public final class BodyMotion {
         /** Returns the pitch of the body with its springs in radians; above 0 = nose up. */
         double bodyPitch() {
             return pitch + nose;
+        }
+
+        /**
+         * Returns {@link #bodyPitch} for the tilt of the driver's camera. A ramp at top speed turns
+         * the body by up to 17 degrees in a tick; the view follows by at most 4.9.
+         */
+        double viewPitch() {
+            return viewPitch + nose;
         }
 
         /** Returns the roll of the body with its springs in radians; above 0 = right side up. */

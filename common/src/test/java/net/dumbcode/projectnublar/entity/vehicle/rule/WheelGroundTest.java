@@ -79,7 +79,6 @@ class WheelGroundTest {
         assertPose(jeep, 0.5, 16.5, 0.0, 0.05);
     }
 
-    /** The car stands on the ground, and what is higher beside it is not under its wheels. */
     /** The picture rolls its wheels over the real blocks. */
     @Test
     void eachWheelKnowsTheRealTopOfItsOwnBlockColumn() {
@@ -99,6 +98,7 @@ class WheelGroundTest {
         assertEquals(0.0, jeep.ground.top(1), 1.0E-9);
     }
 
+    /** The car stands on the ground, and what is higher beside it is not under its wheels. */
     @Test
     void aKerbOrAWallBesideTheCarDoesNotLiftIt() {
         for (Car car : cars()) {

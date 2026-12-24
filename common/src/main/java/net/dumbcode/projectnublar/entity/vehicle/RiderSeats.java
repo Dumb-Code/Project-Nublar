@@ -3,9 +3,8 @@ package net.dumbcode.projectnublar.entity.vehicle;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,6 +33,9 @@ public final class RiderSeats {
 
     /** A tilt lifts eyes over the top of the vehicle by less than this, in blocks. */
     private static final double CEILING_REACH = 1.5;
+
+    /** The game hurts a player when a block is this near to his eyes on any side, in blocks. */
+    private static final double HEAD_ROOM = 0.24;
 
     /** A vehicle that goes up or down by more than this in one tick was teleported, in blocks. */
     private static final double TELEPORT = 3.0;
@@ -106,16 +108,21 @@ public final class RiderSeats {
      * @param z the eyes in the world
      */
     public static double highestForEyes(VehicleEntity vehicle, double x, double z) {
-        Level level = vehicle.level();
         double top = topForEyes(vehicle.spec(), vehicle.variation(), vehicle.coversRiders());
-        int highest = Mth.floor(vehicle.getY() + top + CEILING_REACH);
-        for (int y = Mth.floor(vehicle.getY() + top); y <= highest; y++) {
-            BlockPos above = BlockPos.containing(x, y, z);
+        boolean isLimited = hasCeiling(vehicle.level(), x, vehicle.getY() + top, z);
+        return isLimited ? top : Double.POSITIVE_INFINITY;
+    }
+
+    /** Returns whether eyes that go up from a place soon come near a block that hurts them. */
+    static boolean hasCeiling(BlockGetter level, double x, double y, double z) {
+        BlockPos from = BlockPos.containing(x - HEAD_ROOM, y, z - HEAD_ROOM);
+        BlockPos to = BlockPos.containing(x + HEAD_ROOM, y + CEILING_REACH, z + HEAD_ROOM);
+        for (BlockPos above : BlockPos.betweenClosed(from, to)) {
             if (level.getBlockState(above).isSuffocating(level, above)) {
-                return top;
+                return true;
             }
         }
-        return Double.POSITIVE_INFINITY;
+        return false;
     }
 
     /**

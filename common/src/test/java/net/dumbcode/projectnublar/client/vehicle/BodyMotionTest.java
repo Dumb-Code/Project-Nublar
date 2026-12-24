@@ -143,7 +143,8 @@ class BodyMotionTest {
             double gap,
             double[] riders,
             double sunk,
-            double inBlocks) {}
+            double inBlocks,
+            double viewPitch) {}
 
     /** A vehicle on its way, seen by its driver or by another player. */
     private static final class Ride {
@@ -219,8 +220,10 @@ class BodyMotionTest {
             return highest;
         }
 
+        /** Reads the ground for the car itself, or deeper for its picture. */
         private GroundPose groundPose(WheelGround reader, GroundPose out, Vec3 place) {
-            double lowest = place.y - kind.spec().length() / 2.0;
+            double deepest = kind == VehicleKind.TRUCK ? 10.45 : 5.49;
+            double lowest = place.y - (reader == wheels ? deepest : kind.spec().length() / 2.0);
             WheelGround.Columns columns =
                     (column, row) -> {
                         double top = land.mean(column, row);
@@ -374,7 +377,15 @@ class BodyMotionTest {
                             gapToTheDrawnHead(middle),
                             eyesOfTheRiders(),
                             deepestTyre(this::smoothGround),
-                            deepestTyre(this::blocksUnder)));
+                            deepestTyre(this::blocksUnder),
+                            pitchOfTheView()));
+        }
+
+        /** Returns the pitch in degrees with which the camera of the driver tilts, no springs. */
+        private double pitchOfTheView() {
+            BodyMotion.Pose pose = motion.drawnPose(1.0F);
+            double springs = pose.bodyPitch() - pose.groundPitch();
+            return Math.toDegrees(pose.viewPitch() - springs);
         }
 
         /** Returns the height in the world of the eyes of each rider's entity. */
@@ -648,8 +659,12 @@ class BodyMotionTest {
     private static void assertSmooth(Ride ride) {
         // A ramp turns a fast car as fast as it lifts its axles, one after the other.
         double way = Math.toDegrees(ride.speed / 20.0 / ride.kind.spec().wheelbase());
-        double mostPitch = Math.max(MOST_TURN, 0.7 * way) + ROUNDING;
+        boolean truck = ride.kind == VehicleKind.TRUCK;
+        double share = truck ? 1.25 : 0.7;
+        double mostPitch = Math.max(MOST_TURN, share * way) + ROUNDING;
         assertTrue(ride.largestStep(Seen::pitch) <= mostPitch, ride::table);
+        // The camera of the driver tilts more calmly.
+        assertTrue(ride.largestStep(Seen::viewPitch) <= MOST_TURN + ROUNDING, ride::table);
         assertTrue(ride.largestStep(Seen::roll) <= MOST_TURN + ROUNDING, ride::table);
         // The nose sinks by 1.26 degrees per tick in the air, and a landing lifts it at once.
         assertTrue(ride.largestJerk(Seen::pitch) <= 1.27, ride::table);
@@ -673,9 +688,10 @@ class BodyMotionTest {
         }
         assertTrue(ride.largestStart(Seen::roll) <= 1.6 + ROUNDING, ride::table);
         for (Seen moment : ride.seen) {
-            // A rider sees the car from where he is drawn, also between two ticks. In a turn of
-            // 17.5 degrees in one tick his straight way between them leaves the arc by 0.028.
-            assertTrue(moment.gap < 0.03, ride::table);
+            // A rider sees the car from where he is drawn, also between two ticks. In a fast turn
+            // of the pitch his straight way between them leaves the arc: by 0.028 in a Jeep, and by
+            // 0.048 in a truck at 28; the top speed of a truck is 20.
+            assertTrue(moment.gap < (truck && ride.speed > 20.0 ? 0.05 : 0.03), ride::table);
             // Only the landing presses the springs, never an edge under a wheel. Another player
             // hears of the landing while he still sees the car a block above the ground.
             assertTrue(moment.y < 2.0 || Math.abs(moment.lift) < 0.04, ride::table);
@@ -737,17 +753,37 @@ class BodyMotionTest {
             }
         }
         for (Ride ride : rides) {
-            assertTrue(ride.largestStep(Seen::sunk) < 0.25, ride::table);
-            assertEquals(0, ride.longestAbove(Seen::sunk, 0.2), ride::table);
+            // The tyres of a Jeep may be 0.15 deeper than those of a truck.
+            boolean truck = ride.kind == VehicleKind.TRUCK;
+            assertEquals(0, ride.longestAbove(Seen::sunk, truck ? 0.2 : 0.32), ride::table);
+            assertTrue(ride.longestAbove(Seen::sunk, 0.25) <= 1, ride::table);
             int most = ride.land == Land.LOW_BLOCKS ? 5 : 3;
             assertTrue(ride.longestAbove(Seen::inBlocks, 0.25) <= most, ride::table);
         }
     }
 
     /**
-     * On a high ramp the vehicle's place goes up and down by a slab or a stair from tick to tick
-     * while its body lies on the edge with no wheel on the ground. The model hopped with it.
+     * Straight up a stair ramp of 45 degrees and 8 blocks, and over its top. The rear wheels are
+     * more than half a length below the vehicle's place there. Without their ground the car was
+     * drawn flat in the ramp, and swung up at its top.
      */
+    @Test
+    void upALongSteepRampTheCarLiesOnItAndTheDriverDoesNotHopAtItsTop() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            double top = kind == VehicleKind.TRUCK ? 20.0 : 28.0;
+            for (double speed : new double[] {top * 2.0 / 3.0, top}) {
+                for (double z = -4.0; z > -5.0; z -= 0.05) {
+                    Ride ride = new Ride(kind, Land.STAIRS, speed, 0.0, z, 0.0F, false);
+                    ride.drive((int) (560.0 / speed));
+                    assertTrue(ride.largestJerk(Seen::eye) <= 0.15, ride::table);
+                    double steepest = ride.seen.stream().mapToDouble(Seen::pitch).max().orElse(0);
+                    assertTrue(steepest > 40.0, ride::table);
+                    assertTrue(ride.largestStep(Seen::viewPitch) <= 4.9 + ROUNDING, ride::table);
+                }
+            }
+        }
+    }
+
     /**
      * Up a stair ramp at 45 degrees, and off its side. Another player sees the car a little late,
      * and its lowest wheel is then further below it than its ground is looked for.
@@ -766,6 +802,10 @@ class BodyMotionTest {
         }
     }
 
+    /**
+     * On a high ramp the vehicle's place goes up and down by a slab or a stair from tick to tick
+     * while its body lies on the edge with no wheel on the ground. The model hopped with it.
+     */
     @Test
     void overTheSideOfAHighRampTheModelDoesNotHopWithThePlaceOfTheVehicle() {
         Ride jeep = new Ride(VehicleKind.JEEP, Land.SLABS, 9.33, 1.519, -4.7, -10.0F, false);

@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.EdgeSlide;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGrounds;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -132,14 +133,21 @@ public final class VehicleTerrain {
      * That place can climb a stair or fall from it in the same tick, and the pose goes with it then
      * by up to a block. A reader that draws the car must smooth the height.
      *
+     * <p>This is the ground for the picture and the seats. The car itself drives on that of {@link
+     * #poseOfTheCar}, which is less deep ({@link WheelGrounds}).
+     *
      * @param vehicle the vehicle; it stands
      * @param out the pose of this vehicle, made for its number of wheels
      */
     public static void groundPose(VehicleEntity vehicle, GroundPose out) {
+        solve(vehicle, wheels(vehicle).drawn(), out);
+    }
+
+    private static void solve(VehicleEntity vehicle, WheelGround wheels, GroundPose out) {
         VehicleSpec spec = vehicle.spec();
         GroundPose.solve(
                 out,
-                wheels(vehicle),
+                wheels,
                 spec.wheelForward(),
                 spec.wheelLeft(),
                 spec.baseline(),
@@ -148,14 +156,14 @@ public final class VehicleTerrain {
     }
 
     /** Reads the ground under the wheels. The answer holds until the next question. */
-    private static WheelGround wheels(VehicleEntity vehicle) {
+    private static WheelGrounds wheels(VehicleEntity vehicle) {
         State state = vehicle.terrain;
-        WheelGround wheels = state.wheels(vehicle.spec());
+        WheelGrounds wheels = state.wheels(vehicle.spec());
         double x = vehicle.getX();
         double y = vehicle.getY();
         double z = vehicle.getZ();
         int ticks = vehicle.tickCount - state.lastTick;
-        if (ticks == 0 && wheels.isAt(x, y, z, vehicle.getYRot())) {
+        if (ticks == 0 && wheels.driven().isAt(x, y, z, vehicle.getYRot())) {
             // The wheels go on once per tick, however many ask.
             return wheels;
         }
@@ -163,7 +171,7 @@ public final class VehicleTerrain {
             wheels.forget();
         }
         state.lastTick = vehicle.tickCount;
-        state.lookAt(vehicle);
+        state.lookAt(vehicle, wheels.reach());
         wheels.read(state, x, y, z, vehicle.getYRot());
         state.lookAway();
         return wheels;
@@ -175,13 +183,18 @@ public final class VehicleTerrain {
      */
     static GroundPose poseOfTheCar(VehicleEntity vehicle) {
         GroundPose pose = vehicle.terrain.pose(vehicle.spec());
-        groundPose(vehicle, pose);
+        solve(vehicle, wheels(vehicle).driven(), pose);
         return pose;
     }
 
-    /** Returns what {@link #groundPose} has read last for this vehicle on this side. */
+    /** Returns the ground that the car drives on, as it was read last on this side. */
     static WheelGround lastWheels(VehicleEntity vehicle) {
-        return vehicle.terrain.wheels(vehicle.spec());
+        return vehicle.terrain.wheels(vehicle.spec()).driven();
+    }
+
+    /** Returns what {@link #groundPose} has read last for this vehicle on this side. */
+    static WheelGround lastDrawnWheels(VehicleEntity vehicle) {
+        return vehicle.terrain.wheels(vehicle.spec()).drawn();
     }
 
     /**
@@ -196,7 +209,7 @@ public final class VehicleTerrain {
         double forward = spec.wheelForward()[axle];
         double left = spec.track() / 2.0;
         State state = vehicle.terrain;
-        state.lookAt(vehicle);
+        state.lookAt(vehicle, reach(spec));
         double top =
                 Math.min(
                         state.topUnder(vehicle, forward, left),
@@ -208,9 +221,10 @@ public final class VehicleTerrain {
     /** Returns whether a wheel of a car in the air is on the ground: its nose or a side is low. */
     static boolean touchesGround(VehicleEntity vehicle, CarState car) {
         State state = vehicle.terrain;
-        state.lookAt(vehicle);
+        state.lookAt(vehicle, reach(vehicle.spec()));
         boolean touches =
                 state.wheels(vehicle.spec())
+                        .driven()
                         .touches(
                                 state,
                                 vehicle.getX(),
@@ -293,7 +307,7 @@ public final class VehicleTerrain {
      * @param vehicle the vehicle
      */
     static boolean hangsOnAnEdge(VehicleEntity vehicle) {
-        return vehicle.isComplete() && wheels(vehicle).isHanging() && !isCarried(vehicle);
+        return vehicle.isComplete() && wheels(vehicle).driven().isHanging() && !isCarried(vehicle);
     }
 
     private static boolean isCarried(VehicleEntity vehicle) {
@@ -317,6 +331,7 @@ public final class VehicleTerrain {
         return around.space.isAtEdge(around.after);
     }
 
+    /** Returns how far below its place a vehicle looks for ground to drive on, in blocks. */
     private static double reach(VehicleSpec spec) {
         return spec.length() / 2.0;
     }
@@ -351,7 +366,7 @@ public final class VehicleTerrain {
          */
         boolean isAtCover;
 
-        private @Nullable WheelGround wheels;
+        private @Nullable WheelGrounds wheels;
 
         /** The tick of the vehicle in which its wheels were read last. */
         private int lastTick;
@@ -367,11 +382,15 @@ public final class VehicleTerrain {
         private double lowest;
         private double highest;
 
-        private WheelGround wheels(VehicleSpec spec) {
+        private WheelGrounds wheels(VehicleSpec spec) {
             if (wheels == null) {
                 wheels =
-                        new WheelGround(
-                                spec.nose(), spec.tail(), spec.wheelForward(), spec.wheelLeft());
+                        new WheelGrounds(
+                                spec.nose(),
+                                spec.tail(),
+                                spec.wheelForward(),
+                                spec.wheelLeft(),
+                                reach(spec));
             }
             return wheels;
         }
@@ -383,11 +402,11 @@ public final class VehicleTerrain {
             return pose;
         }
 
-        private void lookAt(VehicleEntity vehicle) {
+        private void lookAt(VehicleEntity vehicle, double reach) {
             level = vehicle.level();
             chunk = null;
             chunkX = Integer.MIN_VALUE;
-            lowest = vehicle.getY() - reach(vehicle.spec());
+            lowest = vehicle.getY() - reach;
             // Another player's car is drawn a little late, so it can still be below its ledge.
             highest = vehicle.getY() + VehicleSpec.STEP_HEIGHT + ROUNDING;
         }

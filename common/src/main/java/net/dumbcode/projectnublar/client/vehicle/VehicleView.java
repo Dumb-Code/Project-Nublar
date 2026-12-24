@@ -738,7 +738,7 @@ public final class VehicleView {
         if (mode != Mode.WHEEL || ride.pose == null) {
             return false;
         }
-        double nose = ride.pose.bodyPitch() * TILT_SHARE;
+        double nose = ride.pose.viewPitch() * TILT_SHARE;
         double roll = Math.clamp(ride.pose.bodyRoll() * TILT_SHARE, -MAX_ROLL, MAX_ROLL);
         // The tilt is one about the axes of the car, not of the camera, which can look aside.
         float front = (float) Math.toRadians(180.0 - ride.yaw);
