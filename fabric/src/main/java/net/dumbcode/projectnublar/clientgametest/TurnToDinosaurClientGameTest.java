@@ -54,10 +54,13 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code expected} is the clip for the state of the server's animal. A cow has no clips.
  * </ul>
  *
+ * <p>After a turn the player goes on looking for 20 seconds, with lines and pictures at the ticks
+ * 100, 200 and 400. Then the animal walks on the way it looks, and one line with the case {@code
+ * walk_on} has the ticks until the client's body is right.
+ *
  * <p>The pictures {@code turn_to_<animal>_<case>_<tick>}, for the animals {@code
  * tyrannosaurus_rex}, {@code velociraptor} and {@code cow} and the ticks 0, 1, 2, 3, 5, 10 and 20.
- * The camera looks to the south, so the east is at the left. A right picture shows the same in all
- * seven:
+ * The camera looks to the south, so the east is at the left. A right picture shows the same in all:
  *
  * <ul>
  *   <li>{@code turn}: the animal stands still, seen from its side and a little from behind, with
@@ -65,6 +68,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code gait}: the animal runs to the left with its head to the left, and its legs run.
  *   <li>{@code rest}: the dinosaur lies on the ground with its head to the left. It does not lie
  *       down while the player looks.
+ *   <li>{@code turn_rest}: the dinosaur turned and then lay down, so it rests with its head to the
+ *       right.
  * </ul>
  */
 public final class TurnToDinosaurClientGameTest implements FabricClientGameTest {
@@ -113,7 +118,9 @@ public final class TurnToDinosaurClientGameTest implements FabricClientGameTest 
     private static final int SIT_TICKS = 69;
 
     private static final int LAST_TICK = 20;
-    private static final Set<Integer> PICTURES = Set.of(0, 1, 2, 3, 5, 10, LAST_TICK);
+    private static final List<Integer> LATER_TICKS = List.of(100, 200, 400);
+    private static final int WALK_TIMEOUT_TICKS = 100;
+    private static final Set<Integer> PICTURES = Set.of(0, 1, 2, 3, 5, 10, LAST_TICK, 100, 400);
     private static final String NO_CLIP = "-";
 
     @Override
@@ -144,7 +151,7 @@ public final class TurnToDinosaurClientGameTest implements FabricClientGameTest 
                                 EntityInit.VELOCIRAPTOR.get(),
                                 EntityTypes.COW)) {
                     for (Act act : Act.values()) {
-                        if (act != Act.REST || isDinosaur(type)) {
+                        if (!act.isRest() || isDinosaur(type)) {
                             parts.run(
                                     "turn_to " + Look.name(type, act),
                                     () -> play(scene, type, act));
@@ -173,12 +180,22 @@ public final class TurnToDinosaurClientGameTest implements FabricClientGameTest 
         /** It runs to the east, and goes on when the player looks. */
         GAIT(AnimationChoice.RUN),
         /** It sits down and rests. */
-        REST(AnimationChoice.REST);
+        REST(AnimationChoice.REST),
+        /** It walks round until it looks another way, sits down and rests. */
+        TURN_REST(AnimationChoice.REST);
 
         private final AnimationChoice clip;
 
         Act(AnimationChoice clip) {
             this.clip = clip;
+        }
+
+        private boolean isRest() {
+            return this == REST || this == TURN_REST;
+        }
+
+        private boolean isTurn() {
+            return this == TURN || this == TURN_REST;
         }
 
         private String label() {
@@ -257,6 +274,41 @@ public final class TurnToDinosaurClientGameTest implements FabricClientGameTest 
                 requireActed("at the end");
                 requireInView();
             }
+            if (this.act.isTurn()) {
+                keepLooking();
+            }
+            if (this.act == Act.TURN) {
+                walkOn();
+            }
+        }
+
+        /** The world runs again, and the player goes on looking at the animal, which stays. */
+        private void keepLooking() {
+            int now = LAST_TICK;
+            for (int tick : LATER_TICKS) {
+                this.scene.context.waitTicks(tick - now);
+                look(tick);
+                now = tick;
+            }
+        }
+
+        /** The animal walks on the way it looks until the client's body is right too. */
+        private void walkOn() {
+            int tick = 0;
+            while (Math.abs(bodyYawDiff()) > SETTLED_DEGREES && tick < WALK_TIMEOUT_TICKS) {
+                ask(TURNED_YAW, 1);
+                this.scene.context.waitTick();
+                tick++;
+            }
+            Constants.LOG.info(
+                    "turn_to | %s | walk_on | %d | %.1f"
+                            .formatted(this.animal, tick, bodyYawDiff()));
+        }
+
+        /** Returns the client's body yaw less the server's, in degrees. */
+        private float bodyYawDiff() {
+            float bodyYaw = onServer(mob -> mob.yBodyRot);
+            return onClient((_, mob) -> Mth.wrapDegrees(mob.yBodyRot - bodyYaw));
         }
 
         /** Takes the animal out of the world. */
@@ -280,14 +332,20 @@ public final class TurnToDinosaurClientGameTest implements FabricClientGameTest 
                         this.scene.context.waitTick();
                     }
                 }
-                case REST -> {
-                    setState("sit", true);
-                    this.scene.context.waitTicks(SIT_TICKS);
-                    setState("sit", false);
-                    setState("rest", true);
-                    this.scene.context.waitTicks(SETTLED_TICKS);
+                case REST -> lieDown();
+                case TURN_REST -> {
+                    turnRound();
+                    lieDown();
                 }
             }
+        }
+
+        private void lieDown() {
+            setState("sit", true);
+            this.scene.context.waitTicks(SIT_TICKS);
+            setState("sit", false);
+            setState("rest", true);
+            this.scene.context.waitTicks(SETTLED_TICKS);
         }
 
         private void turnRound() {
@@ -397,7 +455,7 @@ public final class TurnToDinosaurClientGameTest implements FabricClientGameTest 
                                 way < RUN_BLOCKS / 10
                                         && turnLeft(mob -> mob.yBodyRot) < SETTLED_DEGREES;
                         case GAIT -> way > RUN_BLOCKS;
-                        case REST ->
+                        case REST, TURN_REST ->
                                 onServer(mob ->
                                         mob instanceof Dinosaur dino
                                                 && dino.isResting()
