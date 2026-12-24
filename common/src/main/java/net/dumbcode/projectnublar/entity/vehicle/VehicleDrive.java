@@ -9,12 +9,14 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
 import net.dumbcode.projectnublar.entity.vehicle.rule.StateSender;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Drives a vehicle on the side that runs it: keys in, one tick of the car model, the move. The
@@ -39,6 +41,9 @@ public final class VehicleDrive {
      * speed. A longer way is a teleport.
      */
     private static final double DRAWN_BEHIND = 3.0 * VehicleHandling.MAX_SPEED / 20.0;
+
+    /** Leaves slow a car down to this much above the speed at which it breaks them. */
+    private static final double OVER_BREAK_SPEED = 0.5;
 
     /** The deepest way down in one tick, in blocks. The server's guard takes no deeper one. */
     private static final double MOST_SET_DOWN = 4.0;
@@ -107,27 +112,9 @@ public final class VehicleDrive {
         if (moved) {
             VehicleContacts.moved(vehicle, from, fromYaw, car.speed);
         }
-        countFall(vehicle, car);
-    }
-
-    /**
-     * Counts how far a car comes down that the server runs, and hurts its riders when it stands
-     * again after a deep fall. Water breaks a fall. For a car that a client drives {@link
-     * VehicleMoveCheck} counts.
-     */
-    private static void countFall(VehicleEntity vehicle, CarState car) {
-        State state = vehicle.drive;
-        double y = vehicle.getY();
-        if (car.deepWater || Double.isNaN(state.highest)) {
-            state.highest = y;
-        }
-        state.highest = Math.max(state.highest, y);
-        if (car.standing) {
-            double fall = state.highest - y;
-            state.highest = y;
-            if (fall > 0.0) {
-                VehicleRiders.fell(vehicle, fall);
-            }
+        double fall = VehicleMoveCheck.fallen(vehicle, car.standing);
+        if (fall > 0.0) {
+            VehicleRiders.fell(vehicle, fall);
         }
     }
 
@@ -170,7 +157,7 @@ public final class VehicleDrive {
         boolean stood = car.standing || car.atEdge;
         state.landing = VehicleStatePayload.NO_LANDING;
         stepPose(vehicle, car, input, pose);
-        boolean rests = car.speed == 0.0 && car.oldSpeed == 0.0 && car.verticalSpeed == 0.0;
+        boolean rests = CarModel.isAtRest(car);
         if (rests && !looksForGround(vehicle)) {
             return false;
         }
@@ -196,8 +183,16 @@ public final class VehicleDrive {
             // A ceiling ends the way up.
             car.verticalSpeed = 0.0;
         }
-        boolean rolls = car.speed != 0.0 || car.oldSpeed != 0.0;
-        followTheGround(vehicle, car, stood && rolls);
+        boolean rolls = car.speed != 0.0 || car.oldSpeed != 0.0 || car.slides;
+        if (vehicle.spec().winchPoint() != null) {
+            noteThePull(vehicle, car.winch, car);
+        }
+        if (car.winch.isLifted()) {
+            hangOnTheCable(vehicle, car);
+        }
+        if (!car.winch.isLifted()) {
+            followTheGround(vehicle, car, stood && rolls);
+        }
         vehicle.setXRot(car.airTicks > 0 ? (float) -car.airPitch : 0.0F);
         return !rests;
     }
@@ -210,6 +205,47 @@ public final class VehicleDrive {
      */
     public static byte landing(VehicleEntity vehicle) {
         return vehicle.drive.landing;
+    }
+
+    // ---- The winch ----
+
+    /** Returns where the hook of a vehicle is, or null when no cable can pull it. */
+    private static @Nullable Vec3 hook(VehicleEntity vehicle) {
+        return VehicleWinch.isHooked(vehicle) ? VehicleWinch.hook(vehicle) : null;
+    }
+
+    /** Lets the cable lift the car over the bank that has stopped it in this tick. */
+    private static void noteThePull(VehicleEntity vehicle, WinchRule.State winch, CarState car) {
+        VehicleMover.Result real = vehicle.drive.result;
+        WinchRule.moved(
+                winch,
+                car,
+                vehicle.getY(),
+                Math.hypot(real.wantedRearX, real.wantedRearZ),
+                Math.hypot(real.rearX, real.rearZ));
+        if (!WinchRule.mayLift(winch)) {
+            return;
+        }
+        Vec3 hook = hook(vehicle);
+        Vec3 from = VehicleWinch.outlet(vehicle);
+        if (hook != null
+                && from != null
+                && VehicleMover.isLiftedByItsCable(vehicle, winch, hook.y > from.y, real)) {
+            WinchRule.lift(winch, car);
+        }
+    }
+
+    /** Holds a car with its nose on the cable, and sets it down on the bank at the end. */
+    private static void hangOnTheCable(VehicleEntity vehicle, CarState car) {
+        WinchRule.hang(
+                car.winch,
+                car,
+                vehicle.getY(),
+                VehicleTerrain.groundUnderFrontWheels(vehicle),
+                vehicle.spec().baseline());
+        if (!car.winch.isLifted() && car.airTicks == 0) {
+            setDown(vehicle, car);
+        }
     }
 
     // ---- Ramps, slopes, flight and landing ----
@@ -248,15 +284,14 @@ public final class VehicleDrive {
         if (!car.standing && !car.atEdge) {
             car.overLip = false;
             CarModel.forgetGround(car);
+            CarModel.slide(car, false);
             if (!car.deepWater) {
                 CarModel.unheld(car, overADrop);
             }
             return;
         }
         car.unheldTicks = 0;
-        if (car.speed != 0.0 && !car.deepWater) {
-            rollOverTheGround(vehicle, car);
-        }
+        rollOverTheGround(vehicle, car);
     }
 
     /** Notes how the ground lies, and throws the car when a ramp ends under its wheels. */
@@ -264,6 +299,12 @@ public final class VehicleDrive {
         VehicleSpec spec = vehicle.spec();
         GroundPose pose = VehicleTerrain.poseOfTheCar(vehicle);
         WheelGround wheels = VehicleTerrain.lastWheels(vehicle);
+        CarModel.slide(car, VehicleTerrain.slidesOff(vehicle, car));
+        if (car.deepWater) {
+            CarModel.forgetGround(car);
+            car.lowestWheel = wheels.lowestStanding();
+            return;
+        }
         boolean ahead = car.speed > 0.0;
         boolean hangs = ahead ? wheels.isFrontHanging() : wheels.isRearHanging();
         if (hangs && !car.overLip && wheels.isDropAcross(ahead)) {
@@ -332,21 +373,36 @@ public final class VehicleDrive {
             VehicleTerrain.ground(vehicle, ground);
             car.deepWater = VehicleTerrain.isInDeepWater(vehicle);
         }
+        Vec3 hook = hook(vehicle);
+        Vec3 from = hook == null ? null : VehicleWinch.outlet(vehicle);
+        double cable = from == null ? Double.NaN : from.distanceTo(hook);
+        boolean pulls = WinchRule.pulls(car.winch, input, cable);
         CarModel.step(
                 car,
-                input,
+                WinchRule.keys(car.winch, car, input),
                 handling,
                 spec.wheelbase(),
                 ground.speed,
                 ground.grip,
                 VehicleSlipstream.behindLeader(vehicle, car));
+        if (pulls) {
+            WinchRule.pull(
+                    car.winch,
+                    car,
+                    input,
+                    hook.x - from.x,
+                    hook.z - from.z,
+                    spec.winchPoint().forward() - spec.rearPoint(),
+                    vehicle.getY(),
+                    handling.extras());
+        }
         slowInLeaves(vehicle, car, handling.hits());
 
         double way = CarModel.wantedForward(car);
         double angle = car.heading - car.skid;
-        pose.x += way * Math.sin(angle);
+        pose.x += way * Math.sin(angle) + car.slideX;
         pose.y += car.verticalSpeed;
-        pose.z += way * Math.cos(angle);
+        pose.z += way * Math.cos(angle) + car.slideZ;
         if (car.speed != 0.0) {
             // As a difference, because the vehicle can count its full turns in another way.
             float yaw = pose.yaw + Mth.wrapDegrees(car.yawDegrees() - pose.yaw);
@@ -357,14 +413,16 @@ public final class VehicleDrive {
         pose.pitch = car.airTicks > 0 ? (float) -car.airPitch : 0.0F;
     }
 
-    /** Leaves cost speed. Only a player with a client breaks them, so only his car is slowed. */
+    /**
+     * Leaves cost speed. Only a player with a client breaks them, so only his car is slowed. It
+     * stays a little faster than the server asks for, or a truck would stop in the leaves for good.
+     */
     private static void slowInLeaves(
             VehicleEntity vehicle, CarState car, VehicleHandling.Hits hits) {
         boolean breaks = vehicle.level().isClientSide() || vehicle.driver() instanceof ServerPlayer;
-        if (breaks
-                && car.speed > hits.foliageBreakSpeed()
-                && VehicleFoliage.isAhead(vehicle, car.speed)) {
-            CarModel.slowDown(car, hits.foliageSlowdown(), hits.foliageBreakSpeed());
+        double least = hits.foliageBreakSpeed() + OVER_BREAK_SPEED;
+        if (breaks && car.speed > least && VehicleFoliage.isAhead(vehicle, car.speed)) {
+            CarModel.slowDown(car, hits.foliageSlowdown(), least);
         }
     }
 
@@ -380,9 +438,6 @@ public final class VehicleDrive {
         State state = vehicle.drive;
         double speed = CarModel.possibleSpeed(speedHere(vehicle), vehicle.kind().handling());
         double fall = state.followed ? 0.0 : car.verticalSpeed;
-        if (state.followed) {
-            state.highest = Double.NaN;
-        }
         state.followed = false;
         restart(vehicle, speed);
         car.verticalSpeed = fall;
@@ -590,9 +645,6 @@ public final class VehicleDrive {
         private double drawnX;
 
         private double drawnZ;
-
-        /** The highest place since a car that the server runs last stood; NaN = not known. */
-        private double highest = Double.NaN;
 
         /** The turn in degrees that the riders have not made yet, and the one of this tick. */
         private double owedTurn;

@@ -675,6 +675,39 @@ class BodyMotionTest {
         }
     }
 
+    /**
+     * The winch lifts a Jeep over a bank of 2 blocks: the front wheels go up along the bank, and
+     * the rear wheels stay on the floor of the hole. The nose touches the bank at the end.
+     */
+    @Test
+    void aJeepOnItsCableHasItsNoseUpAndItsRearWheelsOnTheOldGround() {
+        for (boolean watched : new boolean[] {false, true}) {
+            BodyMotion motion = new BodyMotion();
+            BodyMotion.Tick tick = VehicleBonesTest.standing();
+            tick.pitchComesLate = watched;
+            motion.step(VehicleKind.JEEP, tick, pose -> tilt(pose, 0.0, 0.0));
+            double middle = 0.0;
+            for (int i = 1; i <= 50; i++) {
+                tick.count = i;
+                tick.oldY = tick.y;
+                tick.y = Math.min(2.0, 0.05 * i);
+                tick.air = true;
+                tick.hangs = true;
+                tick.stands = i > 40;
+                tick.airPitch = Math.toDegrees(Math.asin(tick.y / 3.37));
+                motion.step(VehicleKind.JEEP, tick, BodyMotionTest::noGround);
+
+                double nowMiddle = tick.y + motion.height();
+                double half = 3.37 / 2.0 * Math.sin(Math.toRadians(motion.pitchDegrees()));
+                assertEquals(0.0, nowMiddle - half, 0.12, "the rear wheels, tick " + i);
+                assertEquals(tick.y, nowMiddle + half, 0.12, "the front wheels, tick " + i);
+                assertEquals(middle, nowMiddle, 0.1, "the middle jumps in tick " + i);
+                middle = nowMiddle;
+            }
+            assertEquals(36.4, motion.pitchDegrees(), 0.1);
+        }
+    }
+
     /** The angle of a slope of 1 in 2 is 26.6 degrees. */
     @Test
     void threeTicksAfterItsLastWheelsAreOnASlopeOfOneInTwoTheJeepHasItsAngle() {

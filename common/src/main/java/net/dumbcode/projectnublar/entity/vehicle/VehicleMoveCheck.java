@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
 import net.dumbcode.projectnublar.entity.vehicle.rule.MoveGuard;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
+import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
@@ -46,6 +47,18 @@ public final class VehicleMoveCheck {
     private static final float MIN_PITCH = -45.0F;
 
     private static final float MAX_PITCH = 50.0F;
+
+    /**
+     * What the server allows a car that hangs on its winch above the way that the cable pulls it. A
+     * car with no room to turn also goes to the side a little.
+     */
+    private static final double CABLE_SLACK = 1.5;
+
+    /**
+     * For so many ticks a client can go on with a cable that has let go: the news must reach it,
+     * and its next move must come back.
+     */
+    private static final int CABLE_NEWS_TICKS = 20;
 
     /** The two sides of a sum that rounding makes unequal. */
     private static final double ROUNDING = 1.0E-6;
@@ -98,7 +111,8 @@ public final class VehicleMoveCheck {
         around.space.at(place.x, place.y, place.z);
         boolean stands = around.space.isHeld(around.after);
         around.space.keepFirst(walls);
-        if (!state.isLowEnough(place.y, stands) || !hasRoom(vehicle, place, yaw, around)) {
+        if (!state.isLowEnough(vehicle, place, yaw, stands)
+                || !hasRoom(vehicle, place, yaw, around)) {
             return refuse(vehicle, driver);
         }
         return commit(vehicle, driver, place, yaw, pitch, stands);
@@ -109,7 +123,7 @@ public final class VehicleMoveCheck {
         Vec3 place = vehicle.position();
         float yaw = vehicle.getYRot();
         boolean stands = VehicleMover.isHeld(vehicle);
-        return vehicle.moveCheck.isLowEnough(place.y, stands)
+        return vehicle.moveCheck.isLowEnough(vehicle, place, yaw, stands)
                 ? commit(vehicle, driver, place, yaw, pitch, stands)
                 : refuse(vehicle, driver);
     }
@@ -291,6 +305,7 @@ public final class VehicleMoveCheck {
     public static void serverTick(VehicleEntity vehicle) {
         State state = vehicle.moveCheck;
         state.fill(vehicle);
+        state.watchTheCable(vehicle);
         state.movesThisTick = 0;
         state.corrected = false;
         if (!vehicle.isClientAuthoritative()
@@ -310,11 +325,10 @@ public final class VehicleMoveCheck {
         if (state.ownsTheWorld) {
             return;
         }
-        int spare = NublarConfig.vehicles().serverCheckBudgetTicks();
         if (!vehicle.onGround()) {
-            state.flight.tick(spare, isInWater(vehicle));
+            state.countTick(isInWater(vehicle));
         }
-        if (state.silentTicks > spare) {
+        if (state.silentTicks > NublarConfig.vehicles().serverCheckBudgetTicks()) {
             letFall(vehicle, state);
         }
     }
@@ -333,6 +347,23 @@ public final class VehicleMoveCheck {
         if (vehicle.onGround() && !stood) {
             VehicleRiders.fell(vehicle, state.land(vehicle));
         }
+    }
+
+    /**
+     * Counts how far a car comes down that the server runs, after its move of this tick. It is the
+     * same count as for a car that a client drives, so nobody ends a fall by leaving the wheel.
+     *
+     * @param vehicle the vehicle
+     * @param stands whether it stands now
+     * @return how far it came down when it stands again after a flight, else 0
+     */
+    static double fallen(VehicleEntity vehicle, boolean stands) {
+        State state = vehicle.moveCheck;
+        if (stands) {
+            return state.land(vehicle);
+        }
+        state.countHeight(vehicle);
+        return 0.0;
     }
 
     /** The server knows the water of the last tick, and a move can have come into it since. */
@@ -386,10 +417,37 @@ public final class VehicleMoveCheck {
 
         private double turnLeft;
 
-        /** How high the vehicle can be, and the highest place since it last stood. */
+        /** How high the vehicle can be. */
         private final MoveGuard.Flight flight = new MoveGuard.Flight();
 
+        /**
+         * The highest place since the vehicle last stood or was in water. It belongs to the vehicle
+         * and not to its driver: a change of seats does not shorten a fall.
+         */
         private double highest;
+
+        /** The height on which the vehicle stood last. Its winch lifts it from there. */
+        private double stoodAt;
+
+        /**
+         * For so many ticks its cable may still hold the vehicle up. Its driver's client learns a
+         * little late that the hook has let go.
+         */
+        private int cableTicks;
+
+        /**
+         * The way in blocks that the vehicle may still make in the air on its cable. Below 0 it was
+         * too fast for the cable, and the cable does not hold it up for a while.
+         */
+        private double cableWay;
+
+        /** Whether the cable holds the vehicle at the place that the guard has looked at last. */
+        private boolean hangs;
+
+        /** How high the vehicle can be since its cable has let go; only while it has fallen. */
+        private final MoveGuard.Flight drop = new MoveGuard.Flight();
+
+        private boolean drops;
 
         /** Whether it was set back in the air. Until it stands it has no more way than at rest. */
         private boolean setBackInTheAir;
@@ -439,8 +497,8 @@ public final class VehicleMoveCheck {
             goAlong(vehicle, false);
             if (!vehicle.onGround()) {
                 boolean inWater = isInWater(vehicle);
-                flight.move(inWater);
-                flight.tick(NublarConfig.vehicles().serverCheckBudgetTicks(), inWater);
+                countMove(inWater);
+                countTick(inWater);
             }
         }
 
@@ -473,10 +531,11 @@ public final class VehicleMoveCheck {
             if (anew || lifted) {
                 flight.fallFrom(now.y);
                 highest = now.y;
+                stoodAt = now.y;
+                drops = false;
                 setBackInTheAir = false;
                 silentTicks = 0;
             } else if (newDriver && flight.changeDriver(now.y, time)) {
-                highest = now.y;
                 silentTicks = -time;
             }
         }
@@ -551,12 +610,48 @@ public final class VehicleMoveCheck {
         }
 
         /**
-         * Returns whether a car that jumps, climbs or falls can be at a height by now. A car that
-         * was set back in the air falls, so a ledge can lift it only when it stands there.
+         * Returns whether a car that jumps, climbs, falls or hangs on its cable can be at a height
+         * by now. A car that was set back in the air falls, so a ledge can lift it only when it
+         * stands there.
+         *
+         * <p>The jump and the cable count apart. A car with a loose cable can jump from a ramp, and
+         * one that has hung for a long time still falls from where its cable has let go.
          */
-        private boolean isLowEnough(double height, boolean stands) {
+        private boolean isLowEnough(VehicleEntity vehicle, Vec3 to, float yaw, boolean stands) {
             boolean climbs = stands || !flight.fallsFromRest();
-            return flight.allows(height, climbs ? VehicleSpec.STEP_HEIGHT : 0.0);
+            hangs = isHeldByCable(vehicle, to, yaw);
+            return hangs
+                    || flight.allows(to.y, climbs ? VehicleSpec.STEP_HEIGHT : 0.0)
+                    || (drops && drop.allows(to.y, stands ? VehicleSpec.STEP_HEIGHT : 0.0));
+        }
+
+        /**
+         * Each move in the air is paid from the way of the slow cable, also one that only falls.
+         */
+        private boolean isHeldByCable(VehicleEntity vehicle, Vec3 to, float yaw) {
+            if (cableTicks == 0 || (vehicle.onGround() && to.y <= stoodAt)) {
+                return false;
+            }
+            double way = Math.hypot(rearWayX(vehicle, to, yaw), rearWayZ(vehicle, to, yaw));
+            cableWay = Math.max(-savedCableWay(vehicle), cableWay - way);
+            double highestHang = stoodAt + WinchRule.MOST_RISE + CarSpace.EDGE_FALL;
+            return to.y <= highestHang + ROUNDING && (ownsTheWorld || cableWay >= -ROUNDING);
+        }
+
+        private static double cableWayPerTick(VehicleEntity vehicle) {
+            double speed = vehicle.kind().handling().extras().winchSpeed();
+            return CABLE_SLACK * speed / TICKS_PER_SECOND;
+        }
+
+        private static double savedCableWay(VehicleEntity vehicle) {
+            return NublarConfig.vehicles().serverCheckBudgetTicks() * cableWayPerTick(vehicle);
+        }
+
+        /** Counts one tick of the server for the cable. */
+        private void watchTheCable(VehicleEntity vehicle) {
+            boolean pulls = vehicle.flag(VehicleEntity.WINCH_PULL);
+            cableTicks = pulls ? CABLE_NEWS_TICKS : Math.max(0, cableTicks - 1);
+            cableWay = Math.min(cableWay + cableWayPerTick(vehicle), savedCableWay(vehicle));
         }
 
         /**
@@ -571,13 +666,40 @@ public final class VehicleMoveCheck {
             if (stands) {
                 return land(vehicle);
             }
-            highest = Math.max(highest, place.y);
-            flight.move(isInWater(vehicle));
+            countHeight(vehicle);
+            countMove(isInWater(vehicle));
+            if (hangs) {
+                // From wherever the cable lets go the car falls from rest.
+                drop.fallFrom(place.y);
+                drops = true;
+            }
             return 0.0;
+        }
+
+        private void countMove(boolean inWater) {
+            flight.move(inWater);
+            if (drops) {
+                drop.move(inWater);
+            }
+        }
+
+        private void countTick(boolean inWater) {
+            int spare = NublarConfig.vehicles().serverCheckBudgetTicks();
+            flight.tick(spare, inWater);
+            if (drops) {
+                drop.tick(spare, inWater);
+            }
+        }
+
+        /** Water breaks every fall, as it does for a player on foot. */
+        private void countHeight(VehicleEntity vehicle) {
+            double y = vehicle.getY();
+            highest = isInWater(vehicle) ? y : Math.max(highest, y);
         }
 
         /** Ends a flight, and returns how far the vehicle came down in it, or 0 without one. */
         private double land(VehicleEntity vehicle) {
+            countHeight(vehicle);
             double fall = flight.isInTheAir() ? highest - vehicle.getY() : 0.0;
             stand(vehicle);
             return Math.max(0.0, fall);
@@ -585,6 +707,8 @@ public final class VehicleMoveCheck {
 
         private void stand(VehicleEntity vehicle) {
             highest = vehicle.getY();
+            stoodAt = highest;
+            drops = false;
             flight.stand(highest, vehicle.kind().handling().air().airLaunchMax());
             setBackInTheAir = false;
             fallSpeed = 0.0;

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.vehicle;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
+import net.dumbcode.projectnublar.entity.vehicle.RiderSeats;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
@@ -80,6 +81,9 @@ public final class BodyMotion {
     /** The same as a share of the fall of the tick, so that a falling car never rises. */
     private static final double AIR_HEIGHT_SHARE = 0.5;
 
+    /** On a cable the model comes to its height by at most this per tick, in blocks. */
+    private static final double CABLE_STEP = 0.2;
+
     /** A wheel goes to its ground by at most this many blocks in a tick. */
     private static final double WHEEL_STEP = 0.1;
 
@@ -148,6 +152,9 @@ public final class BodyMotion {
     /** Whether the model still turns onto its wheels after a flight. */
     private boolean settles;
 
+    /** Whether the model still stands on its front wheels alone after it hung on its cable. */
+    private boolean cameFromCable;
+
     /** The rise of the model in the last tick, for the bumps of the springs. */
     private double climb;
 
@@ -195,6 +202,12 @@ public final class BodyMotion {
         double airPitch;
         double airRoll;
 
+        /**
+         * Whether the vehicle hangs on the cable of its winch, with the nose up at a bank and the
+         * rear wheels on the ground below it.
+         */
+        boolean hangs;
+
         /** Whether the pitch in the air comes from another client. */
         boolean pitchComesLate;
 
@@ -227,10 +240,11 @@ public final class BodyMotion {
 
         /**
          * Whether the vehicle is off the ground. What stands does not fly, whatever its flight
-         * says: beside the edge of a ramp the two can change in turns.
+         * says: beside the edge of a ramp the two can change in turns. But one on its cable keeps
+         * its tilt until the front wheels are on the bank, also when its nose lies on it already.
          */
         private boolean flies() {
-            return air && !stands;
+            return hangs || (air && !stands);
         }
     }
 
@@ -279,6 +293,7 @@ public final class BodyMotion {
             now.air = car.airTicks > 0;
             now.airPitch = car.airPitch;
             now.airRoll = car.airRoll;
+            now.hangs = car.winch.isLifted();
             now.pitchComesLate = false;
             now.stands = car.standing;
             now.landing = car.landingSpeed > 0.0 ? car.landingSpeed : -1.0;
@@ -291,6 +306,7 @@ public final class BodyMotion {
             now.air = vehicle.flag(CarModel.AIR);
             now.airPitch = -vehicle.getXRot();
             now.airRoll = vehicle.roll();
+            now.hangs = now.air && vehicle.flag(VehicleEntity.WINCH_PULL);
             now.pitchComesLate = true;
             now.stands = vehicle.onGround();
             now.landing = landingEvent ? seenFall : -1.0;
@@ -335,6 +351,8 @@ public final class BodyMotion {
             height = ground.chassisHeight();
         } else {
             turn(tick.flies());
+            boolean tilted = Math.abs(wantedPitch - pitch) > SETTLED;
+            cameFromCable = tick.hangs || (cameFromCable && (tilted || tick.flies()));
             height = nextHeight(tick, drawnY) - tick.y;
         }
         moveWheels(tick, first);
@@ -419,7 +437,7 @@ public final class BodyMotion {
         if (first || !flight) {
             wantedPitch = ground.pitchDegrees();
             wantedRoll = ground.rollDegrees();
-        } else if (!tick.pitchComesLate || airTicks > PITCH_DELAY_TICKS) {
+        } else if (tick.hangs || !tick.pitchComesLate || airTicks > PITCH_DELAY_TICKS) {
             wantedPitch = tick.airPitch;
             wantedRoll = tick.airRoll;
         }
@@ -468,7 +486,7 @@ public final class BodyMotion {
     /**
      * Returns the height of the model in the world. On the ground it stands on the wheels that fit
      * the drawn tilt, as near to its last height as they allow. In the air it goes with the
-     * vehicle, and no wheel goes into the ground.
+     * vehicle, on a cable only with its front wheels, and no wheel goes into the ground.
      */
     private double nextHeight(Tick tick, double drawnY) {
         double lowest = Double.POSITIVE_INFINITY;
@@ -482,6 +500,11 @@ public final class BodyMotion {
         }
 
         double way = tick.y - tick.oldY;
+        if (cameFromCable) {
+            double onCable = RiderSeats.heightOnTheCable(kind.spec(), pitch);
+            double next = drawnY + way + Math.clamp(onCable - height, -CABLE_STEP, CABLE_STEP);
+            return tick.hangs ? next : Math.max(next, highestGroundBelow(tick.y));
+        }
         if (tick.flies()) {
             double step = Math.min(AIR_HEIGHT_STEP, AIR_HEIGHT_SHARE * Math.abs(way));
             double next = drawnY + way + Math.clamp(-height, -step, step);
@@ -502,6 +525,21 @@ public final class BodyMotion {
         return Math.clamp(wanted, drawnY - fall, drawnY + tick.way + MAX_RISE);
     }
 
+    /**
+     * Returns the height that the model needs over the ground that is below a place. In a hole the
+     * ground pose can take the edge of the bank for the ground of every wheel, and that one is
+     * above the vehicle.
+     */
+    private double highestGroundBelow(double place) {
+        double highest = Double.NEGATIVE_INFINITY;
+        for (int wheel = 0; wheel < wheelGround.length; wheel++) {
+            if (wheelTouches[wheel] && wheelGround[wheel] <= place) {
+                highest = Math.max(highest, wheelGround[wheel] - rise(wheel, pitch, roll));
+            }
+        }
+        return highest;
+    }
+
     // ---- The wheels ----
 
     /** Each wheel goes to its own ground, up or down, as far as the springs let it. */
@@ -511,7 +549,10 @@ public final class BodyMotion {
         double travel = setting.travel(heavy());
         for (int wheel = 0; wheel < wheelOffset.length; wheel++) {
             double wanted = -travel;
-            if (wheelTouches[wheel]) {
+            if (cameFromCable) {
+                boolean front = kind.spec().wheelForward()[wheel] > ground.pivotForward();
+                wanted = front ? -travel : 0.0;
+            } else if (wheelTouches[wheel]) {
                 double place = tick.y + height + rise(wheel, pitch, roll);
                 wanted = Math.clamp(wheelGround[wheel] - place, -travel, travel);
             }

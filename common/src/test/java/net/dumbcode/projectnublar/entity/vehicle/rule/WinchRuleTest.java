@@ -1,0 +1,463 @@
+package net.dumbcode.projectnublar.entity.vehicle.rule;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * A Jeep on its winch cable. It looks to the south (+z) and stands at the middle of the world, on
+ * ground of height 0. The winch is 2.8 blocks ahead of it and 0.8 above the ground. A hole has a
+ * wall 3 blocks ahead of the Jeep, so its nose stands 0.2 block before it.
+ */
+class WinchRuleTest {
+    private static final VehicleHandling JEEP = VehicleHandling.JEEP_START;
+    private static final CarSpace.Outline OUTLINE =
+            CarSpace.Outline.of(5.89, 2.80, 2.80, ahead -> 1.75);
+    private static final CarInput GAS = CarInput.ofBits(CarInput.GAS);
+    private static final CarInput NO_KEY = CarInput.ofBits(0);
+    private static final double NOSE = 2.8;
+    private static final double REAR = -1.69;
+    private static final double WINCH_UP = 0.8;
+    private static final double WALL = 3.0;
+    private static final double EXACT = 1.0E-9;
+
+    private final CarState car = new CarState();
+    private final WinchRule.State winch = car.winch;
+    private final CarSpace space = new CarSpace();
+    private final CarSpace.Boxes boxes = new CarSpace.Boxes();
+    private final CarSpace.Way way = new CarSpace.Way();
+
+    private double x;
+    private double y;
+    private double z;
+    private double hookX;
+    private double hookY;
+    private double hookZ;
+    private double bank = Double.NaN;
+
+    // ---- The hook ----
+
+    @Test
+    void itLetsGoTwoBlocksFromTheHook() {
+        assertTrue(WinchRule.letsGo(2.0, 16.0));
+        assertFalse(WinchRule.letsGo(2.01, 16.0));
+        assertFalse(WinchRule.letsGo(20.0, 16.0));
+        assertTrue(WinchRule.letsGo(20.01, 16.0));
+    }
+
+    @Test
+    void theHookFliesSixteenBlocksAndThirtyDegreesToEachSide() {
+        assertTrue(WinchRule.reaches(16.0, 0.0, 16.0, 16.0));
+        assertFalse(WinchRule.reaches(16.1, 0.0, 16.1, 16.0));
+        assertTrue(WinchRule.reaches(8.0, 4.61, 9.23, 16.0), "29.95 degrees to the left");
+        assertTrue(WinchRule.reaches(8.0, -4.61, 9.23, 16.0), "29.95 degrees to the right");
+        assertFalse(WinchRule.reaches(8.0, 4.63, 9.24, 16.0), "30.06 degrees");
+        assertFalse(WinchRule.reaches(-8.0, 0.0, 8.0, 16.0), "behind");
+        assertFalse(WinchRule.reaches(1.9, 0.0, 1.9, 16.0), "it would let go at once");
+        assertFalse(WinchRule.reaches(3.0, 0.0, 3.0, 0.0), "no winch");
+    }
+
+    // ---- The pull ----
+
+    /** The car state carries the winch along: into a copy, and away when it is cleared. */
+    @Test
+    void aCopyOfACarHasEveryValueOfItsWinch() throws IllegalAccessException {
+        int number = 1;
+        for (var field : WinchRule.State.class.getDeclaredFields()) {
+            field.setAccessible(true);
+            if (field.getType() == double.class) {
+                field.setDouble(car.winch, number);
+            } else if (field.getType() == int.class) {
+                field.setInt(car.winch, number);
+            } else {
+                field.setBoolean(car.winch, true);
+            }
+            number++;
+        }
+        CarState copy = new CarState();
+        copy.copyFrom(car);
+        for (var field : WinchRule.State.class.getDeclaredFields()) {
+            field.setAccessible(true);
+            assertEquals(field.get(car.winch), field.get(copy.winch), field.getName());
+        }
+        copy.clear();
+        for (var field : WinchRule.State.class.getDeclaredFields()) {
+            field.setAccessible(true);
+            assertEquals(field.get(new WinchRule.State()), field.get(copy.winch), field.getName());
+        }
+    }
+
+    /** The server can say that the hook has let go before this side has seen the car arrive. */
+    @Test
+    void aCableThatIsLostRightAtItsHookDoesNotStartTheEngine() {
+        hookAt(0.0, 0.5, 7.0);
+        ground();
+        while (Math.hypot(hookY - WINCH_UP, hookZ - noseZ()) > 2.05 && z < 5.0) {
+            tick(GAS);
+        }
+        hookX = Double.NaN;
+        ticks(GAS, 40);
+        assertEquals(0.0, car.speed, EXACT);
+        assertTrue(noseZ() < 6.0, "it drove on to its hook: " + noseZ());
+    }
+
+    /** The hook is 20 degrees to the left. The nose goes 0.1 block per tick, straight to it. */
+    @Test
+    void thePullGoesTowardTheHookAtTheWinchSpeed() {
+        hookAt(10.0 * Math.sin(Math.toRadians(20.0)), 0.5, NOSE + 10.0 * 0.9396926);
+        ground();
+        ticks(GAS, 10);
+        for (int tick = 0; tick < 20; tick++) {
+            double noseX = noseX();
+            double noseZ = noseZ();
+            double wayX = hookX - noseX;
+            double wayZ = hookZ - noseZ;
+            double length = Math.hypot(wayX, wayZ);
+            tick(GAS);
+            assertEquals(0.1 * wayX / length, noseX() - noseX, 1.0E-3);
+            assertEquals(0.1 * wayZ / length, noseZ() - noseZ, 1.0E-3);
+        }
+        assertTrue(car.heading > 0.05, "the car turns to the left, to its hook: " + car.heading);
+    }
+
+    @Test
+    void thePullStartsSoftlyAndEndsSoftlyAtTheHook() {
+        hookAt(1.0, 0.5, 12.0);
+        ground();
+        double speed = 0.0;
+        for (int tick = 0; tick < 200; tick++) {
+            tick(GAS);
+            assertEquals(speed, car.speed, 0.41, "speed in tick " + tick);
+            speed = car.speed;
+        }
+        double left = Math.hypot(hookX - noseX(), hookZ - noseZ());
+        assertEquals(0.0, car.speed, EXACT, "it stands, although the gas is held");
+        assertTrue(left > 1.0 && left < 2.0, "it stands at its hook and not in it: " + left);
+    }
+
+    @Test
+    void afterItHasComeToItsHookTheEngineWaitsForANewPress() {
+        hookAt(0.0, 0.5, 7.0);
+        ground();
+        ticks(GAS, 100);
+        double place = z;
+        hookX = Double.NaN;
+        ticks(GAS, 20);
+        assertEquals(place, z, EXACT);
+        tick(NO_KEY);
+        ticks(GAS, 20);
+        assertTrue(z > place + 1.0, "it drives again: " + (z - place));
+    }
+
+    @Test
+    void whenTheHookIsGoneTheEngineIsThereAtOnce() {
+        hookAt(0.0, 0.5, 15.0);
+        ground();
+        ticks(GAS, 20);
+        double speed = car.speed;
+        hookX = Double.NaN;
+        tick(GAS);
+        assertTrue(car.speed > speed, "speed " + speed + " and then " + car.speed);
+    }
+
+    @Test
+    void noPullWithoutGas() {
+        hookAt(3.0, 0.5, 12.0);
+        ground();
+        ticks(NO_KEY, 20);
+        assertEquals(0.0, x, EXACT);
+        assertEquals(0.0, z, EXACT);
+        assertEquals(0.0, car.heading, EXACT);
+        assertFalse(winch.isPulling());
+    }
+
+    @Test
+    void theBrakeHoldsACarOnItsCable() {
+        hookAt(0.0, 0.5, 15.0);
+        ground();
+        ticks(CarInput.ofBits(CarInput.GAS | CarInput.BRAKE), 40);
+        assertEquals(0.0, z, EXACT, "it neither goes to the hook nor into reverse");
+    }
+
+    /** At 12 blocks per second the cable is loose: the driver steers and the car rolls out. */
+    @Test
+    void aCarThatIsFasterThanItsCableRollsOutAndSteers() {
+        hookAt(0.0, 0.5, 60.0);
+        ground();
+        car.speed = 12.0;
+        ticks(CarInput.ofBits(CarInput.GAS | CarInput.LEFT), 10);
+        assertEquals(10.5, car.speed, EXACT, "it loses 3 blocks per second in a second");
+        assertTrue(car.heading > 0.3, "heading " + car.heading);
+        double turned = car.heading;
+        ticks(GAS, 100);
+        assertEquals(2.0, Math.hypot(car.speed, sideways()), 0.05);
+        assertTrue(car.heading < turned, "the tight cable turns it back to the hook");
+    }
+
+    /** A hook at the side: another vehicle has gone round the Jeep with it. */
+    @Test
+    void aCarTurnsRoundToAHookBesideIt() {
+        hookAt(9.0, 0.5, 2.0);
+        ground();
+        ticks(GAS, 60);
+        double left = Math.hypot(hookX - noseX(), hookZ - noseZ());
+        assertTrue(car.heading > 0.8, "heading " + car.heading);
+        assertTrue(left < 5.0, "the hook is still " + left + " blocks away");
+    }
+
+    // ---- The lift ----
+
+    /** The post stands on the bank, 4 blocks behind the edge of a hole that is 2 blocks deep. */
+    @Test
+    void aBlockedPullRisesWhenTheHookIsHigher() {
+        hookAt(0.0, 3.5, 9.0);
+        ground();
+        bank(2.0);
+        ticks(GAS, 20);
+        assertTrue(winch.isLifted());
+        assertTrue(y > 0.5 && y < 1.0, "one block per second: " + y);
+        ticks(GAS, 50);
+        assertFalse(winch.isLifted(), "the front wheels are on the bank");
+        assertEquals(2.0, y, 1.0E-6);
+        assertTrue(car.standing);
+        ticks(GAS, 40);
+        assertTrue(z > 3.0, "it is on its way onto the bank: " + z);
+    }
+
+    /** A glancing hit gives a car a slide to the side, and a cable must not keep that going. */
+    @Test
+    void aJeepThatComesToTheBankAtASlantIsLiftedAndDoesNotCreepAlongIt() {
+        for (int degrees = -39; degrees <= 39; degrees += 3) {
+            car.clear();
+            car.faceYaw(degrees);
+            x = 0.0;
+            y = 0.0;
+            z = -0.1 - Math.abs(Math.sin(Math.toRadians(degrees)));
+            space.clear();
+            hookAt(0.0, 2.0, 12.0);
+            ground();
+            bank(1.5);
+            for (int tick = 0; tick < 160; tick++) {
+                tick(GAS);
+                assertTrue(Math.abs(x) < 2.0, "at " + degrees + " it creeps to x = " + x);
+            }
+            assertEquals(1.5, y, 1.0E-6, "at " + degrees + " degrees");
+        }
+    }
+
+    /** When the car has risen 1.2 blocks, the hook is lower than its winch. */
+    @Test
+    void aLowTreeTrunkLiftsACarOverATwoBlockBankToo() {
+        hookAt(0.0, 2.0, 12.0);
+        ground();
+        bank(2.0);
+        ticks(GAS, 120);
+        assertEquals(2.0, y, 1.0E-6);
+        assertTrue(z > 3.0, "way " + z);
+    }
+
+    @Test
+    void aBlockedPullAtAThreeBlockBankWithALowHookDoesNotRise() {
+        hookAt(0.0, 0.5, 12.0);
+        ground();
+        bank(3.0);
+        ticks(GAS, 60);
+        assertEquals(0.0, y, EXACT);
+        assertFalse(winch.isLifted());
+        assertEquals(WALL - NOSE, z, 1.0E-6, "the nose is at the bank");
+    }
+
+    @Test
+    void theCableLiftsACarByThreeBlocksAndNoMore() {
+        hookAt(0.0, 8.5, 9.0);
+        ground();
+        bank(3.0);
+        ticks(GAS, 120);
+        assertEquals(3.0, y, 1.0E-6);
+        assertTrue(z > 1.0, "it gets over a bank of 3 blocks: " + z);
+    }
+
+    @Test
+    void aCarHangsAtAHigherBankAndFallsWhenTheDriverLetsGo() {
+        hookAt(0.0, 8.5, 9.0);
+        ground();
+        bank(7.0);
+        ticks(GAS, 200);
+        assertEquals(3.0, y, EXACT);
+        assertTrue(winch.isLifted());
+        assertTrue(car.airTicks > 0, "for the others it is in the air");
+        ticks(NO_KEY, 30);
+        assertEquals(0.0, y, EXACT);
+        assertFalse(winch.isLifted());
+    }
+
+    /** No step of the lift changes the speed upward by more than a quarter of the lift speed. */
+    @Test
+    void theLiftHasNoJerk() {
+        hookAt(0.0, 3.5, 9.0);
+        ground();
+        bank(2.0);
+        double rise = 0.0;
+        for (int tick = 0; tick < 38; tick++) {
+            double before = y;
+            tick(GAS);
+            assertTrue(y - before >= 0.0 && y - before <= 0.05 + EXACT, "rise " + (y - before));
+            assertTrue(y - before <= rise + 0.0125 + EXACT, "from " + rise + " to " + (y - before));
+            rise = y - before;
+        }
+        assertTrue(y > 1.5, "height " + y);
+    }
+
+    /** The gas goes at 1.5 blocks and comes back in the fall. */
+    @Test
+    void theNoseComesDownWithTheCarAndTheCableCatchesItSoftly() {
+        hookAt(0.0, 3.5, 9.0);
+        ground();
+        bank(2.0);
+        while (y < 1.5) {
+            tick(GAS);
+        }
+        for (int tick = 0; tick < 8; tick++) {
+            tick(NO_KEY);
+            assertTrue(winch.isLifted(), "its rear wheels are still in the hole");
+            assertEquals(WinchRule.pitchDegrees(y, 3.37), car.airPitch, 1.0E-6);
+        }
+        assertTrue(car.verticalSpeed < -0.2, "it falls: " + car.verticalSpeed);
+        double speed = car.verticalSpeed;
+        for (int tick = 0; tick < 8; tick++) {
+            tick(GAS);
+            assertTrue(car.verticalSpeed - speed <= 0.12, "a blow of " + (car.verticalSpeed - speed));
+            speed = car.verticalSpeed;
+        }
+        assertTrue(speed > 0.0 && y > 0.1, "it rises again: " + speed + " at " + y);
+    }
+
+    /** The nose comes down while the front wheels go onto the bank, and not in one blow after it. */
+    @Test
+    void theNoseGoesUpAndComesDownSlowly() {
+        hookAt(0.0, 3.5, 12.0);
+        ground();
+        bank(2.0);
+        double pitch = 0.0;
+        double highest = 0.0;
+        while (!winch.isLifted()) {
+            tick(GAS);
+        }
+        for (int tick = 0; tick < 200 && winch.isLifted(); tick++) {
+            pitch = car.airPitch;
+            highest = Math.max(highest, pitch);
+            tick(GAS);
+            if (winch.isLifted()) {
+                assertEquals(pitch, car.airPitch, 2.0 + EXACT, "in tick " + tick);
+            }
+        }
+        assertFalse(winch.isLifted());
+        assertTrue(highest > 30.0, "the nose goes up: " + highest);
+        assertTrue(pitch < 2.5, "it is level when the cable has done its work: " + pitch);
+        assertTrue(car.standing && car.airTicks == 0);
+    }
+
+    /** Behind a thin wall there is no bank: the car does not float on to its hook. */
+    @Test
+    void aCarThatIsOverAThinWallComesDownBehindIt() {
+        hookAt(0.0, 3.5, 17.0);
+        ground();
+        space.addSolid(-9.0, 0.0, WALL, 9.0, 1.5, WALL + 0.25);
+        ticks(GAS, 260);
+        assertEquals(0.0, y, EXACT);
+        assertTrue(z > WALL + 3.2, "it is behind the wall: " + z);
+    }
+
+    @Test
+    void theNoseIsUpWhileTheRearWheelsStandInTheHole() {
+        assertEquals(0.0, WinchRule.pitchDegrees(0.0, 3.37), EXACT);
+        assertEquals(17.262, WinchRule.pitchDegrees(1.0, 3.37), 1.0E-3);
+        assertEquals(0.5, WinchRule.middleBelowFront(17.262, 3.37), 1.0E-4);
+        assertEquals(36.0, WinchRule.pitchDegrees(3.0, 3.37), EXACT);
+        assertEquals(0.0, WinchRule.pitchDegrees(-0.2, 3.37), EXACT);
+    }
+
+    // ---- A Jeep that drives as VehicleDrive does it ----
+
+    private void hookAt(double newX, double newY, double newZ) {
+        hookX = newX;
+        hookY = newY;
+        hookZ = newZ;
+    }
+
+    private void ground() {
+        space.addSolid(-90.0, -1.0, -90.0, 90.0, 0.0, 90.0);
+    }
+
+    private void bank(double height) {
+        bank = height;
+        space.addSolid(-90.0, 0.0, WALL, 90.0, height, 90.0);
+    }
+
+    /** Returns the speed with which the nose goes to the side, in blocks per second. */
+    private double sideways() {
+        double aside = Math.atan2(hookX - noseX(), hookZ - noseZ()) - car.heading;
+        return 2.0 * Math.sin(aside);
+    }
+
+    private double noseX() {
+        return x + NOSE * Math.sin(car.heading + car.slip);
+    }
+
+    private double noseZ() {
+        return z + NOSE * Math.cos(car.heading + car.slip);
+    }
+
+    private void ticks(CarInput held, int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            tick(held);
+        }
+    }
+
+    private void tick(CarInput held) {
+        double wayX = hookX - noseX();
+        double wayY = hookY - y - WINCH_UP;
+        double wayZ = hookZ - noseZ();
+        double distance = Math.sqrt(wayX * wayX + wayY * wayY + wayZ * wayZ);
+        boolean pulls = WinchRule.pulls(winch, held, distance);
+        double oldYaw = car.heading + car.slip;
+        CarModel.step(car, WinchRule.keys(winch, car, held), JEEP, 3.37, 1.0, 1.0, false);
+        if (pulls) {
+            WinchRule.pull(winch, car, held, wayX, wayZ, NOSE - REAR, y, JEEP.extras());
+        }
+
+        double step = CarModel.wantedForward(car);
+        double angle = car.heading - car.skid;
+        double rearX = step * Math.sin(angle);
+        double rearZ = step * Math.cos(angle);
+        double newYaw = car.heading + car.slip;
+        double swingX = REAR * (Math.sin(oldYaw) - Math.sin(newYaw));
+        double swingZ = REAR * (Math.cos(oldYaw) - Math.cos(newYaw));
+        boxes.set(OUTLINE, (float) -Math.toDegrees(newYaw));
+        boolean stood = car.standing;
+        space.at(x + swingX, y, z + swingZ)
+                .move(boxes, stood, rearX, car.verticalSpeed, rearZ, 1.0, way);
+        x += swingX + way.x;
+        y += way.y;
+        z += swingZ + way.z;
+        car.standing = space.at(x, y, z).stands(boxes);
+        CarModel.afterMove(car, rearX, rearZ, way.x, way.z, way.cutX || way.cutZ);
+
+        WinchRule.moved(winch, car, y, Math.abs(step), Math.hypot(way.x, way.z));
+        if (WinchRule.mayLift(winch)
+                && (hookY > y + WINCH_UP
+                        || WinchRule.isBankLow(winch, space, boxes, x, z, rearX, rearZ))) {
+            WinchRule.lift(winch, car);
+        }
+        if (winch.isLifted()) {
+            double underFront = z + 1.69 > WALL ? bank - y : -y;
+            WinchRule.hang(winch, car, y, underFront, 3.37);
+            if (!winch.isLifted() && car.standing) {
+                space.at(x, y, z).move(boxes, 0.0, -0.05, 0.0, 0.0, way);
+                y += way.y;
+            }
+        }
+    }
+}
