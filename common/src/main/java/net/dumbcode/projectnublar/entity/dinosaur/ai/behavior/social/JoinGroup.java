@@ -21,7 +21,8 @@ import java.util.UUID;
  * <ul>
  *   <li>A groupless animal joins the nearest group of its species that has room. If there is none, it
  *       starts a group with the nearest groupless animal of its species. One that has just grown past half
- *       first tries the group of the adult that it followed.</li>
+ *       first tries the group of the adult that it followed. How many fit is asked anew at each join and each
+ *       merge, so a changed species file counts for the groups that exist.</li>
  *   <li>A leader merges its group into a nearby group of its species if that group's leader outranks it
  *       and all its members fit. Only the lower-ranked leader acts, so two groups never swap back and forth.</li>
  *   <li>Followers do nothing here.</li>
@@ -113,10 +114,10 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (partner == null) {
             return;
         }
-        int capacity = capacity(entity);
+        double socialFactor = groupSizeFactor(entity);
         // A capacity of 1 (a low social gene) starts no group: two would be over it.
-        if (capacity > 1) {
-            manager.create(entity.getUUID(), partner.getUUID(), capacity, roster);
+        if (GroupManager.capacity(entity.getSpeciesData().group().groupSizeMax(), socialFactor) > 1) {
+            manager.createLive(entity.getUUID(), partner.getUUID(), socialFactor, roster);
         }
     }
 
@@ -154,13 +155,7 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 && dinosaur.getSpeciesData().carriedOver().canFormGroup();
     }
 
-    /** The most members of a group that this animal starts ({@link GroupManager#capacity}). */
-    private static int capacity(Dinosaur founder) {
-        return GroupManager.capacity(founder.getSpeciesData().group().groupSizeMax(),
-                groupSizeFactor(founder));
-    }
-
-    /** The factor of the social gene, which sizes the herd or the pack that an animal starts. */
+    /** The factor of the social gene, which sizes the herd or the pack that an animal starts, for as long as it lasts. */
     private static double groupSizeFactor(Dinosaur founder) {
         return founder.geneFactors().factor(GeneInit.SOCIAL.get());
     }
