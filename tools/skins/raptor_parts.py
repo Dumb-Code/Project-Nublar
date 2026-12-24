@@ -4,7 +4,9 @@ Run from the repository root:  python -B tools/skins/raptor_parts.py
 Writes velociraptor/sorna/on_velociraptor/<sex>/crest.png, velociraptor/on_velociraptor_sorna/<sex>/crest.png,
 velociraptor/sorna/on_velociraptor/male/quills.png and the sheet docs/mockups/skins/velociraptor-crests.png.
 A crest has a dark paint and a coloured paint. Each keeps its light and dark and takes the colour of the same paint of the crest that the
-body has of its own, so the new crest matches the animal it sits on. Quills keep their colours.
+body has of its own, so the new crest matches the animal it sits on. Quills keep their colours. The artist painted
+their right side only: this tool paints the left side too (the lead, 2026-12-23), also in sorna/male/quills.png, so run it
+after cut_layers.py.
 """
 import sys
 from pathlib import Path
@@ -13,43 +15,16 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "pigment"))
-import step  # noqa: E402
-from refit import MODELS, SEXES, SHEETS, TX, V_BODY, V_DETAILS, middle  # noqa: E402
+from refit import END, MODELS, SEXES, SHEETS, TX, V_BODY, V_DETAILS, crest_mask, matched, middle  # noqa: E402
 from refit_lib import Model, build_map, compare_sheet, load_geo, load_skin, move, panel, stack, texels  # noqa: E402
 
 RAPTOR = TX / "velociraptor"
-# Up to this lightness a colour of the crest is its dark paint. The Nublar female's browns are nearly as dark as her
-# black, so for her the chroma tells them apart.
-DARK = {("sorna", "female"): ("light", 0.50), ("sorna", "male"): ("light", 0.40), ("nublar", "female"): ("chroma", 0.02), ("nublar", "male"): ("light", 0.35)}
-END = {"nublar": "Nublar", "sorna": "Sorna"}
-
-
-def crest_mask(model, end):
-    out = np.zeros((1024, 1024), bool)
+def both_sides(model, quills):
+    """The artist painted the right side of each quill. The left side takes the same texels, turned round."""
+    out = quills.copy()
     for name, cube in model.cubes.items():
-        if name.startswith("crest") and name.endswith(end):
-            for side in cube["uv"]:
-                out[texels(cube, side)] = True
-    return out
-
-
-def is_dark(key, lab):
-    by, limit = DARK[key]
-    return (lab[:, 0] if by == "light" else np.hypot(lab[:, 1], lab[:, 2])) <= limit
-
-
-def matched(crest, source, own, target):
-    """crest: the fitted crest in the colours of its set. own: the texels of the crest that the body has."""
-    out, at = crest.copy(), crest[..., 3] > 0
-    lab, theirs = step.oklab(crest[at][:, :3] / 255.0), step.oklab(own[:, :3] / 255.0)
-    dark, other = is_dark(source, lab), is_dark(target, theirs)
-    low, high = np.median(lab[dark], axis=0), np.median(lab[~dark], axis=0)
-    low_to, high_to = np.median(theirs[other], axis=0), np.median(theirs[~other], axis=0)
-    way = (lab[:, 0] - low[0]) / (high[0] - low[0])
-    way = np.where(way < 0.25, 0, np.where(way > 0.75, 1, way))[:, None]  # a texel between the two paints stays between them
-    lab[:, 0] += (low_to - low + way * ((high_to - low_to) - (high - low)))[:, 0]
-    lab[:, 1:] = (low_to + way * (high_to - low_to))[:, 1:]  # the body's own two colours, with the crest's light and dark
-    out[at, :3] = np.rint(np.clip(step.to_rgb(step.less_chroma(lab)), 0, 1) * 255)
+        if name.startswith("quills"):
+            out[texels(cube, "west")] = quills[texels(cube, "east")][:, ::-1]
     return out
 
 
@@ -59,7 +34,8 @@ def main():
     for s in SEXES:
         flat["nublar", s] = stack([load_skin(RAPTOR / s / f"{n}.png") for n in (*V_BODY[s], *V_DETAILS)])
         flat["sorna", s] = load_skin(RAPTOR / f"sorna/{s}/base.png")
-    quills = load_skin(RAPTOR / "sorna/male/quills.png")
+    quills = both_sides(models["sorna"], load_skin(RAPTOR / "sorna/male/quills.png"))
+    Image.fromarray(quills).save(RAPTOR / "sorna/male/quills.png")
     for w, o in (("sorna", "nublar"), ("nublar", "sorna")):  # the crest of w on the model of o
         S, T = models[w], models[o]
         # Both sides of the head take the same rows.

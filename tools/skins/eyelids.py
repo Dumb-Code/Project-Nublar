@@ -2,9 +2,8 @@
 
 The artist drew one lid for every animal (ProjectNublar-Assets: Big Eatie and Little Eatie, Velociraptor Sorna,
 Triceratops, Gallimimus): the shape of the eye in a dark tone of the skin with a dark crease low on it. The lead wants
-these simpler (2026-12-23): DRAWING is that lid with one lid colour and one crease, 5 x 5 as on Big Eatie. The Sorna
-raptors keep the artist's lid colour and the Nublar raptors the artist's crease; the others take their tones from the
-skin beside the eye.
+these simpler (2026-12-23): DRAWING is that lid with one lid colour and one crease, 5 x 5 as on Big Eatie. The lid
+colour lies close to the skin beside the eye. The Nublar raptors keep the artist's crease colour.
 
 Run from the repository root:  python -B tools/skins/eyelids.py
 Writes eyelids.png beside the eyes layer of each skin below, and the sheet docs/mockups/skins/eyelids.png.
@@ -26,11 +25,9 @@ from surface import load_faces  # noqa: E402
 DRAFTS = sp.ROOT / "docs/mockups/skins"
 SKINS = [k for k in sp.SKINS if k[0] in ("tyrannosaurus_rex", "velociraptor", "dilophosaurus", "brachiosaurus") and k != ("dilophosaurus", "jptg", "male")]
 DRAWING = [".....", ".....", ".....", ".###.", "....."]  # the lid and its crease; a round eye has no corners
-LID, CREASE = 0.8, 0.45  # their lightness against the skin
-LIFT, LIFT_TO = 0.08, 0.42  # on a dark skin the lid goes lighter than the skin, up to this, so the crease shows
+LID, CREASE = 0.88, 0.45  # their lightness against the skin
+LIFT, LIFT_TO = 0.05, 0.4  # on a dark skin the lid goes lighter than the skin, up to this, so the crease shows
 OWN = {  # the artist's colours of the same animal
-    ("velociraptor", "sorna", "female"): {".": "371e1e"},
-    ("velociraptor", "sorna", "male"): {".": "2e2e39"},
     ("velociraptor", "", "female"): {"#": "160e0b"},
     ("velociraptor", "", "male"): {"#": "160e0b"},
 }

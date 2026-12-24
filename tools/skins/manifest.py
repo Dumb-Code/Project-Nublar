@@ -55,8 +55,8 @@ def main():
         rows += [(f"{n} (on {m})", p) for n, (m, p) in fitted(*key).items()]
         folder = sp.TX / species / texture_set
         for other in sorted(folder.glob("on_*")):
-            if species == "brachiosaurus":
-                rows += [(f"{n} (on {other.name[3:]})", p) for n in sp.SKINS[key] for p in (other / sex / f"{n}.png", other / "shared" / f"{n}.png") if p.exists()]
+            if species in ("brachiosaurus", "velociraptor"):
+                rows += [(f"{n} (on {other.name[3:]})", p) for n in sp.SKINS[key] if n != "quills" for p in (other / sex / f"{n}.png", other / "shared" / f"{n}.png") if p.exists()]
         for n, (layer, path) in enumerate(rows, 1):
             image = sp.read(path)
             assert image.shape == (1024, 1024, 4), path
@@ -67,7 +67,7 @@ def main():
                 print(path.relative_to(sp.ROOT).as_posix(), "stray texels:", stray)
             made = "an agent" if on or (layer == "eyelids" and species not in ("gallimimus", "triceratops")) else AGENT.get(key[:2], "the artist")
             if path.is_relative_to(sp.ROOT / "docs"):
-                made += " (draft, not in the mod)" if layer == "eyelids" else ": cut by code from the artist's JWD skin (draft, not in the mod)"
+                made += " (approved, for Task 27 to copy)" if layer == "eyelids" else ": cut by code from the artist's JWD skin (approved, for Task 27 to copy)"
                 made = made.replace("the artist: ", "")
             base = sp.TX if path.is_relative_to(sp.TX) else sp.ROOT
             tracked.add(path)

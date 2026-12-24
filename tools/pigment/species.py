@@ -35,7 +35,7 @@ SKINS = {
     ("dilophosaurus", "jptg", "female"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
     ("dilophosaurus", "jptg", "male"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
 }
-# Cut from the artist's JWD skin; it waits here for the lead's yes, then it replaces the male's files in the mod.
+# Cut from the artist's JWD skin and approved (the lead, 2026-12-23). Task 27 copies it over the male's files in the mod.
 DRAFTS = {("dilophosaurus", "", "male"): ROOT / "docs/mockups/skins/dilophosaurus-jp-male"}
 
 
