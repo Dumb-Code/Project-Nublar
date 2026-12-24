@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.gui.widget.ColourWheel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
@@ -94,6 +95,12 @@ final class ColourDrag {
 
     /** Returns the skin of the animal in the Edit preview of this frame, or null for none. */
     static @Nullable BakeKey previewKey(Minecraft client) {
+        LivingEntityRenderState animal = previewState(client);
+        return animal == null ? null : BakedSkins.keyOf(animal);
+    }
+
+    /** Returns the animal in the Edit preview of this frame, or null for none. */
+    static @Nullable LivingEntityRenderState previewState(Minecraft client) {
         List<GuiEntityGroupRenderState> groups = new ArrayList<>();
         client.gameRenderer
                 .gameRenderState()
@@ -103,8 +110,12 @@ final class ColourDrag {
                         groups.add(group);
                     }
                 });
-        return groups.isEmpty()
-                ? null
-                : BakedSkins.keyOf(groups.getLast().entities().getFirst().renderState());
+        if (groups.isEmpty()) {
+            return null;
+        }
+        return groups.getLast().entities().getFirst().renderState()
+                        instanceof LivingEntityRenderState animal
+                ? animal
+                : null;
     }
 }

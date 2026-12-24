@@ -148,7 +148,8 @@
             "net.dumbcode.projectnublar.clientgametest.LightAndGlowClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.HerdCountsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.BakeCacheClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.CrowdCostClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.CrowdCostClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.LooksClientGameTest"
         ]
     },
     "depends": {
