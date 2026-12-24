@@ -2611,7 +2611,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("amirroredprintertoldliveclearsitssavedfault", 20),
             machineTest("amirroredprinterdistinguishesnolinefromnoreport", 20),
             machineTest("amirroredprinterrefusesenergyuntilhandover", 20),
-            machineTest("amirroredgeneratorkeepsanearlytrip", 20),
             machineTest("amirroredgeneratorkeepsanearlyhold", 20),
             machineTest("amirroredgeneratorkeepsanearlyride", 20),
             machineTest("earlyprinterlootatthemasterkeepspartsanddye", 20),

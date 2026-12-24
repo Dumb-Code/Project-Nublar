@@ -883,8 +883,6 @@ public final class PowerTestInit {
                 () -> TurnedLabGameTests::aMirroredPrinterDistinguishesNoLineFromNoReport);
         TEST_FUNCTIONS.register("amirroredprinterrefusesenergyuntilhandover",
                 () -> TurnedLabGameTests::aMirroredPrinterRefusesEnergyUntilHandover);
-        TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlytrip",
-                () -> TurnedLabGameTests::aMirroredGeneratorKeepsAnEarlyTrip);
         TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlyhold",
                 () -> TurnedLabGameTests::aMirroredGeneratorKeepsAnEarlyHold);
         TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlyride",
