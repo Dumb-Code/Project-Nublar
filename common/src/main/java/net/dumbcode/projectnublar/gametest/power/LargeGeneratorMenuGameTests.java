@@ -51,9 +51,10 @@ public final class LargeGeneratorMenuGameTests {
         helper.succeed();
     }
 
-    /** Counts the initial data packets from both constructors and checks the two layouts. */
+    /** Keeps the registered test name and checks all 14 values on both sides. */
     public static void largeGeneratorMenuHas26DataSlotsOnBothSides(GameTestHelper helper) {
         var machine = place(helper);
+        helper.assertValueEqual(LargeGeneratorMenu.VALUE_COUNT, 14, "whole values");
         assertLayout(machine, open(machine));
 
         // Let vanilla send the initial data for the registered client factory as well.
@@ -78,7 +79,7 @@ public final class LargeGeneratorMenuGameTests {
                 count++;
             }
         }
-        helper.assertValueEqual(count, 26, "data slots");
+        helper.assertValueEqual(count, 28, "data slots");
         helper.assertValueEqual(menu.slots.size(), 40, "fuel and player slots");
         for (int i = 0; i < 4; i++) {
             helper.assertValueEqual(menu.getSlot(i).x, i % 2 == 0 ? 8 : 26, "fuel x " + i);
@@ -260,7 +261,7 @@ public final class LargeGeneratorMenuGameTests {
         return Vec3.atCenterOf(machine.core().getBlockPos()).add(0.5, 0.5, -1.5);
     }
 
-    private static LargeGeneratorMenu open(LargeGeneratorFixtures machine) {
+    static LargeGeneratorMenu open(LargeGeneratorFixtures machine) {
         var panel = machine.core().getBlockPos().east().above();
         var result = machine.useAtWorldPosition(panel, Direction.EAST);
         machine.helper().assertTrue(result.consumesAction(), "panel use refused");
@@ -278,7 +279,7 @@ public final class LargeGeneratorMenuGameTests {
     }
 
     // Replay the opening inventory, slot changes and the signed data halves.
-    private static LargeGeneratorMenu clientCopy(
+    static LargeGeneratorMenu clientCopy(
             LargeGeneratorFixtures machine, LargeGeneratorMenu menu) {
         menu.broadcastChanges();
         var player = machine.helper().makeMockPlayer(GameType.SURVIVAL);

@@ -29,6 +29,12 @@ public final class GeneratorSounds {
     /** The event of the edge from burning: the fuel ends, a trip or the switch off. */
     public static final Identifier FUEL_OUT_ID = id("block.basic_generator.fuel_out");
 
+    /** A running Large Generator warns while the line uses its reserve. */
+    public static final Identifier OVERLOAD_ID = id("block.large_generator.overload");
+
+    /** The Large Generator's breaker trips. */
+    public static final Identifier TRIP_ID = id("block.large_generator.trip");
+
     /** The original three Basic Generator events. */
     public static final Events BASIC = new Events(IGNITE_ID, RUN_ID, FUEL_OUT_ID);
 
@@ -41,6 +47,9 @@ public final class GeneratorSounds {
 
     /** The volume of an edge sound: vanilla's neutral 1. */
     private static final float EDGE_VOLUME = 1.0F;
+
+    /** Start value for the breaker volume. The variable sound range is 32 blocks. */
+    private static final float TRIP_VOLUME = 2.0F;
 
     /** The pitch of an edge sound: vanilla's neutral 1. */
     private static final float EDGE_PITCH = 1.0F;
@@ -57,6 +66,8 @@ public final class GeneratorSounds {
     @Nullable private Identifier lastEdgeEvent;
 
     @Nullable private Vec3 lastEdgePos;
+    private int warningEvents;
+    private int tripEvents;
 
     /** Makes the sound state of one generator, with no edge played. */
     GeneratorSounds(Events events) {
@@ -125,6 +136,16 @@ public final class GeneratorSounds {
         return generator.sounds.lastEdgeEvent;
     }
 
+    /** Returns the number of overload warnings played by this generator for the GameTests. */
+    public static int warningEvents(LargeGeneratorBlockEntity generator) {
+        return generator.sounds.warningEvents;
+    }
+
+    /** Returns the number of breaker trips played by this generator for the GameTests. */
+    public static int tripEvents(LargeGeneratorBlockEntity generator) {
+        return generator.sounds.tripEvents;
+    }
+
     /** Returns the last server edge's sound point, or null before the first edge. */
     @Nullable
     public static Vec3 lastEdgePos(GeneratorBlockEntity generator) {
@@ -180,11 +201,31 @@ public final class GeneratorSounds {
         }
         this.lastEdgeEvent = event;
         this.lastEdgePos = pos;
-        SoundEvent sound = BuiltInRegistries.SOUND_EVENT.getValue(event);
-        if (sound != null) {
-            level.playSound(
-                    null, pos.x, pos.y, pos.z, sound, SoundSource.BLOCKS, EDGE_VOLUME, EDGE_PITCH);
+        play(level, pos, event, EDGE_VOLUME);
+    }
+
+    void playWarning(Level level, Vec3 pos) {
+        if (play(level, pos, OVERLOAD_ID, EDGE_VOLUME)) {
+            warningEvents++;
         }
+    }
+
+    void playTrip(Level level, Vec3 pos) {
+        if (play(level, pos, TRIP_ID, TRIP_VOLUME)) {
+            tripEvents++;
+        }
+    }
+
+    private static boolean play(Level level, Vec3 pos, Identifier event, float volume) {
+        if (level.isClientSide()) {
+            return false;
+        }
+        SoundEvent sound = BuiltInRegistries.SOUND_EVENT.getValue(event);
+        if (sound == null) {
+            return false;
+        }
+        level.playSound(null, pos.x, pos.y, pos.z, sound, SoundSource.BLOCKS, volume, EDGE_PITCH);
+        return true;
     }
 
     /**

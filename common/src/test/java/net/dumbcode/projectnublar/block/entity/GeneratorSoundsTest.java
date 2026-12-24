@@ -52,6 +52,15 @@ final class GeneratorSoundsTest {
     }
 
     @Test
+    void theLargeGeneratorWarnsAndTripsWithSeparateEvents() {
+        assertEquals(
+                "projectnublar:block.large_generator.overload",
+                GeneratorSounds.OVERLOAD_ID.toString());
+        assertEquals(
+                "projectnublar:block.large_generator.trip", GeneratorSounds.TRIP_ID.toString());
+    }
+
+    @Test
     void theBasicEventsKeepTheirIds() {
         GeneratorSounds.Events events = GeneratorRules.BASIC.sounds();
         assertEquals(GeneratorSounds.BASIC, events);

@@ -30,6 +30,7 @@ import static net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.stored
 import static net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.storedNumber;
 import static net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.storedShown;
 import static net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.tailAndMarkerShown;
+import static net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.tripSeconds;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -116,6 +117,20 @@ class LargeGeneratorDisplayTest {
         assertEquals(
                 "gui.projectnublar.large_generator.working", stateKey(State.ON, true, false, 1));
         assertEquals("gui.projectnublar.generator.overload", stateKey(State.ON, true, true, 1000));
+    }
+
+    @Test
+    void theTripTimeRoundsUpUntilTheBreakerTrips() {
+        long start = 3_000_000_000L;
+        long trip = start + 396;
+        assertEquals(20, tripSeconds(trip, start));
+        assertEquals(20, tripSeconds(trip, start + 15));
+        assertEquals(19, tripSeconds(trip, start + 16));
+        assertEquals(10, tripSeconds(trip, start + 200));
+        assertEquals(1, tripSeconds(trip, trip - 1));
+        assertEquals(0, tripSeconds(trip, trip));
+        assertEquals(0, tripSeconds(trip, trip + 21));
+        assertEquals(500_000, tripSeconds(start + 10_000_000, start));
     }
 
     @Test

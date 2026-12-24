@@ -42,6 +42,12 @@ public class SoundInit {
     /** The Large Generator stops burning. */
     public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_FUEL_OUT =
             registerSoundEvents(GeneratorSounds.LARGE.fuelOut().getPath());
+    /** The Large Generator warns that its network is overloaded. */
+    public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_OVERLOAD =
+            registerSoundEvents(GeneratorSounds.OVERLOAD_ID.getPath());
+    /** The Large Generator's breaker trips. */
+    public static final DeferredSupplier<SoundEvent> LARGE_GENERATOR_TRIP =
+            registerSoundEvents(GeneratorSounds.TRIP_ID.getPath());
     /** Silent start event on the Processor's work edge. */
     public static final DeferredSupplier<SoundEvent> PROCESSOR_START =
             registerSoundEvents("block.processor.start");

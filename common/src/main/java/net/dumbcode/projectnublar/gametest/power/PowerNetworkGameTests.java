@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.power.PowerNetwork;
@@ -19,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.TickRateManager;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -118,6 +120,68 @@ public final class PowerNetworkGameTests {
 
     private PowerNetworkGameTests() {
         throw new AssertionError("No instances");
+    }
+
+    /** A freeze leaves both buffers and a new conduit alone for 200 power ticks. */
+    public static void withTimeFrozenThePowerTickMovesNoEnergy(GameTestHelper helper) {
+        checkFrozenPower(helper, 0);
+    }
+
+    /** A single step joins the conduit and pays one feed before the network stops again. */
+    public static void oneStepMovesOneTickOfPower(GameTestHelper helper) {
+        checkFrozenPower(helper, 1);
+    }
+
+    private static void checkFrozenPower(GameTestHelper helper, int steps) {
+        BlockPos master = new BlockPos(6, FLOOR_Y, 6);
+        var receiver = SequencerGameTests.placeAssembled(helper, master).getEnergyStorage();
+        var source = PowerFlowFixtures.placeGenerator(helper, master.east()).getEnergyStorage();
+        receiver.setEnergy(0);
+        source.setEnergy(1000);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    helper.assertValueEqual(source.getEnergy(), 800, "first payment");
+                    helper.assertValueEqual(receiver.getEnergy(), 200, "first delivery");
+                    BlockPos cable = master.east(2);
+                    helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
+                    runFrozenTicks(helper, steps);
+                    helper.assertValueEqual(source.getEnergy(), steps == 0 ? 800 : 600, "source");
+                    helper.assertValueEqual(receiver.getEnergy(), steps == 0 ? 200 : 400, "load");
+                    helper.assertValueEqual(networkOf(helper, cable) != null, steps == 1, "joined");
+                })
+                .thenSucceed();
+    }
+
+    // A frozen level cannot advance a GameTest sequence. Do all calls in one server tick.
+    private static void runFrozenTicks(GameTestHelper helper, int steps) {
+        ServerLevel level = helper.getLevel();
+        PowerNetworkManager manager = PowerNetworkManager.get(level);
+        TickRateManager clock = level.tickRateManager();
+        boolean frozen = clock.isFrozen();
+        boolean running = clock.runsNormally();
+        int pending = clock.frozenTicksToRun();
+        try {
+            clock.setFrozen(true);
+            clock.setFrozenTicksToRun(0);
+            clock.tick();
+            helper.assertFalse(clock.runsNormally(), "time still running");
+            for (int tick = 0; tick < 200; tick++) {
+                manager.tick(level);
+            }
+            if (steps == 1) {
+                clock.setFrozenTicksToRun(1);
+                clock.tick();
+                manager.tick(level);
+                clock.tick();
+                manager.tick(level);
+            }
+        } finally {
+            clock.setFrozen(frozen);
+            // Restore the current tick's permission before restoring the remaining steps.
+            clock.setFrozenTicksToRun(frozen && running ? 1 : 0);
+            clock.tick();
+            clock.setFrozenTicksToRun(pending);
+        }
     }
 
     /**

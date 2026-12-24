@@ -197,7 +197,8 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
         private int capacity = -1;
         private int demand = -1;
         private int supply = -1;
-        private long shownFuelSeconds = -1L;
+        private long shownSeconds = -1L;
+        private boolean showingTrip;
         private String stateKey = "";
         private BoltLook bolt = BoltLook.OFF;
         private boolean burning;
@@ -219,7 +220,6 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
             showLoad(
                     value.applyAsInt(GeneratorMenu.LOAD_DEMAND),
                     value.applyAsInt(GeneratorMenu.LOAD_SUPPLY));
-            showFuel(fuelTicks);
             State state =
                     BreakerRule.state(
                             !flag(GeneratorMenu.SWITCHED_ON),
@@ -230,6 +230,7 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
             burning = state == State.ON && fire;
             bolt = LargeGeneratorMenu.boltLook(state, fire, overloaded);
             String key = LargeGeneratorDisplay.stateKey(state, fire, overloaded, demand);
+            showFuelLine(fuelTicks, GeneratorBlockEntity.OVERLOAD_KEY.equals(key));
             if (!stateKey.equals(key)) {
                 stateKey = key;
                 word = Component.translatable(key);
@@ -268,15 +269,21 @@ public final class LargeGeneratorScreen extends AbstractContainerScreen<LargeGen
             loadTooltip = Component.translatable(GeneratorBlockEntity.LOAD_KEY, amounts);
         }
 
-        private void showFuel(long ticks) {
-            long seconds = ticks / SharedConstants.TICKS_PER_SECOND;
-            if (seconds != shownFuelSeconds) {
-                shownFuelSeconds = seconds;
-                fuel =
-                        Component.translatable(
-                                GeneratorBlockEntity.FUEL_KEY,
-                                new Object[] {LargeGeneratorDisplay.fuelTimeText(ticks)});
+        private void showFuelLine(long ticks, boolean trip) {
+            long seconds =
+                    trip
+                            ? value.applyAsInt(LargeGeneratorMenu.TRIP_SECONDS)
+                            : ticks / SharedConstants.TICKS_PER_SECOND;
+            if (trip == showingTrip && seconds == shownSeconds) {
+                return;
             }
+            showingTrip = trip;
+            shownSeconds = seconds;
+            String time = trip ? Long.toString(seconds) : LargeGeneratorDisplay.fuelTimeText(ticks);
+            fuel =
+                    Component.translatable(
+                            trip ? LargeGeneratorDisplay.TRIP_KEY : GeneratorBlockEntity.FUEL_KEY,
+                            new Object[] {time});
         }
 
         Identifier chipSprite() {

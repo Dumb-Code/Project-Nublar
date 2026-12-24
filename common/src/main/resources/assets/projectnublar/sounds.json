@@ -135,6 +135,20 @@
     "sounds": []
   },
 
+  "block.large_generator.overload":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.large_generator.overload",
+    "sounds": []
+  },
+
+  "block.large_generator.trip":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.large_generator.trip",
+    "sounds": []
+  },
+
   "block.processor.start":
   {
     "category": "block",

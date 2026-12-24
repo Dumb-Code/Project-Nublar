@@ -21,6 +21,13 @@ public final class LargeGeneratorDisplay {
     /** State word for a trip that needs a click. */
     public static final String TRIPPED_KEY = "gui.projectnublar.large_generator.tripped";
 
+    /** The screen's fuel line during a ride. Its argument is the seconds to the trip. */
+    public static final String TRIP_KEY = "gui.projectnublar.large_generator.trip";
+
+    /** The hover box's overload sentence with the seconds to the trip. */
+    public static final String OVERLOAD_TRIP_KEY =
+            "gui.projectnublar.large_generator.overload_trip";
+
     private static final String OFF_KEY = "gui.projectnublar.generator.off";
     private static final String IDLE_KEY = "gui.projectnublar.machine.idle";
     private static final String OVERLOAD_KEY = "gui.projectnublar.generator.overload";
@@ -347,6 +354,12 @@ public final class LargeGeneratorDisplay {
         public float litChangeAge() {
             return litChangeAge;
         }
+    }
+
+    /** Counts a partial second until the trip as a full second. */
+    public static int tripSeconds(long tripAtGameTime, long now) {
+        long seconds = Math.ceilDiv(tripAtGameTime - now, TICKS_PER_SECOND);
+        return Math.clamp(seconds, 0, Integer.MAX_VALUE);
     }
 
     /** Returns the state word's language key for the screen and hover box. */

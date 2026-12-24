@@ -35,6 +35,14 @@ public interface PowerSource {
     default void setRiding(boolean riding) {}
 
     /**
+     * Shows the time to the first unpaid feed at the current load. The network gives the same
+     * time to all sources on a riding line.
+     *
+     * @param ticks ticks from this paid feed to the trip
+     */
+    default void showTripIn(int ticks) {}
+
+    /**
      * Takes energy out of the source's buffer for deliveries and line loss this tick.
      *
      * @param amountFe the FE to send, up to the normal offer plus this source's share of the ride

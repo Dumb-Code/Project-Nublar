@@ -723,11 +723,10 @@ public final class PowerNetwork {
     /** Covers this feed's shortfall or ends the ride before delivery. */
     private long addRideOffer(ServerLevel level, BlockPos.MutableBlockPos cursor, long offer) {
         long need = OverloadRule.rideNeedFe(this.loadFePerTick, offer);
-        if (need == 0) {
-            return offer;
-        }
+        long reserve = 0;
         for (int i = 0; i < this.tickSources.length; i++) {
             this.reserves[i] = rideReserveFe(this.tickSources[i]);
+            reserve += this.reserves[i];
         }
         if (CappedShares.split(need, this.reserves, this.extras) > 0) {
             this.riding = false;
@@ -742,8 +741,16 @@ public final class PowerNetwork {
             return remaining;
         }
 
+        // This feed is paid. Each further full deficit buys one more tick before the trip.
+        // A stopped buffer can cover this feed, but it adds nothing to the rated supply.
+        long deficit = this.loadFePerTick - this.supplyFePerTick;
+        int ticks = (int) Math.min(Integer.MAX_VALUE, 1 + (reserve - need) / deficit);
         for (int i = 0; i < this.offers.length; i++) {
             this.offers[i] += this.extras[i];
+            PowerSource source = this.tickSources[i];
+            if (source != null) {
+                source.showTripIn(ticks);
+            }
         }
         return offer + need;
     }

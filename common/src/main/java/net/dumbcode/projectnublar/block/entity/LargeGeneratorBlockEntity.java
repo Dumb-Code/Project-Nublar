@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,11 +37,18 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     /** Start value for the shortest interval between energy-only ride updates, in ticks. */
     private static final int RIDE_SYNC_TICKS = 4;
 
+    /** A shift of at most half a second keeps the displayed trip time. */
+    private static final int TRIP_TIME_SLACK_TICKS = 10;
+
+    /** Start value for the interval between overload warnings, in ticks. */
+    private static final int OVERLOAD_WARNING_TICKS = 50;
+
     private static final String STARTING = "starting";
     private static final String OFF_AFTER_TRIP = "off_after_trip";
     private static final String STATE_TIME = "state_game_time";
     private static final String LIT_TIME = "lit_change_game_time";
     private static final String OVERLOADED = "synced_overloaded";
+    private static final String TRIP_TIME = "trip_at_game_time";
     private static final String CAPACITY = "synced_capacity";
     // A new machine has no off stroke to finish, even at world tick zero.
     private static final long INITIAL_TIME = -BreakerRule.STROKE_TICKS;
@@ -56,6 +64,8 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     private long litChangeGameTime = INITIAL_TIME;
     private boolean previouslyLit;
     private boolean riding;
+    private long tripAtGameTime;
+    private int ticksToWarning;
     private boolean held;
     private int energyBeforeBurn;
     private int syncedCapacity = -1;
@@ -97,6 +107,8 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
             case LargeGeneratorMenu.OVERLOADED -> isOverloaded() ? 1 : 0;
             case LargeGeneratorMenu.STARTING -> starting ? 1 : 0;
             case LargeGeneratorMenu.HELD -> held ? 1 : 0;
+            case LargeGeneratorMenu.TRIP_SECONDS ->
+                    riding ? LargeGeneratorDisplay.tripSeconds(tripAtGameTime, gameTime()) : 0;
             default -> super.menuValue(index);
         };
     }
@@ -140,11 +152,25 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         }
         energyBeforeBurn = getEnergyStorage().getEnergy();
         super.tick(level, pos, state, be);
+        warnIfDue(level);
         // A push during the base tick can empty the pre-burn sample. The next sample will
         // carry zero, even if the last transfer was smaller than the normal sync threshold.
         if (energyBeforeBurn > 0 && getEnergyStorage().getEnergy() == 0) {
             trackLight(now, isLit());
         }
+    }
+
+    // The feed that starts a ride can also trip it. Wait for the next burn before warning.
+    private void warnIfDue(Level level) {
+        if (!riding || breakerState() != State.ON || !hasFuel()) {
+            ticksToWarning = 0;
+            return;
+        }
+        if (ticksToWarning == 0) {
+            sounds.playWarning(level, soundPos());
+            ticksToWarning = OVERLOAD_WARNING_TICKS;
+        }
+        ticksToWarning--;
     }
 
     // A missing chunk defers the check. A known gap breaks the machine even if another chunk waits.
@@ -238,7 +264,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         }
         starting = next == State.STARTING;
         offAfterTrip = next == State.OFF && previous == State.TRIPPED;
-        riding = false;
+        setRiding(false);
         if (next == State.ON) {
             held = false;
         } else {
@@ -246,6 +272,9 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         }
 
         super.setTripped(next == State.TRIPPED);
+        if (next == State.TRIPPED && level != null) {
+            sounds.playTrip(level, soundPos());
+        }
         boolean on = next == State.ON || next == State.TRIPPED;
         if (on != isSwitchedOn()) {
             // The base marks both changes, notifies the network and resets the clock on start.
@@ -284,6 +313,19 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     public void setRiding(boolean riding) {
         if (this.riding != riding) {
             this.riding = riding;
+            if (!riding) {
+                tripAtGameTime = 0;
+                ticksToWarning = 0;
+            }
+            markShown();
+        }
+    }
+
+    @Override
+    public void showTripIn(int ticks) {
+        long trip = gameTime() + ticks;
+        if (tripAtGameTime == 0 || Math.abs(trip - tripAtGameTime) > TRIP_TIME_SLACK_TICKS) {
+            tripAtGameTime = trip;
             markShown();
         }
     }
@@ -359,6 +401,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         litChangeGameTime = added.getLongOr(LIT_TIME, INITIAL_TIME);
         held = false;
         riding = false;
+        ticksToWarning = 0;
         previouslyLit =
                 isTripped()
                         || getEnergyStorage().getEnergy() > 0
@@ -369,6 +412,9 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
     protected void writeShown(CompoundTag tag) {
         writeBreaker(tag);
         tag.putBoolean(OVERLOADED, riding);
+        if (riding) {
+            tag.putLong(TRIP_TIME, tripAtGameTime);
+        }
         tag.putInt(CAPACITY, getEnergyStorage().getCapacity());
     }
 
@@ -380,13 +426,26 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         stateGameTime = input.getLongOr(STATE_TIME, stateGameTime);
         litChangeGameTime = input.getLongOr(LIT_TIME, litChangeGameTime);
         riding = input.getBooleanOr(OVERLOADED, false);
+        tripAtGameTime = input.getLongOr(TRIP_TIME, 0L);
         syncedCapacity = input.getIntOr(CAPACITY, -1);
     }
 
     @Override
-    protected String shownStateKey() {
-        return LargeGeneratorDisplay.stateKey(
-                breakerState(), isSyncedBurning(), riding, loadDemandFePerTick());
+    protected Component hoverStateLine(long gameTime) {
+        String state =
+                LargeGeneratorDisplay.stateKey(
+                        breakerState(), isSyncedBurning(), riding, loadDemandFePerTick());
+        if (OVERLOAD_KEY.equals(state)) {
+            int seconds = LargeGeneratorDisplay.tripSeconds(tripAtGameTime, gameTime);
+            return Component.translatable(
+                            LargeGeneratorDisplay.OVERLOAD_TRIP_KEY,
+                            new Object[] {Integer.toString(seconds)})
+                    .withColor(FAULT_COLOUR);
+        }
+        var line = Component.translatable(state);
+        return LargeGeneratorDisplay.TRIPPED_KEY.equals(state)
+                ? line.withColor(FAULT_COLOUR)
+                : line;
     }
 
     /** Uses the screen's hour format for fuel lasting at least an hour. */
@@ -397,7 +456,12 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
 
     @Override
     public long hoverLinesKey(long gameTime) {
-        return super.hoverLinesKey(gameTime) ^ ((long) syncsRead() << Integer.SIZE);
+        long key = super.hoverLinesKey(gameTime);
+        if (riding) {
+            // Both clocks count down. Adding them preserves a change even when both tick over.
+            key += LargeGeneratorDisplay.tripSeconds(tripAtGameTime, gameTime);
+        }
+        return key ^ ((long) syncsRead() << Integer.SIZE);
     }
 
     private long gameTime() {

@@ -20,7 +20,6 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.FuelBurn;
-import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -833,7 +832,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * Gives the hover box the name, state, load, optional line loss, fuel time for a fuel
      * generator and stored energy. The clocks and energy come from the last sync.
      *
-     * @implSpec Calls shownStateKey once and hoverFuelTimeText for a fuel generator.
+     * @implSpec Calls hoverStateLine once and hoverFuelTimeText for a fuel generator.
      *     The overload and the tripped line use the fault colour.
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the fuel time of a burning generator
@@ -841,10 +840,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     @Override
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
         lines.accept(getBlockState().getBlock().getName());
-        String state = shownStateKey();
-        MutableComponent stateLine = Component.translatable(state);
-        lines.accept(OVERLOAD_KEY.equals(state) || LargeGeneratorDisplay.TRIPPED_KEY.equals(state)
-                ? stateLine.withColor(FAULT_COLOUR) : stateLine);
+        lines.accept(hoverStateLine(gameTime));
         lines.accept(Component.translatable(LOAD_KEY, this.loadDemandFePerTick,
                 this.loadSupplyFePerTick).withColor(DETAIL_COLOUR));
         if (this.lineLossPercent > 0) {
@@ -863,12 +859,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Returns the single state line's translation key.
+     * Returns the state line at the hover box's display time.
      *
      * @implSpec Uses the F1.11 priority of off, overload, burning and idle.
      */
-    protected String shownStateKey() {
-        return stateKey(this.switchedOff, this.tripped, isBurning());
+    protected Component hoverStateLine(long gameTime) {
+        String state = stateKey(this.switchedOff, this.tripped, isBurning());
+        MutableComponent line = Component.translatable(state);
+        return OVERLOAD_KEY.equals(state) ? line.withColor(FAULT_COLOUR) : line;
     }
 
     /**

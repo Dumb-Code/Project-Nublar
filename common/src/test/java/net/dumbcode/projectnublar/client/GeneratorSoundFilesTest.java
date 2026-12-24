@@ -34,7 +34,9 @@ final class GeneratorSoundFilesTest {
                     GeneratorSounds.FUEL_OUT_ID,
                     GeneratorSounds.LARGE.ignite(),
                     GeneratorSounds.LARGE.run(),
-                    GeneratorSounds.LARGE.fuelOut());
+                    GeneratorSounds.LARGE.fuelOut(),
+                    GeneratorSounds.OVERLOAD_ID,
+                    GeneratorSounds.TRIP_ID);
 
     @Test
     void soundsJsonHasEachGeneratorEventAsABlockSound() throws IOException {
@@ -76,6 +78,8 @@ final class GeneratorSoundFilesTest {
         assertSubtitle(lang, events.ignite(), "Large Generator starts");
         assertSubtitle(lang, events.run(), "Large Generator runs");
         assertSubtitle(lang, events.fuelOut(), "Large Generator stops");
+        assertSubtitle(lang, GeneratorSounds.OVERLOAD_ID, "Generator overload warning");
+        assertSubtitle(lang, GeneratorSounds.TRIP_ID, "Breaker trips");
     }
 
     private static void assertSubtitle(JsonObject lang, Identifier event, String expected) {

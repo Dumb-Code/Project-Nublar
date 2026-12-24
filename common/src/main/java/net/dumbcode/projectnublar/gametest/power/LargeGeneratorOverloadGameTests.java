@@ -5,6 +5,8 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunk
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.beside;
 import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.place;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorMenuGameTests.clientCopy;
+import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorMenuGameTests.open;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
@@ -12,10 +14,12 @@ import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeG
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
@@ -138,6 +142,173 @@ public final class LargeGeneratorOverloadGameTests {
                 .thenExecute(() -> assertPaid(helper, consumers, 39_600))
                 .thenExecute(() -> assertDark(helper, consumers))
                 .thenSucceed();
+    }
+
+    /** Measures the time from the first paid feed to the first unpaid one. */
+    public static void
+            oneFullLargeGeneratorAt1000FeShows20SecondsAtTheStart10After200TicksAndTripsAfter396(
+                    GameTestHelper helper) {
+        var machine = full(helper);
+        load(machine, 100);
+        var menu = open(machine);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 396, 20))
+                .thenExecuteAfter(200, () -> assertCountdown(machine, menu, 196, 10))
+                .thenExecuteAfter(195, () -> assertCountdown(machine, menu, 1, 1))
+                .thenExecuteAfter(1, () -> assertTrip(machine, 800))
+                .thenExecute(() -> assertNoCountdown(machine, menu,
+                        "gui.projectnublar.large_generator.tripped"))
+                .thenSucceed();
+    }
+
+    /** Both engines show the same time, even after the smaller reserve runs out. */
+    public static void twoGeneratorsShowTheirCommonTime(GameTestHelper helper) {
+        var first = place(helper);
+        var second = beside(helper);
+        first.running(60_000);
+        second.running(20_000);
+        load(first, 200);
+        var firstMenu = open(first);
+        var secondMenu = open(second);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertCountdown(first, firstMenu, 200, 10))
+                .thenExecute(() -> assertCountdown(second, secondMenu, 200, 10))
+                .thenExecuteAfter(100, () -> assertCountdown(first, firstMenu, 100, 5))
+                .thenExecute(() -> assertCountdown(second, secondMenu, 100, 5))
+                .thenSucceed();
+    }
+
+    /** The menu and hover box both leave the overload state in the first normal feed. */
+    public static void whenTheLoadFallsBelowTheSupplyTheTextGoes(GameTestHelper helper) {
+        var machine = full(helper);
+        machine.core().showLoad(1000, 800);
+        var consumers = load(machine, 100);
+        var menu = open(machine);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 396, 20))
+                .thenExecute(() -> changeLoad(consumers, 50))
+                .thenExecuteAfter(1, () -> assertRunning(machine, false))
+                .thenExecute(() -> assertNoCountdown(machine, menu,
+                        "gui.projectnublar.large_generator.working"))
+                .thenSucceed();
+    }
+
+    /** A stopped, empty neighbour gets the same deadline without the door's energy updates. */
+    public static void aSteadyLoadSyncsTheTripTimeOnce(GameTestHelper helper) {
+        var machine = full(helper);
+        var observer = beside(helper);
+        load(machine, 100);
+        // Send the load before the ride so its periodic refresh cannot cause an update.
+        observer.core().showLoad(1000, 800);
+        long trip = helper.getLevel().getGameTime() + 397;
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertUpdates(observer, 1, trip))
+                .thenExecuteAfter(1, () -> assertUpdates(observer, 2, trip))
+                .thenExecuteAfter(100, () -> assertUpdates(observer, 2, trip))
+                .thenExecute(() -> observer.core().showTripIn(305))
+                .thenExecuteAfter(1, () -> assertUpdates(observer, 2, trip))
+                .thenExecute(() -> observer.core().showTripIn(305))
+                .thenExecuteAfter(1, () -> helper.assertValueEqual(
+                        observer.core().blockUpdatesSent(), 3, "11 ticks of drift"))
+                .thenSucceed();
+    }
+
+    private static void assertUpdates(LargeGeneratorFixtures machine, int updates, long trip) {
+        var helper = machine.helper();
+        helper.assertValueEqual(machine.core().blockUpdatesSent(), updates, "display updates");
+        helper.assertValueEqual(machine.update().getLongOr("trip_at_game_time", -1), trip, "trip");
+    }
+
+    /** The two reserves total ten million FE in this test's large-buffer batch. */
+    public static void aDeficitOf1FeShowsMoreThan32767SecondsOnTheScreenAndInTheHoverBox(
+            GameTestHelper helper) {
+        var machine = full(helper);
+        machine.assertStored(10_000_000);
+        beside(helper).running(800);
+        var consumers = load(machine, 160);
+        rate(consumers.getFirst(), 161);
+        var menu = open(machine);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 10_000_000, 500_000))
+                .thenSucceed();
+    }
+
+    /** A single update counts down on the hover clock between the fuel clock's changes. */
+    public static void theHoverLinesKeyChangesWithEachShownSecond(GameTestHelper helper) {
+        var machine = full(helper);
+        load(machine, 100);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    var client = machine.copy(machine.update());
+                    long now = helper.getLevel().getGameTime();
+                    for (int elapsed = 16; elapsed <= 396; elapsed += 20) {
+                        long time = now + elapsed;
+                        helper.assertTrue(client.hoverLinesKey(time - 1)
+                                != client.hoverLinesKey(time), "stale hover at " + elapsed);
+                        assertHover(helper, client, time, 19 - (elapsed - 16) / 20);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** The deficit rises from 200 to 500 with 79,000 FE left for the next ride feeds. */
+    public static void aChangedLoadMovesTheTripTimeOnBothTheScreenAndTheHoverBox(
+            GameTestHelper helper) {
+        var machine = full(helper);
+        var consumers = load(machine, 100);
+        var menu = open(machine);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 396, 20))
+                .thenExecute(() -> changeLoad(consumers, 130))
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 158, 8))
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 157, 8))
+                .thenSucceed();
+    }
+
+    private static void assertCountdown(
+            LargeGeneratorFixtures machine, LargeGeneratorMenu menu, int ticks, int seconds) {
+        assertRunning(machine, true);
+        var helper = machine.helper();
+        long now = helper.getLevel().getGameTime();
+        var tag = machine.update();
+        helper.assertValueEqual(tag.getLongOr("trip_at_game_time", -1), now + ticks, "trip time");
+        var screen = clientCopy(machine, menu);
+        helper.assertValueEqual(screen.value(LargeGeneratorMenu.OVERLOADED), 1, "ride sent");
+        helper.assertValueEqual(screen.value(LargeGeneratorMenu.TRIP_SECONDS), seconds, "screen");
+        assertHover(helper, machine.copy(tag), now, seconds);
+    }
+
+    private static void assertHover(
+            GameTestHelper helper, GeneratorBlockEntity client, long now, int seconds) {
+        Component line = hoverState(client, now);
+        helper.assertTrue(line.getContents() instanceof TranslatableContents text
+                        && text.getKey().equals("gui.projectnublar.large_generator.overload_trip")
+                        && text.getArgs().length == 1
+                        && Integer.toString(seconds).equals(text.getArgs()[0]),
+                "expected " + seconds + " s in " + line);
+        var colour = line.getStyle().getColor();
+        helper.assertTrue(
+                colour != null && colour.getValue() == (HoverInfoProvider.FAULT_COLOUR & 0xFF_FFFF),
+                "overload colour " + colour);
+    }
+
+    private static Component hoverState(GeneratorBlockEntity client, long now) {
+        List<Component> lines = new ArrayList<>();
+        client.addHoverLines(lines::add, now);
+        return lines.get(1);
+    }
+
+    private static void assertNoCountdown(
+            LargeGeneratorFixtures machine, LargeGeneratorMenu menu, String state) {
+        var helper = machine.helper();
+        var screen = clientCopy(machine, menu);
+        helper.assertValueEqual(screen.value(LargeGeneratorMenu.OVERLOADED), 0, "ride left");
+        helper.assertValueEqual(screen.value(LargeGeneratorMenu.TRIP_SECONDS), 0, "time left");
+        var tag = machine.update();
+        helper.assertValueEqual(tag.getLongOr("trip_at_game_time", 0), 0L, "old trip time");
+        Component line = hoverState(machine.copy(tag), helper.getLevel().getGameTime());
+        helper.assertTrue(line.getContents() instanceof TranslatableContents text
+                && text.getKey().equals(state) && text.getArgs().length == 0, "state " + line);
     }
 
     private static void assertDark(GameTestHelper helper, List<TestConsumerBlockEntity> consumers) {
@@ -405,6 +576,109 @@ public final class LargeGeneratorOverloadGameTests {
         helper.assertFalse(networkAt(helper, CORE).isPowered(), "tripped pair lit");
     }
 
+    /** The first tick after the feed warns. The next warning is due 50 ticks later. */
+    public static void theWarningPlaysWithinOneTickAndThenEvery50Ticks(GameTestHelper helper) {
+        var machine = full(helper);
+        load(machine, 100);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertRunning(machine, true))
+                .thenExecute(() -> assertEvents(machine, 0, 0))
+                .thenIdle(1)
+                .thenExecuteFor(50, () -> assertEvents(machine, 1, 0))
+                .thenExecuteFor(50, () -> assertEvents(machine, 2, 0))
+                .thenExecute(() -> assertEvents(machine, 3, 0))
+                .thenSucceed();
+    }
+
+    /** Two paid feeds give one warning before the breaker trips and stays tripped. */
+    public static void theBreakerPlaysOnceAtTheTrip(GameTestHelper helper) {
+        var machine = place(helper);
+        machine.running(400);
+        load(machine, 100);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> assertEvents(machine, 1, 0))
+                .thenExecuteAfter(1, () -> assertTrip(machine, 800))
+                .thenExecute(() -> assertEvents(machine, 1, 1))
+                .thenExecuteAfter(1, () -> helper.assertValueEqual(
+                        GeneratorSounds.lastEdgeEvent(machine.core()),
+                        GeneratorSounds.LARGE.fuelOut(), "burning stopped"))
+                .thenExecuteAfter(50, () -> assertEvents(machine, 1, 1))
+                .thenSucceed();
+    }
+
+    /** A light load ends the warning. A new ride warns again without waiting 50 ticks. */
+    public static void aLoadThatDropsEarlyGivesNoBreaker(GameTestHelper helper) {
+        var machine = full(helper);
+        var consumers = load(machine, 100);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> assertEvents(machine, 1, 0))
+                .thenExecute(() -> changeLoad(consumers, 50))
+                .thenExecuteAfter(1, () -> assertRunning(machine, false))
+                .thenExecute(() -> assertEvents(machine, 1, 0))
+                .thenExecute(() -> changeLoad(consumers, 100))
+                .thenExecuteAfter(2, () -> assertEvents(machine, 2, 0))
+                .thenExecute(() -> changeLoad(consumers, 50))
+                .thenExecuteAfter(55, () -> assertEvents(machine, 2, 0))
+                .thenSucceed();
+    }
+
+    /** The sums find a reserve, but the same feed cannot pay even once. */
+    public static void anAlmostEmptyReserveGivesTheBreakerWithNoWarningFirst(
+            GameTestHelper helper) {
+        var machine = place(helper);
+        machine.running(1);
+        load(machine, 100);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertTrip(machine, 801))
+                .thenExecute(() -> assertEvents(machine, 0, 1))
+                .thenExecuteAfter(1, () -> assertEvents(machine, 0, 1))
+                .thenSucceed();
+    }
+
+    /** The last burn consumes the last fuel on the tick that would give the first warning. */
+    public static void theEndOfTheFuelGivesNeither(GameTestHelper helper) {
+        var machine = full(helper);
+        machine.core().clearContent();
+        var tag = machine.save();
+        tag.putInt("burn_ticks_left", 2);
+        tag.putInt("lit_item_burn_ticks", 3200);
+        tag.putLong("last_burn_game_time", helper.getLevel().getGameTime());
+        GridMemoryFixtures.load(helper, machine.core(), tag);
+        load(machine, 100);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertRunning(machine, true))
+                .thenExecuteAfter(1, () -> assertRunning(machine, false))
+                .thenExecute(() -> helper.assertFalse(machine.core().hasFuel(), "fuel left"))
+                .thenExecuteAfter(1, () -> assertEvents(machine, 0, 0))
+                .thenSucceed();
+    }
+
+    /** The stopped engine has coal and can cover the first deficit from its ordinary offer. */
+    public static void aSwitchedOffGeneratorOfARidingLineGivesNoWarning(GameTestHelper helper) {
+        var machine = place(helper);
+        machine.running(20_000);
+        var off = beside(helper);
+        off.fuel(1);
+        off.core().getEnergyStorage().setEnergy(800);
+        load(machine, 100);
+        var menu = open(machine);
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 101, 6))
+                .thenExecuteAfter(1, () -> assertCountdown(machine, menu, 100, 5))
+                .thenExecute(() -> off.assertState(State.OFF))
+                .thenExecute(() -> helper.assertTrue(off.core().isOverloaded(), "no ride"))
+                .thenExecute(() -> assertEvents(machine, 1, 0))
+                .thenExecute(() -> assertEvents(off, 0, 0))
+                .thenSucceed();
+    }
+
+    private static void assertEvents(LargeGeneratorFixtures machine, int warnings, int trips) {
+        var helper = machine.helper();
+        var core = machine.core();
+        helper.assertValueEqual(GeneratorSounds.warningEvents(core), warnings, "warnings");
+        helper.assertValueEqual(GeneratorSounds.tripEvents(core), trips, "breaker trips");
+    }
+
     /** An unfuelled engine on a riding network contributes its offer, never its reserve. */
     public static void largeGeneratorRiderWithoutFuelGivesNoReserveAndShowsNoFuel(
             GameTestHelper helper) {
@@ -416,6 +690,8 @@ public final class LargeGeneratorOverloadGameTests {
         helper.startSequence()
                 .thenExecuteAfter(2, () -> assertRunning(machine, true))
                 .thenExecute(() -> assertRunning(empty, true))
+                .thenExecute(() -> assertEvents(machine, 1, 0))
+                .thenExecute(() -> assertEvents(empty, 0, 0))
                 .thenExecute(() -> empty.assertStored(3400))
                 .thenExecute(() -> machine.assertStored(78_800))
                 .thenExecute(() -> assertPaid(helper, consumers, 360))
@@ -432,9 +708,7 @@ public final class LargeGeneratorOverloadGameTests {
         var reading = new Reading();
         client.read(reading, 0);
         helper.assertTrue(reading.overloaded() && !reading.burning(), "client ride and fire");
-        List<Component> lines = new ArrayList<>();
-        client.addHoverLines(lines::add, helper.getLevel().getGameTime());
-        Component line = lines.get(1);
+        Component line = hoverState(client, helper.getLevel().getGameTime());
         helper.assertTrue(
                 line.getContents() instanceof TranslatableContents text
                         && text.getKey().equals(key),

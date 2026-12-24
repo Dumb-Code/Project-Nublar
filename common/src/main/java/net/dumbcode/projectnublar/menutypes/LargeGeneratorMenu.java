@@ -24,8 +24,11 @@ public final class LargeGeneratorMenu extends GeneratorMenu {
     /** Whether a network trip prevents a stopped generator from draining. */
     public static final int HELD = 12;
 
-    /** The ten shared positions and the three Large Generator flags. */
-    public static final int VALUE_COUNT = 13;
+    /** Whole seconds to the trip, rounded up while the network rides. */
+    public static final int TRIP_SECONDS = 13;
+
+    /** The ten shared positions, three Large Generator flags and the trip time. */
+    public static final int VALUE_COUNT = 14;
 
     /** Each value crosses the wire in two signed halves. */
     public static final int DATA_SLOT_COUNT = VALUE_COUNT * 2;

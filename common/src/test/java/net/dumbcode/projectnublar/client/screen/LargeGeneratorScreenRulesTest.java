@@ -7,7 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen.Readout;
+import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -17,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 /** The approved screen's seven states and its places, in GUI pixels from the frame's corner. */
 class LargeGeneratorScreenRulesTest {
-    private final int[] values = new int[13];
+    private final int[] values = new int[14];
     private final Readout readout = new Readout(index -> values[index]);
 
     @Test
@@ -58,6 +64,82 @@ class LargeGeneratorScreenRulesTest {
         assertEquals("projectnublar:generator/" + chip, readout.chipSprite().toString());
         assertEquals(word, translation(readout.word()).getKey());
         assertEquals(redTick, readout.isBurning(), word);
+    }
+
+    @Test
+    void duringARideTheFuelLineSaysTripAndTheSeconds() {
+        startRide();
+        assertTripLine(20);
+        Component first = readout.fuel();
+        readout.update(399);
+        assertSame(first, readout.fuel());
+        assertTripLine(19);
+        assertTripLine(0);
+        assertTripLine(500_000);
+    }
+
+    private void startRide() {
+        values[GeneratorMenu.SWITCHED_ON] = 1;
+        values[GeneratorMenu.BURNING] = 1;
+        values[LargeGeneratorMenu.OVERLOADED] = 1;
+    }
+
+    private void assertTripLine(int seconds) {
+        values[LargeGeneratorMenu.TRIP_SECONDS] = seconds;
+        readout.update(400);
+        assertEquals("gui.projectnublar.generator.overload", translation(readout.word()).getKey());
+        var trip = translation(readout.fuel());
+        assertEquals("gui.projectnublar.large_generator.trip", trip.getKey());
+        assertArrayEquals(new String[] {Integer.toString(seconds)}, trip.getArgs());
+    }
+
+    @Test
+    void afterTheRideTheFuelTimeIsBack() {
+        assertFuel(400, "0:20");
+        startRide();
+        assertTripLine(20);
+        values[LargeGeneratorMenu.OVERLOADED] = 0;
+        assertFuel(400, "0:20");
+        values[LargeGeneratorMenu.OVERLOADED] = 1;
+        values[GeneratorMenu.BURNING] = 0;
+        assertFuel(0, "0:00");
+    }
+
+    @Test
+    void theTripLineFitsThe54Pixels() throws IOException {
+        var file = RepositoryFiles.resolve(
+                Path.of("common/src/generated/resources/assets/projectnublar/lang/en_us.json"));
+        var english = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        startRide();
+        assertTripLine(20);
+        String pattern = english.get(translation(readout.fuel()).getKey()).getAsString();
+        assertEquals("Trip: %s s", pattern);
+        int room = LargeGeneratorScreen.FUEL_LINE.width();
+        var cuts = new TextFit.CutCache(LargeGeneratorScreenRulesTest::tripWidth);
+        for (int seconds = 1; seconds <= 9999; seconds++) {
+            String line = pattern.replace("%s", Integer.toString(seconds));
+            String shown = cuts.fit(Component.literal(line), room);
+            assertTrue(tripWidth(shown) <= room, line);
+            if (seconds < 1000) {
+                assertEquals(line, shown);
+            } else {
+                assertTrue(shown.endsWith(TextFit.ELLIPSIS), line);
+            }
+        }
+    }
+
+    // Vanilla ASCII advances for this line. Allow a full cell for the ellipsis.
+    private static int tripWidth(String line) {
+        int width = 0;
+        for (int i = 0; i < line.length(); i++) {
+            width += switch (line.charAt(i)) {
+                case 'i', ':' -> 2;
+                case ' ' -> 4;
+                case '…' -> 8;
+                default -> 6;
+            };
+        }
+        return width;
     }
 
     @Test

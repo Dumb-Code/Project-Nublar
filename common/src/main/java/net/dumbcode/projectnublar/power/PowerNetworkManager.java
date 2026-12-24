@@ -216,6 +216,9 @@ public final class PowerNetworkManager extends SavedData {
      * @param level this manager's level
      */
     public void tick(ServerLevel level) {
+        if (!level.tickRateManager().runsNormally()) {
+            return;
+        }
         checkHeartbeats(level);
         if (!this.queued.isEmpty() || !this.invalid.isEmpty()) {
             updateMembership(level);
