@@ -97,9 +97,7 @@ public final class EggPrinterFixtures {
      * the viewer's right, up to one block past the outline.
      */
     static boolean smokesBeside(ClientboundLevelParticlesPacket puff, BlockPos master) {
-        double across =
-                Math.hypot(
-                        puff.getX() - master.getX(), puff.getZ() - master.getZ() - 0.5);
+        double across = Math.hypot(puff.getX() - master.getX(), puff.getZ() - master.getZ() - 0.5);
         return across > 0.5 && across < 2.2;
     }
 

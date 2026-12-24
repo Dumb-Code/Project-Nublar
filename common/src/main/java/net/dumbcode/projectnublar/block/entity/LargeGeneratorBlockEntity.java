@@ -232,8 +232,11 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         boolean networkRide = riding;
         long networkTripTime = tripAtGameTime;
         try (var reporter = new ProblemReporter.ScopedCollector(problemPath(), LOG)) {
-            loadWithComponents(TagValueInput.create(
-                    reporter, server.registryAccess(), Objects.requireNonNull(part.handover())));
+            loadWithComponents(
+                    TagValueInput.create(
+                            reporter,
+                            server.registryAccess(),
+                            Objects.requireNonNull(part.handover())));
         }
         part.clearHandover();
         handoverChecked = true;
@@ -471,9 +474,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         if (level == null || level.isClientSide()) {
             return shownLit();
         }
-        return isTripped()
-                || buffer().getEnergy() > 0
-                || menuValue(GeneratorMenu.BURNING) != 0;
+        return isTripped() || buffer().getEnergy() > 0 || menuValue(GeneratorMenu.BURNING) != 0;
     }
 
     private boolean shownLit() {
@@ -536,9 +537,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         riding = false;
         ticksToWarning = 0;
         previouslyLit =
-                isTripped()
-                        || buffer().getEnergy() > 0
-                        || added.getBooleanOr("burning", false);
+                isTripped() || buffer().getEnergy() > 0 || added.getBooleanOr("burning", false);
     }
 
     @Override

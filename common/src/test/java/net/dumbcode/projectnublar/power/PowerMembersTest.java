@@ -27,27 +27,37 @@ class PowerMembersTest {
     static void bootstrap() {
         TestBootstrap.ensure();
         // The test JVM has only vanilla holders. Use the actual cell properties on one of them.
-        generator = new StateDefinition.Builder<Block, BlockState>(Blocks.STONE)
-                .add(LargeGeneratorBlock.FACING, LargeGeneratorBlock.CELL,
-                        LargeGeneratorBlock.PARTS)
-                .create(Block::defaultBlockState, BlockState::new)
-                .any()
-                .setValue(LargeGeneratorBlock.PARTS, 31);
+        generator =
+                new StateDefinition.Builder<Block, BlockState>(Blocks.STONE)
+                        .add(
+                                LargeGeneratorBlock.FACING,
+                                LargeGeneratorBlock.CELL,
+                                LargeGeneratorBlock.PARTS)
+                        .create(Block::defaultBlockState, BlockState::new)
+                        .any()
+                        .setValue(LargeGeneratorBlock.PARTS, 31);
     }
 
     private static BlockState cell(Direction facing, int index) {
-        return generator.setValue(LargeGeneratorBlock.FACING, facing)
+        return generator
+                .setValue(LargeGeneratorBlock.FACING, facing)
                 .setValue(LargeGeneratorBlock.CELL, index);
     }
 
     @Test
     void aLinkNeedsASocketFaceOnEachGeneratorSide() {
         // Cable arms are an output of the rule. No arm is needed to start the link.
-        var cable = new StateDefinition.Builder<Block, BlockState>(Blocks.IRON_BLOCK)
-                .add(PipeBlock.NORTH, PipeBlock.SOUTH, PipeBlock.EAST, PipeBlock.WEST,
-                        PipeBlock.UP, PipeBlock.DOWN)
-                .create(Block::defaultBlockState, BlockState::new)
-                .any();
+        var cable =
+                new StateDefinition.Builder<Block, BlockState>(Blocks.IRON_BLOCK)
+                        .add(
+                                PipeBlock.NORTH,
+                                PipeBlock.SOUTH,
+                                PipeBlock.EAST,
+                                PipeBlock.WEST,
+                                PipeBlock.UP,
+                                PipeBlock.DOWN)
+                        .create(Block::defaultBlockState, BlockState::new)
+                        .any();
         for (Direction side : Direction.values()) {
             cable = cable.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side), false);
         }
@@ -63,9 +73,13 @@ class PowerMembersTest {
         for (var first : members) {
             for (var second : members) {
                 for (Direction side : Direction.values()) {
-                    boolean expected = internal(first, side, second)
-                            || (external(first, side) && external(second, side.getOpposite()));
-                    assertEquals(expected, PowerMembers.joins(first, side, second),
+                    boolean expected =
+                            internal(first, side, second)
+                                    || (external(first, side)
+                                            && external(second, side.getOpposite()));
+                    assertEquals(
+                            expected,
+                            PowerMembers.joins(first, side, second),
                             () -> first + " " + side + " " + second);
                 }
             }
@@ -94,7 +108,8 @@ class PowerMembersTest {
 
     private static BlockPos position(BlockState state) {
         return LargeGeneratorCells.cellPos(
-                BlockPos.ZERO, state.getValue(LargeGeneratorBlock.FACING),
+                BlockPos.ZERO,
+                state.getValue(LargeGeneratorBlock.FACING),
                 state.getValue(LargeGeneratorBlock.CELL));
     }
 

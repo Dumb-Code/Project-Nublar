@@ -494,8 +494,8 @@ public final class PowerNetworkManager extends SavedData {
     }
 
     /**
-     * Checks for a new contact or a contact that disappeared or changed master. A new contact
-     * for a known endpoint needs only a link. A lost contact needs a fresh flood.
+     * Checks for a new contact or a contact that disappeared or changed master. A new contact for a
+     * known endpoint needs only a link. A lost contact needs a fresh flood.
      */
     private void checkContacts(
             ServerLevel level, long pos, BlockState state, @Nullable BlockPos endpoint) {

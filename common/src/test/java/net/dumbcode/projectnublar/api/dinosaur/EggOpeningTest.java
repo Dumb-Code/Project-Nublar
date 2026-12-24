@@ -271,14 +271,17 @@ final class EggOpeningTest {
             }
         }
         Path shell = MODELS.resolve(EggModels.itemModel(egg).getPath() + ".json");
-        var layers = JsonParser.parseString(Files.readString(shell))
-                .getAsJsonObject().getAsJsonArray("elements");
+        var layers =
+                JsonParser.parseString(Files.readString(shell))
+                        .getAsJsonObject()
+                        .getAsJsonArray("elements");
         for (int tick = 0; tick <= CAP_LIFTED_TICK; tick++) {
             var pose = EggOpening.baby(tick, egg, size, body, hatchling);
-            var baby = new Matrix4f()
-                    .translation(0, pose.up(), -pose.forward())
-                    .rotateX((float) Math.toRadians(pose.tiltDegrees()))
-                    .scale(pose.scale() * hatchling / 16);
+            var baby =
+                    new Matrix4f()
+                            .translation(0, pose.up(), -pose.forward())
+                            .rotateX((float) Math.toRadians(pose.tiltDegrees()))
+                            .scale(pose.scale() * hatchling / 16);
             // In the cap's frame its stepped sides stand still, even while it tips away.
             Matrix4f cap = EggOpening.piecePose(egg, 0, tick, size).invert();
             for (Vector3f point : points) {
@@ -296,8 +299,16 @@ final class EggOpeningTest {
                     }
                 }
                 if (!inside) {
-                    throw new AssertionError(file + " tick " + tick + " at " + world
-                            + " outside shell at " + local + " from " + point);
+                    throw new AssertionError(
+                            file
+                                    + " tick "
+                                    + tick
+                                    + " at "
+                                    + world
+                                    + " outside shell at "
+                                    + local
+                                    + " from "
+                                    + point);
                 }
             }
         }
@@ -316,14 +327,20 @@ final class EggOpeningTest {
 
     private static List<Vector3f> babyCorners(String file) throws IOException {
         Path path = MODELS.resolveSibling("geckolib/models/entity/" + file + ".geo.json");
-        JsonObject geometry = JsonParser.parseString(Files.readString(path)).getAsJsonObject()
-                .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+        JsonObject geometry =
+                JsonParser.parseString(Files.readString(path))
+                        .getAsJsonObject()
+                        .getAsJsonArray("minecraft:geometry")
+                        .get(0)
+                        .getAsJsonObject();
         Map<String, Matrix4f> bones = new HashMap<>();
         List<Vector3f> points = new ArrayList<>();
         for (JsonElement entry : geometry.getAsJsonArray("bones")) {
             JsonObject bone = entry.getAsJsonObject();
-            Matrix4f pose = bone.has("parent")
-                    ? new Matrix4f(bones.get(bone.get("parent").getAsString())) : new Matrix4f();
+            Matrix4f pose =
+                    bone.has("parent")
+                            ? new Matrix4f(bones.get(bone.get("parent").getAsString()))
+                            : new Matrix4f();
             rotate(pose, bone);
             bones.put(bone.get("name").getAsString(), pose);
             if (!bone.has("cubes")) {

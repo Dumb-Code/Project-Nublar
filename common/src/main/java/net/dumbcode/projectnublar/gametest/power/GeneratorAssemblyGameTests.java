@@ -292,10 +292,15 @@ public final class GeneratorAssemblyGameTests {
         var pos = west.getBlockAt(15, helper.absolutePos(CORE).getY() + 5, 8);
         var before = new LargeGeneratorFixtures[1];
         Runnable ready =
-                chunkWait(helper, () -> helper.assertTrue(
-                        isLoaded(level, west) && isLoaded(level, east)
-                                && level.isPositionTickingWithEntitiesLoaded(west.pack()),
-                        "waiting for generator chunks"));
+                chunkWait(
+                        helper,
+                        () ->
+                                helper.assertTrue(
+                                        isLoaded(level, west)
+                                                && isLoaded(level, east)
+                                                && level.isPositionTickingWithEntitiesLoaded(
+                                                        west.pack()),
+                                        "waiting for generator chunks"));
         level.setChunkForced(west.x(), west.z(), true);
         helper.startSequence()
                 .thenWaitUntil(ready)
@@ -309,10 +314,15 @@ public final class GeneratorAssemblyGameTests {
                         level.setChunkForced(west.x(), west.z(), false);
                     }
                 })
-                .thenWaitUntil(chunkWait(helper, () -> helper.assertTrue(
-                        before[0].core().isRemoved()
-                                && !isLoaded(level, west) && !isLoaded(level, east),
-                        "waiting for both chunks to unload")))
+                .thenWaitUntil(
+                        chunkWait(
+                                helper,
+                                () ->
+                                        helper.assertTrue(
+                                                before[0].core().isRemoved()
+                                                        && !isLoaded(level, west)
+                                                        && !isLoaded(level, east),
+                                                "waiting for both chunks to unload")))
                 .thenExecute(() -> level.setChunkForced(west.x(), west.z(), true))
                 .thenWaitUntil(ready)
                 .thenExecute(() -> {
@@ -413,28 +423,35 @@ public final class GeneratorAssemblyGameTests {
                 working.consumers(
                         List.of(west.west(), west.north(), west.south(), west.above()), 250);
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    var line = networkAt(helper, cable);
-                    helper.assertTrue(line == networkAt(helper, CORE), "engine off the line");
-                    helper.assertTrue(
-                            PowerNetworkGameTests.networkOf(helper, other) == null,
-                            "Chassis joined the line");
-                    helper.assertValueEqual(line.sourceCount(), 2, "sources");
-                    helper.assertValueEqual(line.demandFePerTick(), 1000, "load");
-                    helper.assertValueEqual(line.supplyFePerTick(), 800, "supply");
-                    assertRide(working, 200, 2);
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var line = networkAt(helper, cable);
+                            helper.assertTrue(
+                                    line == networkAt(helper, CORE), "engine off the line");
+                            helper.assertTrue(
+                                    PowerNetworkGameTests.networkOf(helper, other) == null,
+                                    "Chassis joined the line");
+                            helper.assertValueEqual(line.sourceCount(), 2, "sources");
+                            helper.assertValueEqual(line.demandFePerTick(), 1000, "load");
+                            helper.assertValueEqual(line.supplyFePerTick(), 800, "supply");
+                            assertRide(working, 200, 2);
+                        })
                 .thenExecuteAfter(1, () -> assertRide(working, 0, 1))
-                .thenExecuteAfter(1, () -> {
-                    working.assertState(State.TRIPPED);
-                    working.assertStored(800);
-                    helper.assertFalse(working.core().isOverloaded(), "ride survived the trip");
-                    helper.assertFalse(networkAt(helper, cable).isPowered(), "line stayed lit");
-                    for (var load : loads) {
-                        helper.assertValueEqual(load.receivedFe(), 500L, "two paid feeds");
-                    }
-                    chassis.assertStored(0);
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            working.assertState(State.TRIPPED);
+                            working.assertStored(800);
+                            helper.assertFalse(
+                                    working.core().isOverloaded(), "ride survived the trip");
+                            helper.assertFalse(
+                                    networkAt(helper, cable).isPowered(), "line stayed lit");
+                            for (var load : loads) {
+                                helper.assertValueEqual(load.receivedFe(), 500L, "two paid feeds");
+                            }
+                            chassis.assertStored(0);
+                        })
                 .thenSucceed();
     }
 
@@ -460,9 +477,10 @@ public final class GeneratorAssemblyGameTests {
         GridMemoryFixtures.fillBuffer(generator);
         generator.setItem(0, new ItemStack(Items.COAL, 2));
         Runnable lit =
-                () -> helper.assertTrue(
-                        machine.isIdle() && machine.isPowered() && !machine.isDark(),
-                        "idle light off");
+                () ->
+                        helper.assertTrue(
+                                machine.isIdle() && machine.isPowered() && !machine.isDark(),
+                                "idle light off");
         helper.startSequence()
                 .thenWaitUntil(() -> {
                     var line = networkAt(helper, cable);
@@ -473,22 +491,30 @@ public final class GeneratorAssemblyGameTests {
                     lit.run();
                 })
                 .thenExecute(() -> helper.getLevel().removeBlock(generator.getBlockPos(), false))
-                .thenExecuteAfter(1, () -> {
-                    var line = networkAt(helper, cable);
-                    helper.assertTrue(
-                            PowerNetworkGameTests.networkOf(helper, other) == null,
-                            "Chassis joined the line");
-                    helper.assertTrue(line.hasEndpoint(machine.getBlockPos()), "lost Sequencer");
-                    helper.assertValueEqual(line.sourceCount(), 0, "sources after removal");
-                    helper.assertFalse(line.holdsGridMemory(), "Chassis counted as away");
-                    helper.assertValueEqual(line.supplyFePerTick(), 0, "Chassis supply");
-                    helper.assertFalse(line.isPowered(), "line stayed lit");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var line = networkAt(helper, cable);
+                            helper.assertTrue(
+                                    PowerNetworkGameTests.networkOf(helper, other) == null,
+                                    "Chassis joined the line");
+                            helper.assertTrue(
+                                    line.hasEndpoint(machine.getBlockPos()), "lost Sequencer");
+                            helper.assertValueEqual(line.sourceCount(), 0, "sources after removal");
+                            helper.assertFalse(line.holdsGridMemory(), "Chassis counted as away");
+                            helper.assertValueEqual(line.supplyFePerTick(), 0, "Chassis supply");
+                            helper.assertFalse(line.isPowered(), "line stayed lit");
+                        })
                 .thenExecuteFor(100, lit)
                 .thenExecute(lit)
-                .thenExecuteAfter(1, () -> helper.assertTrue(
-                        machine.isIdle() && machine.isDark() && !machine.isPowered(),
-                        "idle Sequencer stayed lit past five seconds"))
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertTrue(
+                                        machine.isIdle()
+                                                && machine.isDark()
+                                                && !machine.isPowered(),
+                                        "idle Sequencer stayed lit past five seconds"))
                 .thenSucceed();
     }
 

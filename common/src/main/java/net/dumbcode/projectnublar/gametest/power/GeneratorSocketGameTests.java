@@ -44,17 +44,23 @@ public final class GeneratorSocketGameTests {
         var player = makeMenuPlayer(helper, core);
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             Set<BlockPos> cables = new HashSet<>();
-            LargeGeneratorCells.forEachOutsideNeighbour(core, facing, (pos, face) -> {
-                cables.add(pos);
-                helper.setBlock(pos, BlockInit.POWER_CONDUIT.get());
-            });
+            LargeGeneratorCells.forEachOutsideNeighbour(
+                    core,
+                    facing,
+                    (pos, face) -> {
+                        cables.add(pos);
+                        helper.setBlock(pos, BlockInit.POWER_CONDUIT.get());
+                    });
             helper.assertValueEqual(cables.size(), 40, "outside places");
             var placed = LargeGeneratorFixtures.place(helper, player, core, facing);
             BlockPos left = core.relative(facing).relative(facing.getCounterClockWise());
             BlockPos right = core.relative(facing).relative(facing.getClockWise(), 2);
             helper.assertTrue(cables.contains(left) && cables.contains(right), "missing socket");
-            LargeGeneratorCells.forEachOutsideNeighbour(core, facing, (pos, face) ->
-                    checkArm(helper, pos, face, pos.equals(left) || pos.equals(right)));
+            LargeGeneratorCells.forEachOutsideNeighbour(
+                    core,
+                    facing,
+                    (pos, face) ->
+                            checkArm(helper, pos, face, pos.equals(left) || pos.equals(right)));
             helper.getLevel().removeBlock(placed.core().getBlockPos(), false);
             for (BlockPos cable : cables) {
                 helper.setBlock(cable, Blocks.AIR);
@@ -66,9 +72,12 @@ public final class GeneratorSocketGameTests {
     private static void checkArm(
             GameTestHelper helper, BlockPos pos, Direction face, boolean expected) {
         var state = helper.getBlockState(pos);
-        helper.assertValueEqual(state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face)),
-                expected, "arm at " + pos + " toward " + face);
-        helper.assertFalse(state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(face)),
+        helper.assertValueEqual(
+                state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face)),
+                expected,
+                "arm at " + pos + " toward " + face);
+        helper.assertFalse(
+                state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(face)),
                 "extended arm at " + pos);
     }
 
@@ -78,12 +87,17 @@ public final class GeneratorSocketGameTests {
         var machine = PowerNetworkGameTests.placeAssembledTestMachine(helper, LEFT);
         machine.getEnergyStorage().setEnergy(0);
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    var network = networkAt(helper, CORE);
-                    helper.assertTrue(network.hasEndpoint(machine.getBlockPos()), "no contact");
-                    helper.assertValueEqual(network.lineLossOf(machine.getBlockPos()), 0, "loss");
-                    helper.assertTrue(machine.getEnergyStorage().getEnergy() > 0, "empty machine");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var network = networkAt(helper, CORE);
+                            helper.assertTrue(
+                                    network.hasEndpoint(machine.getBlockPos()), "no contact");
+                            helper.assertValueEqual(
+                                    network.lineLossOf(machine.getBlockPos()), 0, "loss");
+                            helper.assertTrue(
+                                    machine.getEnergyStorage().getEnergy() > 0, "empty machine");
+                        })
                 .thenSucceed();
     }
 
@@ -94,22 +108,31 @@ public final class GeneratorSocketGameTests {
         working.getEnergyStorage().setEnergy(0);
         PowerNetwork[] before = new PowerNetwork[1];
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    helper.assertTrue(working.getEnergyStorage().getEnergy() > 0, "socket dark");
-                    before[0] = networkAt(helper, CORE);
-                    var other =
-                            PowerNetworkGameTests.placeAssembledTestMachine(helper, CORE.west());
-                    other.getEnergyStorage().setEnergy(0);
-                })
-                .thenExecuteAfter(2, () -> {
-                    var network = networkAt(helper, CORE);
-                    helper.assertTrue(network == before[0], "housing caused a rebuild");
-                    helper.assertValueEqual(network.endpointCount(), 1, "housing contact");
-                    var pos = helper.absolutePos(CORE.west());
-                    helper.assertFalse(network.hasEndpoint(pos), "core fed the machine");
-                    var other = helper.getBlockEntity(CORE.west(), TestMachineBlockEntity.class);
-                    helper.assertValueEqual(other.getEnergyStorage().getEnergy(), 0, "housing FE");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(
+                                    working.getEnergyStorage().getEnergy() > 0, "socket dark");
+                            before[0] = networkAt(helper, CORE);
+                            var other =
+                                    PowerNetworkGameTests.placeAssembledTestMachine(
+                                            helper, CORE.west());
+                            other.getEnergyStorage().setEnergy(0);
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            var network = networkAt(helper, CORE);
+                            helper.assertTrue(network == before[0], "housing caused a rebuild");
+                            helper.assertValueEqual(network.endpointCount(), 1, "housing contact");
+                            var pos = helper.absolutePos(CORE.west());
+                            helper.assertFalse(network.hasEndpoint(pos), "core fed the machine");
+                            var other =
+                                    helper.getBlockEntity(
+                                            CORE.west(), TestMachineBlockEntity.class);
+                            helper.assertValueEqual(
+                                    other.getEnergyStorage().getEnergy(), 0, "housing FE");
+                        })
                 .thenSucceed();
     }
 
@@ -122,18 +145,26 @@ public final class GeneratorSocketGameTests {
         helper.setBlock(oldPort.south(), BlockInit.POWER_CONDUIT.get());
         var load = placeConsumer(helper, CORE.east().south());
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    var network = networkAt(helper, CORE);
-                    helper.assertValueEqual(network.lineLossOf(load.getBlockPos()), 75, "loss");
-                    helper.assertTrue(load.receivedFe() > 0, "no feed");
-                    helper.setBlock(RIGHT, Blocks.AIR);
-                })
-                .thenExecuteAfter(1, () -> {
-                    helper.assertFalse(load.isPowered(), "housing still feeds the load");
-                    helper.assertValueEqual(networkAt(helper, CORE).endpointCount(), 0, "loads");
-                    helper.assertValueEqual(networkAt(helper, oldPort).sourceCount(), 0,
-                            "source beside housing");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var network = networkAt(helper, CORE);
+                            helper.assertValueEqual(
+                                    network.lineLossOf(load.getBlockPos()), 75, "loss");
+                            helper.assertTrue(load.receivedFe() > 0, "no feed");
+                            helper.setBlock(RIGHT, Blocks.AIR);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertFalse(load.isPowered(), "housing still feeds the load");
+                            helper.assertValueEqual(
+                                    networkAt(helper, CORE).endpointCount(), 0, "loads");
+                            helper.assertValueEqual(
+                                    networkAt(helper, oldPort).sourceCount(),
+                                    0,
+                                    "source beside housing");
+                        })
                 .thenSucceed();
     }
 
@@ -143,18 +174,25 @@ public final class GeneratorSocketGameTests {
         var other = LargeGeneratorFixtures.beside(helper);
         BlockPos shifted = CORE.east(2).south();
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    helper.assertValueEqual(networkAt(helper, CORE).sourceCount(), 2, "sockets");
-                    helper.getLevel().removeBlock(other.core().getBlockPos(), false);
-                    LargeGeneratorFixtures.place(helper, other.player(), shifted, Direction.NORTH);
-                })
-                .thenExecuteAfter(1, () -> {
-                    var first = networkAt(helper, CORE);
-                    var second = networkAt(helper, shifted);
-                    helper.assertTrue(first != second, "joined through housing");
-                    helper.assertValueEqual(first.conductorCount(), 16, "first generator");
-                    helper.assertValueEqual(second.conductorCount(), 16, "second generator");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    networkAt(helper, CORE).sourceCount(), 2, "sockets");
+                            helper.getLevel().removeBlock(other.core().getBlockPos(), false);
+                            LargeGeneratorFixtures.place(
+                                    helper, other.player(), shifted, Direction.NORTH);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var first = networkAt(helper, CORE);
+                            var second = networkAt(helper, shifted);
+                            helper.assertTrue(first != second, "joined through housing");
+                            helper.assertValueEqual(first.conductorCount(), 16, "first generator");
+                            helper.assertValueEqual(
+                                    second.conductorCount(), 16, "second generator");
+                        })
                 .thenSucceed();
     }
 
@@ -164,20 +202,27 @@ public final class GeneratorSocketGameTests {
         var placed = LargeGeneratorFixtures.unfinished(helper);
         var load = placeConsumer(helper, LEFT);
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    for (int i = 0; i < 16; i++) {
-                        BlockPos pos = LargeGeneratorCells.cellPos(CORE, Direction.NORTH, i);
-                        helper.assertTrue(networkOf(helper, pos) == null, "joined cell " + i);
-                    }
-                    helper.assertValueEqual(load.receivedFe(), 0L, "early feed");
-                    placed.finishAssembly();
-                })
-                .thenExecuteAfter(1, () -> {
-                    var network = networkAt(helper, CORE);
-                    helper.assertValueEqual(network.conductorCount(), 16, "assembled cells");
-                    helper.assertValueEqual(network.sourceCount(), 1, "sources");
-                    helper.assertTrue(load.receivedFe() > 0, "missing first feed");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            for (int i = 0; i < 16; i++) {
+                                BlockPos pos =
+                                        LargeGeneratorCells.cellPos(CORE, Direction.NORTH, i);
+                                helper.assertTrue(
+                                        networkOf(helper, pos) == null, "joined cell " + i);
+                            }
+                            helper.assertValueEqual(load.receivedFe(), 0L, "early feed");
+                            placed.finishAssembly();
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var network = networkAt(helper, CORE);
+                            helper.assertValueEqual(
+                                    network.conductorCount(), 16, "assembled cells");
+                            helper.assertValueEqual(network.sourceCount(), 1, "sources");
+                            helper.assertTrue(load.receivedFe() > 0, "missing first feed");
+                        })
                 .thenSucceed();
     }
 
@@ -188,21 +233,27 @@ public final class GeneratorSocketGameTests {
         var load = placeConsumer(helper, LEFT.west());
         var placed = LargeGeneratorFixtures.unfinished(helper);
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    checkArm(helper, LEFT, Direction.EAST, false);
-                    var line = networkAt(helper, LEFT);
-                    helper.assertValueEqual(line.conductorCount(), 1, "unfinished conductor");
-                    helper.assertValueEqual(line.endpointCount(), 1, "unfinished endpoint");
-                    helper.assertValueEqual(load.receivedFe(), 0L, "early feed");
-                    placed.finishAssembly();
-                    checkArm(helper, LEFT, Direction.EAST, true);
-                })
-                .thenExecuteAfter(1, () -> {
-                    var line = networkAt(helper, LEFT);
-                    helper.assertTrue(line == networkAt(helper, CORE), "socket not joined");
-                    helper.assertTrue(load.receivedFe() > 0, "missing first feed");
-                    helper.assertValueEqual(line.lineLossOf(load.getBlockPos()), 25, "loss");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            checkArm(helper, LEFT, Direction.EAST, false);
+                            var line = networkAt(helper, LEFT);
+                            helper.assertValueEqual(
+                                    line.conductorCount(), 1, "unfinished conductor");
+                            helper.assertValueEqual(line.endpointCount(), 1, "unfinished endpoint");
+                            helper.assertValueEqual(load.receivedFe(), 0L, "early feed");
+                            placed.finishAssembly();
+                            checkArm(helper, LEFT, Direction.EAST, true);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            var line = networkAt(helper, LEFT);
+                            helper.assertTrue(line == networkAt(helper, CORE), "socket not joined");
+                            helper.assertTrue(load.receivedFe() > 0, "missing first feed");
+                            helper.assertValueEqual(
+                                    line.lineLossOf(load.getBlockPos()), 25, "loss");
+                        })
                 .thenSucceed();
     }
 
@@ -216,12 +267,16 @@ public final class GeneratorSocketGameTests {
             loads.add(placeConsumer(helper, pos.relative(side)));
         }
         helper.startSequence()
-                .thenExecuteAfter(1, () -> {
-                    helper.assertValueEqual(networkAt(helper, pos).endpointCount(), 6, "sides");
-                    for (var load : loads) {
-                        helper.assertTrue(load.receivedFe() > 0, "no FE at " + load.getBlockPos());
-                    }
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertValueEqual(
+                                    networkAt(helper, pos).endpointCount(), 6, "sides");
+                            for (var load : loads) {
+                                helper.assertTrue(
+                                        load.receivedFe() > 0, "no FE at " + load.getBlockPos());
+                            }
+                        })
                 .thenSucceed();
     }
 
@@ -232,29 +287,44 @@ public final class GeneratorSocketGameTests {
         var start = run.socket;
         var near = start.south().east();
         var far = start.south(4);
-        var sequence = run.prepare()
-                .thenExecute(() -> {
-                    run.cable(start);
-                    run.cable(start.south(3));
-                    run.consumer(near);
-                    run.consumer(far);
-                })
-                .thenExecuteAfter(1, () -> {
-                    run.original = run.network();
-                    helper.assertValueEqual(run.original.conductorCount(), 17, "initial line");
-                    helper.assertTrue(run.at(start.south(3)) != run.original, "already joined");
-                    run.cable(start.south());
-                })
-                .thenExecuteAfter(1, () -> {
-                    helper.assertTrue(run.network() == run.original, "append replaced the line");
-                    run.checkLoss(near, 50);
-                    helper.assertFalse(run.original.hasEndpoint(far), "premature merge");
-                    run.cable(start.south(2));
-                })
-                .thenExecuteAfter(1, () -> {
-                    helper.assertTrue(run.network() == run.original, "merge replaced the line");
-                    run.checkBranch(near, far);
-                });
+        var sequence =
+                run.prepare()
+                        .thenExecute(() -> {
+                            run.cable(start);
+                            run.cable(start.south(3));
+                            run.consumer(near);
+                            run.consumer(far);
+                        })
+                        .thenExecuteAfter(
+                                1,
+                                () -> {
+                                    run.original = run.network();
+                                    helper.assertValueEqual(
+                                            run.original.conductorCount(), 17, "initial line");
+                                    helper.assertTrue(
+                                            run.at(start.south(3)) != run.original,
+                                            "already joined");
+                                    run.cable(start.south());
+                                })
+                        .thenExecuteAfter(
+                                1,
+                                () -> {
+                                    helper.assertTrue(
+                                            run.network() == run.original,
+                                            "append replaced the line");
+                                    run.checkLoss(near, 50);
+                                    helper.assertFalse(
+                                            run.original.hasEndpoint(far), "premature merge");
+                                    run.cable(start.south(2));
+                                })
+                        .thenExecuteAfter(
+                                1,
+                                () -> {
+                                    helper.assertTrue(
+                                            run.network() == run.original,
+                                            "merge replaced the line");
+                                    run.checkBranch(near, far);
+                                });
         run.reload(sequence, () -> run.checkBranch(near, far));
     }
 
@@ -263,20 +333,22 @@ public final class GeneratorSocketGameTests {
         var run = new RemoteLine(helper, 19);
         BlockPos other = run.core.west();
         BlockPos load = run.socket.east();
-        Runnable check = () -> {
-            var network = run.network();
-            helper.assertTrue(run.at(run.socket) == network, "socket lost");
-            helper.assertValueEqual(network.conductorCount(), 17, "source line");
-            helper.assertValueEqual(run.at(other).sourceCount(), 0, "housing joined");
-            run.checkLoss(load, 25);
-        };
-        var sequence = run.prepare()
-                .thenExecute(() -> {
-                    run.cable(run.socket);
-                    run.cable(other);
-                    run.consumer(load);
-                })
-                .thenExecuteAfter(1, check);
+        Runnable check =
+                () -> {
+                    var network = run.network();
+                    helper.assertTrue(run.at(run.socket) == network, "socket lost");
+                    helper.assertValueEqual(network.conductorCount(), 17, "source line");
+                    helper.assertValueEqual(run.at(other).sourceCount(), 0, "housing joined");
+                    run.checkLoss(load, 25);
+                };
+        var sequence =
+                run.prepare()
+                        .thenExecute(() -> {
+                            run.cable(run.socket);
+                            run.cable(other);
+                            run.consumer(load);
+                        })
+                        .thenExecuteAfter(1, check);
         run.reload(sequence, check);
     }
 
@@ -304,8 +376,10 @@ public final class GeneratorSocketGameTests {
         }
 
         private void ready() {
-            helper.assertTrue(isLoaded(level, chunk)
-                    && level.isPositionTickingWithEntitiesLoaded(chunk.pack()), "chunk not ready");
+            helper.assertTrue(
+                    isLoaded(level, chunk)
+                            && level.isPositionTickingWithEntitiesLoaded(chunk.pack()),
+                    "chunk not ready");
         }
 
         private GameTestSequence prepare() {
@@ -320,8 +394,10 @@ public final class GeneratorSocketGameTests {
 
         private void cable(BlockPos pos) {
             blocks.add(pos);
-            level.setBlockAndUpdate(pos, Block.updateFromNeighbourShapes(
-                    BlockInit.POWER_CONDUIT.get().defaultBlockState(), level, pos));
+            level.setBlockAndUpdate(
+                    pos,
+                    Block.updateFromNeighbourShapes(
+                            BlockInit.POWER_CONDUIT.get().defaultBlockState(), level, pos));
         }
 
         private void consumer(BlockPos pos) {
@@ -356,23 +432,32 @@ public final class GeneratorSocketGameTests {
 
         private void reload(GameTestSequence sequence, Runnable check) {
             sequence.thenExecute(() -> force(false))
-                    .thenWaitUntil(chunkWait(helper, () -> helper.assertTrue(
-                            placed.core().isRemoved() && !isLoaded(level, chunk)
-                                    && PowerNetworkManager.get(level).networkOf(core) == null,
-                            "waiting for the old network to leave")))
+                    .thenWaitUntil(
+                            chunkWait(
+                                    helper,
+                                    () ->
+                                            helper.assertTrue(
+                                                    placed.core().isRemoved()
+                                                            && !isLoaded(level, chunk)
+                                                            && PowerNetworkManager.get(level)
+                                                                            .networkOf(core)
+                                                                    == null,
+                                                    "waiting for the old network to leave")))
                     .thenExecute(() -> force(true))
                     .thenWaitUntil(chunkWait(helper, this::ready))
-                    .thenExecuteAfter(2, () -> {
-                        try {
-                            check.run();
-                        } finally {
-                            level.removeBlock(core, false);
-                            for (var pos : blocks) {
-                                level.removeBlock(pos, false);
-                            }
-                            force(false);
-                        }
-                    })
+                    .thenExecuteAfter(
+                            2,
+                            () -> {
+                                try {
+                                    check.run();
+                                } finally {
+                                    level.removeBlock(core, false);
+                                    for (var pos : blocks) {
+                                        level.removeBlock(pos, false);
+                                    }
+                                    force(false);
+                                }
+                            })
                     .thenSucceed();
         }
     }

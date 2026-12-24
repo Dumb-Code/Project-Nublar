@@ -112,12 +112,12 @@ public final class EggOpening {
      *
      * @throws IllegalArgumentException if the model is unknown
      */
-    public static EntityDimensions hitBox(
-            Identifier eggModel, float scale, EntityDimensions base) {
+    public static EntityDimensions hitBox(Identifier eggModel, float scale, EntityDimensions base) {
         float width = Math.max(base.width(), width(eggModel, scale));
         float height = Math.max(base.height(), height(eggModel, scale));
         return width == base.width() && height == base.height()
-                ? base : EntityDimensions.scalable(width, height);
+                ? base
+                : EntityDimensions.scalable(width, height);
     }
 
     /**
@@ -305,7 +305,10 @@ public final class EggOpening {
      * @throws IllegalArgumentException for an unknown egg model, nonfinite time or invalid scale
      */
     public static BabyPose baby(
-            float ticks, Identifier eggModel, float eggScale, EntityDimensions model,
+            float ticks,
+            Identifier eggModel,
+            float eggScale,
+            EntityDimensions model,
             float hatchlingScale) {
         double time = seconds(ticks);
         if (!(eggScale > 0) || !Float.isFinite(eggScale)) {

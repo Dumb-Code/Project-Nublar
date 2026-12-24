@@ -61,8 +61,7 @@ public final class PlacedEggRenderer
                 poses.mulPose(Axis.ZP.rotationDegrees(state.rockDegrees));
             }
             // Positive uniform scale commutes with both turns and leaves the normals alone.
-            placeShell(
-                    poses.last().pose(), state.item.getModelBoundingBox(), state.eggScale);
+            placeShell(poses.last().pose(), state.item.getModelBoundingBox(), state.eggScale);
             state.item.submit(
                     poses,
                     collector,
@@ -76,10 +75,11 @@ public final class PlacedEggRenderer
 
     /** Centres the intact item on its base and applies its positive scale in the turned frame. */
     static void placeShell(Matrix4f pose, AABB bounds, float scale) {
-        pose.scale(scale).translate(
-                (float) (-(bounds.minX + bounds.maxX) / 2),
-                (float) -bounds.minY,
-                (float) (-(bounds.minZ + bounds.maxZ) / 2));
+        pose.scale(scale)
+                .translate(
+                        (float) (-(bounds.minX + bounds.maxX) / 2),
+                        (float) -bounds.minY,
+                        (float) (-(bounds.minZ + bounds.maxZ) / 2));
     }
 
     static final class State extends EntityRenderState {

@@ -48,18 +48,20 @@ public final class DyedLookGameTests {
                 2,
                 1);
         helper.startSequence()
-                .thenExecuteAfter(25, () -> {
-                    checkLook(helper, sequencer, RED, true);
-                    checkLook(helper, printer, BLUE_GLASS, true);
-                    tool(
-                            helper,
-                            player,
-                            ray(helper, printer, player, 0.25, 0.75),
-                            Items.WET_SPONGE,
-                            1,
-                            1);
-                    dyeBody(helper, PRINTER);
-                })
+                .thenExecuteAfter(
+                        25,
+                        () -> {
+                            checkLook(helper, sequencer, RED, true);
+                            checkLook(helper, printer, BLUE_GLASS, true);
+                            tool(
+                                    helper,
+                                    player,
+                                    ray(helper, printer, player, 0.25, 0.75),
+                                    Items.WET_SPONGE,
+                                    1,
+                                    1);
+                            dyeBody(helper, PRINTER);
+                        })
                 .thenExecuteAfter(10, () -> checkLook(helper, printer, RED, true))
                 .thenSucceed();
     }
@@ -69,10 +71,12 @@ public final class DyedLookGameTests {
         var sequencer = SequencerGameTests.placeAssembled(helper, SEQUENCER);
         var printer = EggPrinterFixtures.place(helper, PRINTER);
         helper.startSequence()
-                .thenExecuteAfter(25, () -> {
-                    checkLook(helper, sequencer, MachineDye.NONE, false);
-                    checkLook(helper, printer, MachineDye.NONE, false);
-                })
+                .thenExecuteAfter(
+                        25,
+                        () -> {
+                            checkLook(helper, sequencer, MachineDye.NONE, false);
+                            checkLook(helper, printer, MachineDye.NONE, false);
+                        })
                 .thenSucceed();
     }
 
@@ -81,22 +85,28 @@ public final class DyedLookGameTests {
         var sequencer = SequencerGameTests.placeAssembled(helper, SEQUENCER);
         var printer = EggPrinterFixtures.place(helper, PRINTER);
         helper.startSequence()
-                .thenExecuteAfter(25, () -> {
-                    checkLook(helper, sequencer, MachineDye.NONE, false);
-                    checkLook(helper, printer, MachineDye.NONE, false);
-                    dyeBody(helper, SEQUENCER);
-                    dyeBody(helper, PRINTER);
-                })
-                .thenExecuteAfter(10, () -> {
-                    checkLook(helper, sequencer, RED, true);
-                    checkLook(helper, printer, RED, true);
-                    wash(helper, SEQUENCER);
-                    wash(helper, PRINTER);
-                })
-                .thenExecuteAfter(10, () -> {
-                    checkLook(helper, sequencer, MachineDye.NONE, false);
-                    checkLook(helper, printer, MachineDye.NONE, false);
-                })
+                .thenExecuteAfter(
+                        25,
+                        () -> {
+                            checkLook(helper, sequencer, MachineDye.NONE, false);
+                            checkLook(helper, printer, MachineDye.NONE, false);
+                            dyeBody(helper, SEQUENCER);
+                            dyeBody(helper, PRINTER);
+                        })
+                .thenExecuteAfter(
+                        10,
+                        () -> {
+                            checkLook(helper, sequencer, RED, true);
+                            checkLook(helper, printer, RED, true);
+                            wash(helper, SEQUENCER);
+                            wash(helper, PRINTER);
+                        })
+                .thenExecuteAfter(
+                        10,
+                        () -> {
+                            checkLook(helper, sequencer, MachineDye.NONE, false);
+                            checkLook(helper, printer, MachineDye.NONE, false);
+                        })
                 .thenSucceed();
     }
 

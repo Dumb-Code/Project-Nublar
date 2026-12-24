@@ -60,9 +60,9 @@ import org.jetbrains.annotations.Nullable;
  * PowerHooks#connects} names (another conduit, a generator, a machine cell or another energy block
  * of the mod). The network itself follows the blocks in the world, not the arms.
  *
- * <p>On each side one more property, {@link #GENERATOR_BY_DIRECTION}, extends an arm into the
- * inset body of a Basic Generator (D555). A plain arm meets an Advanced Generator socket at the
- * block face. The conduit's shape stays inside its own block.
+ * <p>On each side one more property, {@link #GENERATOR_BY_DIRECTION}, extends an arm into the inset
+ * body of a Basic Generator (D555). A plain arm meets an Advanced Generator socket at the block
+ * face. The conduit's shape stays inside its own block.
  *
  * <p>It uses vanilla's pipe properties ({@code PipeBlock.NORTH} and the others) but not {@code
  * PipeBlock} itself: that class builds one shape for each of its states, and the generator
@@ -271,12 +271,13 @@ public final class ConduitBlock extends Block implements EntityBlock {
         for (Direction side : DIRECTIONS) {
             Direction target = rotation.rotate(mirror.mirror(side));
             if (target != side) {
-                turned = turned.setValue(
-                                PROPERTY_BY_DIRECTION.get(target),
-                                state.getValue(PROPERTY_BY_DIRECTION.get(side)))
-                        .setValue(
-                                GENERATOR_BY_DIRECTION.get(target),
-                                state.getValue(GENERATOR_BY_DIRECTION.get(side)));
+                turned =
+                        turned.setValue(
+                                        PROPERTY_BY_DIRECTION.get(target),
+                                        state.getValue(PROPERTY_BY_DIRECTION.get(side)))
+                                .setValue(
+                                        GENERATOR_BY_DIRECTION.get(target),
+                                        state.getValue(GENERATOR_BY_DIRECTION.get(side)));
             }
         }
         return turned;

@@ -1120,25 +1120,43 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "ahopperfuelsfromaboveandfromthefoursides",
                 () -> LargeGeneratorBlockGameTests::aHopperFuelsFromAboveAndFromTheFourSides);
-        TEST_FUNCTIONS.register("acablegetsanarmatthetwosocketsandatnootherofthe40places",
-                () -> GeneratorSocketGameTests::aCableGetsAnArmAtTheTwoSocketsAndAtNoOtherOfThe40Places);
-        TEST_FUNCTIONS.register("amachineatasocketgetspower",
+        TEST_FUNCTIONS.register(
+                "acablegetsanarmatthetwosocketsandatnootherofthe40places",
+                () ->
+                        GeneratorSocketGameTests
+                                ::aCableGetsAnArmAtTheTwoSocketsAndAtNoOtherOfThe40Places);
+        TEST_FUNCTIONS.register(
+                "amachineatasocketgetspower",
                 () -> GeneratorSocketGameTests::aMachineAtASocketGetsPower);
-        TEST_FUNCTIONS.register("amachineonafacewithnosocketgetsnopower",
+        TEST_FUNCTIONS.register(
+                "amachineonafacewithnosocketgetsnopower",
                 () -> GeneratorSocketGameTests::aMachineOnAFaceWithNoSocketGetsNoPower);
-        TEST_FUNCTIONS.register("acableroundthehousingfeedsonlythroughthesocket",
+        TEST_FUNCTIONS.register(
+                "acableroundthehousingfeedsonlythroughthesocket",
                 () -> GeneratorSocketGameTests::aCableRoundTheHousingFeedsOnlyThroughTheSocket);
-        TEST_FUNCTIONS.register("twogeneratorssidebysidearetwonetworks",
+        TEST_FUNCTIONS.register(
+                "twogeneratorssidebysidearetwonetworks",
                 () -> GeneratorSocketGameTests::twoGeneratorsSideBySideAreTwoNetworks);
-        TEST_FUNCTIONS.register("anunfinishedgeneratorisonnonetworkanditslastpartjoinsit",
-                () -> GeneratorSocketGameTests::anUnfinishedGeneratorIsOnNoNetworkAndItsLastPartJoinsIt);
-        TEST_FUNCTIONS.register("acablethatstoodatasocketgetsitsarmandpowerwiththelastpart",
-                () -> GeneratorSocketGameTests::aCableThatStoodAtASocketGetsItsArmAndPowerWithTheLastPart);
-        TEST_FUNCTIONS.register("abasicgeneratorfeedsonallsides",
+        TEST_FUNCTIONS.register(
+                "anunfinishedgeneratorisonnonetworkanditslastpartjoinsit",
+                () ->
+                        GeneratorSocketGameTests
+                                ::anUnfinishedGeneratorIsOnNoNetworkAndItsLastPartJoinsIt);
+        TEST_FUNCTIONS.register(
+                "acablethatstoodatasocketgetsitsarmandpowerwiththelastpart",
+                () ->
+                        GeneratorSocketGameTests
+                                ::aCableThatStoodAtASocketGetsItsArmAndPowerWithTheLastPart);
+        TEST_FUNCTIONS.register(
+                "abasicgeneratorfeedsonallsides",
                 () -> GeneratorSocketGameTests::aBasicGeneratorFeedsOnAllSides);
-        TEST_FUNCTIONS.register("anappendedcableamergednetworkandareloadednetworkhavethelossoftheirrealway",
-                () -> GeneratorSocketGameTests::anAppendedCableAMergedNetworkAndAReloadedNetworkHaveTheLossOfTheirRealWay);
-        TEST_FUNCTIONS.register("thenetworkisthesameafterareloadofthechunk",
+        TEST_FUNCTIONS.register(
+                "anappendedcableamergednetworkandareloadednetworkhavethelossoftheirrealway",
+                () ->
+                        GeneratorSocketGameTests
+                                ::anAppendedCableAMergedNetworkAndAReloadedNetworkHaveTheLossOfTheirRealWay);
+        TEST_FUNCTIONS.register(
+                "thenetworkisthesameafterareloadofthechunk",
                 () -> GeneratorSocketGameTests::theNetworkIsTheSameAfterAReloadOfTheChunk);
     }
 

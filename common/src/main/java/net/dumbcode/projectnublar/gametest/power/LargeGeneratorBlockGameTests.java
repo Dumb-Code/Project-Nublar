@@ -123,8 +123,7 @@ public final class LargeGeneratorBlockGameTests {
             int row = i % 8 / 2;
             double depth = facing.getStepX() == 0 ? box.getZsize() : box.getXsize();
             double expected = row == 0 || row == 3 ? 11 : 16;
-            helper.assertTrue(
-                    Math.abs(depth * 16 - expected) <= 1, "cell depth at " + pos);
+            helper.assertTrue(Math.abs(depth * 16 - expected) <= 1, "cell depth at " + pos);
             helper.assertTrue(
                     LargeGeneratorBlock.findCore(helper.getLevel(), world, state) == owner,
                     "wrong core at " + pos);
@@ -282,13 +281,11 @@ public final class LargeGeneratorBlockGameTests {
 
     private static void checkDrops(GameTestHelper helper, int mask, int coal) {
         helper.assertValueEqual(
-                count(helper, BlockInit.LARGE_GENERATOR.get().asItem()),
-                0,
-                "generator items");
+                count(helper, BlockInit.LARGE_GENERATOR.get().asItem()), 0, "generator items");
         var expected = parts(mask);
         for (Item part : parts(31)) {
-            helper.assertValueEqual(count(helper, part), expected.contains(part) ? 1 : 0,
-                    "drops of " + part);
+            helper.assertValueEqual(
+                    count(helper, part), expected.contains(part) ? 1 : 0, "drops of " + part);
         }
         helper.assertValueEqual(count(helper, Items.COAL), coal, "coal dropped");
     }
@@ -546,12 +543,15 @@ public final class LargeGeneratorBlockGameTests {
     /** Hoppers above and beside the generator pass coal to the core and keep the stone. */
     public static void aHopperFuelsFromAboveAndFromTheFourSides(GameTestHelper helper) {
         var placed = place(helper);
-        var hoppers = List.of(
-                MachineFrameworkGameTests.placeHopper(helper, LAST.above(), Direction.DOWN),
-                MachineFrameworkGameTests.placeHopper(helper, LAST.north(), Direction.SOUTH),
-                MachineFrameworkGameTests.placeHopper(helper, LAST.east(), Direction.WEST),
-                MachineFrameworkGameTests.placeHopper(helper, CORE.south(), Direction.NORTH),
-                MachineFrameworkGameTests.placeHopper(helper, CORE.west(), Direction.EAST));
+        var hoppers =
+                List.of(
+                        MachineFrameworkGameTests.placeHopper(helper, LAST.above(), Direction.DOWN),
+                        MachineFrameworkGameTests.placeHopper(
+                                helper, LAST.north(), Direction.SOUTH),
+                        MachineFrameworkGameTests.placeHopper(helper, LAST.east(), Direction.WEST),
+                        MachineFrameworkGameTests.placeHopper(
+                                helper, CORE.south(), Direction.NORTH),
+                        MachineFrameworkGameTests.placeHopper(helper, CORE.west(), Direction.EAST));
         for (var hopper : hoppers) {
             hopper.setItem(0, new ItemStack(Items.STONE));
             hopper.setItem(1, new ItemStack(Items.COAL, 2));
@@ -585,11 +585,17 @@ public final class LargeGeneratorBlockGameTests {
         var helper = placed.helper();
         placed.forEachOutsideFace((cell, side) -> {
             String where = " at " + cell + " on " + side;
-            int moved = pipe.move(helper.getLevel(), cell, side, ItemStack.EMPTY,
-                    new ItemStack(Items.COAL), true);
+            int moved =
+                    pipe.move(
+                            helper.getLevel(),
+                            cell,
+                            side,
+                            ItemStack.EMPTY,
+                            new ItemStack(Items.COAL),
+                            true);
             helper.assertValueEqual(moved, expected, "coal transferred" + where);
-            helper.assertValueEqual(placed.core().countItem(Items.COAL), expected,
-                    "coal in the core" + where);
+            helper.assertValueEqual(
+                    placed.core().countItem(Items.COAL), expected, "coal in the core" + where);
             placed.core().clearContent();
         });
     }
@@ -613,10 +619,12 @@ public final class LargeGeneratorBlockGameTests {
         helper.setBlock(LAST.east(), Blocks.STONE);
         helper.assertBlockPresent(BlockInit.LARGE_GENERATOR.get(), LAST);
         helper.startSequence()
-                .thenExecuteAfter(2, () -> {
-                    helper.assertBlockPresent(Blocks.AIR, LAST);
-                    checkDrops(helper, 0, 0);
-                })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            helper.assertBlockPresent(Blocks.AIR, LAST);
+                            checkDrops(helper, 0, 0);
+                        })
                 .thenSucceed();
     }
 

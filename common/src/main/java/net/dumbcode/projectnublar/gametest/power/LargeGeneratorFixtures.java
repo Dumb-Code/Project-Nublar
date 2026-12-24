@@ -129,12 +129,13 @@ public record LargeGeneratorFixtures(
 
     // Keep the expected bit order independent of the list used to give loot.
     static List<Item> parts(int mask) {
-        var items = List.of(
-                ItemInit.ADVANCED_GENERATOR_CHASSIS.get(),
-                ItemInit.ADVANCED_GENERATOR_HOUSING.get(),
-                ItemInit.ADVANCED_GENERATOR_POWER_RACK.get(),
-                ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT.get(),
-                ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get());
+        var items =
+                List.of(
+                        ItemInit.ADVANCED_GENERATOR_CHASSIS.get(),
+                        ItemInit.ADVANCED_GENERATOR_HOUSING.get(),
+                        ItemInit.ADVANCED_GENERATOR_POWER_RACK.get(),
+                        ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT.get(),
+                        ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get());
         List<Item> placed = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
             if ((mask & (1 << i)) != 0) {
@@ -151,15 +152,18 @@ public record LargeGeneratorFixtures(
         for (int i = 1; i < items.size(); i++) {
             placed.addPart(placed.core.getBlockPos(), items.get(i));
         }
-        helper.assertValueEqual(placed.core.getBlockState().getValue(LargeGeneratorBlock.PARTS),
-                mask, "parts after assembly");
+        helper.assertValueEqual(
+                placed.core.getBlockState().getValue(LargeGeneratorBlock.PARTS),
+                mask,
+                "parts after assembly");
         return placed;
     }
 
     void addPart(BlockPos worldPos, Item item) {
         var result = useAtWorldPosition(worldPos, Direction.UP, new ItemStack(item, 2));
         helper.assertTrue(result.consumesAction(), "could not add " + item + " at " + worldPos);
-        helper.assertTrue(ItemStack.matches(player.getMainHandItem(), new ItemStack(item)),
+        helper.assertTrue(
+                ItemStack.matches(player.getMainHandItem(), new ItemStack(item)),
                 "wrong stack after adding " + item);
     }
 
@@ -185,8 +189,8 @@ public record LargeGeneratorFixtures(
     /** Fits the last part with the player's hand. */
     public void finishAssembly() {
         addPart(core.getBlockPos(), ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get());
-        helper.assertValueEqual(core.getBlockState().getValue(LargeGeneratorBlock.PARTS),
-                31, "finished generator");
+        helper.assertValueEqual(
+                core.getBlockState().getValue(LargeGeneratorBlock.PARTS), 31, "finished generator");
     }
 
     /** Returns the absolute position of cell 2 in the north-facing test layout. */
@@ -196,14 +200,17 @@ public record LargeGeneratorFixtures(
 
     /** Removes only the core so the test can keep the same part and loader answer. */
     public void removeCore() {
-        helper.assertTrue(helper.getLevel().setBlock(
-                core.getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT), "remove core");
+        helper.assertTrue(
+                helper.getLevel()
+                        .setBlock(core.getBlockPos(), Blocks.AIR.defaultBlockState(), SILENT),
+                "remove core");
     }
 
     /** Puts a different core in the gap with a charge distinct from the old one. */
     public LargeGeneratorFixtures replaceCore() {
-        helper.assertTrue(helper.getLevel().setBlock(
-                core.getBlockPos(), core.getBlockState(), SILENT), "replace core");
+        helper.assertTrue(
+                helper.getLevel().setBlock(core.getBlockPos(), core.getBlockState(), SILENT),
+                "replace core");
         var replacement = helper.getBlockEntity(CORE, LargeGeneratorBlockEntity.class);
         helper.assertTrue(replacement != core, "same core after replacement");
         var placed = new LargeGeneratorFixtures(helper, player, replacement);
@@ -244,7 +251,9 @@ public record LargeGeneratorFixtures(
     // The footprint gives the neighbour's face. A pipe asks at the opposite face on the cell.
     void forEachOutsideFace(BiConsumer<BlockPos, Direction> check) {
         Set<BlockPos> visited = new HashSet<>();
-        LargeGeneratorCells.forEachOutsideNeighbour(core.getBlockPos(), Direction.NORTH,
+        LargeGeneratorCells.forEachOutsideNeighbour(
+                core.getBlockPos(),
+                Direction.NORTH,
                 (pos, face) -> {
                     visited.add(pos);
                     check.accept(pos.relative(face), face.getOpposite());
@@ -405,8 +414,10 @@ public record LargeGeneratorFixtures(
                         Component.translatable(needed.getDescriptionId()));
         helper.assertTrue(
                 packets.subList(before, packets.size()).stream()
-                        .anyMatch(packet -> packet instanceof ClientboundSystemChatPacket chat
-                                && chat.overlay() && expected.equals(chat.content())),
+                        .anyMatch(packet ->
+                                packet instanceof ClientboundSystemChatPacket chat
+                                        && chat.overlay()
+                                        && expected.equals(chat.content())),
                 "missing part warning for " + needed);
     }
 

@@ -92,8 +92,8 @@ final class PowerMembers {
     }
 
     /**
-     * Checks both faces of a possible link. The caller checks membership separately. A cable's
-     * arms follow these links, so an arm is only a condition at an unloaded neighbour (null).
+     * Checks both faces of a possible link. The caller checks membership separately. A cable's arms
+     * follow these links, so an arm is only a condition at an unloaded neighbour (null).
      */
     static boolean joins(BlockState conductor, Direction side, @Nullable BlockState neighbour) {
         if (neighbour == null) {
@@ -121,7 +121,8 @@ final class PowerMembers {
             return LargeGeneratorCells.socketFace(facing, cell) == side;
         }
         return unloaded
-                || (other != null && other.getBlock() == state.getBlock()
+                || (other != null
+                        && other.getBlock() == state.getBlock()
                         && other.getValue(LargeGeneratorBlock.FACING) == facing
                         && other.getValue(LargeGeneratorBlock.CELL) == next);
     }

@@ -220,16 +220,25 @@ final class ConduitFilesTest {
     @Test
     void theArmEndsOnTheSocketInAll4Facings() throws IOException {
         TestBootstrap.ensure();
-        var arm = read("models/block/power_cable_arm.json").getAsJsonArray("elements")
-                .get(0).getAsJsonObject();
+        var arm =
+                read("models/block/power_cable_arm.json")
+                        .getAsJsonArray("elements")
+                        .get(0)
+                        .getAsJsonObject();
         double[] from = vector(arm, "from");
         double[] to = vector(arm, "to");
-        Path model = RepositoryFiles.resolve(Path.of(
-                "common/src/main/resources/assets/projectnublar/geckolib/models/block/"
-                        + "large_generator.geo.json"));
-        var bones = JsonParser.parseString(Files.readString(model)).getAsJsonObject()
-                .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject()
-                .getAsJsonArray("bones");
+        Path model =
+                RepositoryFiles.resolve(
+                        Path.of(
+                                "common/src/main/resources/assets/projectnublar/geckolib/models/block/"
+                                        + "large_generator.geo.json"));
+        var bones =
+                JsonParser.parseString(Files.readString(model))
+                        .getAsJsonObject()
+                        .getAsJsonArray("minecraft:geometry")
+                        .get(0)
+                        .getAsJsonObject()
+                        .getAsJsonArray("bones");
         int sockets = 0;
         for (var element : bones) {
             var bone = element.getAsJsonObject();
@@ -261,11 +270,13 @@ final class ConduitFilesTest {
             for (Direction facing : Direction.Plane.HORIZONTAL) {
                 var side = LargeGeneratorCells.socketFace(facing, cell);
                 var pos = LargeGeneratorCells.cellPos(BlockPos.ZERO, facing, cell);
-                var end = Vec3.atCenterOf(pos.relative(side))
-                        .relative(side.getOpposite(), 0.5 - from[2] / BLOCK_SIZE);
+                var end =
+                        Vec3.atCenterOf(pos.relative(side))
+                                .relative(side.getOpposite(), 0.5 - from[2] / BLOCK_SIZE);
                 // The geometry file has its X axis reversed.
-                var socket = LargeGeneratorCells.toWorld(
-                        BlockPos.ZERO, facing, -centre[0], centre[1], centre[2]);
+                var socket =
+                        LargeGeneratorCells.toWorld(
+                                BlockPos.ZERO, facing, -centre[0], centre[1], centre[2]);
                 assertEquals(socket, end, name + " " + facing);
             }
         }

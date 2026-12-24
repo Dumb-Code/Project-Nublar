@@ -328,21 +328,13 @@ class ModelFaultsTest {
     @Test
     void noTextureAreaChanged() throws IOException, NoSuchAlgorithmException {
         checkTexture(
-                PROCESSOR,
-                128,
-                "0817d7b8c59dc12aea8431a38ddc188af127c7b0daeefbaf9e3afa5c222349ce");
+                PROCESSOR, 128, "0817d7b8c59dc12aea8431a38ddc188af127c7b0daeefbaf9e3afa5c222349ce");
         checkTexture(
-                INCUBATOR,
-                128,
-                "0fd03f2ca3d60d5240a6c73502ccee7d5b2f115f9f1997e2c0afedd9340b5bf9");
+                INCUBATOR, 128, "0fd03f2ca3d60d5240a6c73502ccee7d5b2f115f9f1997e2c0afedd9340b5bf9");
         checkTexture(
-                GENERATOR,
-                256,
-                "5b3dfd312f713da45568483a503c9e567159ff4cd304cfcfdf20a4c63743033b");
+                GENERATOR, 256, "5b3dfd312f713da45568483a503c9e567159ff4cd304cfcfdf20a4c63743033b");
         checkTexture(
-                RAPTOR,
-                256,
-                "f20fb34ae81ba7111258827ed4c0fdcf09e934549a929fec238d3438279c405f");
+                RAPTOR, 256, "f20fb34ae81ba7111258827ed4c0fdcf09e934549a929fec238d3438279c405f");
         checkTexture(
                 TRICERATOPS,
                 256,
