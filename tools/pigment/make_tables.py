@@ -12,9 +12,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "skins")]
 import species as sp  # noqa: E402
 import step  # noqa: E402
+from eyelids import lid_and_line  # noqa: E402
 from surface import load_faces, uv_mask  # noqa: E402
 
 OUT = sp.ART / "pigment"
@@ -418,33 +419,40 @@ def make_skin(key):
             skin["straight"] = [r for r in ("mouth", "nostrils", "toes", "claws") if r in used]
         skin["curves"] = {CONDITIONS[n]: c for n, c in curves.items()}
     if "eyelids" in table and "eyelids" not in looks["albinism"]:
-        # A lid has the colour of the paint beside the eye, so it follows the layer of that paint.
-        like, colour = lid_layer(layers)
-        table["eyelids"]["middle"] = rounded(hex_lab("%02x%02x%02x" % tuple(colour)))
-        for condition in CONDITIONS.values():
-            after = step.recolour(skin, like, colour[None], [condition])[0]
-            skin["looks"][condition]["eyelids"] = rounded(step.oklab(after / 255.0))
+        # A lid follows the paint beside the eye: in each look it is made from that paint's new colour, and so is its line.
+        like, colour, lid, line = lid_layer(layers)
+        table["eyelids"] = {"role": "eyelids", "middle": rounded(lid), "parts": [{"role": "lid_line", "middle": rounded(line), "darkest": 24}]}
+        for name, condition in CONDITIONS.items():
+            after = step.oklab(step.recolour(skin, like, colour[None], [condition])[0] / 255.0)
+            lid, line = (step.oklab(c / 255.0) for c in lid_and_line(after))
+            if name in ("albinism", "amelanism", "ino"):  # no black pigment: a soft line
+                line = lid - [0.4, 0, 0]
+            skin["looks"][condition] |= {"eyelids": rounded(lid), "lid_line": rounded(line)}
     skin["no_patch"] = [n for n in table if n.startswith(NO_PATCH)]
     skin["abundant_layers"] = ABUNDANT.get(key) or [{"": {"female": "osteoderms", "male": "pattern"}, "sorna": {"female": "darkgreen", "male": "darkgreen"}}[texture_set][sex]]
     return skin
 
 
 def lid_layer(layers):
-    """(the layer whose paint a lid has, its colour): the layer on top at the texels of that colour beside the lid."""
+    """(the layer whose paint a lid was made from, that paint, the lid's and the line's colour in OKLab)."""
     lid = layers["eyelids"]
     colours, count = np.unique(lid[lid[..., 3] > 0][:, :3], axis=0, return_counts=True)
-    colour, near = colours[count.argmax()], np.zeros((1024, 1024), bool)
+    main, near = colours[count.argmax()], np.zeros((1024, 1024), bool)
     for y, x in np.argwhere(lid[..., 3] > 0):
         near[max(0, y - 4) : y + 5, max(0, x - 4) : x + 5] = True
     found, above = {}, np.zeros((1024, 1024), bool)
     for name, rgba in reversed(layers.items()):
         if name in ("eyelids", "eyes", "crest"):
             continue
-        solid = rgba[..., 3] >= 250
-        found[name] = int((solid & near & ~above & (rgba[..., :3] == colour).all(-1)).sum())
-        above |= solid
-    best = max(found, key=found.get)
-    return (best if found[best] else "base"), colour
+        solid = rgba[..., 3] >= 26  # beside a Brachiosaurus' eye two layers blend: the nearest paint then stands for them
+        for paint, amount in zip(*np.unique(rgba[solid & near & ~above][:, :3], axis=0, return_counts=True)):
+            off = int(np.abs(lid_and_line(step.oklab(paint / 255.0))[0] - main).max())
+            found[name, tuple(paint)] = (-off, int(amount))
+        above |= rgba[..., 3] >= 250
+    name, paint = max(found, key=found.get)
+    print("lid", name, *found[name, paint])
+    line = lid[(lid[..., 3] > 0) & (lid[..., :3].max(-1) <= 24)][:, :3]
+    return name, np.array(paint), step.oklab(main / 255.0), middle(line)
 
 
 def horn_entry(name, texels, looks, horn_looks, old):

@@ -1,4 +1,4 @@
-"""Draws eyelids: the shape of the eyes layer in the skin colour beside the eye, with a darker row where the lid closes.
+"""Draws eyelids: the shape of the eyes layer a step off the skin colour beside the eye, with a line in strong contrast where the lid closes.
 
 Run from the repository root:  python -B tools/skins/eyelids.py
 Writes eyelids.png beside the eyes layer of each skin below, and the sheet docs/mockups/skins/eyelids.png.
@@ -14,12 +14,12 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pigment"))
 import species as sp  # noqa: E402
 from draw import HEAD, View, board  # noqa: E402
-from step import oklab, to_rgb  # noqa: E402
+from step import less_chroma, oklab, to_rgb  # noqa: E402
 from surface import load_faces  # noqa: E402
 
 DRAFTS = sp.ROOT / "docs/mockups/skins"
 SKINS = [k for k in sp.SKINS if k[0] in ("tyrannosaurus_rex", "velociraptor", "dilophosaurus", "brachiosaurus") and k != ("dilophosaurus", "jptg", "male")]
-CLOSING = 0.66  # the lightness of the lowest row against the lid
+LID, LIGHTEST, LINE = 0.07, 0.44, 0.09  # OKLab lightness: the lid against the skin, the least of a lid, the closing line
 
 
 def faces_of(faces):
@@ -28,6 +28,13 @@ def faces_of(faces):
         x, X, y, Y = *sorted((round(u), round(u + w))), *sorted((round(v), round(v + h)))
         if X > x and Y > y:
             yield f, np.s_[y:Y, x:X]
+
+
+def lid_and_line(skin):
+    """The lid is a step lighter than the skin (darker on a pale skin), and its closing line is nearly black, so the line
+    never blends in. On a dark skin the lid goes up until the line shows on it."""
+    light = skin[0] - LID if skin[0] > 0.6 else max(skin[0] + LID, LIGHTEST)
+    return [np.rint(to_rgb(less_chroma(np.array([[value, *(skin[1:] * share)]])))[0] * 255).astype(int) for value, share in ((light, 1), (LINE, 0.3))]
 
 
 def lids(eyes, skin, faces):
@@ -49,9 +56,7 @@ def lids(eyes, skin, faces):
         alike = np.sqrt(((lab[:, None] - lab[None]) ** 2).sum(2)) < 0.07
         most = (alike * count).sum(1).argmax()  # the largest group of like colours, then its commonest one
         lid = colours[np.where(alike[most], count, 0).argmax()]
-        shade = oklab(lid[None] / 255.0)
-        # On a black lid a darker line would not show.
-        shade = shade * [CLOSING, 1, 1] if shade[0, 0] > 0.3 else shade + [0.13, 0, 0]
+        lid, line = lid_and_line(oklab(lid[None] / 255.0)[0])
         part = out[box]
         part[at] = [*lid, 255]
         # The lid closes on the lowest straight row of three texels or more. Down is the model's down, not the map's.
@@ -62,7 +67,7 @@ def lids(eyes, skin, faces):
         low = np.zeros_like(at)
         low[np.s_[:, row] if turned else row] = True
         low &= at
-        part[low] = [*np.rint(np.clip(to_rgb(shade)[0], 0, 1) * 255).astype(int), 255]
+        part[low] = [*line, 255]
         out[box] = part
     return out
 
