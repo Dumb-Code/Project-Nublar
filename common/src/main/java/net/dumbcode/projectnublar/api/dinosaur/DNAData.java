@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilYield;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -37,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A single DNA sample: source entity type (plus optional variant), DNA percentage, originating
- * fossil piece and quality, embryo flag, biome group, sample source and state.
+ * fossil piece and quality, embryo flag, biome group, remembered biome, sample source and state.
  *
  * <p>Items carry it as the {@link DataComponentInit#DNA_DATA} component, saved through
  * {@link #CODEC}; a storage drive adds its DNA to the drive's {@link DriveData}. Every key name
@@ -58,6 +59,7 @@ public class DNAData {
     private static final String QUALITY_KEY = "quality";
     private static final String IS_EMBRYO_KEY = "isEmbryo";
     private static final String BIOME_GROUP_KEY = "biomeGroup";
+    private static final String BIOME_KEY = "biome";
     private static final String SOURCE_KEY = "source";
     private static final String STATE_KEY = "state";
     private static final String FISH_PATTERN_COLOR_KEY = "fishPatternColor";
@@ -110,7 +112,9 @@ public class DNAData {
                     .forGetter(DNAData::gettFish2),
             Codec.string(1, MAX_VARIANT_LENGTH).sizeLimitedListOf(MAX_VARIANTS)
                     .optionalFieldOf(ALL_VARIANTS_KEY, List.of())
-                    .forGetter(DNAData::getAllVariants)
+                    .forGetter(DNAData::getAllVariants),
+            Identifier.CODEC.optionalFieldOf(BIOME_KEY)
+                    .forGetter(data -> Optional.ofNullable(data.biome))
     ).apply(instance, DNAData::decoded));
 
     /** {@link #CODEC} on the network, as an NBT tag. */
@@ -125,6 +129,7 @@ public class DNAData {
     private Quality quality;
     private boolean isEmbryo;
     private @Nullable BiomeGroup biomeGroup;
+    private @Nullable Identifier biome;
     private @Nullable DnaSource source;
     private DnaState state = DnaState.IDENTIFIED;
     /** Tropical-fish pattern/base colors; BLACK doubles as the "not a tropical fish" sentinel. */
@@ -141,7 +146,7 @@ public class DNAData {
                                    boolean isEmbryo, Optional<String> biomeGroup,
                                    Optional<String> source, String state,
                                    DyeColor patternColor, DyeColor baseColor,
-                                   List<String> allVariants) {
+                                   List<String> allVariants, Optional<Identifier> biome) {
         DNAData data = new DNAData();
         data.version = version;
         data.entityType = entityType;
@@ -156,6 +161,7 @@ public class DNAData {
         data.tFish1 = patternColor;
         data.tFish2 = baseColor;
         data.setAllVariants(allVariants);
+        data.biome = biome.orElse(null);
         return data;
     }
 
@@ -266,6 +272,20 @@ public class DNAData {
         this.biomeGroup = biomeGroup;
     }
 
+    /**
+     * Returns the biome of origin, only for a fossil or amber from one that favours a pigment
+     * condition ({@code PigmentBiomes.stored}); null for every other sample, which counts by its
+     * {@link #getBiomeGroup() group} alone.
+     */
+    public @Nullable Identifier getBiome() {
+        return biome;
+    }
+
+    /** Records the biome that the sample remembers, or clears it with null. */
+    public void setBiome(@Nullable Identifier biome) {
+        this.biome = biome;
+    }
+
     /** Returns the source of the sample, when known. */
     public @Nullable DnaSource getSource() {
         return source;
@@ -320,8 +340,9 @@ public class DNAData {
 
     /**
      * Adds the facts that the tube's name does not give: DNA percent, quality, variant (one line
-     * for a sample of every variant), fish colours and a full sample's state. An unidentified
-     * sample hides its variant and colours.
+     * for a sample of every variant), fish colours, the origin of a sample that remembers its
+     * biome and a full sample's state. An unidentified sample hides its variant and colours; its
+     * origin is no secret, because the amber shows it too.
      */
     void createTooltip(Consumer<Component> tooltip) {
         if (getDnaPercentage() > 0) {
@@ -338,6 +359,9 @@ public class DNAData {
                 tooltip.accept(getVariantLabel());
             }
             addTFishTT(tooltip);
+        }
+        if (biomeGroup != null && biome != null) {
+            tooltip.accept(PigmentBiomes.originLine(biomeGroup, biome));
         }
         if (state == DnaState.FULL) {
             tooltip.accept(Component.translatable("dna_state.projectnublar.full"));
@@ -428,6 +452,7 @@ public class DNAData {
             dnaData.setFossilPiece(dna1.getFossilPiece());
             dnaData.setQuality(dna1.getQuality());
             dnaData.setBiomeGroup(dna1.biomeGroup);
+            dnaData.setBiome(dna1.biome);
             dnaData.setSource(dna1.source);
             dnaData.setState(dna1.state);
             dnaData.setEmbryo(false);
@@ -526,6 +551,7 @@ public class DNAData {
         data.quality = quality;
         data.isEmbryo = isEmbryo;
         data.biomeGroup = biomeGroup;
+        data.biome = biome;
         data.source = source;
         data.state = state;
         data.tFish1 = tFish1;
@@ -557,6 +583,7 @@ public class DNAData {
                 && Objects.equals(fossilPiece, other.fossilPiece)
                 && quality == other.quality
                 && biomeGroup == other.biomeGroup
+                && Objects.equals(biome, other.biome)
                 && source == other.source
                 && state == other.state
                 && tFish1 == other.tFish1
@@ -568,6 +595,6 @@ public class DNAData {
     @Override
     public int hashCode() {
         return Objects.hash(entityType, dnaPercentage, variant, fossilPiece, quality, isEmbryo,
-                biomeGroup, source, state, tFish1, tFish2, allVariants);
+                biomeGroup, biome, source, state, tFish1, tFish2, allVariants);
     }
 }

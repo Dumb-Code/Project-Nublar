@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.PigmentRates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -590,7 +591,11 @@ class PigmentRollTest {
         EditContext context =
                 new EditContext(drive, GeneTable.current(), EditGates.DEFAULTS, species);
         return SequencerEditState.runStart(
-                        DefaultBase.cleanGenome(base), base, HiddenColours.NONE, context)
+                        DefaultBase.cleanGenome(base),
+                        base,
+                        HiddenColours.NONE,
+                        context,
+                        RegistryAccess.EMPTY)
                 .genome();
     }
 

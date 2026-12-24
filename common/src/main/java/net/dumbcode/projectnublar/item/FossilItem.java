@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -30,19 +31,33 @@ public final class FossilItem extends DNADataItem {
     }
 
     /**
-     * Creates one identified fossil, optionally recording the mined ore's biome group.
+     * Creates one identified fossil that remembers no biome, optionally recording the mined ore's
+     * biome group.
      *
      * @throws IllegalArgumentException if the species ID is unregistered
      * @throws NullPointerException if the piece or quality is null
      */
     public static ItemStack create(Identifier species, FossilPiece piece, Quality quality,
                                    @Nullable BiomeGroup group) {
+        return create(species, piece, quality, group, null);
+    }
+
+    /**
+     * Creates one identified fossil, optionally recording the mined ore's biome group and biome.
+     *
+     * @param biome the biome that the fossil remembers ({@code PigmentBiomes.stored}), or null
+     * @throws IllegalArgumentException if the species ID is unregistered
+     * @throws NullPointerException if the piece or quality is null
+     */
+    public static ItemStack create(Identifier species, FossilPiece piece, Quality quality,
+                                   @Nullable BiomeGroup group, @Nullable Identifier biome) {
         var data = new DNAData();
         data.setEntityType(BuiltInRegistries.ENTITY_TYPE.getOptional(species).orElseThrow(
                 () -> new IllegalArgumentException("Unknown fossil species: " + species)));
         data.setFossilPiece(Objects.requireNonNull(piece, "piece"));
         data.setQuality(Objects.requireNonNull(quality, "quality"));
         data.setBiomeGroup(group);
+        data.setBiome(biome);
         data.setSource(DnaSource.FOSSIL);
         data.setState(DnaState.IDENTIFIED);
         var stack = new ItemStack(ItemInit.FOSSIL_ITEM.get());
@@ -117,8 +132,7 @@ public final class FossilItem extends DNADataItem {
             tooltips.accept(qualityName(data.getQuality()));
         }
         if (data.getBiomeGroup() != null) {
-            tooltips.accept(Component.translatable("biome_group.projectnublar."
-                    + data.getBiomeGroup().getSerializedName()));
+            tooltips.accept(PigmentBiomes.originLine(data.getBiomeGroup(), data.getBiome()));
         }
         if (data.getQuality() != null) {
             tooltips.accept(Component.translatable("tooltip.projectnublar.dna_yield",

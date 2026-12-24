@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
-import java.util.Map;
 import java.util.Objects;
-import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,7 +53,8 @@ public final class SequencerEditState {
      *
      * <p>With a context the run's genome also gets the pull of the fossil biomes of the drive in
      * the slot ({@link DinoData#pigmentPull}), whatever drive the edits are of, because the hatch
-     * cannot read a drive. The Edit data never hold a pull.
+     * cannot read a drive. The tags of the server give the class of each biome that the fossils
+     * remember ({@link PigmentBiomes#classOfId}). The Edit data never hold a pull.
      *
      * @param stored the Sequencer's Edit data; not changed
      * @param base the dinosaur base that the run prints ({@link DefaultBase#forEdits}): the one of
@@ -61,19 +62,25 @@ public final class SequencerEditState {
      * @param hidden the hidden colours of the Edit data
      * @param context the drive in the slot, with its id, and the server's facts of the dinosaur
      *     base that the run prints; null for no dinosaur base
+     * @param registries the registries of the server, with the biome tags
      * @return the run's genome, a new object, and its hidden colours
      */
     public static RunStart runStart(
             DinoData stored,
             @Nullable EntityType<?> base,
             HiddenColours hidden,
-            @Nullable EditContext context) {
+            @Nullable EditContext context,
+            HolderLookup.Provider registries) {
         if (context == null) {
             return new RunStart(stored.copy(), hidden);
         }
         DinoData edits = EditRules.ownEdits(stored, context.drive(), base);
         DinoData chosen = EditRules.genomeToPrint(edits, context);
-        PigmentPull pull = pullOf(context.drive(), chosen.getBaseDino());
+        PigmentPull pull =
+                PigmentPull.of(
+                        context.drive(),
+                        chosen.getBaseDino(),
+                        biome -> PigmentBiomes.classOfId(registries, biome));
         if (chosen == stored) {
             return new RunStart(stored.withPigmentPull(pull), hidden);
         }
@@ -83,22 +90,6 @@ public final class SequencerEditState {
         return new RunStart(
                 EditRules.storedGenome(chosen, context, chosen).withPigmentPull(pull),
                 isClean ? HiddenColours.NONE : hidden);
-    }
-
-    /**
-     * How much of a dinosaur's DNA on a drive comes from the fossils of each class of biomes that
-     * favours a pigment condition. A clone with much DNA of the taiga is more often white.
-     */
-    private static PigmentPull pullOf(DriveData drive, EntityType<?> base) {
-        Map<BiomeGroup, Double> share = drive.biomeShare(base);
-        double swamp = share.getOrDefault(BiomeGroup.SWAMP, 0.0);
-        double river = share.getOrDefault(BiomeGroup.RIVER, 0.0);
-        return new PigmentPull(
-                share.getOrDefault(BiomeGroup.TAIGA, 0.0),
-                share.getOrDefault(BiomeGroup.FOREST, 0.0),
-                share.getOrDefault(BiomeGroup.BADLANDS, 0.0),
-                share.getOrDefault(BiomeGroup.DESERT, 0.0),
-                swamp + river);
     }
 
     /**

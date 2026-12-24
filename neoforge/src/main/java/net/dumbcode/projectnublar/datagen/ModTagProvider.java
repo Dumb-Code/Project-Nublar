@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.datagen;
 
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentClass;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.PigmentBiomes;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -116,7 +118,7 @@ public class ModTagProvider {
         }
     }
 
-    /** Fossil biome groups and their shared exclusions. */
+    /** Fossil biome groups with their shared exclusions, and the biomes of each pigment class. */
     public static final class BiomeTag extends TagsProvider<Biome> {
         /** Creates the provider for the shared biome data. */
         public BiomeTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookup) {
@@ -152,6 +154,28 @@ public class ModTagProvider {
                     .add(Biomes.FROZEN_PEAKS).add(Biomes.FROZEN_RIVER).add(Biomes.STONY_SHORE)
                     .add(Biomes.MUSHROOM_FIELDS).add(Biomes.DEEP_DARK).add(Biomes.SULFUR_CAVES)
                     .addOptionalTag(Tags.Biomes.IS_SNOWY);
+            addPigmentTags();
+        }
+
+        /** A biome with two of these tags has the class of the first one here (a snowy beach). */
+        private void addPigmentTags() {
+            tag(PigmentBiomes.tag(PigmentClass.WHITE)).add(Biomes.SNOWY_PLAINS)
+                    .add(Biomes.ICE_SPIKES).add(Biomes.SNOWY_TAIGA).add(Biomes.GROVE)
+                    .add(Biomes.SNOWY_SLOPES).add(Biomes.JAGGED_PEAKS).add(Biomes.FROZEN_PEAKS)
+                    .add(Biomes.FROZEN_RIVER).add(Biomes.SNOWY_BEACH)
+                    .addOptionalTag(Tags.Biomes.IS_SNOWY);
+            // The common tag of dark forests holds the pale garden too, so it is not used.
+            tag(PigmentBiomes.tag(PigmentClass.DARK)).addTag(BiomeTags.IS_JUNGLE)
+                    .add(Biomes.DARK_FOREST).addOptionalTag(Tags.Biomes.IS_JUNGLE);
+            tag(PigmentBiomes.tag(PigmentClass.RED)).addTag(BiomeTags.IS_BADLANDS)
+                    .addTag(BiomeTags.IS_SAVANNA).addOptionalTag(Tags.Biomes.IS_BADLANDS)
+                    .addOptionalTag(Tags.Biomes.IS_SAVANNA);
+            tag(PigmentBiomes.tag(PigmentClass.PALE)).add(Biomes.DESERT)
+                    .addTag(BiomeTags.IS_BEACH).addOptionalTag(Tags.Biomes.IS_DESERT)
+                    .addOptionalTag(Tags.Biomes.IS_BEACH);
+            tag(PigmentBiomes.tag(PigmentClass.SHIFTS)).add(Biomes.SWAMP)
+                    .add(Biomes.MANGROVE_SWAMP).add(Biomes.LUSH_CAVES)
+                    .addOptionalTag(Tags.Biomes.IS_SWAMP);
         }
     }
 

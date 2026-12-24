@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
@@ -43,9 +44,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * What a storage drive (Hard Drive, SSD) holds: the DNA percent of each species or variant, the
- * biome-group share and the hatched and failed egg counts of each species, the hatches of each look
- * variant of a species (D811), the colour presets of each species (D584), the tropical-fish colours
- * sampled, and the drive's own id.
+ * share of each biome group and of the biomes that favour a pigment condition, the hatched and
+ * failed egg counts of each species, the hatches of each look variant of a species (D811), its
+ * unlocked pigment conditions and its colour presets (D584), the tropical-fish colours sampled, and
+ * the drive's own id.
  *
  * <p>An id is {@link DNAData#createStorageKey} of an entity type and its variant, so each variant
  * (a parrot colour, a cat breed) has an entry of its own. A percent is a whole number of hundredths
@@ -89,6 +91,10 @@ public final class DriveData {
     private static final String FAILED_KEY = "failed";
     private static final String HATCHED_LOOKS_KEY = "hatched_looks";
     private static final String COLOUR_PRESETS_KEY = "colour_presets";
+    private static final String PIGMENT_BIOMES_KEY = "pigment_biomes";
+    private static final String BIOME_KEY = "biome";
+    private static final String GROUP_KEY = "group";
+    private static final String UNLOCKED_PIGMENT_KEY = "unlocked_pigment";
     private static final String DRIVE_ID_KEY = "drive_id";
 
     /**
@@ -106,6 +112,27 @@ public final class DriveData {
                     BiomeGroup.SWAMP,
                     BiomeGroup.RIVER,
                     BiomeGroup.CAVES);
+
+    /**
+     * The sync id of each pigment condition that a clone can unlock: its index in this list, kept
+     * apart from the enum's order. A new condition goes at the end, and no condition moves.
+     */
+    private static final List<PigmentCondition> PIGMENT_SYNC_IDS =
+            List.of(
+                    PigmentCondition.ALBINO,
+                    PigmentCondition.AMELANISTIC,
+                    PigmentCondition.INO,
+                    PigmentCondition.HYPOMELANISTIC,
+                    PigmentCondition.ISABELLINE,
+                    PigmentCondition.MELANISTIC,
+                    PigmentCondition.AXANTHIC,
+                    PigmentCondition.XANTHIC,
+                    PigmentCondition.CYAN,
+                    PigmentCondition.ANERYTHRISTIC,
+                    PigmentCondition.ERYTHRISTIC,
+                    PigmentCondition.LEUCISTIC,
+                    PigmentCondition.PIEBALD,
+                    PigmentCondition.ABUNDANT);
 
     private static final Codec<BiomeGroup> BIOME_GROUP_CODEC =
             StringRepresentable.fromEnum(BiomeGroup::values);
@@ -135,6 +162,28 @@ public final class DriveData {
                                             .forGetter(LookHatches::hatched))
                             .apply(instance, LookHatches::new));
 
+    /** One remembered biome's DNA: {@code biome}, its {@code group} and {@code hundredths}. */
+    private static final Codec<PigmentBiome> PIGMENT_BIOME_CODEC =
+            RecordCodecBuilder.create(instance ->
+                    instance.group(
+                                    Identifier.CODEC
+                                            .fieldOf(BIOME_KEY)
+                                            .forGetter(PigmentBiome::biome),
+                                    BIOME_GROUP_CODEC
+                                            .fieldOf(GROUP_KEY)
+                                            .forGetter(PigmentBiome::group),
+                                    ExtraCodecs.NON_NEGATIVE_INT
+                                            .fieldOf(HUNDREDTHS_KEY)
+                                            .forGetter(PigmentBiome::hundredths))
+                            .apply(instance, PigmentBiome::new));
+
+    /** An unlocked condition by its name; {@code normal} fails the decode. */
+    private static final Codec<PigmentCondition> UNLOCKED_CODEC =
+            PigmentCondition.CODEC.validate(condition ->
+                    condition == PigmentCondition.NORMAL
+                            ? DataResult.error(() -> "normal is no condition to unlock")
+                            : DataResult.success(condition));
+
     private static final Codec<SavedSpecies> SPECIES_CODEC =
             RecordCodecBuilder.create(instance ->
                     instance.group(
@@ -159,7 +208,15 @@ public final class DriveData {
                                             .forGetter(SavedSpecies::lookHatches),
                                     ColourPresets.CODEC
                                             .optionalFieldOf(COLOUR_PRESETS_KEY, ColourPresets.NONE)
-                                            .forGetter(SavedSpecies::colourPresets))
+                                            .forGetter(SavedSpecies::colourPresets),
+                                    PIGMENT_BIOME_CODEC
+                                            .sizeLimitedListOf(SpeciesTally.MAX_PIGMENT_BIOMES)
+                                            .optionalFieldOf(PIGMENT_BIOMES_KEY, List.of())
+                                            .forGetter(SavedSpecies::pigmentBiomes),
+                                    UNLOCKED_CODEC
+                                            .sizeLimitedListOf(PIGMENT_SYNC_IDS.size())
+                                            .optionalFieldOf(UNLOCKED_PIGMENT_KEY, List.of())
+                                            .forGetter(SavedSpecies::unlockedPigment))
                             .apply(instance, SavedSpecies::new));
 
     /** A sample of the old form with its saved id: {@link DNAData} reads an unknown id as a pig. */
@@ -176,11 +233,13 @@ public final class DriveData {
     /**
      * The saved form: the root {@code version}, then {@code species}, a list of each species with
      * its entries by variant, its biome-group DNA, its egg counts, its hatches by look variant
-     * ({@code hatched_looks}) and its colour presets ({@code colour_presets}), then {@code
-     * fish_colours} and {@code drive_id}. Empty parts are left out, so a drive with no id and no
-     * preset saves as before F1.5 and a save of before F1.5 loads with neither. The read also takes
-     * the {@code entries} map of whole DNA samples that the M0.P2 port wrote, and adds each sample
-     * as {@link #withSample} does. In both forms the read passes a saved id through {@link
+     * ({@code hatched_looks}), its colour presets ({@code colour_presets}), the DNA of the biomes
+     * that its fossils remember ({@code pigment_biomes}, not counted in the biome-group DNA) and
+     * its unlocked pigment conditions ({@code unlocked_pigment}), then {@code fish_colours} and
+     * {@code drive_id}. Empty parts are left out, so a drive without a part saves as before the
+     * part was made, and an older save loads without it. The read also takes the {@code entries}
+     * map of whole DNA samples that the M0.P2 port wrote, and adds each sample as {@link
+     * #withSample} does. In both forms the read passes a saved id through {@link
      * IdRedirects#species(Identifier)}, and leaves out a species that the game does not have (its
      * mod is gone) with one warning, so that the drive keeps the rest.
      */
@@ -221,7 +280,9 @@ public final class DriveData {
             ByteBufCodecs.VAR_INT.map(
                     value -> checkedOnRead(value, Integer.MAX_VALUE), value -> value);
     private static final StreamCodec<ByteBuf, BiomeGroup> BIOME_GROUP_STREAM =
-            ByteBufCodecs.idMapper(DriveData::biomeGroupOfSyncId, DriveData::syncIdOf);
+            bySyncId(BIOME_SYNC_IDS, "biome group");
+    private static final StreamCodec<ByteBuf, PigmentCondition> UNLOCKED_STREAM =
+            bySyncId(PIGMENT_SYNC_IDS, "pigment condition");
 
     private static final StreamCodec<ByteBuf, VariantDna> VARIANT_DNA_STREAM =
             StreamCodec.composite(
@@ -237,6 +298,16 @@ public final class DriveData {
                     BIOME_GROUP_STREAM,
                     COUNT_STREAM,
                     BIOME_SYNC_IDS.size());
+
+    private static final StreamCodec<ByteBuf, PigmentBiome> PIGMENT_BIOME_STREAM =
+            StreamCodec.composite(
+                    Identifier.STREAM_CODEC,
+                    PigmentBiome::biome,
+                    BIOME_GROUP_STREAM,
+                    PigmentBiome::group,
+                    COUNT_STREAM,
+                    PigmentBiome::hundredths,
+                    PigmentBiome::new);
 
     /** A look variant's id, at most as long as a saved one, and its hatches. */
     private static final StreamCodec<ByteBuf, LookHatches> LOOK_HATCHES_STREAM =
@@ -273,13 +344,18 @@ public final class DriveData {
                     SpeciesRecord::lookHatches,
                     COLOUR_PRESETS_STREAM,
                     SpeciesRecord::colourPresets,
+                    PIGMENT_BIOME_STREAM.apply(ByteBufCodecs.list(SpeciesTally.MAX_PIGMENT_BIOMES)),
+                    SpeciesRecord::pigmentBiomes,
+                    UNLOCKED_STREAM.apply(ByteBufCodecs.list(PIGMENT_SYNC_IDS.size())),
+                    SpeciesRecord::unlockedPigment,
                     SpeciesRecord::new);
 
     /**
      * The synced form, with no NBT: the species as registry ids, each with its entries (variant
      * text and hundredths), its biome-group DNA, its egg counts and its hatches by look variant,
-     * all as var-ints, and its colour presets; then the fish colours by dye id, then the drive's id
-     * if it has one. A species and its id are sent once, not once for each variant.
+     * all as var-ints, its colour presets, its remembered biomes (id text, group and DNA) and its
+     * unlocked pigment conditions; then the fish colours by dye id, then the drive's id if it has
+     * one. A species and its id are sent once, not once for each variant.
      */
     public static final StreamCodec<RegistryFriendlyByteBuf, DriveData> STREAM_CODEC =
             StreamCodec.composite(
@@ -302,7 +378,7 @@ public final class DriveData {
     /** Id to entry, in the order the ids were added; a loaded drive has them species by species. */
     private final Map<String, Entry> entries;
 
-    /** Species to its biome-group DNA and egg counts; a species with none has no tally. */
+    /** Species to what the drive keeps besides its DNA entries; a species with none has none. */
     private final Map<EntityType<?>, SpeciesTally> tallies;
 
     private final Set<DyeColor> fishColours;
@@ -433,21 +509,39 @@ public final class DriveData {
 
     /**
      * Returns the share of each biome group in the DNA of {@code species} that came with a biome
-     * group, by the DNA it added. The shares sum to 1. Empty when no sample of the species had a
-     * biome group. Read only.
+     * group, by the DNA it added; the DNA of a remembered biome ({@link #pigmentBiomeShare}) counts
+     * in its group too. The shares sum to 1. Empty when no sample of the species had a biome group.
+     * Read only.
      */
     public Map<BiomeGroup, Double> biomeShare(EntityType<?> species) {
-        Map<BiomeGroup, Integer> dna = tally(species).biomeHundredths();
-        long total = 0;
-        for (int hundredths : dna.values()) {
-            total += hundredths;
-        }
+        SpeciesTally tally = tally(species);
+        long total = tally.totalBiomeHundredths();
         if (total == 0) {
             return Map.of();
         }
         Map<BiomeGroup, Double> share = new EnumMap<>(BiomeGroup.class);
-        for (Map.Entry<BiomeGroup, Integer> group : dna.entrySet()) {
+        for (Map.Entry<BiomeGroup, Long> group : tally.groupHundredths().entrySet()) {
             share.put(group.getKey(), group.getValue() / (double) total);
+        }
+        return Collections.unmodifiableMap(share);
+    }
+
+    /**
+     * Returns the share of each biome that the fossils and amber of {@code species} remember, in
+     * the same DNA as {@link #biomeShare}. A biome is remembered only when it favours a pigment
+     * condition ({@code PigmentBiomes}), and at most 16 are: the shares sum to 1 or less. Empty for
+     * a drive of an older save. Read only.
+     */
+    public Map<Identifier, Double> pigmentBiomeShare(EntityType<?> species) {
+        SpeciesTally tally = tally(species);
+        long total = tally.totalBiomeHundredths();
+        if (total == 0) {
+            return Map.of();
+        }
+        Map<Identifier, Double> share = new LinkedHashMap<>();
+        for (Map.Entry<Identifier, SpeciesTally.BiomeDna> biome :
+                tally.pigmentBiomes().entrySet()) {
+            share.put(biome.getKey(), biome.getValue().hundredths() / (double) total);
         }
         return Collections.unmodifiableMap(share);
     }
@@ -511,6 +605,24 @@ public final class DriveData {
     }
 
     /**
+     * Returns the pigment conditions of {@code species} that hatched clones of this drive unlocked,
+     * without {@link PigmentCondition#NORMAL}. Read only.
+     */
+    public Set<PigmentCondition> unlockedPigment(EntityType<?> species) {
+        return tally(species).unlockedPigment();
+    }
+
+    /**
+     * Returns this drive with {@code condition} unlocked for {@code species}; a condition that is
+     * unlocked already changes nothing.
+     *
+     * @throws IllegalArgumentException if {@code condition} is {@link PigmentCondition#NORMAL}
+     */
+    public DriveData withUnlockedPigment(EntityType<?> species, PigmentCondition condition) {
+        return withTally(species, tally(species).withUnlockedPigment(condition));
+    }
+
+    /**
      * Returns the colour presets of {@code species} on this drive (D584), oldest first: the layer
      * colours that players saved with "Save preset". Every copy of the drive has them.
      *
@@ -537,9 +649,10 @@ public final class DriveData {
      * up once to whole hundredths of a percent, goes onto the entry of its species and variant,
      * capped at {@link #FULL_HUNDREDTHS}; a sample of every variant ({@link
      * DNAData#getAllVariants}) puts that fraction onto the entry of each one. The DNA that the
-     * entries gained also goes onto the sample's biome group, when it has one, under its species.
-     * Each fish colour of the sample that is not black is recorded. The sample's state is not kept:
-     * an entry always names its species, so sequencing identifies an amber sample.
+     * entries gained also goes onto the biome that the sample remembers, else onto its biome group,
+     * when it has one, under its species. Each fish colour of the sample that is not black is
+     * recorded. The sample's state is not kept: an entry always names its species, so sequencing
+     * identifies an amber sample.
      *
      * @param sample the sample; it is read, not kept
      * @throws NullPointerException when the sample has no entity type
@@ -562,7 +675,8 @@ public final class DriveData {
         BiomeGroup group = sample.getBiomeGroup();
         if (group != null && gained > 0) {
             changedTallies = new LinkedHashMap<>(tallies);
-            changedTallies.put(species, tally(species).withBiomeDna(group, gained));
+            changedTallies.put(
+                    species, tally(species).withBiomeDna(group, sample.getBiome(), gained));
         }
 
         Set<DyeColor> changedColours = EnumSet.noneOf(DyeColor.class);
@@ -648,9 +762,9 @@ public final class DriveData {
 
     /**
      * Returns this drive with the egg counts of {@code waiting} added, species by species: its
-     * hatched and failed eggs and its hatches by look variant. The rest of {@code waiting} (DNA,
-     * biome DNA, fish colours, id) is not read. {@link HatchTally} keeps the counts that wait for a
-     * drive in such a value.
+     * hatched and failed eggs, its hatches by look variant and the pigment conditions that its
+     * hatches unlocked. The rest of {@code waiting} (DNA, biome DNA, fish colours, id) is not read.
+     * {@link HatchTally} keeps the counts that wait for a drive in such a value.
      */
     DriveData withEggCountsOf(DriveData waiting) {
         Map<EntityType<?>, SpeciesTally> changed = new LinkedHashMap<>(tallies);
@@ -678,7 +792,8 @@ public final class DriveData {
         }
     }
 
-    private SpeciesTally tally(EntityType<?> species) {
+    /** Returns what the drive keeps for {@code species} besides its DNA entries. */
+    SpeciesTally tally(EntityType<?> species) {
         return tallies.getOrDefault(Objects.requireNonNull(species, "species"), SpeciesTally.NONE);
     }
 
@@ -794,7 +909,9 @@ public final class DriveData {
                             tally.hatched(),
                             tally.failed(),
                             LookHatches.listOf(tally.lookHatches()),
-                            tally.colourPresets()));
+                            tally.colourPresets(),
+                            PigmentBiome.listOf(tally.pigmentBiomes()),
+                            List.copyOf(tally.unlockedPigment())));
         }
         return records;
     }
@@ -827,19 +944,23 @@ public final class DriveData {
                 });
     }
 
-    private static BiomeGroup biomeGroupOfSyncId(int id) {
-        if (id < 0 || id >= BIOME_SYNC_IDS.size()) {
-            throw new DecoderException("unknown biome group sync id " + id);
-        }
-        return BIOME_SYNC_IDS.get(id);
-    }
-
-    private static int syncIdOf(BiomeGroup group) {
-        int id = BIOME_SYNC_IDS.indexOf(group);
-        if (id < 0) {
-            throw new EncoderException("biome group " + group + " has no sync id in DriveData");
-        }
-        return id;
+    /** Returns the codec of a value that travels as its index in {@code syncIds}. */
+    private static <V> StreamCodec<ByteBuf, V> bySyncId(List<V> syncIds, String what) {
+        return ByteBufCodecs.idMapper(
+                id -> {
+                    if (id < 0 || id >= syncIds.size()) {
+                        throw new DecoderException("unknown " + what + " sync id " + id);
+                    }
+                    return syncIds.get(id);
+                },
+                value -> {
+                    int id = syncIds.indexOf(value);
+                    if (id < 0) {
+                        throw new EncoderException(
+                                what + " " + value + " has no sync id in DriveData");
+                    }
+                    return id;
+                });
     }
 
     private static int checkedOnRead(int value, int max) {
@@ -850,9 +971,9 @@ public final class DriveData {
     }
 
     /**
-     * Equal when the ids, the entries, the biome-group DNA, the egg counts, the hatches by look
-     * variant, the colour presets and the fish colours are equal. A drive with no id equals {@link
-     * #EMPTY} when it holds nothing.
+     * Equal when the ids, the entries, the biome DNA, the egg counts, the hatches by look variant,
+     * the unlocked pigment conditions, the colour presets and the fish colours are equal. A drive
+     * with no id equals {@link #EMPTY} when it holds nothing.
      */
     @Override
     public boolean equals(Object o) {
@@ -945,8 +1066,39 @@ public final class DriveData {
     }
 
     /**
+     * The codec form of the DNA of one remembered biome of a species.
+     *
+     * @param biome the id of the biome
+     * @param group the biome group that its fossils came with
+     * @param hundredths the DNA, in hundredths of a percent
+     */
+    private record PigmentBiome(Identifier biome, BiomeGroup group, int hundredths) {
+        /** Returns the codec form of a tally's remembered biomes, in their order. */
+        static List<PigmentBiome> listOf(Map<Identifier, SpeciesTally.BiomeDna> biomes) {
+            List<PigmentBiome> list = new ArrayList<>(biomes.size());
+            for (Map.Entry<Identifier, SpeciesTally.BiomeDna> biome : biomes.entrySet()) {
+                SpeciesTally.BiomeDna dna = biome.getValue();
+                list.add(new PigmentBiome(biome.getKey(), dna.group(), dna.hundredths()));
+            }
+            return list;
+        }
+
+        /** Returns the remembered biomes of a codec form; a repeated biome keeps the last. */
+        static Map<Identifier, SpeciesTally.BiomeDna> mapOf(List<PigmentBiome> list) {
+            Map<Identifier, SpeciesTally.BiomeDna> biomes = new LinkedHashMap<>();
+            for (PigmentBiome biome : list) {
+                biomes.put(
+                        biome.biome(),
+                        new SpeciesTally.BiomeDna(biome.group(), biome.hundredths()));
+            }
+            return biomes;
+        }
+    }
+
+    /**
      * The codec form of one species: its entries by variant, its DNA by biome group, its egg
-     * counts, its hatches by look variant and its colour presets.
+     * counts, its hatches by look variant, its colour presets, its remembered biomes and its
+     * unlocked pigment conditions.
      */
     private record SpeciesRecord(
             EntityType<?> species,
@@ -955,14 +1107,18 @@ public final class DriveData {
             int hatched,
             int failed,
             List<LookHatches> lookHatches,
-            ColourPresets colourPresets) {
+            ColourPresets colourPresets,
+            List<PigmentBiome> pigmentBiomes,
+            List<PigmentCondition> unlockedPigment) {
         /** Returns what the drive keeps for the species besides its DNA entries. */
         SpeciesTally tally() {
             return new SpeciesTally(
                     biomeHundredths,
+                    PigmentBiome.mapOf(pigmentBiomes),
                     hatched,
                     failed,
                     LookHatches.mapOf(lookHatches),
+                    Set.copyOf(unlockedPigment),
                     colourPresets);
         }
     }
@@ -975,7 +1131,9 @@ public final class DriveData {
             int hatched,
             int failed,
             List<LookHatches> lookHatches,
-            ColourPresets colourPresets) {
+            ColourPresets colourPresets,
+            List<PigmentBiome> pigmentBiomes,
+            List<PigmentCondition> unlockedPigment) {
         static SavedSpecies from(SpeciesRecord species) {
             return new SavedSpecies(
                     EntityType.getKey(species.species()),
@@ -984,12 +1142,22 @@ public final class DriveData {
                     species.hatched(),
                     species.failed(),
                     species.lookHatches(),
-                    species.colourPresets());
+                    species.colourPresets(),
+                    species.pigmentBiomes(),
+                    species.unlockedPigment());
         }
 
         SpeciesRecord of(EntityType<?> species) {
             return new SpeciesRecord(
-                    species, dna, biomeHundredths, hatched, failed, lookHatches, colourPresets);
+                    species,
+                    dna,
+                    biomeHundredths,
+                    hatched,
+                    failed,
+                    lookHatches,
+                    colourPresets,
+                    pigmentBiomes,
+                    unlockedPigment);
         }
     }
 

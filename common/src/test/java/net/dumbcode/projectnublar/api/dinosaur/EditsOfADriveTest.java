@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
@@ -92,11 +93,12 @@ class EditsOfADriveTest {
         EditContext first = context(drive(BiomeGroup.FOREST).withId(FIRST));
         EditContext second = context(drive(BiomeGroup.FOREST).withId(SECOND));
 
-        SequencerEditState.runStart(edited, base, hidden(), second);
+        SequencerEditState.runStart(edited, base, hidden(), second, RegistryAccess.EMPTY);
 
         assertEquals(before, edited, "the stored edits");
         assertSame(edited, EditRules.genomeToPrint(edited, first));
-        var start = SequencerEditState.runStart(edited, base, hidden(), first);
+        var start =
+                SequencerEditState.runStart(edited, base, hidden(), first, RegistryAccess.EMPTY);
         assertEquals(edited.withPigmentPull(new PigmentPull(0, 1, 0, 0, 0)), start.genome());
         assertEquals(hidden(), start.hidden());
     }
@@ -144,7 +146,9 @@ class EditsOfADriveTest {
     void aBeginWithAnotherDriveHidesNothingAndNamesThatDrive() {
         EditContext second = context(drive(BiomeGroup.FOREST).withId(SECOND));
 
-        var start = SequencerEditState.runStart(editedOn(FIRST), base, hidden(), second);
+        var start =
+                SequencerEditState.runStart(
+                        editedOn(FIRST), base, hidden(), second, RegistryAccess.EMPTY);
 
         assertEquals(
                 ofSet("sorna")
@@ -166,7 +170,9 @@ class EditsOfADriveTest {
         DriveData own =
                 DriveData.EMPTY.withSample(dna(donkey, 1.0, BiomeGroup.PLAINS)).withId(SECOND);
 
-        var start = SequencerEditState.runStart(edited, donkey, hidden(), context(own));
+        var start =
+                SequencerEditState.runStart(
+                        edited, donkey, hidden(), context(own), RegistryAccess.EMPTY);
 
         assertEquals(
                 DefaultBase.cleanGenome(donkey).withSourceDrive(SECOND),

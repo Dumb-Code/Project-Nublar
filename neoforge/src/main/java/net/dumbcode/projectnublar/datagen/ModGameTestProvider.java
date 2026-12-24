@@ -515,6 +515,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("needtimesandcountssurvivesaveandload"),
             fossilTest("everybiomegroupholdsabiome", 20),
             fossilTest("vanillabiomesresolvetothespecgroups", 20),
+            fossilTest("thefivepigmenttagsholdtheirvanillabiomes", 20),
+            fossilTest("aminedlushcavesfossilandamberremembertheirbiomeandamovedoredoesnot", 20),
             fossilTest("amberoredropsamberwithitsorigin", 20),
             fossilTest("ambertooltiphidesthespecies", 20),
             fossilTest("everyspecieshasablockforitspiecesonly", 20),

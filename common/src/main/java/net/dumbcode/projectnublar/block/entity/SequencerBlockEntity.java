@@ -534,7 +534,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             DriveData drive = DriveData.fromStack(getItem(SequencerMachine.SLOT_STORAGE));
             context = EditContext.of(drive, base);
         }
-        var start = SequencerEditState.runStart(this.dinoData, type, hiddenColours(), context);
+        var start = SequencerEditState.runStart(
+                this.dinoData, type, hiddenColours(), context, this.level.registryAccess());
         this.synthesis.begin(start.genome());
         this.addedSave = this.addedSave.withRun(start.hidden());
     }
@@ -833,7 +834,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Gives the drive in the slot an id when it has none (F1.5 Task 9). Opening the screen,
      * applying an edit or pressing Begin can give it an id. A pipe or hopper transfer alone
-     * leaves the stack unchanged. The caller marks the change.
+     * leaves the stack unchanged, so a new drive that goes in and out again still stacks with
+     * other new ones. The caller marks the change.
      *
      * @return true when the drive changed
      */
