@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import net.dumbcode.projectnublar.config.VehicleConfig;
+import net.dumbcode.projectnublar.entity.vehicle.RiderSeats;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -270,9 +271,17 @@ public final class VehicleView {
      *
      * @param viewer the entity through whose eyes the camera looks
      * @param partialTick the part of the running tick, 0 to 1
+     * @param yaw the yaw of the camera now: the view of the rider, and what another mod has added
+     * @param pitch its pitch
      */
-    public static @Nullable VehicleView of(@Nullable Entity viewer, float partialTick) {
-        return VIEW.look(viewer, partialTick) && VIEW.place(modeOf(viewer)) ? VIEW : null;
+    public static @Nullable VehicleView of(
+            @Nullable Entity viewer, float partialTick, float yaw, float pitch) {
+        if (!VIEW.look(viewer, partialTick)) {
+            return null;
+        }
+        VIEW.ride.viewYaw = yaw;
+        VIEW.ride.viewPitch = pitch;
+        return VIEW.place(modeOf(viewer)) ? VIEW : null;
     }
 
     /**
@@ -628,8 +637,6 @@ public final class VehicleView {
         ride.y = Mth.lerp(partialTick, vehicle.yo, vehicle.getY());
         ride.z = Mth.lerp(partialTick, vehicle.zo, vehicle.getZ());
         ride.yaw = vehicle.getYRot(partialTick);
-        ride.viewYaw = viewer.getViewYRot(partialTick);
-        ride.viewPitch = viewer.getViewXRot(partialTick);
         ride.eyeUp = viewer.getEyeHeight() - viewer.getVehicleAttachmentPoint(vehicle).y;
         ride.partialTick = partialTick;
         return true;
@@ -669,7 +676,11 @@ public final class VehicleView {
         yaw = (float) (ride.viewYaw + Mth.lerp(ride.partialTick, oldSlide, slide));
         // The game blends the yaw of a rider between two ticks, but not his pitch.
         pitch = ride.viewPitch - (1.0F - ride.partialTick) * pitchStep;
-        putAt(-point.z, -point.x, point.y);
+        // A wall can stand right at the side of the car, and a ceiling at its top.
+        double side = RiderSeats.sideForEyes(spec);
+        boolean closedRoof = spec.closedRoof(ride.variation, spec.allParts());
+        double top = RiderSeats.topForEyes(spec, ride.variation, closedRoof);
+        putAt(-point.z, Math.clamp(-point.x, -side, side), Math.min(point.y, top));
         return true;
     }
 

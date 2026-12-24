@@ -343,6 +343,20 @@ class VehicleViewTest {
         assertPlace(X + 0.57, Y + 1.858, Z - 1.772, view);
     }
 
+    /** The right wheels are on a ledge, and a wall can stand 1.40 to the left of the middle. */
+    @Test
+    void theDriverCameraStaysInTheCarWhenItLeansTowardAWall() {
+        VehicleView view = at(VehicleKind.JEEP, 0.0F, 0.0, 24.4);
+        view.place(Mode.WHEEL);
+        // The eye 0.57 to the left and 2.35 up would go 1.49 to the left.
+        assertPlace(X + 1.1, Y + 1.905, Z - 1.03, view);
+
+        // The truck ends 1.815 to the left; the eye would go there.
+        view = at(VehicleKind.TRUCK, 0.0F, 0.0, 20.1);
+        view.place(Mode.WHEEL);
+        assertPlace(X + 1.515, Y + 2.9464, Z - 0.5, view);
+    }
+
     /**
      * A drift with the nose 38 degrees to the left ends at a wall. The heading jumps to the nose in
      * that tick, and the view of the rider turns there over some ticks. The camera looks along the

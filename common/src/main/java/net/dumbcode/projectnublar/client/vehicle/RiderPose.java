@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.dumbcode.projectnublar.entity.vehicle.RiderSeats;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -13,13 +14,11 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -39,15 +38,33 @@ public final class RiderPose {
     private static final DataTicket<Float> SEAT_HEIGHT =
             DataTicket.create("projectnublar_rider_seat_height", Float.class);
 
-    /** The arm at the door. A rider with none there, or with busy hands, has no such ticket. */
-    private static final DataTicket<HumanoidArm> OUTER_ARM =
-            DataTicket.create("projectnublar_rider_outer_arm", HumanoidArm.class);
+    /**
+     * The seat of a rider with free hands, in blocks to the left of the middle of the vehicle. His
+     * outer side follows from it, never from the hand he writes with.
+     */
+    private static final DataTicket<Double> SEAT_LEFT =
+            DataTicket.create("projectnublar_rider_seat_left", Double.class);
+
+    /** A player is one block wide with his arms: nearer to the middle he touches his neighbour. */
+    private static final double HALF_WIDTH = 0.5;
 
     /** The outer arm rolls in by this. */
     private static final float ARM_IN = (float) Math.toRadians(26.0);
 
+    /**
+     * The outer arm sits this much closer to the body, in pixels: the roll lifts its shoulder out,
+     * which else shows through the canvas of the soft top.
+     */
+    private static final float OUTER_ARM_CLOSER = 1.4F;
+
+    /** The inner arm sits this much closer to the body, in pixels, so that two sleeves pass. */
+    private static final float INNER_ARM_CLOSER = 0.5F;
+
     /** The outer leg stands out by this and not by vanilla's 18 degrees. */
     private static final float LEG_OUT = (float) Math.toRadians(8.0);
+
+    /** The same on a shared bench, where the post of the roll bar stands before the knee. */
+    private static final float BENCH_LEG_OUT = (float) Math.toRadians(2.0);
 
     /** A head turns at most this far to a side, as that of a player in a boat. */
     private static final float MAX_HEAD_TURN = 105.0F;
@@ -61,7 +78,8 @@ public final class RiderPose {
 
     /**
      * Writes what the picture of a rider needs into his render state. Called for each player when
-     * the rest of his state is filled; a player who rides no vehicle keeps his state as it is.
+     * the rest of his state is filled. One who sits on no seat can still ride on a deck, which is
+     * for {@link DeckPlaces}.
      *
      * @param avatar the player
      * @param state his render state
@@ -69,6 +87,7 @@ public final class RiderPose {
      */
     public static void extract(Avatar avatar, AvatarRenderState state, float partialTick) {
         if (!(avatar.getVehicle() instanceof VehicleEntity vehicle)) {
+            DeckPlaces.draw(avatar, state, partialTick);
             return;
         }
         int seat = RiderSeats.seatOf(vehicle, avatar);
@@ -91,7 +110,8 @@ public final class RiderPose {
                 state,
                 pose,
                 (float) avatar.getVehicleAttachmentPoint(vehicle).y / avatar.getScale(),
-                handsAreFree(avatar) ? outerArm(place.left()) : null);
+                place.left(),
+                handsAreFree(avatar));
     }
 
     /**
@@ -100,17 +120,19 @@ public final class RiderPose {
      * @param state the render state of the rider
      * @param pose the pose of his vehicle
      * @param seatHeight his seat above his feet, in blocks of his model
-     * @param outerArm the arm that goes inside the door, or null
+     * @param left his seat, in blocks to the left of the middle of the vehicle
+     * @param handsAreFree whether his arms go inside the door; else they stay as the game has them
      */
     static void write(
             AvatarRenderState state,
             BodyMotion.Pose pose,
             float seatHeight,
-            @Nullable HumanoidArm outerArm) {
+            double left,
+            boolean handsAreFree) {
         state.addGeckolibData(TURN, pose.turnOfBody(new Quaternionf()));
         state.addGeckolibData(SEAT_HEIGHT, seatHeight);
-        if (outerArm != null) {
-            state.addGeckolibData(OUTER_ARM, outerArm);
+        if (handsAreFree) {
+            state.addGeckolibData(SEAT_LEFT, left);
         }
     }
 
@@ -187,20 +209,6 @@ public final class RiderPose {
         }
     }
 
-    /**
-     * Returns the arm of a rider that is next to a door. It follows from the place of his seat, not
-     * from the hand he writes with.
-     *
-     * @param left the seat, in blocks to the left of the middle of the vehicle
-     * @return the arm, or null for a seat in the middle
-     */
-    static @Nullable HumanoidArm outerArm(double left) {
-        if (left == 0.0) {
-            return null;
-        }
-        return left > 0.0 ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
-    }
-
     /** Returns whether a player uses no item and holds none that takes both hands. */
     static boolean handsAreFree(LivingEntity player) {
         return handsAreFree(
@@ -264,8 +272,8 @@ public final class RiderPose {
     }
 
     /**
-     * Puts the outer arm and leg of a rider inside the door. Called when the game has posed the
-     * model, and for his armour too.
+     * Puts the outer arm and leg of a rider inside the door, and on a shared bench keeps his inner
+     * arm off his neighbour. Called when the game has posed the model, and for his armour too.
      *
      * @param model the posed model
      * @param state the render state of the one who wears it; only a rider's changes something
@@ -274,16 +282,36 @@ public final class RiderPose {
         if (!(state instanceof AvatarRenderState)) {
             return;
         }
-        HumanoidArm outer = state.getGeckolibData(OUTER_ARM);
-        if (outer == null) {
+        Double seat = state.getGeckolibData(SEAT_LEFT);
+        if (seat == null) {
             return;
         }
+        boolean left = seat > 0.0;
+        boolean sharesBench = Math.abs(seat) < HALF_WIDTH;
+
         // The left arm of the model stands at +x and hangs along +y: a roll above 0 takes its hand
         // to −x, to the middle. The left leg turns out below 0. The right side is the mirror.
-        boolean left = outer == HumanoidArm.LEFT;
         ModelPart arm = left ? model.leftArm : model.rightArm;
-        ModelPart leg = left ? model.leftLeg : model.rightLeg;
+        hangStill(arm, left, state.ageInTicks, OUTER_ARM_CLOSER);
         arm.zRot += left ? ARM_IN : -ARM_IN;
-        leg.yRot = left ? -LEG_OUT : LEG_OUT;
+
+        ModelPart leg = left ? model.leftLeg : model.rightLeg;
+        float legOut = sharesBench ? BENCH_LEG_OUT : LEG_OUT;
+        leg.yRot = left ? -legOut : legOut;
+
+        if (sharesBench) {
+            ModelPart inner = left ? model.rightArm : model.leftArm;
+            hangStill(inner, !left, state.ageInTicks, INNER_ARM_CLOSER);
+        }
+    }
+
+    /**
+     * Moves an arm closer to the body and takes back the swing that the breath gives it, which
+     * takes the hand out by up to 5.7 degrees. For the inner arm a fixed roll would not do: its
+     * shoulder then goes out instead.
+     */
+    private static void hangStill(ModelPart arm, boolean left, float ageInTicks, float closer) {
+        AnimationUtils.bobModelPart(arm, ageInTicks, left ? 1.0F : -1.0F);
+        arm.x += left ? -closer : closer;
     }
 }

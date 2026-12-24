@@ -5,32 +5,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.geckolib.constant.dataticket.DataTicket;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.registries.VanillaRegistries;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -42,8 +35,10 @@ class RiderPoseTest {
     /** The measured wheelbase is 0.01 longer than two axles, which lifts a tilted car a little. */
     private static final double NEAR = 0.003;
 
-    /** The age at which the arms of a player hang closest: half of the period of his breath. */
-    private static final float NO_SWING = 34.9F;
+    /**
+     * Half of the period in which the arms of a player swing out and in with his breath, in ticks.
+     */
+    private static final float BREATH = 34.9F;
 
     @BeforeAll
     static void bootstrap() {
@@ -58,12 +53,10 @@ class RiderPoseTest {
 
     @Test
     void theDriverOfAJeepTurnsTheLeftArmIn() {
-        HumanoidArm outer = RiderPose.outerArm(VehicleSpec.JEEP.seats().getFirst().left());
-        assertEquals(HumanoidArm.LEFT, outer);
-
-        PlayerModel vanilla = posed(null);
-        PlayerModel driver = posed(outer);
-        assertEquals(vanilla.leftArm.zRot + 0.4538F, driver.leftArm.zRot, CLOSE, "26 degrees in");
+        PlayerModel vanilla = posed(0.57, false);
+        PlayerModel driver = posed(VehicleSpec.JEEP.seats().getFirst().left(), true);
+        assertEquals(0.4538F, driver.leftArm.zRot, CLOSE, "26 degrees in, without his breath");
+        assertEquals(3.6F, driver.leftArm.x, CLOSE, "1.4 pixels closer");
         assertEquals(vanilla.leftArm.xRot, driver.leftArm.xRot, CLOSE, "as far forward as before");
         assertEquals(-0.3142F, vanilla.leftLeg.yRot, CLOSE, "18 degrees out");
         assertEquals(-0.1396F, driver.leftLeg.yRot, CLOSE, "8 degrees out");
@@ -77,12 +70,10 @@ class RiderPoseTest {
 
     @Test
     void theFrontPassengerIsTheMirrorOfTheDriver() {
-        HumanoidArm outer = RiderPose.outerArm(VehicleSpec.TRUCK.seats().get(1).left());
-        assertEquals(HumanoidArm.RIGHT, outer);
-
-        PlayerModel vanilla = posed(null);
-        PlayerModel passenger = posed(outer);
-        assertEquals(vanilla.rightArm.zRot - 0.4538F, passenger.rightArm.zRot, CLOSE);
+        PlayerModel vanilla = posed(-0.69, false);
+        PlayerModel passenger = posed(VehicleSpec.TRUCK.seats().get(1).left(), true);
+        assertEquals(-0.4538F, passenger.rightArm.zRot, CLOSE);
+        assertEquals(-3.6F, passenger.rightArm.x, CLOSE);
         assertEquals(0.1396F, passenger.rightLeg.yRot, CLOSE);
         assertTrue(end(passenger.rightArm).x > end(vanilla.rightArm).x + 3.0F, "hand");
         assertTrue(end(passenger.rightLeg).x > end(vanilla.rightLeg).x + 1.0F, "foot");
@@ -90,38 +81,58 @@ class RiderPoseTest {
         assertLimb(vanilla.leftLeg, passenger.leftLeg);
     }
 
-    /**
-     * Each rider on a side of the vehicle has an outer side, also on a rear seat beside another.
-     */
+    /** The post of the roll bar stands before the knees of the two in the rear. */
     @Test
-    void theOuterSideFollowsThePlaceOfTheSeatAndNotItsNumber() {
-        assertEquals(HumanoidArm.LEFT, RiderPose.outerArm(0.3));
-        assertEquals(HumanoidArm.RIGHT, RiderPose.outerArm(-0.3));
+    void theOuterLegOfARearRiderPointsAlmostStraightAhead() {
+        assertEquals(-0.0349F, rearRider(2, 0.0F, false).leftLeg.yRot, CLOSE, "2 degrees out");
+        assertEquals(0.0349F, rearRider(3, 0.0F, false).rightLeg.yRot, CLOSE);
     }
 
     /**
-     * The two sit 0.94 apart, 0.47 to each side of the middle. The inner arms hang as the game has
-     * them, with the swing of the breath at its least; the legs do not swing.
+     * The two sit 0.94 apart, 0.47 to each side of the middle. Their inner arms, sleeves and legs
+     * stay on their own side during the whole breath, with wide and with slim arms.
      */
     @Test
     void theInnerArmsAndLegsOfTheTwoRearRidersDoNotMeet() {
-        PlayerModel left = rearRider(2, NO_SWING);
-        PlayerModel right = rearRider(3, NO_SWING);
-        assertTrue(mostRight(left.rightArm, 2) > 0.0, "the arm of the left rider");
-        assertTrue(mostLeft(right.leftArm, 3) < 0.0, "the arm of the right rider");
-        assertTrue(mostRight(left.rightLeg, 2) > 0.02, "the leg of the left rider");
-        assertTrue(mostLeft(right.leftLeg, 3) < -0.02, "the leg of the right rider");
+        for (boolean slim : new boolean[] {false, true}) {
+            for (float age = 0.0F; age < 2.0F * BREATH; age += 1.0F) {
+                PlayerModel left = rearRider(2, age, slim);
+                PlayerModel right = rearRider(3, age, slim);
+                assertTrue(mostRight(left.rightArm, 2) > 0.01, "the arm of the left rider");
+                assertTrue(mostLeft(right.leftArm, 3) < -0.01, "the arm of the right rider");
+                assertTrue(mostRight(left.rightLeg, 2) > 0.0, "the leg of the left rider");
+                assertTrue(mostLeft(right.leftLeg, 3) < 0.0, "the leg of the right rider");
 
-        // The outer arms end inside the sides of the body, 1.05 from the middle.
-        assertTrue(mostLeft(left.leftArm, 2) < 1.05, "the outer arm of the left rider");
-        assertTrue(mostRight(right.rightArm, 3) > -1.05, "the outer arm of the right rider");
+                // The outer arms end inside the sides of the body, 1.05 from the middle.
+                assertTrue(mostLeft(left.leftArm, 2) < 1.05, "the outer arm of the left rider");
+                assertTrue(mostRight(right.rightArm, 3) > -1.05, "that of the right rider");
+            }
+        }
     }
 
-    /** At the widest swing of the breath the two sleeves touch: each goes 0.05 over the middle. */
     @Test
-    void theSwingOfTheBreathTakesAnInnerArmOfTheRearRidersOnlyALittleOverTheMiddle() {
-        assertEquals(-0.052, mostRight(rearRider(2, 0.0F).rightArm, 2), 0.002);
-        assertEquals(0.052, mostLeft(rearRider(3, 0.0F).leftArm, 3), 0.002);
+    void onlyARiderWithANeighbourKeepsHisInnerArmStill() {
+        PlayerModel vanilla = posed(0.47, false);
+        assertEquals(0.1F, vanilla.rightArm.zRot, CLOSE, "the breath takes the hand out");
+        // The front seats are 1.14 apart: the inner arm of the driver swings as always.
+        PlayerModel driver = rearRider(0, 0.0F, false);
+        assertLimb(vanilla.rightArm, driver.rightArm);
+        assertEquals(-5.0F, driver.rightArm.x, CLOSE);
+
+        PlayerModel rear = rearRider(2, 0.0F, false);
+        assertEquals(0.0F, rear.rightArm.zRot, CLOSE);
+        assertEquals(-4.5F, rear.rightArm.x, CLOSE);
+    }
+
+    @Test
+    void aRiderWhoUsesAnItemKeepsTheLimbsOfTheGame() {
+        PlayerModel vanilla = RiderModels.posedByTheGame(RiderModels.sitting(), false);
+        PlayerModel busy = posed(0.47, false);
+        assertLimb(vanilla.leftArm, busy.leftArm);
+        assertLimb(vanilla.rightArm, busy.rightArm);
+        assertLimb(vanilla.leftLeg, busy.leftLeg);
+        assertEquals(5.0F, busy.leftArm.x, CLOSE);
+        assertEquals(-5.0F, busy.rightArm.x, CLOSE);
     }
 
     @Test
@@ -203,8 +214,8 @@ class RiderPoseTest {
         assertEquals(0.1077, left.y, NEAR);
         assertEquals(0.4562, left.z, NEAR);
 
-        AvatarRenderState state = sitting();
-        RiderPose.write(state, slope, 0.6F, null);
+        AvatarRenderState state = RiderModels.sitting();
+        RiderPose.write(state, slope, 0.6F, 0.57, true);
         PoseStack poses = turnedTo(0.0F);
         RiderPose.tilt(state, poses);
         Vector3f head = poses.last().pose().transformPosition(0.0F, 1.62F, 0.0F, new Vector3f());
@@ -229,8 +240,8 @@ class RiderPoseTest {
     /** On a slope of 1 in 2 the offset alone would move the figure by 14 pixels. */
     @Test
     void theFigureInTheInventoryStandsUprightInItsFrame() {
-        AvatarRenderState state = sitting();
-        RiderPose.write(state, onSlope(VehicleKind.JEEP, 26.565, 0.0), 0.6F, null);
+        AvatarRenderState state = RiderModels.sitting();
+        RiderPose.write(state, onSlope(VehicleKind.JEEP, 26.565, 0.0), 0.6F, 0.57, true);
         state.passengerOffset = new Vec3(0.0, 0.1, 0.46);
         RiderPose.leaveSlope(state);
         assertNull(state.passengerOffset);
@@ -239,7 +250,7 @@ class RiderPoseTest {
         assertPoint(0.0, 1.6, 0.0, poses, 0.0F, 1.6F, 0.0F);
 
         // One who sits in a minecart keeps what the game has given him.
-        AvatarRenderState other = sitting();
+        AvatarRenderState other = RiderModels.sitting();
         other.passengerOffset = new Vec3(0.0, 0.1, 0.0);
         RiderPose.leaveSlope(other);
         assertEquals(new Vec3(0.0, 0.1, 0.0), other.passengerOffset);
@@ -247,8 +258,8 @@ class RiderPoseTest {
 
     @Test
     void aRiderTiltsWithTheCarAboutHisSeat() {
-        AvatarRenderState state = sitting();
-        RiderPose.write(state, onSlope(VehicleKind.JEEP, 26.565, 0.0), 0.6F, null);
+        AvatarRenderState state = RiderModels.sitting();
+        RiderPose.write(state, onSlope(VehicleKind.JEEP, 26.565, 0.0), 0.6F, 0.57, true);
         PoseStack poses = turnedTo(0.0F);
         RiderPose.tilt(state, poses);
 
@@ -260,8 +271,8 @@ class RiderPoseTest {
 
     @Test
     void aRiderLeansToTheLeftWhenTheRightSideOfTheCarIsUp() {
-        AvatarRenderState state = sitting();
-        RiderPose.write(state, onSlope(VehicleKind.JEEP, 0.0, 20.0), 0.6F, null);
+        AvatarRenderState state = RiderModels.sitting();
+        RiderPose.write(state, onSlope(VehicleKind.JEEP, 0.0, 20.0), 0.6F, 0.57, true);
         PoseStack poses = turnedTo(0.0F);
         RiderPose.tilt(state, poses);
 
@@ -272,7 +283,7 @@ class RiderPoseTest {
     @Test
     void aPlayerOnFootKeepsHisPose() {
         PoseStack poses = turnedTo(0.0F);
-        RiderPose.tilt(sitting(), poses);
+        RiderPose.tilt(RiderModels.sitting(), poses);
         assertPoint(0.0, 1.6, 0.0, poses, 0.0F, 1.6F, 0.0F);
     }
 
@@ -326,9 +337,9 @@ class RiderPoseTest {
     }
 
     /** Returns the model of the rider on a rear seat of the Jeep. */
-    private static PlayerModel rearRider(int seat, float ageInTicks) {
+    private static PlayerModel rearRider(int seat, float ageInTicks, boolean slim) {
         double left = VehicleSpec.JEEP.seats().get(seat).left();
-        return posed(RiderPose.outerArm(left), ageInTicks);
+        return RiderModels.onSeat(left, true, ageInTicks, slim);
     }
 
     /** Returns how far to the left a limb reaches, in blocks from the middle of the Jeep. */
@@ -340,16 +351,13 @@ class RiderPoseTest {
         return Collections.min(corners(limb, seat));
     }
 
-    /** Returns how far to the left each corner of a limb is. The sleeve over it does not count. */
+    /** Returns how far to the left each corner of a limb is, with the sleeve over it. */
     private static List<Double> corners(ModelPart limb, int seat) {
         double middle = VehicleSpec.JEEP.seats().get(seat).left();
         List<Double> corners = new ArrayList<>();
         limb.visit(
                 new PoseStack(),
-                (pose, path, _, cube) -> {
-                    if (!path.isEmpty()) {
-                        return;
-                    }
+                (pose, _, _, cube) -> {
                     for (ModelPart.Polygon side : cube.polygons) {
                         for (ModelPart.Vertex corner : side.vertices()) {
                             Vector3f place =
@@ -368,40 +376,9 @@ class RiderPoseTest {
         return corners;
     }
 
-    /** Returns the model of a rider with the given arm at the door. */
-    private static PlayerModel posed(@Nullable HumanoidArm outer) {
-        return posed(outer, 0.0F);
-    }
-
-    private static PlayerModel posed(@Nullable HumanoidArm outer, float ageInTicks) {
-        AvatarRenderState state = sitting();
-        state.ageInTicks = ageInTicks;
-        RiderPose.write(state, new BodyMotion().pose(1.0F), 0.6F, outer);
-        PlayerModel model = new PlayerModel(playerParts(), false);
-        model.setupAnim(state);
-        RiderPose.poseLimbs(model, state);
-        return model;
-    }
-
-    private static ModelPart playerParts() {
-        return LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64)
-                .bakeRoot();
-    }
-
-    private static AvatarRenderState sitting() {
-        AvatarRenderState state = new Rider();
-        state.isPassenger = true;
-        return state;
-    }
-
-    /** The game supplies this map through a mixin. Common tests have no mixins. */
-    private static final class Rider extends AvatarRenderState {
-        private final Map<DataTicket<?>, Object> data = new HashMap<>();
-
-        @Override
-        public Map<DataTicket<?>, Object> getDataMap() {
-            return data;
-        }
+    /** Returns the model of a rider at the age of 0. */
+    private static PlayerModel posed(double left, boolean handsAreFree) {
+        return RiderModels.onSeat(left, handsAreFree, 0.0F, false);
     }
 
     /** Returns the lower end of a limb, in pixels of the model. */
