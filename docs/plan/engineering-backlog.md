@@ -3936,7 +3936,7 @@ The crash, the start and the loss of items come first.
 **Incubator**
 
 - [ ] The outline goes round the tilted blue screen. (playtest 22)
-- [ ] The arm never goes into the glass of an Incubator that touches it. (playtest 23)
+- [ ] The arm never goes into the glass of an Incubator beside it, at the left or the right, and the bed holds nine eggs. Where two Incubators touch at the back or the front, the claw can show up to about 5 px inside the other glass. (playtest 23)
 - [ ] The elbow of the arm does not flicker. (playtest 25)
 - [ ] An egg does not snap upright when the player moves it while the claw turns to it. (playtest 26)
 
