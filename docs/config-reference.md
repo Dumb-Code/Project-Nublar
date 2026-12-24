@@ -221,7 +221,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `water.swim_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `water.wade_cost` | `1.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `path.danger_fire_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
-| `attention.newcomer_radius` | `16.0` | double, 0..48 (blocks) | 11.10 | F2.2 |
+| `attention.newcomer_radius` | `28.0` | double, 0..48 (blocks) | 11.10 | F2.2 |
 | `attention.newcomer_scan_max` | `8` | int, 0..64 (animals; 0 turns the looks off) | 11.10 | F2.2 |
 | `companion.pick_radius` | `16.0` | double, 4..48 (blocks) | 11.10 | F2.2 |
 | `companion.together_radius` | `16.0` | double, 4..48 (blocks) | 11.10 | F2.2 |

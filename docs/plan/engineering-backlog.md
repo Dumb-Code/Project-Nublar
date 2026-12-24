@@ -4485,7 +4485,7 @@ Build in this order.
   - Cohesion ignores mates behind.
   - Cohesion steers toward the weighted mean of the mates' offsets from the animal itself, never toward a mean of world positions. With a weight sum of 0 there is no cohesion term. Separation and alignment also use relative offsets and velocities, so a herd keeps one formation anywhere in the world (BD-37, row M121b).
 - [ ] Members of different herds step aside for each other. When two herds meet at one spot, each member keeps the hard minimum spacing from members of the other herd too.
-- [ ] Newcomer look (D732): after each join, merge or new group, each awake member within 16 blocks that sees a newcomer turns its head to it once, for 40 ticks. A lying animal that is awake looks too. Looks start spread over 20 ticks by entity id. Each animal queues at most 5 looks, and a queued look drops after 200 ticks. The member does not walk, and nothing is saved (BD-18).
+- [ ] Newcomer look (D732): after each join, merge or new group, each awake member within 28 blocks (the lead, 2026-12-24; before 16) that sees a newcomer turns its head to it once, for 40 ticks. A lying animal that is awake looks too. Looks start spread over 20 ticks by entity id. Each animal queues at most 5 looks, and a queued look drops after 200 ticks. The member does not walk, and nothing is saved (BD-18).
 - [ ] Juvenile companion (D736): each juvenile (growth 0.5 or less) keeps one saved, one-way link to a companion. Candidates are juveniles of its species within 16 blocks, at any age gap; the least growth gap wins. A pick reads at most 8 nearby-entity entries per 200 ticks and runs no entity query of its own.
   - It walks at its companion's side while it stays within 16 blocks of the adult it follows. Young are not formation members, so the herd's slots do not change.
   - The link ends when either one grows past 0.5 or dies, or after 24,000 ticks more than 16 blocks apart (BD-20).
@@ -4558,7 +4558,7 @@ Build in this order.
 
 | Key | Default |
 | --- | --- |
-| `attention.newcomer_radius`, `.newcomer_scan_max` (D732) | 16, 8 |
+| `attention.newcomer_radius`, `.newcomer_scan_max` (D732) | 28 (the lead, 2026-12-24; before 16), 8 |
 | `companion.pick_radius`, `.together_radius`, `.pick_candidates`, `.pick_interval_ticks`, `.apart_ticks` (D736) | 16, 16, 8, 200, 24,000 |
 | `ai.path.invalidate_range_blocks` | 8.0 |
 | `ai.path.gate_lookahead_nodes`, `.gate_align_blocks`, `.gate_lateral_blocks` | 4, 3.0, 1.0 |
@@ -4607,7 +4607,7 @@ GameTests on both loaders, in common code.
 - With the compare switch on, the column cache matches `BodyFit` in the corridor test.
 - A Brachiosaurus climbs a 2-block bank and does not step onto a wall or fence.
 - An animal held for 60 ticks starts the ladder. A member waiting behind a mate does not.
-- Newcomer look: a groupless Gallimimus joins a herd of 8. Each awake member within 16 blocks that sees it turns to it once. A member behind a wall or asleep does not (D732).
+- Newcomer look: a groupless Gallimimus joins a herd of 8. Each awake member within 28 blocks that sees it turns to it once. A member behind a wall or asleep does not (D732).
 - Juvenile companion: three young Gallimimus (growth 0.10, 0.12, 0.30) are linked within 400 ticks, the closest in age first, and the links survive a reload. Two Triceratops calves of one mother lie side by side at night and walk at her side (D736).
 - A 30-block fence row placed across a herd route 30 blocks ahead: each member whose route passes within 8 blocks gets one replacement path to its old goal, the others none, and path starts stay inside the budgets (BD-37, row B61a).
 

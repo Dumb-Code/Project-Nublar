@@ -27,15 +27,15 @@ How to read the table:
 | `energy` | `stats` | number | Required. Not negative. The stamina maximum | `DinoNeedsUtils` |
 | `hunger` | `stats` | number | Required. Not negative | `CarcassEntity` (the food in the carcass); planned: F2.12 |
 | `thirst` | `stats` | number | Required. Not negative | planned: F2.12 |
-| `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.2 |
+| `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.12 |
 | `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
 | `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |
-| `band_limit` | `group` | whole number | Optional. At least 2. The largest herd that walks as one band. A larger herd walks in bands of `band_size` animals. Absent: the species never makes bands. 24 for the Gallimimus, 6 for the Triceratops, 5 for the Brachiosaurus; the three hunters have none (D1112) | planned: F2.2 |
-| `band_size` | `group` | whole number | Optional. At least 2 and at most `band_limit`. The most animals of one band. Absent: the value of `band_limit`. 12, 6 and 5 for the same three species (D1112) | planned: F2.2 |
-| `band_gap_blocks` | `group` | number | Optional, default 12. 0 to 24. The free ground between two bands on a relaxed journey in open ground, in blocks. In a narrow place and on an urgent trip there is no gap. 12, 12 and 16 for the same three species (D1113) | planned: F2.2 |
-| `roams_freely` | `group` | boolean | Optional, default true. With false, the group makes a roaming journey only when its home area lacks food or water. False for the Tyrannosaurus, the Velociraptor and the Dilophosaurus (D1114) | planned: F2.2 |
-| `pitch_open_blocks` | `group` | number | Optional. Above 0, at most 32. The distance between two rows of a herd in open ground, in blocks. Absent: the tail reach of the animal ahead plus the chest reach of the follower. No Beta file sets it | planned: F2.2 |
-| `pitch_tight_blocks` | `group` | number | Optional. Above 0, at most 32. The same in tight ground and on an urgent trip. Absent: the body length and the personal space give it. No Beta file sets it | planned: F2.2 |
+| `band_limit` | `group` | whole number | Optional. At least 2. The largest herd that walks as one band. A larger herd walks in bands of `band_size` animals. Absent: the species never makes bands. 24 for the Gallimimus, 6 for the Triceratops, 5 for the Brachiosaurus; the three hunters have none (D1112) | `Band`, `DinoGroup` |
+| `band_size` | `group` | whole number | Optional. At least 2 and at most `band_limit`. The most animals of one band. Absent: the value of `band_limit`. 12, 6 and 5 for the same three species (D1112) | `Band`, `DinoGroup` |
+| `band_gap_blocks` | `group` | number | Optional, default 12. 0 to 24. The free ground between two bands on a relaxed journey in open ground, in blocks. In a narrow place and on an urgent trip there is no gap. 12, 12 and 16 for the same three species (D1113) | `Band` |
+| `roams_freely` | `group` | boolean | Optional, default true. With false, the group makes a roaming journey only when its home area lacks food or water. False for the Tyrannosaurus, the Velociraptor and the Dilophosaurus (D1114) | `LeaderJourney`, `HerdLeading` |
+| `pitch_open_blocks` | `group` | number | Optional. Above 0, at most 32. The distance between two rows of a herd in open ground, in blocks. Absent: the tail reach of the animal ahead plus the chest reach of the follower. No Beta file sets it | `DinoGroup` |
+| `pitch_tight_blocks` | `group` | number | Optional. Above 0, at most 32. The same in tight ground and on an urgent trip. Absent: the body length and the personal space give it. No Beta file sets it | `DinoGroup` |
 | `egg_clutch_min` | `breeding` | whole number | Required. At most `egg_clutch_max` | planned: F2.19 |
 | `egg_clutch_max` | `breeding` | whole number | Required | planned: F2.19 |
 | `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.19 |
@@ -71,11 +71,11 @@ How to read the table:
 | `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | `Dinosaur`, `SpeciesProjection` |
 | `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | `Dinosaur`, `SpeciesProjection` |
 | `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
-| `turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the tightest circle of an adult at its run speed, in blocks; 0 is no limit. Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6 | planned: F2.2 |
-| `adult_step_height_blocks` | `movement` | number | Optional. 0.5 to 4. The highest bank that an adult steps up, in blocks. Absent: the height of the movement box gives it. Only the file of the Brachiosaurus sets it: 2.5 | planned: F2.2 |
-| `path_node_cap` | `movement` | whole number | Optional, default 200. 50 to 2,000. The most places that one path search of the animal looks at on land; one that comes to water in which it swims looks at 560, or at this number when it is higher. 200 in all six Beta files | planned: F2.2 |
-| `leaves` | `movement` | object: `mode` (one of `pass`, `break`, `solid`), `break_from_growth` (number) | Optional (see "Leaves"). The Tyrannosaurus and the Triceratops break leaves from a growth of 0.75, the Brachiosaurus from 0.5; the other three pass them (D1103) | planned: F2.2 |
-| `breaks_logs_on_charge` | `movement` | boolean | Optional, default false. The animal breaks logs while it charges. True for the Tyrannosaurus, the Triceratops and the Brachiosaurus | planned: F2.2 |
+| `turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the tightest circle of an adult at its run speed, in blocks; 0 is no limit. Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6 | `Dinosaur`, `BendBrake` |
+| `adult_step_height_blocks` | `movement` | number | Optional. 0.5 to 4. The highest bank that an adult steps up, in blocks. Absent: the height of the movement box gives it. Only the file of the Brachiosaurus sets it: 2.5 | `GrowthPass` |
+| `path_node_cap` | `movement` | whole number | Optional, default 200. 50 to 2,000. The most places that one path search of the animal looks at on land; one that comes to water in which it swims looks at 560, or at this number when it is higher. 200 in all six Beta files | `PathCosts` |
+| `leaves` | `movement` | object: `mode` (one of `pass`, `break`, `solid`), `break_from_growth` (number) | Optional (see "Leaves"). The Tyrannosaurus and the Triceratops break leaves from a growth of 0.75, the Brachiosaurus from 0.5; the other three pass them (D1103) | `BlockFilter`, `BodyBreaks` |
+| `breaks_logs_on_charge` | `movement` | boolean | Optional, default false. The animal breaks logs while it charges. True for the Tyrannosaurus, the Triceratops and the Brachiosaurus | `BlockFilter` |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
 | `egg_tint` | `look` | hex colour | Optional. Shell tint in `#RRGGBB`. Defaults to white (`#FFFFFF`) | `SpeciesRegistry`, `EggVisual` |
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty. At most 16 entries. An `id` has at least 1 character and at most 32 bytes in UTF-8. The other two texts have at most 64 characters. No Beta file sets it | `BaseSpecies`, `SpeciesValidation`; drawn from F2.4 |
@@ -99,7 +99,7 @@ How to read the table:
 | `acceleration_ticks` | `body` | whole number | Optional. 1 to 200. The ticks that an adult takes from rest to full speed. Absent: the value of the class. No Beta file sets it | `BodyProfile` (for `BodyMass`) |
 | `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
 | `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
-| `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All six Beta files set it | planned: F2.2 |
+| `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All six Beta files set it | `Dinosaur`, `LevelBodies`, `HerdSpacing` |
 | `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
@@ -108,7 +108,7 @@ How to read the table:
 | `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |
 | `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.12 |
 | `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.12 |
-| `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until F2.2 |
+| `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until M2 |
 | `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |
 | `taming_trust_threshold` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.21 |
 | `vision_quality` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.21 |
