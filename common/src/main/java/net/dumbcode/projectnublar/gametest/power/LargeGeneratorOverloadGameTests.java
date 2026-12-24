@@ -36,23 +36,26 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Overloads after the level feed, including line prices, mixed sources and grid memory. */
 public final class LargeGeneratorOverloadGameTests {
-    private static final BlockPos PORT = CORE.east(2);
-    private static final BlockPos BEND = PORT.above().east(11).south(8);
+    private static final BlockPos PORT = LargeGeneratorFixtures.RIGHT;
+    private static final BlockPos BEND = PORT.above().east(10).south(8);
     private static final BlockPos END = BEND.west(16).south(4);
 
     private LargeGeneratorOverloadGameTests() {
         throw new AssertionError();
     }
 
-    // Eight west faces and two on top. The east side stays free for a second source or cable.
+    // Empty Basic Generators carry power to ten loads without adding supply or cable loss.
+    // The first load can also touch an independent source one block farther west.
     private static List<TestConsumerBlockEntity> load(LargeGeneratorFixtures machine, int draw) {
         List<BlockPos> positions = new ArrayList<>(10);
-        for (int i = 0; i < 4; i++) {
-            positions.add(CORE.west().north(i));
-            positions.add(CORE.west().north(i).above());
+        positions.add(LargeGeneratorFixtures.LEFT.west(3));
+        for (int i = 0; i < 3; i++) {
+            BlockPos branch = LargeGeneratorFixtures.LEFT.west(i);
+            placeGenerator(machine.helper(), branch).setSwitchedOn(false);
+            positions.add(branch.north());
+            positions.add(branch.south());
+            positions.add(branch.above());
         }
-        positions.add(CORE.above(2));
-        positions.add(CORE.above(2).north());
         return machine.consumers(positions, draw);
     }
 
@@ -528,7 +531,7 @@ public final class LargeGeneratorOverloadGameTests {
         var idle = consumers.getFirst();
         idle.setDrainFePerTick(0);
         idle.fill(350);
-        BlockPos pos = PORT.north();
+        BlockPos pos = PORT;
         helper.setBlock(pos, PowerTestInit.CABLE.get());
         var cable = helper.getBlockEntity(pos, TestCableBlockEntity.class);
         helper.startSequence()
@@ -871,7 +874,8 @@ public final class LargeGeneratorOverloadGameTests {
     // Four faces of the final conduit. Each costs 222.23 FE through 40 copper blocks.
     private static List<TestConsumerBlockEntity> line(LargeGeneratorFixtures machine) {
         var helper = machine.helper();
-        PowerNetworkGameTests.placeRun(helper, PORT.above(), 12);
+        helper.setBlock(PORT, BlockInit.POWER_CONDUIT.get());
+        PowerNetworkGameTests.placeRun(helper, PORT.above(), 11);
         for (int i = 1; i <= 8; i++) {
             helper.setBlock(BEND.north(8 - i), BlockInit.POWER_CONDUIT.get());
         }
@@ -1118,7 +1122,7 @@ public final class LargeGeneratorOverloadGameTests {
             this.helper = helper;
             machine = place(helper);
             machine.fuel(1);
-            BlockPos far = PORT.east();
+            BlockPos far = PORT.east().south();
             var off = place(helper, makeMenuPlayer(helper, far), far, Direction.NORTH);
             off.fill();
             off.assertState(State.OFF);
@@ -1166,7 +1170,7 @@ public final class LargeGeneratorOverloadGameTests {
         machine.running(200);
         var consumers = load(machine, 100);
         var shared = consumers.getFirst();
-        var other = CORE.west(2);
+        var other = LargeGeneratorFixtures.LEFT.west(4);
         basic(helper, other);
         helper.startSequence()
                 .thenExecuteAfter(1, () -> assertRunning(machine, true))
@@ -1269,11 +1273,11 @@ public final class LargeGeneratorOverloadGameTests {
         }
 
         private void homeRide() {
-            prepare(run.runStart.west(2), 240);
+            prepare(run.runStart.west(2).south(), 240);
         }
 
         private void awayRide() {
-            prepare(run.generatorPos, 240);
+            prepare(run.generatorPos.south(), 240);
         }
 
         private void checkOpen() {
@@ -1316,8 +1320,8 @@ public final class LargeGeneratorOverloadGameTests {
         }
 
         private void mixed() {
-            prepare(run.runStart.west(2), 180);
-            tripped = LargeGeneratorFixtures.placeInRun(helper, run.runStart.west(4));
+            prepare(run.runStart.west(2).south(), 180);
+            tripped = LargeGeneratorFixtures.placeInRun(helper, run.runStart.west(4).south());
             tripped.running(1000);
             tripped.core().setTripped(true);
             away = run.placeGenerator();

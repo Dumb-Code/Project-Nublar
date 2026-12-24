@@ -405,7 +405,7 @@ public final class TurnedLabGameTests {
             helper.assertTrue(state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(towardCore)),
                     "missing arm at " + pos);
             var socket = ConduitBlock.GENERATOR_BY_DIRECTION.get(towardCore);
-            helper.assertValueEqual(state.getValue(socket), x == 7, "socket at " + pos);
+            helper.assertFalse(state.getValue(socket), "extended arm at " + pos);
         }
     }
 
@@ -527,6 +527,8 @@ public final class TurnedLabGameTests {
 
     private static StructureTemplate idlePrinter(GameTestHelper helper, PowerLine line) {
         var printer = EggPrinterFixtures.place(helper, PRINTER);
+        // A placed printer starts with a full buffer.
+        printer.getEnergyStorage().setEnergy(0);
         if (line == PowerLine.LIT) {
             helper.assertValueEqual(printer.fill(237), 237, "charge before capture");
         }
@@ -733,10 +735,14 @@ public final class TurnedLabGameTests {
         BlockPos enginePos = tripPos.west(2);
         var trip = helper.getBlockEntity(tripPos, LargeGeneratorBlockEntity.class);
         var engine = helper.getBlockEntity(enginePos, LargeGeneratorBlockEntity.class);
-        BlockPos side = enginePos.west();
-        var loads = second.consumers(List.of(side, side.north(), side.north(2)), draw);
+        // An empty Basic Generator at the free socket passes the power on to three machines.
+        BlockPos side = LargeGeneratorFixtures.socketNeighbour(enginePos, Direction.NORTH, 2);
+        var branch = PowerFlowFixtures.placeGenerator(helper, side);
+        branch.setSwitchedOn(false);
+        var loads = second.consumers(List.of(side.west(), side.north(), side.south()), draw);
 
         var level = helper.getLevel();
+        branch.tick(level, branch.getBlockPos(), branch.getBlockState(), branch);
         var manager = PowerNetworkManager.get(level);
         trip.tick(level, trip.getBlockPos(), trip.getBlockState(), trip);
         helper.assertTrue(trip.staysTripped(), "missing kept trip");
@@ -744,7 +750,7 @@ public final class TurnedLabGameTests {
         manager.tick(level);
         var network = PowerFlowFixtures.networkAt(helper, enginePos);
         boolean overload = expected == State.TRIPPED;
-        helper.assertValueEqual(network.sourceCount(), 2, "sources on the line");
+        helper.assertValueEqual(network.sourceCount(), 3, "sources on the line");
         helper.assertValueEqual(network.demandFePerTick(), overload ? 900 : 600, "line draw");
         helper.assertValueEqual(network.supplyFePerTick(), 0, "supply before handover");
 

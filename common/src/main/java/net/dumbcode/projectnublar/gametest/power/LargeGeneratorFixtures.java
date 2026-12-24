@@ -45,11 +45,22 @@ import org.jetbrains.annotations.Nullable;
 public record LargeGeneratorFixtures(
         GameTestHelper helper, ServerPlayer player, LargeGeneratorBlockEntity core) {
     static final BlockPos CORE = new BlockPos(6, 1, 6);
+    static final BlockPos LEFT = socketNeighbour(CORE, Direction.NORTH, 2);
+    static final BlockPos RIGHT = socketNeighbour(CORE, Direction.NORTH, 3);
     static final List<Integer> PART_SETS = List.of(1, 3, 7, 11, 15, 19, 23, 27, 31);
     private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     static LargeGeneratorFixtures place(GameTestHelper helper) {
         return place(helper, makeMenuPlayer(helper, CORE), CORE, Direction.NORTH);
+    }
+
+    // The position for a cable or a load outside the socket, in the same space as the core.
+    static BlockPos socketNeighbour(BlockPos core, Direction facing, int cell) {
+        Direction side = LargeGeneratorCells.socketFace(facing, cell);
+        if (side == null) {
+            throw new IllegalArgumentException("No socket on cell " + cell);
+        }
+        return LargeGeneratorCells.cellPos(core, facing, cell).relative(side);
     }
 
     static LargeGeneratorFixtures beside(GameTestHelper helper) {

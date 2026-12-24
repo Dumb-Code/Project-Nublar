@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.power.rule.FlickerGuard;
 import net.dumbcode.projectnublar.power.rule.LineLossSplit;
 import net.dumbcode.projectnublar.power.rule.OverloadRule;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -106,6 +107,7 @@ public final class PowerNetwork {
     private final int id;
     private final LongArrayList conductors = new LongArrayList();
     private final ByteArrayList tiers = new ByteArrayList();
+    private final ByteArrayList links = new ByteArrayList();
     private final LongArrayList sources = new LongArrayList();
     private final BooleanArrayList starts = new BooleanArrayList();
     private ConduitPaths.Start[] startCandidates = NO_STARTS;
@@ -249,6 +251,11 @@ public final class PowerNetwork {
         return this.contacts.containsKey(pos);
     }
 
+    /** A different master at the same contact can leave the old master without a line. */
+    boolean contactMoved(long pos, long endpoint) {
+        return this.contacts.getOrDefault(pos, endpoint) != endpoint;
+    }
+
     /** Returns true while a conductor reaches toward a position in a chunk that is not loaded. */
     public boolean isOpen() {
         return !this.openEnds.isEmpty();
@@ -333,14 +340,28 @@ public final class PowerNetwork {
         return this.openEnds;
     }
 
-    /** Adds a conductor. Only the generator's core joins the list of sources. */
-    void addConductor(long pos, byte tier) {
+    /** Adds a conductor and returns its slot. Only the core of a generator is a source. */
+    int addConductor(long pos, byte tier) {
+        int slot = this.conductors.size();
         this.conductors.add(pos);
         this.tiers.add(tier);
+        this.links.add((byte) 0);
         this.pathsDirty = true;
         if (tier == ConduitPaths.GENERATOR) {
             this.sources.add(pos);
             this.starts.add(false);
+        }
+        return slot;
+    }
+
+    /** Adds a loaded link. Removing a conductor or contact rebuilds the affected network. */
+    void link(int slot, Direction side) {
+        byte old = this.links.getByte(slot);
+        byte updated = (byte) (old | ConduitPaths.bit(side));
+        if (old != updated) {
+            this.links.set(slot, updated);
+            this.pathsDirty = true;
+            this.sumsDirty = true;
         }
     }
 
@@ -357,6 +378,7 @@ public final class PowerNetwork {
         if (!this.contacts.containsKey(pos) || this.contacts.get(pos) != endpoint) {
             this.contacts.put(pos, endpoint);
             this.pathsDirty = true;
+            this.sumsDirty = true;
         }
     }
 
@@ -379,6 +401,7 @@ public final class PowerNetwork {
     void adopt(PowerNetwork other) {
         this.conductors.addAll(other.conductors);
         this.tiers.addAll(other.tiers);
+        this.links.addAll(other.links);
         this.sources.addAll(other.sources);
         this.starts.addAll(other.starts);
         for (int i = 0; i < other.endpoints.size(); i++) {
@@ -792,6 +815,7 @@ public final class PowerNetwork {
         ConduitPaths.compute(
                 this.conductors,
                 this.tiers,
+                this.links,
                 this.sources,
                 this.starts,
                 this.contacts,

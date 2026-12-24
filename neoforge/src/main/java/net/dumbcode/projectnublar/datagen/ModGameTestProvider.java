@@ -2671,7 +2671,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("abridgethatisoffgivesnothingatasocket", 20),
             speciesTest("abrokenplacedeggsendsbitswiththetintofitsspecies"),
             speciesTest("twospecieswithoneeggmodelsendtwotints"),
-            machineTest("abrokenprintsendsbitswiththetintofitsspecies", 400));
+            machineTest("abrokenprintsendsbitswiththetintofitsspecies", 400),
+            machineTest("acablegetsanarmatthetwosocketsandatnootherofthe40places", 20),
+            machineTest("amachineatasocketgetspower", 20),
+            machineTest("amachineonafacewithnosocketgetsnopower", 20),
+            machineTest("acableroundthehousingfeedsonlythroughthesocket", 20),
+            machineTest("twogeneratorssidebysidearetwonetworks", 20),
+            machineTest("anunfinishedgeneratorisonnonetworkanditslastpartjoinsit", 20),
+            machineTest("acablethatstoodatasocketgetsitsarmandpowerwiththelastpart", 20),
+            machineTest("abasicgeneratorfeedsonallsides", 20),
+            machineTest("anappendedcableamergednetworkandareloadednetworkhavethelossoftheirrealway", 1200),
+            machineTest("thenetworkisthesameafterareloadofthechunk", 1200));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

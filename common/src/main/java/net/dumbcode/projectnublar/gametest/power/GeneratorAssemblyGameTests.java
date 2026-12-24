@@ -398,7 +398,7 @@ public final class GeneratorAssemblyGameTests {
         helper.assertTrue(placed.core().isEmpty(), "fuel in unfinished generator");
     }
 
-    /** A connected Chassis contributes no FE and must not suspend the working engine's breaker. */
+    /** A Chassis beside the cable stays off the line, so the working engine rides and trips. */
     public static void anOverloadBesideAChassisStillRidesAndTrips(GameTestHelper helper) {
         var working = LargeGeneratorFixtures.place(helper);
         working.running(400);
@@ -406,14 +406,19 @@ public final class GeneratorAssemblyGameTests {
         var other = CORE.east(3);
         var chassis = build(helper, makeMenuPlayer(helper, other), other, 1);
         helper.setBlock(cable, BlockInit.POWER_CONDUIT.get());
-        var west = CORE.west();
+        // An empty Basic Generator at the left socket passes the power on to four machines.
+        var west = LargeGeneratorFixtures.LEFT;
+        PowerFlowFixtures.placeGenerator(helper, west).setSwitchedOn(false);
         var loads =
-                working.consumers(List.of(west, west.north(), west.north(2), west.north(3)), 250);
+                working.consumers(
+                        List.of(west.west(), west.north(), west.south(), west.above()), 250);
         helper.startSequence()
                 .thenExecuteAfter(1, () -> {
                     var line = networkAt(helper, cable);
                     helper.assertTrue(line == networkAt(helper, CORE), "engine off the line");
-                    helper.assertTrue(line == networkAt(helper, other), "Chassis off the line");
+                    helper.assertTrue(
+                            PowerNetworkGameTests.networkOf(helper, other) == null,
+                            "Chassis joined the line");
                     helper.assertValueEqual(line.sourceCount(), 2, "sources");
                     helper.assertValueEqual(line.demandFePerTick(), 1000, "load");
                     helper.assertValueEqual(line.supplyFePerTick(), 800, "supply");
@@ -461,7 +466,7 @@ public final class GeneratorAssemblyGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> {
                     var line = networkAt(helper, cable);
-                    helper.assertValueEqual(line.sourceCount(), 2, "sources before removal");
+                    helper.assertValueEqual(line.sourceCount(), 1, "sources before removal");
                     helper.assertTrue(
                             line.hasEndpoint(machine.getBlockPos()) && line.isPowered(),
                             "no live line to the Sequencer");
@@ -470,9 +475,11 @@ public final class GeneratorAssemblyGameTests {
                 .thenExecute(() -> helper.getLevel().removeBlock(generator.getBlockPos(), false))
                 .thenExecuteAfter(1, () -> {
                     var line = networkAt(helper, cable);
-                    helper.assertTrue(line == networkAt(helper, other), "Chassis disconnected");
+                    helper.assertTrue(
+                            PowerNetworkGameTests.networkOf(helper, other) == null,
+                            "Chassis joined the line");
                     helper.assertTrue(line.hasEndpoint(machine.getBlockPos()), "lost Sequencer");
-                    helper.assertValueEqual(line.sourceCount(), 1, "sources after removal");
+                    helper.assertValueEqual(line.sourceCount(), 0, "sources after removal");
                     helper.assertFalse(line.holdsGridMemory(), "Chassis counted as away");
                     helper.assertValueEqual(line.supplyFePerTick(), 0, "Chassis supply");
                     helper.assertFalse(line.isPowered(), "line stayed lit");

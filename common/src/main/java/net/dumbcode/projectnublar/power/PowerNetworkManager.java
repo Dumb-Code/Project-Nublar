@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.power;
 
 import com.mojang.serialization.MapCodec;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongCollection;
@@ -135,6 +136,8 @@ public final class PowerNetworkManager extends SavedData {
 
     private final Long2ObjectOpenHashMap<PowerNetwork> networkByConductor =
             new Long2ObjectOpenHashMap<>();
+    // The slot in the owner's tier and link lists. A new neighbour can update it in place.
+    private final Long2IntOpenHashMap conductorSlots = new Long2IntOpenHashMap();
     private final List<PowerNetwork> networks = new ArrayList<>();
     private final Set<PowerNetwork> invalid = new ReferenceOpenHashSet<>();
 
@@ -482,31 +485,43 @@ public final class PowerNetworkManager extends SavedData {
         BlockState state = chunk.getBlockState(this.cursor.set(pos));
         if (PowerMembers.isConductor(state)) {
             this.seeds.add(pos);
+            // A conductor can replace a contact before the removal hook is processed.
+            checkContacts(level, pos, state, null);
         } else {
-            checkContacts(level, pos, state);
+            BlockPos endpoint = PowerMembers.endpointOf(level, this.cursor.set(pos), state);
+            checkContacts(level, pos, state, endpoint);
         }
     }
 
     /**
-     * Checks a changed block that is no conductor against each network next to it. The network is
-     * invalid when the block belongs to an endpoint that the network lacks, or when the block was
-     * one of its contacts and belongs to no endpoint now. A block of an endpoint that the network
-     * has becomes a contact. Any other change, a crop or a lit furnace next to a conductor, changes
-     * no network.
+     * Checks for a new contact or a contact that disappeared or changed master. A new contact
+     * for a known endpoint needs only a link. A lost contact needs a fresh flood.
      */
-    private void checkContacts(ServerLevel level, long pos, BlockState state) {
-        BlockPos endpoint = PowerMembers.endpointOf(level, this.cursor.set(pos), state);
+    private void checkContacts(
+            ServerLevel level, long pos, BlockState state, @Nullable BlockPos endpoint) {
         long endpointPos = endpoint == null ? 0L : endpoint.asLong();
         boolean hasNeighbour = false;
         for (Direction side : DIRECTIONS) {
-            PowerNetwork network = this.networkByConductor.get(BlockPos.offset(pos, side));
+            long adjacent = BlockPos.offset(pos, side);
+            PowerNetwork network = this.networkByConductor.get(adjacent);
             if (network == null) {
                 continue;
             }
+            if (endpoint == null) {
+                if (network.touches(pos)) {
+                    this.invalid.add(network);
+                }
+                continue;
+            }
+            Direction face = side.getOpposite();
+            if (!joinsAt(level, adjacent, face, state)) {
+                continue;
+            }
             hasNeighbour = true;
-            if (endpoint == null ? network.touches(pos) : !network.hasEndpoint(endpointPos)) {
+            if (!network.hasEndpoint(endpointPos) || network.contactMoved(pos, endpointPos)) {
                 this.invalid.add(network);
-            } else if (endpoint != null) {
+            } else {
+                network.link(this.conductorSlots.get(adjacent), face);
                 network.addContact(pos, endpointPos);
             }
         }
@@ -514,6 +529,16 @@ public final class PowerNetworkManager extends SavedData {
         if (!hasNeighbour && endpoint != null && endpointPos == pos) {
             this.droppedEndpoints.add(pos);
         }
+    }
+
+    /** Checks the loaded conductor beside a changed contact or a newly loaded end. */
+    private boolean joinsAt(ServerLevel level, long pos, Direction side, BlockState neighbour) {
+        LevelChunk chunk = chunkAt(level, pos);
+        if (chunk == null) {
+            return false;
+        }
+        BlockState state = chunk.getBlockState(this.cursor.set(pos));
+        return PowerMembers.isConductor(state) && PowerMembers.joins(state, side, neighbour);
     }
 
     private void invalidateAround(long pos) {
@@ -620,6 +645,7 @@ public final class PowerNetworkManager extends SavedData {
         for (int i = 0; i < conductors.size(); i++) {
             long pos = conductors.getLong(i);
             this.networkByConductor.remove(pos);
+            this.conductorSlots.remove(pos);
             seeds.add(pos);
         }
     }
@@ -666,11 +692,14 @@ public final class PowerNetworkManager extends SavedData {
         return largest;
     }
 
-    /** Points the index at {@code owner} for every conductor of {@code from}. */
+    /** Indexes the conductors just appended to the owner, including their new link slots. */
     private void index(PowerNetwork from, PowerNetwork owner) {
         LongList conductors = from.conductors();
+        int first = owner.conductorCount() - conductors.size();
         for (int i = 0; i < conductors.size(); i++) {
-            this.networkByConductor.put(conductors.getLong(i), owner);
+            long pos = conductors.getLong(i);
+            this.networkByConductor.put(pos, owner);
+            this.conductorSlots.put(pos, first + i);
         }
     }
 
@@ -690,20 +719,37 @@ public final class PowerNetworkManager extends SavedData {
             }
             BlockPos at = this.cursor.set(pos);
             BlockState state = chunk.getBlockState(at);
-            if (PowerMembers.isConductor(state)) {
-                PowerNetwork owner = this.networkByConductor.get(pos);
-                if (owner == null) {
-                    seeds.add(pos);
-                } else if (owner != network) {
-                    this.invalid.add(owner);
-                    this.invalid.add(network);
-                }
+            boolean conductor = PowerMembers.isConductor(state);
+            BlockPos endpoint = conductor ? null : PowerMembers.endpointOf(level, at, state);
+            if (!conductor && endpoint == null) {
                 continue;
             }
-            BlockPos endpoint = PowerMembers.endpointOf(level, at, state);
-            if (endpoint != null) {
-                network.addEndpoint(endpoint.asLong());
-                network.addContact(pos, endpoint.asLong());
+            // endpointOf may return the cursor itself. Pack it before the next chunk read.
+            long endpointPos = endpoint == null ? 0L : endpoint.asLong();
+            for (Direction side : DIRECTIONS) {
+                long adjacent = BlockPos.offset(pos, side);
+                Direction face = side.getOpposite();
+                if (this.networkByConductor.get(adjacent) != network
+                        || !joinsAt(level, adjacent, face, state)) {
+                    continue;
+                }
+                if (conductor) {
+                    PowerNetwork owner = this.networkByConductor.get(pos);
+                    if (owner == null) {
+                        seeds.add(pos);
+                        break;
+                    }
+                    if (owner != network) {
+                        this.invalid.add(owner);
+                        this.invalid.add(network);
+                        break;
+                    }
+                    network.link(this.conductorSlots.get(pos), side);
+                } else {
+                    network.addEndpoint(endpointPos);
+                    network.addContact(pos, endpointPos);
+                }
+                network.link(this.conductorSlots.get(adjacent), face);
             }
         }
         network.removeOpenEndsIf(pos -> chunkAt(level, pos) != null);
@@ -754,42 +800,51 @@ public final class PowerNetworkManager extends SavedData {
                 // Every pushed conductor stands in a loaded chunk: visit checked it.
                 LevelChunk chunk = chunkAt(this.level, pos);
                 BlockState state = chunk.getBlockState(cursor.set(pos));
-                this.piece.addConductor(pos, PowerMembers.conductorTier(state));
+                int slot = this.piece.addConductor(pos, PowerMembers.conductorTier(state));
                 if (this.poweredConductors.contains(pos)) {
                     this.piece.inheritPowered();
                 }
                 for (Direction side : DIRECTIONS) {
-                    visit(pos, state, side);
+                    if (visit(pos, state, side)) {
+                        this.piece.link(slot, side);
+                    }
                 }
             }
         }
 
-        /** Looks at the neighbour of the conductor at {@code pos} on {@code side}. */
-        private void visit(long pos, BlockState state, Direction side) {
+        /** Returns whether this side has a loaded link. The other end records its own bit. */
+        private boolean visit(long pos, BlockState state, Direction side) {
             long next = BlockPos.offset(pos, side);
             LevelChunk chunk = chunkAt(this.level, next);
             if (chunk == null) {
-                if (PowerMembers.pointsAt(state, side)) {
+                if (PowerMembers.joins(state, side, null)) {
                     this.piece.addOpenEnd(next);
                 }
-                return;
+                return false;
             }
             BlockPos at = cursor.set(next);
             BlockState nextState = chunk.getBlockState(at);
+            if (!PowerMembers.joins(state, side, nextState)) {
+                return false;
+            }
             if (PowerMembers.isConductor(nextState)) {
                 PowerNetwork other = networkByConductor.get(next);
                 if (other != null) {
+                    // An existing network will be adopted without visiting its conductors.
+                    other.link(conductorSlots.get(next), side.getOpposite());
                     this.touched.add(other);
                 } else if (this.visited.add(next)) {
                     this.stack.add(next);
                 }
-                return;
+                return true;
             }
             BlockPos endpoint = PowerMembers.endpointOf(this.level, at, nextState);
             if (endpoint != null) {
                 this.piece.addEndpoint(endpoint.asLong());
                 this.piece.addContact(next, endpoint.asLong());
+                return true;
             }
+            return false;
         }
     }
 
@@ -824,6 +879,11 @@ public final class PowerNetworkManager extends SavedData {
         @Override
         public boolean connects(BlockGetter level, BlockPos pos, BlockState state) {
             return PowerMembers.connects(level, pos, state);
+        }
+
+        @Override
+        public boolean connects(BlockGetter level, BlockPos pos, BlockState state, Direction face) {
+            return PowerMembers.connects(level, pos, state, face);
         }
     }
 }

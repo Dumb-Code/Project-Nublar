@@ -16,7 +16,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.RepositoryFiles;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.ConduitBlock;
+import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -210,6 +215,61 @@ final class ConduitFilesTest {
                 assertTrue(thinAxes >= 2, element.toString());
             }
         }
+    }
+
+    @Test
+    void theArmEndsOnTheSocketInAll4Facings() throws IOException {
+        TestBootstrap.ensure();
+        var arm = read("models/block/power_cable_arm.json").getAsJsonArray("elements")
+                .get(0).getAsJsonObject();
+        double[] from = vector(arm, "from");
+        double[] to = vector(arm, "to");
+        Path model = RepositoryFiles.resolve(Path.of(
+                "common/src/main/resources/assets/projectnublar/geckolib/models/block/"
+                        + "large_generator.geo.json"));
+        var bones = JsonParser.parseString(Files.readString(model)).getAsJsonObject()
+                .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject()
+                .getAsJsonArray("bones");
+        int sockets = 0;
+        for (var element : bones) {
+            var bone = element.getAsJsonObject();
+            String name = bone.get("name").getAsString();
+            if (!name.equals("power_port_left") && !name.equals("power_port_right")) {
+                continue;
+            }
+            sockets++;
+            double[] centre = vector(bone.getAsJsonObject("locators"), name);
+            // The outer lip and the back plate together bound the 8 by 8 socket.
+            double outerFace = 0;
+            boolean plate = false;
+            for (var part : bone.getAsJsonArray("cubes")) {
+                double[] origin = vector(part.getAsJsonObject(), "origin");
+                double[] size = vector(part.getAsJsonObject(), "size");
+                double edge = centre[0] < 0 ? -origin[0] : origin[0] + size[0];
+                outerFace = Math.max(outerFace, edge);
+                if (size[1] == 8 && size[2] == 8) {
+                    plate = true;
+                    assertEquals(centre[1], origin[1] + 4, EPSILON);
+                    assertEquals(centre[2], origin[2] + 4, EPSILON);
+                    assertTrue(origin[1] <= from[1] && to[1] <= origin[1] + size[1]);
+                    assertTrue(origin[2] <= from[0] && to[0] <= origin[2] + size[2]);
+                }
+            }
+            assertTrue(plate, name);
+            assertEquals(Math.abs(centre[0]), outerFace, EPSILON);
+            int cell = name.equals("power_port_left") ? 2 : 3;
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                var side = LargeGeneratorCells.socketFace(facing, cell);
+                var pos = LargeGeneratorCells.cellPos(BlockPos.ZERO, facing, cell);
+                var end = Vec3.atCenterOf(pos.relative(side))
+                        .relative(side.getOpposite(), 0.5 - from[2] / BLOCK_SIZE);
+                // The geometry file has its X axis reversed.
+                var socket = LargeGeneratorCells.toWorld(
+                        BlockPos.ZERO, facing, -centre[0], centre[1], centre[2]);
+                assertEquals(socket, end, name + " " + facing);
+            }
+        }
+        assertEquals(2, sockets);
     }
 
     @Test

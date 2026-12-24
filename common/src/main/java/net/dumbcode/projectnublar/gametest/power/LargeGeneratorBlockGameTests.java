@@ -636,7 +636,7 @@ public final class LargeGeneratorBlockGameTests {
     public static void largeGeneratorGivesEnergyThroughAPartCell(GameTestHelper helper) {
         var placed = place(helper);
         placed.fill();
-        BlockPos pos = CORE.north().east(2);
+        BlockPos pos = LargeGeneratorFixtures.RIGHT;
         BlockPos end = LAST.east();
         helper.setBlock(pos, PowerTestInit.CABLE.get());
         helper.setBlock(end, PowerTestInit.CABLE.get());
@@ -677,7 +677,7 @@ public final class LargeGeneratorBlockGameTests {
                 .thenSucceed();
     }
 
-    /** Every cell and its side conduit belong to the same network with a single source. */
+    /** Each bank of eight cables reaches the one source through its own socket. */
     public static void largeGeneratorJoinsOneNetworkWithOneSourceFromAnyCell(
             GameTestHelper helper) {
         var placed = placeWithConduits(helper);
@@ -726,16 +726,21 @@ public final class LargeGeneratorBlockGameTests {
         }
     }
 
-    /** All sixteen side arms extend into the generator. */
+    /** Keeps the registered test name. Only the two sockets get arms, both plain. */
     public static void largeGeneratorGetsTheLongConduitArmAtAnyCell(GameTestHelper helper) {
         placeWithConduits(helper);
         for (int i = 0; i < 16; i++) {
             Direction side = outward(i);
             BlockPos pos = cell(CORE, Direction.NORTH, i).relative(side);
-            helper.assertTrue(
-                    helper.getBlockState(pos)
-                            .getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(side.getOpposite())),
-                    "missing long arm at cell " + i);
+            BlockState state = helper.getBlockState(pos);
+            helper.assertValueEqual(
+                    state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite())),
+                    pos.equals(LargeGeneratorFixtures.LEFT)
+                            || pos.equals(LargeGeneratorFixtures.RIGHT),
+                    "arm at cell " + i);
+            helper.assertFalse(
+                    state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(side.getOpposite())),
+                    "long arm at cell " + i);
         }
         helper.succeed();
     }
