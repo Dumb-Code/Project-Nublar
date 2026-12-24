@@ -30,6 +30,8 @@ import net.dumbcode.projectnublar.item.EggTooltip.Shown;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -407,6 +409,26 @@ class EggTooltipTest {
                     Component.translatable(EGG + "hatch_chance", 76L),
                     lines(genome, EggKind.INCUBATED).getLast());
         }
+    }
+
+    @Test
+    void theEggInAnOpenIncubatorHasItsTimeLeftInTheItemsOwnLines() {
+        ItemStack egg = new ItemStack(Items.EGG);
+        var live = incubatingLines(genome(), 40, 21_600, false);
+        var lines = new ArrayList<Component>();
+        EggTooltip.openIncubator(stack -> stack == egg ? live : List.of());
+        try {
+            EggTooltip.append(egg, lines::add, EggKind.UNINCUBATED);
+        } finally {
+            EggTooltip.closeIncubator();
+        }
+        assertEquals(
+                List.of(
+                        EntityTypes.COW.getDescription(),
+                        Component.translatable(EGG + "progress", 40L),
+                        Component.translatable(EGG + "time_left", "18:00"),
+                        Component.translatable(EGG + "dna_prompt")),
+                lines);
     }
 
     @Test

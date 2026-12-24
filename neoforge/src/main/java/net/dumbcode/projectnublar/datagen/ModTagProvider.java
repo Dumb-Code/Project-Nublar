@@ -29,6 +29,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.neoforged.neoforge.common.Tags;
 
@@ -41,7 +42,7 @@ public class ModTagProvider {
 
     /**
      * The item tags: sugar, bone matter, feeder meat, plant matter, the dinosaur meats and light
-     * blocks.
+     * blocks, plus every amber and fossil ore.
      */
     public static class ItemTag extends TagsProvider<Item>{
 
@@ -53,6 +54,12 @@ public class ModTagProvider {
         protected void addTags(HolderLookup.Provider pProvider) {
             populateTag(TagInit.SUGAR, Items.SUGAR);
             populateTag(TagInit.BONE_MATTER, Items.BONE_MEAL);
+            for (Block ore : FossilBlocks.amberOres()) {
+                populateTag(Tags.Items.ORES, ore);
+            }
+            for (Block ore : FossilBlocks.fossilOres()) {
+                populateTag(Tags.Items.ORES, ore);
+            }
             populateTag(TagInit.FEEDER_MEAT, Items.PORKCHOP,Items.BEEF,Items.CHICKEN,Items.MUTTON,Items.COOKED_PORKCHOP,Items.COOKED_BEEF,Items.COOKED_MUTTON,Items.COOKED_CHICKEN);
             tag(TagInit.PLANT_MATTER).addTag(ItemTags.LEAVES);
             // COMPOSTABLES is a hash map of item objects, so its order changes from run to run.
@@ -88,7 +95,7 @@ public class ModTagProvider {
     }
 
     /**
-     * Block tags for sandstone ore replacement, thin water covers and pickaxe mining.
+     * Block tags for sandstone ore replacement, thin water covers, ores, mining and relocation.
      */
     public static class BlockTag extends TagsProvider<Block>{
 
@@ -101,13 +108,19 @@ public class ModTagProvider {
             populateTag(TagInit.SANDSTONE_ORE_REPLACEABLES, () -> Blocks.SANDSTONE);
             populateTag(TagInit.THIN_WATER_COVER, () -> Blocks.LILY_PAD);
             for (Block ore : FossilBlocks.amberOres()) {
-                tag(BlockTags.MINEABLE_WITH_PICKAXE)
-                        .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+                addOre(ore);
             }
             for (Block ore : FossilBlocks.fossilOres()) {
-                tag(BlockTags.MINEABLE_WITH_PICKAXE)
-                        .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+                addOre(ore);
             }
+            // Moving one cell can lose parts or upgrades. Some blocks have separate registers.
+            var protectedBlocks = tag(Tags.Blocks.RELOCATION_NOT_SUPPORTED);
+            BuiltInRegistries.BLOCK.entrySet().stream()
+                    .filter(entry -> entry.getValue() instanceof EntityBlock)
+                    .map(entry -> entry.getKey())
+                    .filter(key -> Constants.MODID.equals(key.identifier().getNamespace()))
+                    .sorted(Comparator.comparing(key -> key.identifier().getPath()))
+                    .forEach(key -> protectedBlocks.add(key));
             for (var machine : MachineDefinitions.all()) {
                 if (machine != TestMachineInit.MACHINE) {
                     populateTag(BlockTags.MINEABLE_WITH_PICKAXE,
@@ -118,6 +131,12 @@ public class ModTagProvider {
                     BlockInit.BASIC_GENERATOR, BlockInit.CREATIVE_GENERATOR,
                     BlockInit.LARGE_GENERATOR, BlockInit.POWER_CONDUIT,
                     BlockInit.GOLD_POWER_CONDUIT);
+        }
+
+        private void addOre(Block ore) {
+            var key = BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow();
+            tag(BlockTags.MINEABLE_WITH_PICKAXE).add(key);
+            tag(Tags.Blocks.ORES).add(key);
         }
 
         /** Adds the blocks the suppliers give to the tag. */

@@ -92,6 +92,38 @@ class CloneRollTest {
     // Colours
 
     @Test
+    void theNaturalRollsOfTheMaleBackSpreadOverTheRange() {
+        SpeciesData species = SpeciesDataCodecTest.shipped("velociraptor");
+        VariantLayer back = VariantLayer.ownSet("yellow");
+        RandomSource random = RandomSource.create(14);
+        int changed = 0;
+        for (int i = 0; i < ROLLS; i++) {
+            LayerColour colour = CloneRoll.rollNatural(species, Gender.MALE, random).get(back);
+            Palette.Hsl hsl = Palette.hslOf(colour.rgb());
+            if (hsl.lightness() <= 53
+                    || hsl.lightness() >= 60
+                    || hsl.saturation() <= 49
+                    || hsl.saturation() >= 54) {
+                changed++;
+            }
+        }
+        assertTrue(
+                changed >= 500, "Only " + changed + " male backs changed in " + ROLLS + " rolls");
+    }
+
+    @Test
+    void theMaleBackWithNoRollKeepsItsColour() {
+        var look = SpeciesDataCodecTest.shipped("velociraptor").look();
+        var back =
+                look.palettes().stream()
+                        .filter(layer -> layer.isFor(Gender.MALE))
+                        .filter(layer -> layer.key().equals(VariantLayer.ownSet("yellow")))
+                        .findFirst()
+                        .orElseThrow();
+        assertEquals(Palette.rgbOf(37, 51.5F, 56.7F), back.paintedRgb(null));
+    }
+
+    @Test
     void oneThousandNaturalRollsStayInsideThePaletteRanges() {
         Palette narrow = palette(200, 220, 30, 45, 35, 50, 10);
         SpeciesData species = species(layer(BODY, WIDE, narrow));

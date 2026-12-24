@@ -58,7 +58,7 @@ import org.jetbrains.annotations.Nullable;
 public final class NublarConfig {
 
     /** The current version of each of the three settings files. */
-    public static final int CONFIG_VERSION = 1;
+    public static final int CONFIG_VERSION = 2;
 
     static final String VERSION_KEY = "config_version";
 
@@ -1036,7 +1036,7 @@ public final class NublarConfig {
                     defineOre(builder, "single_ore", 1.593, 1),
                     defineOre(builder, "small_cluster", 0.791, 4),
                     defineOre(builder, "skeleton_cluster", 0.395, 15),
-                    defineOre(builder, "amber", 0.2625, 3));
+                    defineOre(builder, "amber", 0.525, 3));
             builder.pop();
 
             builder.push("power");

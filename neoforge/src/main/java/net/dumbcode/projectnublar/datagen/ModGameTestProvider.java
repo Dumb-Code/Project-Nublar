@@ -2510,7 +2510,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("areloadwithnochangestartsnothingandcostsonecheck", 80),
             fossilTest("adestroyedpouchwith3stacksdropsexactlythese3stacksonceandnopouch", 20),
             machineTest("amoveduringaturnsendstheshownangleandaremovaldoesnot", 1100),
-            configuredMachineTest("anupdatekeepsownersettingsthroughtwoloads", 20));
+            configuredMachineTest("anupdatekeepsownersettingsthroughtwoloads", 20),
+            machineTest("thekitholdseveryupgradethatamachinetakes", 20),
+            machineTest("thekitholdstheironthegoldandthediamondfilter", 20),
+            machineTest("thekitholdsnodevitem", 20),
+            machineTest("thekitholdsnopartofthetestmachine", 20),
+            fossilTest("everynublarblockwithablockentityisintherelocationtag", 20),
+            fossilTest("bothoresareinthecommonoretag", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

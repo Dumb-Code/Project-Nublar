@@ -67,9 +67,8 @@ import org.jetbrains.annotations.Nullable;
  * <li>{@code rig <machine>}: runs the definition's {@code rig} hook on the nearest machine of
  * that name whose master cell centre is at most {@link #RIG_REACH_BLOCKS} blocks from the
  * source; it fails when there is none. It loads no chunk.</li>
- * <li>{@code kit}: gives the player who runs it one of each part item of every framework machine,
- * the three computer chips and the four tank upgrades; what does not fit drops at the
- * player.</li>
+ * <li>{@code kit}: gives the player each machine part, upgrade and filter available in play.
+ * What does not fit drops at the player.</li>
  * <li>{@code layout <machine>}: sends the machine's slot layout
  * ({@code MachineLayout.describe()}) to the source.</li>
  * <li>{@code finish}: ends the runs of the machine that the player looks at
@@ -259,13 +258,13 @@ public final class MachineCommand {
         return count;
     }
 
-    /**
-     * Returns the kit: one of each part item of every framework machine, then the iron, gold and
-     * diamond computer chips and the iron, gold, diamond and netherite tank upgrades.
-     */
+    /** Returns the parts and upgrades in the order the kit gives them to the player. */
     private static List<Item> kitItems() {
         List<Item> kit = new ArrayList<>();
         for (MachineRegistration<?> registration : MachineDefinitions.all()) {
+            if (registration.definition().name().startsWith("gametest_")) {
+                continue;
+            }
             for (Supplier<MachinePartItem> part : registration.partItems()) {
                 kit.add(part.get());
             }
@@ -277,6 +276,15 @@ public final class MachineCommand {
         kit.add(ItemInit.GOLD_TANK_UPGRADE.get());
         kit.add(ItemInit.DIAMOND_TANK_UPGRADE.get());
         kit.add(ItemInit.NETHERITE_TANK_UPGRADE.get());
+        kit.add(ItemInit.WARM_BULB.get());
+        kit.add(ItemInit.WARMER_BULB.get());
+        kit.add(ItemInit.HOT_BULB.get());
+        kit.add(ItemInit.SMALL_CONTAINER_UPGRADE.get());
+        kit.add(ItemInit.LARGE_CONTAINER_UPGRADE.get());
+        kit.add(ItemInit.IRON_FILTER.get());
+        kit.add(ItemInit.GOLD_FILTER.get());
+        kit.add(ItemInit.DIAMOND_FILTER.get());
+        kit.add(ItemInit.LEVELING_SENSOR.get());
         return kit;
     }
 

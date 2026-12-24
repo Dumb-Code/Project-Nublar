@@ -31,6 +31,7 @@ import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
 import net.dumbcode.projectnublar.gametest.machine.LabSpeedGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineClickGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineKitGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SolidBlockGameTests;
 
 /**
@@ -3047,6 +3048,18 @@ public final class GameTestInit {
                 () -> FossilGameTests::aDestroyedPouchWith3StacksDropsExactlyThese3StacksOnceAndNoPouch);
         TEST_FUNCTIONS.register("amoveduringaturnsendstheshownangleandaremovaldoesnot",
                 () -> IncubatorArmGameTests::aMoveDuringATurnSendsTheShownAngleAndARemovalDoesNot);
+        TEST_FUNCTIONS.register("thekitholdseveryupgradethatamachinetakes",
+                () -> MachineKitGameTests::theKitHoldsEveryUpgradeThatAMachineTakes);
+        TEST_FUNCTIONS.register("thekitholdstheironthegoldandthediamondfilter",
+                () -> MachineKitGameTests::theKitHoldsTheIronTheGoldAndTheDiamondFilter);
+        TEST_FUNCTIONS.register("thekitholdsnodevitem",
+                () -> MachineKitGameTests::theKitHoldsNoDevItem);
+        TEST_FUNCTIONS.register("thekitholdsnopartofthetestmachine",
+                () -> MachineKitGameTests::theKitHoldsNoPartOfTheTestMachine);
+        TEST_FUNCTIONS.register("everynublarblockwithablockentityisintherelocationtag",
+                () -> RelocationTagGameTests::everyNublarBlockWithABlockEntityIsInTheRelocationTag);
+        TEST_FUNCTIONS.register("bothoresareinthecommonoretag",
+                () -> RelocationTagGameTests::bothOresAreInTheCommonOreTag);
     }
 
     private GameTestInit() {

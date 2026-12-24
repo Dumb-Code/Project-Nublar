@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -32,6 +33,9 @@ public final class EggTooltip {
 
     private static final int GENDER_AND_CHANCE_LINES = 2;
     private static final HexFormat RGB = HexFormat.of().withUpperCase();
+    // Only the screen thread has a live clock. The integrated server shares this class.
+    private static final ThreadLocal<Function<ItemStack, List<Component>>> incubator =
+            new ThreadLocal<>();
     private static final Comparator<Map.Entry<String, Double>> EDIT_ORDER =
             Comparator.<Map.Entry<String, Double>>comparingDouble(edit -> Math.abs(edit.getValue()))
                     .reversed();
@@ -70,7 +74,22 @@ public final class EggTooltip {
     }
 
     /**
-     * Appends the details of a valid dinosaur egg. The component already holds the parsed genome.
+     * Supplies live egg lines on this thread until the Incubator closes.
+     *
+     * @param lines returns the screen's cached lines, or an empty list for a stack outside the bed
+     * @throws NullPointerException if the lookup is null
+     */
+    public static void openIncubator(Function<ItemStack, List<Component>> lines) {
+        incubator.set(Objects.requireNonNull(lines, "lines"));
+    }
+
+    /** Releases the screen and its clock when the Incubator closes. */
+    public static void closeIncubator() {
+        incubator.remove();
+    }
+
+    /**
+     * Appends live details for an egg on the bed and saved details for other eggs.
      *
      * @throws NullPointerException if an argument is null
      */
@@ -78,6 +97,16 @@ public final class EggTooltip {
         Objects.requireNonNull(stack, "stack");
         Objects.requireNonNull(tooltips, "tooltips");
         Objects.requireNonNull(kind, "kind");
+        if (kind == EggKind.UNINCUBATED) {
+            var screen = incubator.get();
+            if (screen != null) {
+                List<Component> lines = screen.apply(stack);
+                if (!lines.isEmpty()) {
+                    lines.forEach(tooltips);
+                    return;
+                }
+            }
+        }
         DinoData genome = EggHatch.validGenome(stack).orElse(null);
         double hatchChance = Double.NaN;
         if (genome != null && kind == EggKind.INCUBATED) {

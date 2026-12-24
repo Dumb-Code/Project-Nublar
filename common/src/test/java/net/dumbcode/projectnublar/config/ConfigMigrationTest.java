@@ -2,23 +2,33 @@ package net.dumbcode.projectnublar.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.toml.TomlParser;
 import java.io.IOException;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.config.ConfigMigration.Rename;
 import net.dumbcode.projectnublar.config.ConfigMigration.Step;
 import net.dumbcode.projectnublar.config.ConfigMigration.TunedDefault;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.WriterAppender;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Version changes before the loader has a chance to discard an old setting. */
 class ConfigMigrationTest {
+    private static final String AMBER = "fossils.ore_rarity.amber";
     private static final Step SECOND =
             new Step(
                     2,
@@ -27,6 +37,47 @@ class ConfigMigrationTest {
     private static final ConfigMigration UPDATE = new ConfigMigration(2, List.of(SECOND));
 
     @TempDir Path root;
+
+    @Test
+    void theAmberDefaultMovesAnUntouchedFileToTwiceTheRate() {
+        CommentedConfig file = versionOne();
+        file.set(AMBER, 0.2625);
+        assertEquals(List.of(AMBER + " = 0.2625 -> 0.525"), ConfigMigration.COMMON.migrate(file));
+        assertEquals(0.525, (double) file.get(AMBER), 1.0E-9);
+    }
+
+    @Test
+    void anOwnAmberValueStays() {
+        CommentedConfig file = versionOne();
+        file.set(AMBER, 0.26);
+        assertTrue(ConfigMigration.COMMON.migrate(file).isEmpty());
+        assertEquals(0.26, (double) file.get(AMBER), 1.0E-9);
+        assertEquals(2, file.getInt("config_version"));
+    }
+
+    @Test
+    void aFileWithNoVersionAndAFileOfVersion1BothEndAtVersion2() {
+        for (var migration :
+                List.of(ConfigMigration.COMMON, ConfigMigration.SERVER, ConfigMigration.CLIENT)) {
+            for (var file : List.of(CommentedConfig.inMemory(), versionOne())) {
+                file.set(AMBER, 0.2625);
+                migration.migrate(file);
+                assertEquals(2, file.getInt("config_version"));
+                double expected = migration == ConfigMigration.COMMON ? 0.525 : 0.2625;
+                assertEquals(expected, (double) file.get(AMBER), 1.0E-9);
+            }
+        }
+    }
+
+    @Test
+    void aSecondLoadChangesNothing() {
+        CommentedConfig file = versionOne();
+        file.set(AMBER, 0.2625);
+        assertEquals(1, ConfigMigration.COMMON.migrate(file).size());
+        assertTrue(ConfigMigration.COMMON.migrate(file).isEmpty());
+        assertEquals(0.525, (double) file.get(AMBER), 1.0E-9);
+        assertEquals(2, file.getInt("config_version"));
+    }
 
     @Test
     void aRenamedKeyAt7Has7UnderTheNewName() {
@@ -90,6 +141,37 @@ class ConfigMigrationTest {
     }
 
     @Test
+    void theFirstLoadLogsBothChangesAndTheSecondLogsNothing() throws IOException {
+        Path file = root.resolve("settings.toml");
+        Files.writeString(file, "config_version = 1\ncost = 4.0\n[old]\nrate = 7\n");
+        var output = new StringWriter();
+        var appender =
+                WriterAppender.newBuilder()
+                        .setName("config-migration-test")
+                        .setTarget(output)
+                        .setLayout(PatternLayout.newBuilder().setPattern("%m%n").build())
+                        .build();
+        var logger = (Logger) LogManager.getLogger(Constants.LOG.getName());
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            ConfigFiles.migrateExisting(file, UPDATE);
+            assertEquals(
+                    List.of(
+                            "Updated " + file + ": old.rate = 7 -> machine.rate = 7",
+                            "Updated " + file + ": cost = 4.0 -> 6.0"),
+                    output.toString().lines().toList());
+
+            output.getBuffer().setLength(0);
+            ConfigFiles.migrateExisting(file, UPDATE);
+            assertEquals("", output.toString());
+        } finally {
+            logger.removeAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
     void aFileAtTodaysVersionIsNotTouched() {
         CommentedConfig file = versionOne();
         file.set("config_version", 2);
@@ -137,6 +219,20 @@ class ConfigMigrationTest {
         assertTrue(update.migrate(file).isEmpty());
         assertEquals(4, file.getInt("cost"));
         assertEquals(3, file.getInt("config_version"));
+    }
+
+    @Test
+    void neoForgeMigratesAtTheInitServerCall() throws IOException {
+        // A GameTest starts too late to detect a failure outside the server's crash handler.
+        Path mixin =
+                Path.of(
+                        "neoforge/src/main/java/net/dumbcode/projectnublar/mixin",
+                        "MinecraftServerMixin.java");
+        String source = Files.readString(RepositoryFiles.resolve(mixin));
+        assertTrue(source.contains("\"runServer()V\""));
+        assertTrue(source.contains("\"INVOKE\""));
+        assertTrue(source.contains("\"Lnet/minecraft/server/MinecraftServer;initServer()Z\""));
+        assertFalse(source.contains("At.Shift.AFTER"));
     }
 
     @Test
@@ -192,6 +288,35 @@ class ConfigMigrationTest {
         ConfigFiles.migrateConfig(global, pack.getParent(), UPDATE);
         assertMigrated(global, 9);
         assertEquals(5, read(pack).getInt("old.rate"));
+    }
+
+    @Test
+    void aLeftoverTemporaryFileDoesNotCountAsABackup() throws IOException {
+        Path file = write("config", 9);
+        String original = Files.readString(file);
+        Path backup = backup(file);
+        Path temporary = backup.resolveSibling(backup.getFileName() + ".tmp");
+        Files.writeString(temporary, "config_ver");
+
+        ConfigFiles.migrateExisting(file, UPDATE);
+        assertEquals(original, Files.readString(backup));
+        assertFalse(Files.exists(temporary));
+        assertMigrated(file, 9);
+    }
+
+    @Test
+    void aFailedWorldBackupLeavesTheOriginalIntact() throws IOException {
+        Path file = write("world/serverconfig", 7);
+        String original = Files.readString(file);
+        Path backup = Files.createDirectory(backup(file));
+        Path temporary = backup.resolveSibling(backup.getFileName() + ".tmp");
+        Files.writeString(temporary, "config_ver");
+
+        assertThrows(
+                UncheckedIOException.class,
+                () -> ConfigFiles.migrateWorld(root.resolve("world"), UPDATE));
+        assertEquals(original, Files.readString(file));
+        assertFalse(Files.exists(temporary));
     }
 
     @Test

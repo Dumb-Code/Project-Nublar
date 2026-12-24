@@ -14,12 +14,18 @@ import java.util.Objects;
  * @param steps one step per update, even if only other files change
  */
 public record ConfigMigration(int version, List<Step> steps) {
+    private static final TunedDefault AMBER_V2 =
+            new TunedDefault("fossils.ore_rarity.amber", 0.2625, 0.525);
+    private static final Step UNCHANGED_V2 = new Step(2, List.of(), List.of());
+
     static final ConfigMigration COMMON =
-            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of());
+            new ConfigMigration(
+                    NublarConfig.CONFIG_VERSION,
+                    List.of(new Step(2, List.of(), List.of(AMBER_V2))));
     static final ConfigMigration SERVER =
-            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of());
+            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2));
     static final ConfigMigration CLIENT =
-            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of());
+            new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2));
 
     /** Orders the steps so that a later change can use an earlier name or default. */
     public ConfigMigration {

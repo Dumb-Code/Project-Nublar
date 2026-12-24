@@ -12,7 +12,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
-| `config_version` | `1` | int, set by Nublar | — | F1.14 |
+| `config_version` | `2` | int, set by Nublar | — | F1.14 |
 | `features.breeding` | `true` | boolean | 11.10 | M0.B00 |
 | `fossils.column_bottom_y` | `-20` | int, -64..319 | 11.1 | M0.B00 |
 | `fossils.column_top_y` | `75` | int, -64..319 | 11.1 | M0.B00 |
@@ -36,7 +36,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.ore_rarity.single_ore` | `1.593` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.ore_rarity.small_cluster` | `0.791` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.ore_rarity.skeleton_cluster` | `0.395` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
-| `fossils.ore_rarity.amber` | `0.2625` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.amber` | `0.525` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.single_ore` | `1` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.small_cluster` | `4` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.skeleton_cluster` | `15` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
@@ -102,7 +102,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
-| `config_version` | `1` | int, set by Nublar | — | F1.14 |
+| `config_version` | `2` | int, set by Nublar | — | F1.14 |
 | `machines.speed_factor` | `1.0` | double, 0.1..10.0 | 11.8 | F1.14 |
 | `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
@@ -321,7 +321,7 @@ Notes:
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
-| `config_version` | `1` | int, set by Nublar | — | F1.14 |
+| `config_version` | `2` | int, set by Nublar | — | F1.14 |
 | `machines.renderer_view_distance` | `48` | int, 16..128 | 11.8 | F1.10 |
 | `hover_box.enabled` | `true` | boolean | 11.8 | F1.10 |
 | `hover_box.offset_x` | `8` | int, -200..200 | 11.8 | F1.10 |
@@ -379,7 +379,7 @@ This page lists the ids only.
 
 Stop the game or server before you replace a settings file. **If you paste a version 1 file in while the game runs, the loader corrects it without migration.** It can remove old keys before Nublar can move their values.
 
-Each file has a `config_version` above the first section. Leave it unchanged. A file without this key counts as version 1. This release adds the key and keeps the existing settings.
+Each file has a `config_version` above the first section. Leave it unchanged. A file without this key counts as version 1. Version 2 doubles the default rate for Amber Ore in new chunks. In the common file, Nublar changes `fossils.ore_rarity.amber` from `0.2625` to `0.525` and keeps any other value. In the server and client files, only the version changes.
 
 When an update raises the version, Nublar first saves the original beside the file, for example `projectnublar-server.toml.v1.bak`. It keeps the first backup for each old version. A renamed setting keeps its value. A new default applies only if the setting still has its old default. The log shows each changed setting and its old and new values.
 

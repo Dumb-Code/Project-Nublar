@@ -143,7 +143,7 @@ class NublarConfigTest {
         assertFossilDouble("ore_rarity.single_ore", 1.593, 64.0);
         assertFossilDouble("ore_rarity.small_cluster", 0.791, 64.0);
         assertFossilDouble("ore_rarity.skeleton_cluster", 0.395, 64.0);
-        assertFossilDouble("ore_rarity.amber", 0.2625, 64.0);
+        assertFossilDouble("ore_rarity.amber", 0.525, 64.0);
 
         for (var entry : Map.of("single_ore", 1, "small_cluster", 4,
                 "skeleton_cluster", 15, "amber", 3).entrySet()) {

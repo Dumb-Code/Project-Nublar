@@ -80,6 +80,10 @@ GREY_SATURATION = 12
 # grey animal red. The game scales a roll's distance from the median by look.colour_range (Palette.scaled), so a
 # factor above 1 narrows the range by it. SpeciesPalettesTest uses the same number.
 GREY_REACH = 2
+# Common hue endpoints and split in degrees, saturation and lightness in percent.
+OWN_COMMON = {
+    ("velociraptor", "male", "yellow"): ((34, 37, 40), (47, 56), (50, 67)),
+}
 BASIS = ("palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range"
          " inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4), the base"
          " without the texels that a layer repeats; weights"
@@ -303,6 +307,11 @@ def draft(path, species, sex, colour_range, above=()):
     hue_common, sat_common = around(hue_mid, *hue_range, COMMON_SHARE), around(sat_mid, *sat_range, COMMON_SHARE)
     hue_uncommon = around(hue_mid, *hue_range, UNCOMMON_SHARE)
     sat_uncommon = around(sat_mid, *sat_range, UNCOMMON_SHARE)
+    own = OWN_COMMON.get((species, sex, path.stem))
+    if own:
+        (low, middle, high), sat_common, common = own
+        hue_common = (low - start, high - start)
+        hue_mid = middle - start
     palettes = [
         ([(hue_common[0], hue_mid), sat_common, common], COMMON_WEIGHT),
         ([(hue_mid, hue_common[1]), sat_common, common], COMMON_WEIGHT),
@@ -375,11 +384,14 @@ def main():
     print("\n".join(report))
 
 
-def look_text(look, entries, nl):
+def look_text(species, look, entries, nl):
     """The look block as text: its other keys one per line in their order, then one line per palette, so the rest
     of the file keeps its own layout."""
     keys = {key: value for key, value in look.items() if key != "palettes"}
     keys["_basis"] = BASIS
+    if species == "velociraptor":
+        keys["_basis"] += (" P14 exception: the two common palettes of the male yellow layer are wider"
+                           " so Natural changes the Back visibly at colour_range 0.6.")
     head = [f"    {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}," for key, value in keys.items()]
     lines = []
     for i, entry in enumerate(entries):
@@ -403,7 +415,8 @@ def write_palettes(species_file, entries):
     if "look" in json.loads(text):
         raise SystemExit(f"{species_file}: has a look block that this script cannot replace")
     body = text.rstrip()[:-1].rstrip()
-    species_file.write_bytes((body + "," + nl + look_text(look, entries, nl) + nl + "}" + nl).encode("utf-8"))
+    block = look_text(species_file.stem, look, entries, nl)
+    species_file.write_bytes((body + "," + nl + block + nl + "}" + nl).encode("utf-8"))
 
 
 if __name__ == "__main__":
