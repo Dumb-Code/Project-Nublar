@@ -219,9 +219,11 @@ class SkinBakerTest {
         return callers;
     }
 
+    /** Counts the files of the mod with a text. The client scenes are no part of the mod. */
     private static long filesWith(Path folder, String text) throws IOException {
         try (Stream<Path> files = Files.walk(folder)) {
             return files.filter(file -> file.toString().endsWith(".java"))
+                    .filter(file -> !file.toString().contains("clientgametest"))
                     .filter(file -> {
                         try {
                             return Files.readString(file).contains(text);
