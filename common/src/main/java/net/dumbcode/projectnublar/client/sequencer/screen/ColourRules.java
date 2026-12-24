@@ -224,8 +224,8 @@ final class ColourRules {
      * of a tool starts from what the preview shows: the painted colour for the sex that the preview
      * shows, which the server sends with the species, drawn as the preview draws it with the tint
      * of the donors ({@link DonorTint#preview}, D878) on the variant that the animal draws ({@link
-     * #drawn}): the shader's maths ({@link LayerTint}) on that one texel, with the layer's median.
-     * With no donor it is the painted colour.
+     * #drawn}): the maths of the bake ({@link LayerTint}) on that one texel, with the layer's
+     * median. With no donor it is the painted colour.
      *
      * @param shown the model of the candidate that the window shows
      * @param key the layer, or null for none

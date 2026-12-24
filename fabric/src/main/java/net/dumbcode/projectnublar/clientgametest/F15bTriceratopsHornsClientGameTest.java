@@ -34,7 +34,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * {@code f15b_horns_first} shows the first horn set on the female Triceratops in Advanced. {@code
@@ -108,7 +107,7 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
         BakeKey key =
                 test.context.computeOnClient(
                         client -> EditPreviewClientGameTest.skin(Playtest.frame(client)));
-        int place = requireHorns(key, expected, "The preview");
+        int place = requireHorns(key, expected, false, "The preview");
         SparseLayer horns = BakedSkins.uncovered(key, place);
         int[] skin = BakedSkins.texels(test.context, texture);
         int wrong = 0;
@@ -123,21 +122,27 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
     }
 
     /**
-     * Checks that a skin has one horn layer: the brown horns of a set.
+     * Checks that a skin has one horn layer, the brown horns of a set, and over it the yellow tips
+     * of this set when the animal has them.
      *
-     * @return the place of the layer in the skin
+     * @return the place of the horn layer in the skin
      */
-    private static int requireHorns(BakeKey key, String expected, String where) {
-        Identifier species = EntityType.getKey(EntityInit.TRICERATOPS.get());
+    private static int requireHorns(
+            BakeKey key, String expected, boolean hasYellowTips, String where) {
         // The brown horns have no colour in the name of their file.
-        Identifier wanted =
-                Objects.requireNonNull(
-                        SkinFiles.of(species, SkinSets.BASE, Gender.FEMALE).file(expected, null),
-                        expected);
+        Identifier brown = hornFile(expected);
+        List<Identifier> wanted =
+                hasYellowTips ? List.of(brown, hornFile(expected + "_yellow")) : List.of(brown);
         List<Identifier> files = BakedSkins.filesOf(key);
         List<Identifier> horns = files.stream().filter(DinosaurPasses::isHornFile).toList();
-        require(horns.equals(List.of(wanted)), where + " shows " + horns + ", not " + wanted);
-        return files.indexOf(wanted);
+        require(horns.equals(wanted), where + " shows " + horns + ", not " + wanted);
+        return files.indexOf(brown);
+    }
+
+    private static Identifier hornFile(String layer) {
+        Identifier species = EntityType.getKey(EntityInit.TRICERATOPS.get());
+        return Objects.requireNonNull(
+                SkinFiles.of(species, SkinSets.BASE, Gender.FEMALE).file(layer, null), layer);
     }
 
     private static void pickRow(Playtest test, int index) {
@@ -203,17 +208,23 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
         test.fixture.capture("f15b_horns_hatched");
     }
 
-    /** Waits for the skin of the hatched animal, and checks its horns. */
+    /**
+     * Waits for the skin of the hatched animal, and checks its horns. One hatch in ten gives them
+     * yellow tips.
+     */
     private static void checkHatchedHorns(Playtest test, UUID id, String expected) {
-        test.context.waitFor(client -> hatchedSkin(client, id) != null);
-        test.context.runOnClient(client ->
-                requireHorns(
-                        SkinBaker.get().keyOf(hatchedSkin(client, id)),
-                        expected,
-                        "The hatched animal"));
+        test.context.waitFor(client -> BakedSkins.finishedSkinOf(hatched(client, id)) != null);
+        test.context.runOnClient(client -> {
+            Dinosaur animal = hatched(client, id);
+            requireHorns(
+                    SkinBaker.get().keyOf(BakedSkins.finishedSkinOf(animal)),
+                    expected,
+                    HornLook.yellowTips(animal.getDinoData()),
+                    "The hatched animal");
+        });
     }
 
-    private static @Nullable Identifier hatchedSkin(Minecraft client, UUID id) {
-        return BakedSkins.finishedSkinOf((Dinosaur) client.level.getEntity(id));
+    private static Dinosaur hatched(Minecraft client, UUID id) {
+        return (Dinosaur) client.level.getEntity(id);
     }
 }

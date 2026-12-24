@@ -33,7 +33,6 @@ import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
-import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -170,9 +169,6 @@ import java.util.*;
  * <p><b>Frozen invariants:</b> every {@link EntityDataAccessor} of a dinosaur is declared in this
  * class, in the order given by the comment above {@link #DINO_DATA}; every NBT tag name is a save
  * contract; all numeric constants are behavioral contracts.
- *
- * <p>Note: {@link #getLayers()} calls into the client-only {@code CommonClientClass}
- * (pre-existing client/server mixing).
  */
 public abstract class Dinosaur extends TamableAnimal implements FossilRevived, GeoEntity, SmartBrainOwner<Dinosaur>,GeoAnimatable{
 
@@ -656,14 +652,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 this.getSpeciesData().growth().growthDays(), this instanceof CarnivoreDinosaur,
                 NublarConfig.species().deathXpCap());
     }
-
-    /**
-     * The layers that the base skin set of this species has for the sex of this animal. What the animal draws comes
-     * from its genome ({@code SkinLooks}).
-     */
-    public List<DinoLayer> getLayers() {
-        return CommonClientClass.getDinoLayers(this.getType(), isMale());
-    };
 
     /**
      * Whether the body moved at running speed on its last tick: the run animation's threshold ({@link RunGait},

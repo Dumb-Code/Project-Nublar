@@ -319,11 +319,11 @@ public class DinoData {
     }
 
     /**
-     * Returns the colour that today's renderer draws on a layer: the colour of that layer of the
-     * Phenotype's Variant pick, else of the animal's own set ({@link Phenotype#modelVariant()}).
-     * Until F2.2 draws mixed looks, an animal draws that variant's whole set. The player's colour
-     * lies over the hatch's rolled colour. The renderer calls it each frame: one lookup in a map
-     * made when the colours, the rolled values or the look change, no allocation.
+     * Returns the colour of a layer of the skin set that the animal wears: the set of the
+     * Phenotype's Variant pick, else the animal's own set ({@link Phenotype#modelVariant()}). The
+     * player's colour lies over the hatch's rolled colour. A look with layers of several sets reads
+     * the colour of each set ({@code SkinLooks}). One lookup in a map made when the colours, the
+     * rolled values or the look change, no allocation.
      *
      * @param layer the layer name; {@code base} for the base pass
      * @return its colour; {@link LayerColour#UNSET} when neither the player nor the hatch coloured

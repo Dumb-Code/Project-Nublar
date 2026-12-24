@@ -11,8 +11,7 @@ import net.minecraft.resources.Identifier;
 /**
  * The client's layer lists of each species, made from the layer table ({@link SpeciesLayers}). The
  * packages {@code client} and {@code client.renderer.layer} may not name {@code api.dinosaur} (a
- * package cycle), and this package may name both. Each call makes new layers, so the caller may
- * give them its tests ({@link DinoLayer#visibleWhen}).
+ * package cycle), and this package may name both.
  */
 public final class DinoLayerLists {
     private DinoLayerLists() {
@@ -51,8 +50,7 @@ public final class DinoLayerLists {
     }
 
     /**
-     * The layer lists of one species, one per sex. Immutable lists; the layers in them take their
-     * tests once, while the client builds them.
+     * The layer lists of one species, one per sex. Immutable lists.
      *
      * @param female the layers of a female animal
      * @param male the layers of a male animal

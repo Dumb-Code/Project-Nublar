@@ -23,10 +23,7 @@ record TriceratopsHorns(int set, int colour) {
      */
     static final List<String> COLOURS = List.of("", "_grey", "_black");
 
-    /**
-     * Returns true when these are the horns of an animal that shows this horn set and horn colour. The renderer asks
-     * each frame for each horn layer, so this compares two numbers and allocates nothing.
-     */
+    /** Returns true when these are the horns of an animal that shows this horn set and horn colour. */
     boolean areOn(int hornSet, int hornColour) {
         return set == hornSet && colour == hornColour;
     }

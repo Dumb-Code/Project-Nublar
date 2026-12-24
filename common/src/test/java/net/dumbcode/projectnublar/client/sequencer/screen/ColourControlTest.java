@@ -508,7 +508,7 @@ class ColourControlTest {
     /**
      * With a donor the preview shows its tint on a layer with no colour (D878), so the tools start
      * from the colour that the preview draws there: half a turtle tints the base with the turtle's
-     * first swatch and the belly with its second, at a tint strength of 60 %, by the shader's maths
+     * first swatch and the belly with its second, at a tint strength of 60 %, by the bake's maths
      * on the painted colour ({@code LayerTint}; with no median the texel keeps its own lightness).
      * The first move of a slider keeps that colour.
      */

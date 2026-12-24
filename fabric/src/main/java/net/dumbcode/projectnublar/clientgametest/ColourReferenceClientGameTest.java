@@ -72,9 +72,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li>{@code record} saves the pictures under the names of their templates, with no number, to be
- *       copied to {@code templates/software/}. It also checks that each animal draws the passes of
- *       a drawing layer by layer. So a record run fails once each animal draws one baked skin: the
- *       references can come only from the drawing before it.
+ *       copied to {@code templates/software/}. The templates of today are from the drawing layer by
+ *       layer, before the animals had a baked skin: record one again only when its art changes.
  *   <li>{@code compare}, the default, fails when a picture differs from its template by more than
  *       {@value #MAX_CHANNEL_DIFFERENCE} levels in a channel on more than 0.5 % of the animal's
  *       pixels.
@@ -222,16 +221,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                 drawn.vertices(),
                 pixels,
                 isCompared ? "compared" : "not compared");
-        if (mode == Mode.RECORD) {
-            scene.check(
-                    passes == subject.layerPasses(),
-                    name
-                            + " draws "
-                            + passes
-                            + " passes, not the "
-                            + subject.layerPasses()
-                            + " of a drawing layer by layer: it is no reference");
-        }
         if (isCompared) {
             compare(scene, name, picture, empty);
         }
@@ -383,7 +372,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "back", halfClear(0x2F7D32),
                                 "pattern", untinted(0xD81B60)),
                         null,
-                        13,
                         true),
                 new Subject(
                         "tyrannosaurus_rex_male",
@@ -397,7 +385,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "feet", solid(0xE67E22),
                                 "yellow", solid(0xF4C430)),
                         null,
-                        17,
                         false));
     }
 
@@ -415,7 +402,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "head", solid(0x3E2723),
                                 "feet", untinted(0xC62828)),
                         null,
-                        16,
                         true),
                 new Subject(
                         "velociraptor_male",
@@ -429,7 +415,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "head", solid(0x212121),
                                 "feet", untinted(0xC62828)),
                         null,
-                        16,
                         true));
     }
 
@@ -447,7 +432,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "red", solid(0xFF7043),
                                 "whiteoutline", untinted(0x00796B)),
                         null,
-                        19,
                         true),
                 new Subject(
                         "dilophosaurus_male",
@@ -460,7 +444,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "pattern", solid(0x4E342E),
                                 "red", solid(0xAD1457)),
                         null,
-                        15,
                         false));
     }
 
@@ -480,7 +463,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "belly", solid(0xFFF0D0),
                                 "tail-stripes", untinted(0x6A1B9A)),
                         null,
-                        18,
                         true),
                 new Subject(
                         "gallimimus_male",
@@ -495,7 +477,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "pattern", solid(0xC9A227),
                                 "body-stripes", untinted(0xAD1457)),
                         null,
-                        16,
                         true));
     }
 
@@ -521,7 +502,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "spots", solid(0xF1E3B0),
                                 "eyesockets", untinted(0xD81B60)),
                         FIRST_BROWN_HORNS,
-                        19,
                         false),
                 femaleTriceratops("triceratops_female_brown", female, new Horns(2, "brown")),
                 femaleTriceratops("triceratops_female_grey", female, new Horns(3, "grey")),
@@ -530,7 +510,7 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
 
     private static Subject femaleTriceratops(
             String name, Map<String, LayerColour> colours, Horns horns) {
-        return new Subject(name, Body.TRICERATOPS, Gender.FEMALE, colours, horns, 9, true);
+        return new Subject(name, Body.TRICERATOPS, Gender.FEMALE, colours, horns, true);
     }
 
     private static List<Subject> brachiosaurus() {
@@ -544,7 +524,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "back", halfClear(0xC62828),
                                 "belly", solid(0xFFE14D)),
                         null,
-                        8,
                         true),
                 new Subject(
                         "brachiosaurus_male",
@@ -556,7 +535,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
                                 "belly", solid(0xFFE14D),
                                 "blue", untinted(0xD84315)),
                         null,
-                        10,
                         true));
     }
 
@@ -674,9 +652,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
      * @param sex its sex
      * @param colours the saved colour of each colour layer of its species and sex
      * @param horns the horns of a Triceratops, else null
-     * @param layerPasses how many passes a drawing layer by layer takes: the base pass, two for
-     *     each opaque colour layer, one for a half clear one and one for each detail layer that
-     *     shows on a waking animal
      * @param keepsItsArt whether its picture is compared with the template
      */
     private record Subject(
@@ -685,7 +660,6 @@ public final class ColourReferenceClientGameTest implements FabricClientGameTest
             Gender sex,
             Map<String, LayerColour> colours,
             @Nullable Horns horns,
-            int layerPasses,
             boolean keepsItsArt) {
         DinoData genome() {
             DinoData genome = HerdCostCases.genome(this.body, this.sex, this.colours);

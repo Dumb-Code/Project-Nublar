@@ -30,10 +30,12 @@ class NoRecolourShaderTest {
 
     @Test
     void theResourcesHaveNoRecolourShader() throws IOException {
-        List<Path> shaders = files("resources", file -> isIn(file, "shaders"));
-
-        assertFalse(shaders.isEmpty(), "the shader of the Incubator's bed is not found");
-        assertEquals(List.of(), those(shaders, file -> file.toString().contains("recolour")));
+        assertEquals(2, accessFiles().size(), "the resources are not found");
+        assertEquals(
+                List.of(),
+                files(
+                        "resources",
+                        file -> isIn(file, "shaders") && file.toString().contains("recolour")));
     }
 
     @Test
@@ -56,7 +58,7 @@ class NoRecolourShaderTest {
                 List.of(),
                 those(sources(), file -> MAKES_A_RENDER_TYPE.matcher(read(file)).find()));
 
-        List<Path> access = files("resources", NoRecolourShaderTest::isAccessFile);
+        List<Path> access = accessFiles();
         assertEquals(2, access.size(), access.toString());
         assertEquals(List.of(), those(access, file -> read(file).contains("RenderType create")));
     }
@@ -98,6 +100,11 @@ class NoRecolourShaderTest {
     private static boolean isAccessFile(Path file) {
         String name = file.getFileName().toString();
         return name.equals("accesstransformer.cfg") || name.endsWith(".accesswidener");
+    }
+
+    /** The file of each loader that opens classes of the game. */
+    private static List<Path> accessFiles() throws IOException {
+        return files("resources", NoRecolourShaderTest::isAccessFile);
     }
 
     /** Every Java file of the mod. */
