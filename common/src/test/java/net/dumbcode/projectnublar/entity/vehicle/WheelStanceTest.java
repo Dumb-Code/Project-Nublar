@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
-
 import org.junit.jupiter.api.Test;
 
 /** How deep a body may sink on its wheels, and how fast it pitches. */

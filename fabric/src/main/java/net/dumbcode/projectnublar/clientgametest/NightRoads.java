@@ -2,6 +2,9 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.minecraft.client.CameraType;
@@ -19,10 +22,6 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 /**
  * The test roads of the night scenes. The vehicles stand at {@link #START_Z} and look to high z, so

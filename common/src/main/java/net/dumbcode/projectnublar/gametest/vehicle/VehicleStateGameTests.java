@@ -324,10 +324,9 @@ public final class VehicleStateGameTests {
     /** Tells if a player got these driver bits; the lights and the winch have bits of their own. */
     private static boolean hasDriverBits(List<Object> values, int bits) {
         return values.stream()
-                .anyMatch(
-                        value ->
-                                value instanceof Integer flags
-                                        && (flags & VehicleEntity.DRIVER_BITS) == bits);
+                .anyMatch(value ->
+                        value instanceof Integer flags
+                                && (flags & VehicleEntity.DRIVER_BITS) == bits);
     }
 
     private static void assertSees(

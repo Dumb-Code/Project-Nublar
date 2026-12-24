@@ -2,6 +2,10 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.client.renderer.IrisHook;
 import net.dumbcode.projectnublar.client.renderer.RecolourMode;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
@@ -26,11 +30,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 
 /**
  * F4.3, scene 3, first of three: how the lamps of the Jeep and of the truck look at night, and the

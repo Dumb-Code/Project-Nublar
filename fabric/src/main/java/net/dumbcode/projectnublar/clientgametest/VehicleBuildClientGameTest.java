@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.UUID;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.VehicleWorkshop.Shot;
@@ -21,10 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-
 import org.lwjgl.glfw.GLFW;
-
-import java.util.UUID;
 
 /**
  * F4.3, scene 1: a player builds a Jeep and a truck part by part with real clicks, changes the roof

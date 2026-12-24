@@ -969,10 +969,10 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     this.turns <= MOST_TURNS, "after the edge it rocks " + this.turns + " times");
             Constants.LOG.info(
                     "Playtest edge {}: per frame roll {}, pitch {}, middle {}, nose {}, tail {};"
-                        + " jerks pitch {}, roll {}, height {}, view {}; {} turns; way {} of its"
-                        + " speed at least, {} more at most; down after {} ticks; tyres {} deep"
-                        + " ({}), {} ticks deeper than 0.1; on the ramp deeper than 0.25 for {}"
-                        + " ticks in a row in the blocks and {} in the slope, there {} at most",
+                            + " jerks pitch {}, roll {}, height {}, view {}; {} turns; way {} of its"
+                            + " speed at least, {} more at most; down after {} ticks; tyres {} deep"
+                            + " ({}), {} ticks deeper than 0.1; on the ramp deeper than 0.25 for {}"
+                            + " ticks in a row in the blocks and {} in the slope, there {} at most",
                     this.drive.name(),
                     this.mostRoll,
                     this.mostPitch,

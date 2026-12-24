@@ -1,5 +1,10 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -14,12 +19,6 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * F4.3, scene 3, third of three: how many chunk sections the moving real light makes the game

@@ -1,5 +1,11 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.client.vehicle.BodyMotion;
 import net.dumbcode.projectnublar.client.vehicle.VehicleClientState;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -10,17 +16,9 @@ import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.world.phys.Vec3;
-
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Reads what the client keeps to itself: how the body of a vehicle stands, and the live particles.

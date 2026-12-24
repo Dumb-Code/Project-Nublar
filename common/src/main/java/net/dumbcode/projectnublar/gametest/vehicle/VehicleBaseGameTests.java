@@ -136,10 +136,11 @@ public final class VehicleBaseGameTests {
         far.force(stays, true);
         far.force(far.chunks, true);
         helper.startSequence()
-                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> {
-                    assertTicking(helper, far.chunks);
-                    assertTicking(helper, stays);
-                }))
+                .thenWaitUntil(() ->
+                        VehicleTestRig.patiently(() -> {
+                            assertTicking(helper, far.chunks);
+                            assertTicking(helper, stays);
+                        }))
                 .thenExecute(far::build)
                 .thenExecuteAfter(
                         3,
@@ -149,22 +150,24 @@ public final class VehicleBaseGameTests {
                             assertStandInEach(helper, sections, far.chunks);
                             far.force(far.chunks, false);
                         })
-                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> {
-                    helper.assertTrue(far.truck().isRemoved(), "the truck is still loaded");
-                    helper.assertTrue(
-                            sections.stream().allMatch(Entity::isRemoved),
-                            "a section stayed without its truck");
-                }))
+                .thenWaitUntil(() ->
+                        VehicleTestRig.patiently(() -> {
+                            helper.assertTrue(far.truck().isRemoved(), "the truck is still loaded");
+                            helper.assertTrue(
+                                    sections.stream().allMatch(Entity::isRemoved),
+                                    "a section stayed without its truck");
+                        }))
                 .thenExecute(() -> {
                     helper.assertTrue(
                             stays.isEmpty() || helper.getLevel().areEntitiesLoaded(far.rear.pack()),
                             "the chunk of the tail went too, so this test shows nothing");
                     far.force(far.chunks, true);
                 })
-                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> {
-                    assertTicking(helper, far.chunks);
-                    helper.assertTrue(far.isBack(), "the truck did not come back");
-                }))
+                .thenWaitUntil(() ->
+                        VehicleTestRig.patiently(() -> {
+                            assertTicking(helper, far.chunks);
+                            helper.assertTrue(far.isBack(), "the truck did not come back");
+                        }))
                 .thenExecute(() -> {
                     try {
                         assertSectionsOnce(helper, far.truck(), 14);

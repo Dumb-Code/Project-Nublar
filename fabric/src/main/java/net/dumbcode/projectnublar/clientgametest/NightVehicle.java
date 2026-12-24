@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.util.Locale;
+import java.util.UUID;
 import net.dumbcode.projectnublar.clientgametest.DrawnLight.Spot;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -7,11 +9,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.CameraType;
 import net.minecraft.world.phys.Vec3;
-
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Locale;
-import java.util.UUID;
 
 /**
  * A vehicle with its lights on that stands on one of the {@link NightRoads}: the pictures and the

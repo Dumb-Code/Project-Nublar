@@ -2,13 +2,11 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.Vec3;
-
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 /**
  * The light of the lamps in a drawing of a vehicle: the soft picture on the road ahead, the red

@@ -259,7 +259,8 @@ public final class VehiclePortalGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         helper.startSequence()
                 .thenExecuteAfter(3, () -> exit.send(jeep))
-                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> assertNoRoomTexts(helper, driver, 1)))
+                .thenWaitUntil(
+                        () -> VehicleTestRig.patiently(() -> assertNoRoomTexts(helper, driver, 1)))
                 .thenExecute(() -> {
                     helper.assertFalse(jeep.isRemoved(), "the Jeep went");
                     helper.assertTrue(
@@ -340,7 +341,8 @@ public final class VehiclePortalGameTests {
                 })
                 // It has left the portal for the 10 ticks of vanilla's cooldown.
                 .thenExecuteAfter(12, () -> exit.send(jeep))
-                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> assertNoRoomTexts(helper, driver, 2)))
+                .thenWaitUntil(
+                        () -> VehicleTestRig.patiently(() -> assertNoRoomTexts(helper, driver, 2)))
                 .thenExecute(() -> {
                     helper.assertFalse(jeep.isRemoved(), "the Jeep went at the second try");
                     exit.clear();
@@ -657,7 +659,8 @@ public final class VehiclePortalGameTests {
                             }
                         })
                 .thenWaitUntil(() ->
-                        VehicleTestRig.patiently(() -> helper.assertTrue(there[0].isRemoved(), "still there")))
+                        VehicleTestRig.patiently(
+                                () -> helper.assertTrue(there[0].isRemoved(), "still there")))
                 .thenExecute(() -> {
                     Entity home = helper.getLevel().getEntity(jeep.getUUID());
                     if (!(home instanceof VehicleEntity back)) {

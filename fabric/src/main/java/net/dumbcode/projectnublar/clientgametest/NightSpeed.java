@@ -1,5 +1,9 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.DrawnLight.Lie;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
@@ -10,13 +14,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-
 import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * The drives of the night scene at top speed: the sheets of views in a row, and what the soft light
