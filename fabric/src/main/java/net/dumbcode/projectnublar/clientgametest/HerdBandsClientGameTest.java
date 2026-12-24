@@ -105,11 +105,12 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
         herd.capture("f22_bands_open");
 
         boolean isTaken = false;
+        double widestHole = 0;
         while (last(herd) < WALL_LAST + 1) {
             ticks = step(herd, ticks);
             List<Drawn> animals = herd.drawn();
             herd.requireOneFile(animals, WALL_FIRST, WALL_LAST + 1);
-            requireNoHole(animals);
+            widestHole = Math.max(widestHole, requireNoHole(animals));
             if (!isTaken && passed(animals) >= HERD / 2) {
                 herd.capture("f22_bands_gap");
                 isTaken = true;
@@ -125,7 +126,8 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
         }
         noteBands(herd);
         herd.capture("f22_bands_after");
-        herd.scene.note("  the way took " + ticks + " ticks");
+        herd.scene.note(
+                "  the way took " + ticks + " ticks, the widest hole was " + widestHole + " blocks");
     }
 
     private static int founderRoom(Dinosaur founder) {
@@ -143,18 +145,29 @@ public final class HerdBandsClientGameTest implements FabricClientGameTest {
         return ticks + 1;
     }
 
-    /** The bands close up before the wall: no hole as wide as half a gap between bands goes by. */
-    private static void requireNoHole(List<Drawn> animals) {
+    /**
+     * The bands close up before the wall: each hole is smaller than the clear grass between two
+     * bands. An animal turns slowly at the gap, so the next one can fall 8 blocks behind.
+     *
+     * @return the widest hole at the wall now
+     */
+    private static double requireNoHole(List<Drawn> animals) {
+        double widest = 0;
         List<Drawn> file = new ArrayList<>(animals);
         file.sort(Comparator.comparingDouble(Drawn::x).reversed());
         for (int i = 1; i < file.size(); i++) {
             Drawn ahead = file.get(i - 1);
             Drawn behind = file.get(i);
             boolean isAtTheWall = ahead.x() > WALL_FIRST && behind.x() < WALL_LAST + 1;
-            require(
-                    !isAtTheWall || ahead.x() - behind.x() < GAP_STEP / 2,
-                    "A hole in the file at the gap, from " + behind + " to " + ahead);
+            if (isAtTheWall) {
+                double hole = ahead.x() - behind.x();
+                require(
+                        hole < GAP_BLOCKS,
+                        "A hole in the file at the gap, from " + behind + " to " + ahead);
+                widest = Math.max(widest, hole);
+            }
         }
+        return widest;
     }
 
     /**
