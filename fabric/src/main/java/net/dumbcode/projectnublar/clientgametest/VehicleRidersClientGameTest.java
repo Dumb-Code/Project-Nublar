@@ -59,9 +59,10 @@ import org.lwjgl.glfw.GLFW;
  * tick on, also while the ground is still on its way to the client.
  *
  * <p>Three files are sheets of cells with a white gap between them, the others single pictures.
- * Under each vehicle lies one round shadow, with no second, smaller one in it. Known from the model
- * of the Jeep, and no fault of a picture: its far aerial is a thin line that is broken, and single
- * pixels of what is inside show along the edges of the closed canvas.
+ * Where a vehicle is near enough and the ground is bright enough to see its shadow, it is one round
+ * one, with no second, smaller one in it. Known from the model of the Jeep, and no fault of a
+ * picture: its far aerial is a thin line that is broken, and single pixels of what is inside show
+ * along the edges of the closed canvas.
  *
  * <ul>
  *   <li>{@code f43_riders_jeep}: six cells with four players in a parked Jeep. Two sit in front and

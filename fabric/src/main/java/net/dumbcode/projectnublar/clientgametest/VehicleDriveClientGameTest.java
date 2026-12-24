@@ -52,8 +52,9 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>Each file is a sheet of cells with a white gap between them. Where the camera stands beside
  * the vehicle the driver's seat is empty, because the game never draws the tested player in a view
- * that is not his own. That is no fault. Under each vehicle lies one round shadow, with no second,
- * smaller one in it. A person far away on the grass is another player of the test.
+ * that is not his own. That is no fault. Where a vehicle is near enough to see its shadow, it is
+ * one round one, with no second, smaller one in it; far away it fades. A person far away on the
+ * grass is another player of the test.
  *
  * <p>Known from the model of the Jeep, and no fault of a picture: single light pixels at the edge
  * of the inner mirror, a short edge with stripes at the beige inner side beside the front

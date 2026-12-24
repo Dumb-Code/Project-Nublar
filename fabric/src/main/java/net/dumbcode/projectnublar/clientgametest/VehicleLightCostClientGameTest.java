@@ -28,11 +28,12 @@ import java.util.concurrent.CompletableFuture;
  * <p><b>The reading</b> has three cases, each with a log line that begins with {@code HEADLIGHT
  * READING}: one Jeep on a bare flat road; one Jeep on a road through a wood, on land whose surface
  * is at the border of two chunk sections; and four Jeeps there, the player's behind the three
- * others. The bare road is the cheapest land. The player drives the same 112 blocks at 28 blocks
- * per second, about 80 ticks, without the real light, with it and without it again. One drive over
- * each road before that only loads the land. The counts are the result: whoever reads them decides.
- * The two drives without the light show how much a count can be off. The soft light is on in every
- * drive, as a player has it.
+ * others. Only his car and one other of them have the real light then: the mod gives it to the two
+ * nearest cars. The bare road is the cheapest land. The player drives the same 112 blocks at 28
+ * blocks per second, about 80 ticks, without the real light, with it and without it again. One
+ * drive over each road before that only loads the land. The counts are the result: whoever reads
+ * them decides. The two drives without the light show how much a count can be off. The soft light
+ * is on in every drive, as a player has it.
  *
  * <p><b>The pictures</b> of the rain:
  *
@@ -57,6 +58,9 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
 
     /** The route takes 80 ticks. */
     private static final int ROUTE_LIMIT_TICKS = 160;
+
+    /** So many cars have the real light at most, the player's own one first. */
+    private static final int REAL_LIGHT_CARS = 2;
 
     /** All light blocks of the cars are in this many blocks ahead of the player's car. */
     private static final int LIT_BLOCKS = 60;
@@ -215,6 +219,7 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
             scene.ownView(CameraType.FIRST_PERSON);
             scene.turnView(0, 5);
             scene.settle();
+            scene.context.waitTicks(NightRoads.MENDED_TICKS);
             awaitIdle(scene, "before a drive");
             int before = CompileCount.done.get();
             checkCars(scene, land, car.id, others, realLight, "at the start");
@@ -243,6 +248,8 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
                 scene.rollAt(other, 0);
             }
             scene.settle();
+            // The sections that the mod builds once more are a part of the cost.
+            scene.context.waitTicks(NightRoads.MENDED_TICKS);
             awaitIdle(scene, "after a drive");
             int built = CompileCount.done.get() - before;
             scene.getOut();
@@ -267,7 +274,10 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
         return others;
     }
 
-    /** Each car has its three light blocks, or none, and the others are where they belong. */
+    /**
+     * Each car with the real light has three light blocks, and the others are where they belong.
+     * Two cars are equally near to the player's, so either of them can have the light.
+     */
     private static void checkCars(
             VehicleScene scene,
             Land land,
@@ -278,7 +288,7 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
         double z = scene.onClient(car, VehicleEntity::getZ);
         int from = (int) z;
         int cells = NightRoads.lightBlocks(scene, land.ground, from, from + LIT_BLOCKS).size();
-        int wanted = realLight ? 3 * (1 + others.size()) : 0;
+        int wanted = realLight ? 3 * Math.min(REAL_LIGHT_CARS, 1 + others.size()) : 0;
         scene.check(
                 cells == wanted,
                 cells

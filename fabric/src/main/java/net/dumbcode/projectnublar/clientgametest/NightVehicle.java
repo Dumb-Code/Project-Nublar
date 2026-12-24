@@ -86,7 +86,8 @@ final class NightVehicle {
 
     void picture(Vec3 eye, Vec3 target, String what) {
         this.scene.watch(eye, target);
-        this.scene.context.waitTicks(3);
+        // The far ground is in these pictures too.
+        this.scene.settle();
         this.scene.picture(file(what));
     }
 
@@ -107,7 +108,7 @@ final class NightVehicle {
     void pictureFromDriver(String what, float pitch) {
         this.scene.ownView(CameraType.FIRST_PERSON);
         this.scene.turnView(0, pitch);
-        this.scene.context.waitTicks(3);
+        this.scene.settle();
         this.scene.picture(file(what));
     }
 

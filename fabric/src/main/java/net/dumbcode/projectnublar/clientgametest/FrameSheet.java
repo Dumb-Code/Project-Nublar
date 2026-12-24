@@ -55,14 +55,18 @@ final class FrameSheet {
     Consumer<NativeImage> next() {
         int place = this.cuts.size();
         this.cuts.add(null);
-        return image -> this.cuts.set(place, cut(image));
+        return image -> this.cuts.set(place, cut(image.getPixels()));
     }
 
-    private int[] cut(NativeImage image) {
-        int[] pixels = image.getPixels();
+    /** Adds the next picture from its pixels, line by line, as {@link NativeImage#getPixels}. */
+    void add(int[] pixels) {
+        this.cuts.add(cut(pixels));
+    }
+
+    private int[] cut(int[] pixels) {
         int[] cut = new int[this.width * this.height];
         for (int y = 0; y < this.height; y++) {
-            int from = (this.top + y) * image.getWidth() + this.left;
+            int from = (this.top + y) * VehicleScene.PICTURE_WIDTH + this.left;
             System.arraycopy(pixels, from, cut, y * this.width, this.width);
         }
         return cut;

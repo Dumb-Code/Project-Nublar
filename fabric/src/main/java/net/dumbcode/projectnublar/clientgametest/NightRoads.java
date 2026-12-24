@@ -78,6 +78,9 @@ final class NightRoads {
 
     private static final int TREE_STEP = 8;
 
+    /** The mod builds a section once more 20 ticks after its light has changed. */
+    static final int MENDED_TICKS = 30;
+
     private static final int HALF_WIDTH = 12;
     private static final int LANE_END = 72;
     private static final int GROUND = VehicleScene.GROUND_Y;

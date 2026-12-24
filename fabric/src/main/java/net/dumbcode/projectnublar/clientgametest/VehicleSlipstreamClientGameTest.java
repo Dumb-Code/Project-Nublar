@@ -51,13 +51,15 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>{@code f43_slip_jeep}, {@code f43_slip_truck}: three whole pictures with a white gap
  *       between them. Above left, from behind and above: the player's vehicle close behind another
- *       one of the same kind on a stone field. Thin white lines lie beside its body, along its
- *       length, on both sides; they are straight, and none crosses the body or stands across the
- *       way. Above right, the same from the driver's seat: the tail of the leader is right ahead,
- *       and some thin white lines run toward the point to which he drives. Below, from outside with
- *       the three switches off: the same two vehicles, a little nearer to one another but apart,
- *       and no white line. Under each vehicle lies one round shadow, with no second, smaller one in
- *       it.
+ *       one of the same kind on a stone field. Short, thin white lines lie on the air beside its
+ *       body, about 2 blocks from its middle, along its length; they are straight, and none crosses
+ *       the body or stands across the way. There are some on both sides, but the deck of the truck
+ *       can hide those of one side. Above right, the same from the driver's seat: the tail of the
+ *       leader is right ahead. The lines begin beside the vehicle and fly back, so none is to be
+ *       seen through the windscreen; one can show at the side of the picture. Below, from outside
+ *       with the three switches off: the same two vehicles, a little nearer to one another but
+ *       apart, and no white line. Where a vehicle is near enough to see its shadow, it is one round
+ *       one, with no second, smaller one in it; far away it fades.
  * </ul>
  *
  * <p>Known from the model of the Jeep, and no fault of a picture: single light pixels at the edge

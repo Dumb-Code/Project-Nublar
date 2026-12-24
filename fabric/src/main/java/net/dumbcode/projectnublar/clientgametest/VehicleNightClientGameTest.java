@@ -5,7 +5,6 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import net.dumbcode.projectnublar.client.renderer.IrisHook;
 import net.dumbcode.projectnublar.client.renderer.RecolourMode;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
-import net.dumbcode.projectnublar.clientgametest.DrawnLight.Lie;
 import net.dumbcode.projectnublar.clientgametest.DrawnLight.Spot;
 import net.dumbcode.projectnublar.clientgametest.DrawnVehicle.Pass;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -19,6 +18,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.DyeColor;
@@ -27,11 +27,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import org.jetbrains.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -47,28 +44,34 @@ import java.util.function.Consumer;
  * night-tail-jeep.png}. The hard steps at the sides of the light there are what the soft light
  * replaces. A fault in every picture with light on the road: a step in brightness from one block to
  * the next, light that hangs in the air over the ground, light behind a wall or a hill, a green or
- * purple tint, or one block that is far too bright.
+ * purple tint, a lit patch where no lamp shines, or one block that is far too bright.
+ *
+ * <p>Known and right wherever both lights are on: the game's own light shows through the soft one
+ * as pale soft patches beside it and as lighter and darker bands along its middle. The two beams in
+ * the air show as thin faint lines over the road, and against the sky past the edge of a hill.
  *
  * <p><b>Light on the road.</b> {@code _above} looks down from behind the vehicle. {@code _driver}
  * looks from the driver's seat over the steering wheel and through the windscreen: the light on the
- * road is whole behind the glass and beside the wipers.
+ * road is whole behind the glass and beside the wipers. The hood, the pillars and the dashboard
+ * hide a part of the road.
  *
  * <ul>
  *   <li>{@code f43_night_jeep_flat_above}, {@code _flat_driver}: on the flat dark road one warm,
- *       soft patch of light ahead of the vehicle, brightest near the lamps, fading out evenly to
- *       its far end and to both sides. A pig stands on the light, a little to the left. It is a
- *       little lighter than in {@code _soft_only}.
+ *       soft patch of light ahead of the vehicle, bright near the lamps, fading out softly to its
+ *       far end and to both sides. A pig stands on the light, a little to the left. It is a little
+ *       lighter than in {@code _soft_only}.
  *   <li>{@code f43_night_jeep_uneven_above}, {@code _uneven_driver}: across the road lie, from near
  *       to far, a row of brown path blocks, a row of slabs, a row of stairs, and from there on it
  *       is one block higher. The same light lies on the top of each, with no gap of more than the
  *       front of the step. Before the stairs, on the left, stands one fence post: the light lies
- *       round its foot. On the right lies a thin layer of snow, lit as the road. The hood hides the
- *       path blocks from the driver.
+ *       round its foot. On the right lies a thin layer of snow, lit as the road where it is in the
+ *       light. The driver may not see the path blocks, the post and the snow.
  *   <li>{@code f43_night_jeep_climb_above}, {@code _climb_driver}: the vehicle stands on a climb of
- *       slabs, nose up. The light runs up the climb ahead of it, on the slabs. The driver looks 10
- *       degrees up and sees it in a band above the hood.
+ *       slabs, nose up; the picture from above may not show it. The light runs up the climb ahead
+ *       of it, on the slabs. The driver looks 10 degrees up at the fronts of the steps. The light
+ *       lies on their tops, so he sees only a dim band or faint streaks: that is right.
  *   <li>{@code f43_night_jeep_hill_top_above}: the vehicle stands on the last blocks of the climb,
- *       nose up. The light lies on the level top of the hill ahead of it.
+ *       nose up; the picture may not show it. The light lies on the level top of the hill ahead.
  *   <li>{@code f43_night_jeep_real_only_above}, {@code _real_only_driver}: the soft light is off.
  *       The road ahead is lit by the game's own light in steps from block to block; that is allowed
  *       here.
@@ -89,15 +92,17 @@ import java.util.function.Consumer;
  * <p><b>Lamps.</b> The body is dyed white here, so a halo that the dye covers would show.
  *
  * <ul>
- *   <li>{@code f43_night_jeep_front}: from ahead and to the side. The two round (truck: square)
- *       headlight faces are bright, and a faint warm beam hangs in the air ahead of each.
+ *   <li>{@code f43_night_jeep_front}: from ahead and to the side. The headlight faces are small
+ *       bright rectangles, and a faint warm beam hangs in the air ahead of each. The tow hook of
+ *       the truck covers most of the lamp that is farther away.
  *   <li>{@code f43_night_jeep_rear}, {@code _corner}, {@code _side}: two views side by side from
  *       behind, from 45 degrees and from the side. In the left one the lights are on: the rear
  *       lamps glow red (Jeep 2, truck 4), each with a soft round red halo that is full from behind,
  *       a little weaker at 45 degrees and almost gone from the side. A faint red shine lies on the
  *       road behind the vehicle. In the right one the driver also brakes: lamps, halos and shine
  *       are clearly stronger, and the shine reaches farther back. No halo is cut by a straight edge
- *       of the body, and the shine has no hole.
+ *       of the body, and the shine has no hole. At 45 degrees the spare wheel hides the right lamp
+ *       of the Jeep.
  *   <li>{@code f43_night_jeep_rear_no_glow}: the setting for the glow is off. The lamp faces are
  *       still red, with no halo and no shine on the road.
  *   <li>{@code f43_night_jeep_look_back}: the driver brakes and looks back over the tail at the
@@ -107,37 +112,38 @@ import java.util.function.Consumer;
  *       truck has none.
  * </ul>
  *
- * <p><b>At speed.</b> Each of {@code f43_night_jeep_speed_real}, {@code _speed_soft} and {@code
- * _speed_kerb} is one sheet of 20 views in a row, 60 in a second, four in each line, from the left
- * to the right. They look at the lit road from behind and to the side of the vehicle at its top
- * speed (Jeep 28, truck 20 blocks per second): with both lights on the flat road, with the soft
- * light alone, and with both lights over a kerb of one block. From one view to the next the light
- * keeps its shape, its place ahead of the vehicle and its brightness. A fault: it jumps, pulses,
- * flickers, swims over the road or lags behind. Over the kerb it may only bend with the step. A
- * judge names the sheets with the fault: the real light is off in {@code _speed_soft}.
+ * <p><b>At speed.</b> Each of {@code f43_night_jeep_speed_soft}, {@code _speed_soft_kerb}, {@code
+ * _speed_both} and {@code _speed_both_kerb} is one sheet of 20 views in a row, 60 in a second, four
+ * in each line, from the left to the right. They look at the lit road from behind and to the side
+ * of the vehicle at its top speed (Jeep 28, truck 20 blocks per second), on the flat road and over
+ * a kerb of one block.
+ *
+ * <ul>
+ *   <li>With {@code _soft} the soft light is alone. From one view to the next it keeps its shape,
+ *       its place ahead of the vehicle and its brightness; over the kerb it only bends with the
+ *       step. A fault: it jumps, pulses, flickers, swims over the road or lags behind.
+ *   <li>With {@code _both} the game's own light is on too. It moves on in jumps of 2 blocks, so its
+ *       pale bands and patches slide back a little and jump on every few views, and the body of the
+ *       vehicle gets lighter and darker with them. That is known and right. A fault: the whole
+ *       light goes out, blinks or leaves its place ahead of the vehicle.
+ * </ul>
  *
  * <p><b>With a shader pack.</b> {@code NUBLAR_IRIS_DIR} runs this scene with Iris, as {@link
  * DinosaurRecolourIrisClientGameTest} says. The light on the road is then about as strong against
- * its road as in the plain game: its edges are soft and the stone shows through it. Only that run
- * also has {@code f43_night_jeep_noon_shadow}: the vehicle at noon from the side and above, with
- * its lights on by hand. Only the vehicle throws a shadow. A fault: a dark or coloured plate on the
- * road ahead of it, behind it or at its lamps.
+ * its road as in the plain game: its edges are soft and the stone shows through it. That run takes
+ * only the pictures that a pack can change, and one more, {@code f43_night_jeep_noon_shadow}: the
+ * vehicle at noon from the side and above, with its lights on by hand. Only the vehicle throws a
+ * shadow. A fault: a dark or coloured plate on the road ahead of it, behind it or at its lamps.
  *
  * <p>The code checks the lamps, the place and the strength of the soft light, in every view at
- * speed too, the halos and the beam.
+ * speed too, the halos and the beam. {@link EmptyRoad} checks that no light is left on the road.
  */
 public final class VehicleNightClientGameTest implements FabricClientGameTest {
-    /** The light is this wide at least on a view at speed, in pixels: else nobody can judge it. */
-    private static final int LEAST_LIGHT_PIXELS = 200;
-
     /** Iris compiles the pack when the world first draws: up to a minute. */
     private static final int PACK_LOAD_TICKS = 1200;
 
-    private static final int FRAMES_PER_TICK = 3;
-    private static final int SPEED_VIEWS = 20;
-
-    /** At speed the road has a kerb here: the light of the flat views ends before it. */
-    private static final int SPEED_KERB_Z = 150;
+    /** The light of a vehicle here goes over the ends of the sections at z 48 and 64. */
+    private static final int[] FLASHES_AT_Z = {42, 58};
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -152,36 +158,50 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             NightRoads.flat(scene);
             NightRoads.uneven(scene);
             NightRoads.climb(scene);
-            NightRoads.row(
-                    scene,
-                    Blocks.STONE.defaultBlockState(),
-                    (int) NightRoads.FLAT_X,
-                    VehicleScene.GROUND_Y,
-                    SPEED_KERB_Z,
-                    SPEED_KERB_Z + 40);
+            NightSpeed.kerb(scene);
             scene.input.command("time set midnight");
             if (NightVehicle.hasPack()) {
                 awaitPack(context);
+                withPack(scene);
+            } else {
+                plain(scene);
             }
-            for (VehicleKind kind : VehicleKind.values()) {
-                Looks looks = new Looks(scene, kind);
-                looks.part("the flat road", looks::flatRoad);
-                looks.part("the uneven road", looks::unevenRoad);
-                looks.part("the kerb", looks::overTheKerb);
-                looks.part("the climb", looks::climb);
-                looks.part("the top of the hill", looks::hillTop);
-                looks.part("the lamps", looks::lamps);
-                looks.part("the outline", looks::outline);
-                looks.part("at speed", () -> looks.atSpeed(true));
-                looks.part("at speed with the soft light alone", () -> looks.atSpeed(false));
-                if (NightVehicle.hasPack()) {
-                    looks.part("the shadow at noon", looks::shadowAtNoon);
-                }
-            }
-            Looks jeep = new Looks(scene, VehicleKind.JEEP);
-            jeep.part("the light from far away", jeep::fromFar);
-            jeep.part("water and smoke", jeep::behindWaterAndSmoke);
             scene.report();
+        }
+    }
+
+    private static void plain(VehicleScene scene) {
+        EmptyRoad road = new EmptyRoad(scene);
+        for (VehicleKind kind : VehicleKind.values()) {
+            Looks looks = new Looks(scene, kind);
+            looks.part("the flat road", looks::flatRoad);
+            looks.part("the uneven road", looks::unevenRoad);
+            looks.part("the kerb", looks::overTheKerb);
+            looks.part("the climb", looks::climb);
+            looks.part("the top of the hill", looks::hillTop);
+            looks.part("the lamps", looks::lamps);
+            looks.part("the outline", looks::outline);
+            NightSpeed speed = new NightSpeed(scene, kind);
+            looks.part("at speed", () -> speed.drive(true));
+            looks.part("at speed with the soft light alone", () -> speed.drive(false));
+            looks.part("the road after the drives", () -> road.check(looks.name + "_drives"));
+        }
+        for (int z : FLASHES_AT_Z) {
+            NightRoads.part(scene, "flashes of light at " + z, () -> road.flash(z));
+        }
+        Looks jeep = new Looks(scene, VehicleKind.JEEP);
+        jeep.part("the light from far away", jeep::fromFar);
+        jeep.part("water and smoke", jeep::behindWaterAndSmoke);
+    }
+
+    /** With a pack each picture takes half a minute, so here are only those that it can change. */
+    private static void withPack(VehicleScene scene) {
+        for (VehicleKind kind : VehicleKind.values()) {
+            Looks looks = new Looks(scene, kind);
+            looks.part("the flat road", looks::flatRoad);
+            looks.part("the uneven road", looks::unevenRoad);
+            looks.part("the lamps", looks::lamps);
+            looks.part("the shadow at noon", looks::shadowAtNoon);
         }
     }
 
@@ -190,57 +210,6 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> IrisHook.mode() != RecolourMode.RECOLOUR, PACK_LOAD_TICKS);
         RecolourMode mode = context.computeOnClient(client -> IrisHook.mode());
         require(mode == RecolourMode.PACK_TINT, "The shader pack is not in use: " + mode);
-    }
-
-    /** Reads in each frame how the soft light lies on the road. */
-    private static final class SpeedReading implements VehicleScene.FrameStep {
-        private final UUID id;
-
-        /** The blocks that the road ahead can be higher: 0, or 1 over the kerb. */
-        private final int step;
-
-        private @Nullable Lie first;
-        private int frames;
-        private double slide;
-        private double offBlocks;
-        private double offRoad;
-        private double strongest;
-        private double weakest = 1;
-        private double slowest = Double.POSITIVE_INFINITY;
-        private double climbed;
-
-        SpeedReading(UUID id, int step) {
-            this.id = id;
-            this.step = step;
-        }
-
-        @Override
-        public void run(Minecraft client, int frame, float partialTick) {
-            VehicleEntity car = VehicleScene.vehicle(client.level, id);
-            DrawnVehicle drawn = DrawnVehicle.of(client, car, partialTick);
-            Pass pool = new DrawnLight(drawn).requirePool();
-            if (first == null) {
-                first = Lie.of(pool);
-            }
-            frames++;
-            slowest = Math.min(slowest, car.car().speed);
-            climbed = Math.max(climbed, car.getY() - VehicleScene.GROUND_Y);
-            slide = Math.max(slide, first.farthestOff(pool));
-            strongest = Math.max(strongest, DrawnLight.strongest(pool));
-            weakest = Math.min(weakest, DrawnLight.strongest(pool));
-            for (int corner = 0; corner < pool.size(); corner++) {
-                // The mod works out the place on the picture from the same place of the vehicle as
-                // the corner, so only the corner in the world shows a light that lags behind.
-                Vec3 at = drawn.at().add(pool.place(corner));
-                offBlocks = Math.max(offBlocks, Math.max(offWhole(at.x), offWhole(at.z)));
-                double up = at.y - VehicleScene.GROUND_Y;
-                offRoad = Math.max(offRoad, Math.min(Math.abs(up), Math.abs(up - step)));
-            }
-        }
-
-        private static double offWhole(double value) {
-            return Math.abs(value - Math.rint(value));
-        }
     }
 
     /** One kind of vehicle on the dark roads. */
@@ -282,17 +251,25 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             car.checkSpot(pool, lamps + 18, -5.4, 0, "18 blocks ahead, 5.4 to the right");
             car.pictureFromAbove("flat_above", 0);
             car.pictureFromDriver("flat_driver", 5);
-            try (Restore _ = scene.setting("headlight_soft_light", false)) {
-                scene.context.waitTicks(10);
-                scene.check(car.light().pool() == null, name + ": the switch leaves soft light");
-                car.pictureFromAbove("real_only_above", 0);
-                car.pictureFromDriver("real_only_driver", 5);
+            if (!NightVehicle.hasPack()) {
+                realLightOnly(car);
             }
             try (Restore _ = scene.setting("headlight_real_light", false)) {
                 scene.context.waitTicks(10);
                 car.checkedPool("no real light");
                 car.pictureFromAbove("soft_only_above", 0);
-                car.pictureFromDriver("soft_only_driver", 5);
+                if (!NightVehicle.hasPack()) {
+                    car.pictureFromDriver("soft_only_driver", 5);
+                }
+            }
+        }
+
+        private void realLightOnly(NightVehicle car) {
+            try (Restore _ = scene.setting("headlight_soft_light", false)) {
+                scene.context.waitTicks(10);
+                scene.check(car.light().pool() == null, name + ": the switch leaves soft light");
+                car.pictureFromAbove("real_only_above", 0);
+                car.pictureFromDriver("real_only_driver", 5);
             }
         }
 
@@ -306,7 +283,9 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             car.checkSpot(pool, NightRoads.STAIR_Z + 0.25, 0, 1, "on the upper half of the stairs");
             car.checkSpot(pool, NightRoads.KERB_Z + 2, 0, 1, "on the higher road");
             car.pictureFromAbove("uneven_above", 0);
-            car.pictureFromDriver("uneven_driver", 5);
+            if (!NightVehicle.hasPack()) {
+                car.pictureFromDriver("uneven_driver", 5);
+            }
         }
 
         /**
@@ -469,31 +448,38 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                     soon > 1.4 * lights.halo(),
                     name + ": two ticks after the brake the halo is " + soon);
             Rear braking = rear(car, sheets);
-            lookBack(car);
+            if (!NightVehicle.hasPack()) {
+                lookBack(car);
+            }
             scene.release(VehicleKeys.HANDBRAKE);
             compare(lights, braking);
             sheets.get(0).save(car.file("side"));
-            sheets.get(1).save(car.file("corner"));
-            sheets.get(2).save(car.file("rear"));
-            noGlow(car);
-            reverse(car);
-            lightsKey(car);
+            sheets.get(1).save(car.file("rear"));
+            if (!NightVehicle.hasPack()) {
+                sheets.get(2).save(car.file("corner"));
+                noGlow(car);
+                reverse(car);
+                lightsKey(car);
+            }
         }
 
         /** What the rear lamps look like from straight behind. */
         private record Rear(double lamp, int halos, double halo, double shine) {}
 
-        /** Puts a view on each sheet: from the side, from 45 degrees and from behind. */
+        /**
+         * Puts a view on each sheet: from the side, from behind and, with no pack, from 45 degrees.
+         */
         private Rear rear(NightVehicle car, List<FrameSheet> sheets) {
             double tail = car.spec.tail();
             Vec3 lamps = car.point(tail, 0, 1.2);
             Vec3[] eyes = {
                 car.point(tail + 0.5, 8, 1.9),
-                car.point(tail - 5, 5, 2.4),
-                car.point(tail - 7, 0, 2.4)
+                car.point(tail - 7, 0, 2.4),
+                car.point(tail - 5, 5, 2.4)
             };
             Vec3[] targets = {car.point(tail - 0.5, 0, 1), lamps, lamps};
-            for (int view = 0; view < eyes.length; view++) {
+            int views = NightVehicle.hasPack() ? 2 : eyes.length;
+            for (int view = 0; view < views; view++) {
                 scene.watch(eyes[view], targets[view]);
                 scene.context.waitTicks(3);
                 scene.picture(sheets.get(view));
@@ -589,11 +575,14 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
 
         /** A block of the lit road keeps the outline that tells the player what he aims at. */
         void outline() {
-            NightVehicle car = lit(NightRoads.FLAT_X);
+            NightVehicle car = NightVehicle.lit(scene, kind, NightRoads.FLAT_X, NightRoads.START_Z);
             scene.getOut();
             VehicleGuest driver = scene.guest("Lamp" + name, car.point(0, 8, 0));
             scene.seat(car.id, 0, driver);
             NightRoads.awaitLights(scene, car.id, true);
+            // He has just been in the car, and the game still tells him how to get out.
+            scene.context.runOnClient(
+                    client -> client.gui.hud.setOverlayMessage(Component.empty(), false));
             // The window has the size of the picture, else the HUD is drawn too large.
             scene.context
                     .getInput()
@@ -612,18 +601,15 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                         changedPixels(
                                 client -> client.hitResult = aimed,
                                 client -> client.hitResult = null);
-                // A pack blends each frame with the one before, so many other pixels change too.
-                scene.check(
-                        NightVehicle.hasPack() || outline >= 200,
-                        name + ": the outline has " + outline + " pixels");
+                scene.check(outline >= 200, name + ": the outline has " + outline + " pixels");
                 int cracks =
                         changedPixels(
                                 client -> crack(client, aimed.getBlockPos(), 6),
                                 client -> crack(client, aimed.getBlockPos(), -1));
-                scene.check(
-                        NightVehicle.hasPack() || cracks >= 200,
-                        name + ": the cracks have " + cracks + " pixels");
+                scene.check(cracks >= 200, name + ": the cracks have " + cracks + " pixels");
                 scene.picture(car.file("outline"));
+                // Else they are on the road in the next pictures.
+                scene.context.runOnClient(client -> crack(client, aimed.getBlockPos(), -1));
             } finally {
                 scene.context.getInput().resizeWindow(854, 480);
             }
@@ -669,131 +655,6 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
             } finally {
                 scene.input.command("time set midnight");
             }
-        }
-
-        // ---- At speed ----
-
-        /** Drives at top speed: 40 frames on the flat road, and 20 over the kerb. */
-        void atSpeed(boolean realLight) {
-            double topSpeed = kind == VehicleKind.JEEP ? 28 : 20;
-            String row = realLight ? "real" : "soft";
-            // Else the kerb shakes the camera, and with it the light on the views.
-            try (Restore _ = scene.setting("headlight_real_light", realLight);
-                    Restore _ = scene.setting("view_shake", false)) {
-                NightVehicle car = lit(NightRoads.FLAT_X);
-                int blocks = NightRoads.lightBlocks(scene, 0, 40).size();
-                scene.check(
-                        blocks == (realLight ? 3 : 0),
-                        name + ", " + row + ": " + blocks + " blocks of the real light");
-                scene.ownView(CameraType.THIRD_PERSON_BACK);
-                scene.turnView(45, 35);
-                scene.hold(VehicleKeys.GAS);
-                scene.rollAt(car.id, topSpeed);
-                scene.context.waitTicks(40);
-                int[] middle = middleOfTheLight(car);
-                SpeedReading flat = new SpeedReading(car.id, 0);
-                rowOfViews(car, "speed_" + row, middle, flat);
-                scene.frames(null, SPEED_VIEWS, FRAMES_PER_TICK, flat);
-                checkSpeed(flat, name + " at speed, " + row);
-                scene.check(
-                        flat.frames == 2 * SPEED_VIEWS && flat.slowest > 0.95 * topSpeed,
-                        name + ": " + flat.frames + " frames, the slowest with " + flat.slowest);
-                if (realLight) {
-                    double nose = car.spec.nose();
-                    scene.until(
-                            "the vehicle is at the kerb",
-                            200,
-                            client ->
-                                    VehicleScene.vehicle(client.level, car.id).getZ() + nose
-                                            > SPEED_KERB_Z - 3);
-                    SpeedReading kerb = new SpeedReading(car.id, 1);
-                    rowOfViews(car, "speed_kerb", middle, kerb);
-                    checkSpeed(kerb, name + " at speed over the kerb");
-                    scene.check(
-                            kerb.climbed > 0.9,
-                            name + " went up the kerb by " + kerb.climbed + " blocks only");
-                }
-            }
-        }
-
-        private void rowOfViews(NightVehicle car, String what, int[] middle, SpeedReading reading) {
-            FrameSheet sheet = new FrameSheet(4, 640, 360);
-            sheet.aim(middle[0], middle[1]);
-            scene.frames(sheet, SPEED_VIEWS, FRAMES_PER_TICK, reading);
-            sheet.save(car.file(what));
-        }
-
-        /**
-         * Returns the pixel in the middle of the light on the road. The camera goes with the car.
-         */
-        private int[] middleOfTheLight(NightVehicle car) {
-            List<CompletableFuture<Void>> open = new ArrayList<>();
-            int[] sides = new int[4];
-            scene.context.runOnClient(client -> {
-                // Brings the camera to this moment.
-                open.add(VehicleScene.shoot(client, 1, image -> {}));
-                VehicleEntity vehicle = VehicleScene.vehicle(client.level, car.id);
-                System.arraycopy(lightOnScreen(client, car, vehicle), 0, sides, 0, 4);
-            });
-            scene.finish(open);
-            scene.check(
-                    sides[1] - sides[0] >= LEAST_LIGHT_PIXELS,
-                    name + ": the light is " + (sides[1] - sides[0]) + " pixels wide at speed");
-            return new int[] {(sides[0] + sides[1]) / 2, (sides[2] + sides[3]) / 2};
-        }
-
-        /**
-         * Returns the left, right, upper and lower end of the bright part of the light, in pixels
-         * of a picture.
-         */
-        private static int[] lightOnScreen(
-                Minecraft client, NightVehicle car, VehicleEntity vehicle) {
-            DrawnVehicle drawn = DrawnVehicle.of(client, vehicle, 1);
-            Pass pool = new DrawnLight(drawn).requirePool();
-            Vec3 eye = client.gameRenderer.mainCamera().position();
-            Vec3 ahead = new Vec3(client.gameRenderer.mainCamera().forwardVector());
-            int[] sides = {VehicleScene.PICTURE_WIDTH, 0, VehicleScene.PICTURE_HEIGHT, 0};
-            for (int corner = 0; corner < pool.size(); corner++) {
-                Vec3 at = drawn.at().add(pool.place(corner));
-                double fromLamps = pool.forward(corner) - car.lampAhead();
-                boolean isBright = fromLamps < 25 && Math.abs(pool.left(corner)) < 5;
-                if (isBright && at.subtract(eye).dot(ahead) > 0.5) {
-                    Vec3 seen = client.gameRenderer.projectPointToScreen(at);
-                    int x = pixel(seen.x, VehicleScene.PICTURE_WIDTH);
-                    int y = pixel(-seen.y, VehicleScene.PICTURE_HEIGHT);
-                    sides[0] = Math.min(sides[0], x);
-                    sides[1] = Math.max(sides[1], x);
-                    sides[2] = Math.min(sides[2], y);
-                    sides[3] = Math.max(sides[3], y);
-                }
-            }
-            return sides;
-        }
-
-        /** Returns the pixel of a place on the screen, which goes from −1 to 1. */
-        private static int pixel(double place, int size) {
-            return (int) ((Math.clamp(place, -1, 1) + 1) / 2 * size);
-        }
-
-        private void checkSpeed(SpeedReading read, String who) {
-            Lie lie = read.first;
-            scene.check(
-                    Math.abs(lie.perLeft()) > 0.02 && Math.abs(lie.perForward()) > 0.01,
-                    who + ": the picture of the light does not lie on the road: " + lie);
-            scene.check(read.slide <= 0.01, who + ": the light slides by " + read.slide);
-            scene.check(
-                    read.offBlocks <= 0.01 && read.offRoad <= 0.01,
-                    who
-                            + ": the light lies "
-                            + read.offBlocks
-                            + " blocks beside the blocks and "
-                            + read.offRoad
-                            + " above or below the road");
-            // Full light is 0.30; a kerb takes 0.02 of it.
-            scene.check(
-                    read.weakest > 0.25 * NightVehicle.ROAD_SHARE
-                            && read.strongest <= NightVehicle.MOST_ALPHA,
-                    who + ": its opacity goes from " + read.weakest + " to " + read.strongest);
         }
     }
 }

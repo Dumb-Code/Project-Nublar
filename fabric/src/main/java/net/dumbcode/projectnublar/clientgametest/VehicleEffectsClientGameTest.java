@@ -54,8 +54,9 @@ import org.jetbrains.annotations.Nullable;
  * stands beside the vehicle the driver's seat is empty, because the game never draws the tested
  * player in a view that is not his own. That is no fault. A puff that reaches into the ground or
  * into a wheel ends there in a straight line, as every particle of the game does. That is no fault
- * either. Under each vehicle lies one round shadow, with no second, smaller one in it. Known from
- * the model of the Jeep, and no fault of a picture: its far aerial is a thin line that is broken.
+ * either. Where a vehicle is near enough to see its shadow, it is one round one, with no second,
+ * smaller one in it; far away it fades. Known from the model of the Jeep, and no fault of a
+ * picture: its far aerial is a thin line that is broken.
  *
  * <ul>
  *   <li>{@code f43_effects_truck_exhaust}: six cells, the exhaust stack behind the truck's cab from

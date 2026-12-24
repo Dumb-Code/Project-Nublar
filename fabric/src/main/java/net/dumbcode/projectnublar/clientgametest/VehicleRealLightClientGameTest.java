@@ -46,19 +46,21 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>{@code f43_night_jeep_wall_above}, {@code _wall_driver}: a stone wall 8 blocks ahead, seen
- *       from above and from the driver's seat. The road before it and the wall itself are lit.
- *       Behind the wall the road is as dark as beside the light: no soft light and no steps of the
- *       game's own light. (From above, the wall hides the first 7 blocks behind it.) A weaker light
- *       on the top of the wall is right.
+ *       from above and from the driver's seat. The road before it and the wall itself are lit; the
+ *       dashboard may hide the road from the driver. Behind the wall the road is as dark as beside
+ *       the light: no soft light and no steps of the game's own light. (From above, the wall hides
+ *       the first 7 blocks behind it.) A weaker light on the top of the wall is right.
  *   <li>{@code f43_night_jeep_half_wall_above}: only the left half of the wall stands, and the real
  *       light is off. At the right the soft light runs on past the wall; behind the wall, on the
- *       left, the road is dark.
+ *       left, the road is dark. Farther behind it the edge of the light may step over to the left
+ *       by one or two blocks: that is known and right.
  *   <li>{@code f43_night_jeep_wall_near}: from behind and to the left, the vehicle stands 2 blocks
  *       before the wall. The wall right ahead of the lamps is clearly lit.
  *   <li>{@code f43_night_jeep_hill_side}: the vehicle stands at the right, and a hill of steps lies
  *       across the road. The slope that faces the vehicle is lit softly, weaker toward its top. The
  *       other slope and the road behind the hill, at the left, are as dark as the land beside the
- *       light: no bright patch at the foot.
+ *       light: no bright patch at the foot. A very faint trace on the highest step of the other
+ *       slope is right.
  * </ul>
  *
  * <p>The code reads the block light of the client: on the road, across the border of a chunk

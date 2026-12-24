@@ -50,21 +50,25 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Each file but one is a sheet of cells with a white gap between them. Where the camera stands
  * beside the vehicle the player's seat is empty, because the game never draws the tested player in
- * a view that is not his own. That is no fault. Under each vehicle on the ground lies one round
- * shadow, with no second, smaller one in it. Known from the model of the Jeep, and no fault of a
- * picture: its far aerial is a thin line that is broken.
+ * a view that is not his own. That is no fault. Where a vehicle is on the ground and near enough to
+ * see its shadow, it is one round one, with no second, smaller one in it. Known from the model of
+ * the Jeep, and no fault of a picture: its far aerial is a thin line that is broken.
  *
  * <ul>
  *   <li>{@code f43_jump_jeep}, {@code f43_jump_truck}: six cells.
  *       <ul>
- *         <li>Above left: the vehicle in the air just behind a ramp, seen from its side. No wheel
- *             touches the ground, and the nose points up or straight ahead.
+ *         <li>Above left: the vehicle as it leaves a ramp, seen from its side. The front wheels are
+ *             in the air, and the nose points up or straight ahead. The rear wheels can still be
+ *             over the ramp or right at its edge.
  *         <li>Above middle: the same flight with the gas held, near its end. The nose points down.
  *         <li>Above right: a landing on the nose. Many short bright orange sparks fly away from
  *             under the vehicle.
- *         <li>Below left: the player in his vehicle from outside, just after a landing with the
- *             brake held. Low grey dust goes away from the wheels to all sides, and there is no
- *             spark. The nose can still point up a little.
+ *         <li>Below left: from behind and above, 5 ticks after the rear wheels have come down from
+ *             a jump with the brake held. The vehicle has rolled on and is farther up in the cell;
+ *             the truck can be cut by its edge. Behind it on the stone lie two low rings of grey
+ *             dust side by side, one where each rear wheel came down, wider than a wheel and open
+ *             to all sides. More dust of the other wheels can lie ahead of them, and there is no
+ *             spark.
  *         <li>Below middle: the vehicle in the middle of a long slope of slabs, from its side. The
  *             body lies along the slope: the line under its doors has the same tilt as the edge of
  *             the slope, and every wheel stands on the slope.
@@ -109,6 +113,14 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
 
     /** The dust waits for the drawn wheel, but for no more than 10 ticks. */
     private static final int LANDING_TICKS = 10;
+
+    /**
+     * The picture of the dust comes so many ticks after the rear wheels have thrown it up. Its ring
+     * grows by 0.15 block in a tick, while its puffs fade and break up into specks. The product of
+     * width and cover is largest at 4 to 7 ticks; at 5 the ring is 1.5 blocks wide, without the
+     * width of its puffs, and the vehicle has rolled away from it.
+     */
+    private static final int RING_AGE = 5;
 
     private static final int LANDING_SPARK = 0xFFAC37;
     private static final int LEAST_SPARKS = 20;
@@ -353,6 +365,7 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
             // A braking tyre would smoke too.
             scene.release(VehicleKeys.BRAKE);
             run.ticks(LANDING_TICKS, landing::look);
+            landing.awaitPicture();
             landing.requireGood();
         }
     }
@@ -384,6 +397,13 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
                 cell,
                 new Vec3(eye.x, GROUND + 2.5, eye.z),
                 VehicleRun.beside(now.car(), middle, 0, 0));
+    }
+
+    /** Looks from behind and above at the place where the rear wheels have come down. */
+    private static void photographRings(
+            VehicleRun run, VehicleRun.Moment now, Vec3 rings, Consumer<NativeImage> cell) {
+        // The vehicle drives to higher x, so it is ahead of its dust and hides none of it.
+        run.pictureFrom(now.client(), cell, rings.add(-6, 5.5, 3.5), rings.add(2.5, 0.8, 0));
     }
 
     private static void anotherPlayerLands(VehicleScene scene) {
@@ -429,10 +449,16 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
     private static final class Landing {
         private final VehicleRun run;
 
-        /** Takes the picture of the tick after the first dust, or null for none. */
+        /** Takes the picture of the landing, or null for none. */
         private final @Nullable Consumer<NativeImage> cell;
 
+        /** The picture is one of the sparks, right after the first dust, and else of the dust. */
         private final boolean fromBeside;
+
+        /** The middle of the rear wheels when they threw up their dust, or null before that. */
+        private @Nullable Vec3 rings;
+
+        private int ringAge;
         private int dust;
         private int sparks;
         private double shake;
@@ -445,23 +471,46 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
         }
 
         void look(VehicleRun.Moment now) {
-            if (this.cell != null && this.dust > 0 && !this.isShown) {
+            if (this.cell != null && this.fromBeside && this.dust > 0 && !this.isShown) {
                 this.isShown = true;
-                if (this.fromBeside) {
-                    photograph(this.run, now, this.cell);
-                } else {
-                    this.run.pictureOutside(now.client(), this.cell, EAST + 35, 25);
-                }
+                photograph(this.run, now, this.cell);
             }
+            this.ringAge += this.rings == null ? 0 : 1;
             for (SingleQuadParticle puff : dustOf(now)) {
                 this.dust++;
-                requireAtALowWheel(now, puff);
+                int wheel = requireAtALowWheel(now, puff);
+                int axles = now.car().spec().wheelCount() / 2;
+                if (this.rings == null && wheel % axles == axles - 1) {
+                    this.rings =
+                            VehicleRun.contact(now.car(), axles - 1, END_OF_TICK)
+                                    .lerp(
+                                            VehicleRun.contact(
+                                                    now.car(), 2 * axles - 1, END_OF_TICK),
+                                            0.5);
+                }
+            }
+            if (this.cell != null && !this.fromBeside && this.ringAge == RING_AGE) {
+                this.isShown = true;
+                photographRings(this.run, now, this.rings, this.cell);
             }
             for (SingleQuadParticle spark : DrawnPuff.born(now.client(), DrawnPuff.SPARK)) {
                 DrawnPuff drawn = DrawnPuff.at(now.client(), spark, END_OF_TICK);
                 this.sparks += drawn != null && drawn.rgb() == LANDING_SPARK ? 1 : 0;
             }
             this.shake = Math.max(this.shake, shakeOf(now));
+        }
+
+        /** Goes on until the picture is taken, if the rear wheels came down late. */
+        void awaitPicture() {
+            if (!this.isShown) {
+                this.run.until(
+                        "the dust of its rear wheels is shown",
+                        LANDING_TICKS + RING_AGE,
+                        now -> {
+                            look(now);
+                            return this.isShown;
+                        });
+            }
         }
 
         void requireNoDustInTheAir(VehicleRun.Moment now) {
@@ -476,17 +525,20 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
                     .toList();
         }
 
-        private void requireAtALowWheel(VehicleRun.Moment now, SingleQuadParticle puff) {
+        /** Requires a new puff at a wheel that is down, and returns the index of the wheel. */
+        private int requireAtALowWheel(VehicleRun.Moment now, SingleQuadParticle puff) {
             DrawnPuff drawn = DrawnPuff.at(now.client(), puff, END_OF_TICK);
             require(drawn != null, "New dust never shows");
             double nearest = Double.POSITIVE_INFINITY;
             double height = 0;
+            int at = 0;
             for (int wheel = 0; wheel < now.car().spec().wheelCount(); wheel++) {
                 Vec3 low = VehicleRun.contact(now.car(), wheel, END_OF_TICK);
                 Vec3 way = drawn.place().subtract(low);
                 if (way.horizontalDistance() < nearest) {
                     nearest = way.horizontalDistance();
                     height = low.y - GROUND;
+                    at = wheel;
                 }
             }
             this.run.check(
@@ -497,6 +549,7 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
                     height < DOWN,
                     now.tick(),
                     "dust begins under a wheel that is drawn " + height + " above the ground");
+            return at;
         }
 
         /** Returns how far the setting "view_shake" moves the camera in the running tick. */

@@ -33,14 +33,15 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The player drives the vehicle with the gas held: up a ramp of slabs and off its side at 10
  * degrees, at a third, at two thirds and at all of its top speed; along the edge with two wheels
- * beyond it; and at top speed off a ramp of stairs and one of full blocks. The setting "view_shake"
- * is off, because the shake of a landing is wanted and no jank. In code:
+ * beyond it; at top speed off a ramp of stairs and one of full blocks; and at top speed straight up
+ * stairs of 8 blocks, which is as steep as a ramp can be. The setting "view_shake" is off, because
+ * the shake of a landing is wanted and no jank. In code:
  *
  * <ul>
  *   <li>from one frame to the next, with three frames in a tick, the drawn roll and the drawn pitch
  *       change by at most 6 degrees with the springs, and the height of the drawn middle by at most
  *       0.35 block; without the springs the roll changes by at most 2 degrees, and the pitch by
- *       what a ramp needs at that speed: at top speed 5.6 for the Jeep and 2.1 for the truck;
+ *       what a ramp needs at that speed: at top speed 5.6 for the Jeep and 3.8 for the truck;
  *   <li>no jerk: a turn or a rise of the drawn body in one tick that goes back in the next one is
  *       at most 1.27 degrees of pitch, 1.16 degrees of roll and 0.15 block; the height of the
  *       driver's own view goes back by at most 0.15 block too;
@@ -55,7 +56,10 @@ import org.jetbrains.annotations.Nullable;
  *       one tick in a row;
  *   <li>it is down at most 25 ticks after its last wheel is over the edge, and beside the ramp no
  *       tyre is drawn deeper than 0.2 in the ground;
- *   <li>20 ticks after its last wheel is down it stands level, and then the brake stops it.
+ *   <li>20 ticks after its last wheel is down it stands level, and then the brake stops it;
+ *   <li>straight up the high stairs the driver's view goes back by at most 0.15 block too, over the
+ *       top as well, and the vehicle lies on the stairs before its front wheels are at the top: it
+ *       is drawn at 35 degrees or more. There the log has a line of its own.
  * </ul>
  *
  * <p>In every third tick the roll is also read from the drawn corners of the body. The log has one
@@ -114,7 +118,8 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
      */
     private static final double SLOW_PITCH = 4.9;
 
-    private static final double PITCH_SHARE = 0.7;
+    private static final double JEEP_PITCH_SHARE = 0.7;
+    private static final double TRUCK_PITCH_SHARE = 1.25;
     private static final double PITCH_ROOM = 0.05;
 
     /** The largest moves that go back in the next tick, as in the unit test of the body. */
@@ -184,6 +189,17 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
     /** The vehicle leaves the ramp at this angle. */
     private static final float ANGLE = 10;
+
+    /** The high stairs: as steep as a ramp can be, and longer than the truck is high. */
+    private static final int HIGH = 8;
+
+    private static final int CLIMB_LIMIT_TICKS = 60;
+
+    /**
+     * Before its front wheels are at the top, the vehicle is drawn at least this steep; 44 is
+     * right.
+     */
+    private static final double STAIR_PITCH = 35;
 
     /** The way of a vehicle over the edge. */
     private enum Way {
@@ -281,6 +297,10 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                         part(scene, drive.name(), () -> overTheEdge(scene, drive, sheets));
                     }
                 }
+                part(
+                        scene,
+                        VehicleRun.word(kind) + ": high stairs",
+                        () -> straightUpHighStairs(scene, kind));
                 scene.part("the sheets", () -> sheets.save(scene));
             }
             scene.report();
@@ -375,6 +395,92 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         }
     }
 
+    /** Returns how much of a move goes back in the next one. */
+    private static double back(double move, double next) {
+        return move * next < 0 ? Math.min(Math.abs(move), Math.abs(next)) : 0;
+    }
+
+    /** The height of the driver's own view from tick to tick. */
+    private static final class Eyes {
+        private final VehicleRun run;
+        private double height = Double.NaN;
+        private double move;
+
+        /** The most that went back in the next tick, in blocks. */
+        private double jerk;
+
+        Eyes(VehicleRun run) {
+            this.run = run;
+        }
+
+        void look(VehicleRun.Moment now) {
+            double before = this.height;
+            this.height = VehicleRun.view(now.client(), END_OF_TICK).place().y;
+            if (Double.isNaN(before)) {
+                return;
+            }
+            double oldMove = this.move;
+            this.move = this.height - before;
+            double wentBack = back(oldMove, this.move);
+            this.run.check(
+                    wentBack <= VIEW_JERK,
+                    now.tick(),
+                    "the driver's view jerks: it moves up by "
+                            + oldMove
+                            + " and then by "
+                            + this.move);
+            this.jerk = Math.max(this.jerk, wentBack);
+        }
+    }
+
+    /**
+     * Straight up a stair ramp of 45 degrees at top speed, until the last wheels are over its top.
+     * The ramp can throw the vehicle up there; the landing is no part of this drive.
+     */
+    private static void straightUpHighStairs(VehicleScene scene, VehicleKind kind) {
+        Ramp.clear(scene, RAMP_WEST, RAMP_EAST, RAMP_NORTH, RAMP_SOUTH, HEIGHT);
+        Ramp.STAIRS.build(scene, RAMP_WEST, HIGH, RAMP_EAST, RAMP_NORTH, RAMP_SOUTH);
+        double top = VehicleRun.topSpeed(kind);
+        UUID id = parked(scene, kind, 1, new Vec3(START_X, GROUND, 0.5), EAST);
+        scene.hold(VehicleKeys.GAS);
+        scene.rollAt(id, top);
+        String name = VehicleRun.word(kind) + " straight up stairs of " + HIGH + " blocks";
+        try (VehicleRun run = new VehicleRun(scene, id, name)) {
+            run.atMost(top);
+            Eyes eyes = new Eyes(run);
+            double[] steepest = {0};
+            int ticks =
+                    run.until(
+                            "its last wheels are at the top",
+                            CLIMB_LIMIT_TICKS,
+                            now -> {
+                                eyes.look(now);
+                                VehicleEntity car = now.car();
+                                double[] wheels = car.spec().wheelForward();
+                                if (car.getX() + wheels[0] <= RAMP_WEST + HIGH) {
+                                    double pitch =
+                                            VehicleProbe.stance(car, END_OF_TICK).groundPitch();
+                                    steepest[0] = Math.max(steepest[0], pitch);
+                                }
+                                double last = car.getX() + wheels[wheels.length - 1];
+                                return last > RAMP_WEST + HIGH;
+                            });
+            run.check(
+                    steepest[0] > STAIR_PITCH,
+                    "with its front wheels on the stairs it is drawn at only "
+                            + steepest[0]
+                            + " degrees");
+            Constants.LOG.info(
+                    "Playtest edge {}: {} ticks, view back {}, steepest {}",
+                    name,
+                    ticks,
+                    eyes.jerk,
+                    steepest[0]);
+        } finally {
+            Ramp.clear(scene, RAMP_WEST, RAMP_EAST, RAMP_NORTH, RAMP_SOUTH, HIGH);
+        }
+    }
+
     /** Looks at three frames of each tick of a drive and keeps the largest value of each. */
     private static final class Crossing {
         private final VehicleRun run;
@@ -396,8 +502,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         private @Nullable Vec3 place;
         private @Nullable Pose pose;
         private Pose move = new Pose(0, 0, 0);
-        private double view;
-        private double viewMove;
+        private final Eyes eyes;
 
         // The turns of the roll: its last end and the way that it takes now.
         private double end;
@@ -426,7 +531,6 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         private double pitchJerk;
         private double rollJerk;
         private double heightJerk;
-        private double viewJerk;
         private double leastWay = Double.POSITIVE_INFINITY;
         private double mostWay = Double.NEGATIVE_INFINITY;
         private double deepest;
@@ -447,6 +551,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
         Crossing(VehicleRun run, Case drive, Sheets sheets, DrawnVehicle level, float yaw) {
             this.run = run;
+            this.eyes = new Eyes(run);
             this.drive = drive;
             this.sheets = sheets;
             this.level = level;
@@ -564,8 +669,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         private void requireNoJerk(VehicleRun.Moment now) {
             Pose before = this.pose;
             this.pose = Pose.of(now.car());
-            double oldView = this.view;
-            this.view = VehicleRun.view(now.client(), END_OF_TICK).place().y;
+            this.eyes.look(now);
             // Above 0 the roll goes to the left.
             this.lean = -this.drive.side * this.pose.roll;
             if (before == null) {
@@ -600,31 +704,16 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
             this.pitchJerk = Math.max(this.pitchJerk, pitch);
             this.rollJerk = Math.max(this.rollJerk, rolled);
             this.heightJerk = Math.max(this.heightJerk, rose);
-
-            double oldMove = this.viewMove;
-            this.viewMove = this.view - oldView;
-            double viewed = back(oldMove, this.viewMove);
-            this.run.check(
-                    viewed <= VIEW_JERK,
-                    now.tick(),
-                    "the driver's view jerks: it moves up by "
-                            + oldMove
-                            + " and then by "
-                            + this.viewMove);
-            this.viewJerk = Math.max(this.viewJerk, viewed);
         }
 
         /** Returns how far the model may pitch in a frame after the way of this tick. */
         private double mostPitchPerFrame(VehicleEntity car) {
             require(this.place != null, "The way of the tick is not known");
             double way = car.position().subtract(this.place).horizontalDistance();
-            double climb = PITCH_SHARE * Math.toDegrees(way / car.spec().wheelbase());
+            double share =
+                    this.drive.kind == VehicleKind.JEEP ? JEEP_PITCH_SHARE : TRUCK_PITCH_SHARE;
+            double climb = share * Math.toDegrees(way / car.spec().wheelbase());
             return Math.max(SLOW_PITCH, climb) / FRAMES + PITCH_ROOM;
-        }
-
-        /** Returns how much of a move goes back in the next one. */
-        private static double back(double move, double next) {
-            return move * next < 0 ? Math.min(Math.abs(move), Math.abs(next)) : 0;
         }
 
         /** The other checks read the tilt that the renderer gets. Here is what it draws of it. */
@@ -851,7 +940,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     this.pitchJerk,
                     this.rollJerk,
                     this.heightJerk,
-                    this.viewJerk,
+                    this.eyes.jerk,
                     this.turns,
                     this.leastWay,
                     this.mostWay,
