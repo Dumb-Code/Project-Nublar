@@ -7,6 +7,8 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.NodeSupport;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.PathProbe;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
@@ -46,7 +48,7 @@ import java.util.function.Predicate;
  *       fence; a species whose clearance box is wider than that footprint still gets the box test on the
  *       cells beside it.</li>
  *   <li>A node a herd member's clearance box does not fit at is {@link PathType#BLOCKED}
- *       ({@link BodyFit.PathProbe#fitsAt}). Vanilla sizes the body check in whole blocks (3 high for a 2.6
+ *       ({@link PathProbe#fitsAt}). Vanilla sizes the body check in whole blocks (3 high for a 2.6
  *       hitbox) and takes a trapdoor or carpet as passable without a collision test, so it routes a
  *       Gallimimus through gaps 2.6-3.0 high that its 3.0 box forbids; the herd guard then stops the body
  *       there and the journey stalls (playtest 1 fix P6). The probe is made once per path computation
@@ -54,7 +56,7 @@ import java.util.function.Predicate;
  *       only on nodes vanilla accepted, reads blocks through the path's own region (no chunk loads), and
  *       vanilla caches the result per node for the path. The start node is used whatever its type
  *       (vanilla), so a body already in a tight spot can still path out to a node that fits.</li>
- *   <li>Cliff edges, for every dinosaur wider than one block (fix P12c, {@link BodyFit.NodeSupport}): a node
+ *   <li>Cliff edges, for every dinosaur wider than one block (fix P12c, {@link NodeSupport}): a node
  *       whose centre has no ground under it (for a Gallimimus: ground under only 1 of its 4 columns) is
  *       {@link PathType#BLOCKED}; a rim node (ground under the centre, a drop of more than one step
  *       beside it) is {@link PathType#DAMAGING_IN_NEIGHBOR} (malus 8; {@code DANGER_OTHER} before the 26.1
@@ -93,7 +95,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     /** Two heights this close are equal. In blocks. */
     private static final double EPSILON = 1.0E-4;
-    /** The highest step that the rim rules ({@link BodyFit.NodeSupport}) know, in blocks. */
+    /** The highest step that the rim rules ({@link NodeSupport}) know, in blocks. */
     private static final double RIM_STEP = 1.0;
     /** So far above the body vanilla looks for room before a rise. In blocks. */
     private static final double VANILLA_ROOM_ABOVE = 1.0;
@@ -111,9 +113,9 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private final Block highPost = BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get();
 
     /** The herd member's box test for the path being computed; {@code null} when the guard does not run for it. */
-    private @Nullable BodyFit.PathProbe probe;
+    private @Nullable PathProbe probe;
     /** The dinosaur's rim rules for the path being computed; {@code null} for a mob that is not a dinosaur or is one column wide. */
-    private @Nullable BodyFit.NodeSupport edges;
+    private @Nullable NodeSupport edges;
     /** Set while a node's blocks are typed when a fence in them was opened for a desperate animal. */
     private boolean fenceOpened;
     /** The highest rise that the body steps on this path, in blocks. */
@@ -776,7 +778,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     /**
      * Whether the body hangs over the edge of a step that it can take: under each column of the footprint lies
-     * ground at most one step of this body below its feet. The rim rules ({@link BodyFit.NodeSupport}) know steps
+     * ground at most one step of this body below its feet. The rim rules ({@link NodeSupport}) know steps
      * of one block only. Without this a 3-wide body finds no way up a higher bank, because its middle is still over
      * the low ground when its front stands on the bank.
      */
