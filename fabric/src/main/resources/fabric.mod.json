@@ -145,6 +145,7 @@
             "net.dumbcode.projectnublar.clientgametest.IncubatorWholeRunClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.IncubatorScreenStressClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.IncubatorNeighbourGlassClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.NublarTexturesClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.IncubatorCompatClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EditCoatsTurnAndLayersClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SynthesisReasonsAndPowerCutClientGameTest",

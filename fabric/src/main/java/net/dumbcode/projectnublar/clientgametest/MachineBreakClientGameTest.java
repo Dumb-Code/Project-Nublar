@@ -330,7 +330,7 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
     }
 
     /** Returns the client's block chips now. Client thread only. */
-    private static List<Particle> chips(Minecraft client) {
+    static List<Particle> chips(Minecraft client) {
         List<Particle> found = new ArrayList<>();
         try {
             Map<?, ?> groups = (Map<?, ?>) ENGINE_GROUPS.get(client.particleEngine);
@@ -347,13 +347,13 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
         return found;
     }
 
-    private static Set<Particle> chipSet(Minecraft client) {
+    static Set<Particle> chipSet(Minecraft client) {
         Set<Particle> set = Collections.newSetFromMap(new IdentityHashMap<>());
         set.addAll(chips(client));
         return set;
     }
 
-    private static Identifier sprite(Particle chip) {
+    static Identifier sprite(Particle chip) {
         try {
             return ((TextureAtlasSprite) SPRITE.get(chip)).contents().name();
         } catch (IllegalAccessException exception) {

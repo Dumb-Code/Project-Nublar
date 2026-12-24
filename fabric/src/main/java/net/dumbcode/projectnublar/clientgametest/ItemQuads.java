@@ -18,9 +18,9 @@ import net.minecraft.world.item.ItemStack;
 
 /** The faces that an item icon draws in a slot, read from its submitted draw commands. */
 final class ItemQuads extends SubmitNodeStorage {
-    private final List<BakedQuad> quads = new ArrayList<>();
+    final List<BakedQuad> quads = new ArrayList<>();
 
-    private ItemQuads() {}
+    ItemQuads() {}
 
     /**
      * Returns the faces of the stack's icon. Fails on an icon with no face or with a face that has
