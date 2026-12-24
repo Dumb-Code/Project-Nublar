@@ -2400,7 +2400,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("avillagerreachesabedbehindasequenceracablerowandanincubator", 300),
             machineTest("waterandlavaleaveeverylabblockstanding", 1200),
             machineTest(FeatureConditionGameTests.WRONG_NAME, 20),
-            configuredMachineTest(FeatureConditionGameTests.SWITCHED_OFF, 20));
+            configuredMachineTest(FeatureConditionGameTests.SWITCHED_OFF, 20),
+            speciesTest("theclimbposeofapartialtickistheposeofitsoneclockread"));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

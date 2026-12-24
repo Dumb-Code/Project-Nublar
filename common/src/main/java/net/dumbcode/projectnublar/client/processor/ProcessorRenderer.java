@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.processor.rule.ProcessorGlow;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -65,8 +66,8 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
     @Override
     protected float glowBrightness(ProcessorBlockEntity machine, float partialTick) {
         var level = machine.getLevel();
-        return ProcessorGlow.brightness(
-                machine.isActive(), level == null ? 0L : level.getGameTime(), partialTick);
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        return ProcessorGlow.brightness(machine.isActive(), (long) now, ClientClock.part(now));
     }
 
     @Override
@@ -75,14 +76,16 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
         var screens = (ProcessorScreens) renderState.getGeckolibData(SCREEN_STATE);
         screens.sampleInput(machine, this.itemModelResolver);
         var level = machine.getLevel();
-        long gameTime = level == null ? 0 : level.getGameTime();
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        long gameTime = (long) now;
+        float part = ClientClock.part(now);
         screens.sample(
                 machine.clock(EXTRACTION),
-                machine.progressFraction(EXTRACTION, gameTime, partialTick),
+                machine.progressFraction(EXTRACTION, gameTime, part),
                 machine.waterLevel(),
                 machine.getBlockPos(),
                 gameTime,
-                glowBrightness(machine, partialTick));
+                ProcessorGlow.brightness(machine.isActive(), gameTime, part));
     }
 
     @Override

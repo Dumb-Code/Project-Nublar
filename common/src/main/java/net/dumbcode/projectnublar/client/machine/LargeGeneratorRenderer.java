@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Bolt;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -138,10 +139,10 @@ public final class LargeGeneratorRenderer
         state.addGeckolibData(TEXTURE, LargeGeneratorDisplay.powered(view.reading) ? LIT : DARK);
         Level level = generator.getLevel();
         if (level instanceof BlockAndTintGetter blocks) {
-            long tick = level.getGameTime();
-            view.seconds = (tick + (double) partialTick) / SharedConstants.TICKS_PER_SECOND;
+            double now = ClientClock.now(level, partialTick);
+            view.seconds = now / SharedConstants.TICKS_PER_SECOND;
             view.draws.lighting.sample(
-                    blocks, generator.getBlockPos(), generator.getBlockState(), tick);
+                    blocks, generator.getBlockPos(), generator.getBlockState(), (long) now);
             state.addGeckolibData(VIEW, view);
         }
     }

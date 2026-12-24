@@ -345,7 +345,7 @@ final class EggPrinterScene {
      */
     Path pictureAt(String name, long shownTime) {
         try (Restore _ = hiddenHud()) {
-            this.context.runOnClient(client -> client.level.setTimeFromServer(shownTime - 1));
+            this.context.runOnClient(client -> ClientTime.set(client.level, shownTime - 1));
             return this.processor.capture(name);
         }
     }

@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -112,14 +113,16 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
         Level level = machine.getLevel();
         SequencerScreenState screens =
                 (SequencerScreenState) renderState.getGeckolibData(SCREEN_STATE);
-        long gameTime = level == null ? 0 : level.getGameTime();
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        long gameTime = (long) now;
+        float part = ClientClock.part(now);
         var sequence = machine.clock(SequencerMachine.SEQUENCE_TASK);
         var synthesis = machine.clock(SequencerMachine.SYNTHESIS_TASK);
         screens.clocks(sequence, synthesis);
         screens.sample(
-                machine.progressFraction(SequencerMachine.SEQUENCE_TASK, gameTime, partialTick),
+                machine.progressFraction(SequencerMachine.SEQUENCE_TASK, gameTime, part),
                 sequence.running(),
-                machine.progressFraction(SequencerMachine.SYNTHESIS_TASK, gameTime, partialTick),
+                machine.progressFraction(SequencerMachine.SYNTHESIS_TASK, gameTime, part),
                 synthesis.running());
         screens.doorAngle =
                 level == null
@@ -129,7 +132,7 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
                                 machine.screenFlipGameTime(),
                                 machine.doorAngleAtFlip(),
                                 gameTime,
-                                partialTick);
+                                part);
     }
 
     @Override

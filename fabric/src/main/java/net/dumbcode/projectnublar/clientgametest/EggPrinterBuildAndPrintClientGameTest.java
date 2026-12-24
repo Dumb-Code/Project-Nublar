@@ -207,14 +207,14 @@ public final class EggPrinterBuildAndPrintClientGameTest implements FabricClient
 
     private static Set<Identifier> sprites(EggPrinterScene scene, long shownTime) {
         return scene.context.computeOnClient(client -> {
-            client.level.setTimeFromServer(shownTime - 1);
+            ClientTime.set(client.level, shownTime - 1);
             return Pictures.submittedItemSprites(client, MASTER);
         });
     }
 
     private static int eggHeight(EggPrinterScene scene, long shownTime) {
         return scene.context.computeOnClient(client -> {
-            client.level.setTimeFromServer(shownTime - 1);
+            ClientTime.set(client.level, shownTime - 1);
             PixelBox egg =
                     Pictures.submittedItemBox(
                             client,

@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.printer.rule.PrintFacts.EggOutput;
 import net.dumbcode.projectnublar.printer.rule.PrintState;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
@@ -129,9 +130,9 @@ public final class EggPrinterScreen extends MachineScreen<EggPrinterMenu> {
         return (System.nanoTime() - this.openedAt) / NANOS_PER_SECOND;
     }
 
-    private long gameTime() {
+    private double gameTime(float partialTick) {
         Level level = this.menu.machine().getLevel();
-        return level == null ? 0L : level.getGameTime();
+        return level == null ? partialTick : ClientClock.now(level, partialTick);
     }
 
     /** Draws the fill textures, upgrade frames and guidance behind the vanilla slot items. */
@@ -154,7 +155,9 @@ public final class EggPrinterScreen extends MachineScreen<EggPrinterMenu> {
         restoreOccupiedWell(graphics, this.menu.getSlot(EggPrinterMachine.SLOT_BONE_MEAL));
         EggOutput output = eggOutput();
         RunClock clock = this.menu.machine().clock(EggPrinterMachine.PRINT_TASK);
-        float printed = clock.fractionAt(gameTime(), partialTick);
+        float gamePart = this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        double shown = gameTime(gamePart);
+        float printed = clock.fractionAt((long) shown, ClientClock.part(shown));
         float progress = EggPrinterScreenRules.eggProgress(output, printed);
         this.showTime = EggPrinterScreenRules.showTime(output, progress);
         extractEgg(graphics, EggPrinterScreenRules.eggFillPx(progress));
@@ -315,7 +318,7 @@ public final class EggPrinterScreen extends MachineScreen<EggPrinterMenu> {
 
     private void updateTooltips() {
         RunClock clock = this.menu.machine().clock(EggPrinterMachine.PRINT_TASK);
-        int done = clock.ticksAt(gameTime());
+        int done = clock.ticksAt((long) gameTime(0));
         int total = clock.runTimeTicks();
         this.chipSlot.update(total);
         this.sensorSlot.update(0);

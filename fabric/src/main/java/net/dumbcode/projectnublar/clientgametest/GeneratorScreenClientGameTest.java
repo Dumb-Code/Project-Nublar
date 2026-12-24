@@ -100,7 +100,7 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
                             + BOLT_PULSE_PEAK_TICK;
             try {
                 scene.context.runOnClient(client -> {
-                    client.level.setTimeFromServer(pulseTime);
+                    ClientTime.set(client.level, pulseTime);
                     requireOnReadout(client, demand, supply);
                 });
                 scene.machines.pointAtGui(2, 2);
@@ -111,7 +111,7 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
                                 client.level.getGameTime() == pulseTime,
                                 "The pulse clock advanced during capture"));
             } finally {
-                scene.context.runOnClient(client -> client.level.setTimeFromServer(gameTime));
+                scene.context.runOnClient(client -> ClientTime.set(client.level, gameTime));
             }
         } finally {
             server.runCommand("tick unfreeze");

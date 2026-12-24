@@ -41,6 +41,7 @@ import net.dumbcode.projectnublar.network.c2s.MoveIncubatorEggPacket;
 import net.dumbcode.projectnublar.network.c2s.PlaceIncubatorEggPacket;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -224,7 +225,7 @@ public final class IncubatorScreen extends MachineScreen<IncubatorMenu> {
 
     private long gameTime() {
         Level level = menu.incubator().getLevel();
-        return level == null ? 0 : level.getGameTime();
+        return level == null ? 0 : ClientClock.ticks(level, 0);
     }
 
     // The drawing.

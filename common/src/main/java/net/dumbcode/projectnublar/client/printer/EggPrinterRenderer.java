@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
 import net.dumbcode.projectnublar.printer.rule.PrinterFrame;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -111,14 +112,17 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
             EggPrinterBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         PrinterView view = (PrinterView) renderState.getGeckolibData(SCREEN_STATE);
         var level = machine.getLevel();
-        view.platform.sample(machine, level == null ? 0 : level.getGameTime(), partialTick);
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        long gameTime = (long) now;
+        float part = ClientClock.part(now);
+        view.platform.sample(machine, gameTime, part);
         view.screens.sample(
                 machine.isPowered(),
                 machine.eggShow(),
                 machine.clock(EggPrinterMachine.PRINT_TASK),
                 machine.dye().body(),
-                level == null ? 0 : level.getGameTime(),
-                partialTick);
+                gameTime,
+                part);
     }
 
     /** Draws the two front panels only during a print. */

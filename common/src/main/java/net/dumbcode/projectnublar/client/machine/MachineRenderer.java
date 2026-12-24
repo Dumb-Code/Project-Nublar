@@ -27,6 +27,7 @@ import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -339,9 +340,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * Returns how bright the glow mask shows in this frame: 1 shows the whole mask, a lower value
      * fades it over the texture, 0 or less shows none. The renderer calls it for each frame that
      * draws the model of a machine that glows ({@link #glows}). A pulse reads synced values and
-     * the level's game time, as {@link #addPoseData} does, so every client shows the same glow;
-     * it runs on each frame, so it makes no objects. The base returns {@link #STEADY_GLOW}: a
-     * steady glow.
+     * the display clock, as {@link #addPoseData} does. It runs on each frame, so it makes no
+     * objects. The base returns {@link #STEADY_GLOW} for a steady glow.
      *
      * @param machine     the machine
      * @param partialTick the part of the next tick that has passed, 0 to 1
@@ -617,7 +617,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         boolean assembled = machine.isAssembled();
         boolean powered = machine.isPowered();
         Level level = machine.getLevel();
-        long gameTime = level == null ? 0 : level.getGameTime();
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        long gameTime = (long) now;
         if (!view.checkedScreens) {
             // Bounds and status-only views need no screen state until the model actually draws.
             view.screens = createScreenState();
@@ -626,9 +627,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         ScreenState screens = view.screens;
         view.showScreens = showsScreens(assembled, screens);
         if (screens != null) {
-            double frameSeconds = (gameTime + (double) partialTick) / ScreenTimes.TICKS_PER_SECOND;
+            double frameSeconds = now / ScreenTimes.TICKS_PER_SECOND;
             screens.step(frameSeconds, machine.isActive(), powered,
-                    ScreenState.flipAgeTicks(machine.powerFlipGameTime(), gameTime, partialTick));
+                    ScreenState.flipAgeTicks(machine.powerFlipGameTime(), gameTime,
+                            ClientClock.part(now)));
             renderState.addGeckolibData(SCREEN_STATE, screens);
         }
         float light = housingLight(assembled, powered, dark, screens);
@@ -819,7 +821,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             MachineView view = view(machine);
             StatusDisplay status = view.status;
             if (status.update(machine,
-                    Objects.requireNonNull(machine.getLevel()).getGameTime())) {
+                    ClientClock.ticks(Objects.requireNonNull(machine.getLevel()), partialTick))) {
                 view.joinPanelBox(machine.getBlockPos());
             }
             renderState.addGeckolibData(STATUS, status);
@@ -852,7 +854,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         }
         MachineView view = this.views.get(machine);
         Level level = machine.getLevel();
-        return view != null && level != null && level.getGameTime() <= view.handoverEnd;
+        return view != null && level != null && ClientClock.ticks(level, 0) <= view.handoverEnd;
     }
 
     /** Returns true while the master's block state has {@code ANIMATED} true. */

@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.power.rule.BreakerRule;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -417,7 +418,7 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
      */
     public void read(LargeGeneratorDisplay.Reading into, float partialTick) {
         Objects.requireNonNull(into);
-        long now = gameTime();
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
         into.set(
                 breakerState(),
                 isSyncedBurning(),
@@ -428,10 +429,10 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
                 syncedCapacity >= 0 ? syncedCapacity : getEnergyStorage().getCapacity(),
                 loadDemandFePerTick(),
                 loadSupplyFePerTick(),
-                litItemTicksLeft(now),
+                litItemTicksLeft((long) now),
                 syncedLitItemBurnTicks(),
-                (now - stateGameTime) + partialTick,
-                (now - litChangeGameTime) + partialTick);
+                (float) (now - stateGameTime),
+                (float) (now - litChangeGameTime));
     }
 
     @Override

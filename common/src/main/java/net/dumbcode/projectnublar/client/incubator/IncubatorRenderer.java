@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -152,9 +153,11 @@ public final class IncubatorRenderer extends MachineRenderer<IncubatorBlockEntit
             IncubatorBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         IncubatorView view = (IncubatorView) renderState.getGeckolibData(SCREEN_STATE);
         var level = machine.getLevel();
-        long gameTime = level == null ? 0 : level.getGameTime();
-        view.nest.sample(machine, gameTime, partialTick);
-        view.screen.sample(machine, view.housingLight(), gameTime, partialTick);
+        double now = level == null ? partialTick : ClientClock.now(level, partialTick);
+        long gameTime = (long) now;
+        float part = ClientClock.part(now);
+        view.nest.sample(machine, gameTime, part);
+        view.screen.sample(machine, view.housingLight(), gameTime, part);
     }
 
     /** Draws the progress on the screen. Its colours have the fade of a power change in them. */

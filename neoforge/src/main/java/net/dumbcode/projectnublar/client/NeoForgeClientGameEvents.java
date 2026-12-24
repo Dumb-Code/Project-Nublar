@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
@@ -83,7 +84,9 @@ public final class NeoForgeClientGameEvents {
      */
     @SubscribeEvent
     public static void tickHoverBox(ClientTickEvent.Post event) {
-        HoverBoxOverlay.clientTick(Minecraft.getInstance());
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientClock.clientTick(minecraft.level, minecraft.isPaused());
+        HoverBoxOverlay.clientTick(minecraft);
     }
 
     /**

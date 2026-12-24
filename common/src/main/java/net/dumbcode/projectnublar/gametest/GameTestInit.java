@@ -2919,6 +2919,8 @@ public final class GameTestInit {
                 () -> SolidBlockGameTests::aBucketOfWaterDoesNotReplaceACable);
         TEST_FUNCTIONS.register("avillagerreachesabedbehindasequenceracablerowandanincubator",
                 () -> SolidBlockGameTests::aVillagerReachesABedBehindASequencerACableRowAndAnIncubator);
+        TEST_FUNCTIONS.register("theclimbposeofapartialtickistheposeofitsoneclockread",
+                () -> EggOpeningGameTests::theClimbPoseOfAPartialTickIsThePoseOfItsOneClockRead);
     }
 
     private GameTestInit() {

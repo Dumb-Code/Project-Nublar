@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EggVisual;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -105,7 +106,7 @@ public final class EggShellEntity extends Entity {
             return;
         }
         long start = entityData.get(START);
-        if (level().getGameTime() - start < EggOpening.OPEN_TICKS
+        if (ClientClock.ticks(level(), 0) - start < EggOpening.OPEN_TICKS
                 && level().getEntity(entityData.get(BABY_ID)) instanceof Dinosaur baby) {
             baby.beginEggClimb(start, getYRot());
             linked = true;
@@ -164,7 +165,8 @@ public final class EggShellEntity extends Entity {
     public Matrix4f piecePose(int piece, float partialTick) {
         refreshPieces();
         Objects.checkIndex(piece, pieces.length);
-        float ticks = Math.max(0, level().getGameTime() - entityData.get(START) + partialTick);
+        double now = ClientClock.now(level(), partialTick);
+        float ticks = (float) Math.max(0, now - entityData.get(START));
         return EggOpening.piecePose(model, piece, ticks).rotateLocalY(modelTurn(getYRot()));
     }
 

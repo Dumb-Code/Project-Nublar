@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -402,7 +403,8 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
             }
             int rows = GeneratorMenu.boltLitRows(demand, supply);
             if (rows > 0) {
-                int frame = GeneratorMenu.pulseFrame(level == null ? 0L : level.getGameTime());
+                long tick = level == null ? 0L : ClientClock.ticks(level, 0);
+                int frame = GeneratorMenu.pulseFrame(tick);
                 int unlit = this.bolt.height() - rows;
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, boltPulse[frame],
                         this.bolt.width(), this.bolt.height(), 0, unlit, x, y + unlit,

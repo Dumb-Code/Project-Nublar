@@ -445,7 +445,7 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
             String name) {
         fixture.context.runOnClient(client -> {
             var machine = sequencer(client.level);
-            client.level.setTimeFromServer(machine.screenFlipGameTime() + ticks - 1);
+            ClientTime.set(client.level, machine.screenFlipGameTime() + ticks - 1);
             GeneratorLookClientGameTest.requireInView(client, MASTER);
             var state =
                     client.getBlockEntityRenderDispatcher()

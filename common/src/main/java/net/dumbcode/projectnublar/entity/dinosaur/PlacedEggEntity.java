@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -553,7 +554,9 @@ public final class PlacedEggEntity extends Entity {
                 broken
                         ? 0
                         : EggTimeline.stage(
-                                getStartGameTime(), getHatchGameTime(), level().getGameTime());
+                                getStartGameTime(),
+                                getHatchGameTime(),
+                                ClientClock.ticks(level(), 0));
         if (lastLook == null
                 || !lastLook.eggModel().equals(model)
                 || lastLook.tintRgb() != tint
@@ -567,10 +570,12 @@ public final class PlacedEggEntity extends Entity {
 
     /** Returns the interpolated shell angle in degrees. Broken shells stay still. */
     public float rockDegrees(float partialTick) {
-        return isBroken()
-                ? 0
-                : EggTimeline.rockDegrees(
-                        getStartGameTime(), getHatchGameTime(), level().getGameTime(), partialTick);
+        if (isBroken()) {
+            return 0;
+        }
+        double now = ClientClock.now(level(), partialTick);
+        return EggTimeline.rockDegrees(
+                getStartGameTime(), getHatchGameTime(), (long) now, ClientClock.part(now));
     }
 
     private enum Action {

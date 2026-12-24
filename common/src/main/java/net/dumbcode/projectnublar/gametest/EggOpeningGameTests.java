@@ -24,6 +24,7 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /** Server GameTests for the temporary shell and the hatchling's first steps. */
@@ -122,6 +123,32 @@ public final class EggOpeningGameTests {
             helper.runAfterDelay(
                     EggOpening.OPEN_TICKS + tick, () -> checkWalking(helper, baby, start, isLast));
         }
+    }
+
+    /** The frame fraction moves the baby from tick 50 to 50.5 exactly once. */
+    public static void theClimbPoseOfAPartialTickIsThePoseOfItsOneClockRead(GameTestHelper helper) {
+        Dinosaur baby = EggTestSupport.hatchEgg(helper, egg());
+        helper.runAfterDelay(50, () -> checkClimbPose(helper, baby));
+    }
+
+    private static void checkClimbPose(GameTestHelper helper, Dinosaur baby) {
+        EggOpening.BabyPose pose =
+                EggOpening.baby(
+                        50.5F,
+                        Dinosaur.serverEggModel(baby.getType()),
+                        baby.modelBounds(),
+                        baby.scaleFactor());
+        float turn = EggShellEntity.modelTurn(baby.yBodyRot);
+        Matrix4f expected =
+                new Matrix4f()
+                        .rotationY(turn)
+                        .translate(0, pose.up(), -pose.forward())
+                        .rotateX((float) Math.toRadians(pose.tiltDegrees()))
+                        .scale(pose.scale())
+                        .rotateY(-turn);
+        Matrix4f actual = baby.eggClimbPose(0.5F);
+        helper.assertTrue(actual != null && expected.equals(actual, 1.0E-6F), "pose at tick 50.5");
+        helper.succeed();
     }
 
     private static void requestStep(Dinosaur baby) {

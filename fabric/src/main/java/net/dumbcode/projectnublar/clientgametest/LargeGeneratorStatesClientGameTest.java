@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Reading;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -442,6 +443,7 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
                         return time;
                     });
             this.context.waitFor(client -> client.level.getGameTime() == now);
+            this.context.runOnClient(client -> ClientClock.restart(client.level));
         }
 
         /** Lets the ticks run again. */

@@ -44,6 +44,7 @@ import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -137,7 +138,10 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 client -> MenuScreens.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new));
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 HoverBoxOverlay.LAYER_ID, HoverBoxOverlay::extract);
-        ClientTickEvents.END_CLIENT_TICK.register(HoverBoxOverlay::clientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
+            ClientClock.clientTick(minecraft.level, minecraft.isPaused());
+            HoverBoxOverlay.clientTick(minecraft);
+        });
         // The controls screen lists only registered categories; the record that vanilla registers
         // equals MachineKeys.CATEGORY, which the key holds.
         KeyMapping.Category.register(MachineKeys.CATEGORY.id());
