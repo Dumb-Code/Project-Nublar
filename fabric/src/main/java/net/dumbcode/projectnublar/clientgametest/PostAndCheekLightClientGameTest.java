@@ -53,8 +53,10 @@ import net.minecraft.world.phys.Vec3;
  *       Security Fence Post, 8 blocks high.
  *   <li>{@code w34_g5_low_diagonal_day_1} to {@code w34_g5_high_diagonal_night_2}: the middle of a
  *       post that a wire turns by 45 degrees. {@code _1} shows the first post of the run and {@code
- *       _2} the other one, each from the side with no wire in front. The rings that hold the wires
- *       have the same light on both sides of the post as the other parts that face that way.
+ *       _2} the other one, each from the side from which its wires go away. In {@code _2} a wire
+ *       still crosses the left edge of the post; the log leaves its pixels out. The rings that hold
+ *       the wires have the same light on both sides of the post as the other parts that face that
+ *       way.
  *   <li>{@code w34_g5_cheek_left} and {@code w34_g5_cheek_right}: the head of an adult Velociraptor
  *       that roars, from each side. The skin between the upper and the lower jaw, behind the teeth,
  *       has the light of the head round it, and looks the same in both pictures. {@code
@@ -223,8 +225,8 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
                 LINK_TIMEOUT_TICKS);
 
         logLight(name + " post at 45 degrees", faces(scene, base));
-        // Each side of the post that has no wire in front of it: the wires go from the first post
-        // to the south-east, and from the other one to the north-west.
+        // The wires go from the first post to the south-east, and from the other one to the
+        // north-west, so each camera looks along them. One still crosses the edge of a post.
         List<BlockPos> posts = List.of(base, other);
         for (String time : List.of("day", "night")) {
             setTime(scene, time);
@@ -574,6 +576,7 @@ public final class PostAndCheekLightClientGameTest implements FabricClientGameTe
                 }
                 return isHidden;
             });
+            require(!left.isEmpty(), name + ": something covers every face");
         }
         return left;
     }

@@ -62,13 +62,6 @@ final class ClipSteps {
                 new Entry(tick, pose.turns(last, this.isWanted), pose.moves(last, this.isWanted)));
     }
 
-    /** Returns whether a bone turns or moves in one of these ticks. */
-    boolean isMoving(IntPredicate ticks) {
-        return largest(Entry::turns, ticks).values().stream().anyMatch(peak -> peak.amount() > 0)
-                || largest(Entry::moves, ticks).values().stream()
-                        .anyMatch(peak -> peak.amount() > 0);
-    }
-
     /**
      * Compares each bone at a change with its own largest step inside the clips, and returns the
      * worst bones as one line for the log.

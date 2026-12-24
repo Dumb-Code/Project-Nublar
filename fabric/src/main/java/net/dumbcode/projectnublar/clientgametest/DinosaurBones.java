@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import com.geckolib.animation.RawAnimation;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
+import java.util.StringJoiner;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.client.Minecraft;
@@ -25,6 +27,28 @@ final class DinosaurBones extends GeoRenderLayer<Dinosaur, Void, LivingEntityRen
                 DinosaurPasses.findOrAdd(client, animal, DinosaurBones.class, DinosaurBones::new);
         bones.poses.start();
         return bones.poses;
+    }
+
+    /** Returns each controller with its clip and its place on the timeline. Client thread only. */
+    static String clipTimes(Dinosaur animal) {
+        StringJoiner times = new StringJoiner(", ");
+        animal.getAnimatableInstanceCache()
+                .getManagerForId(animal.getId())
+                .getAnimationControllers()
+                .forEach((name, controller) -> {
+                    RawAnimation clip = controller.getCurrentRawAnimation();
+                    times.add(
+                            clip == null
+                                    ? name + " stands"
+                                    : "%s plays %s at %.4f s"
+                                            .formatted(
+                                                    name,
+                                                    clip.getAnimationStages()
+                                                            .getFirst()
+                                                            .animationName(),
+                                                    controller.getCurrentTimelineTime()));
+                });
+        return times.toString();
     }
 
     @Override

@@ -100,6 +100,17 @@ record BonePose(double age, Matrix4f model, Map<String, Bone> bones) {
         return largest;
     }
 
+    /** Returns the pitch and the yaw of a bone against its parent, with its rest pose, as text. */
+    String angles(String bone) {
+        Bone found = this.bones.get(bone);
+        if (found == null) {
+            return bone + " is not in this model";
+        }
+        Vector3f angles = found.turn().getEulerAnglesZYX(new Vector3f());
+        return "%s pitch %.2f, yaw %.2f"
+                .formatted(bone, Math.toDegrees(angles.x), Math.toDegrees(angles.y));
+    }
+
     /** Returns the angle between two turns. A bone with no size has no turn: 0. */
     static double degrees(Quaternionf from, Quaternionf to) {
         double dot =

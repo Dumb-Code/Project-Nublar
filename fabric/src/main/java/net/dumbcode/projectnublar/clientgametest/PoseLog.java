@@ -33,6 +33,13 @@ final class PoseLog {
         this.poses.add(pose);
     }
 
+    /** Returns every pose since the last look, in the order of drawing. */
+    List<BonePose> takeAll() {
+        List<BonePose> all = List.copyOf(this.poses);
+        this.poses.clear();
+        return all;
+    }
+
     /** Returns the last pose since the last look, or nothing when the game drew none. */
     Optional<BonePose> takeLast() {
         Optional<BonePose> last =

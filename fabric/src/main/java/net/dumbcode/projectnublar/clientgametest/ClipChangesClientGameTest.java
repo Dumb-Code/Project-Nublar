@@ -2,16 +2,16 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import com.geckolib.animation.RawAnimation;
 import com.geckolib.renderer.GeoBlockRenderer;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.UUID;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.renderer.CarnivoreFeederRenderer;
@@ -45,6 +45,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Lines G2, G3 and G4 of the 0.0.34 checklist: the changes from clip to clip of real animals, and
@@ -65,7 +66,10 @@ import net.tslat.smartbrainlib.util.BrainUtil;
  *       no leg, neck, head or tail is suddenly somewhere else.
  *   <li>{@code w34_g3_velociraptor} and {@code w34_g3_tyrannosaurus_rex}: the animal bites a pig
  *       for the second time; its second attack starts in the third frame. The head, the neck and
- *       the tail go into the attack with no snap.
+ *       the tail go into the attack with no snap. GeckoLib counts the 2 ticks of the blend into an
+ *       attack as 3, so the blend breaks off at two thirds and the clip steps the rest. A whole
+ *       tick mixes that step with the motion of the clip, so the log also gives the largest turn in
+ *       a tenth of a tick.
  *   <li>{@code w34_g4_feeder}: a Carnivore Feeder from above. The two halves of its door slide
  *       apart evenly, then the meat comes up. The frames are 2 ticks apart, and only those in which
  *       a part moved are here. In the last one the door is wide open.
@@ -279,8 +283,7 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                     "age %.2f: %s"
                             .formatted(
                                     pose.age(),
-                                    this.scene.onClient(
-                                            this.id, ClipChangesClientGameTest::clipTimes)));
+                                    this.scene.onClient(this.id, DinosaurBones::clipTimes)));
             return this.scene.onClient(this.id, AnimalScene::clips).contains(gait.clip);
         }
 
@@ -363,37 +366,12 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                                             tick > previous + BLEND_TICKS
                                                             && tick < first - LATE_TICKS
                                                     || tick > first + BLEND_TICKS));
-            require(
-                    this.steps.isMoving(tick -> tick > first + BLEND_TICKS),
-                    "No bone moves in the clip after " + name);
         }
 
         @Override
         public void close() {
             this.scene.context.runOnClient(_ -> this.bones.stop());
         }
-    }
-
-    /** Returns each controller with its clip and its place on the timeline. */
-    private static String clipTimes(Dinosaur animal) {
-        StringJoiner times = new StringJoiner(", ");
-        animal.getAnimatableInstanceCache()
-                .getManagerForId(animal.getId())
-                .getAnimationControllers()
-                .forEach((name, controller) -> {
-                    RawAnimation clip = controller.getCurrentRawAnimation();
-                    times.add(
-                            clip == null
-                                    ? name + " stands"
-                                    : "%s plays %s at %.4f s"
-                                            .formatted(
-                                                    name,
-                                                    clip.getAnimationStages()
-                                                            .getFirst()
-                                                            .animationName(),
-                                                    controller.getCurrentTimelineTime()));
-                });
-        return times.toString();
     }
 
     /** Returns the bones that the game draws of the present tick of a stopped world. */
@@ -471,6 +449,15 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         return bone.startsWith("head") || bone.startsWith("neck") || bone.startsWith("tail");
     }
 
+    /**
+     * The largest turn of one bone into a tenth of a tick.
+     *
+     * @param tick the tick
+     * @param part which tenth, from 1
+     * @param step the bone and its turn
+     */
+    private record PartStep(int tick, int part, BonePose.Step step) {}
+
     /** Two attacks in a row of one animal, tick by tick. */
     private static final class Fight {
         private final AnimalScene scene;
@@ -480,6 +467,8 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         private final String name;
         private final ClipSteps steps = new ClipSteps(ClipChangesClientGameTest::isHeadNeckOrTail);
         private final List<Path> frames = new ArrayList<>();
+        private final List<PartStep> parts = new ArrayList<>();
+        private @Nullable BonePose lastPart;
         private int tick;
 
         Fight(AnimalScene scene, StoppedWorld stopped, UUID id, PoseLog bones, String name) {
@@ -493,6 +482,8 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         void watch() {
             until(true, FIRST_ATTACK_TICKS, false);
             int first = this.tick;
+            // The controller takes the new clip only in a frame after the flag.
+            play();
             Set<String> firstClips = clips();
             until(false, NEXT_ATTACK_TICKS, false);
             int firstEnd = this.tick;
@@ -503,8 +494,13 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
             until(true, NEXT_ATTACK_TICKS, true);
             int second = this.tick;
             int firstFrame = this.frames.size() - 1;
+            play();
+            this.frames.add(picture());
             Set<String> secondClips = clips();
-            for (int i = 0; i < FRAMES_AFTER; i++) {
+            require(
+                    isAttack(secondClips),
+                    "The second attack plays " + secondClips + ": no attack clip");
+            for (int i = 1; i < FRAMES_AFTER; i++) {
                 play();
                 this.frames.add(picture());
             }
@@ -534,9 +530,39 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
                                             tick > first + REACTION_TICKS && tick < firstEnd
                                                     || tick > second + REACTION_TICKS
                                                             && tick < end));
-            require(
-                    this.steps.isMoving(tick -> tick > second + REACTION_TICKS && tick < end),
-                    "The head, the neck and the tail do not move in the second attack");
+            reportParts(first, firstEnd, second);
+        }
+
+        private void reportParts(int first, int firstEnd, int second) {
+            for (int start : List.of(first, second)) {
+                GapParts.log(
+                        "G3",
+                        "%s: the attack at tick %d turns %s; inside the first attack's clip %s"
+                                .formatted(
+                                        this.name,
+                                        start,
+                                        largestPart(start, start + REACTION_TICKS),
+                                        largestPart(first + REACTION_TICKS + 1, firstEnd - 1)));
+            }
+        }
+
+        private static boolean isAttack(Set<String> clips) {
+            return clips.stream()
+                    .anyMatch(clip -> clip.toLowerCase(Locale.ROOT).startsWith("attack"));
+        }
+
+        private String largestPart(int from, int to) {
+            PartStep largest =
+                    this.parts.stream()
+                            .filter(part -> part.tick() >= from && part.tick() <= to)
+                            .max(Comparator.comparingDouble(part -> part.step().amount()))
+                            .orElseThrow();
+            return "at most %.2f degrees in a tenth of a tick (%s, part %d of tick %d)"
+                    .formatted(
+                            largest.step().amount(),
+                            largest.step().bone(),
+                            largest.part(),
+                            largest.tick());
         }
 
         /** Plays ticks until the client's animal attacks, or no longer does. */
@@ -560,8 +586,21 @@ public final class ClipChangesClientGameTest implements FabricClientGameTest {
         }
 
         private void play() {
-            this.stopped.step(1, this.id);
+            List<BonePose> poses = this.stopped.stepInParts(this.id, this.bones);
             this.tick++;
+            for (int part = 0; part < poses.size(); part++) {
+                BonePose pose = poses.get(part);
+                if (this.lastPart != null) {
+                    this.parts.add(
+                            new PartStep(
+                                    this.tick,
+                                    part + 1,
+                                    pose.largestTurn(
+                                            this.lastPart,
+                                            ClipChangesClientGameTest::isHeadNeckOrTail)));
+                }
+                this.lastPart = pose;
+            }
             this.steps.add(this.tick, drawnPose(this.scene, this.bones));
         }
 

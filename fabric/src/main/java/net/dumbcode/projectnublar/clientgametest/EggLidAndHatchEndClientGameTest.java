@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.BonePose.Step;
 import net.dumbcode.projectnublar.clientgametest.EggPrinterScene.Difference;
 import net.dumbcode.projectnublar.clientgametest.Pictures.PixelBox;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.Egg;
@@ -51,7 +52,9 @@ import org.joml.Vector3f;
  *   <li>{@code w34_e1_velociraptor} and {@code w34_e1_brachiosaurus}: nine ticks of a hatch, from 4
  *       ticks before the end of the climb to 4 after it. The baby stands up out of the open shell.
  *       From one frame to the next it must not jump to another place, turn round or change its size
- *       at once.
+ *       at once. The log gives for each tick the bone that turns most, the clips and the head.
+ *   <li>No picture: five more Velociraptors hatch in a world that runs, and {@link RunningHatches}
+ *       logs whether a head dips there, as a player would see it.
  *   <li>{@code w34_d6_<colour>_<number>} and {@code w34_e1_<species>_<tick>}: the single frames.
  * </ul>
  */
@@ -77,6 +80,7 @@ public final class EggLidAndHatchEndClientGameTest implements FabricClientGameTe
     /** The idle ghost before and after the move, as the largest difference of its mean colour. */
     private static final int SAME_SHADE = 3;
 
+    private static final String HEAD = "head";
     private static final int FIRST_TICK = 56;
     private static final int LAST_TICK = 64;
 
@@ -282,6 +286,7 @@ public final class EggLidAndHatchEndClientGameTest implements FabricClientGameTe
                 for (Species species : List.of(Species.VELOCIRAPTOR, Species.BRACHIOSAURUS)) {
                     parts.run("E1 " + species, () -> hatch(scene, species));
                 }
+                parts.run("E1 in a running world", () -> new RunningHatches(scene).run());
             }
         }
     }
@@ -293,22 +298,21 @@ public final class EggLidAndHatchEndClientGameTest implements FabricClientGameTe
         List<BabyFrame> frames = new ArrayList<>();
         try {
             Egg egg = scene.sure(scene.place(species, PlacedEggOpeningClientGameTest.SPOT));
-            scene.freeze();
-            scene.hatch(egg);
-            Opening opening = scene.onServer(level -> Opening.start(level, egg));
-            scene.look(opening.shown(), opening.view());
-            PoseLog bones =
-                    scene.context.computeOnClient(client ->
-                            DinosaurBones.start(
-                                    client, EggScene.dinosaur(client.level, opening.baby())));
-            try {
+            try (StoppedWorld stopped = new StoppedWorld(scene.context, scene.world)) {
+                scene.hatch(egg);
+                Opening opening = scene.onServer(level -> Opening.start(level, egg));
+                scene.look(opening.shown(), opening.view());
+                PoseLog bones =
+                        scene.context.computeOnClient(client ->
+                                DinosaurBones.start(
+                                        client, EggScene.dinosaur(client.level, opening.baby())));
+                // A stopped world draws the tick after the game time.
+                stopped.step(FIRST_TICK - 2, opening.baby());
                 for (int tick = FIRST_TICK; tick <= LAST_TICK; tick++) {
-                    // A frozen frame draws the tick after the game time.
-                    PlacedEggOpeningClientGameTest.stepTo(scene, opening, tick - 1);
+                    stopped.step(1, opening.baby());
                     frames.add(babyFrame(scene, opening, bones, tick));
                     strip.add(scene.picture(name + "_" + tick), 1);
                 }
-            } finally {
                 scene.context.runOnClient(_ -> bones.stop());
             }
         } finally {
@@ -344,8 +348,16 @@ public final class EggLidAndHatchEndClientGameTest implements FabricClientGameTe
                     Math.toDegrees(Math.atan2(ahead.x, ahead.z)),
                     Math.toDegrees(Math.asin(ahead.y / ahead.length())),
                     ahead.length(),
-                    pose);
+                    pose,
+                    head(baby),
+                    DinosaurBones.clipTimes(baby));
         });
+    }
+
+    /** Returns where the entity looks, now and in the tick before. No bone follows it. */
+    private static String head(Dinosaur baby) {
+        return "entity pitch %.2f (before %.2f), head yaw %.2f (before %.2f)"
+                .formatted(baby.getXRot(), baby.xRotO, baby.yHeadRot, baby.yHeadRotO);
     }
 
     private static void report(String name, List<BabyFrame> frames) {
@@ -369,6 +381,22 @@ public final class EggLidAndHatchEndClientGameTest implements FabricClientGameTe
                                     frame.heading(),
                                     frame.tilt(),
                                     frame.size()));
+            Step most =
+                    before == null
+                            ? BonePose.NONE
+                            : frame.pose().largestTurn(before.pose(), BonePose.ALL);
+            GapParts.log(
+                    "E1",
+                    "%s tick %d: age %.3f, %s turns most, by %.2f degrees; bone %s; %s; %s"
+                            .formatted(
+                                    name,
+                                    frame.tick(),
+                                    frame.pose().age(),
+                                    most.bone(),
+                                    most.amount(),
+                                    frame.pose().angles(HEAD),
+                                    frame.head(),
+                                    frame.clips()));
             if (before != null) {
                 move.add(frame.tick(), frame.place().distanceTo(before.place()));
                 turn.add(
@@ -376,15 +404,32 @@ public final class EggLidAndHatchEndClientGameTest implements FabricClientGameTe
                         Math.abs(Mth.wrapDegrees(frame.heading() - before.heading())));
                 tilt.add(frame.tick(), Math.abs(frame.tilt() - before.tilt()));
                 growth.add(frame.tick(), Math.abs(frame.size() / before.size() - 1) * 100);
-                bone.add(
-                        frame.tick(),
-                        frame.pose().largestTurn(before.pose(), BonePose.ALL).amount());
+                bone.add(frame.tick(), most.amount());
             }
             before = frame;
         }
         for (Largest largest : List.of(move, turn, tilt, growth, bone)) {
             GapParts.log("E1", name + ": " + largest);
         }
+        reportEnd(name, frames);
+    }
+
+    /** Compares the two frames round the first tick after the climb. */
+    private static void reportEnd(String name, List<BabyFrame> frames) {
+        // A bone that dips for one tick turns far in both ticks and little over the two.
+        BonePose end = frames.get(EggOpening.OPEN_TICKS - FIRST_TICK).pose();
+        BonePose later = frames.get(EggOpening.OPEN_TICKS + 2 - FIRST_TICK).pose();
+        Step both = later.largestTurn(end, BonePose.ALL);
+        GapParts.log(
+                "E1",
+                "%s: from tick %d straight to %d %s turns most, by %.2f degrees, and the head %.2f"
+                        .formatted(
+                                name,
+                                EggOpening.OPEN_TICKS,
+                                EggOpening.OPEN_TICKS + 2,
+                                both.bone(),
+                                both.amount(),
+                                later.largestTurn(end, HEAD::equals).amount()));
     }
 
     /**
@@ -419,9 +464,18 @@ public final class EggLidAndHatchEndClientGameTest implements FabricClientGameTe
      * @param tilt how far its snout points up, in degrees
      * @param size the size of the model, 1 for the size of its file
      * @param pose its bones
+     * @param head where the entity looks
+     * @param clips its clips and their times
      */
     private record BabyFrame(
-            int tick, Vec3 place, double heading, double tilt, double size, BonePose pose) {}
+            int tick,
+            Vec3 place,
+            double heading,
+            double tilt,
+            double size,
+            BonePose pose,
+            String head,
+            String clips) {}
 
     /** The steps of one value from tick to tick. */
     private static final class Largest {

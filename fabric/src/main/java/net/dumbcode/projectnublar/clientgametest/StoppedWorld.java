@@ -8,16 +8,21 @@ import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.base.GeoRenderState;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.TickRateManager;
 
@@ -39,8 +44,14 @@ final class StoppedWorld implements AutoCloseable {
     /** The partial tick with which the game draws a stopped world. */
     private static final float STILL = 1;
 
-    /** Nearly a whole tick: GeckoLib moves no clip at 1. */
-    private static final float CLIP_TICK = 0.999F;
+    /**
+     * The clips go through a tick in ten parts, as in a game with many frames: a controller plays a
+     * whole frame at the speed that it had before it, so one long frame would leave a blend too
+     * fast. The last part is nearly a whole tick, because GeckoLib moves no clip at 1.
+     */
+    private static final float[] PARTS = {
+        0.1F, 0.2F, 0.3F, 0.4F, 0.5F, 0.6F, 0.7F, 0.8F, 0.9F, 0.999F
+    };
 
     private static final double CLIP_TICK_TOLERANCE = 0.02;
     private static final double TICKS_PER_SECOND = 20;
@@ -59,13 +70,18 @@ final class StoppedWorld implements AutoCloseable {
     StoppedWorld(ClientGameTestContext context, TestSingleplayerContext world) {
         this.context = context;
         this.world = world;
-        world.getServer().runCommand("tick freeze");
         context.runOnClient(_ -> isStopped = true);
+        world.getServer().runCommand("tick freeze");
         awaitStill(context);
         awaitClock();
     }
 
-    /** Ends the last tick of a step at once, not at the start of the next client tick. */
+    /**
+     * Ends the last tick of a step at once, not at the start of the next client tick. Without it a
+     * later frame of the same tick can have a smaller partial tick, and the clips go back: there
+     * GeckoLib 5.5.8 takes the wrong key for one frame ({@code
+     * AnimationPoint.findKeyframePointReverse}).
+     */
     private static void endStep(Minecraft client) {
         if (!isStopped || client.level == null) {
             return;
@@ -73,6 +89,10 @@ final class StoppedWorld implements AutoCloseable {
         TickRateManager ticks = client.level.tickRateManager();
         if (ticks.isFrozen() && !ticks.isSteppingForward()) {
             ticks.tick();
+        }
+        // The game tells its timer only after the next frame.
+        if (!ticks.runsNormally() && client.getDeltaTracker() instanceof DeltaTracker.Timer timer) {
+            timer.updateFrozenState(true);
         }
     }
 
@@ -96,15 +116,50 @@ final class StoppedWorld implements AutoCloseable {
     /** Runs ticks and waits until the client's animal and its clips have gone through each. */
     void step(int ticks, UUID animal) {
         for (int tick = 0; tick < ticks; tick++) {
-            int target = age(animal) + 1;
-            step();
-            require(age(animal) == target, "The client's animal is " + age(animal) + " ticks old");
-            this.context.runOnClient(client ->
-                    playClips(partialTick ->
-                            client.getEntityRenderDispatcher()
-                                    .extractEntity(
-                                            EggScene.dinosaur(client.level, animal), partialTick)));
+            step(animal);
+            this.context.runOnClient(client -> playClips(frames(client, animal), _ -> {}));
         }
+    }
+
+    /**
+     * Runs one tick as {@link #step(int, UUID)} does and returns the pose of each part of it. So a
+     * snap shows that a whole tick mixes with the motion of the clip.
+     *
+     * @param bones the running log of the animal's species
+     */
+    List<BonePose> stepInParts(UUID animal, PoseLog bones) {
+        step(animal);
+        return this.context.computeOnClient(client -> {
+            List<BonePose> poses = new ArrayList<>();
+            var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+            playClips(
+                    frames(client, animal),
+                    state -> {
+                        client.getEntityRenderDispatcher()
+                                .submit(
+                                        state,
+                                        camera,
+                                        0,
+                                        0,
+                                        0,
+                                        new PoseStack(),
+                                        new SubmitNodeStorage());
+                        poses.add(bones.takeLast().orElseThrow());
+                    });
+            return poses;
+        });
+    }
+
+    /** Runs one tick and requires that the client's animal lived through it, and only it. */
+    private void step(UUID animal) {
+        int target = age(animal) + 1;
+        step();
+        require(age(animal) == target, "The client's animal is " + age(animal) + " ticks old");
+    }
+
+    private static FrameReader<EntityRenderState> frames(Minecraft client, UUID animal) {
+        Dinosaur drawn = EggScene.dinosaur(client.level, animal);
+        return partialTick -> client.getEntityRenderDispatcher().extractEntity(drawn, partialTick);
     }
 
     /** Runs ticks and waits until the clips of the client's block have gone through each. */
@@ -112,13 +167,15 @@ final class StoppedWorld implements AutoCloseable {
         for (int tick = 0; tick < ticks; tick++) {
             step();
             this.context.runOnClient(client ->
-                    playClips(partialTick ->
-                            client.getBlockEntityRenderDispatcher()
-                                    .tryExtractRenderState(
-                                            client.level.getBlockEntity(block),
-                                            partialTick,
-                                            null,
-                                            true)));
+                    playClips(
+                            partialTick ->
+                                    client.getBlockEntityRenderDispatcher()
+                                            .tryExtractRenderState(
+                                                    client.level.getBlockEntity(block),
+                                                    partialTick,
+                                                    null,
+                                                    true),
+                            _ -> {}));
         }
     }
 
@@ -138,9 +195,12 @@ final class StoppedWorld implements AutoCloseable {
      * Moves the clips on by one tick, as a running game does in its frames.
      *
      * @param extract makes the render state of a partial tick, which moves the clips
+     * @param look gets the state of each part of the tick
+     * @param <S> the type of the render state
      * @throws IllegalStateException when a clip that plays on goes by another time than one tick
      */
-    private static void playClips(FrameReader extract) {
+    private static <S extends GeoRenderState> void playClips(
+            FrameReader<S> extract, Consumer<S> look) {
         // This starts a new clip and moves none.
         GeoRenderState still = Objects.requireNonNull(extract.read(STILL), "Nothing is drawn");
         AnimatableManager<?> manager =
@@ -150,7 +210,9 @@ final class StoppedWorld implements AutoCloseable {
         manager.getAnimationControllers()
                 .values()
                 .forEach(controller -> before.add(ClipTime.of(controller)));
-        extract.read(CLIP_TICK);
+        for (float part : PARTS) {
+            look.accept(extract.read(part));
+        }
         before.forEach(ClipTime::requireOneTick);
     }
 
@@ -179,11 +241,15 @@ final class StoppedWorld implements AutoCloseable {
         this.context.waitFor(client -> !client.level.tickRateManager().isFrozen());
     }
 
-    /** Makes the render state of a frame. */
+    /**
+     * Makes the render state of a frame.
+     *
+     * @param <S> the type of the state
+     */
     @FunctionalInterface
-    private interface FrameReader {
+    private interface FrameReader<S extends GeoRenderState> {
         /** Returns the state at a partial tick. */
-        GeoRenderState read(float partialTick);
+        S read(float partialTick);
     }
 
     /**
@@ -193,15 +259,21 @@ final class StoppedWorld implements AutoCloseable {
      * @param clip what it played
      * @param seconds its place on its timeline; below 0 when it stands before or after the clip
      * @param speed how fast it plays
+     * @param isBlend whether it blended into the clip, which has another speed than the clip
      */
     private record ClipTime(
-            AnimationController<?> controller, RawAnimation clip, double seconds, double speed) {
+            AnimationController<?> controller,
+            RawAnimation clip,
+            double seconds,
+            double speed,
+            boolean isBlend) {
         static ClipTime of(AnimationController<?> controller) {
             return new ClipTime(
                     controller,
                     controller.getCurrentRawAnimation(),
                     controller.getCurrentTimelineTime(),
-                    controller.getAnimationSpeed());
+                    controller.getAnimationSpeed(),
+                    controller.isTransitioning());
         }
 
         void requireOneTick() {
@@ -209,6 +281,7 @@ final class StoppedWorld implements AutoCloseable {
             var timeline = this.controller.getTimeline();
             boolean isPlayingOn =
                     this.clip != null
+                            && !this.isBlend
                             && this.clip == this.controller.getCurrentRawAnimation()
                             && this.controller.getPlayState() == PlayState.CONTINUE
                             && this.seconds >= 0;
