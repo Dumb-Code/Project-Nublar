@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
+import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
@@ -91,6 +92,12 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_EXTRACT_ID, () -> helper ->
                 IncubatorRunGameTests.aPipeTakesNothingOutOfTheIncubator(
                         helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.WRONG_NAME, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBredingGivesOneLineWithTheRecipeAndTheName(
+                        helper, new NeoForgeConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
+                        helper, new NeoForgeConditionProbe()));
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         GameTestInit.TEST_FUNCTIONS.register("largegeneratorhidesfromadisabledbridgelookup",

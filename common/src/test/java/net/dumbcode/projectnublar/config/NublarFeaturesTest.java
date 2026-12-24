@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.config;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,7 +34,24 @@ class NublarFeaturesTest {
 
     @Test
     void unknownSwitchIsOff() {
-        assertFalse(NublarFeatures.isEnabled("gametest_never"));
+        assertFalse(NublarFeatures.isEnabled("breding"));
+    }
+
+    @Test
+    void checkNameRefusesBreding() {
+        assertEquals("breeding", NublarFeatures.checkName("breeding").getOrThrow());
+        String error = NublarFeatures.checkName("breding").error().orElseThrow().message();
+        assertTrue(error.contains("breding"), error);
+    }
+
+    @Test
+    void checkNameTakesEachFeatureAndTheProbeName() {
+        assertEquals("gametest_never", NublarFeatures.NEVER_ON);
+        for (String name : List.of("breeding", "gametest_never")) {
+            assertEquals(name, NublarFeatures.checkName(name).getOrThrow());
+        }
+        syncBreeding(true);
+        assertFalse(NublarFeatures.isEnabled(NublarFeatures.NEVER_ON));
     }
 
     @Test

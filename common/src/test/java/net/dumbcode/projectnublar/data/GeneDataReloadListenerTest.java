@@ -59,6 +59,62 @@ class GeneDataReloadListenerTest {
     }
 
     @Test
+    void twoPacksHoldTheSameFileAndTheLineNamesThePackThatWins() {
+        checkBrokenFile("{\"genes\":{}}");
+    }
+
+    @Test
+    void aFileThatIsNotJsonIsNamedWithItsPack() {
+        checkBrokenFile("{");
+    }
+
+    private static void checkBrokenFile(String broken) {
+        var before = GeneTable.loaded().animals();
+        try {
+            WeightClassReloadTest.assertPackError(
+                    "gene_data",
+                    COW,
+                    BROWN,
+                    broken,
+                    (files, packs) ->
+                            new GeneDataReloadListener()
+                                    .apply(files, packs, InactiveProfiler.INSTANCE));
+            assertEquals(Map.of(), GeneTable.loaded().animals());
+        } finally {
+            GeneTable.publishLoaded(before);
+        }
+    }
+
+    @Test
+    void aColourOf45Point5AndOneOf99999999999AreLeftOutWithOneLineEach() {
+        Identifier pig = Identifier.withDefaultNamespace("pig");
+        Map<Identifier, JsonElement> files = new LinkedHashMap<>();
+        files.put(COW, json(BROWN));
+        files.put(WOLF, json(BROWN.replace("6175524", "45.5, 12")));
+        files.put(pig, json(BROWN.replace("6175524", "99999999999, 12")));
+        List<String> errors = new ArrayList<>();
+
+        var animals =
+                GeneDataReloadListener.readAll(
+                        files, Map.of(WOLF, "coats", pig, "coats"), errors::add);
+
+        assertEquals(
+                Map.of(EntityTypes.COW, new GeneData(Map.of(), Map.of("base", List.of(6_175_524)))),
+                animals);
+        assertEquals(2, errors.size(), errors::toString);
+        assertTrue(
+                errors.getFirst()
+                        .startsWith("Gene data file minecraft:wolf (data pack coats) left out: "),
+                errors::toString);
+        assertTrue(errors.getFirst().contains("45.5"), errors::toString);
+        assertTrue(
+                errors.getLast()
+                        .startsWith("Gene data file minecraft:pig (data pack coats) left out: "),
+                errors::toString);
+        assertTrue(errors.getLast().contains("99999999999"), errors::toString);
+    }
+
+    @Test
     void aLoadReplacesEveryAnimalAtOnce() {
         Map<EntityType<?>, GeneData> before = GeneTable.loaded().animals();
         GeneDataReloadListener listener = new GeneDataReloadListener();

@@ -78,6 +78,25 @@ class SpeciesReloadTest {
     }
 
     @Test
+    void twoPacksHoldTheSameFileAndTheLineNamesThePackThatWins() {
+        var before = SpeciesRegistry.records();
+        var config = CommentedConfig.inMemory();
+        NublarConfig.SERVER_SPEC.correct(config);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(config));
+        try {
+            WeightClassReloadTest.assertPackError(
+                    "species", COW_FILE, cowFile("lower").toString(), brokenCowFile().toString(),
+                    (files, packs) -> new SpeciesReloadListener()
+                            .apply(files, packs, InactiveProfiler.INSTANCE));
+            assertEquals(Map.of(), SpeciesRegistry.records());
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+            SpeciesRegistry.replace(before);
+            ReferenceReport.storeSpeciesFaults(ReferenceReport.SpeciesFaults.NONE);
+        }
+    }
+
+    @Test
     void renamingASetAndItsReferencePublishesOnlyTheCompletedReload() {
         var id = Constants.modLoc("triceratops");
         var renamed = Constants.modLoc("renamed");
@@ -93,12 +112,13 @@ class SpeciesReloadTest {
         NublarConfig.COMMON_SPEC.correct(config);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(config));
         try {
-            listener.apply(Map.of(id, json), null, null);
+            listener.apply(Map.of(id, json), ResourceManager.Empty.INSTANCE, InactiveProfiler.INSTANCE);
             SpeciesRegistry.replace(Map.of(EntityTypes.COW,
                     SpeciesData.CODEC.parse(JsonOps.INSTANCE, species).getOrThrow()));
             var previous = FossilTable.current();
             assertEquals(id, previous.species().getFirst().species());
-            listener.apply(Map.of(renamed, json), null, null);
+            listener.apply(Map.of(renamed, json), ResourceManager.Empty.INSTANCE,
+                    InactiveProfiler.INSTANCE);
             var between = FossilTable.current();
             species.getAsJsonObject("fossil").addProperty("fossil_set", renamed.toString());
             SpeciesRegistry.replace(Map.of(EntityTypes.COW,
@@ -108,7 +128,7 @@ class SpeciesReloadTest {
             assertEquals(id, reloaded.species());
             assertSame(FossilSetReloadListener.sets().get(renamed), reloaded.set());
         } finally {
-            listener.apply(oldSets, null, null);
+            listener.apply(oldSets, ResourceManager.Empty.INSTANCE, InactiveProfiler.INSTANCE);
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             SpeciesRegistry.replace(oldRecords);
         }
@@ -151,15 +171,27 @@ class SpeciesReloadTest {
             Map<Identifier, JsonElement> files,
             Function<Identifier, Optional<JsonElement>> builtInFiles,
             List<String> log) {
-        return SpeciesReloadListener.decodeAll(files, builtInFiles,
-                BuiltInRegistries.ENTITY_TYPE::getOptional, log::add);
+        return decodePack(files, builtInFiles, BuiltInRegistries.ENTITY_TYPE::getOptional, log);
+    }
+
+    private static Map<EntityType<?>, SpeciesData> decodePack(
+            Map<Identifier, JsonElement> files,
+            Function<Identifier, Optional<JsonElement>> builtInFiles,
+            Function<Identifier, Optional<EntityType<?>>> entityLookup,
+            List<String> log) {
+        Map<Identifier, String> names = new HashMap<>();
+        files.keySet().forEach(id -> names.put(id, "farm"));
+        BodyLines lines = new BodyLines();
+        return SpeciesReloadListener.decodeFiles(new PackNames.Files(files, names), builtInFiles,
+                entityLookup, ColourGates.DEFAULTS, log::add, lines.warnings()::add,
+                lines.sheets(WeightClassReloadListener.builtIn()), lines.references());
     }
 
     /** The one line of {@code log}, after a check that it starts with the left-out prefix. */
     private static String onlyLeftOutLine(List<String> log, Identifier fileId) {
         assertEquals(1, log.size(), "one line per broken file: " + log);
         String line = log.getFirst();
-        assertTrue(line.startsWith("Species file " + fileId + " left out: "), line);
+        assertTrue(line.startsWith("Species file " + fileId + " (data pack farm) left out: "), line);
         return line;
     }
 
@@ -195,10 +227,10 @@ class SpeciesReloadTest {
                 new StringReader(override), SpeciesReloadTest::neoForgeDecodesConditions);
         Map<Identifier, JsonElement> files = SpeciesReloadListener.withUnreadableFiles(
                 Map.of(), List.of(VELOCIRAPTOR_FILE), id -> skipped);
-        return SpeciesReloadListener.decodeAll(files, SpeciesReloadListener::builtInFile,
+        return decodePack(files, SpeciesReloadListener::builtInFile,
                 id -> id.equals(VELOCIRAPTOR_TYPE) ? Optional.of(EntityTypes.COW)
                         : Optional.empty(),
-                log::add);
+                log);
     }
 
     @Test
@@ -330,7 +362,7 @@ class SpeciesReloadTest {
         assertEquals(Optional.of("built_in"), loaded.get(EntityTypes.COW).clade());
         assertEquals(1, log.size(), "one line per broken file: " + log);
         String line = log.getFirst();
-        assertTrue(line.startsWith("Species file projectnublar:cow is broken: "), line);
+        assertTrue(line.startsWith("Species file projectnublar:cow (data pack farm) is broken: "), line);
         assertTrue(line.contains("field=group.group_size_min value=7"), line);
         assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
     }
@@ -347,7 +379,8 @@ class SpeciesReloadTest {
         assertEquals(1, log.size(), "one line per broken file: " + log);
         String line = log.getFirst();
         assertTrue(line.startsWith(
-                "Species file projectnublar:cow is broken: the file is not a JSON object"), line);
+                "Species file projectnublar:cow (data pack farm) is broken: "
+                        + "the file is not a JSON object"), line);
         assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
     }
 
@@ -447,7 +480,8 @@ class SpeciesReloadTest {
                 "the built-in velociraptor file loads, not the override's 60");
         assertEquals(1, log.size(), "one line per broken file: " + log);
         String line = log.getFirst();
-        assertTrue(line.startsWith("Species file projectnublar:velociraptor is broken: "), line);
+        assertTrue(line.startsWith(
+                "Species file projectnublar:velociraptor (data pack farm) is broken: "), line);
         assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
     }
 
@@ -523,7 +557,8 @@ class SpeciesReloadTest {
         assertEquals(new BodyProfile(425, 6, 0.55, 0.61), loaded.bodyProfile());
         assertEquals(1, lines.errors().size(), lines.toString());
         String line = lines.errors().getFirst();
-        assertTrue(line.startsWith("Species file projectnublar:velociraptor is broken: "), line);
+        assertTrue(line.startsWith(
+                "Species file projectnublar:velociraptor (data pack farm) is broken: "), line);
         assertTrue(line.contains("1 bad reference(s)"), line);
         assertEquals(List.of("projectnublar:velociraptor: 1 bad references:"
                 + " projectnublar:species/velociraptor.json body.weight_class huge (must be a class"
@@ -557,17 +592,19 @@ class SpeciesReloadTest {
     void aPackOnlySpeciesWithNoBodyGetsTheFallbackProfile() {
         BodyLines lines = new BodyLines();
 
-        Map<EntityType<?>, SpeciesData> loaded = SpeciesReloadListener.decodeAll(
-                Map.of(COW_FILE, cowFile("pack")), SpeciesReloadListener::builtInFile,
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesReloadListener.decodeFiles(
+                new PackNames.Files(Map.of(COW_FILE, cowFile("pack")), Map.of(COW_FILE, "farm")),
+                SpeciesReloadListener::builtInFile,
                 BuiltInRegistries.ENTITY_TYPE::getOptional, ColourGates.DEFAULTS,
                 lines.errors()::add, lines.warnings()::add,
-                lines.sheets(WeightClassReloadListener.builtIn()));
+                lines.sheets(WeightClassReloadListener.builtIn()), lines.references());
 
         SpeciesData cow = loaded.get(EntityTypes.COW);
         assertEquals(Optional.of("pack"), cow.clade());
         assertEquals(new BodyProfile(400, 8, 0.55, 0.5), cow.bodyProfile());
         assertEquals(1, lines.warnings().size(), lines.toString());
-        assertTrue(lines.warnings().getFirst().contains(COW_FILE.toString()), lines.toString());
+        assertTrue(lines.warnings().getFirst().startsWith(
+                "Species file projectnublar:cow (data pack farm) has no body block"), lines.toString());
         assertEquals(List.of(), lines.errors());
         assertEquals(List.of(), lines.infos());
     }
@@ -660,8 +697,9 @@ class SpeciesReloadTest {
     private static SpeciesData decodeShipped(Identifier fileId, JsonObject file,
                                              WeightClassSheet installed, BodyLines lines) {
         Identifier species = Identifier.parse(file.get("entity_type").getAsString());
-        Map<EntityType<?>, SpeciesData> loaded = SpeciesReloadListener.decodeAll(
-                Map.of(fileId, file), SpeciesReloadListener::builtInFile,
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesReloadListener.decodeFiles(
+                new PackNames.Files(Map.of(fileId, file), Map.of(fileId, "farm")),
+                SpeciesReloadListener::builtInFile,
                 id -> id.equals(species) ? Optional.of(EntityTypes.COW) : Optional.empty(),
                 ColourGates.DEFAULTS, lines.errors()::add, lines.warnings()::add,
                 lines.sheets(installed), lines.references());

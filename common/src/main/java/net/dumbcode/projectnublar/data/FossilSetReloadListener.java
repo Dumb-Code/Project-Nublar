@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.data;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import java.util.HashMap;
@@ -29,34 +28,23 @@ public final class FossilSetReloadListener extends SimpleJsonResourceReloadListe
         super(ExtraCodecs.JSON, FILES);
     }
 
-    /** Retains unreadable file ids for diagnostics while respecting loader resource conditions. */
-    @Override
-    protected Map<Identifier, JsonElement> prepare(ResourceManager manager, ProfilerFiller profiler) {
-        Map<Identifier, JsonElement> files = new HashMap<>(super.prepare(manager, profiler));
-        for (var resource : FILES.listMatchingResources(manager).entrySet()) {
-            Identifier id = FILES.fileToId(resource.getKey());
-            if (files.containsKey(id)) {
-                continue;
-            }
-            // A file skipped by its load conditions stays out; any other left-out file is
-            // broken, by the same check as the species files.
-            if (!SpeciesReloadListener.wasSkippedByLoadConditions(resource.getValue())) {
-                files.put(id, JsonNull.INSTANCE);
-            }
-        }
-        return files;
-    }
-
     /** Replaces all previously loaded sets, including any removed by this reload. */
     @Override
     protected void apply(Map<Identifier, JsonElement> files, ResourceManager manager,
                          ProfilerFiller profiler) {
-        sets = decodeAll(files, message -> Constants.LOG.error("{}", message));
+        var listed = PackNames.list(files, manager, FILES);
+        sets = decodeAll(listed.json(), listed.packs(), message -> Constants.LOG.error("{}", message));
     }
 
     /** Returns an immutable map of valid sets and sends one diagnostic per rejected file. */
     public static Map<Identifier, FossilSet> decodeAll(Map<Identifier, JsonElement> files,
                                                       Consumer<String> errorLog) {
+        return decodeAll(files, Map.of(), errorLog);
+    }
+
+    private static Map<Identifier, FossilSet> decodeAll(
+            Map<Identifier, JsonElement> files, Map<Identifier, String> packs,
+            Consumer<String> errorLog) {
         Map<Identifier, FossilSet> loaded = new HashMap<>();
         files.forEach((id, json) -> {
             DataResult<FossilSet> result = FossilSet.CODEC.parse(JsonOps.INSTANCE, json);
@@ -66,10 +54,11 @@ public final class FossilSetReloadListener extends SimpleJsonResourceReloadListe
                 if (errors.isEmpty()) {
                     loaded.put(id, set);
                 } else {
-                    errorLog.accept("Fossil set " + id + " left out: " + String.join("; ", errors));
+                    errorLog.accept("Fossil set " + PackNames.describe(id, packs)
+                            + " left out: " + String.join("; ", errors));
                 }
             } else {
-                errorLog.accept("Fossil set " + id + " left out: "
+                errorLog.accept("Fossil set " + PackNames.describe(id, packs) + " left out: "
                         + result.error().orElseThrow().message());
             }
         });

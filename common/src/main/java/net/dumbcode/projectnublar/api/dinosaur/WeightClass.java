@@ -7,6 +7,7 @@ import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.dumbcode.projectnublar.api.util.WholeNumber;
 
 /**
  * One weight class of the {@link WeightClassSheet}: the body values that species of about one size

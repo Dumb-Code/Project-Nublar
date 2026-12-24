@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.datagen;
 
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.GrowthClockTestEnvironment;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
@@ -2397,7 +2398,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("apickaxebreaksasequencerfasterthanahandandbothdropeverypart", 20),
             machineTest("abucketofwaterdoesnotreplaceacable", 20),
             machineTest("avillagerreachesabedbehindasequenceracablerowandanincubator", 300),
-            machineTest("waterandlavaleaveeverylabblockstanding", 1200));
+            machineTest("waterandlavaleaveeverylabblockstanding", 1200),
+            machineTest(FeatureConditionGameTests.WRONG_NAME, 20),
+            configuredMachineTest(FeatureConditionGameTests.SWITCHED_OFF, 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

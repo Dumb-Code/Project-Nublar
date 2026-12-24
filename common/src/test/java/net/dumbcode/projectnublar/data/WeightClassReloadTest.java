@@ -4,24 +4,36 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonElement;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
+import java.util.function.BiConsumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClassSheet;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.AbstractPackResources;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.profiling.InactiveProfiler;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -31,6 +43,7 @@ import org.apache.logging.log4j.core.appender.WriterAppender;
 import org.apache.logging.log4j.core.filter.ThresholdFilter;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -57,6 +70,11 @@ class WeightClassReloadTest {
     private final WeightClassReloadListener listener = new WeightClassReloadListener();
     private WeightClassSheet before;
 
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
     @BeforeEach
     void keepTheInstalledSheet() {
         before = WeightClassReloadListener.installed();
@@ -80,7 +98,7 @@ class WeightClassReloadTest {
         assertSame(good, WeightClassReloadListener.installed());
         assertEquals(Map.of("light", PACK_LIGHT), good.classes());
         assertEquals(1, errors.size(), errors::toString);
-        assertTrue(errors.getFirst().contains(FILE), errors::toString);
+        assertTrue(errors.getFirst().contains(FILE + " (data pack upper)"), errors::toString);
         assertTrue(errors.getFirst().contains("classes.light: wade_share: "), errors::toString);
     }
 
@@ -89,7 +107,9 @@ class WeightClassReloadTest {
         load(ONLY_LIGHT);
         WeightClassSheet good = WeightClassReloadListener.installed();
 
-        assertEquals(1, errorsOf(() -> load("{\"classes\": ")).size());
+        List<String> errors = errorsOf(() -> load("{\"classes\": "));
+        assertEquals(1, errors.size(), errors::toString);
+        assertTrue(errors.getFirst().contains(FILE + " (data pack upper)"), errors::toString);
         assertSame(good, WeightClassReloadListener.installed());
         assertEquals(1, errorsOf(() -> load(null)).size());
         assertSame(good, WeightClassReloadListener.installed());
@@ -105,7 +125,7 @@ class WeightClassReloadTest {
         assertEquals(Set.of("light", "medium", "heavy", "titanic"), sheet.classes().keySet());
         assertEquals(new WeightClass(2_400, 20, 0.55, 0.5), sheet.byName("heavy").orElseThrow());
         assertEquals(1, errors.size(), errors::toString);
-        assertTrue(errors.getFirst().contains(FILE), errors::toString);
+        assertTrue(errors.getFirst().contains(FILE + " (data pack upper)"), errors::toString);
     }
 
     @Test
@@ -137,11 +157,16 @@ class WeightClassReloadTest {
 
     /** Runs one data pack load; the top data pack has {@code text} as its file, or no file. */
     private void load(@Nullable String text) {
-        listener.apply(prepare(text), new OneFilePack(text), InactiveProfiler.INSTANCE);
+        listener.apply(prepare(text), ResourceManager.Empty.INSTANCE, InactiveProfiler.INSTANCE);
     }
 
     private DataResult<WeightClassSheet> prepare(@Nullable String text) {
-        return listener.prepare(new OneFilePack(text), InactiveProfiler.INSTANCE);
+        if (text == null) {
+            return listener.prepare(ResourceManager.Empty.INSTANCE, InactiveProfiler.INSTANCE);
+        }
+        try (var packs = twoPacks(Identifier.parse(FILE), ONLY_LIGHT, text)) {
+            return listener.prepare(packs, InactiveProfiler.INSTANCE);
+        }
     }
 
     /** Returns the lines that the mod logs as errors while {@code action} runs. */
@@ -167,46 +192,81 @@ class WeightClassReloadTest {
         return output.toString().lines().toList();
     }
 
-    /**
-     * The data packs of a server that hold the weight class file at most.
-     *
-     * @param text the text of the file; null for no file
-     */
-    private record OneFilePack(@Nullable String text) implements ResourceManager {
+    /** Runs the folder scan and checks the one mod error, apart from vanilla's JSON errors. */
+    static void assertPackError(
+            String folder,
+            Identifier id,
+            String good,
+            String broken,
+            BiConsumer<Map<Identifier, JsonElement>, ResourceManager> apply) {
+        FileToIdConverter files = FileToIdConverter.json(folder);
+        try (var packs = twoPacks(files.idToFile(id), good, good)) {
+            var parsed = scan(packs, files);
+            assertEquals(Set.of(id), parsed.keySet());
+            assertEquals(List.of(), errorsOf(() -> apply.accept(parsed, packs)));
+        }
+        try (var packs = twoPacks(files.idToFile(id), good, broken)) {
+            var parsed = scan(packs, files);
+            List<String> errors = errorsOf(() -> apply.accept(parsed, packs));
+            assertEquals(1, errors.size(), errors::toString);
+            assertTrue(errors.getFirst().contains(id + " (data pack upper)"), errors::toString);
+        }
+    }
+
+    private static Map<Identifier, JsonElement> scan(
+            ResourceManager packs, FileToIdConverter files) {
+        Map<Identifier, JsonElement> parsed = new HashMap<>();
+        SimpleJsonResourceReloadListener.scanDirectory(
+                packs, files, JsonOps.INSTANCE, ExtraCodecs.JSON, parsed);
+        return parsed;
+    }
+
+    private static MultiPackResourceManager twoPacks(Identifier file, String lower, String upper) {
+        return new MultiPackResourceManager(
+                PackType.SERVER_DATA,
+                List.of(
+                        new OneFilePack("lower", file, lower),
+                        new OneFilePack("upper", file, upper)));
+    }
+
+    /** One file in memory. Minecraft chooses the winner when two packs have the same file. */
+    private static final class OneFilePack extends AbstractPackResources {
+        private final Identifier file;
+        private final byte[] bytes;
+
+        OneFilePack(String name, Identifier file, String text) {
+            super(
+                    new PackLocationInfo(
+                            name, Component.literal(name), PackSource.DEFAULT, Optional.empty()));
+            this.file = file;
+            bytes = text.getBytes(StandardCharsets.UTF_8);
+        }
+
         @Override
-        public Optional<Resource> getResource(Identifier id) {
-            if (text == null || !id.toString().equals(FILE)) {
-                return Optional.empty();
+        public @Nullable IoSupplier<InputStream> getRootResource(String... path) {
+            return null;
+        }
+
+        @Override
+        public @Nullable IoSupplier<InputStream> getResource(PackType type, Identifier id) {
+            return file.equals(id) ? () -> new ByteArrayInputStream(bytes) : null;
+        }
+
+        @Override
+        public Set<String> getNamespaces(PackType type) {
+            return Set.of(file.getNamespace());
+        }
+
+        @Override
+        public void listResources(
+                PackType type, String namespace, String directory, ResourceOutput output) {
+            if (file.getNamespace().equals(namespace)
+                    && file.getPath().startsWith(directory + "/")) {
+                output.accept(file, () -> new ByteArrayInputStream(bytes));
             }
-            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-            return Optional.of(new Resource(null, () -> new ByteArrayInputStream(bytes)));
         }
 
         @Override
-        public Set<String> getNamespaces() {
-            return Set.of(Constants.MODID);
-        }
-
-        @Override
-        public List<Resource> getResourceStack(Identifier id) {
-            return getResource(id).stream().toList();
-        }
-
-        @Override
-        public Map<Identifier, Resource> listResources(
-                String directory, Predicate<Identifier> filter) {
-            return Map.of();
-        }
-
-        @Override
-        public Map<Identifier, List<Resource>> listResourceStacks(
-                String directory, Predicate<Identifier> filter) {
-            return Map.of();
-        }
-
-        @Override
-        public Stream<PackResources> listPacks() {
-            return Stream.empty();
-        }
+        public void close() {}
     }
 }

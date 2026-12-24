@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
+import net.dumbcode.projectnublar.api.util.WholeNumber;
 import net.minecraft.util.ExtraCodecs;
 
 /**
@@ -18,16 +19,10 @@ import net.minecraft.util.ExtraCodecs;
  * @param pieces the entries in file order, including names without a registered block
  */
 public record FossilSet(List<Entry> pieces) {
-    private static final Codec<Integer> WHOLE_NUMBER = Codec.DOUBLE.comapFlatMap(
-            value -> value == Math.rint(value) && value >= Integer.MIN_VALUE
-                    && value <= Integer.MAX_VALUE ? DataResult.success(value.intValue())
-                    : DataResult.error(() -> "Expected a whole number in the int range: " + value),
-            Integer::doubleValue);
-
     private static final Codec<Entry> PIECE_FIELDS = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("piece").forGetter(Entry::piece),
-            WHOLE_NUMBER.fieldOf("weight").forGetter(Entry::weight),
-            WHOLE_NUMBER.fieldOf("quantity_max").forGetter(Entry::quantityMax)
+            WholeNumber.CODEC.fieldOf("weight").forGetter(Entry::weight),
+            WholeNumber.CODEC.fieldOf("quantity_max").forGetter(Entry::quantityMax)
     ).apply(i, Entry::new));
     private static final Codec<Entry> PIECE_CODEC =
             strictObject(PIECE_FIELDS, Set.of("piece", "weight", "quantity_max"));

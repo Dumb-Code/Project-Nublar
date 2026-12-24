@@ -55,16 +55,19 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
             ProfilerFiller profilerFiller) {
         // First, so that an apply that fails leaves no faults of the load before it.
         ReferenceReport.clearDietFaults();
-        Constants.LOG.info("Apply Diet Assignment Data(processing {} file)...", elements.size());
+        var listed = PackNames.list(elements, resourceManager, FILE_TO_ID);
+        Constants.LOG.info("Apply Diet Assignment Data(processing {} file)...", listed.json().size());
         Set<String> itemIds = ReferenceReport.itemDescriptionIds();
         Map<Identifier, List<ReferenceReport.Fault>> faults = new HashMap<>();
         Map<Identifier, DinoDietData> newMap = new HashMap<>();
-        for (Map.Entry<Identifier, JsonElement> entry : elements.entrySet()) {
+        for (Map.Entry<Identifier, JsonElement> entry : listed.json().entrySet()) {
             Identifier fileId = entry.getKey();
             JsonElement element = entry.getValue();
             try {
                 if (!element.isJsonObject()) {
-                    Constants.LOG.error("Skipping Diet Assignment File {}: Root Element is not a JSON object", fileId);
+                    Constants.LOG.error(
+                            "Skipping Diet Assignment File {}: Root Element is not a JSON object",
+                            PackNames.describe(fileId, listed.packs()));
                     continue;
                 }
                 DinoDietData diet = parseDietData(fileId, element.getAsJsonObject());
@@ -73,7 +76,8 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
                 faults.put(fileId, faultsOf(fileId, unknown));
                 Constants.LOG.debug("Loaded diet {}", fileId);
             } catch (Exception e) {
-                Constants.LOG.error("Failed to parse diet type file: {} - Error: {}", fileId, e.getMessage());
+                Constants.LOG.error("Failed to parse diet type file: {} - Error: {}",
+                        PackNames.describe(fileId, listed.packs()), e.getMessage());
             }
         }
         dietDataMap = newMap;

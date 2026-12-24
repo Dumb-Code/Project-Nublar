@@ -14,9 +14,11 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.util.profiling.InactiveProfiler;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,6 +28,28 @@ import org.junit.jupiter.api.Test;
  */
 class DietReloadListenerTest {
     private static final Identifier VELOCIRAPTOR = Constants.modLoc("velociraptor");
+
+    @Test
+    void twoPacksHoldTheSameFileAndTheLineNamesThePackThatWins() {
+        checkBrokenFile("{}");
+    }
+
+    @Test
+    void aFileThatIsNotJsonIsNamedWithItsPack() {
+        checkBrokenFile("{");
+    }
+
+    private static void checkBrokenFile(String broken) {
+        TestBootstrap.ensure();
+        try {
+            WeightClassReloadTest.assertPackError(
+                    "diet", VELOCIRAPTOR, "{\"valid_food_items\":{}}", broken,
+                    (files, packs) -> new DietReloadListener()
+                            .apply(files, packs, InactiveProfiler.INSTANCE));
+        } finally {
+            ReferenceReport.clearDietFaults();
+        }
+    }
 
     @Test
     void aShippedDietFileReadsItsFoodsUnderItsFileId() throws IOException {

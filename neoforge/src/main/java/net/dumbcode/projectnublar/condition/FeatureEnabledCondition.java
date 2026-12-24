@@ -14,7 +14,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 /**
  * The NeoForge load condition {@code projectnublar:feature_enabled}: a recipe, loot table or
  * advancement with it loads only while its feature switch is on
- * ({@link NublarFeatures#isEnabled(String)}). An unknown switch is off.
+ * ({@link NublarFeatures#isEnabled(String)}). An unknown name gives a decode error.
  *
  * <pre>{@code
  * "neoforge:conditions": [{"type": "projectnublar:feature_enabled", "feature": "breeding"}]
@@ -27,9 +27,11 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  */
 public record FeatureEnabledCondition(String feature) implements ICondition {
 
-    /** The codec of the condition's fields: one non-empty string, {@code feature}. */
+    /** Checks that {@code feature} names a known switch. */
     public static final MapCodec<FeatureEnabledCondition> CODEC = RecordCodecBuilder.mapCodec(
-            instance -> instance.group(ExtraCodecs.NON_EMPTY_STRING.fieldOf("feature")
+            instance -> instance.group(ExtraCodecs.NON_EMPTY_STRING
+                            .validate(NublarFeatures::checkName)
+                            .fieldOf("feature")
                             .forGetter(FeatureEnabledCondition::feature))
                     .apply(instance, FeatureEnabledCondition::new));
 

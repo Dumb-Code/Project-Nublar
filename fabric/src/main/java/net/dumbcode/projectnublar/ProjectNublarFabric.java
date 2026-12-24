@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.data.WeightClassReloadListener;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
+import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorRunGameTests;
@@ -111,6 +112,12 @@ public class ProjectNublarFabric implements ModInitializer {
         GameTestInit.TEST_FUNCTIONS.register(IncubatorRunGameTests.PIPE_EXTRACT_ID, () -> helper ->
                 IncubatorRunGameTests.aPipeTakesNothingOutOfTheIncubator(
                         helper, FabricItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.WRONG_NAME, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBredingGivesOneLineWithTheRecipeAndTheName(
+                        helper, new FabricConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
+                FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
+                        helper, new FabricConditionProbe()));
         MachineFluidStorage.register();
         MachineItemLookup.register();
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",

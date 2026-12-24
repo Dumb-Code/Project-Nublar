@@ -81,9 +81,12 @@ public final class WeightClassReloadListener
     @Override
     protected DataResult<WeightClassSheet> prepare(
             ResourceManager manager, ProfilerFiller profiler) {
-        return manager.getResource(FILE)
-                .map(resource -> read(resource::open))
-                .orElseGet(() -> DataResult.error(() -> "no data pack has the file"));
+        var resource = manager.getResource(FILE).orElse(null);
+        if (resource == null) {
+            return DataResult.error(() -> FILE + " is broken: no data pack has the file");
+        }
+        String name = PackNames.inPack(FILE, resource.sourcePackId());
+        return read(resource::open).mapError(problem -> name + " is broken: " + problem);
     }
 
     /** Installs the loaded sheet, or what {@link #sheetAfter} gives for a file that is broken. */
@@ -110,8 +113,6 @@ public final class WeightClassReloadListener
         if (loaded instanceof DataResult.Error<WeightClassSheet> error) {
             errorLog.accept(
                     "Weight class file "
-                            + FILE
-                            + " is broken: "
                             + error.message()
                             + (lastGood != null
                                     ? "; the last good weight classes stay"

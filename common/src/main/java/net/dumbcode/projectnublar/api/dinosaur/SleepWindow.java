@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.dumbcode.projectnublar.api.util.WholeNumber;
 
 /**
  * One daily sleep window in day ticks. A window never crosses 24,000; none of the backlog's
