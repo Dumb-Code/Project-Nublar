@@ -206,6 +206,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private final int[] fuelSlots;
     private CompoundTag added = new CompoundTag();
     private MachineDye dye = MachineDye.NONE;
+    private boolean checkDyeAfterLoad;
     private final List<OutsideNeighbour> neighbours = new ArrayList<>(DIRECTIONS.length);
     private final List<OutsideNeighbour> outsideTargets = new ArrayList<>();
     private boolean neighboursKnown;
@@ -425,8 +426,25 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.dye = dye;
         if (this.level != null && !this.level.isClientSide()) {
             markForSave();
-            sendUpdate(this.level, this.worldPosition);
+            if (!updateDyed(this.level)) {
+                // A change from one dye to another keeps the same block model.
+                sendUpdate(this.level, this.worldPosition);
+            }
         }
+    }
+
+    /** A change of model already sends the colour with the new state. */
+    private boolean updateDyed(Level level) {
+        BlockState state = getBlockState();
+        boolean dyed = this.dye.body() != null;
+        if (!state.hasProperty(GeneratorBlock.DYED)
+                || state.getValue(GeneratorBlock.DYED) == dyed) {
+            return false;
+        }
+        level.setBlock(this.worldPosition, state.setValue(GeneratorBlock.DYED, dyed),
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        this.blockUpdatesSent++;
+        return true;
     }
 
     /**
@@ -517,6 +535,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.tripped = !isCreative() && input.getBooleanOr(TRIPPED_TAG, false);
         this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, this.rules.startsOff());
         BlockState state = getBlockState();
+        // A save can load before the chunk has installed this block entity.
+        this.checkDyeAfterLoad = syncedEnergy.isEmpty() && state.hasProperty(GeneratorBlock.DYED);
         this.burning = state.hasProperty(GeneratorBlock.LIT)
                 ? state.getValue(GeneratorBlock.LIT)
                 : !isCreative() && added().getBooleanOr(BURNING_TAG, false);
@@ -525,11 +545,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         loadAdded(added());
         // The rear door can be visible in a chunk that never gets a first server tick.
         if (this.rules == GeneratorRules.LARGE && syncedEnergy.isEmpty()) {
+            // A core taking its save keeps the load and loss reported at its new position.
             this.syncedEnergy = storage.getEnergy();
             this.syncedBurning = this.burning;
         } else {
             this.syncedEnergy = syncedEnergy.orElse(0);
             this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
+            this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
+            this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
+            this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
         }
         // The Large Generator's renderer reads the dye itself and has no block tint.
         if (this.rules != GeneratorRules.LARGE && this.level != null && this.level.isClientSide()
@@ -537,9 +561,6 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             // Rebuild the section so the frame shows the new colour.
             this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
-        this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
-        this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
-        this.lineLossPercent = input.getIntOr(SYNCED_LINE_LOSS_TAG, 0);
         this.fuelDisplay.read(input);
         readShown(input);
         this.syncsRead++;
@@ -598,6 +619,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
         long gameTime = level.getGameTime();
+        if (this.checkDyeAfterLoad) {
+            this.checkDyeAfterLoad = false;
+            updateDyed(level);
+            state = getBlockState();
+        }
         long elapsedTicks = gameTime - this.lastBurnGameTime;
         this.lastBurnGameTime = gameTime;
         if (isCreative()) {

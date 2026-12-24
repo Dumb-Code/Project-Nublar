@@ -359,6 +359,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private boolean cellsChecked;
     private final BlockPos handoverPos;
     private boolean handoverChecked;
+    /** The last report for the new location. Even NONE differs from no report. */
+    private @Nullable PowerLine lineBeforeHandover;
     /** The tasks whose last {@code canRun} check said yes. */
     private int runningTasks;
     /**
@@ -488,8 +490,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 return part;
             }
         }
-        this.handoverChecked = true;
+        finishHandover();
         return null;
+    }
+
+    private void finishHandover() {
+        this.handoverChecked = true;
+        if (this.lineBeforeHandover != null) {
+            applyPowerLine(this.lineBeforeHandover);
+            this.lineBeforeHandover = null;
+        }
     }
 
     boolean isHandoverPending() {
@@ -514,8 +524,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                     Objects.requireNonNull(part.handover())));
         }
         part.clearHandover();
-        this.handoverChecked = true;
         restoreParts(server);
+        finishHandover();
         setChanged();
         markSyncDirty();
         return true;
@@ -627,8 +637,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns the energy buffer at the current lab speed, which outside code
-     * can fill up to its size in one go while the machine is finished ({@link #isAssembled}),
-     * and cannot drain. A fill marks the chunk for saving, so the stored energy is saved.
+     * can fill in one go once the machine is assembled and has its own data. Outside code
+     * cannot drain the buffer. A fill marks the chunk for saving.
      */
     @Override
     public final EnergyStorage getEnergyStorage() {
@@ -1825,15 +1835,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.ratedDraw;
     }
 
-    /** Returns the free room in the buffer; 0 while the machine is not finished. */
+    /** Returns zero until the assembled machine has its own buffer. */
     @Override
     public final int roomFe() {
-        return isAssembled() ? Math.max(0, this.energy.getCapacity() - this.energy.getEnergy()) : 0;
+        return this.energy.canFill()
+                ? Math.max(0, this.energy.getCapacity() - this.energy.getEnergy()) : 0;
     }
 
     /**
-     * Fills the buffer through its {@code fill}, which takes nothing while the machine is not
-     * finished; a real fill counts as energy that came in for the five-second rule.
+     * Uses the same input rule as a cable. A real fill counts for the five-second rule.
      */
     @Override
     public final int fill(int amountFe) {
@@ -1849,6 +1859,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     @Override
     public final void powerLineChanged(PowerLine line) {
         Objects.requireNonNull(line, "line");
+        if (isHandoverPending()) {
+            // The network may stay quiet after this. Check the edge against the restored machine.
+            this.lineBeforeHandover = line;
+            return;
+        }
+        applyPowerLine(line);
+    }
+
+    private void applyPowerLine(PowerLine line) {
         PowerLine previous = this.powerLine;
         if (line == previous && line != PowerLine.LIT) {
             return;
@@ -2541,7 +2560,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         // Balm's fill reads the fixed capacity and transfer limit from its constructor.
         @Override
         public int fill(int maxFill, boolean simulate) {
-            if (maxFill <= 0 || !canFill()) {
+            if (maxFill <= 0) {
                 return 0;
             }
             int accepted = Math.min(maxFill, roomFe());
@@ -2551,10 +2570,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             return accepted;
         }
 
-        /** Returns false while the machine is not finished; {@code fill} asks this first. */
+        /** A handover would overwrite any FE that entered the temporary buffer. */
         @Override
         public boolean canFill() {
-            return isAssembled() && super.canFill();
+            return isAssembled() && !isHandoverPending() && super.canFill();
         }
 
         @Override

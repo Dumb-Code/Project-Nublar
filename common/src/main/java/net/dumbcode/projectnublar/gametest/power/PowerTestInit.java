@@ -903,6 +903,30 @@ public final class PowerTestInit {
                 () -> TurnedLabGameTests::aMirroredLargeGeneratorWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
         TEST_FUNCTIONS.register("amachinethataplayerplacesopensandtakesitemsatonce",
                 () -> TurnedLabGameTests::aMachineThatAPlayerPlacesOpensAndTakesItemsAtOnce);
+        TEST_FUNCTIONS.register("amirroredprintertolddarklosespowerafterfiveseconds",
+                () -> TurnedLabGameTests::aMirroredPrinterToldDarkLosesPowerAfterFiveSeconds);
+        TEST_FUNCTIONS.register("amirroredprintertoldliveclearsitssavedfault",
+                () -> TurnedLabGameTests::aMirroredPrinterToldLiveClearsItsSavedFault);
+        TEST_FUNCTIONS.register("amirroredprinterdistinguishesnolinefromnoreport",
+                () -> TurnedLabGameTests::aMirroredPrinterDistinguishesNoLineFromNoReport);
+        TEST_FUNCTIONS.register("amirroredprinterrefusesenergyuntilhandover",
+                () -> TurnedLabGameTests::aMirroredPrinterRefusesEnergyUntilHandover);
+        TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlytrip",
+                () -> TurnedLabGameTests::aMirroredGeneratorKeepsAnEarlyTrip);
+        TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlyhold",
+                () -> TurnedLabGameTests::aMirroredGeneratorKeepsAnEarlyHold);
+        TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlyride",
+                () -> TurnedLabGameTests::aMirroredGeneratorKeepsAnEarlyRide);
+        TEST_FUNCTIONS.register("earlyprinterlootatthemasterkeepspartsanddye",
+                () -> TurnedLabGameTests::earlyPrinterLootAtTheMasterKeepsPartsAndDye);
+        TEST_FUNCTIONS.register("earlyprinterlootatthesourcekeepspartsanddye",
+                () -> TurnedLabGameTests::earlyPrinterLootAtTheSourceKeepsPartsAndDye);
+        TEST_FUNCTIONS.register("earlygeneratorlootatthecorekeepsdyeandname",
+                () -> TurnedLabGameTests::earlyGeneratorLootAtTheCoreKeepsDyeAndName);
+        TEST_FUNCTIONS.register("earlygeneratorlootatthesourcekeepsdyeandname",
+                () -> TurnedLabGameTests::earlyGeneratorLootAtTheSourceKeepsDyeAndName);
+        TEST_FUNCTIONS.register("earlygeneratorlootatanothercellkeepsdyeandname",
+                () -> TurnedLabGameTests::earlyGeneratorLootAtAnotherCellKeepsDyeAndName);
     }
 
     private PowerTestInit() {

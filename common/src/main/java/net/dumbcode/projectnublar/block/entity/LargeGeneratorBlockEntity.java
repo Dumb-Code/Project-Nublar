@@ -207,8 +207,8 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         return false;
     }
 
-    /** Returns false until the core can check the source without loading a chunk. */
-    boolean takeHandover() {
+    /** Restores the core before work, loot or removal. Returns false if the source is away. */
+    public boolean takeHandover() {
         if (handoverChecked || !(level instanceof ServerLevel server)) {
             return true;
         }
@@ -216,12 +216,21 @@ public final class LargeGeneratorBlockEntity extends GeneratorBlockEntity
         if (part == null) {
             return handoverChecked;
         }
+        // The empty core starts off, so a trip on the new network first appears as a hold.
+        boolean networkTrip = held;
+        boolean networkRide = riding;
+        long networkTripTime = tripAtGameTime;
         try (var reporter = new ProblemReporter.ScopedCollector(problemPath(), Constants.LOG)) {
             loadWithComponents(TagValueInput.create(
                     reporter, server.registryAccess(), Objects.requireNonNull(part.handover())));
         }
         part.clearHandover();
         handoverChecked = true;
+        // The last feed saw an empty buffer. It released none of the restored charge.
+        leaveForOutside(0);
+        riding = networkRide;
+        tripAtGameTime = networkTripTime;
+        setTripped(networkTrip);
         setChanged();
         markShown();
         return true;

@@ -227,21 +227,25 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
 
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        if (isSource(state)) {
-            return super.getDrops(state, params);
-        }
         var owner = ownerForDrops(state, params);
         if (owner == null) {
+            return isSource(state) ? super.getDrops(state, params) : List.of();
+        }
+        // The loot table copies the core's name and paint before removal in an explosion.
+        if (!owner.takeHandover()) {
             return List.of();
         }
-        return state.setValue(CELL, 0)
-                .getDrops(params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner));
+        return super.getDrops(state.setValue(CELL, 0),
+                params.withOptionalParameter(LootContextParams.BLOCK_ENTITY, owner));
     }
 
     private static @Nullable LargeGeneratorBlockEntity ownerForDrops(
             BlockState state, LootParams.Builder params) {
-        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
-                instanceof LargeGeneratorPartBlockEntity part) {
+        var entity = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
+        if (entity instanceof LargeGeneratorBlockEntity core) {
+            return core;
+        }
+        if (entity instanceof LargeGeneratorPartBlockEntity part) {
             return part.ownerForDrops();
         }
         Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);

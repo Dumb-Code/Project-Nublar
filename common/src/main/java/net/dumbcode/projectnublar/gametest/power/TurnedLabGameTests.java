@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorPartBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -26,11 +27,14 @@ import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
+import net.dumbcode.projectnublar.power.api.PowerLine;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -426,10 +430,15 @@ public final class TurnedLabGameTests {
 
     private static BlockPos mirrorPrinter(GameTestHelper helper, int parts) {
         var master = helper.absolutePos(COPY);
-        place(helper, printerTemplate(helper, parts),
-                new Placement(master, Mirror.LEFT_RIGHT, Rotation.NONE));
+        mirrorPrinter(helper, printerTemplate(helper, parts), master);
         checkPending(helper, master);
         return master;
+    }
+
+    private static EggPrinterBlockEntity mirrorPrinter(
+            GameTestHelper helper, StructureTemplate template, BlockPos master) {
+        place(helper, template, new Placement(master, Mirror.LEFT_RIGHT, Rotation.NONE));
+        return blockEntityAt(helper, master, EggPrinterBlockEntity.class);
     }
 
     private static void checkPending(GameTestHelper helper, BlockPos master) {
@@ -462,6 +471,97 @@ public final class TurnedLabGameTests {
         var tag = part.saveWithoutMetadata(helper.getLevel().registryAccess());
         helper.assertFalse(tag.getCompoundOrEmpty("projectnublar").contains("handover"),
                 "data still at " + part.getBlockPos());
+    }
+
+    /** An idle printer on a dead line stays lit for five seconds on the saved charge. */
+    public static void aMirroredPrinterToldDarkLosesPowerAfterFiveSeconds(GameTestHelper helper) {
+        var template = idlePrinter(helper, PowerLine.LIT);
+        var printer = mirrorPrinter(helper, template, helper.absolutePos(COPY));
+        printer.powerLineChanged(PowerLine.DARK);
+        // Step only this machine. The network reports the line once, before the first tick.
+        for (int i = 0; i < 100; i++) {
+            tickPrinter(helper, printer);
+            helper.assertTrue(printer.isPowered() && !printer.isDark(), "early blackout at " + i);
+        }
+        tickPrinter(helper, printer);
+        helper.assertTrue(printer.isDark() && !printer.isPowered(), "kept the saved live line");
+        helper.succeed();
+    }
+
+    /** The latest line clears a saved power fault even when no FE entered the buffer. */
+    public static void aMirroredPrinterToldLiveClearsItsSavedFault(GameTestHelper helper) {
+        var template = idlePrinter(helper, PowerLine.DARK);
+        var printer = mirrorPrinter(helper, template, helper.absolutePos(COPY));
+        printer.powerLineChanged(PowerLine.DARK);
+        printer.powerLineChanged(PowerLine.LIT);
+        tickPrinter(helper, printer);
+        helper.assertValueEqual(printer.getEnergyStorage().getEnergy(), 0, "empty buffer");
+        helper.assertTrue(printer.isPowered() && !printer.isDark(), "kept the saved fault");
+        helper.succeed();
+    }
+
+    /** Only an explicit disconnection can clear the saved dark line before the first tick. */
+    public static void aMirroredPrinterDistinguishesNoLineFromNoReport(GameTestHelper helper) {
+        var template = idlePrinter(helper, PowerLine.DARK);
+        var master = helper.absolutePos(COPY);
+        var silent = mirrorPrinter(helper, template, master);
+        tickPrinter(helper, silent);
+        helper.assertTrue(silent.isDark(), "lost the saved line without a report");
+
+        var disconnected = mirrorPrinter(helper, template, master.south(3));
+        disconnected.powerLineChanged(PowerLine.NONE);
+        tickPrinter(helper, disconnected);
+        helper.assertFalse(disconnected.isDark(), "ignored a disconnection");
+        helper.succeed();
+    }
+
+    private static StructureTemplate idlePrinter(GameTestHelper helper, PowerLine line) {
+        var printer = EggPrinterFixtures.place(helper, PRINTER);
+        if (line == PowerLine.LIT) {
+            helper.assertValueEqual(printer.fill(237), 237, "charge before capture");
+        }
+        printer.powerLineChanged(line);
+        tickPrinter(helper, printer);
+        helper.assertTrue(printer.isIdle(), "printer has a job");
+        helper.assertValueEqual(printer.isPowered(), line == PowerLine.LIT, "saved light");
+        helper.assertValueEqual(printer.isDark(), line == PowerLine.DARK, "saved fault");
+        return capture(helper, START, new BlockPos(2, 1, 1));
+    }
+
+    private static void tickPrinter(GameTestHelper helper, EggPrinterBlockEntity printer) {
+        MachineBlockEntity.serverTick(
+                helper.getLevel(), printer.getBlockPos(), printer.getBlockState(), printer);
+    }
+
+    /** Neither a network nor an outside cable can pay into the temporary empty buffer. */
+    public static void aMirroredPrinterRefusesEnergyUntilHandover(GameTestHelper helper) {
+        var template = printerTemplate(helper, 15);
+        var original = helper.getBlockEntity(PRINTER, EggPrinterBlockEntity.class);
+        checkFill(helper, original, helper.absolutePos(START));
+
+        var master = helper.absolutePos(COPY);
+        var printer = mirrorPrinter(helper, template, master);
+        var source = blockEntityAt(helper, master.east(), MachinePartBlockEntity.class);
+        helper.assertValueEqual(printer.roomFe(), 0, "room before handover");
+        helper.assertValueEqual(printer.fill(5), 0, "network fill before handover");
+        var cable = source.getEnergyStorage();
+        helper.assertFalse(cable.canFill(), "offered a cable input before handover");
+        helper.assertValueEqual(cable.fill(7, true), 0, "simulated cable fill");
+        helper.assertValueEqual(cable.fill(7, false), 0, "cable fill before handover");
+        helper.assertValueEqual(printer.getEnergyStorage().getEnergy(), 0, "pending FE");
+        tickPrinter(helper, printer);
+        checkPrinter(helper, master, 15);
+        checkFill(helper, printer, master.east());
+        helper.succeed();
+    }
+
+    private static void checkFill(
+            GameTestHelper helper, EggPrinterBlockEntity printer, BlockPos part) {
+        helper.assertValueEqual(printer.fill(5), 5, "network fill");
+        var cable = blockEntityAt(helper, part, MachinePartBlockEntity.class).getEnergyStorage();
+        helper.assertValueEqual(cable.fill(7, true), 7, "simulated cable fill");
+        helper.assertValueEqual(cable.fill(7, false), 7, "cable fill");
+        helper.assertValueEqual(printer.getEnergyStorage().getEnergy(), 249, "charge after fills");
     }
 
     /** A second save writes empty master keys. The source still has the original contents. */
@@ -519,6 +619,11 @@ public final class TurnedLabGameTests {
             var printer = blockEntityAt(helper, master, EggPrinterBlockEntity.class);
             helper.assertTrue(chunks.getChunkNow(x + 1, z) == null, "source already loaded");
             checkPending(helper, master);
+            helper.assertValueEqual(printer.fill(5), 0, "network fill with source away");
+            helper.assertValueEqual(
+                    printer.getEnergyStorage().fill(7, false), 0, "cable fill with source away");
+            helper.assertTrue(Block.getDrops(printer.getBlockState(), level, master, printer)
+                    .isEmpty(), "offered temporary parts with source away");
             // Give the new master a payable job. An empty idle machine would also do no work.
             printer.definition().rig().accept(printer);
             MachineBlockEntity.serverTick(level, master, printer.getBlockState(), printer);
@@ -557,6 +662,132 @@ public final class TurnedLabGameTests {
         helper.assertTrue(template.placeInWorld(
                         level, master, master, settings, level.getRandom(), SILENT),
                 "missing half " + cell);
+    }
+
+    /** A trip reported to the empty core must stop a running engine when its save arrives. */
+    public static void aMirroredGeneratorKeepsAnEarlyTrip(GameTestHelper helper) {
+        var original = placeGenerator(helper);
+        var level = helper.getLevel();
+        var tag = original.saveWithoutMetadata(level.registryAccess());
+        tag.putBoolean("switched_off", false);
+        tag.putInt("energy", 421);
+        GridMemoryFixtures.load(helper, original, tag);
+        helper.assertTrue(original.isSwitchedOn() && !original.isTripped(), "engine off");
+
+        var core = generator(helper, mirrorGenerator(helper));
+        core.setTripped(true);
+        core.tick(level, core.getBlockPos(), core.getBlockState(), core);
+        helper.assertTrue(core.isTripped(), "lost the trip on the empty core");
+        helper.assertValueEqual(core.countItem(Items.COAL), 5, "burned fuel after a trip");
+        helper.assertValueEqual(core.getEnergyStorage().getEnergy(), 421, "charge at trip");
+        helper.succeed();
+    }
+
+    /** A stopped engine keeps its charge off a tripped network until the hold ends. */
+    public static void aMirroredGeneratorKeepsAnEarlyHold(GameTestHelper helper) {
+        var original = placeGenerator(helper);
+        original.getEnergyStorage().setEnergy(421);
+        helper.assertTrue(original.energyOnOfferFe() > 0, "no offer before hold");
+        var core = generator(helper, mirrorGenerator(helper));
+        core.setTripped(true);
+        core.tick(helper.getLevel(), core.getBlockPos(), core.getBlockState(), core);
+        helper.assertFalse(core.isTripped(), "stopped engine tripped");
+        helper.assertValueEqual(core.energyOnOfferFe(), 0, "lost the hold");
+        core.setTripped(false);
+        helper.assertTrue(core.energyOnOfferFe() > 0, "hold did not end");
+        helper.succeed();
+    }
+
+    /** A ride and the network display survive the load. The empty offer releases no saved FE. */
+    public static void aMirroredGeneratorKeepsAnEarlyRide(GameTestHelper helper) {
+        var original = placeGenerator(helper);
+        original.getEnergyStorage().setEnergy(428);
+        original.leaveForOutside(7);
+        helper.assertValueEqual(original.getEnergyStorage().drain(7, false), 7, "original share");
+        helper.assertValueEqual(original.getEnergyStorage().getEnergy(), 421, "original charge");
+
+        var core = generator(helper, mirrorGenerator(helper));
+        var level = helper.getLevel();
+        var storage = core.getEnergyStorage();
+        helper.assertValueEqual(storage.fill(7, false), 0, "generator took cable power");
+        core.setRiding(true);
+        core.setTripped(false);
+        core.showTripIn(80);
+        core.showLoad(90, 60);
+        core.showLineLoss(10);
+        core.leaveForOutside(0);
+        core.tick(level, core.getBlockPos(), core.getBlockState(), core);
+        helper.assertTrue(core.isOverloaded(), "lost the ride");
+        var shown = core.getUpdateTag(level.registryAccess());
+        helper.assertValueEqual(shown.getLongOr("trip_at_game_time", 0L),
+                level.getGameTime() + 80, "trip time");
+        helper.assertValueEqual(core.loadDemandFePerTick(), 90, "demand");
+        helper.assertValueEqual(core.loadSupplyFePerTick(), 60, "supply");
+        helper.assertValueEqual(shown.getIntOr("synced_line_loss", 0), 10, "line loss");
+        helper.assertValueEqual(storage.drain(7, false), 0, "released unoffered FE");
+        helper.assertValueEqual(storage.getEnergy(), 421, "saved FE");
+        core.leaveForOutside(7);
+        helper.assertValueEqual(storage.drain(7, false), 7, "released share");
+        helper.assertValueEqual(storage.getEnergy(), 414, "FE after release");
+        helper.succeed();
+    }
+
+    /** Level.destroyBlock gets the master's loot before removal can restore its two parts. */
+    public static void earlyPrinterLootAtTheMasterKeepsPartsAndDye(GameTestHelper helper) {
+        checkEarlyPrinterLoot(helper, false);
+    }
+
+    /** The source cell must use the same two painted parts before its own removal. */
+    public static void earlyPrinterLootAtTheSourceKeepsPartsAndDye(GameTestHelper helper) {
+        checkEarlyPrinterLoot(helper, true);
+    }
+
+    private static void checkEarlyPrinterLoot(GameTestHelper helper, boolean source) {
+        BlockPos master = helper.absolutePos(COPY);
+        mirrorPrinter(helper, printerTemplate(helper, 9), master);
+        BlockPos pos = source ? master.east() : master;
+        helper.assertTrue(helper.getLevel().destroyBlock(pos, true), "failed to destroy " + pos);
+        helper.assertBlockPresent(Blocks.AIR, COPY);
+        helper.assertBlockPresent(Blocks.AIR, COPY.east());
+        var items = BlockInit.EGG_PRINTER.partItems();
+        var base = DyedItemGameTests.takeDrop(helper, items.get(0).get());
+        helper.assertTrue(base.get(DataComponentInit.BODY_DYE.get()) == DyeColor.BLUE, "base dye");
+        checkDrops(helper, items.get(1).get(), 0);
+        checkDrops(helper, items.get(2).get(), 0);
+        var body = DyedItemGameTests.takeDrop(helper, items.get(3).get());
+        helper.assertTrue(body.get(DataComponentInit.GLASS_DYE.get()) == DyeColor.RED, "glass dye");
+        checkDrops(helper, ItemInit.SYRINGE.get(), 1);
+        checkDrops(helper, ItemInit.CRACKED_ARTIFICIAL_EGG.get(), 1);
+        helper.succeed();
+    }
+
+    /** Core loot must copy the dye and name before the block entity drops its fuel. */
+    public static void earlyGeneratorLootAtTheCoreKeepsDyeAndName(GameTestHelper helper) {
+        checkEarlyGeneratorLoot(helper, CORE.east());
+    }
+
+    /** The old core holds the handover when the loot table runs. */
+    public static void earlyGeneratorLootAtTheSourceKeepsDyeAndName(GameTestHelper helper) {
+        checkEarlyGeneratorLoot(helper, CORE);
+    }
+
+    /** An ordinary part has no handover of its own. Its loot still belongs to the core. */
+    public static void earlyGeneratorLootAtAnotherCellKeepsDyeAndName(GameTestHelper helper) {
+        checkEarlyGeneratorLoot(helper, CORE.north());
+    }
+
+    private static void checkEarlyGeneratorLoot(GameTestHelper helper, BlockPos original) {
+        placeGenerator(helper);
+        var copy = mirrorGenerator(helper);
+        BlockPos pos = copy.at(original);
+        helper.assertTrue(helper.getLevel().destroyBlock(pos, true), "failed to destroy " + pos);
+        checkGeneratorRemoved(helper, copy);
+        var drop = DyedItemGameTests.takeDrop(helper, BlockInit.LARGE_GENERATOR.get().asItem());
+        helper.assertTrue(drop.get(DataComponentInit.BODY_DYE.get()) == DyeColor.BLUE, "core dye");
+        helper.assertTrue(
+                Component.literal(GENERATOR_NAME).equals(drop.get(DataComponents.CUSTOM_NAME)),
+                "core name");
+        helper.succeed();
     }
 
     /** Breaking the new master drops the old inventory once. */
@@ -600,10 +831,15 @@ public final class TurnedLabGameTests {
         breakGenerator(helper, true);
     }
 
-    private static void breakGenerator(GameTestHelper helper, boolean source) {
-        placeGenerator(helper).getEnergyStorage().setEnergy(421);
+    private static Placement mirrorGenerator(GameTestHelper helper) {
         var copy = new Placement(helper.absolutePos(COPY), Mirror.FRONT_BACK, Rotation.NONE);
         place(helper, capture(helper, START, SIZE), copy);
+        return copy;
+    }
+
+    private static void breakGenerator(GameTestHelper helper, boolean source) {
+        placeGenerator(helper).getEnergyStorage().setEnergy(421);
+        var copy = mirrorGenerator(helper);
         if (source) {
             var registries = helper.getLevel().registryAccess();
             var part = blockEntityAt(helper, copy.at(CORE), LargeGeneratorPartBlockEntity.class);
@@ -623,16 +859,17 @@ public final class TurnedLabGameTests {
         helper.assertTrue(Component.literal(GENERATOR_NAME).equals(core.getCustomName()),
                 "name lost at removal");
         helper.startSequence()
-                .thenExecuteAfter(2, () -> {
-                    for (int i = 0; i < 16; i++) {
-                        var pos = copy.at(LargeGeneratorCells.cellPos(CORE, Direction.NORTH, i));
-                        helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(),
-                                "left " + pos);
-                    }
-                    checkDrops(helper, Items.COAL, 5);
-                    checkDrops(helper, BlockInit.LARGE_GENERATOR.get().asItem(), 1);
-                })
+                .thenExecuteAfter(2, () -> checkGeneratorRemoved(helper, copy))
                 .thenSucceed();
+    }
+
+    private static void checkGeneratorRemoved(GameTestHelper helper, Placement copy) {
+        for (int i = 0; i < 16; i++) {
+            var pos = copy.at(LargeGeneratorCells.cellPos(CORE, Direction.NORTH, i));
+            helper.assertTrue(helper.getLevel().getBlockState(pos).isAir(), "left " + pos);
+        }
+        checkDrops(helper, Items.COAL, 5);
+        checkDrops(helper, BlockInit.LARGE_GENERATOR.get().asItem(), 1);
     }
 
     private static void breakCell(GameTestHelper helper, BlockPos pos) {

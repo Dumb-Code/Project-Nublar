@@ -451,13 +451,19 @@ public class MachineBlock extends BaseEntityBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<Supplier<MachinePartItem>> items = registration().partItems();
-        MachineDye dye = MachineDye.NONE;
-        int placed = state.getValue(PARTS);
+        MachineDye dye;
+        int placed;
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
                 instanceof MachineBlockEntity owner) {
-            // A player's break still has the state from before preRemoveSideEffects.
+            // Loot can run before removal. A later query can still have the old block state.
+            if (!owner.takeHandover()) {
+                return List.of();
+            }
             placed = owner.partsMask();
             dye = owner.dye();
+        } else {
+            placed = state.getValue(PARTS);
+            dye = MachineDye.NONE;
         }
         List<ItemStack> drops = new ArrayList<>(items.size());
         for (int part = 0; part < items.size(); part++) {
