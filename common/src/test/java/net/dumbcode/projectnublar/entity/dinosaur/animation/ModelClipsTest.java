@@ -280,19 +280,37 @@ class ModelClipsTest {
         }
     }
 
-    /** One that was hit at rest, or that comes into view, does not lie down before the player. */
+    /** One that comes into view, new or last seen standing, does not lie down before the player. */
     @Test
     void aRestThatDidNotBeginWithTheLieDownShowsItsLastFrame() {
-        ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
-        assertSame(ModelClips.LYING, sorna.rest());
+        ModelClips unseen = clipsOfFile(SORNA_RAPTOR);
+        ModelClips stood = clipsOfFile(SORNA_RAPTOR);
+        stood.play(stood.mainIdle(0, this.random));
+        ModelClips walked = clipsOfFile(SORNA_RAPTOR);
+        walked.play(walked.mainIdle(0, this.random));
+        walked.stop();
 
-        sorna.play(sorna.lieDown());
-        sorna.play(sorna.first(AnimationChoice.FLINCH));
+        for (ModelClips sorna : List.of(unseen, stood, walked)) {
+            assertSame(ModelClips.LYING, sorna.rest());
+            assertTrue(sorna.play(sorna.rest()));
+            assertSame(ModelClips.LYING, sorna.rest());
+            assertFalse(sorna.play(sorna.rest()), "it starts again in each frame");
+        }
+    }
 
-        assertSame(ModelClips.LYING, sorna.rest());
-        assertTrue(sorna.play(sorna.rest()));
-        assertSame(ModelClips.LYING, sorna.rest());
-        assertFalse(sorna.play(sorna.rest()), "it starts again in each frame");
+    /** The flinch stands the animal up, so it lies down again, from the first frame of the clip. */
+    @Test
+    void anAnimalHitAtRestLiesDownAgain() {
+        for (RawAnimation restBefore : List.of(ModelClips.LIE_DOWN, ModelClips.LYING)) {
+            ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
+            sorna.play(restBefore);
+            sorna.play(sorna.first(AnimationChoice.FLINCH));
+
+            assertSame(ModelClips.LIE_DOWN, sorna.rest());
+            assertTrue(sorna.play(sorna.rest()), "the clip does not start");
+            assertSame(ModelClips.LIE_DOWN, sorna.rest());
+            assertFalse(sorna.play(sorna.rest()), "it starts again in each frame");
+        }
     }
 
     /** The files that have the clips play them, each with the loop that it had before. */

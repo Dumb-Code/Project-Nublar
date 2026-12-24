@@ -202,7 +202,8 @@ final class ModelClips {
 
     /**
      * The clip of an animal at rest. In a file without one the lie-down clip goes on and keeps its
-     * last frame, and an animal that was not seen to lie down shows that frame at once.
+     * last frame. An animal that stood when it was last drawn shows that frame at once. After any
+     * other clip, such as a flinch at rest, the animal lies down again.
      *
      * @return the clip, or null when the file has neither
      */
@@ -212,7 +213,8 @@ final class ModelClips {
         if (own != null || this.first(AnimationChoice.SIT) == null) {
             return own;
         }
-        return this.playing == LIE_DOWN ? LIE_DOWN : LYING;
+        boolean cameIntoView = this.playing == null || this.playing == this.idlePick;
+        return cameIntoView || this.playing == LYING ? LYING : LIE_DOWN;
     }
 
     /** A one-shot starts: its clip plays from its first frame, also when it plays already. */

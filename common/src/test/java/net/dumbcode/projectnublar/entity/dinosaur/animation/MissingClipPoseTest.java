@@ -141,6 +141,27 @@ class MissingClipPoseTest {
         assertFalse(raptor.controller.isAnimatingBones(), "a clip plays");
     }
 
+    /**
+     * The flinch stands a resting raptor up. After it the raptor lies down again as at the first
+     * time: its hips never drop by more than 2 of the 19 units in one frame.
+     */
+    @Test
+    void aSornaVelociraptorHitAtRestLiesDownAgainWithoutAJump() throws IOException {
+        Animal raptor = new Animal(RAPTOR, "hips");
+        raptor.play(ModelClips::rest, 100);
+        assertEquals(-19, raptor.height(), DELTA, "the raptor does not rest");
+        raptor.play(clips -> clips.first(AnimationChoice.FLINCH), 28 * FRAMES_PER_TICK);
+        double before = raptor.height();
+        assertTrue(before > -2, "the flinch does not stand the raptor up: " + before);
+
+        for (int frame = 0; frame < 40 * FRAMES_PER_TICK; frame++) {
+            raptor.frame(ModelClips::rest);
+            assertEquals(before, raptor.height(), 2, "a jump in frame " + frame + " of the rest");
+            before = raptor.height();
+        }
+        assertEquals(-19, raptor.height(), DELTA, "the raptor does not lie again");
+    }
+
     /** The raptor has no clip to get up either: it blends from the lying pose to the stand. */
     @Test
     void aSornaVelociraptorGetsUpFromTheLyingPose() throws IOException {
