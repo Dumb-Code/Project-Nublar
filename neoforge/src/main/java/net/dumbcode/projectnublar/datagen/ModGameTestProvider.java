@@ -101,7 +101,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * batch and off at its end, also when a test fails or times out ({@link TurboTestEnvironment}).
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> TURBO_ENVIRONMENTS =
-            Set.of(environment("machinechainsmoke"),
+            Set.of(environment("turnedlabplainnorotation"),
+                    environment("machinechainsmoke"),
                     environment("withturbothescreenshowsbothrunsuptotheirend"),
                     environment("ahopperchainrunstenrunswithnoplayer"),
                     environment("arunmakesonetube"),
