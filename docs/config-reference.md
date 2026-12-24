@@ -221,6 +221,34 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `water.swim_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `water.wade_cost` | `1.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `path.danger_fire_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
+| `pigment.common.show_chance` | `0.01` | double, 0..1 (chance that a lab clone shows one given common condition) | 11.6 | F2.4 |
+| `pigment.common.carrier_chance` | `0.125` | double, 0..1 (chance that a lab clone carries one given common condition unseen) | 11.6 | F2.4 |
+| `pigment.uncommon.show_chance` | `0.00303` | double, 0..1 (chance that a lab clone shows one given uncommon condition) | 11.6 | F2.4 |
+| `pigment.uncommon.carrier_chance` | `0.05` | double, 0..1 (chance that a lab clone carries one given uncommon condition unseen) | 11.6 | F2.4 |
+| `pigment.rare.show_chance` | `0.00125` | double, 0..1 (chance that a lab clone shows one given rare condition) | 11.6 | F2.4 |
+| `pigment.rare.carrier_chance` | `0.025` | double, 0..1 (chance that a lab clone carries one given rare condition unseen) | 11.6 | F2.4 |
+| `pigment.very_rare.show_chance` | `0.001` | double, 0..1 (chance that a lab clone shows one given very rare condition) | 11.6 | F2.4 |
+| `pigment.very_rare.carrier_chance` | `0.01` | double, 0..1 (chance that a lab clone carries one given very rare condition unseen) | 11.6 | F2.4 |
+| `pigment.biome_pull` | `0.5` | double, 0..10 (part by which fossils of a fitting biome raise a condition; 0 turns it off) | 11.6 | F2.4 |
+| `pigment.combo_chance` | `0.002` | double, 0..1 (share of unedited lab clones that show two conditions or more) | 11.6 | F2.4 |
+| `pigment.strength_min` | `0.6` | double, 0..1 (weakest look of a condition) | 11.6 | F2.4 |
+| `pigment.strength_max` | `1.0` | double, 0..1 (strongest look of a condition) | 11.6 | F2.4 |
+| `pigment.abundant_growth_min` | `0.2` | double, 0..1 (least growth of an abundant pattern) | 11.6 | F2.4 |
+| `pigment.abundant_growth_max` | `1.0` | double, 0..1 (most growth of an abundant pattern) | 11.6 | F2.4 |
+| `pigment.vitiligo_adult_chance` | `0.02` | double, 0..1 (chance over all the days of the window) | 11.6 | F2.4 |
+| `pigment.vitiligo_window_days` | `10` | int, 1..1000 (first in-game days as an adult) | 11.6 | F2.4 |
+| `pigment.vitiligo_stress_factor` | `2.0` | double, 1..10 (no effect until dinosaurs have stress) | 11.6 | F2.4 |
+| `pigment.vitiligo_spread_days_min` | `10` | int, 1..1000 (in-game days) | 11.6 | F2.4 |
+| `pigment.vitiligo_spread_days_max` | `40` | int, 1..1000 (in-game days) | 11.6 | F2.4 |
+| `pigment.vitiligo_stop_chance` | `0.333` | double, 0..1 (chance that it stops before it has spread in full) | 11.6 | F2.4 |
+| `pigment.chimera_chance` | `0.002` | double, 0..1 (chance per hatch) | 11.6 | F2.4 |
+| `pigment.chimera_patchwork_chance` | `0.2` | double, 0..1 (chance that a chimera is a patchwork) | 11.6 | F2.4 |
+| `pigment.donor_chance.axolotl` | `0.05` | double, 0..1 (leucistic chance of pink axolotl DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.black_cat` | `0.05` | double, 0..1 (melanistic chance of black cat DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.blue_parrot` | `0.05` | double, 0..1 (axanthic chance of blue parrot DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.horse` | `0.05` | double, 0..1 (vitiligo chance of horse DNA at a full donor share) | 11.6 | F2.4 |
+| `pigment.donor_chance.calico_cat` | `0.05` | double, 0..1 (chimera chance of calico cat DNA at a full donor share) | 11.6 | F2.4 |
+| `look.yellow_tip_chance` | `0.1` | double, 0..1 (chance that a cloned Triceratops has yellow horn tips) | 11.6 | F2.4 |
 
 Notes:
 
@@ -296,6 +324,15 @@ Notes:
 - `water.wade_speed_share` sets the speed of a wading dinosaur as a part of its land speed (D383). `water.omega_cap` limits how stiffly the water lifts a swimmer to its float height (D742). `water.exit_gap_share` and `water.exit_gap_min_blocks` set how much shallower than the swim depth the water must be before a swimmer wades again (BD-15).
 - `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
 - `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
+- The `pigment.*` keys set how often a dinosaur hatches with a pigment condition, such as albino, melanistic or piebald, and how strong it looks (F2.4). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
+- `pigment.<rarity>.show_chance` is the chance that a lab clone shows one given condition of that rarity. `pigment.<rarity>.carrier_chance` is the chance that it carries the condition but does not show it. A young can get the condition from such parents.
+- `pigment.biome_pull` sets how much fossils from a fitting kind of biome raise a condition. At 0.5, a condition is half as likely again when all of the DNA is from there. At 0 the biome changes nothing.
+- `pigment.combo_chance` is the share of unedited lab clones that show two conditions or more. The other chances already give some of these animals, and the game adds only the rest.
+- `pigment.strength_min` and `pigment.strength_max` set how strongly a condition colors an animal. `pigment.abundant_growth_min` and `pigment.abundant_growth_max` set how far the pattern of an abundant animal grows. `pigment.vitiligo_spread_days_min` and `pigment.vitiligo_spread_days_max` set how long vitiligo takes to spread. When a minimum is above its maximum, the game uses the minimum for both.
+- `pigment.vitiligo_adult_chance` is the chance that a dinosaur gets vitiligo on one of its first `pigment.vitiligo_window_days` in-game days as an adult. `pigment.vitiligo_stress_factor` has no effect until dinosaurs have stress. `pigment.vitiligo_stop_chance` is the chance that the white patches stop before they have spread in full.
+- `pigment.chimera_chance` is the chance that a dinosaur hatches as a chimera, with two looks on one body. `pigment.chimera_patchwork_chance` is the chance that these looks are mixed in patches and are not two halves.
+- `pigment.donor_chance.<donor>` is what the DNA of that animal adds to one chance at a share of `editing.donor_max_share` or more. A lower share adds less. The pink axolotl adds to leucistic, the black cat to melanistic, the blue parrot to axanthic, the horse to vitiligo and the calico cat to chimera. The key for the rabbit is `editing.rabbit_albino_chance`.
+- `look.yellow_tip_chance` is the chance that a cloned Triceratops hatches with yellow horn tips.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run with no chip (`base`) and with the iron, gold or diamond chip. The limit of 27 minutes (32,400 ticks) keeps the run time in the range of a signed 16-bit menu value.
 - `sequencer.ingredients_per_run.<ingredient>` sets what one synthesis run takes: water in mB, the others in units. One item is 1 unit, and a bone block is 9. A value above what the Sequencer holds with no tank upgrade counts as that limit, so a run is always possible and its use never changes with the tank upgrade.
@@ -324,6 +361,10 @@ Notes:
 | `names.full_species_names` | `false` | boolean | 11.1 | F1.1 |
 | `screen.reduced_motion` | `false` | boolean | 11.8 | F1.4 |
 | `screen.contrast` | `standard` | one of `standard`, `medium`, `high` | 11.8 | F1.4 |
+| `render.bake_cache_size` | `32` | int, 1..512 (finished dinosaur skins) | 11.9 | F2.4 |
+| `render.bake_edited_ceiling` | `128` | int, 1..512 (at least `render.bake_cache_size`) | 11.9 | F2.4 |
+| `detail.added_gap_blocks` | `4.0` | double, 0..16 (blocks) | 11.9 | F2.4 |
+| `debug.render_counts` | `false` | boolean (log the drawn dinosaurs) | 11.9 | F2.4 |
 
 Notes:
 
@@ -336,6 +377,10 @@ Notes:
 - `names.full_species_names` sets how species names show. When it is `false` (the default), you see the genus only, for example "Tyrannosaurus". When it is `true`, you see the full species name: Tyrannosaurus Rex, Brachiosaurus Altithorax, Dilophosaurus Wetherilli, Gallimimus Bullatus, Triceratops Horridus or Velociraptor Mongoliensis. The value applies everywhere a species name shows: animals, fossils, fossil ores, test tubes, eggs, tooltips, machine screens, and the server's messages when a dinosaur dies or breaks a fence. The game reads the value when it loads its language, so a change applies at the next resource reload (F3 + T), language change or restart. It changes only your own view: the server needs no setting, and each player sees the names in their own setting.
 - `screen.reduced_motion` makes screen changes appear at once. Slides, fades and waves stop, the rings stand still and the glow holds steady.
 - `screen.contrast` selects a fixed colour palette. Use `medium` or `high` for brighter dim text, borders, tracks and lines.
+- `render.bake_cache_size` sets how many finished dinosaur skins the game keeps. When more different dinosaurs are in view, some show the plain colors of their kind. A higher value uses more video memory.
+- `render.bake_edited_ceiling` sets how far that number can grow for dinosaurs with colors that a player chose or with a pigment condition. A value below `render.bake_cache_size` counts as `render.bake_cache_size`.
+- `detail.added_gap_blocks` is a margin in blocks on each side of a distance at which a dinosaur changes its detail. A far dinosaur moves in fewer frames, and the margin stops it from switching to and fro.
+- `debug.render_counts` logs every 600 frames how many dinosaurs the game draws, and how many it draws more than once in a frame. It changes no picture.
 
 ## For server owners
 

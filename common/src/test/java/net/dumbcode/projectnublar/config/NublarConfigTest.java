@@ -907,7 +907,8 @@ class NublarConfigTest {
         String key = "machines.renderer_view_distance";
         assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
                 "status_display.enabled", "status_display.range", "names.full_species_names",
-                "screen.reduced_motion", "screen.contrast"),
+                "screen.reduced_motion", "screen.contrast", "render.bake_cache_size",
+                "render.bake_edited_ceiling", "detail.added_gap_blocks", "debug.render_counts"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
