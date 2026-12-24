@@ -2436,6 +2436,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("aoneshotontheserverlastsaslongastheclipofthemodel", 100),
             ownGrowthTest("eachbetasetislistedwithitsrowsforbothsexes", 20),
             ownGrowthTest("asornavelociraptorhasitsownmodelfiles", 20),
+            ownGrowthTest("anotherbaseheightleavesbothraptorsintheirhitbox", 40),
+            ownGrowthTest("ananimalgetsupforaslongastheclipofitsmodel", 400),
             ownGrowthTest("themalesornasethasthequillrowandthefemalehasnot", 20),
             ownGrowthTest("eachoftheeightmaleraptorlookspassesthelayercheck", 20),
             configuredMachineTest("apigmentpickandatippickhatchaspickedandsurvivesaveandload", 200),

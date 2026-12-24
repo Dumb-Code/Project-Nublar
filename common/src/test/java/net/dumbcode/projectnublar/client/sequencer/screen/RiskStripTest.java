@@ -192,6 +192,11 @@ class RiskStripTest {
         assertEquals(
                 DefaultBase.cleanGenome(EntityTypes.HORSE),
                 genomeOfBegin(stored, full.withId(new UUID(0L, 2L)), null));
+        assertEquals(
+                DefaultBase.cleanGenome(EntityTypes.HORSE),
+                genomeOfBegin(stored, EditModel.Sources.NEW_DRIVE, null),
+                "a new drive with no data");
+        assertEquals(stored, genomeOfBegin(stored, DriveData.EMPTY, null), "an empty slot");
     }
 
     /**

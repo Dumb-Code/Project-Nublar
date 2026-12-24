@@ -76,7 +76,8 @@ import java.util.Objects;
  * Back in view: GeckoLib moves a clip on only in a frame that draws the animal. An animal that did
  * something else while no frame drew it would blend from its old pose in view of the player. In a
  * frame with the ticket {@link #BACK_IN_VIEW} the controller ends every blend at once, and a clip
- * that holds its last frame stands where it would stand by now ({@link #setStateSeconds}).
+ * that holds its last frame stands where it would stand by now ({@link #setStateSeconds}). A clip
+ * that holds its last frame can do the same with no such frame ({@link #takeUpState}).
  *
  * @param <T> the animatable type
  */
@@ -123,6 +124,8 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     private @Nullable AnimationPoint clipPoint;
     /** The age of the state that the clip shows, in seconds, or {@link #NOT_HELD}. */
     private double stateSeconds = NOT_HELD;
+    /** Set by {@link #takeUpState} for the next frame. */
+    private boolean takesUpState;
 
     /**
      * Same as {@link AnimationController#AnimationController(String, int, AnimationStateHandler)}.
@@ -141,13 +144,21 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
 
     /**
      * Says how long the state lasts that the clip of this frame shows. It counts only in a frame with
-     * {@link #BACK_IN_VIEW}: the clip then stands at this time, at most at its last frame, and a clip that loops at
-     * this time of its loop. The state handler calls it on every frame.
+     * {@link #BACK_IN_VIEW} or after {@link #takeUpState}: the clip then stands at this time, at most at its last
+     * frame, and a clip that loops at this time of its loop. The state handler calls it on every frame.
      *
      * @param seconds the age of the state, or {@link #NOT_HELD} for a clip that starts at its first frame then
      */
     void setStateSeconds(double seconds) {
         this.stateSeconds = seconds;
+    }
+
+    /**
+     * Makes the clip of the present or the next frame stand at the age of its state, with no blend into it. A clip
+     * whose state has no age ({@link #NOT_HELD}) blends in as at every start. The state handler or its owner calls it.
+     */
+    void takeUpState() {
+        this.takesUpState = true;
     }
 
     /** GeckoLib's {@code setAnimation}; a new animation with no pose to blend from blends from {@link #REST}. */
@@ -244,7 +255,9 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             this.animationPoint = this.clipPoint;
         }
         boolean animating = super.checkControllerState(animatable, renderState, manager, model);
-        if (renderState.getGeckolibData(BACK_IN_VIEW) != null) {
+        boolean isTakenUp = this.takesUpState && this.stateSeconds != NOT_HELD;
+        this.takesUpState = false;
+        if (isTakenUp || renderState.getGeckolibData(BACK_IN_VIEW) != null) {
             showPresentPose();
             return isAnimatingBones();
         }

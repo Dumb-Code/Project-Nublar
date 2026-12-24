@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.animation.BakedAnimations;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.resources.Identifier;
@@ -11,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * What the {@link DinoAnimator} of one animal keeps of the animation file of the model that the
  * animal draws: the lengths of its walk and its run, the leg clips made from them, the picks among
  * its clips, and the clip that plays. An animal that gets another model gets a new object ({@link
- * #of}), so nothing of the old file stays, and no clip is asked for that the new file lacks.
+ * #of}), and so does each animal after a resource reload. So nothing of the old file stays, and no
+ * clip is asked for that the new file lacks.
  *
  * <p>Two clips that a file may lack have a stand-in here: {@link #STAND_STILL} for the main idle,
  * and the lie-down clip, held on its last frame, for the rest ({@link #rest}).
@@ -30,13 +33,30 @@ final class ModelClips {
     static final RawAnimation LIE_DOWN = heldLieDown();
 
     /**
-     * The last frame of {@link #LIE_DOWN} alone, for an animal that was not drawn while it lay
-     * down: one that comes into view at rest does not stand up to lie down again.
+     * The last frame of {@link #LIE_DOWN} alone, for an animal that lay when the client first saw
+     * it: it does not stand up to lie down again.
      */
     static final RawAnimation LYING = heldLieDown();
 
+    /** The loaded files of the game. */
+    private static final Files LOADED =
+            new Files() {
+                @Override
+                public int[] available(Identifier model, AnimationChoice choice) {
+                    return DinoAnimationAvailability.available(model, choice);
+                }
+
+                @Override
+                public @Nullable BakedAnimations loaded(Identifier model) {
+                    return DinoAnimationAvailability.loadedFileOf(model);
+                }
+            };
+
     private final Identifier model;
     private final Files files;
+
+    /** The file that the picks and lengths below come from; null while none is loaded. */
+    private final @Nullable BakedAnimations file;
 
     private final int walkCycleTicks;
     private final int runCycleTicks;
@@ -72,11 +92,13 @@ final class ModelClips {
 
     private int idleCycleTicks;
 
-    private ModelClips(Identifier model, Identifier species, Files files) {
+    private ModelClips(
+            Identifier model, Identifier species, Files files, @Nullable BakedAnimations file) {
         this.model = model;
         this.files = files;
-        this.walkCycleTicks = DinoAnimationLengths.lengthTicks(model, AnimationChoice.WALK);
-        this.runCycleTicks = DinoAnimationLengths.lengthTicks(model, AnimationChoice.RUN);
+        this.file = file;
+        this.walkCycleTicks = this.lengthTicks(AnimationChoice.WALK);
+        this.runCycleTicks = this.lengthTicks(AnimationChoice.RUN);
         MovementGait.Strides measured = MovementGait.strides(model.getPath());
         this.strides =
                 measured == MovementGait.Strides.NOT_MEASURED
@@ -90,22 +112,51 @@ final class ModelClips {
      * @param before the clips of the animal until now; null for none
      * @param model the name of the model files ({@code Dinosaur.drawnModel})
      * @param species the id of the species, whose strides count for a model that has none measured
-     * @return {@code before} for the same model, else a new object with no pick and no clip
+     * @return {@code before} for the same model with the same loaded file, else a new object with
+     *     no pick and no clip
      */
     static ModelClips of(@Nullable ModelClips before, Identifier model, Identifier species) {
-        return of(before, model, species, DinoAnimationAvailability::available);
+        return of(before, model, species, LOADED);
     }
 
     /** {@link #of(ModelClips, Identifier, Identifier)} with the clips of each file given. */
     static ModelClips of(
             @Nullable ModelClips before, Identifier model, Identifier species, Files files) {
-        return before != null && before.model.equals(model)
+        BakedAnimations file = files.loaded(model);
+        return before != null && before.file == file && before.model.equals(model)
                 ? before
-                : new ModelClips(model, species, files);
+                : new ModelClips(model, species, files, file);
     }
 
     private static RawAnimation heldLieDown() {
         return RawAnimation.begin().thenPlayAndHold(AnimationChoice.SIT.name(0));
+    }
+
+    // The lengths, by the rules of DinoAnimationLengths, but of the file that the client plays.
+
+    /** The length of the first candidate of {@code choice} that the file has. */
+    private int lengthTicks(AnimationChoice choice) {
+        if (this.file == null) {
+            return DinoAnimationLengths.lengthTicks(this.model, choice);
+        }
+        for (int candidate = 0; candidate < choice.size(); candidate++) {
+            int ticks = this.lengthTicks(choice, candidate);
+            if (ticks != AnimationChoice.LENGTH_NOT_DEFINED) {
+                return ticks;
+            }
+        }
+        return AnimationChoice.LENGTH_NOT_DEFINED;
+    }
+
+    /** The length of one candidate of {@code choice}. */
+    private int lengthTicks(AnimationChoice choice, int candidate) {
+        if (this.file == null) {
+            return DinoAnimationLengths.lengthTicks(this.model, choice, candidate);
+        }
+        Animation clip = this.file.getAnimation(choice.name(candidate));
+        return clip == null
+                ? AnimationChoice.LENGTH_NOT_DEFINED
+                : AnimationChoice.ticks(clip.length());
     }
 
     // The legs.
@@ -202,19 +253,31 @@ final class ModelClips {
 
     /**
      * The clip of an animal at rest. In a file without one the lie-down clip goes on and keeps its
-     * last frame. An animal that stood when it was last drawn shows that frame at once. After any
-     * other clip, such as a flinch at rest, the animal lies down again.
+     * last frame.
      *
+     * @param sawItBegin whether the client saw the animal lie down, or begin to rest after a flinch
+     *     or the like. An animal that already lay shows the last frame at once
      * @return the clip, or null when the file has neither
      */
     @Nullable
-    RawAnimation rest() {
+    RawAnimation rest(boolean sawItBegin) {
         RawAnimation own = this.first(AnimationChoice.REST);
         if (own != null || this.first(AnimationChoice.SIT) == null) {
             return own;
         }
-        boolean cameIntoView = this.playing == null || this.playing == this.idlePick;
-        return cameIntoView || this.playing == LYING ? LYING : LIE_DOWN;
+        return sawItBegin ? LIE_DOWN : LYING;
+    }
+
+    /**
+     * Whether the clip of a state goes with the age of that state ({@code DinoAnimator.held}). It
+     * does not where the state has no clip, and at rest with a clip of its own, which loops.
+     */
+    boolean holds(AnimationChoice state) {
+        if (state == AnimationChoice.REST) {
+            return this.first(AnimationChoice.REST) == null
+                    && this.first(AnimationChoice.SIT) != null;
+        }
+        return this.first(state) != null;
     }
 
     /** A one-shot starts: its clip plays from its first frame, also when it plays already. */
@@ -305,8 +368,7 @@ final class ModelClips {
     private void keepIdle(RawAnimation pick, int index, RandomSource random) {
         this.idlePick = pick;
         this.idleTimerTicks = AnimationChoice.idleTicks(random.nextDouble());
-        this.idleCycleTicks =
-                DinoAnimationLengths.lengthTicks(this.model, AnimationChoice.IDLE, index);
+        this.idleCycleTicks = this.lengthTicks(AnimationChoice.IDLE, index);
     }
 
     private void startIdleTimer(long now) {
@@ -319,10 +381,18 @@ final class ModelClips {
                         DinoAnimator.MAIN_TRANSITION_TICKS);
     }
 
-    /** Which clips an animation file has ({@link DinoAnimationAvailability#available}). */
+    /** The animation files of the models ({@link DinoAnimationAvailability}). */
     @FunctionalInterface
     interface Files {
         /** The candidate indices of {@code choice} that the file of {@code model} has. */
         int[] available(Identifier model, AnimationChoice choice);
+
+        /**
+         * The loaded file of {@code model}: another object after each resource reload. Null while
+         * none is loaded; the lengths then come from the file in the mod.
+         */
+        default @Nullable BakedAnimations loaded(Identifier model) {
+            return null;
+        }
     }
 }

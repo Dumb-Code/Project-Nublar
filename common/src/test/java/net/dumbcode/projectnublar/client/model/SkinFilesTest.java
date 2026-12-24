@@ -120,7 +120,7 @@ class SkinFilesTest {
         assertEquals(file(FOLDER + "park/female/stripes.png"), female.file("stripes", null));
         assertEquals(
                 List.of(
-                        "Broken skin set: projectnublar:velociraptor, jp set, male: no file"
+                        "Broken skin set: projectnublar:velociraptor, jp set, male: no usable file"
                                 + " projectnublar:"
                                 + gone),
                 lines);
@@ -141,8 +141,8 @@ class SkinFilesTest {
         }
         assertEquals(
                 List.of(
-                        "Broken skin set: projectnublar:velociraptor, base set, male: no file"
-                                + " projectnublar:"
+                        "Broken skin set: projectnublar:velociraptor, base set, male:"
+                                + " no usable file projectnublar:"
                                 + gone),
                 lines);
     }
@@ -215,7 +215,7 @@ class SkinFilesTest {
         }
         assertEquals(
                 List.of(
-                        "Broken skin set: projectnublar:velociraptor, sorna set: no file"
+                        "Broken skin set: projectnublar:velociraptor, sorna set: no usable file"
                                 + " projectnublar:textures/entity/velociraptor/sorna/male/base.png"
                                 + " and 4 more"),
                 lines);

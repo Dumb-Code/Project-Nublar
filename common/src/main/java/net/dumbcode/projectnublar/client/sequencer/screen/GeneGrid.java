@@ -110,10 +110,12 @@ final class GeneGrid extends AbstractWidget {
         return bar.gene() != null ? fullName(bar.gene()) : name(bar);
     }
 
+    /**
+     * Returns true when a bar opens its control, by the rules of the server's check alone: a gene
+     * by the model's open genes, a look list by {@link EditRules#isOpen}. The horn lists open at a
+     * DNA share of their own, which can be below the edit threshold.
+     */
     static boolean editable(Bar bar, EditModel model) {
-        if (!EditRules.canEdit(model.baseDnaPercent(), model.sources().gates())) {
-            return false;
-        }
         return bar.gene() != null
                 ? model.isGeneOpen(bar.gene()) && !model.namedVariantGenes().containsKey(bar.gene())
                 : bar.look() != null && model.isLookOpen(bar.look());
@@ -126,6 +128,11 @@ final class GeneGrid extends AbstractWidget {
         if (setBy != null) {
             return setBy;
         }
+        if (bar.look() == LookChoice.HORN_SET
+                || bar.look() == LookChoice.HORN_COLOUR
+                || bar.look() == LookChoice.YELLOW_TIPS) {
+            return needs(name(bar), gates.hornListThreshold());
+        }
         if (!EditRules.canEdit(model.baseDnaPercent(), gates)) {
             return needs(name(bar), gates.editThreshold());
         }
@@ -136,11 +143,6 @@ final class GeneGrid extends AbstractWidget {
         }
         if (bar.look() == LookChoice.PHENOTYPE) {
             return needs(name(bar), PHENOTYPE_DNA);
-        }
-        if (bar.look() == LookChoice.HORN_SET
-                || bar.look() == LookChoice.HORN_COLOUR
-                || bar.look() == LookChoice.YELLOW_TIPS) {
-            return needs(name(bar), gates.hornListThreshold());
         }
         if (gene != null && model.gainsNothing(gene)) {
             return Component.translatable(KEY + "no_jump", name(bar));

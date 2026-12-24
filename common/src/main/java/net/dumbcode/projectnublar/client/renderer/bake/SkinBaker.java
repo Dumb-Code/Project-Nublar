@@ -2,8 +2,10 @@ package net.dumbcode.projectnublar.client.renderer.bake;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,6 +18,8 @@ import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Gives each dinosaur the texture of its finished skin. The animals of a frame ask for their skins
@@ -25,12 +29,17 @@ import org.jetbrains.annotations.Nullable;
  * <p>A look with patches (piebald, vitiligo, a chimera) or grown layers is laid on another thread,
  * one at a time, and only its upload is a job of the frame.
  *
+ * <p>A look that cannot be laid, on either thread, is in the log once and never stops the game. It
+ * takes no slot, and nobody asks for it again until its skins are forgotten, as at a reload.
+ *
  * <p>After a herd with edited colours left, the textures that the cache no longer needs are freed,
  * at most one per frame ({@link BakeCache#dropUnused}).
  *
  * <p>Render thread only, but for {@link #lookups} and {@link #countLookup}.
  */
 public final class SkinBaker {
+    private static final Logger LOG = LoggerFactory.getLogger("Project Nublar");
+
     /** The slots for the looks with no colours that are no whole skin set. */
     private static final int UNCOLOURED_SLOTS = 16;
 
@@ -52,6 +61,9 @@ public final class SkinBaker {
     private final Map<BakeKey, Supplier<List<LayerCompositor.Source>>> asked = new HashMap<>();
 
     private final Predicate<BakeKey> isDone = key -> !this.cache.waits(key);
+
+    /** The looks that could not be laid. */
+    private final Set<BakeKey> failed = new HashSet<>();
 
     /** Set to the sizes of the config before the first frame ({@link #sizes}). */
     private BakeCache cache = new BakeCache(1, 1, UNCOLOURED_SLOTS);
@@ -96,8 +108,9 @@ public final class SkinBaker {
     /**
      * Returns the texture of a finished skin and notes in {@code state} that the animal draws it.
      * For a skin that is not ready it notes the request and returns null, and the animal draws
-     * something else in this frame. A skin whose layer files are not read yet cannot be asked for:
-     * the answer is null, and nothing is noted.
+     * something else in this frame. A skin whose layer files are not read yet cannot be asked for,
+     * and neither can one that could not be laid or that gives way to another look: the answer is
+     * null, and nothing is noted.
      *
      * <p>In the room PREVIEW a changed skin is ready in the same frame, because it is the job of
      * that frame. A look that is laid on another thread is the exception: until it is ready, the
@@ -127,6 +140,9 @@ public final class SkinBaker {
             state.draws(key, slot, frame);
             return this.slots.name(slot.index());
         }
+        if (this.cache.hasSkin(key, room) || this.failed.contains(key)) {
+            return null;
+        }
         if (!this.asked.containsKey(key)) {
             if (!this.sources.hasAll(key)) {
                 return null;
@@ -142,6 +158,19 @@ public final class SkinBaker {
             return this.slots.name(this.cache.previewIndex());
         }
         return state.isStandIn() ? null : skinBefore(state, key.model());
+    }
+
+    /**
+     * Returns whether the skin that an animal drew last must give its place to that of another
+     * animal, or to the new one of this animal. It then draws a stand-in as soon as one is ready,
+     * and the skin again only until then: each time it does, the place is taken later.
+     *
+     * @param state what the animal remembers
+     */
+    public boolean givesWay(DrawnSkin state) {
+        BakeKey key = state.key();
+        BakeCache.Slot slot = state.slot();
+        return key != null && slot != null && this.cache.givesWay(slot, key);
     }
 
     /**
@@ -168,9 +197,7 @@ public final class SkinBaker {
      */
     public void runJob() {
         Laying laying = this.laying;
-        if (laying != null
-                && laying.picture.isDone()
-                && !this.cache.laid(laying.job.key(), laying.job.room())) {
+        if (laying != null && laying.picture.isDone() && !isWanted(laying)) {
             this.laying = null;
         }
         BakeCache.Job job = this.cache.nextJob(FrameCount.now(), this.laying == null);
@@ -184,6 +211,26 @@ public final class SkinBaker {
         if (unused != BakeCache.NO_SLOT) {
             this.slots.free(unused);
         }
+    }
+
+    /** Notes that a look is laid. False when nobody waits for it now, and when it failed. */
+    private boolean isWanted(Laying laying) {
+        BakeKey key = laying.job.key();
+        if (!this.cache.laid(key, laying.job.room())) {
+            return false;
+        }
+        if (laying.picture.isCompletedExceptionally()) {
+            fail(key, laying.picture.exceptionNow());
+            return false;
+        }
+        return true;
+    }
+
+    /** Gives a look up, so that its animals go on with what they draw without it. */
+    private void fail(BakeKey key, Throwable cause) {
+        LOG.error("Cannot make the dinosaur skin {}", key, cause);
+        this.failed.add(key);
+        this.cache.forget(key::equals);
     }
 
     private void run(BakeCache.Job job) {
@@ -206,7 +253,13 @@ public final class SkinBaker {
             preview = this.laying.preview;
             this.laying = null;
         } else {
-            picture = lay(key, layers.get(), this.texels);
+            try {
+                picture = lay(key, layers.get(), this.texels);
+            } catch (RuntimeException e) {
+                // One look with a fault must not stop the game.
+                fail(key, e);
+                return;
+            }
             this.texels = picture.argb;
         }
         this.slots.upload(job.slot().index(), picture.argb, picture.width, picture.height);
@@ -272,12 +325,14 @@ public final class SkinBaker {
     public void forget(Predicate<BakeKey> which) {
         this.cache.forget(which);
         this.asked.keySet().removeIf(which);
+        this.failed.removeIf(which);
     }
 
     /** Forgets every skin and frees every texture: at a resource reload and when a world closes. */
     public void clear() {
         this.cache.clear();
         this.asked.clear();
+        this.failed.clear();
         this.previewed = null;
         this.texels = NO_TEXELS;
         this.slots.clear();

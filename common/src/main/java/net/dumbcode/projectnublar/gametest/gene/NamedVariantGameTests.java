@@ -53,15 +53,20 @@ import net.dumbcode.projectnublar.network.colour.EditViews;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -447,7 +452,8 @@ public final class NamedVariantGameTests {
      * one drive with all the DNA, from the plains. A second full drive, from the forest, allows
      * them too, but its syringe has a clean Tyrannosaurus of the forest's set, and its view hides
      * no colour. The stored edits do not change meanwhile, and the first drive put back prints
-     * them.
+     * them. A freshly crafted drive in between, with a save and a load, takes nothing from them
+     * either ({@link #swapThroughANewDrive}).
      */
     public static void theEditsStayWithTheirDriveAtBegin(GameTestHelper helper) {
         BaseSpecies rex = aggressive(biomeVariants());
@@ -474,6 +480,7 @@ public final class NamedVariantGameTests {
                 EditVerdict.OK,
                 "the edits on the second drive");
 
+        swapThroughANewDrive(helper, sequencer, edited);
         EditCheckGameTests.insertDrive(sequencer, second);
         helper.assertTrue(
                 EditViews.of(0, sequencer).hidden().isEmpty(), "the second drive hides a colour");
@@ -503,10 +510,42 @@ public final class NamedVariantGameTests {
     }
 
     /**
+     * Swaps the drive in the slot for a freshly crafted one, saves and loads the Sequencer, and
+     * puts the first drive back. The new drive has no data at all, and it is still another drive:
+     * it shows a clean animal, and the Sequencer keeps the edits with their sure pick.
+     */
+    private static void swapThroughANewDrive(
+            GameTestHelper helper, SequencerBlockEntity sequencer, DinoData edited) {
+        int slot = SequencerMachine.SLOT_STORAGE;
+        ItemStack first = sequencer.removeItem(slot, 1);
+        sequencer.setItem(slot, new ItemStack(ItemInit.HARD_DRIVE.get()));
+        EditCheckGameTests.assertUnchanged(helper, sequencer, edited, "a new drive");
+        helper.assertFalse(
+                sequencer.editsInSlot(null).genderSure(), "the new drive has the sure Male");
+        helper.assertTrue(
+                EditViews.of(0, sequencer).hidden().isEmpty(), "the new drive hides a colour");
+
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        CompoundTag saved = sequencer.saveWithFullMetadata(registries);
+        sequencer.loadWithComponents(
+                TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        sequencer.setChanged();
+        EditCheckGameTests.assertUnchanged(helper, sequencer, edited, "a save and a load");
+
+        sequencer.setItem(slot, first);
+        EditCheckGameTests.assertUnchanged(helper, sequencer, edited, "the first drive back");
+        helper.assertFalse(
+                EditViews.of(0, sequencer).hidden().isEmpty(), "the hidden colour is gone");
+    }
+
+    /**
      * An edited Tyrannosaurus of one drive, and a second drive with all the DNA of the Triceratops
      * and the Velociraptor and none of the Tyrannosaurus. Begin through its packet prints the
      * second drive's own dinosaur, clean and with that drive's id: the picked one, and with no pick
      * the first by id. The stored edits do not change, and the first drive put back prints them.
+     *
+     * <p>Before that, a Begin that a page sent for the Tyrannosaurus of the first drive arrives
+     * after the swap, with the old view and with the new one: it starts nothing and takes nothing.
      */
     public static void aDriveWithoutTheBasePrintsItsOwnDinosaur(GameTestHelper helper) {
         EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
@@ -525,10 +564,22 @@ public final class NamedVariantGameTests {
         wish.setGeneValue(health, SMALL_EDIT);
         assertVerdict(helper, sequencer.applyEdit(wish, rex), EditVerdict.OK, "the wish");
         DinoData edited = sequencer.getDinoData().copy();
+        int seen = sequencer.viewVersion();
         EditCheckGameTests.insertDrive(sequencer, second);
         ServerPlayer player = EditCheckGameTests.openScreen(helper, sequencer);
         List<DinoData> printed = new ArrayList<>();
         GameTestSequence sequence = helper.startSequence();
+        sequence.thenWaitUntil(() ->
+                        helper.assertTrue(
+                                sequencer.canSynth(),
+                                "cannot synthesize: " + sequencer.synthesisBlock()))
+                .thenExecute(() -> {
+                    Optional<EntityType<?>> shown = Optional.of(EntityInit.TYRANNOSAURUS_REX.get());
+                    for (int version : new int[] {seen, sequencer.viewVersion()}) {
+                        EditCheckGameTests.assertBeginStartsNothing(
+                                helper, player, sequencer, shown, version);
+                    }
+                });
         for (Optional<EntityType<?>> pick :
                 List.of(Optional.<EntityType<?>>of(raptor), Optional.<EntityType<?>>empty())) {
             sequence.thenWaitUntil(() ->
@@ -536,7 +587,11 @@ public final class NamedVariantGameTests {
                                     sequencer.canSynth(),
                                     "cannot synthesize: " + sequencer.synthesisBlock()))
                     .thenExecute(() -> {
-                        new BasePickPayload(sequencer.getBlockPos(), pick, true)
+                        new BasePickPayload(
+                                        sequencer.getBlockPos(),
+                                        pick,
+                                        true,
+                                        sequencer.viewVersion())
                                 .handle(player, SpeciesRegistry::get);
                         helper.assertTrue(sequencer.isSynthesizing(), "Begin was refused");
                         EditCheckGameTests.assertUnchanged(helper, sequencer, edited, "Begin");
@@ -589,7 +644,11 @@ public final class NamedVariantGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(() -> {
                     ServerPlayer player = EditCheckGameTests.openScreen(helper, sequencer);
-                    new BasePickPayload(sequencer.getBlockPos(), Optional.empty(), true)
+                    new BasePickPayload(
+                                    sequencer.getBlockPos(),
+                                    Optional.empty(),
+                                    true,
+                                    sequencer.viewVersion())
                             .handle(player, of -> of == type ? record : SpeciesRegistry.get(of));
                     helper.assertTrue(sequencer.isSynthesizing(), "Begin was refused");
                 })
@@ -1001,10 +1060,11 @@ public final class NamedVariantGameTests {
         helper.assertTrue(sequencer.beginSynthesis(null, rex), "Begin was refused");
     }
 
-    /** Presses Begin with a pick of the Sequence tab, as the screen sends it. */
+    /** Presses Begin for the dinosaur that the screen shows, as the screen sends it. */
     private static void beginByPacket(
             ServerPlayer player, SequencerBlockEntity sequencer, EntityType<?> pick) {
-        new BasePickPayload(sequencer.getBlockPos(), Optional.of(pick), true)
+        new BasePickPayload(
+                        sequencer.getBlockPos(), Optional.of(pick), true, sequencer.viewVersion())
                 .handle(player, SpeciesRegistry::get);
     }
 

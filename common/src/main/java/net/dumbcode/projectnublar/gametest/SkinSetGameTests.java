@@ -49,8 +49,10 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManage
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -480,6 +482,41 @@ public final class SkinSetGameTests {
     }
 
     /**
+     * A server owner gives the Velociraptor an adult height of 3.15 blocks in place of 2.1. An
+     * adult keeps its size ratio and its box then, and a new one has the same. Both models stay as
+     * high as the box: that of the species and that of the Sorna set.
+     */
+    public static void anotherBaseHeightLeavesBothRaptorsInTheirHitbox(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        GrowthGameTests.RecordChange record = new GrowthGameTests.RecordChange(helper, type);
+        Dinosaur nublar = spawn(helper, type, SkinSets.BASE, true);
+        Dinosaur sorna = spawn(helper, type, "sorna", true);
+        record.setBaseHeight(3.15);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthCurve.PASS_TICKS + GrowthGameTests.SETTLE_TICKS,
+                        record.lastStep(() -> {
+                            Dinosaur newNublar = spawn(helper, type, SkinSets.BASE, true);
+                            Dinosaur newSorna = spawn(helper, type, "sorna", true);
+                            assertFitsItsBox(helper, nublar, 3.502, "the Nublar raptor");
+                            assertFitsItsBox(helper, newNublar, 3.502, "a new Nublar raptor");
+                            assertFitsItsBox(helper, sorna, 3.515, "the Sorna raptor");
+                            assertFitsItsBox(helper, newSorna, 3.515, "a new Sorna raptor");
+                            List.of(nublar, sorna, newNublar, newSorna).forEach(Dinosaur::discard);
+                        }))
+                .thenSucceed();
+    }
+
+    /** The model of a raptor, this high at scale 1, is as high as its box of 2.1 blocks. */
+    private static void assertFitsItsBox(
+            GameTestHelper helper, Dinosaur raptor, double modelHeight, String who) {
+        assertNear(helper, BodyMass.heightBlocks(raptor), 3.15, "the height in use of " + who);
+        assertNear(helper, raptor.getBbHeight(), 2.1, "the box of " + who);
+        GrowthGameTests.assertNear(
+                helper, modelHeight * raptor.scaleFactor(), 2.1, 0.01, "the model of " + who);
+    }
+
+    /**
      * A growing animal stops under a roof that is lower than its body. The body is as high as the
      * model that it draws, not as the bounds of its culling, so an animal with a model of its set
      * needs the height of its species. The model here of the Dilophosaurus is 3 blocks high.
@@ -721,6 +758,51 @@ public final class SkinSetGameTests {
                             plain.discard();
                         }))
                 .thenSucceed();
+    }
+
+    /**
+     * An animal gets up for as long as its model plays the clip for it: 7 seconds for the Sorna
+     * Brachiosaurus. The two Velociraptors have no such clip and take 69 ticks. The animals come
+     * one after the other, so that none of them hunts.
+     */
+    public static void anAnimalGetsUpForAsLongAsTheClipOfItsModel(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        GameTestSequence sequence = helper.startSequence();
+        thenOneGetsUp(helper, sequence, EntityInit.BRACHIOSAURUS.get(), "sorna", 140);
+        thenOneGetsUp(helper, sequence, EntityInit.VELOCIRAPTOR.get(), "sorna", 69);
+        thenOneGetsUp(helper, sequence, EntityInit.VELOCIRAPTOR.get(), SkinSets.BASE, 69);
+        sequence.thenSucceed();
+    }
+
+    /** An adult begins to get up, as at the end of a rest, and is up after some ticks. */
+    private static void thenOneGetsUp(
+            GameTestHelper helper,
+            GameTestSequence sequence,
+            EntityType<? extends Dinosaur> type,
+            String setId,
+            int ticks) {
+        Dinosaur[] animal = new Dinosaur[1];
+        long[] start = new long[1];
+        sequence.thenExecute(() -> animal[0] = spawn(helper, type, setId))
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            BrainUtil.setMemory(
+                                    animal[0], MemoryModuleTypeInit.GETTING_UP.get(), true);
+                            animal[0].setNoAi(false);
+                        })
+                .thenWaitUntil(() -> helper.assertTrue(animal[0].isRising(), "it does not get up"))
+                .thenExecute(() -> start[0] = helper.getTick())
+                .thenWaitUntil(() -> helper.assertFalse(animal[0].isRising(), "it still gets up"))
+                .thenExecute(() -> {
+                    GrowthGameTests.assertNear(
+                            helper,
+                            helper.getTick() - start[0],
+                            ticks,
+                            2,
+                            "the ticks in which " + animal[0].drawnModel() + " gets up");
+                    animal[0].discard();
+                });
     }
 
     // Set-up.

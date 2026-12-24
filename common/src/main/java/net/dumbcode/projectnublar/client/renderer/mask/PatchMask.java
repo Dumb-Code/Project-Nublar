@@ -131,24 +131,28 @@ public final class PatchMask {
     /**
      * Spreads the paint of a pattern layer over the body, so the stripes of an abundant animal grow
      * together. The painted texels stay as they are; a block beside them takes the paint of the
-     * nearest painted block.
+     * nearest painted block. No paint goes onto a bone that the look does not draw, such as the
+     * quills of an animal that has none: paint there would show the bone.
      *
      * @param surface the model that the animal draws
      * @param pattern the pattern layer, a file of the size of the skin
+     * @param look the painted texels of every layer of the look, this one too: a bone with none of
+     *     them is not drawn
      * @param growth 0 for no change, up to 1.0 for half its own area on the body more; it stops
      *     when the body is full
      * @param seed the patch seed of the animal
      * @return the grown layer
-     * @throws IllegalArgumentException if the layer has another size than the skin, or the growth
-     *     is negative
+     * @throws IllegalArgumentException if the layer or the look has another size than the skin, or
+     *     the growth is negative
      */
     public static SparseLayer grown(
-            ModelSurface surface, SparseLayer pattern, double growth, long seed) {
+            ModelSurface surface, SparseLayer pattern, Occupancy look, double growth, long seed) {
         checkFile(surface, pattern.width(), pattern.height());
+        checkFile(surface, look.width(), look.height());
         if (!(growth >= 0)) {
             throw new IllegalArgumentException("The growth is " + growth);
         }
-        return new PatternGrowth(surface, pattern, seed).by(growth / 2);
+        return new PatternGrowth(surface, pattern, look, seed).by(growth / 2);
     }
 
     private static void checkFile(ModelSurface surface, int width, int height) {

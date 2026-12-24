@@ -20,7 +20,7 @@ import com.geckolib.cache.animation.keyframeevent.KeyFrameData;
  * Chooses a dinosaur's animations on the client (fix P10), for every species: each state plays the first
  * {@link AnimationChoice} candidate that the file of the animal's model has ({@link DinoAnimationAvailability}), or a
  * random one for variants. {@link ModelClips} keeps the picks and lengths of that file, and starts empty when the
- * animal gets another model. Two controllers use it:
+ * animal gets another model and after a resource reload. Two controllers use it:
  * <ul>
  *   <li>{@link #movement}: stand, walk or run from the smoothed ground speed, with a minimum time in each gait, and
  *       the leg cycle rate scaled by the ground speed over the model's own stride ({@link MovementGait}, fix P12a,
@@ -68,9 +68,12 @@ import com.geckolib.cache.animation.keyframeevent.KeyFrameData;
  * {@link #MOVEMENT_TRANSITION_TICKS} of a gait start takes the walk's ease-in point, its first frame, not the pose
  * shown. That is no worse than before the hand-over, when every such start blended from rest.
  * <p>
- * Out of view: no handler runs while no frame draws the animal, but {@link #clientTick} does. It notes when a state
- * began whose clip plays once and stays on its last frame ({@link #heldState}). So an animal that died or lay down
- * behind the player lies when he looks again, and does not fall then ({@link RestartableAnimationController}).
+ * The age of a state: {@link #clientTick} notes when a state began whose clip plays once and stays on its last frame
+ * ({@link #heldState}). It runs while no frame draws the animal, and a resource reload does not touch it. A clip that
+ * could not follow its state is then set to the age of the state ({@link RestartableAnimationController}): when the
+ * animal comes back into view, in the first frame that draws it, and when its clips start again from another file. So
+ * an animal that died or lay down behind the player lies when he looks, and does not fall then. An animal that was in
+ * the state when the client got it has no known start, and its first frame starts the clip.
  */
 public final class DinoAnimator {
     /**
@@ -107,9 +110,15 @@ public final class DinoAnimator {
      */
     private @Nullable AnimationChoice held;
     private long heldSince;
+    /** Whether the client had the animal in another state before {@link #held}, so that its start is known. */
+    private boolean sawHeldStart;
+    /** Whether {@link #followHeldState} has looked at the animal before. */
+    private boolean knowsState;
 
     /** What this animator keeps of the file of the model that the animal draws; null before {@link #followModel}. */
     private @Nullable ModelClips clips;
+    /** The {@link #clips} of the last frame ({@link #restartChangedClips}); null before the first. */
+    private @Nullable ModelClips clipsOfLastFrame;
 
     /**
      * The keyframe events that this animal reported ({@link #report}), by identity: a clip that repeats makes no new
@@ -130,13 +139,14 @@ public final class DinoAnimator {
     /** Gives the clips of a model, as {@link ModelClips#of(ModelClips, Identifier, Identifier)} does. */
     @FunctionalInterface
     interface ClipSource {
-        /** Returns {@code before} for the same model, else a new object. */
+        /** Returns {@code before} for the same model with the same loaded file, else a new object. */
         ModelClips clipsOf(@Nullable ModelClips before, Identifier model, Identifier species);
     }
 
     /**
-     * Returns the clips of the model that the animal draws now: with another model, new ones with nothing picked. The
-     * client tick and each handler call it first; what they call then reads {@link #clips}.
+     * Returns the clips of the model that the animal draws now: with another model, or after a resource reload, new
+     * ones with nothing picked. The client tick and each handler call it first; what they call then reads
+     * {@link #clips}.
      */
     private ModelClips followModel() {
         this.clips = this.source.clipsOf(this.clips, this.dinosaur.drawnModel(),
@@ -145,13 +155,20 @@ public final class DinoAnimator {
     }
 
     /**
-     * Starts the running clip of each controller again, from the file of the model that the animal draws now. Nothing
-     * that this animator kept of the old file stays: not a pick, not a length. GeckoLib alone would play the old walk
-     * on, because the new file has a walk of the same name. The legs and the body blend from their last pose, as at
-     * every start.
+     * Starts the running clip of each controller again when its file is another one than in the last frame: the animal
+     * draws another model, or a resource reload loaded the files again. Nothing that this animator kept of the old
+     * file stays: not a pick, not a length. GeckoLib alone would play the old walk on, because the new file has a walk
+     * of the same name. The legs and the body blend from their last pose, as at every start. A clip that stays on its
+     * last frame goes on at the age of its state: a dead animal does not fall again, and the one of a carcass, whose
+     * time stands still, lies on. No allocation while the file is the same.
      */
-    public void restartClips() {
-        followModel();
+    public void restartChangedClips() {
+        ModelClips before = this.clipsOfLastFrame;
+        this.clipsOfLastFrame = followModel();
+        if (before == null || before == this.clipsOfLastFrame) {
+            return;
+        }
+        this.reportedEvents.clear();
         restart(this.movementController);
         restart(this.mainController);
     }
@@ -159,6 +176,7 @@ public final class DinoAnimator {
     private static void restart(@Nullable RestartableAnimationController<?> controller) {
         if (controller != null) {
             controller.forceAnimationReset();
+            controller.takeUpState();
         }
     }
 
@@ -228,23 +246,29 @@ public final class DinoAnimator {
     private void followHeldState() {
         AnimationChoice now = heldState();
         if (now != this.held) {
+            // With no clip of its own a rest goes on with the lie-down clip, so it is as old as the lie-down.
+            boolean goesOn = this.held == AnimationChoice.SIT && now == AnimationChoice.REST;
+            if (!goesOn) {
+                this.heldSince = this.dinosaur.tickCount;
+            }
             this.held = now;
-            this.heldSince = this.dinosaur.tickCount;
+            this.sawHeldStart = this.knowsState;
         }
+        this.knowsState = true;
     }
 
     /**
-     * Returns the state that {@link #main} shows now when its clip plays once and then stays on its last frame, else
-     * null; the order is that of {@link #main}. A rest with no clip of its own goes on with the lie-down clip, so it
-     * is the same state.
+     * Returns the state that {@link #main} shows now when a clip for it can play once and then stay on its last frame,
+     * else null; the order is that of {@link #main}. Whether the file has that clip does not count here, so another
+     * file changes neither the state nor its age; {@link #heldSeconds} asks for it.
      */
     private @Nullable AnimationChoice heldState() {
         Dinosaur dino = this.dinosaur;
         if (dino.isDeadOrDying()) {
-            return heldWithClip(AnimationChoice.DEAD);
+            return AnimationChoice.DEAD;
         }
         if (dino.isFlinching()) {
-            return heldWithClip(AnimationChoice.FLINCH);
+            return AnimationChoice.FLINCH;
         }
         if (dino.isRoaring() || dino.isAttacking()) {
             return null;
@@ -254,22 +278,17 @@ public final class DinoAnimator {
             return oneShot.choice();
         }
         if (dino.isSitting()) {
-            return heldWithClip(AnimationChoice.SIT);
+            return AnimationChoice.SIT;
         }
         if (dino.isRising()) {
-            return heldWithClip(AnimationChoice.GET_UP);
+            return AnimationChoice.GET_UP;
         }
-        boolean liesOn = dino.isResting() && this.clips.first(AnimationChoice.REST) == null;
-        return liesOn ? heldWithClip(AnimationChoice.SIT) : null;
-    }
-
-    private @Nullable AnimationChoice heldWithClip(AnimationChoice state) {
-        return this.clips.first(state) == null ? null : state;
+        return dino.isResting() ? AnimationChoice.REST : null;
     }
 
     /** The age of the held state in this frame, in seconds, or {@link RestartableAnimationController#NOT_HELD}. */
     private double heldSeconds(AnimationTest<Dinosaur> state) {
-        if (this.held == null) {
+        if (this.held == null || !this.clips.holds(this.held)) {
             return RestartableAnimationController.NOT_HELD;
         }
         double ticks = state.renderState().getAnimatableAge() - this.heldSince;
@@ -330,11 +349,15 @@ public final class DinoAnimator {
      * {@link RestartableAnimationController}, so a state can start its animation again.
      */
     public PlayState main(AnimationTest<Dinosaur> state) {
+        boolean isFirstFrame = this.mainController == null;
         this.mainController = (RestartableAnimationController<?>) state.controller();
         Dinosaur dino = this.dinosaur;
         ModelClips clips = followModel();
         followHeldState();
         this.mainController.setStateSeconds(heldSeconds(state));
+        if (isFirstFrame && this.sawHeldStart) {
+            this.mainController.takeUpState();
+        }
         boolean reaction = !dino.isDeadOrDying() && (dino.isFlinching() || dino.isAttacking());
         state.controller().setTransitionTicks(reaction ? REACTION_TRANSITION_TICKS : MAIN_TRANSITION_TICKS);
         if (dino.isDeadOrDying()) {
@@ -363,7 +386,7 @@ public final class DinoAnimator {
             return play(state, AnimationChoice.GET_UP, clips.first(AnimationChoice.GET_UP));
         }
         if (dino.isResting()) {
-            return play(state, AnimationChoice.REST, clips.rest());
+            return play(state, AnimationChoice.REST, clips.rest(this.sawHeldStart));
         }
         if (dino.isDrinking()) {
             return play(state, AnimationChoice.DRINK, clips.drink());

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
@@ -654,6 +656,52 @@ class CloneRollTest {
             assertEquals(Gender.MALE, roll(male, species(), random).gender());
             assertEquals(Gender.FEMALE, roll(female, species(), random).gender());
         }
+    }
+
+    /**
+     * The player picks Male with a chance (D906) and the layers of the Nublar male. A female of
+     * such an egg has none of these, so she wears the belly and the osteoderms of her sex, each in
+     * a colour of its own. A male keeps the layers and their order.
+     */
+    @Test
+    void picksForAMaleHatchAsAWholeAnimalOfEitherSex() {
+        SpeciesData triceratops = SpeciesDataCodecTest.shipped("triceratops");
+        CloneRoll.Rules rules =
+                new CloneRoll.Rules(
+                        new SpeciesLayers.OfSpecies(triceratops.entityType()),
+                        DEFAULTS,
+                        type -> false);
+        List<VariantLayer> male = ownLayers("spots", "midtone", "darkercolor", "pattern", "head");
+        LayerPicks picks = new LayerPicks(Map.of(), male);
+        DinoData egg = egg().withGenderChoice(GenderChoice.MALE, false);
+        egg =
+                egg.withLookChoices(
+                        egg.lookChoices().withPhenotype(Phenotype.NONE.withLayers(picks)));
+        RandomSource random = RandomSource.create(14);
+        Set<Gender> hatched = EnumSet.noneOf(Gender.class);
+
+        for (int i = 0; i < 100; i++) {
+            DinoData clone = CloneRoll.roll(egg, triceratops, hatch(EggOrigin.LAB), rules, random);
+            Gender sex = clone.gender();
+            List<VariantLayer> expected =
+                    sex == Gender.MALE ? male : ownLayers("belly", "osteoderms");
+            assertEquals(
+                    expected,
+                    clone.lookChoices().phenotype().layers().orElseThrow().order(),
+                    "the layers of a " + sex);
+            Set<VariantLayer> coloured = new HashSet<>(expected);
+            coloured.add(BASE);
+            assertEquals(
+                    coloured, clone.variation().layerColours().keySet(), "the colours of a " + sex);
+            assertEquals(GenderChoice.MALE, clone.genderChoice());
+            assertFalse(clone.genderSure(), "the hatch made the sex sure");
+            hatched.add(sex);
+        }
+        assertEquals(EnumSet.allOf(Gender.class), hatched);
+    }
+
+    private static List<VariantLayer> ownLayers(String... names) {
+        return Stream.of(names).map(VariantLayer::ownSet).toList();
     }
 
     // Bred young

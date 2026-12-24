@@ -64,7 +64,7 @@ public final class PigmentGameTests {
     private static final int MAX_EGGS = 20_000;
 
     /** With no pick, 1 of these clones in 10 has yellow tips and 1 in 100 is melanistic. */
-    private static final int PICKED_EGGS = 40;
+    private static final int PICKED_EGGS = 100;
 
     /** Half of the young have a belly of one parent and a pattern of the other. */
     private static final int MAX_YOUNG = 40;
@@ -268,7 +268,8 @@ public final class PigmentGameTests {
     /**
      * A drive whose clone hatched as a melanistic animal has that condition unlocked, and no other
      * one. The server stores a pick of it and of yellow tips, the run prints both into the egg, and
-     * the Triceratops of each egg shows both. The pick "off" gives plain horns to each clone. After
+     * the Triceratops of each egg shows both. A second run with the pick "off", stored and printed
+     * in the same way, gives plain horns to each clone, also to one that rolled yellow tips. After
      * a save and a load the animal has the same picks and shows the same.
      */
     public static void aPigmentPickAndATipPickHatchAsPickedAndSurviveSaveAndLoad(
@@ -291,11 +292,7 @@ public final class PigmentGameTests {
                 sequencer.applyEdit(picks(type, PigmentCondition.ALBINO, true), facts),
                 EditVerdict.LOOK_CLOSED,
                 "the verdict of a locked condition");
-        DinoData wish = picks(type, PigmentCondition.MELANISTIC, true);
-        helper.assertValueEqual(
-                sequencer.applyEdit(wish, facts), EditVerdict.OK, "the verdict of the picks");
-        helper.assertValueEqual(
-                sequencer.getDinoData().lookChoices(), wish.lookChoices(), "the stored picks");
+        applyPicks(helper, sequencer, facts, picks(type, PigmentCondition.MELANISTIC, true));
         List<DinoData> printed = new ArrayList<>();
         helper.startSequence()
                 .thenWaitUntil(() -> begin(helper, sequencer, facts))
@@ -305,10 +302,35 @@ public final class PigmentGameTests {
                     helper.assertValueEqual(
                             egg.pigment(), PigmentGenes.NORMAL, "the copies in the syringe");
                     checkClonesOfPicks(helper, type, egg, true);
+                    // The rig fills the inputs again. It also brings Edit data of its own.
+                    SequencerMachine.rigSynthesis(sequencer);
+                    insert(sequencer, unlocked);
                     DinoData off = picks(type, PigmentCondition.MELANISTIC, false);
-                    checkClonesOfPicks(helper, type, egg.withLookChoices(off.lookChoices()), false);
+                    applyPicks(helper, sequencer, facts, off);
+                })
+                .thenWaitUntil(() -> begin(helper, sequencer, facts))
+                .thenWaitUntil(() -> takeSyringe(helper, sequencer, printed))
+                .thenExecute(() -> {
+                    DinoData egg = printed.getLast();
+                    helper.assertValueEqual(
+                            egg.lookChoices().yellowTips(),
+                            Optional.of(false),
+                            "the yellow tips in the second syringe");
+                    checkClonesOfPicks(helper, type, egg, false);
                 })
                 .thenSucceed();
+    }
+
+    /** Applies picks as the Edit tab's packet does; fails when the server does not store them. */
+    private static void applyPicks(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            BaseSpecies facts,
+            DinoData wish) {
+        helper.assertValueEqual(
+                sequencer.applyEdit(wish, facts), EditVerdict.OK, "the verdict of the picks");
+        helper.assertValueEqual(
+                sequencer.getDinoData().lookChoices(), wish.lookChoices(), "the stored picks");
     }
 
     /** The picks of a condition and of the yellow tips, on a clean genome. */
@@ -323,22 +345,28 @@ public final class PigmentGameTests {
                                 List.of()));
     }
 
-    /** Hatches some eggs of a genome with a melanistic pick, and loads the first animal again. */
+    /**
+     * Hatches some eggs of a genome with a melanistic pick, and loads the first animal again. Some
+     * of the clones roll the other yellow tips than the picked ones, and the pick wins.
+     */
     private static void checkClonesOfPicks(
             GameTestHelper helper,
             EntityType<? extends Dinosaur> type,
             DinoData egg,
             boolean tips) {
         DinoData first = null;
+        boolean hasOtherRoll = false;
         for (int i = 0; i < PICKED_EGGS; i++) {
             UUID id = UUID.nameUUIDFromBytes(("picked-" + i).getBytes(StandardCharsets.UTF_8));
             EggHatch.Result baby = EggHatch.roll(egg, SpeciesRegistry.get(type), id, EggOrigin.LAB);
             if (baby.hatched()) {
                 checkShowsPicks(helper, baby.rolled(), tips, "clone " + i);
                 first = first == null ? baby.rolled() : first;
+                hasOtherRoll |= baby.rolled().variation().yellowTips() != tips;
             }
         }
         helper.assertTrue(first != null, "no egg of " + PICKED_EGGS + " hatched");
+        helper.assertTrue(hasOtherRoll, "each clone rolled the tips of the pick: " + tips);
         Dinosaur hatched = GenomeGameTests.hatch(helper, type, genome -> {});
         hatched.setDinoData(first);
 

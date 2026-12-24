@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.gametest.gene;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.ColourPresets;
@@ -17,6 +19,8 @@ import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -29,6 +33,7 @@ import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.network.colour.EditViews;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.platform.Services;
@@ -271,15 +276,19 @@ public final class EditViewGameTests {
 
     /**
      * Drive data that the Sequencer did not write raise the version: a swapped drive, and a
-     * finished sequencing run, which writes its sample onto the drive by itself.
+     * finished sequencing run, which writes its sample onto the drive by itself. That run adds the
+     * sample and nothing else to a drive with no id, not even an id, so the page knows the drive
+     * again and keeps the player's colour try.
      */
     public static void otherDriveDataRaiseTheVersion(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
         sequencer.definition().rig().accept(sequencer);
         int beforeSwap = sequencer.viewVersion();
-        insertDrive(sequencer, DriveData.EMPTY.withId(UUID.randomUUID()));
+        DriveData withNoId = DriveData.EMPTY.withSample(fullSample(EntityTypes.PIG));
+        insertDrive(sequencer, withNoId);
         helper.assertTrue(sequencer.viewVersion() > beforeSwap, "a swapped drive raised nothing");
         int beforeRun = sequencer.viewVersion();
+        DNAData sample = DNAData.fromStack(sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT));
 
         helper.startSequence()
                 .thenWaitUntil(() ->
@@ -299,6 +308,10 @@ public final class EditViewGameTests {
                                                                             .get())
                                                     > 0,
                                     "the sample is not on the drive");
+                            helper.assertValueEqual(
+                                    driveIn(sequencer),
+                                    withNoId.withSample(sample),
+                                    "the drive after the run, as the colour try knows it");
                             helper.assertTrue(
                                     sequencer.viewVersion() > beforeRun,
                                     "a finished sample raised nothing");
@@ -341,8 +354,9 @@ public final class EditViewGameTests {
     }
 
     /**
-     * A load of the species data and a reload of the server file each raise the version. The test
-     * replaces the species records with the same records, so it runs alone.
+     * A load of the species data and a reload of the server file each raise the version. After a
+     * load the view has the named variants of each dinosaur that the page can show ({@link
+     * #assertAViewOfEachDinosaur}). The test replaces the species records, so it runs alone.
      */
     public static void aDataReloadAndAConfigReloadRaiseIt(GameTestHelper helper) {
         SequencerBlockEntity sequencer = place(helper, speedDrive());
@@ -354,7 +368,60 @@ public final class EditViewGameTests {
 
         helper.assertTrue(afterData > before, "the species data load raised nothing");
         helper.assertTrue(sequencer.viewVersion() > afterData, "the file reload raised nothing");
+        assertAViewOfEachDinosaur(helper, sequencer);
         helper.succeed();
+    }
+
+    /**
+     * The edits, a Tyrannosaurus, are of the first drive. The drive in the slot has a Triceratops
+     * and a Velociraptor, each with a named variant of its own: the view is of the Triceratops, the
+     * first by id, and holds one of the Velociraptor, which a row of the Sequence tab gives. The
+     * view on the first drive holds no other.
+     */
+    private static void assertAViewOfEachDinosaur(
+            GameTestHelper helper, SequencerBlockEntity sequencer) {
+        EntityType<?> triceratops = EntityInit.TRICERATOPS.get();
+        EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
+        DriveData first = driveIn(sequencer);
+        sequencer.setDinoData(rexWish().withSourceDrive(first.id().orElseThrow()));
+        DriveData second = DriveData.EMPTY.withId(UUID.randomUUID());
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        Map<EntityType<?>, SpeciesData> named = new HashMap<>(loaded);
+        for (EntityType<?> type : List.of(triceratops, raptor)) {
+            second = second.withSample(fullSample(type));
+            SpeciesData record = loaded.get(type);
+            SpeciesData.Look look = record.look().withNamedVariants(List.of(namedVariant(type)));
+            named.put(type, record.withLook(look));
+        }
+        try {
+            SpeciesRegistry.replace(named);
+            insertDrive(sequencer, second);
+            EditViewPayload view = EditViews.of(0, sequencer);
+            helper.assertValueEqual(
+                    view.namedVariants(),
+                    List.of(namedVariant(triceratops)),
+                    "the named variants of the view");
+            helper.assertValueEqual(
+                    view.others().keySet(), Set.of(raptor), "the other dinosaurs of the view");
+            helper.assertValueEqual(
+                    view.others().get(raptor).namedVariants(),
+                    List.of(namedVariant(raptor)),
+                    "the named variants of the other view");
+
+            insertDrive(sequencer, first);
+            helper.assertValueEqual(
+                    EditViews.of(0, sequencer).others(), Map.of(), "others on the first drive");
+        } finally {
+            SpeciesRegistry.replace(loaded);
+        }
+    }
+
+    /** A named variant of the base set with an id of the species. */
+    private static NamedVariant namedVariant(EntityType<?> type) {
+        return new NamedVariant(
+                "of_" + EntityType.getKey(type).getPath(),
+                VariantLayer.OWN_SET,
+                Map.of(GeneInit.AGGRESSION.get(), 10D));
     }
 
     /**

@@ -173,7 +173,8 @@ class ModelHeightsTest {
 
     /**
      * A Velociraptor whose skin set has the model of the male Tyrannosaurus is 2.1 blocks high, as
-     * every Velociraptor. It needs the bounds of that model, not of its own.
+     * every Velociraptor ({@code BrokenSkinSetsTest} asks an animal for its scale). It needs the
+     * bounds of that model, not of its own.
      */
     @Test
     void aSetWithItsOwnModelScalesByThatModelsHeight() throws IOException {
@@ -190,16 +191,15 @@ class ModelHeightsTest {
         SkinState.OwnModel own = skin.ownModel();
         assertNotNull(own, "the set has no model");
         assertEquals(Constants.modLoc("tyrannosaurus_rex_male"), own.files());
-        assertEquals(0.507246F, own.scaleOffset(), 1.0E-6F);
-        assertEquals(2.1, heightOf("tyrannosaurus_rex_male") * own.scaleOffset(), MEASURED);
         assertEquals(4.140F, own.height(), 1.0E-6F);
+        float scaleOffset = own.scaleOffset(2.1F);
+        assertEquals(0.507246F, scaleOffset, 1.0E-6F);
+        assertEquals(2.1, heightOf("tyrannosaurus_rex_male") * scaleOffset, MEASURED);
         assertEquals(13.5F, own.bounds().width(), 1.0E-6F);
         assertEquals(4.2F, own.bounds().height(), 1.0E-6F);
         // Its own size comes on top, as for every animal: 1.1 times as large is 2.31 blocks.
         assertEquals(
-                2.31,
-                MALE_TYRANNOSAURUS_HEIGHT * Dinosaur.scaleFactor(own.scaleOffset(), 1.1),
-                MEASURED);
+                2.31, MALE_TYRANNOSAURUS_HEIGHT * Dinosaur.scaleFactor(scaleOffset, 1.1), MEASURED);
     }
 
     /** The record of a species with one more skin set, which has this model and nothing else. */

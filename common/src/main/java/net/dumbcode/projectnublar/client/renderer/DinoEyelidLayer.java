@@ -10,8 +10,9 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
 /**
- * The closed eyes of a resting animal: the eyelid file of its skin set, drawn over the finished
- * skin on the few bones that have eyelids. So an animal that goes to sleep needs no other skin.
+ * The closed eyes of a resting animal: the eyelids of its skin set, in the colour that the player
+ * picked, drawn over the finished skin on the few bones that have eyelids. So an animal that goes
+ * to sleep needs no other skin.
  *
  * <p>A skin set with no eyelid row has no such pass. An animal that shows a pigment condition has
  * none either: its lids need the colour of the condition, so they are in its skin.

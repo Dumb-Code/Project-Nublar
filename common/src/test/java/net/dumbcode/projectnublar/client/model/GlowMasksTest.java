@@ -3,19 +3,24 @@ package net.dumbcode.projectnublar.client.model;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
 import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
@@ -30,8 +35,10 @@ import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +63,11 @@ class GlowMasksTest {
     private static final SkinSet BASE = set("", null);
     private static final SkinSet SORNA = set("sorna", SORNA_MODEL);
 
+    /** The second set of the shipped Gallimimus. */
+    private static final SkinSet JW = set("jw", null);
+
+    private static final Identifier GALLIMIMUS = GlowRig.id("gallimimus");
+
     /** Each set has eyes on its own model, and only the Sorna set has a row of eyelids. */
     private static final LookRows.Fitted ROWS =
             (set, model, _) -> {
@@ -68,6 +80,11 @@ class GlowMasksTest {
             };
 
     private final GlowRig rig = new GlowRig();
+
+    @BeforeAll
+    static void startTheRegistries() {
+        TestBootstrap.ensure();
+    }
 
     @BeforeEach
     void loadTheModelsAndTheFiles() {
@@ -86,8 +103,9 @@ class GlowMasksTest {
     }
 
     @AfterEach
-    void forgetTheNotices() {
+    void forgetTheNoticesAndTheCheckedFiles() {
         RenderNotices.clear();
+        SkinFiles.install(Map.of());
     }
 
     // The species of the test.
@@ -119,7 +137,7 @@ class GlowMasksTest {
             String species, SkinSet set, SpeciesData.@Nullable Eyeshine shine) {
         SkinFiles.Resolved files = maleFiles(species, set);
         Identifier model = files.model() == null ? GlowRig.id(species) : files.model();
-        return new GlowMasks.Skin(GlowRig.id(species), Gender.MALE, files, model, shine);
+        return new GlowMasks.Skin(GlowRig.id(species), set.id(), Gender.MALE, files, model, shine);
     }
 
     private static Identifier glowFile(String species, String model) {
@@ -138,9 +156,10 @@ class GlowMasksTest {
         return this.rig.masks.glowMarks(skin);
     }
 
-    private @Nullable Pass eyelids(GlowMasks.Skin skin) {
+    /** {@code colours}: the set that the lids have their colour from. */
+    private @Nullable Pass eyelids(GlowMasks.Skin skin, SkinSet colours) {
         FrameCount.next();
-        return this.rig.masks.eyelids(skin);
+        return this.rig.masks.eyelids(skin, colours.id());
     }
 
     // The eyeshine.
@@ -208,11 +227,11 @@ class GlowMasksTest {
         GlowMasks.Skin skin = male(RAPTOR, SORNA, AMBER);
 
         assertNull(eyeshine(skin));
-        assertNull(eyelids(skin));
+        assertNull(eyelids(skin, SORNA));
 
         this.rig.layers.putAll(files);
         assertNotNull(eyeshine(skin));
-        assertNotNull(eyelids(skin));
+        assertNotNull(eyelids(skin, SORNA));
     }
 
     /** A layer that both sexes share can fit the base of one sex and not that of the other. */
@@ -281,13 +300,115 @@ class GlowMasksTest {
     void aSetWithNoEyelidRowHasNoEyelidPass() {
         this.rig.layer("raptor/male/eyelids", GlowRig.texel(8, 1, 0xFF705030));
 
-        assertNull(eyelids(male(RAPTOR, BASE, null)));
+        assertNull(eyelids(male(RAPTOR, BASE, null), BASE));
 
-        Pass lids = eyelids(male(RAPTOR, SORNA, null));
+        Pass lids = eyelids(male(RAPTOR, SORNA, null), SORNA);
         assertEquals(GlowRig.id("textures/entity/raptor/sorna/male/eyelids.png"), lids.texture());
         assertTrue(lids.bones().draws("eye"));
         assertFalse(lids.bones().draws("head"));
         assertTrue(this.rig.uploads.isEmpty(), "the file itself is the texture");
+    }
+
+    /** Both sets of the Gallimimus, each sex, with the lids in the colour of each set. */
+    @Test
+    void theClosedEyesHaveThePickedColourOnTheLidsOfTheWornSet() throws IOException {
+        for (Gender sex : Gender.values()) {
+            for (SkinSet worn : List.of(BASE, JW)) {
+                GlowMasks.Skin resting = gallimimus(sex, worn);
+                for (SkinSet picked : List.of(BASE, JW)) {
+                    LayerPicks picks = new LayerPicks(Map.of("eyelids", picked.id()), List.of());
+                    DinoData genome = PigmentRig.withPicks(sex, worn.id(), picks);
+                    String colours = GlowMasks.eyelidColoursOf(genome, worn.id());
+                    FrameCount.next();
+
+                    Pass lids = this.rig.masks.eyelids(resting, colours);
+
+                    String what = "%s, set '%s', lids of '%s'".formatted(sex, worn.id(), colours);
+                    assertEquals(picked.id(), colours, what);
+                    assertLids(lids, lidFile(sex, worn), lidFile(sex, picked), what);
+                }
+            }
+        }
+    }
+
+    private void assertLids(Pass lids, Identifier shapeFile, Identifier colourFile, String what) {
+        SparseLayer shape = this.rig.layers.get(shapeFile);
+        if (shapeFile.equals(colourFile)) {
+            assertEquals(shapeFile, lids.texture(), what);
+            return;
+        }
+        int[] drawn = this.rig.textures.get(lids.texture());
+        assertNotNull(drawn, what);
+        SparseLayer shown = SparseLayer.of(drawn, shape.width(), shape.height());
+        assertEquals(shape.size(), shown.size(), what);
+        for (int i = 0; i < shape.size(); i++) {
+            assertEquals(shape.index(i), shown.index(i), what);
+        }
+        int wanted = LookSources.middleOf(this.rig.layers.get(colourFile));
+        PigmentRig.assertColour(
+                ARGB.transparent(wanted), ARGB.transparent(LookSources.middleOf(shown)), what);
+    }
+
+    /** Two colours of the lids are two masks, so the second animal waits one frame. */
+    @Test
+    void eachPickedColourIsOneMaskAndGoesWithItsSpecies() throws IOException {
+        GlowMasks masks = this.rig.masks;
+        GlowMasks.Skin resting = masks.add(gallimimus(Gender.FEMALE, BASE));
+
+        FrameCount.next();
+        Pass own = masks.eyelids(resting, BASE.id());
+        assertNotNull(own);
+        assertNull(masks.eyelids(resting, JW.id()), "one mask in a frame");
+
+        FrameCount.next();
+        Pass picked = masks.eyelids(resting, JW.id());
+        assertNotEquals(own.texture(), picked.texture());
+        assertFalse(picked.bones().isBad(), "the lids lie on the model");
+        assertSame(own, masks.eyelids(resting, BASE.id()));
+        assertSame(picked, masks.eyelids(resting, JW.id()));
+        assertEquals(List.of(picked.texture()), this.rig.uploads);
+
+        masks.forgetSpecies(GALLIMIMUS);
+        assertEquals(List.of(picked.texture()), this.rig.released);
+    }
+
+    /** The base set of the test has no eyelid row, and an animal with no picks wears its own. */
+    @Test
+    void aPickWithNoLidsAndNoPickAtAllKeepTheColourOfTheWornSet() {
+        SkinFiles.OfSpecies files =
+                SkinFiles.check(GlowRig.id(RAPTOR), List.of(BASE, SORNA), ROWS, _ -> true);
+        SkinFiles.install(Map.of(GlowRig.id(RAPTOR), files));
+
+        Pass lids = eyelids(male(RAPTOR, SORNA, null), BASE);
+
+        assertEquals(GlowRig.id("textures/entity/raptor/sorna/male/eyelids.png"), lids.texture());
+        assertTrue(this.rig.uploads.isEmpty());
+        assertEquals("sorna", GlowMasks.eyelidColoursOf(new DinoData(), "sorna"));
+    }
+
+    /** An animal of the shipped Gallimimus, with its files read. Both sets draw one model. */
+    private GlowMasks.Skin gallimimus(Gender sex, SkinSet worn) throws IOException {
+        SkinFiles.OfSpecies files =
+                SkinFiles.check(
+                        GALLIMIMUS,
+                        List.of(BASE, JW),
+                        new SpeciesLayers.OfSpecies(GALLIMIMUS),
+                        _ -> true);
+        SkinFiles.install(Map.of(GALLIMIMUS, files));
+        this.rig.shippedModel("gallimimus");
+        this.rig.tables.put(GALLIMIMUS, GlowRig.shippedTable("gallimimus"));
+        for (SkinSet set : List.of(BASE, JW)) {
+            String path = lidFile(sex, set).getPath();
+            this.rig.shippedLayer(
+                    path.substring("textures/entity/".length(), path.length() - ".png".length()));
+        }
+        SkinFiles.Resolved ofWorn = files.sets().get(worn.id()).get(sex);
+        return new GlowMasks.Skin(GALLIMIMUS, worn.id(), sex, ofWorn, GALLIMIMUS, null);
+    }
+
+    private static Identifier lidFile(Gender sex, SkinSet set) {
+        String folder = "textures/entity/gallimimus/" + (set == JW ? "jw/" : "");
+        return GlowRig.id(folder + sex.getSerializedName() + "/eyelids.png");
     }
 
     // A herd.
@@ -306,13 +427,13 @@ class GlowMasksTest {
         Pass eyes = masks.eyeshine(raptor);
         assertNotNull(eyes);
         assertNull(masks.eyeshine(sorna));
-        assertNull(masks.eyelids(sorna));
+        assertNull(masks.eyelids(sorna, SORNA.id()));
         assertNull(masks.glowMarks(rex));
         assertSame(eyes, masks.eyeshine(raptor), "a mask that is there is no new one");
         assertEquals(1, this.rig.uploads.size());
 
         FrameCount.next();
-        Pass lids = masks.eyelids(sorna);
+        Pass lids = masks.eyelids(sorna, SORNA.id());
         assertNotNull(lids);
         assertNull(masks.eyeshine(sorna), "one limit for every kind of mask");
 
@@ -324,7 +445,7 @@ class GlowMasksTest {
         FrameCount.next();
         assertNotNull(masks.eyeshine(sorna));
         assertSame(eyes, masks.eyeshine(raptor));
-        assertSame(lids, masks.eyelids(sorna));
+        assertSame(lids, masks.eyelids(sorna, SORNA.id()));
         assertSame(marks, masks.glowMarks(rex));
     }
 
@@ -336,7 +457,7 @@ class GlowMasksTest {
         FrameCount.next();
         assertNull(masks.eyeshine(male(RAPTOR, BASE, null)));
         assertNull(masks.glowMarks(male(RAPTOR, BASE, null)));
-        assertNull(masks.eyelids(male(RAPTOR, BASE, null)));
+        assertNull(masks.eyelids(male(RAPTOR, BASE, null), BASE.id()));
         assertNotNull(masks.eyeshine(male(RAPTOR, SORNA, AMBER)));
     }
 
@@ -349,11 +470,11 @@ class GlowMasksTest {
         Identifier raptor = GlowRig.id(RAPTOR);
         GlowMasks masks = this.rig.masks;
         GlowMasks.Skin before =
-                masks.add(new GlowMasks.Skin(raptor, Gender.MALE, files, raptor, AMBER));
+                masks.add(new GlowMasks.Skin(raptor, "", Gender.MALE, files, raptor, AMBER));
         SkinFiles.Resolved filesOfRex = maleFiles(REX, BASE);
         Identifier rexName = GlowRig.id(REX);
         GlowMasks.Skin rex =
-                masks.add(new GlowMasks.Skin(rexName, Gender.MALE, filesOfRex, rexName, AMBER));
+                masks.add(new GlowMasks.Skin(rexName, "", Gender.MALE, filesOfRex, rexName, AMBER));
         Pass eyesBefore = eyeshine(before);
         glowMarks(before);
         Pass eyesOfRex = eyeshine(rex);
@@ -369,7 +490,9 @@ class GlowMasksTest {
 
         // The species has another eyeshine now, and the same animal is still in view.
         Pass eyesAfter =
-                eyeshine(masks.add(new GlowMasks.Skin(raptor, Gender.MALE, files, raptor, GREEN)));
+                eyeshine(
+                        masks.add(
+                                new GlowMasks.Skin(raptor, "", Gender.MALE, files, raptor, GREEN)));
         assertNotSame(eyesBefore, eyesAfter);
         assertEquals(eyesBefore.texture(), eyesAfter.texture(), "no new name for each reload");
         assertArrayEquals(

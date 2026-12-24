@@ -20,7 +20,11 @@ import net.minecraft.util.ARGB;
  * each resource reload. The pixels lie on the graphics card only. Render thread only.
  */
 final class BakedSkinTexture extends AbstractTexture {
-    private static final int USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
+    /** The client tests copy the picture back, and Vulkan allows that only with COPY_SRC. */
+    static final int USAGE =
+            GpuTexture.USAGE_COPY_DST
+                    | GpuTexture.USAGE_COPY_SRC
+                    | GpuTexture.USAGE_TEXTURE_BINDING;
 
     private final Identifier name;
 

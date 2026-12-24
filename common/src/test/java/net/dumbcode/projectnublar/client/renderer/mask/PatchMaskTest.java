@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 
 class PatchMaskTest {
@@ -376,13 +377,10 @@ class PatchMaskTest {
     void fullGrowthAddsHalfTheAreaOfEachPattern() throws IOException {
         SparseLayer stripes = stripes();
         for (long seed = 0; seed < 10; seed++) {
-            SparseLayer grown = PatchMask.grown(ANIMAL, stripes, 1.0, seed);
+            SparseLayer grown = grown(ANIMAL, stripes, 1.0, seed);
             assertEquals(1.5, (double) grown.size() / stripes.size(), 0.01);
         }
-        assertEquals(
-                1.1,
-                (double) PatchMask.grown(ANIMAL, stripes, 0.2, 1).size() / stripes.size(),
-                0.01);
+        assertEquals(1.1, (double) grown(ANIMAL, stripes, 0.2, 1).size() / stripes.size(), 0.01);
 
         ModelSurface rex = ShippedSurface.of("tyrannosaurus_rex_male");
         for (String name : List.of("pattern", "back", "yellow")) {
@@ -390,7 +388,7 @@ class PatchMaskTest {
                     SparseLayer.of(
                             ShippedSurface.layer("tyrannosaurus_rex/male/" + name), 1024, 1024);
             long before = texelsOn(rex, layer);
-            long after = texelsOn(rex, PatchMask.grown(rex, layer, 1.0, 3));
+            long after = texelsOn(rex, grown(rex, layer, 1.0, 3));
             assertEquals(1.5, (double) after / before, 0.01, name);
         }
     }
@@ -398,7 +396,7 @@ class PatchMaskTest {
     @Test
     void grownStripesKeepTheirPaintAndGrowBesideIt() {
         SparseLayer stripes = stripes();
-        SparseLayer grown = PatchMask.grown(ANIMAL, stripes, 0.5, 9);
+        SparseLayer grown = grown(ANIMAL, stripes, 0.5, 9);
         Map<Integer, Integer> colours = new HashMap<>();
         for (int i = 0; i < grown.size(); i++) {
             colours.put(grown.index(i), grown.argb(i));
@@ -423,7 +421,7 @@ class PatchMaskTest {
                         "the paint of a far stripe at " + place(i, 1));
             }
         }
-        assertSame(stripes, PatchMask.grown(ANIMAL, stripes, 0, 9));
+        assertSame(stripes, grown(ANIMAL, stripes, 0, 9));
     }
 
     @Test
@@ -435,18 +433,88 @@ class PatchMaskTest {
             }
         }
         SparseLayer layer = SparseLayer.of(argb, BoxAnimal.SKIN, BoxAnimal.SKIN);
-        assertEquals(ANIMAL.size() * 16, PatchMask.grown(ANIMAL, layer, 1.0, 1).size());
+        assertEquals(ANIMAL.size() * 16, grown(ANIMAL, layer, 1.0, 1).size());
 
         SparseLayer blank = SparseLayer.of(new int[argb.length], BoxAnimal.SKIN, BoxAnimal.SKIN);
-        assertEquals(0, PatchMask.grown(ANIMAL, blank, 1.0, 1).size());
+        assertEquals(0, grown(ANIMAL, blank, 1.0, 1).size());
+    }
+
+    /** The left arm lies on the side of the body, so the stripes beside it reach it first. */
+    @Test
+    void noPaintGrowsOntoABoneThatTheLookDoesNotDraw() {
+        Occupancy arm = Occupancy.ofBones(ANIMAL, Set.of("bicepLeft"));
+        SparseLayer stripes = stripes().without(arm);
+        Occupancy look = drawn(ANIMAL, bone -> !bone.equals("bicepLeft"));
+
+        for (long seed = 0; seed < 10; seed++) {
+            SparseLayer onEveryBone = grown(ANIMAL, stripes, 1.0, seed);
+            assertTrue(texelsIn(arm, onEveryBone) > 0, "an arm that the look draws has stripes");
+
+            SparseLayer grown = PatchMask.grown(ANIMAL, stripes, look, 1.0, seed);
+            assertEquals(0, texelsIn(arm, grown));
+            assertEquals(1.5, (double) grown.size() / stripes.size(), 0.01, "it grows elsewhere");
+        }
+    }
+
+    /**
+     * Two approved skins. The male Tyrannosaurus draws every bone, and the bones that the
+     * Triceratops leaves out, its other horns, are too far from its pattern.
+     */
+    @Test
+    void thePatternsOfTheTyrannosaurusAndTheTriceratopsGrowAsWithEveryBoneDrawn()
+            throws IOException {
+        assertGrowsAsWithEveryBone(
+                "tyrannosaurus_rex_male",
+                "tyrannosaurus_rex/male/",
+                "base yellow back belly pattern feet mouth teeth eyes nostrils claws");
+        assertGrowsAsWithEveryBone(
+                "triceratops",
+                "triceratops/male/",
+                "base midtone darkercolor pattern head brown spots toes mouth eyesockets nostrils"
+                        + " eyes horn1");
+    }
+
+    /** {@code layers}: the names of the layers that the look draws. */
+    private static void assertGrowsAsWithEveryBone(String model, String folder, String layers)
+            throws IOException {
+        ModelSurface surface = ShippedSurface.of(model);
+        int size = ShippedSurface.SKIN;
+        int[] painted = new int[size * size];
+        for (String name : layers.split(" ")) {
+            int[] layer = ShippedSurface.layer(folder + name);
+            Arrays.setAll(painted, texel -> painted[texel] | layer[texel]);
+        }
+        Occupancy look = Occupancy.of(painted, size, size);
+        SparseLayer pattern = SparseLayer.of(ShippedSurface.layer(folder + "pattern"), size, size);
+
+        for (long seed : new long[] {3, 21}) {
+            assertArrayEquals(
+                    argbOf(grown(surface, pattern, 1.0, seed)),
+                    argbOf(PatchMask.grown(surface, pattern, look, 1.0, seed)),
+                    model + " at seed " + seed);
+        }
     }
 
     @Test
     void badNumbersAreRefused() {
         assertThrows(IllegalArgumentException.class, () -> mask(PatchKind.SPLASHES, 1, 0, 0.2));
         assertThrows(IllegalArgumentException.class, () -> mask(PatchKind.SPLASHES, 1, 5, 1.2));
+        assertThrows(IllegalArgumentException.class, () -> grown(ANIMAL, stripes(), -0.1, 1));
+        Occupancy smaller = Occupancy.of(new int[16], 4, 4);
         assertThrows(
-                IllegalArgumentException.class, () -> PatchMask.grown(ANIMAL, stripes(), -0.1, 1));
+                IllegalArgumentException.class,
+                () -> PatchMask.grown(ANIMAL, stripes(), smaller, 1, 1));
+    }
+
+    /** The grown layer of a look that draws every bone of the model. */
+    private static SparseLayer grown(
+            ModelSurface surface, SparseLayer pattern, double growth, long seed) {
+        return PatchMask.grown(surface, pattern, drawn(surface, _ -> true), growth, seed);
+    }
+
+    /** A look that paints every texel of some bones. */
+    private static Occupancy drawn(ModelSurface surface, Predicate<String> bones) {
+        return Occupancy.onFaces(surface, surface.textureSize(), surface.textureSize(), bones);
     }
 
     private static PatchMask mask(PatchKind kind, long seed, int seeds, double coverage) {
@@ -598,6 +666,22 @@ class PatchMaskTest {
             count += surface.covers(layer.index(i)) ? 1 : 0;
         }
         return count;
+    }
+
+    private static long texelsIn(Occupancy texels, SparseLayer layer) {
+        long count = 0;
+        for (int i = 0; i < layer.size(); i++) {
+            count += texels.contains(layer.index(i)) ? 1 : 0;
+        }
+        return count;
+    }
+
+    private static int[] argbOf(SparseLayer layer) {
+        int[] argb = new int[layer.width() * layer.height()];
+        for (int i = 0; i < layer.size(); i++) {
+            argb[layer.index(i)] = layer.argb(i);
+        }
+        return argb;
     }
 
     private static Occupancy shippedEyes(String model) throws IOException {

@@ -43,7 +43,7 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET);
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, BOX_HEIGHT);
     }
 
     /**

@@ -24,8 +24,8 @@ import net.minecraft.world.entity.EntityType;
  *
  * @param containerId the id of the menu whose colour control asked
  * @param button the pressed button
- * @param base the dinosaur that the Edit tab shows; it counts only while the edits on the Sequencer
- *     are of another drive that cannot make their dinosaur
+ * @param base the dinosaur that the Edit tab shows; the server refuses one that the Sequencer does
+ *     not have now
  */
 public record ColourButtonPayload(
         int containerId, SequencerMenu.ColourButton button, EntityType<?> base)
@@ -65,7 +65,7 @@ public record ColourButtonPayload(
     /**
      * Answers the press on the server thread (the loader adapter enqueues it). Does nothing and
      * logs one debug line when the sender has no Sequencer menu with this id open or the block is
-     * no Sequencer. A dinosaur that the drive in the slot cannot have is refused: the refusal is
+     * no Sequencer. A dinosaur that the Sequencer does not have now is refused: the refusal is
      * logged ({@link SequencerPayloadChecks}), and the player gets no colour try.
      *
      * @param sender the player who sent the payload

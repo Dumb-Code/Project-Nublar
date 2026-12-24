@@ -218,21 +218,34 @@ class DefaultBaseTest {
     }
 
     /**
-     * Where the stored edits give the base, a request passes whatever dinosaur it names: on their
-     * own drive, and on another drive that can make their base or can make no dinosaur.
+     * Where the stored edits give the base, a request passes for that dinosaur alone: on their own
+     * drive, and on another drive that can make their base or can make no dinosaur.
      */
     @Test
-    void theStoredBaseDecidesWhateverTheRequestNames() {
+    void aRequestForAnotherDinosaurThanTheStoredOneIsRefused() {
         EntityType<?> horse = EntityTypes.HORSE;
         EntityType<?> donkey = EntityTypes.DONKEY;
         DriveData both = drive(donkey, 1.0, horse, 1.0);
 
-        assertSame(EditVerdict.OK, checkShown(edits(horse, false), both, donkey), "own drive");
-        assertSame(EditVerdict.OK, checkShown(edits(horse, true), both, donkey), "another drive");
+        DriveData makesNone = drive(donkey, 0.4, horse, 0.4);
+
+        assertSame(EditVerdict.OK, checkShown(edits(horse, false), both, horse), "own drive");
+        assertSame(EditVerdict.OK, checkShown(edits(horse, true), both, horse), "another drive");
+        assertSame(EditVerdict.OK, checkShown(edits(horse, true), makesNone, horse), "no dinosaur");
         assertSame(
-                EditVerdict.OK,
-                checkShown(edits(horse, true), drive(donkey, 0.4, horse, 0.4), donkey),
+                EditVerdict.STALE_VIEW, checkShown(edits(horse, false), both, donkey), "own drive");
+        assertSame(
+                EditVerdict.STALE_VIEW,
+                checkShown(edits(horse, true), both, donkey),
+                "another drive");
+        assertSame(
+                EditVerdict.STALE_VIEW,
+                checkShown(edits(horse, true), makesNone, donkey),
                 "a drive that makes none");
+        assertSame(
+                EditVerdict.BASE_NOT_DINOSAUR,
+                checkShown(edits(horse, false), both, EntityTypes.PIG),
+                "no dinosaur at all");
     }
 
     private static EditVerdict checkShown(DinoData edits, DriveData drive, EntityType<?> shown) {

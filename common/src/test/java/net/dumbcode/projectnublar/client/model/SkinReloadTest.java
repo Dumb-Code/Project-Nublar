@@ -9,15 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
-import net.dumbcode.projectnublar.api.dinosaur.SkinData;
-import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
-import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
@@ -170,28 +165,7 @@ class SkinReloadTest {
 
     /** What the server sends of the Velociraptor when a data pack gives a set its own model. */
     private static SpeciesProjection raptorWithOwnModel() {
-        SpeciesData.Variant sorna =
-                new SpeciesData.Variant(
-                        "sorna",
-                        "sorna",
-                        List.of("badlands"),
-                        Optional.of(new SkinModel(OWN_MODEL, 3.5, 10, 3.5)),
-                        1,
-                        SkinProfile.Overrides.NONE);
-        SpeciesData.Look look = SpeciesData.Look.NONE.withVariants(List.of(sorna));
-        return new SpeciesProjection(
-                RAPTOR.entityType(),
-                2,
-                "cretaceous",
-                RAPTOR.layers(),
-                Optional.empty(),
-                0xFFFFFF,
-                1,
-                1,
-                1,
-                1,
-                1,
-                SkinData.of(SpeciesData.FALLBACK.withLook(look)));
+        return ReloadRig.raptorWithSorna(OWN_MODEL);
     }
 
     /** The model that a Sorna animal draws; null for the one of its species. */

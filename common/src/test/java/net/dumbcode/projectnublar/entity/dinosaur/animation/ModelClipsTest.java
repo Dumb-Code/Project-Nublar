@@ -9,6 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.LoopType;
+import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.animation.BakedAnimations;
+import com.geckolib.cache.animation.BoneAnimation;
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +39,19 @@ class ModelClipsTest {
     private static final Identifier SORNA_RAPTOR = Constants.modLoc("velociraptor_sorna");
     private static final Identifier SORNA_BRACHIOSAURUS = Constants.modLoc("brachiosaurus_sorna");
     private static final RawAnimation MAIN_IDLE = idleNamed("misc.idle");
+
+    /** The models of the mod, each with an animation file of its own. */
+    private static final List<String> MODELS =
+            List.of(
+                    "brachiosaurus",
+                    "brachiosaurus_sorna",
+                    "dilophosaurus",
+                    "gallimimus",
+                    "triceratops",
+                    "tyrannosaurus_rex",
+                    "tyrannosaurus_rex_male",
+                    "velociraptor",
+                    "velociraptor_sorna");
 
     /** The idles that each file has, as {@link AnimationChoice#IDLE} names them. */
     private static final Map<Identifier, Set<String>> IDLES =
@@ -104,6 +122,71 @@ class ModelClipsTest {
         big.followScale(SCALE);
         assertEquals(34, big.walkClip().cycleTicks());
         assertEquals(25, big.runClip().cycleTicks());
+    }
+
+    /**
+     * An artist makes the walk slower and reloads the resources. The model has the same name, but
+     * its legs take their time from the new file, and a pick from the old one is gone.
+     */
+    @Test
+    void aReloadedFileOfTheSameModelDropsThePicksAndGivesItsOwnLengths() {
+        BakedAnimations file = fileWith("move.walk", 1.35);
+        ModelClips before = ModelClips.of(null, RAPTOR, RAPTOR, new Loaded(file));
+        before.followScale(SCALE);
+        assertEquals(27, before.walkClip().cycleTicks());
+        assertTrue(before.play(before.mainIdle(0, this.random)));
+        assertSame(before, ModelClips.of(before, RAPTOR, RAPTOR, new Loaded(file)), "each frame");
+
+        BakedAnimations slower = fileWith("move.walk", 2.7);
+        ModelClips after = ModelClips.of(before, RAPTOR, RAPTOR, new Loaded(slower));
+
+        assertNotSame(before, after);
+        after.followScale(SCALE);
+        assertEquals(54, after.walkClip().cycleTicks());
+        assertEquals(54, after.runClip().cycleTicks(), "with no run it plays the walk");
+        assertEquals(3.2 * SCALE / 54, after.walkClip().authoredSpeed(), DELTA);
+        assertTrue(after.play(after.mainIdle(0, this.random)), "the idle goes on in the middle");
+    }
+
+    /** The client reads the loaded file and the server the one in the mod: they are the same. */
+    @Test
+    void theLoadedFilesOfTheModGiveTheLengthsThatTheServerReads() throws IOException {
+        for (String name : MODELS) {
+            Identifier model = Constants.modLoc(name);
+            ModelClips read = clipsOfFile(model);
+            ModelClips loaded =
+                    ModelClips.of(null, model, model, new Loaded(MissingClipPoseTest.load(name)));
+            read.followScale(SCALE);
+            loaded.followScale(SCALE);
+
+            assertEquals(read.walkClip(), loaded.walkClip(), name);
+            assertEquals(read.runClip(), loaded.runClip(), name);
+        }
+    }
+
+    private static BakedAnimations fileWith(String clip, double seconds) {
+        Animation animation =
+                Animation.create(
+                        clip,
+                        // GeckoLib reads the lengths of a file as floats.
+                        (float) seconds,
+                        LoopType.LOOP,
+                        new BoneAnimation[0],
+                        Animation.KeyframeMarkers.EMPTY);
+        return new BakedAnimations(Map.of(clip, animation));
+    }
+
+    /** One loaded file, for every model. */
+    private record Loaded(BakedAnimations file) implements ModelClips.Files {
+        @Override
+        public int[] available(Identifier model, AnimationChoice choice) {
+            return choice.availableIndices(name -> this.file.getAnimation(name) != null);
+        }
+
+        @Override
+        public BakedAnimations loaded(Identifier model) {
+            return this.file;
+        }
     }
 
     /**
@@ -178,7 +261,8 @@ class ModelClipsTest {
         assertSame(ModelClips.STAND_STILL, none.idle(false, 0, this.random));
         assertSame(ModelClips.STAND_STILL, none.mainIdle(0, this.random));
         assertNull(none.lieDown(), "a clip that the file lacks");
-        assertNull(none.rest(), "a clip that the file lacks");
+        assertNull(none.rest(true), "a clip that the file lacks");
+        assertNull(none.rest(false), "a clip that the file lacks");
 
         ModelClips withOne = ModelClips.of(none, BIG_MODEL, RAPTOR, (_, _) -> new int[] {1});
 
@@ -273,28 +357,36 @@ class ModelClipsTest {
             assertNotNull(down, model + " does not lie down");
             assertTrue(sorna.play(down));
 
-            RawAnimation rest = sorna.rest();
+            RawAnimation rest = sorna.rest(true);
 
             assertSame(down, rest, model + " plays another clip for the rest");
             assertFalse(sorna.play(rest), model + " lies down a second time");
         }
     }
 
-    /** One that comes into view, new or last seen standing, does not lie down before the player. */
+    /** One that lay when the client first saw it does not lie down before the player. */
     @Test
-    void aRestThatDidNotBeginWithTheLieDownShowsItsLastFrame() {
-        ModelClips unseen = clipsOfFile(SORNA_RAPTOR);
-        ModelClips stood = clipsOfFile(SORNA_RAPTOR);
-        stood.play(stood.mainIdle(0, this.random));
-        ModelClips walked = clipsOfFile(SORNA_RAPTOR);
-        walked.play(walked.mainIdle(0, this.random));
+    void aRestWhoseBeginNobodySawShowsItsLastFrame() {
+        ModelClips sorna = clipsOfFile(SORNA_RAPTOR);
+
+        assertSame(ModelClips.LYING, sorna.rest(false));
+        assertTrue(sorna.play(sorna.rest(false)));
+        assertSame(ModelClips.LYING, sorna.rest(false));
+        assertFalse(sorna.play(sorna.rest(false)), "it starts again in each frame");
+    }
+
+    /** One that stood or walked in its last frame lay down since: the clip goes on. */
+    @Test
+    void aRestThatBeganOutOfViewPlaysTheLieDown() {
+        ModelClips stood = clipsOfFile(SORNA_BRACHIOSAURUS);
+        stood.play(stood.idle(false, 0, this.random));
+        ModelClips walked = clipsOfFile(SORNA_BRACHIOSAURUS);
         walked.stop();
 
-        for (ModelClips sorna : List.of(unseen, stood, walked)) {
-            assertSame(ModelClips.LYING, sorna.rest());
-            assertTrue(sorna.play(sorna.rest()));
-            assertSame(ModelClips.LYING, sorna.rest());
-            assertFalse(sorna.play(sorna.rest()), "it starts again in each frame");
+        for (ModelClips sorna : List.of(stood, walked)) {
+            assertSame(ModelClips.LIE_DOWN, sorna.rest(true));
+            assertTrue(sorna.play(sorna.rest(true)));
+            assertFalse(sorna.play(sorna.rest(true)), "it starts again in each frame");
         }
     }
 
@@ -306,10 +398,10 @@ class ModelClipsTest {
             sorna.play(restBefore);
             sorna.play(sorna.first(AnimationChoice.FLINCH));
 
-            assertSame(ModelClips.LIE_DOWN, sorna.rest());
-            assertTrue(sorna.play(sorna.rest()), "the clip does not start");
-            assertSame(ModelClips.LIE_DOWN, sorna.rest());
-            assertFalse(sorna.play(sorna.rest()), "it starts again in each frame");
+            assertSame(ModelClips.LIE_DOWN, sorna.rest(true));
+            assertTrue(sorna.play(sorna.rest(true)), "the clip does not start");
+            assertSame(ModelClips.LIE_DOWN, sorna.rest(true));
+            assertFalse(sorna.play(sorna.rest(true)), "it starts again in each frame");
         }
     }
 
@@ -330,7 +422,8 @@ class ModelClipsTest {
             assertSame(MAIN_IDLE, clips.mainIdle(0, this.random), name);
             assertSame(raw(AnimationChoice.SIT), clips.lieDown(), name);
             clips.play(clips.lieDown());
-            assertSame(raw(AnimationChoice.REST), clips.rest(), name);
+            assertSame(raw(AnimationChoice.REST), clips.rest(true), name);
+            assertSame(raw(AnimationChoice.REST), clips.rest(false), name);
             for (int pick = 0; pick < 200; pick++) {
                 assertNotSame(ModelClips.STAND_STILL, clips.idle(false, pick * 500L, this.random));
             }

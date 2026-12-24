@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.HashCommon;
@@ -418,6 +419,82 @@ class MixedLookTest {
 
         assertEquals(List.of(nublar("belly"), jw("osteoderms")), order(daughter));
         assertEquals(pick(""), son);
+    }
+
+    // A clone of the sex that the player did not pick
+
+    /** The yellow of the Nublar male gives way to the back of the female, at the place of hers. */
+    @Test
+    void aCloneOfTheOtherSexHasTheRowsOfItsOwnSex() {
+        var rows = new SpeciesLayers.OfSpecies(Constants.modLoc("velociraptor"));
+        List<VariantLayer> male =
+                List.of(nublar("belly"), nublar("yellow"), nublar("stripes"), nublar("head"));
+
+        assertEquals(
+                List.of(nublar("belly"), nublar("back"), nublar("stripes"), nublar("head")),
+                order(MixedLook.forSex(rows, twoSets, picked(male), Gender.FEMALE)));
+    }
+
+    /** Both sexes of the base set have the body stripes and a belly. */
+    @Test
+    void aLayerThatThePlayerHasOffStaysOffForBothSexes() {
+        assertEquals(
+                List.of(nublar("peach"), nublar("belly")),
+                order(
+                        MixedLook.forSex(
+                                MixedLookTest::gallimimusRows,
+                                gallimimusSets,
+                                picked(List.of(nublar("speckle"), nublar("belly"))),
+                                Gender.FEMALE)));
+        assertEquals(
+                List.of(nublar("peach"), nublar("body-stripes")),
+                order(
+                        MixedLook.forSex(
+                                MixedLookTest::gallimimusRows,
+                                gallimimusSets,
+                                picked(List.of(nublar("speckle"), nublar("body-stripes"))),
+                                Gender.FEMALE)));
+    }
+
+    /** The white of the JW male is a belly too, so the female has one belly: that of her set. */
+    @Test
+    void eachLayerOfTheOtherSexGivesWayToThoseOfItsOwnSet() {
+        assertEquals(
+                List.of(nublar("peach"), jw("belly"), nublar("body-stripes")),
+                order(
+                        MixedLook.forSex(
+                                MixedLookTest::gallimimusRows,
+                                gallimimusSets,
+                                picked(
+                                        List.of(
+                                                nublar("speckle"),
+                                                jw("white"),
+                                                nublar("body-stripes"))),
+                                Gender.FEMALE)));
+    }
+
+    @Test
+    void theLookOfTheSexThatThePlayerPickedStaysTheSameObject() {
+        DinoData egg = picked(List.of(nublar("speckle"), nublar("belly")));
+        DinoData whole = DefaultBase.cleanGenome(EntityTypes.HORSE);
+        LookRows.Fitted rows = MixedLookTest::gallimimusRows;
+
+        assertSame(
+                egg.lookChoices().phenotype(),
+                MixedLook.forSex(rows, gallimimusSets, egg, Gender.MALE));
+        DinoData unsureWhole = whole.withGenderChoice(GenderChoice.MALE, false);
+        assertSame(
+                unsureWhole.lookChoices().phenotype(),
+                MixedLook.forSex(rows, gallimimusSets, unsureWhole, Gender.FEMALE));
+    }
+
+    /** An egg with these layers, for a male that is not sure. */
+    private static DinoData picked(List<VariantLayer> order) {
+        Phenotype look = pick("").withLayers(new LayerPicks(Map.of(), order));
+        return DefaultBase.cleanGenome(EntityTypes.HORSE)
+                .withLookChoices(
+                        new LookChoices(look, Optional.empty(), Optional.empty(), List.of()))
+                .withGenderChoice(GenderChoice.MALE, false);
     }
 
     /**

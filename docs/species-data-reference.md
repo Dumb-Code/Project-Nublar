@@ -36,7 +36,7 @@ How to read the table:
 | `lab_hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a lab egg hatches | planned: F1.9 |
 | `incubation_minutes` | `breeding` | whole number | Required. In minutes | planned: F1.9 |
 | `growth_days` | `growth` | whole number | Required. Not negative. In-game days from hatch to full size. With 0 each animal is an adult at once | `GrowthPass`, `Dinosaur`, `SpeciesProjection` |
-| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | `CloneRoll` (the height range of the size roll), `GrowthPass`, `SkinSets` |
+| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks. The hitbox and the models of a species are made for the value of the mod. Another value changes neither of them, whatever skin set the animal wears. It changes the height that counts in water, and the size of a set with an adult height of its own (`overrides`), which counts against this value | `CloneRoll` (the height range of the size roll), `GrowthPass`, `SkinSets` |
 | `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max`. The size roll at hatch gives no adult below it: the factor is at least `height_range_min` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
 | `height_range_max` | `growth` | number | Optional. 0.01 to 15. The size roll at hatch gives no adult above it: the factor is at most `height_range_max` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
 | `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height, each above 0 and at most 1. `hatchling` is at most `infant` | `GrowthPass` |
@@ -272,7 +272,7 @@ A skin set is one look of a species, for example the Sorna skin of the Velocirap
 | `male_colour_strength` | number | Optional, default 1. 0.1 to 1. How strong the colours of a male are. At 0.65 they have 65 % of the chroma of a female's. The frill fades with them; eyes, mouth, teeth and claws do not |
 | `model` | object (see below) | Optional. The model of the set. Without the key, the set draws on the model of the species |
 | `files` | id, in `model` | Required in the object. At most 64 bytes in UTF-8. `projectnublar:velociraptor_sorna` names `geckolib/models/entity/velociraptor_sorna.geo.json` and `geckolib/animations/entity/velociraptor_sorna.animation.json`. The server reads the lengths of the clips from the files of the mod. For a model of a resource pack it uses fixed lengths |
-| `height_blocks` | number, in `model` | Required in the object. 0.01 to 15. The height of the model at rest, as measured, in blocks |
+| `height_blocks` | number, in `model` | Required in the object. 0.01 to 15. The height of the model at rest, as measured, in blocks. The game scales the model so that it is as high as the model of the species |
 | `bounds_width`, `bounds_height` | numbers, in `model` | Required in the object. Above 0, at most 64. The space that the model needs, in blocks. The game draws the animal while a part of that space is on the screen |
 | `overrides` | object | Optional. The values that the animals of the set have in place of those of the species |
 
@@ -282,7 +282,7 @@ The object `overrides` can hold only these keys. Each has the type and the range
 - `movement`: `walk_speed`, `run_speed`, `walk_to_run_switch_speed`, `turn_rate_deg_per_tick`, `hatchling_turn_rate_deg_per_tick`
 - `body`: `acceleration_ticks`, `wade_share`, `waterline`
 
-The game lays the overrides over the blocks of the species and checks the result with the rules of those blocks. So a set that names only `walk_speed` must not walk faster than the species runs. `stats.speed` is no override, because no code reads it.
+The game lays the overrides over the blocks of the species and checks the result with the rules of those blocks. So a set that names only `walk_speed` must not walk faster than the species runs, and a set of 14 blocks breaks a rule when the female size weight of the species is 1.1 (15.4 blocks). `stats.speed` is no override, because no code reads it.
 
 A mistake costs as little as it can:
 

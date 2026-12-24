@@ -98,7 +98,9 @@ class DinosaurRendererTest {
                     "state.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);",
                     "new FarPose(super::applyAnimationControllers);",
                     "this.farPose.pose(renderPassInfo,",
-                    "RenderNotices.once(RenderNotices.Reason.CULLING_FALLBACK,"
+                    "RenderNotices.once(RenderNotices.Reason.CULLING_FALLBACK,",
+                    "RenderCounts.count(FrameCount.now(),"
+                            + " renderState.getGeckolibData(FarPose.DRAWN),"
                 }) {
             if (!source.contains(line)) {
                 missing.add(line);

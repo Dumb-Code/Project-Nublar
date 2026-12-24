@@ -63,7 +63,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>While its skin is not ready, an animal wears the skin that it had before; else its look with
  * no colours; else the whole skin set of its body with no colours; and only before the first of
- * these is baked the base layer file alone.
+ * these is baked the base layer file alone. When the cache is full, the skin that it had before can
+ * have to give way to another look ({@link BakeCache}). The animal then goes on with the next one
+ * of this list, but never with the layer file.
  *
  * <p>The list of the layers is made when a value of the animal changes, and the animal keeps it
  * ({@link DrawnSkin}), so a frame of an unchanged animal makes nothing. Render thread only.
@@ -162,16 +164,12 @@ public final class SkinLooks {
     private static Identifier readyTextureOf(
             DrawnSkin state, DrawnSkin.Look look, SkinBaker baker) {
         BakeKey own = look.own().key();
-        BakeCache.Room screen = state.screenRoom();
         Identifier texture =
-                baker.skinOf(
-                        state,
-                        own,
-                        screen == null ? look.own().room() : screen,
-                        look.own().sources());
+                baker.skinOf(state, own, roomOf(state, look.own()), look.own().sources());
         // The Edit preview can answer with the last picture while the new one bakes.
         state.waitsFor(texture != null && own.equals(state.key()) ? null : own);
-        if (texture == null && !state.isStandIn()) {
+        boolean givesWay = texture == null && baker.givesWay(state);
+        if (texture == null && !givesWay && !state.isStandIn()) {
             texture = baker.skinBefore(state, own.model());
         }
         if (texture != null) {
@@ -186,7 +184,21 @@ public final class SkinLooks {
                 return texture;
             }
         }
-        return look.baseFile();
+        // No stand-in is ready yet: better the old skin for some frames more than the bare file.
+        texture = givesWay ? baker.skinBefore(state, own.model()) : null;
+        return texture == null ? look.baseFile() : texture;
+    }
+
+    /**
+     * Returns the room of the own skin of an animal. A screen has a room for its animal, but a
+     * whole skin set stays in its own one, where it always gets a place and may be ready already.
+     * Only the Edit preview takes it out of there: its one slot gets each look in the same frame.
+     */
+    private static BakeCache.Room roomOf(DrawnSkin state, DrawnSkin.Request own) {
+        BakeCache.Room screen = state.screenRoom();
+        boolean staysInItsRoom =
+                own.room() == BakeCache.Room.WHOLE_SET && screen != BakeCache.Room.PREVIEW;
+        return screen == null || staysInItsRoom ? own.room() : screen;
     }
 
     /**

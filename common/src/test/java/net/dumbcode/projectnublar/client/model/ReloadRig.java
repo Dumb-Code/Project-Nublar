@@ -4,9 +4,17 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.api.dinosaur.SkinData;
+import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
+import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
@@ -22,11 +30,21 @@ import net.minecraft.world.entity.EntityTypes;
 
 /**
  * The reload listener of the skins with a server, resource packs and threads that the test moves by
- * hand. Every layer file of a species is there and has one colour.
+ * hand. Every layer file of a species is there and has one colour. The packs can hold a damaged
+ * file or one of another size; the files of the mod itself have no fault.
  */
 public final class ReloadRig implements SkinReload.Game {
     /** The colour of every file of the loaded packs; a file is read in the colour of that time. */
     public int packColour = 0x101010;
+
+    /** The colour of every file of the mod itself, which a broken base set reads. */
+    public int modColour = 0x202020;
+
+    /** The files of the packs that are no picture. */
+    public final Set<Identifier> damaged = new HashSet<>();
+
+    /** Which files of the packs have half the width and height of the others. */
+    public Predicate<Identifier> isSmall = _ -> false;
 
     /** Every file that was read, in order. */
     public final List<Identifier> read = new ArrayList<>();
@@ -81,6 +99,37 @@ public final class ReloadRig implements SkinReload.Game {
     /** What a server sends of a species that is 2 blocks high. */
     public static SpeciesProjection species(String name, int paletteColour) {
         return species(name, 2, paletteColour);
+    }
+
+    /**
+     * What a server sends of the Velociraptor with a Sorna set on a model of its own.
+     *
+     * @param model the model of that set
+     */
+    public static SpeciesProjection raptorWithSorna(Identifier model) {
+        SpeciesProjection raptor = species("velociraptor", 0x111111);
+        SpeciesData.Variant sorna =
+                new SpeciesData.Variant(
+                        "sorna",
+                        "sorna",
+                        List.of("badlands"),
+                        Optional.of(new SkinModel(model, 3.5, 10, 3.5)),
+                        1,
+                        SkinProfile.Overrides.NONE);
+        SpeciesData.Look look = SpeciesData.Look.NONE.withVariants(List.of(sorna));
+        return new SpeciesProjection(
+                raptor.entityType(),
+                2,
+                "cretaceous",
+                raptor.layers(),
+                Optional.empty(),
+                0xFFFFFF,
+                1,
+                1,
+                1,
+                1,
+                1,
+                SkinData.of(SpeciesData.FALLBACK.withLook(look)));
     }
 
     /** The server sends its species, all in one snapshot. */
@@ -161,8 +210,16 @@ public final class ReloadRig implements SkinReload.Game {
 
             @Override
             public SparseLayer read(Identifier file, boolean ofMod) throws IOException {
-                ReloadRig.this.read.add(file);
-                return BakerRig.painted(ReloadRig.this.packColour, BakerRig.SIDE);
+                ReloadRig rig = ReloadRig.this;
+                rig.read.add(file);
+                if (ofMod) {
+                    return BakerRig.painted(rig.modColour, BakerRig.SIDE);
+                }
+                if (rig.damaged.contains(file)) {
+                    throw new IOException("a damaged picture");
+                }
+                int side = rig.isSmall.test(file) ? BakerRig.SIDE / 2 : BakerRig.SIDE;
+                return BakerRig.painted(rig.packColour, side);
             }
         };
     }

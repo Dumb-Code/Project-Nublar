@@ -66,7 +66,8 @@ public class TyrannosaurusRexEntity extends CarnivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return this.scaleOffsetOfDrawnModel(this.isMale() ? MALE_ADULT_SCALE_OFFSET : ADULT_SCALE_OFFSET);
+        float ofTheSex = this.isMale() ? MALE_ADULT_SCALE_OFFSET : ADULT_SCALE_OFFSET;
+        return this.scaleOffsetOfDrawnModel(ofTheSex, BOX_HEIGHT);
     }
 
     /**

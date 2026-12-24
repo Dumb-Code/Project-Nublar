@@ -227,16 +227,19 @@ class SkinDataTest {
         }
     }
 
-    /** The least and the largest value of each key, and a species that names no speed. */
+    /**
+     * The least and the largest value of each key, and a species that names no speed. It has no
+     * size weights, which would lower the largest height of a set.
+     */
     @Test
     void aSetAtTheLimitsOfASpeciesFileReachesTheClient() {
         SpeciesData.Variant least = variantOf("least", 0.01, 0.5, 0.5, 2, 0.1, 0.01, 0.001);
         SpeciesData.Variant largest = variantOf("largest", 15, 8, 12, 30, 1, 15, 64);
-        SpeciesData full = SpeciesDataCodecTest.full();
-        SpeciesData species = full.withLook(full.look().withVariants(List.of(least, largest)));
+        SpeciesData plain = SpeciesData.FALLBACK;
+        SpeciesData species = plain.withLook(plain.look().withVariants(List.of(least, largest)));
         for (SpeciesData.Variant variant : List.of(least, largest)) {
             assertEquals(List.of(), SpeciesValidation.variantBreaks("set", variant));
-            assertEquals(List.of(), SpeciesValidation.overrideBreaks(full, variant.overrides()));
+            assertEquals(List.of(), SpeciesValidation.overrideBreaks(plain, variant.overrides()));
         }
 
         List<SkinSet> client = SkinSets.of(sentToAClient(species));
@@ -246,7 +249,7 @@ class SkinDataTest {
         assertEquals(new SkinNumbers(15, 8, 12, 30, 30), client.get(2).numbers());
         assertEquals(
                 new SkinNumbers(1, 0, 0, 10, 10),
-                SkinSets.of(sentToAClient(SpeciesData.FALLBACK)).getFirst().numbers());
+                SkinSets.of(sentToAClient(plain)).getFirst().numbers());
     }
 
     /** From the record of the server, through the join packet, to the list of the client. */

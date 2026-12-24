@@ -70,7 +70,7 @@ class DinoScaleTest {
         skin.onServer(
                 ModelHeightsTest.withSet(ModelHeightsTest.species("velociraptor"), "tall", model),
                 "tall");
-        float offset = skin.ownModel().scaleOffset();
+        float offset = skin.ownModel().scaleOffset(2.1F);
 
         assertEquals(0.5F, Dinosaur.handScale(offset, 1.0), TOLERANCE);
         assertEquals(0.5F, Dinosaur.handScale(offset, 1.1), TOLERANCE);

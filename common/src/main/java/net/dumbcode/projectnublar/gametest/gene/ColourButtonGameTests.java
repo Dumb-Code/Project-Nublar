@@ -361,7 +361,8 @@ public final class ColourButtonGameTests {
     /**
      * The edits, a female Tyrannosaurus, are of the drive in the slot, which has a Velociraptor
      * too. The stored dinosaur decides: Random colours a female Tyrannosaurus and the preset is
-     * under the Tyrannosaurus, also when the request names the Velociraptor.
+     * under the Tyrannosaurus. A press and a save that name the Velociraptor are refused, and
+     * neither dinosaur gets a preset.
      */
     public static void onItsOwnDriveTheStoredDinosaurDecides(GameTestHelper helper) {
         EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
@@ -372,12 +373,23 @@ public final class ColourButtonGameTests {
         sequencer.setDinoData(edited.copy());
         ServerPlayer player = openScreen(helper, sequencer);
 
+        DriveData before = driveIn(sequencer);
+        for (ColourButton button : ColourButton.values()) {
+            helper.assertTrue(
+                    press(player, button, raptor) == null, button + " answered for a Velociraptor");
+        }
         helper.assertValueEqual(
-                layersOfPress(helper, player, ColourButton.RANDOM, raptor),
+                savePreset(player, raptor, GREEN_BASE),
+                EditVerdict.STALE_VIEW,
+                "the answer to a save for the Velociraptor");
+        helper.assertValueEqual(driveIn(sequencer), before, "the drive after the refused save");
+
+        helper.assertValueEqual(
+                layersOfPress(helper, player, ColourButton.RANDOM, rex),
                 colourLayers(rex, GenderChoice.FEMALE),
                 "the layers that Random coloured");
         helper.assertValueEqual(
-                savePreset(player, raptor, GREEN_BASE), EditVerdict.OK, "the answer to the save");
+                savePreset(player, rex, GREEN_BASE), EditVerdict.OK, "the answer to the save");
 
         DriveData drive = driveIn(sequencer);
         helper.assertValueEqual(

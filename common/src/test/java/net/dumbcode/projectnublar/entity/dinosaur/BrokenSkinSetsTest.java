@@ -118,7 +118,10 @@ class BrokenSkinSetsTest {
         }
     }
 
-    /** A species 1 block high. The set {@code own} has a model with the space 10 × 4 blocks. */
+    /**
+     * A species with an adult height of 1 block in its file; the hitbox of a Velociraptor is made
+     * for 2.1. The set {@code own} has a model with the space 10 × 4 blocks.
+     */
     private static SpeciesData species() {
         SpeciesData.Variant own =
                 new SpeciesData.Variant(
@@ -164,8 +167,23 @@ class BrokenSkinSetsTest {
             assertEquals(OWN_MODEL, raptor.drawnModel());
             assertEquals(10, raptor.modelBounds().width());
             assertEquals(4, raptor.modelBounds().height());
-            assertEquals(1 / 3.5, raptor.adultScaleOffset(), 1.0E-6);
+            assertEquals(2.1 / 3.5, raptor.adultScaleOffset(), 1.0E-6);
             assertEquals(3.5, raptor.standingTop(), 1.0E-6);
+        }
+    }
+
+    /**
+     * The file of a species can name any adult height. The hitbox stays, so an adult of each set is
+     * drawn as high as it, with the model of the species and with an own one.
+     */
+    @Test
+    void anotherAdultHeightInTheFileLeavesEachModelInTheHitbox() {
+        join();
+
+        for (String set : List.of(SkinSets.BASE, "own")) {
+            Raptor raptor = Raptor.of(set, Gender.MALE);
+            assertEquals(2.1, raptor.correctedBaseBox().height(), 1.0E-6, set);
+            assertEquals(2.1, raptor.standingTop() * raptor.adultScaleOffset(), 0.01, set);
         }
     }
 
@@ -205,7 +223,7 @@ class BrokenSkinSetsTest {
         this.rig.startFrame();
 
         assertEquals(OWN_MODEL, raptor.drawnModel());
-        assertEquals(1 / 3.5, raptor.adultScaleOffset(), 1.0E-6);
+        assertEquals(2.1 / 3.5, raptor.adultScaleOffset(), 1.0E-6);
     }
 
     /** One sex can lack a texture: only its animals wear the base set. */

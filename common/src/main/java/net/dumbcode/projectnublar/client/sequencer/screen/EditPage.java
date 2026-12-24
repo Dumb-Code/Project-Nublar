@@ -31,6 +31,7 @@ import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -324,7 +325,7 @@ final class EditPage implements SequencerPage {
      * EditView#show}).
      */
     private void refresh() {
-        DriveData drive = DriveData.fromStack(this.menu.storageSlot.getItem());
+        DriveData drive = EditModel.Sources.driveIn(this.menu.storageSlot.getItem());
         GeneTable table = GeneTable.current();
         var species = SpeciesRegistry.projections();
         boolean sourcesChanged =
@@ -339,6 +340,8 @@ final class EditPage implements SequencerPage {
             discardLook();
             this.preview.letGoOfDrive();
         }
+        this.colourTry.noteSample(
+                this.menu.dnaInputSlot.getItem().get(DataComponentInit.DNA_DATA.get()));
         this.candidate.followView(EditView.current(), gates());
         var answer = server != null ? this.colourTry.follow(server) : ColourTry.Answer.NONE;
         boolean followed = server != null && this.candidate.follow(server, gates());

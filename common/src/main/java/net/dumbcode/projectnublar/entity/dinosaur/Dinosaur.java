@@ -184,6 +184,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final double FEMALE_GENE_VALUE = 1.0;
     /** The ticks from the death to the carcass of a species with no death clip: vanilla's death time. */
     private static final int DEATH_TICKS_WITHOUT_CLIP = 20;
+    /** The ticks in which an animal gets up when its model has no clip for it, or one with no length. */
+    private static final int GET_UP_TICKS_WITHOUT_CLIP = 69;
     /**
      * What a death takes longer than its clip, in ticks. The clip starts after its blend. A client is up to 3 ticks
      * behind: it hears of the death late, starts the clip on the next frame, and loses the last tick to the carcass.
@@ -433,8 +435,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private @Nullable CullingMemory cullingMemory;
     /** Client: the skin that this animal draws ({@link #drawnSkin}), made when the animal first draws. Not saved. */
     private @Nullable DrawnSkin drawnSkin;
-    /** Client: the model of the last frame ({@link #restartClipsIfModelChanged}); null before the first. Not saved. */
-    private @Nullable Identifier modelOfLastFrame;
     /** Client: {@link #handScale()} of the last frame as an object ({@link #drawnHandScale}). Not saved. */
     private Float drawnHandScale = 1.0F;
     /**
@@ -554,19 +554,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Client: starts the clips of this animal again when it draws another model than in its last frame, so that no
-     * clip of the old file plays on. The renderer calls it for each frame, and the owner of a preview animal may too.
-     * It must come before GeckoLib takes the state of the clips. No allocation.
+     * Client: starts the clips of this animal again when it draws another model than in its last frame, or when a
+     * resource reload loaded the files of the model again, so that no clip of the old file plays on. The renderer
+     * calls it for each frame, and the owner of a preview animal may too. It must come before GeckoLib takes the state
+     * of the clips. No allocation.
      */
     public void restartClipsIfModelChanged() {
-        Identifier model = this.drawnModel();
-        if (model.equals(this.modelOfLastFrame)) {
-            return;
-        }
-        if (this.modelOfLastFrame != null) {
-            this.animator.restartClips();
-        }
-        this.modelOfLastFrame = model;
+        this.animator.restartChangedClips();
     }
 
     // DEATH
@@ -607,6 +601,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private int deathTicks() {
         int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.DEAD);
         return clipTicks > 0 ? clipTicks + DEATH_CLIP_LEAD_TICKS : DEATH_TICKS_WITHOUT_CLIP;
+    }
+
+    /** The ticks in which this animal gets up: the length of the clip that its model has for it, or a fixed time. */
+    int getUpTicks() {
+        int clipTicks = DinoAnimationLengths.lengthTicks(this.drawnModel(), AnimationChoice.GET_UP);
+        return clipTicks > 0 ? clipTicks : GET_UP_TICKS_WITHOUT_CLIP;
     }
 
     /** Returns this animal's brain. SmartBrainLib builds it for this animal, so it runs behaviours for a dinosaur. */
@@ -700,21 +700,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     //SIZE
     /**
-     * The adult scale at {@code SIZE} gene 0 of the model that this animal draws: at it the model is as high as the
-     * species' base height. A species class hands the measured value of its own model to
+     * The adult scale at {@code SIZE} gene 0 of the model that this animal draws: at it the model has the height that
+     * the hitbox of the species is made for. A species class hands the measured value of its own model to
      * {@link #scaleOffsetOfDrawnModel}. Public, as {@link #correctedBaseBox()} is, so that the scale GameTest checks
      * sizes against the species values.
      */
     public abstract float adultScaleOffset();
 
     /**
-     * Returns the render offset of the model that this animal draws.
+     * Returns the render offset of the model that this animal draws. It comes from numbers of the species class, as
+     * the hitbox does, and not from the {@code base_height_blocks} of the species file: another value there changes
+     * the size ratio of a new size and no box, so a model that followed it would leave its hitbox.
      *
      * @param speciesOffset the offset of the species' own model, for an animal whose skin set has no model of its own
+     * @param adultHeight the height of an adult that the numbers of the species class are for, in blocks
      */
-    protected final float scaleOffsetOfDrawnModel(float speciesOffset) {
+    protected final float scaleOffsetOfDrawnModel(float speciesOffset, float adultHeight) {
         SkinState.OwnModel own = this.modelOfSkinSet();
-        return own == null ? speciesOffset : own.scaleOffset();
+        return own == null ? speciesOffset : own.scaleOffset(adultHeight);
     }
 
     /**
@@ -2566,7 +2569,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                     DinoAnimationUtils.setAnimationState(dinosaur, "sit", false);
                                     DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);
                                 }),
-                        new GettingUpFromRestBehaviour<>(69)
+                        new GettingUpFromRestBehaviour<Dinosaur>(Dinosaur::getUpTicks)
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
@@ -2664,14 +2667,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
-    /** Counts down the flinch animation and clears the flag when it has played out. */
-    private void tickFlinchAnimation() {
-        if(this.entityData.get(IS_FLINCHING_STATE)){
-            flinchAnimTicks++;
-            if(flinchAnimTicks > this.flinchTicks()){
-                this.entityData.set(IS_FLINCHING_STATE, false);
-                flinchAnimTicks = 0;
-            }
+    /**
+     * Counts down the flinch animation and clears the flag when it has played out. A flinch that ends
+     * without this count, on a client that saw only its last part, leaves nothing for the next one.
+     */
+    void tickFlinchAnimation() {
+        if (!this.isFlinching()) {
+            this.flinchAnimTicks = 0;
+            return;
+        }
+        this.flinchAnimTicks++;
+        if (this.flinchAnimTicks > this.flinchTicks()) {
+            this.entityData.set(IS_FLINCHING_STATE, false);
+            this.flinchAnimTicks = 0;
         }
     }
 

@@ -249,7 +249,7 @@ class SpeciesLayersTest {
                 "belly midtone darkgreen purple feet (toes)* (mouth) snout eyesockets (nostrils)*"
                         + " (eyes)* (eyelids)"
                         + horns,
-                "belly midtone darkgreen feet white osteoderms (toes)* (mouth) (nostrils)* (eyes)*"
+                "belly midtone darkgreen feet white osteoderms (mouth) (nostrils)* (toes)* (eyes)*"
                         + " (eyelids)"
                         + horns);
         String brachiosaurus = "red belly* stripes (eyes)* (mouth)* (nostrils)* (toes)* (eyelids)";
@@ -257,7 +257,7 @@ class SpeciesLayersTest {
         assertSet(
                 "gallimimus",
                 "jw",
-                "darker-color belly stripes (claws) (nostrils)* (mouth)* (eyes)* (eyelids)",
+                "darker-color belly stripes (claws) (mouth)* (nostrils)* (eyes)* (eyelids)",
                 "lighter-color head-light body-spots white leg-spots (claws) (nostrils)* (mouth)*"
                         + " (eyes)* (eyelids)");
     }

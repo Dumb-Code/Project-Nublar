@@ -595,6 +595,87 @@ class ChoiceListTest {
         assertEquals(Optional.empty(), random.lookChoices().phenotype().layers());
     }
 
+    /**
+     * The belly of the male JW Gallimimus is called white. Its row is the Belly row: a click puts
+     * the JP belly in its place, the next one brings the white back, and the same from a JP male.
+     * No animal wears both, and the server takes each click.
+     */
+    @Test
+    void theBellyRowOfAMaleGallimimusGoesBetweenTheBelliesOfBothSets() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("gallimimus");
+        DriveData drive = hatchedDrive(facts);
+        VariantLayer white = new VariantLayer("jw", "white");
+        VariantLayer belly = VariantLayer.ownSet("belly");
+        for (String set : List.of("jw", "")) {
+            VariantLayer own = set.isEmpty() ? belly : white;
+            VariantLayer other = set.isEmpty() ? white : belly;
+            DinoData whole = wearing(set, GenderChoice.MALE);
+            EditModel model = modelOf(whole, drive, facts);
+            List<VariantLayer> order = ChoiceList.order(model);
+            assertTrue(order.contains(own), "the set \"" + set + "\" has another belly");
+            assertFalse(rowNames(shownLayers(model)).contains(label("white")), "a second belly");
+            assertEquals(whole, ChoiceList.toggle(model, other), "a belly is no pattern");
+
+            DinoData mixed = clickBelly(model);
+
+            List<VariantLayer> expected = new ArrayList<>(order);
+            expected.set(order.indexOf(own), other);
+            EditModel after = modelOf(mixed, drive, facts);
+            assertEquals(expected, ChoiceList.order(after));
+            assertEquals(EditVerdict.OK, after.verdictAgainst(whole));
+            DinoData back = clickBelly(after);
+            assertEquals(order, ChoiceList.order(modelOf(back, drive, facts)));
+            assertEquals(EditVerdict.OK, modelOf(back, drive, facts).verdictAgainst(mixed));
+        }
+    }
+
+    /**
+     * The male Nublar Triceratops has no belly of his own, and the Sorna one fits him: the Belly
+     * row says None, a click puts it on, under his patterns, and the next one takes it off.
+     */
+    @Test
+    void aSetWithNoBellyIsOfferedTheOneThatFits() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("triceratops");
+        DriveData drive = hatchedDrive(facts);
+        DinoData whole = wearing("", GenderChoice.MALE);
+        EditModel model = modelOf(whole, drive, facts);
+        List<VariantLayer> patterns = ChoiceList.order(model);
+        assertEquals(patterns, patternsOf(model), "he has a belly: the test proves nothing");
+        ChoiceList.Layers layers = shownLayers(model);
+
+        layers.clickRow(rowNamed(layers, label("belly")));
+
+        Component none = Component.translatable(GeneGrid.KEY + "pigment.none");
+        assertEquals(
+                Component.translatable(GeneGrid.KEY + "row", label("belly"), cycled(none)),
+                layers.getMessage());
+        DinoData withBelly = this.changed;
+        EditModel after = modelOf(withBelly, drive, facts);
+        List<VariantLayer> expected = new ArrayList<>(patterns);
+        expected.addFirst(new VariantLayer("sorna", "belly"));
+        assertEquals(expected, ChoiceList.order(after));
+        assertEquals(EditVerdict.OK, after.verdictAgainst(whole));
+        DinoData bare = clickBelly(after);
+        assertEquals(patterns, ChoiceList.order(modelOf(bare, drive, facts)));
+        assertEquals(EditVerdict.OK, modelOf(bare, drive, facts).verdictAgainst(withBelly));
+    }
+
+    /** An animal with a belly of its own never loses it: the only one that fits stays on. */
+    @Test
+    void theOnlyBellyOfASetStaysOn() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("triceratops");
+        DinoData sorna = wearing("sorna", GenderChoice.MALE);
+
+        assertEquals(sorna, clickBelly(modelOf(sorna, hatchedDrive(facts), facts)));
+    }
+
+    /** Clicks the Belly row of the list of a model, and returns the candidate that it makes. */
+    private DinoData clickBelly(EditModel model) {
+        ChoiceList.Layers layers = shownLayers(model);
+        layers.clickRow(rowNamed(layers, label("belly")));
+        return this.changed;
+    }
+
     /** A whole animal of a set, with a sure sex. */
     private static DinoData wearing(String set, GenderChoice sex) {
         return ChoiceList.phenotype(

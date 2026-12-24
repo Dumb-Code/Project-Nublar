@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer.mask;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,6 +41,9 @@ class PatchFixturesTest {
                     "splashes", List.of(0, 64, 102, 128, 255),
                     "frosting", List.of(0, 51, 77, 102, 128, 191, 255));
 
+    /** The strengths of a pattern that is not graded. */
+    private static final List<Integer> SOLID = List.of(0, 255);
+
     private static final String MODELS = "geckolib/models/entity/";
     private static final String TEXTURES = "textures/entity/";
 
@@ -68,12 +72,30 @@ class PatchFixturesTest {
             BufferedImage grid =
                     ImageIO.read(
                             fixture.resolveSibling(numbers.get("grid").getAsString()).toFile());
-            List<Integer> levels = LEVELS.getOrDefault(pattern, List.of(0, 255));
+            List<Integer> levels = LEVELS.getOrDefault(pattern, SOLID);
             int differences = differences(mask, grid, levels);
             assertTrue(
                     differences <= MOST_DIFFERENT,
                     differences + " blocks differ in " + fixture.getFileName());
         }
+    }
+
+    @Test
+    void onlyTwoStrengthsOfThePatternThatFollowEachOtherAreOneLevelApart() {
+        List<Integer> graded = LEVELS.get("splashes");
+
+        assertTrue(areOneLevelApart(0, 255, SOLID));
+        assertTrue(areOneLevelApart(102, 64, graded));
+        assertFalse(areOneLevelApart(64, 128, graded), "two levels");
+        assertFalse(areOneLevelApart(0, 254, SOLID), "254 is no strength of a solid pattern");
+        assertFalse(areOneLevelApart(50, 0, graded), "50 is no strength of the splashes");
+        assertFalse(areOneLevelApart(50, 51, graded), "neither is one");
+    }
+
+    private static boolean areOneLevelApart(int one, int other, List<Integer> levels) {
+        return levels.contains(one)
+                && levels.contains(other)
+                && Math.abs(levels.indexOf(one) - levels.indexOf(other)) == 1;
     }
 
     /** Counts the blocks with another strength than the grid. */
@@ -88,8 +110,8 @@ class PatchFixturesTest {
                 int found = mask.strengthAt(texel);
                 if (wanted != found) {
                     differences++;
-                    int apart = levels.indexOf(wanted) - levels.indexOf(found);
-                    assertEquals(1, Math.abs(apart), found + " and not " + wanted);
+                    assertTrue(
+                            areOneLevelApart(wanted, found, levels), found + " and not " + wanted);
                 }
             }
         }

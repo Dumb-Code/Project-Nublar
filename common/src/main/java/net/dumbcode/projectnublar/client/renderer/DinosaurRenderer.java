@@ -378,9 +378,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
 
     @Override
     public void submit(LivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
-        // The number that GeckoLib keeps an animal under is its entity id.
-        int entityId = renderState.getGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID).intValue();
-        RenderCounts.count(FrameCount.now(), entityId, RenderKeys.renderCounts());
+        RenderCounts.count(FrameCount.now(), renderState.getGeckolibData(FarPose.DRAWN), RenderKeys.renderCounts());
         super.submit(renderState, poseStack, submitNodeCollector, camera);
         // A crown would show where an animal is that this player cannot see.
         if (renderState.getGeckolibData(GROUP_LEADER) && !renderState.isInvisibleToPlayer) {

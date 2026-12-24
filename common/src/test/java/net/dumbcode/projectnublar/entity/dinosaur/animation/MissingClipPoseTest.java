@@ -74,7 +74,7 @@ class MissingClipPoseTest {
         assertEquals(-19, raptor.height(), DELTA, "the raptor does not lie at the end of the sit");
 
         for (int frame = 0; frame < 5 * 60 * 20 * FRAMES_PER_TICK; frame++) {
-            raptor.frame(ModelClips::rest);
+            raptor.frame(clips -> clips.rest(true));
             assertEquals(-19, raptor.height(), DELTA, "frame " + frame + " of the rest");
         }
     }
@@ -93,7 +93,7 @@ class MissingClipPoseTest {
                 before > 0.6 && before < 0.8, "the sit ends in the middle of the clip: " + before);
 
         for (int frame = 0; frame < 1000; frame++) {
-            brachiosaurus.frame(ModelClips::rest);
+            brachiosaurus.frame(clips -> clips.rest(true));
             double height = brachiosaurus.height();
             // The belly has moved after 89 ticks with the blend, 20 of them in the rest.
             if (frame > 20 * FRAMES_PER_TICK) {
@@ -105,34 +105,34 @@ class MissingClipPoseTest {
         }
     }
 
-    /** A player who comes near does not see the animal stand up and lie down again. */
+    /** A player who comes near an animal that lies does not see it stand up and lie down again. */
     @Test
     void anAnimalThatComesIntoViewAtRestLies() throws IOException {
         Animal raptor = new Animal(RAPTOR, "hips");
         Animal brachiosaurus = new Animal(BRACHIOSAURUS, "belly");
-        raptor.frame(ModelClips::rest);
-        brachiosaurus.frame(ModelClips::rest);
+        raptor.frame(clips -> clips.rest(false));
+        brachiosaurus.frame(clips -> clips.rest(false));
 
         for (int frame = 1; frame < 1000; frame++) {
-            raptor.frame(ModelClips::rest);
-            brachiosaurus.frame(ModelClips::rest);
+            raptor.frame(clips -> clips.rest(false));
+            brachiosaurus.frame(clips -> clips.rest(false));
             assertEquals(-19, raptor.height(), DELTA, "the raptor in frame " + frame);
             assertEquals(0.9, brachiosaurus.height(), DELTA, "the other in frame " + frame);
         }
     }
 
-    /** One that stood when the player looked away lies in the first frame that shows it again. */
+    /** With no known start of the rest the animal lies in the first frame that shows it again. */
     @Test
     void anAnimalThatComesBackIntoViewAtRestLiesInTheFirstFrame() throws IOException {
         Animal raptor = new Animal(RAPTOR, "hips");
         raptor.play(_ -> idleNamed("sniffair"), 90);
 
         raptor.frameAfterAGap(clips -> clips.idle(false, raptor.ticks(), this.random));
-        raptor.frameAfterAGap(ModelClips::rest);
+        raptor.frameAfterAGap(clips -> clips.rest(false));
 
         assertEquals(-19, raptor.height(), DELTA, "the first frame");
         for (int frame = 1; frame < 200; frame++) {
-            raptor.frame(ModelClips::rest);
+            raptor.frame(clips -> clips.rest(false));
             assertEquals(-19, raptor.height(), DELTA, "frame " + frame);
         }
     }
@@ -167,14 +167,14 @@ class MissingClipPoseTest {
     @Test
     void aSornaVelociraptorHitAtRestLiesDownAgainWithoutAJump() throws IOException {
         Animal raptor = new Animal(RAPTOR, "hips");
-        raptor.play(ModelClips::rest, 100);
+        raptor.play(clips -> clips.rest(false), 100);
         assertEquals(-19, raptor.height(), DELTA, "the raptor does not rest");
         raptor.play(clips -> clips.first(AnimationChoice.FLINCH), 28 * FRAMES_PER_TICK);
         double before = raptor.height();
         assertTrue(before > -2, "the flinch does not stand the raptor up: " + before);
 
         for (int frame = 0; frame < 40 * FRAMES_PER_TICK; frame++) {
-            raptor.frame(ModelClips::rest);
+            raptor.frame(clips -> clips.rest(true));
             assertEquals(before, raptor.height(), 2, "a jump in frame " + frame + " of the rest");
             before = raptor.height();
         }
@@ -186,7 +186,7 @@ class MissingClipPoseTest {
     void aSornaVelociraptorGetsUpFromTheLyingPose() throws IOException {
         Animal raptor = new Animal(RAPTOR, "hips");
         raptor.play(ModelClips::lieDown, SIT_FRAMES);
-        raptor.play(ModelClips::rest, 100);
+        raptor.play(clips -> clips.rest(true), 100);
 
         for (int frame = 0; frame < BLEND_FRAMES; frame++) {
             raptor.frame(clips -> clips.mainIdle(raptor.ticks(), this.random));
@@ -209,6 +209,22 @@ class MissingClipPoseTest {
         brachiosaurus.frame(clips -> clips.attack(this.random));
 
         assertEquals(0, brachiosaurus.controller.getCurrentAnimationTime(), DELTA);
+    }
+
+    /** Loads the animation file of a model of the mod, as GeckoLib does: a new object each time. */
+    static BakedAnimations load(String model) throws IOException {
+        String path =
+                "/assets/projectnublar/geckolib/animations/entity/" + model + ".animation.json";
+        InputStream stream = MissingClipPoseTest.class.getResourceAsStream(path);
+        try (Reader reader =
+                new InputStreamReader(
+                        Objects.requireNonNull(stream, path), StandardCharsets.UTF_8)) {
+            return new GeckoLibGsonLoader()
+                    .bakeGeckoLibAnimationsFile(
+                            Constants.modLoc("entity/" + model),
+                            GsonHelper.parse(reader),
+                            MathParser.createWithDeduplication());
+        }
     }
 
     private static RawAnimation idleNamed(String name) {
@@ -246,21 +262,6 @@ class MissingClipPoseTest {
                             test ->
                                     DinoAnimator.show(
                                             test, this.clips, this.state.apply(this.clips), null));
-        }
-
-        private static BakedAnimations load(String model) throws IOException {
-            String path =
-                    "/assets/projectnublar/geckolib/animations/entity/" + model + ".animation.json";
-            InputStream stream = MissingClipPoseTest.class.getResourceAsStream(path);
-            try (Reader reader =
-                    new InputStreamReader(
-                            Objects.requireNonNull(stream, path), StandardCharsets.UTF_8)) {
-                return new GeckoLibGsonLoader()
-                        .bakeGeckoLibAnimationsFile(
-                                Constants.modLoc("entity/" + model),
-                                GsonHelper.parse(reader),
-                                MathParser.createWithDeduplication());
-            }
         }
 
         private int[] available(AnimationChoice choice) {

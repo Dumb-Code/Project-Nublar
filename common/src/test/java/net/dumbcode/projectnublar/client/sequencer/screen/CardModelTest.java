@@ -11,11 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -48,6 +50,9 @@ import org.junit.jupiter.api.Test;
 class CardModelTest {
     private static final double TOLERANCE = 1.0e-3;
     private static final Object ANIMAL = new Object();
+
+    /** The slot of the first whole skin set: it comes after all others of the cache. */
+    private static final String WHOLE_SET = "slot_145";
 
     /** The model area of a card that is not at the screen's corner. */
     private static final ScreenRectangle AREA =
@@ -213,7 +218,7 @@ class CardModelTest {
         assertEquals("base.png", nameOf(scene.rig.last().texture()));
         GuiEntityGroupRenderState ready = scene.frame();
         assertNotEquals(first.stillPicture(), ready.stillPicture(), "the skin does not show");
-        assertEquals("slot_0", nameOf(scene.rig.last().texture()));
+        assertEquals(WHOLE_SET, nameOf(scene.rig.last().texture()));
 
         for (int i = 0; i < 30; i++) {
             GuiEntityGroupRenderState next = scene.frame();
@@ -223,13 +228,41 @@ class CardModelTest {
         assertEquals(2, scene.rig.extractions.size(), "a still animal is not extracted again");
     }
 
+    /** Each slot for a look with colours is in use, and that of the whole set is ready. */
+    @Test
+    void theCardOfAnAnimalWithNoEditsWearsItsWholeSetInAFullCache() {
+        for (boolean isMoving : List.of(false, true)) {
+            CardScene scene = new CardScene();
+            MotionSettings.setSource(new MotionSettings.Fixed(!isMoving, ContrastLevel.STANDARD));
+            SkinBaker baker = scene.rig.looks.bakes.baker;
+            for (int i = 0; i < 140; i++) {
+                scene.rig.looks.bakes.frame(() -> {
+                    scene.rig.looks.worldAsksFor(1, 128);
+                    scene.rig.looks.skinOf(new DrawnSkin(), scene.rex.getDinoData());
+                });
+            }
+
+            int bakes = baker.bakesMade();
+            for (int i = 0; i < 40; i++) {
+                scene.rig.looks.bakes.frame(() -> {
+                    scene.rig.looks.worldAsksFor(1, 128);
+                    scene.draw();
+                });
+                assertEquals(WHOLE_SET, nameOf(scene.rig.last().texture()), "frame " + i);
+            }
+            assertEquals(bakes, baker.bakesMade(), "the skin was ready");
+            assertEquals(0, baker.evictions());
+        }
+    }
+
     /**
-     * Edited animals, a new one in each frame, walk past the still card. The cache has room for 4
-     * skins, and one that no animal drew in the last 20 frames gives its slot away.
+     * Edited animals, a new one in each frame, walk past the still card of another one. The cache
+     * has room for 4 skins, and one that no animal drew in the last 20 frames gives its slot away.
      */
     @Test
     void aKeptStateStampsItsSlotEachTimeItDraws() {
         CardScene scene = new CardScene();
+        scene.paint();
         scene.rig.looks.bakes.baker.sizes(4, 4);
         GuiEntityGroupRenderState ready = scene.ready();
         Identifier skin = scene.rig.last().texture();
@@ -245,13 +278,14 @@ class CardModelTest {
         SkinBaker baker = scene.rig.looks.bakes.baker;
         assertTrue(baker.evictions() > 20, "the herd took no slot");
         assertEquals(1, uploadsInto(scene, skin), "the slot of the card had another skin");
-        assertEquals(2, scene.rig.extractions.size());
+        assertEquals(3, scene.rig.extractions.size());
     }
 
     /** The card is not drawn for a time, as under another page, and its row stays. */
     @Test
     void aCardWhoseSlotWasReusedIsDrawnAgain() {
         CardScene scene = new CardScene();
+        scene.paint();
         scene.rig.looks.bakes.baker.sizes(4, 4);
         GuiEntityGroupRenderState ready = scene.ready();
         Identifier skin = scene.rig.last().texture();
@@ -264,13 +298,15 @@ class CardModelTest {
         GuiEntityGroupRenderState again = scene.frame();
         assertNotEquals(ready.stillPicture(), again.stillPicture());
         assertNotSame(stateOf(ready), stateOf(again));
-        assertEquals("base.png", nameOf(scene.rig.last().texture()));
+        Identifier standIn = scene.rig.last().texture();
+        assertEquals("slot_21", nameOf(standIn), "its whole set with no colours");
 
         // The herd is gone: when a slot is free, the card wears its skin again.
         Object last = again.stillPicture();
         for (int i = 0; i < 40; i++) {
             last = scene.frame().stillPicture();
         }
+        assertNotEquals(standIn, scene.rig.last().texture());
         assertTrue(nameOf(scene.rig.last().texture()).startsWith("slot_"));
         assertNotEquals(again.stillPicture(), last);
         assertSame(last, scene.frame().stillPicture());
@@ -395,6 +431,15 @@ class CardModelTest {
             this.rex = this.rig.made();
         }
 
+        /** Gives its animal a colour that is not in the whole set of its species. */
+        private void paint() {
+            this.rex.setDinoData(
+                    this.rex
+                            .getDinoData()
+                            .withLayerColours(
+                                    Map.of(VariantLayer.ownSet("base"), LayerColour.of(0x3366CC))));
+        }
+
         /** Draws the card while a frame is prepared. */
         private GuiEntityGroupRenderState draw() {
             this.now += 1.0 / 60.0;
@@ -409,8 +454,9 @@ class CardModelTest {
             return drawn.getFirst();
         }
 
-        /** Draws the card until it wears its own skin. */
+        /** Draws the card until it wears its own skin, for a coloured one after its whole set. */
         private GuiEntityGroupRenderState ready() {
+            frame();
             frame();
             return frame();
         }

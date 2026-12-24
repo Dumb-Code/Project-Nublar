@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -64,6 +65,9 @@ final class ColourTry {
 
     /** True while the slot is empty: a drive with no id can then be another one after it. */
     private boolean driveOut;
+
+    /** The DNA of the last sample in the input slot ({@link #noteSample}); null before one. */
+    private @Nullable DNAData sample;
 
     /** The dinosaur that the try was made on ({@link #set}); null for none. */
     private @Nullable EntityType<?> base;
@@ -142,26 +146,42 @@ final class ColourTry {
     }
 
     /**
+     * Notes the sample in the input slot. A run puts its DNA on the drive, which is then still the
+     * same drive ({@link #isSameDrive}). The page calls it in each refresh after {@link
+     * #followDrive}, so a drive that comes back from a run meets the sample of that run. An empty
+     * slot changes nothing: the client can hear of the used sample before it hears of the drive.
+     *
+     * @param next the DNA of the sample, or null for none; kept, never changed
+     */
+    void noteSample(@Nullable DNAData next) {
+        if (next != null && next.getEntityType() != null) {
+            this.sample = next;
+        }
+    }
+
+    /**
      * Whether two values of the slot are of one drive. A drive that went in after the screen opened
      * has no id until the first edit on it, and that edit gives the id and changes nothing else on
-     * the drive. While it has none, only the same DNA in a slot that was never empty counts as the
-     * same drive, so a saved preset keeps the try. More DNA drops it: that can be a run, but also a
-     * better drive.
+     * the drive. While it has none, a slot that was never empty has the same drive when the DNA is
+     * the same, so a saved preset keeps the try, or when the DNA of the sample came on it, as a run
+     * leaves it. Any other DNA is of another drive.
      *
      * @param wasOut true when the slot was empty between the two values
      */
-    private static boolean isSameDrive(DriveData last, DriveData next, boolean wasOut) {
+    private boolean isSameDrive(DriveData last, DriveData next, boolean wasOut) {
         if (last.hasId()) {
             return last.id().equals(next.id());
         }
         if (wasOut) {
             return false;
         }
+        DriveData afterRun = this.sample == null ? last : last.withSample(this.sample);
         return next.id()
-                .map(id -> next.equals(last.withId(id)))
+                .map(id -> next.equals(last.withId(id)) || next.equals(afterRun.withId(id)))
                 .orElseGet(() ->
-                        !SequenceTabRules.lostDna(last, next)
-                                && !SequenceTabRules.lostDna(next, last));
+                        next.equals(afterRun)
+                                || !SequenceTabRules.lostDna(last, next)
+                                        && !SequenceTabRules.lostDna(next, last));
     }
 
     /**
@@ -317,9 +337,9 @@ final class ColourTry {
 
     /**
      * Takes the server's answer to an edit packet of the page. An answer of another number changes
-     * nothing. A refusal of the awaited send ends the wait and keeps the try, unless the try is the
-     * colours that the genome holds. Its {@code OK} marks the try as saved: the next genome that
-     * the server syncs ends the wait ({@link #follow}).
+     * nothing. A refusal of the awaited send ends the wait and keeps the try, unless the drive's
+     * own edits have its colours. Its {@code OK} marks the try as saved: the next genome that the
+     * server syncs ends the wait ({@link #follow}).
      *
      * @param number the number of the answered send
      * @param verdict the server's verdict
@@ -337,7 +357,7 @@ final class ColourTry {
         }
         this.sent = null;
         if (server != null) {
-            dropWhenHeld(server.layerColours());
+            dropWhenHeld(server);
         }
         return Answer.REFUSED;
     }
@@ -347,9 +367,9 @@ final class ColourTry {
      * synced genome is the saved one: each layer of the try that still holds its sent colour takes
      * the genome's colour, a layer that the player changed after the send stays, and the wait ends.
      * The server always syncs an accepted edit after its answer. Before the answer any sync changes
-     * nothing. While nothing waits, a try equal to the genome's colours ends. The page calls it in
-     * each refresh before {@link EditCandidate#follow}, which then sees the end of the wait and
-     * sends the release that waited ({@link #followSend}).
+     * nothing. While nothing waits, a try ends when the drive's own edits have its colours. The
+     * page calls it in each refresh before {@link EditCandidate#follow}, which then sees the end of
+     * the wait and sends the release that waited ({@link #followSend}).
      *
      * @param server the Sequencer's genome as the client has it; a new object at each sync
      * @return {@link Answer#ACCEPTED} when the saved genome ended the wait, else {@link
@@ -359,7 +379,7 @@ final class ColourTry {
         this.justSaved = null;
         Map<VariantLayer, LayerColour> waiting = this.sent;
         if (waiting == null) {
-            dropWhenHeld(server.layerColours());
+            dropWhenHeld(server);
             return Answer.NONE;
         }
         if (!this.saved || server == this.heldAtAnswer) {
@@ -373,9 +393,13 @@ final class ColourTry {
         return Answer.ACCEPTED;
     }
 
-    private void dropWhenHeld(Map<VariantLayer, LayerColour> held) {
+    /**
+     * Drops a try that the edits of the drive in the slot hold already ({@link
+     * EditRules#ownEdits}). Equal colours that the Sequencer keeps for another drive say nothing.
+     */
+    private void dropWhenHeld(DinoData server) {
         Map<VariantLayer, LayerColour> tried = this.colours;
-        if (tried != null && tried.equals(held)) {
+        if (tried != null && tried.equals(EditRules.ownEdits(server, this.drive).layerColours())) {
             drop();
         }
     }

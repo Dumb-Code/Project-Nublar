@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Slot;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices.Reason;
 import net.dumbcode.projectnublar.client.renderer.mask.PatchKind;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** Which skins are kept and which one bakes next, with frames that are plain numbers. */
@@ -393,6 +394,211 @@ class BakeCacheTest {
         this.frame += 100;
         bake(Room.PRIORITY, key("later", 0));
         assertEquals(128, this.cache.bakedIn(Room.PRIORITY));
+    }
+
+    // Skins that give way in a full cache
+
+    /** An animal that draws its last skin again while its new one is not ready. */
+    private static final class Animal {
+        private BakeKey look;
+        private @Nullable BakeKey drawn;
+        private @Nullable Slot slot;
+
+        private Animal(BakeKey look) {
+            this.look = look;
+        }
+    }
+
+    /**
+     * Draws an animal of PRIORITY in the frame that runs now, as the baker does. A whole set is
+     * always ready to stand in for its look.
+     *
+     * @return whether it wears its own look
+     */
+    private static boolean draw(BakeCache cache, Animal animal, long now) {
+        Slot own = cache.slotOf(animal.look, Room.PRIORITY, now);
+        if (own != null) {
+            animal.drawn = animal.look;
+            animal.slot = own;
+            return true;
+        }
+        if (animal.slot != null && !cache.givesWay(animal.slot, animal.drawn)) {
+            cache.stamp(animal.slot, animal.drawn, now);
+        }
+        return false;
+    }
+
+    /** With one slot, the old skin of the only animal goes, but not before its last frame. */
+    @Test
+    void anAnimalWhoseLookChangesInAFullCacheGetsItsNewSkin() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        Animal animal = new Animal(key("awake", 0));
+        assertFalse(draw(one, animal, 1));
+        one.nextJob(1);
+        assertTrue(draw(one, animal, 2));
+        assertNull(one.nextJob(2));
+
+        animal.look = key("asleep", 0);
+        assertFalse(draw(one, animal, 3), "the last frame of the old skin");
+        assertNull(one.nextJob(3));
+        for (long now = 4; now < 3 + BakeCache.KEPT_FRAMES; now++) {
+            assertFalse(draw(one, animal, now));
+            assertNull(one.nextJob(now), "the graphics card can still draw the slot");
+        }
+        long ready = 3 + BakeCache.KEPT_FRAMES;
+        assertFalse(draw(one, animal, ready));
+        assertEquals(key("asleep", 0), one.nextJob(ready).key());
+
+        for (long now = ready + 1; now < ready + 100; now++) {
+            assertTrue(draw(one, animal, now));
+            assertNull(one.nextJob(now));
+        }
+        assertEquals(1, one.evictions());
+        assertEquals(List.of(), this.notices);
+    }
+
+    @Test
+    void aLookThatComesBackBeforeItsSkinWentHasItAtOnce() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        Animal animal = new Animal(key("awake", 0));
+        draw(one, animal, 1);
+        one.nextJob(1);
+        draw(one, animal, 2);
+        one.nextJob(2);
+        Slot awake = animal.slot;
+
+        for (long now = 3; now < 200; now++) {
+            // It shuts its eyes for ten frames of each twenty.
+            animal.look = key(now / 10 % 2 == 0 ? "awake" : "asleep", 0);
+            assertEquals(now / 10 % 2 == 0, draw(one, animal, now));
+            assertNull(one.nextJob(now), "no bake");
+        }
+
+        assertEquals(awake, animal.slot);
+        assertEquals(0, one.evictions());
+    }
+
+    /** Two animals share a look, and one of them changes: the other one keeps its skin. */
+    @Test
+    void aSkinThatAnotherAnimalStillWearsStays() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        Animal first = new Animal(key("awake", 0));
+        Animal second = new Animal(key("awake", 0));
+        draw(one, first, 1);
+        draw(one, second, 1);
+        one.nextJob(1);
+
+        for (long now = 2; now < 100; now++) {
+            if (now == 10) {
+                first.look = key("asleep", 0);
+            }
+            assertEquals(now < 10, draw(one, first, now));
+            assertTrue(draw(one, second, now));
+            assertNull(one.nextJob(now));
+        }
+        assertEquals(List.of(Reason.BAKE_CEILING), this.notices, "one place and two looks");
+
+        // The second one leaves the view, so the look that waits gets the slot.
+        for (long now = 100; now < 125; now++) {
+            draw(one, first, now);
+            one.nextJob(now);
+        }
+        assertTrue(draw(one, first, 125));
+    }
+
+    /** The old skin of a changed animal goes before the skin of a natural one. */
+    @Test
+    void aSkinThatIsNobodysLookGivesWayFirst() {
+        BakeCache two = new BakeCache(2, 2, 1, this.notices::add);
+        BakeKey natural = key("natural", 0);
+        Animal animal = new Animal(key("awake", 0));
+        for (long now = 1; now <= 3; now++) {
+            two.slotOf(natural, Room.PLAIN, now);
+            draw(two, animal, now);
+            two.nextJob(now);
+        }
+
+        animal.look = key("asleep", 0);
+        for (long now = 4; now < 40; now++) {
+            assertNotNull(two.slotOf(natural, Room.PLAIN, now), "frame " + now);
+            draw(two, animal, now);
+            two.nextJob(now);
+        }
+        assertTrue(draw(two, animal, 40));
+    }
+
+    @Test
+    void naturalAnimalsThatCameFirstGiveWayToEditedOnesAndDoNotAskTheirWayBack() {
+        List<BakeKey> natural = keys("natural", 32);
+        bakeAll(Room.PLAIN, natural);
+        List<BakeKey> edited = keys("edited", 100);
+
+        for (int i = 0; i < 150; i++) {
+            natural.forEach(key -> this.cache.slotOf(key, Room.PLAIN, this.frame + 1));
+            frame(Room.PRIORITY, edited);
+        }
+
+        assertEquals(100, baked(Room.PRIORITY, edited));
+        assertEquals(28, baked(Room.PLAIN, natural));
+        assertEquals(4, this.cache.evictions());
+        for (int i = 0; i < 200; i++) {
+            natural.forEach(key -> this.cache.slotOf(key, Room.PLAIN, this.frame + 1));
+            assertNull(frame(Room.PRIORITY, edited), "a frame with no change");
+        }
+        assertEquals(28, baked(Room.PLAIN, natural));
+        assertEquals(4, this.cache.evictions());
+        assertEquals(List.of(), this.notices);
+
+        // The edited herd leaves, and each natural animal has its skin again.
+        frames(100, Room.PLAIN, natural);
+        assertEquals(32, baked(Room.PLAIN, natural));
+    }
+
+    /** A patched look takes many frames on the other thread, and its place must stay for it. */
+    @Test
+    void anAnimalThatGaveItsSkinAwayDoesNotTakeTheSlotBackFromASlowLook() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        BakeKey natural = key("natural", 0);
+        BakeKey patched = piebald("rare", 0);
+        one.slotOf(natural, Room.PLAIN, 1);
+        one.nextJob(1);
+
+        List<BakeKey> jobs = new ArrayList<>();
+        for (long now = 2; now < 100; now++) {
+            one.slotOf(natural, Room.PLAIN, now);
+            one.slotOf(patched, Room.PRIORITY, now);
+            if (now == 70) {
+                assertTrue(one.laid(patched, Room.PRIORITY));
+            }
+            Job job = one.nextJob(now);
+            if (job != null) {
+                jobs.add(job.key());
+                assertEquals(now < 70, job.slot() == null);
+            }
+        }
+
+        assertEquals(List.of(patched, patched), jobs, "its start and its slot");
+        assertEquals(1, one.evictions());
+    }
+
+    /** The edited animal is gone before the skin went, so the natural one wears it again. */
+    @Test
+    void aSkinThatNeedNotGiveWayAnyMoreIsWornAgain() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        BakeKey natural = key("natural", 0);
+        one.slotOf(natural, Room.PLAIN, 1);
+        one.nextJob(1);
+        Slot slot = one.slotOf(natural, Room.PLAIN, 2);
+        one.slotOf(key("edited", 0), Room.PRIORITY, 2);
+        one.nextJob(2);
+        assertTrue(one.givesWay(slot, natural));
+        assertNull(one.slotOf(natural, Room.PLAIN, 3));
+
+        one.forget(key("edited", 0)::equals);
+        assertNull(one.nextJob(3));
+
+        assertEquals(slot, one.slotOf(natural, Room.PLAIN, 4));
+        assertEquals(0, one.evictions());
     }
 
     @Test

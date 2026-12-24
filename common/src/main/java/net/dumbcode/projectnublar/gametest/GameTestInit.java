@@ -2964,6 +2964,12 @@ public final class GameTestInit {
                 "asornavelociraptorhasitsownmodelfiles",
                 () -> SkinSetGameTests::aSornaVelociraptorHasItsOwnModelFiles);
         TEST_FUNCTIONS.register(
+                "anotherbaseheightleavesbothraptorsintheirhitbox",
+                () -> SkinSetGameTests::anotherBaseHeightLeavesBothRaptorsInTheirHitbox);
+        TEST_FUNCTIONS.register(
+                "ananimalgetsupforaslongastheclipofitsmodel",
+                () -> SkinSetGameTests::anAnimalGetsUpForAsLongAsTheClipOfItsModel);
+        TEST_FUNCTIONS.register(
                 "themalesornasethasthequillrowandthefemalehasnot",
                 () -> SkinSetGameTests::theMaleSornaSetHasTheQuillRowAndTheFemaleHasNot);
         TEST_FUNCTIONS.register(

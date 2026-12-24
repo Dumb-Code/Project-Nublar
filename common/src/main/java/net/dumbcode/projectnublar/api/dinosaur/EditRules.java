@@ -42,9 +42,6 @@ public final class EditRules {
      */
     private static final int DONOR_SWATCH_LAYERS = 2;
 
-    /** The belly layer, first after the base in the window's list when there are no layer picks. */
-    private static final String BELLY_LAYER = "belly";
-
     private static final double FULL_PERCENT = 100.0;
     private static final double HALF = 0.5;
     private static final double HUNDREDTHS_PER_PERCENT = 100.0;
@@ -499,21 +496,25 @@ public final class EditRules {
      * the first drive has its edits again when it is back.
      *
      * @param stored the Sequencer's stored Edit data; not changed
-     * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
+     * @param drive the drive of an {@link EditContext}: {@link DriveData#EMPTY} is an empty slot,
+     *     which leaves the edits in view
      * @return a clean genome of the base when the edits are of another drive ({@link
      *     #isOfAnotherDrive}), else {@code stored} itself
      */
     public static DinoData ownEdits(DinoData stored, DriveData drive) {
-        return ownEdits(stored, drive, stored.getBaseDino());
+        return drive.equals(DriveData.EMPTY)
+                ? stored
+                : ownEdits(stored, drive, stored.getBaseDino());
     }
 
     /**
      * Returns the edits that the drive in the slot has, as {@link #ownEdits(DinoData, DriveData)}
      * does, with the base that a clean genome gets. The Edit tab and Begin give the one of {@link
-     * DefaultBase#forEdits}: a drive with no DNA of the first drive's dinosaur has its own.
+     * DefaultBase#forEdits}: a drive with no DNA of the first drive's dinosaur has its own. The
+     * caller knows that a drive is in the slot ({@link #isOfAnotherDrive}).
      *
      * @param stored the Sequencer's stored Edit data; not changed
-     * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
+     * @param drive the drive in the slot, also a new one with no data
      * @param base the base dinosaur of the clean genome; null only for Edit data with no base
      * @return a clean genome of {@code base} when the edits are of another drive, else {@code
      *     stored} itself
@@ -528,15 +529,17 @@ public final class EditRules {
     /**
      * Returns true when stored Edit data name another drive than the one in the slot. A drive with
      * no id is another one too: the server names a drive before it stores an edit. Edit data that
-     * name no drive, such as those of an old save, are of no other drive, and an empty slot has no
-     * other drive in it.
+     * name no drive, such as those of an old save, are of no other drive.
+     *
+     * <p>The data of a new drive equal {@link DriveData#EMPTY}, so this cannot see an empty slot.
+     * Only a caller that knows of a drive in the slot asks.
      *
      * @param stored the Sequencer's stored Edit data
-     * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
+     * @param drive the drive in the slot, also a new one with no data
      */
     public static boolean isOfAnotherDrive(DinoData stored, DriveData drive) {
         Optional<UUID> source = stored.sourceDrive();
-        return source.isPresent() && !source.equals(drive.id()) && !drive.equals(DriveData.EMPTY);
+        return source.isPresent() && !source.equals(drive.id());
     }
 
     /**
@@ -757,7 +760,10 @@ public final class EditRules {
         return List.copyOf(layers);
     }
 
-    /** The colour entries of a whole variant but its base: Belly, then the others in file order. */
+    /**
+     * The colour entries of a whole variant but its base: its belly ({@link LookRows#isBelly}),
+     * then the others in file order.
+     */
     private static List<VariantLayer> wholeSetColours(
             String variant, GenderChoice choice, BaseSpecies species) {
         List<VariantLayer> ownRows = species.wholeSetLayers(variant, choice);
@@ -770,7 +776,7 @@ public final class EditRules {
                     || (species.rows() != null && !ownRows.contains(key))) {
                 continue;
             }
-            if (BELLY_LAYER.equals(key.layer())) {
+            if (LookRows.isBelly(species, key)) {
                 colours.addFirst(key);
             } else {
                 colours.add(key);
@@ -1076,10 +1082,11 @@ public final class EditRules {
     /**
      * The layer picks of a mixed look (D811), whose variants {@link #hasOnlyVariantsOf} checked: a
      * sure sex, every variant hatched on the drive, and only layers with a file for the model that
-     * the animal draws ({@link BaseSpecies#availableLayers}): an order of belly and pattern layers,
-     * no two of one name and never the base, and as the fixed layers a base, or a detail layer that
-     * the animal draws, in the colour of a variant that has it ({@link BaseSpecies#isDetailPick}).
-     * So a pattern of either sex and an unknown name are refused among the fixed layers.
+     * the animal draws ({@link BaseSpecies#availableLayers}): an order of pattern layers and one
+     * belly at most ({@link LookRows#isBelly}), no two of one name and never the base, and as the
+     * fixed layers a base, or a detail layer that the animal draws, in the colour of a variant that
+     * has it ({@link BaseSpecies#isDetailPick}). So a pattern of either sex and an unknown name are
+     * refused among the fixed layers.
      *
      * @param drawn the wish on the server's skin: its Variant pick, or the biome with no pick,
      *     gives the model
@@ -1098,12 +1105,16 @@ public final class EditRules {
         String worn = look.modelVariant();
         List<VariantLayer> available = species.availableLayers(worn, choice);
         Set<String> names = new HashSet<>();
+        boolean hasBelly = false;
         for (VariantLayer layer : picks.order()) {
+            boolean isBelly = LookRows.isBelly(species, layer);
             if (BaseSpecies.BASE_LAYER.equals(layer.layer())
                     || !available.contains(layer)
-                    || !names.add(layer.layer())) {
+                    || !names.add(layer.layer())
+                    || (isBelly && hasBelly)) {
                 return EditVerdict.PHENOTYPE_LAYER_INVALID;
             }
+            hasBelly |= isBelly;
         }
         for (Map.Entry<String, String> fixed : picks.fixedLayers().entrySet()) {
             VariantLayer layer = new VariantLayer(fixed.getValue(), fixed.getKey());

@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer.detail;
 
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ReferenceSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,8 +16,8 @@ public final class RenderCounts {
 
     private static final Logger LOG = LoggerFactory.getLogger("Project Nublar");
 
-    /** The entity ids that are drawn in the present frame already. */
-    private static final IntSet drawn = new IntOpenHashSet();
+    /** What {@link #count} got in the present frame already, by identity. */
+    private static final ReferenceSet<Object> drawn = new ReferenceOpenHashSet<>();
 
     private static boolean counting;
     private static long firstFrame;
@@ -34,12 +34,16 @@ public final class RenderCounts {
      * line comes with the first submission after those frames.
      *
      * @param frame the number of the present frame
-     * @param entityId the animal's entity id
+     * @param animal an object that belongs to this animal alone. Not its entity id: the animals of
+     *     all carcasses and screens have the id -1
      * @param on if the counts are switched on; {@code false} drops a capture that has begun
      */
-    public static void count(long frame, int entityId, boolean on) {
+    public static void count(long frame, Object animal, boolean on) {
         if (!on) {
-            counting = false;
+            if (counting) {
+                counting = false;
+                drawn.clear();
+            }
             return;
         }
         if (!counting) {
@@ -58,7 +62,7 @@ public final class RenderCounts {
             presentFrame = frame;
             drawn.clear();
         }
-        if (drawn.add(entityId)) {
+        if (drawn.add(animal)) {
             firstSubmissions++;
         } else {
             repeatedSubmissions++;

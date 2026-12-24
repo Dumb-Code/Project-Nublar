@@ -16,7 +16,8 @@ import java.util.Map;
 
 /**
  * Animation lengths for the server's timed animations (fix P10): one-shots (call, sentry, startled) and the
- * flinch state. The client also reads idle and leg cycle lengths here (fix P12a).
+ * flinch state, a death and a get-up. The client takes the lengths of its idles and leg cycles from the file that it
+ * has loaded ({@code ModelClips}), and from here while there is none.
  * <p>
  * Common code only, no GeckoLib and no client class: the server must not touch the client's resource cache
  * ({@code GeckoLibResources} belongs to the client's resource reload). It reads the animation file of the model that
@@ -27,8 +28,7 @@ import java.util.Map;
  * When the file cannot be read, every answer is {@link AnimationChoice#LENGTH_UNKNOWN} and callers use their
  * fallback lengths.
  * <p>
- * Thread-safe (a lock); called rarely: when a one-shot starts, when a flinch is counted, and on the client when an
- * idle is picked or the leg cycle lengths are first needed.
+ * Thread-safe (a lock); called rarely: when a one-shot or a get-up starts, and when a flinch or a death is counted.
  */
 public final class DinoAnimationLengths {
     /** Model to (animation name to seconds, NaN without a length); an empty map when the file is unreadable. */
@@ -48,8 +48,7 @@ public final class DinoAnimationLengths {
 
     /**
      * The length in ticks of one candidate of {@code choice} ({@link AnimationChoice#lengthTicks(Map, int)}), or
-     * {@link AnimationChoice#LENGTH_UNKNOWN} when the file cannot be read. Fix P12a: the client's idle pick and leg
-     * cycles use it too.
+     * {@link AnimationChoice#LENGTH_UNKNOWN} when the file cannot be read.
      */
     public static int lengthTicks(Identifier model, AnimationChoice choice, int candidate) {
         Map<String, Double> seconds = secondsOf(model);

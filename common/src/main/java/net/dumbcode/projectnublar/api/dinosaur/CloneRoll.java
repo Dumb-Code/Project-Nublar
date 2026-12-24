@@ -40,7 +40,8 @@ import org.jetbrains.annotations.Nullable;
  *       value of the rolled gender (decision 24), held inside the height range of the animal's skin
  *       set ({@link #heightRange}, D795). Only the hatch holds it: a load, growth and a reload keep
  *       the saved factor, and a size edit multiplies it;
- *   <li>the gender, by {@link EditRules#genderOutcome};
+ *   <li>the gender, by {@link EditRules#genderOutcome}. Layers that the player picked for the other
+ *       sex give way to those of the rolled one ({@link MixedLook#forSex});
  *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};
  *   <li>the percent that a random-gene donor (the villager) gives each number gene (D578);
  *   <li>a natural colour for each layer that the player did not colour ({@link HatchColours}). The
@@ -148,12 +149,14 @@ public final class CloneRoll {
         RiskBehaviour riskBehaviour = rollRiskBehaviour(genome, numbers.risk(), random);
         Map<Genes.Gene, Double> randomGenes =
                 rollRandomGenes(genome, gates, rules.randomGeneDonor(), random);
+        // Both halves of a chimera and the colours read the layers that this sex has.
+        DinoData looked = withLookFor(gender, genome, species, rules.rows());
         HatchColours.Result hatched =
                 HatchColours.roll(
                         species,
                         rules.rows(),
                         gender,
-                        genome,
+                        looked,
                         input.origin(),
                         GeneTable.current(),
                         gates,
@@ -161,14 +164,15 @@ public final class CloneRoll {
                         random);
         // The draws from here on depend on the origin. They come after the others, so that a lab
         // egg and a nest egg of one seed get the same stats, size and gender. A new draw goes to
-        // the end: then an egg still hatches the animal that its id gave before.
+        // the end, so that it moves no other draw. An egg from before F2.4 does not hatch the
+        // animal that its id gave then: the draw of the morph is gone.
         boolean yellowTips = rollYellowTips(species, input.origin(), numbers, random);
         PigmentGenes pigment = rollPigment(genome, input.origin(), numbers, random);
         PigmentLook.HalfLook pigmentLook = PigmentRoll.look(pigment, numbers.pigment(), random);
         Optional<PigmentLook.Chimera> chimera =
-                ChimeraRoll.roll(genome, species, input, gender, rules, random);
+                ChimeraRoll.roll(looked, species, input, gender, rules, random);
 
-        return withNudged(genome, hatched.nudgedFixed())
+        return withNudged(looked, hatched.nudgedFixed())
                 .withPigment(pigment)
                 .withVariation(
                         new CloneVariation(
@@ -274,6 +278,19 @@ public final class CloneRoll {
     /** Whether a clone has a player's own colours: a nest egg only inherits such colours. */
     private static boolean hasEditedColours(DinoData genome, EggOrigin origin) {
         return origin == EggOrigin.LAB && !genome.layerColours().isEmpty();
+    }
+
+    /** A genome with the layers of the rolled sex; the genome itself when it has them already. */
+    private static DinoData withLookFor(
+            Gender gender, DinoData genome, SpeciesData species, LookRows.@Nullable Fitted rows) {
+        if (rows == null) {
+            return genome;
+        }
+        LookChoices choices = genome.lookChoices();
+        Phenotype look = MixedLook.forSex(rows, SkinSets.of(species), genome, gender);
+        return look.equals(choices.phenotype())
+                ? genome
+                : genome.withLookChoices(choices.withPhenotype(look));
     }
 
     /** A genome with some of its player's colours moved; the genome itself when none has moved. */

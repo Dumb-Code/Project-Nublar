@@ -251,6 +251,11 @@ class ColourTryTest {
         tryGreen();
         assertTrue(followDrive(horseDrive(0.8)), "a drive with no id is another one");
         assertFalse(this.colourTry.isActive());
+
+        followDrive(first);
+        tryGreen();
+        assertTrue(followDrive(EditModel.Sources.NEW_DRIVE), "a new drive is no empty slot");
+        assertFalse(this.colourTry.isActive());
     }
 
     /**
@@ -276,8 +281,8 @@ class ColourTryTest {
     }
 
     /**
-     * Two drives with no id: nothing tells which one is in the slot, so the try goes when the DNA
-     * is not the same, or when the slot was empty in between.
+     * Two drives with no id and no sample beside them: nothing tells which one is in the slot, so
+     * the try goes when the DNA is not the same, or when the slot was empty in between.
      */
     @Test
     void anotherDriveWithNoIdDropsTheTry() {
@@ -287,6 +292,79 @@ class ColourTryTest {
         assertFalse(isKeptOn(horseDrive(0.8), true), "swapped through an empty slot");
         assertFalse(isKeptOn(horseDrive(0.8).withId(SECOND), true), "with an id by then");
         assertTrue(isKeptOn(horseDrive(0.8), false), "the same data synced again");
+    }
+
+    /**
+     * A run on a drive with no id puts the DNA of the sample on it: the player's try stays, also
+     * when the drive has its id by then. Any other DNA is of another drive, with the same sample in
+     * the slot too.
+     */
+    @Test
+    void aSequencingRunOnADriveWithNoIdKeepsTheTry() {
+        DriveData before = horseDrive(0.5);
+        DriveData after = before.withSample(horse(0.3));
+        for (DriveData next : List.of(after, after.withId(FIRST))) {
+            assertTrue(isKeptAfterSample(before, next), "a run: " + next);
+        }
+        for (DriveData next : List.of(horseDrive(0.9), horseDrive(0.9).withId(SECOND))) {
+            assertFalse(isKeptAfterSample(before, next), "another drive: " + next);
+        }
+
+        // The sample goes out of the slot before the client hears of the drive.
+        followDrive(before);
+        this.colourTry.noteSample(horse(0.3));
+        tryGreen();
+        this.colourTry.noteSample(null);
+        assertFalse(followDrive(after), "the same drive counts as another one");
+        this.colourTry.noteSample(horse(0.1));
+        assertFalse(followDrive(after.withSample(horse(0.1))), "the second run");
+        assertTrue(this.colourTry.isActive());
+        assertTrue(followDrive(horseDrive(0.95)));
+        assertFalse(this.colourTry.isActive(), "the try went over to another drive");
+    }
+
+    /** Whether a try is still there when the slot goes from one drive to another with a sample. */
+    private static boolean isKeptAfterSample(DriveData before, DriveData next) {
+        ColourTry fresh = new ColourTry();
+        fresh.followDrive(before, null);
+        fresh.noteSample(horse(0.3));
+        fresh.set(Map.of(BASE, GREEN), genome(Map.of()));
+        fresh.followDrive(next, null);
+        return fresh.isActive();
+    }
+
+    /**
+     * The Sequencer keeps the edits of the first drive with a green base. The same green, tried on
+     * a second drive of the same species, is a try: that drive has none of those edits. On the
+     * first drive the green is no try.
+     */
+    @Test
+    void theColoursOfAnotherDriveDoNotEndAnEqualTry() {
+        DriveData first = horseDrive(0.8).withId(FIRST);
+        DriveData second = horseDrive(0.8).withId(SECOND);
+        DinoData stored = horseGenome(Map.of(BASE, GREEN)).withSourceDrive(FIRST);
+        DinoData clean = horseGenome(Map.of());
+        this.colourTry.followDrive(first, stored);
+        this.colourTry.followDrive(second, stored);
+        this.colourTry.set(Map.of(BASE, GREEN), clean);
+
+        assertEquals(ColourTry.Answer.NONE, this.colourTry.follow(stored));
+        assertTrue(this.colourTry.isActive(), "a tick of the page ended the try");
+        int number = this.send.send(clean.withLayerColours(Map.of(BASE, GREEN)), VIEW_VERSION);
+        this.colourTry.sent(Map.of(BASE, GREEN));
+        assertEquals(
+                ColourTry.Answer.REFUSED,
+                this.colourTry.answered(number, EditVerdict.TOO_MANY_EDITS, stored));
+        assertTrue(this.colourTry.isActive(), "a refusal ended the try");
+
+        this.colourTry.followDrive(first, stored);
+        this.colourTry.set(Map.of(BASE, GREEN), clean);
+        this.colourTry.follow(stored);
+        assertFalse(this.colourTry.isActive(), "the first drive has the green already");
+    }
+
+    private static DinoData horseGenome(Map<VariantLayer, LayerColour> colours) {
+        return EditModel.cleanGenome(EntityTypes.HORSE).withLayerColours(colours);
     }
 
     /** Whether a try on a drive with no id and 80 % DNA is still there on {@code next}. */

@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
@@ -292,15 +293,84 @@ class PigmentRowTest {
 
         EditModel below = model(genome(), drive(74));
         assertEquals(genome(), ChoiceList.pick(below, tips, "on"));
-        GeneGridLayout.Bar bar =
-                GeneGridLayout.BARS.stream()
-                        .filter(entry -> entry.look() == tips)
-                        .findFirst()
-                        .orElseThrow();
+        GeneGridLayout.Bar bar = bar(tips);
         assertEquals(
                 Component.translatable(GeneGrid.KEY + "needs", GeneGrid.name(bar), 75),
                 GeneGrid.reason(bar, below));
         assertEquals(Component.translatable(GeneGrid.KEY + "yellow_tips"), GeneGrid.name(bar));
+    }
+
+    /**
+     * A server file can open the horn lists below the edit threshold or above it. In both orders
+     * the bar and a click on the list follow the DNA share at which the server takes the pick.
+     */
+    @Test
+    void theYellowTipsOpenWhereTheServerTakesThem() {
+        for (int editThreshold : new int[] {70, 90}) {
+            EditGates gates = withEditThreshold(editThreshold);
+            for (int dna : new int[] {60, 72, 74, 75, 80, 89, 90, 100}) {
+                String where = "the edit threshold " + editThreshold + ", " + dna + " % DNA";
+                EditModel model = model(genome(), drive(dna), gates);
+                DinoData forged = withYellowTips();
+                boolean taken =
+                        EditRules.check(forged, model.context(), genome()) == EditVerdict.OK;
+                assertEquals(dna >= gates.hornListThreshold(), taken, where + ": the server");
+
+                GeneGrid grid = new GeneGrid(opened -> {});
+                grid.show(model);
+                assertEquals(taken, grid.canOpen(bar(LookChoice.YELLOW_TIPS)), where + ": the bar");
+                assertEquals(
+                        taken ? forged : genome(),
+                        ChoiceList.pick(model, LookChoice.YELLOW_TIPS, "on"),
+                        where + ": a click");
+                if (!taken) {
+                    GeneGridLayout.Bar tips = bar(LookChoice.YELLOW_TIPS);
+                    assertEquals(
+                            GeneGrid.needs(GeneGrid.name(tips), gates.hornListThreshold()),
+                            GeneGrid.reason(tips, model),
+                            where + ": the reason");
+                }
+            }
+        }
+    }
+
+    private static DinoData withYellowTips() {
+        return genome().withLookChoices(
+                        new LookChoices(
+                                Phenotype.NONE,
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.of(true),
+                                List.of()));
+    }
+
+    private static GeneGridLayout.Bar bar(LookChoice look) {
+        return GeneGridLayout.BARS.stream()
+                .filter(entry -> entry.look() == look)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /** The default values with another edit threshold; the horn lists open at 75 %. */
+    private static EditGates withEditThreshold(int editThreshold) {
+        return new EditGates(
+                GATES.cloneThreshold(),
+                editThreshold,
+                GATES.genderSureThreshold(),
+                GATES.genderRandomChance(),
+                GATES.donorSlotThresholds(),
+                GATES.donorMaxShare(),
+                GATES.attackDefenseThreshold(),
+                GATES.clonesPerEditSlot(),
+                GATES.startingEditSlots(),
+                GATES.specialSlotThresholds(),
+                GATES.variationPercent(),
+                GATES.sliderRangeAtEditThreshold(),
+                GATES.sliderRangeAtFull(),
+                GATES.previewCensorBelow(),
+                GATES.hornListThreshold(),
+                GATES.randomGeneRange(),
+                GATES.rabbitAlbinoChance());
     }
 
     // What keeps the picks on the page
@@ -464,6 +534,10 @@ class PigmentRowTest {
     }
 
     private static EditModel model(DinoData candidate, DriveData drive) {
+        return model(candidate, drive, GATES);
+    }
+
+    private static EditModel model(DinoData candidate, DriveData drive, EditGates gates) {
         List<SkinSet> sets = LookRowsTest.setsOf(LookRowsTest.SORNA);
         List<BaseSpecies.ColourLayer> layers = new ArrayList<>();
         for (SkinSet set : sets) {
@@ -490,7 +564,7 @@ class PigmentRowTest {
                 new EditModel.Sources(
                         drive,
                         GeneTable.current(),
-                        GATES,
+                        gates,
                         RiskCoefficients.DEFAULTS,
                         facts,
                         donor -> DIM));

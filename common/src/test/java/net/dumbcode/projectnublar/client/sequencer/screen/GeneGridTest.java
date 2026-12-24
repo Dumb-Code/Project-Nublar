@@ -160,11 +160,12 @@ class GeneGridTest {
                 .orElseThrow();
     }
 
+    /** The special genes open with their first slot at 50 %, and the grid shows no empty list. */
     @Test
     void barsFollowTheDriveAndIsolationAtSixtySeventyAndNinety() {
         EditModel low = model(60, genome());
         for (var bar : GeneGridLayout.BARS) {
-            assertFalse(GeneGrid.editable(bar, low));
+            assertEquals(bar.look() == LookChoice.SPECIAL_GENE, GeneGrid.editable(bar, low));
         }
         EditModel editing = model(70, genome());
         assertTrue(GeneGrid.editable(bar("speed"), editing));

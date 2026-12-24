@@ -11,12 +11,18 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The counts of the switch {@code debug.render_counts}. */
+/**
+ * The counts of the switch {@code debug.render_counts}. The two animals are as those of two
+ * carcasses: they have one entity id, -1, so that number cannot tell them apart.
+ */
 class RenderCountsTest {
+    private static final Object FIRST = new Object();
+    private static final Object SECOND = new Object();
+
     @BeforeEach
     @AfterEach
     void dropTheCapture() {
-        RenderCounts.count(0, 0, false);
+        RenderCounts.count(0, FIRST, false);
     }
 
     /**
@@ -60,9 +66,9 @@ class RenderCountsTest {
     /** Draws two animals in each frame, and the first of them twice. */
     private static void drawFrames(long first, long last, boolean on) {
         for (long frame = first; frame <= last; frame++) {
-            RenderCounts.count(frame, 1, on);
-            RenderCounts.count(frame, 2, on);
-            RenderCounts.count(frame, 1, on);
+            RenderCounts.count(frame, FIRST, on);
+            RenderCounts.count(frame, SECOND, on);
+            RenderCounts.count(frame, FIRST, on);
         }
     }
 }

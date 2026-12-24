@@ -35,8 +35,8 @@ import net.minecraft.world.entity.EntityType;
  * ({@link ColourPresets#check}). It saves a preset that passes and refuses any other.
  *
  * @param containerId the id of the menu whose colour control asked
- * @param base the dinosaur that the Edit tab shows; it counts only while the edits on the Sequencer
- *     are of another drive that cannot make their dinosaur
+ * @param base the dinosaur that the Edit tab shows; the server refuses one that the Sequencer does
+ *     not have now
  * @param colours the colour of each layer of the preset
  * @param viewVersion the version of the view that the save was made on; -1 with no view
  * @param request the client's number of this save, which the server's answer carries
@@ -111,11 +111,11 @@ public record SaveColourPresetPacket(
      * Saves the preset on the server thread (the loader adapter enqueues it). Does nothing and logs
      * one debug line when the sender has no Sequencer menu with this id open or the block is no
      * Sequencer. A save of another view version is refused with {@link EditVerdict#STALE_VIEW}
-     * before the check, and one for a dinosaur that the drive in the slot cannot have with the
-     * reason of {@link SequencerBlockEntity#checkShown}. Else the Sequencer checks the preset
-     * against its base species and its drive ({@link SequencerBlockEntity#saveColourPreset}). A
-     * refusal logs the player, the position and the reason ({@link SequencerPayloadChecks}); the
-     * answer hook tells the sender the verdict, also {@code OK} ({@link #setServerAnswer}).
+     * before the check, and one for a dinosaur that the Sequencer does not have now with the reason
+     * of {@link SequencerBlockEntity#checkShown}. Else the Sequencer checks the preset against its
+     * base species and its drive ({@link SequencerBlockEntity#saveColourPreset}). A refusal logs
+     * the player, the position and the reason ({@link SequencerPayloadChecks}); the answer hook
+     * tells the sender the verdict, also {@code OK} ({@link #setServerAnswer}).
      *
      * @param sender the player who sent the packet
      * @param species the species record of a dinosaur, as the server holds it

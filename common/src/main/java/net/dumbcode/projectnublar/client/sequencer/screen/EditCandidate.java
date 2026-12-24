@@ -532,8 +532,31 @@ final class EditCandidate {
      */
     @Nullable
     DinoData storedGenome() {
-        DinoData stored = this.waiting != null || this.awaited != null ? expected() : this.followed;
+        DinoData stored = heldByServer();
         return stored == null ? null : EditRules.ownEdits(stored, model().sources().drive());
+    }
+
+    /**
+     * Returns the dinosaur that Begin makes, as the player's pages show it: the server refuses a
+     * Begin for another one. It is the base that the drive in the slot gives ({@link BaseRule}) for
+     * the genome that the server will hold, so a Begin just after the player's own pick of a base
+     * names that base.
+     *
+     * @return the base, or null before the first sync and when neither the genome nor the drive has
+     *     one
+     */
+    @Nullable
+    EntityType<?> baseOfBegin() {
+        DinoData stored = heldByServer();
+        return stored == null ? null : this.bases.of(stored, true);
+    }
+
+    /**
+     * The candidate last sent, or let go to be sent, while its answer is awaited, else the genome
+     * last synced; null before the first sync.
+     */
+    private @Nullable DinoData heldByServer() {
+        return this.waiting != null || this.awaited != null ? expected() : this.followed;
     }
 
     /**
@@ -638,10 +661,11 @@ final class EditCandidate {
     }
 
     /**
-     * Returns the last view when its species is the base of a model, else null. A view is of the
+     * Returns what the last view says of the base of a model, or null for nothing. A view is of the
      * Sequencer's genome, so it says nothing of another base that the player picks or looks at. For
      * edits of another drive it is of the base that the server gives a clean genome with no pick
-     * ({@code SequencerBlockEntity#editsInSlot}).
+     * ({@code SequencerBlockEntity#editsInSlot}), and it holds a view of each other dinosaur that
+     * the Sequence tab can pick there ({@link EditViewPayload#others}).
      *
      * @param shown a model of the page
      */
@@ -651,7 +675,7 @@ final class EditCandidate {
     }
 
     /**
-     * Returns the last view when it is of the base of a genome ({@link #viewOf(EditModel)}), for a
+     * Returns what the last view says of the base of a genome ({@link #viewOf(EditModel)}), for a
      * genome that has no model yet.
      *
      * @param genome a genome of the page
@@ -660,14 +684,18 @@ final class EditCandidate {
     @Nullable
     EditViewPayload viewOf(DinoData genome, DriveData drive) {
         DinoData server = this.followed;
-        if (server == null) {
+        EditViewPayload last = EditView.current();
+        if (server == null || last == null) {
             return null;
         }
-        EntityType<?> species =
-                EditRules.isOfAnotherDrive(server, drive)
-                        ? this.bases.of(server, false)
-                        : server.getBaseDino();
-        return species == genome.getBaseDino() ? EditView.current() : null;
+        boolean ofAnother =
+                !drive.equals(DriveData.EMPTY) && EditRules.isOfAnotherDrive(server, drive);
+        EntityType<?> species = ofAnother ? this.bases.of(server, false) : server.getBaseDino();
+        EntityType<?> base = genome.getBaseDino();
+        if (species == base) {
+            return last;
+        }
+        return base == null ? null : last.others().get(base);
     }
 
     private void buildModel() {

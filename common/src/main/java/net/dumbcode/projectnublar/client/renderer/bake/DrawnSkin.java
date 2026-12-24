@@ -107,7 +107,8 @@ public final class DrawnSkin {
 
     /**
      * Makes this the state of an animal on a screen. Its own skin then goes into the room of that
-     * screen, whatever its colours are.
+     * screen, whatever its colours are. Only a whole skin set with no colours stays in {@link
+     * BakeCache.Room#WHOLE_SET} when that is not the Edit preview.
      *
      * @param room {@link BakeCache.Room#PREVIEW} for the Edit preview, {@link
      *     BakeCache.Room#PRIORITY} for any other animal on a screen

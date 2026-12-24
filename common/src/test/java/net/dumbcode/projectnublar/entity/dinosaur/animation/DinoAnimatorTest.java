@@ -17,16 +17,10 @@ import com.geckolib.cache.animation.keyframeevent.CustomInstructionKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.ParticleKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.SoundKeyframeData;
 import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.loading.loader.GeckoLibGsonLoader;
-import com.geckolib.loading.math.MathParser;
 import com.geckolib.loading.math.MolangQueries;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,7 +37,6 @@ import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,6 +50,8 @@ import org.junit.jupiter.api.Test;
 class DinoAnimatorTest {
     private static final Identifier FEMALE = Constants.modLoc("tyrannosaurus_rex");
     private static final Identifier MALE = Constants.modLoc("tyrannosaurus_rex_male");
+    private static final Identifier BRACHIOSAURUS = Constants.modLoc("brachiosaurus");
+    private static final Identifier SORNA = Constants.modLoc("brachiosaurus_sorna");
 
     private static final int FRAMES_PER_TICK = 3;
     private static final double BLEND_SECONDS = 0.25;
@@ -67,8 +62,8 @@ class DinoAnimatorTest {
             new DinoAnimator(
                     this.animal,
                     (before, model, species) ->
-                            ModelClips.of(before, model, species, this::available));
-    private final Map<Identifier, Map<String, Animation>> files = new HashMap<>();
+                            ModelClips.of(before, model, species, new LoadedFiles()));
+    private final Map<Identifier, BakedAnimations> files = new HashMap<>();
     private final GeoModel<Dinosaur> model = new FileModel();
     private final GeoRenderState frame = new Frame();
     private final AnimationController<Dinosaur> legs;
@@ -134,11 +129,12 @@ class DinoAnimatorTest {
         this.animal.model = FEMALE;
         this.files.put(
                 FEMALE,
-                Map.of(
-                        "move.walk",
-                        clipWithEvents("move.walk"),
-                        "restidle",
-                        clipWithEvents("restidle")));
+                new BakedAnimations(
+                        Map.of(
+                                "move.walk",
+                                clipWithEvents("move.walk"),
+                                "restidle",
+                                clipWithEvents("restidle"))));
 
         List<String> lines = BakerRig.linesOf(() -> play(200));
 
@@ -159,7 +155,7 @@ class DinoAnimatorTest {
                         .map(line -> line.substring(line.indexOf("Unknown")))
                         .sorted()
                         .toList(),
-                "each clip ran about twenty times");
+                "each clip ran several times");
 
         // A second animal of the species has nothing new to tell.
         assertEquals(List.of(), BakerRig.linesOf(() -> another().play(200)));
@@ -231,27 +227,119 @@ class DinoAnimatorTest {
                         }));
     }
 
-    private int[] available(Identifier model, AnimationChoice choice) {
-        return choice.availableIndices(this.files.get(model)::containsKey);
+    /** Loads the file of a model; a second call is a resource reload. */
+    private void load(Identifier model) throws IOException {
+        this.files.put(model, MissingClipPoseTest.load(model.getPath()));
     }
 
-    private void load(Identifier model) throws IOException {
-        String path =
-                "/assets/projectnublar/geckolib/animations/entity/"
-                        + model.getPath()
-                        + ".animation.json";
-        InputStream stream = DinoAnimatorTest.class.getResourceAsStream(path);
-        try (Reader reader =
-                new InputStreamReader(
-                        Objects.requireNonNull(stream, path), StandardCharsets.UTF_8)) {
-            BakedAnimations baked =
-                    new GeckoLibGsonLoader()
-                            .bakeGeckoLibAnimationsFile(
-                                    model,
-                                    GsonHelper.parse(reader),
-                                    MathParser.createWithDeduplication());
-            this.files.put(model, baked.animations());
+    /** The files that this test loaded. */
+    private final class LoadedFiles implements ModelClips.Files {
+        @Override
+        public int[] available(Identifier model, AnimationChoice choice) {
+            BakedAnimations file = loaded(model);
+            return choice.availableIndices(name -> file.getAnimation(name) != null);
         }
+
+        @Override
+        public BakedAnimations loaded(Identifier model) {
+            return DinoAnimatorTest.this.files.get(model);
+        }
+    }
+
+    /**
+     * An artist makes the walk half as long and reloads the resources. The file has the same name.
+     */
+    @Test
+    void aReloadStartsTheWalkOfAnAnimalInViewFromTheNewFile() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        play(60);
+        double rate = this.legs.getAnimationSpeed();
+
+        Map<String, Animation> changed = new HashMap<>(this.files.get(FEMALE).animations());
+        Animation walk = changed.get("move.walk");
+        changed.put(
+                "move.walk",
+                Animation.create(
+                        walk.name(),
+                        walk.length() / 2,
+                        walk.loopType(),
+                        walk.boneAnimations(),
+                        walk.keyframeMarkers()));
+        this.files.put(FEMALE, new BakedAnimations(changed));
+        drawFrame();
+
+        assertPlays(this.legs, FEMALE, "move.walk");
+        assertEquals(0, this.legs.getCurrentTimelineTime(), DELTA);
+        play(60);
+        assertPlays(this.legs, FEMALE, "move.walk");
+        assertEquals(rate / 2, this.legs.getAnimationSpeed(), 0.01, "the feet slide");
+        assertTrue(this.legs.getCurrentTimelineTime() > BLEND_SECONDS, "the walk starts again");
+    }
+
+    @Test
+    void aReloadStartsTheIdleOfAStandingAnimalFromTheNewFile() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        stand(40);
+        assertTrue(this.body.getCurrentAnimationTime() > 0.5, "the idle has not begun");
+
+        load(FEMALE);
+        drawFrame();
+
+        assertPlays(this.body, FEMALE, nameOfClip(this.body));
+        assertEquals(0, this.body.getCurrentTimelineTime(), DELTA);
+    }
+
+    /**
+     * The animal of a carcass, as its renderer lays it down: the second frame comes ten minutes
+     * after the first, and then the time of the animal stands still.
+     */
+    @Test
+    void theAnimalOfACarcassKeepsItsLastFrameInAReload() throws IOException {
+        load(FEMALE);
+        load(MALE);
+        this.animal.model = FEMALE;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.dead = true;
+        drawAgain();
+        this.animal.tickCount = 12_000;
+        this.age = 12_000;
+        drawAgain();
+        assertLiesDead();
+
+        load(FEMALE);
+
+        for (int frame = 0; frame < 5; frame++) {
+            drawAgain();
+            assertLiesDead();
+        }
+    }
+
+    private void assertLiesDead() {
+        assertPlays(this.body, FEMALE, "dead");
+        double length = this.files.get(FEMALE).getAnimation("dead").length();
+        assertEquals(length, this.body.getCurrentAnimationTime(), DELTA);
+    }
+
+    /** One that fell in view goes on falling: it does not stand up to fall again. */
+    @Test
+    void anAnimalInItsFallFallsOnInAReload() throws IOException {
+        load(BRACHIOSAURUS);
+        this.animal.model = BRACHIOSAURUS;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        stand(20);
+        this.animal.dead = true;
+        stand(80);
+
+        load(BRACHIOSAURUS);
+        drawFrame();
+
+        assertEquals("dead", nameOfClip(this.body));
+        assertEquals(4, this.body.getCurrentAnimationTime(), 0.05);
     }
 
     /**
@@ -351,24 +439,137 @@ class DinoAnimatorTest {
      */
     @Test
     void aRestWithNoClipCountsFromTheLieDown() throws IOException {
-        Identifier sorna = Constants.modLoc("brachiosaurus_sorna");
         load(FEMALE);
-        load(sorna);
-        this.animal.model = sorna;
+        load(SORNA);
+        this.animal.model = SORNA;
         this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
         this.animal.setState(Dinosaur.IS_EATING_STATE, true);
         play(40);
         this.animal.setState(Dinosaur.IS_EATING_STATE, false);
+        lieDownOutOfView();
+
+        drawFrameAfterAGap();
+
+        assertPlays(this.body, SORNA, "rest");
+        assertEquals(4.45, this.body.getCurrentAnimationTime(), 0.05);
+    }
+
+    /** It stood in its idle when the player looked away. In the next frames it lies down on. */
+    @Test
+    void aRestWithNoClipCountsFromTheLieDownAfterAnIdle() throws IOException {
+        load(FEMALE);
+        load(SORNA);
+        this.animal.model = SORNA;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        stand(20);
+        assertTrue(this.body.getCurrentAnimationTime() > 0.5, "the idle has not begun");
+        lieDownOutOfView();
+
+        drawFrameAfterAGap();
+
+        assertPlays(this.body, SORNA, "rest");
+        assertEquals(4.45, this.body.getCurrentAnimationTime(), 0.05);
+        stand(20);
+        assertPlays(this.body, SORNA, "rest");
+        assertEquals(5.45, this.body.getCurrentAnimationTime(), 0.05);
+    }
+
+    /** No frame drew it before, but the client had it when it lay down. */
+    @Test
+    void aRestWithNoClipCountsFromTheLieDownInTheFirstFrameOfAll() throws IOException {
+        load(FEMALE);
+        load(SORNA);
+        this.animal.model = SORNA;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        tickOutOfView(10);
+        lieDownOutOfView();
+
+        drawFrame();
+
+        assertPlays(this.body, SORNA, "rest");
+        assertEquals(4.45, this.body.getCurrentAnimationTime(), 0.05);
+    }
+
+    /** One that lay when the client got it shows the last frame, from the second frame on. */
+    @Test
+    void anAnimalThatAlreadyLayWhenItWasFirstSeenLies() throws IOException {
+        load(FEMALE);
+        load(SORNA);
+        this.animal.model = SORNA;
+        tickOutOfView(20);
+
+        drawFrame();
+        drawFrame();
+
+        assertPlays(this.body, SORNA, "rest");
+        assertEquals(8.25, this.body.getCurrentAnimationTime(), DELTA);
+    }
+
+    /** One that the client got in the middle of its lie-down goes on with it in the rest. */
+    @Test
+    void anAnimalThatLayDownWhenItWasFirstSeenGoesOn() throws IOException {
+        load(FEMALE);
+        load(SORNA);
+        this.animal.model = SORNA;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_SITTING_STATE, true);
+        stand(40);
+        double before = this.body.getCurrentAnimationTime();
+        assertTrue(before > 1.5 && before < 2, "the lie-down is at " + before);
+
+        this.animal.setState(Dinosaur.IS_SITTING_STATE, false);
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, true);
+        stand(20);
+
+        assertPlays(this.body, SORNA, "rest");
+        assertEquals(before + 1, this.body.getCurrentAnimationTime(), 0.05);
+    }
+
+    /**
+     * A Brachiosaurus dies behind the player, who never saw it before. Its death clip lasts 8.25
+     * seconds. He turns round after 4 seconds.
+     */
+    @Test
+    void anAnimalThatDiedBeforeItsFirstFrameIsOnItsWayDown() throws IOException {
+        load(BRACHIOSAURUS);
+        this.animal.model = BRACHIOSAURUS;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        tickOutOfView(10);
+        this.animal.dead = true;
+        tickOutOfView(80);
+
+        drawFrame();
+
+        assertEquals("dead", nameOfClip(this.body));
+        double first = this.body.getCurrentAnimationTime();
+        assertEquals(4, first, 0.05);
+        assertFalse(this.body.isTransitioning(), "it blends from its stand");
+        drawFrame();
+        assertEquals(first + 1 / 60D, this.body.getCurrentAnimationTime(), DELTA);
+    }
+
+    /** One that was dying when the client got it has no known start: its fall begins. */
+    @Test
+    void anAnimalThatWasDyingWhenItWasFirstSeenStartsToFall() throws IOException {
+        load(BRACHIOSAURUS);
+        this.animal.model = BRACHIOSAURUS;
+        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
+        this.animal.dead = true;
+        tickOutOfView(80);
+
+        drawFrame();
+
+        assertEquals("dead", nameOfClip(this.body));
+        assertEquals(0, this.body.getCurrentTimelineTime(), DELTA);
+    }
+
+    /** The animal lies down for 69 ticks, as in the game, and rests for 20. */
+    private void lieDownOutOfView() {
         this.animal.setState(Dinosaur.IS_SITTING_STATE, true);
         tickOutOfView(69);
         this.animal.setState(Dinosaur.IS_SITTING_STATE, false);
         this.animal.setState(Dinosaur.IS_RESTING_STATE, true);
         tickOutOfView(20);
-
-        drawFrameAfterAGap();
-
-        assertPlays(this.body, sorna, "rest");
-        assertEquals(4.45, this.body.getCurrentAnimationTime(), 0.05);
     }
 
     /** Some ticks in which the animal stands still and no frame draws it. */
@@ -389,8 +590,17 @@ class DinoAnimatorTest {
 
     /** Plays some ticks in which the animal walks 0.1 blocks each. */
     private void play(int ticks) {
+        play(ticks, 0.1);
+    }
+
+    /** Plays some ticks in which the animal does not move. */
+    private void stand(int ticks) {
+        play(ticks, 0);
+    }
+
+    private void play(int ticks, double blocksPerTick) {
         for (int tick = 0; tick < ticks; tick++) {
-            this.animal.standAt(this.animal.getX() + 0.1, 64, 0);
+            this.animal.standAt(this.animal.getX() + blocksPerTick, 64, 0);
             this.animator.clientTick();
             this.animal.tickCount++;
             for (int i = 0; i < FRAMES_PER_TICK; i++) {
@@ -402,6 +612,11 @@ class DinoAnimatorTest {
     /** What the renderer and then GeckoLib do with the clips of an animal in one frame. */
     private void drawFrame() {
         this.age += 1D / FRAMES_PER_TICK;
+        drawAgain();
+    }
+
+    /** Draws a frame in which the animal is as old as in the one before. */
+    private void drawAgain() {
         this.animal.restartClipsIfModelChanged();
         extract(this.legs);
         extract(this.body);
@@ -417,16 +632,21 @@ class DinoAnimatorTest {
     /** Checks that the controller plays the clip of this file, and not one of the same name. */
     private void assertPlays(
             AnimationController<Dinosaur> controller, Identifier file, String name) {
-        Animation expected = this.files.get(file).get(name);
+        Animation expected = this.files.get(file).getAnimation(name);
         Identifier other = file.equals(FEMALE) ? MALE : FEMALE;
         assertNotNull(expected, name);
-        assertNotSame(expected, this.files.get(other).get(name));
-        assertSame(
-                expected,
-                Objects.requireNonNull(controller.getTimeline())
-                        .getAnimationStage(controller.getCurrentTimelineTime())
-                        .animation(),
-                name);
+        assertNotSame(expected, this.files.get(other).getAnimation(name));
+        assertSame(expected, clipOf(controller), name);
+    }
+
+    private static Animation clipOf(AnimationController<Dinosaur> controller) {
+        return Objects.requireNonNull(controller.getTimeline())
+                .getAnimationStage(controller.getCurrentTimelineTime())
+                .animation();
+    }
+
+    private static String nameOfClip(AnimationController<Dinosaur> controller) {
+        return clipOf(controller).name();
     }
 
     /** A partial tick of 1 would ask the Minecraft client for its clock. */
@@ -472,7 +692,10 @@ class DinoAnimatorTest {
         @Override
         public Animation getBakedAnimation(Dinosaur animatable, String name) {
             return Objects.requireNonNull(
-                    DinoAnimatorTest.this.files.get(getAnimationResource(animatable)).get(name),
+                    DinoAnimatorTest.this
+                            .files
+                            .get(getAnimationResource(animatable))
+                            .getAnimation(name),
                     name);
         }
     }

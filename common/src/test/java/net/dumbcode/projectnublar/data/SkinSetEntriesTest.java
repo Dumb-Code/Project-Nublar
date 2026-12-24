@@ -371,6 +371,39 @@ class SkinSetEntriesTest {
         assertOneError("(jp)", "growth.height_range_min", "2.5");
     }
 
+    /**
+     * With a female 1.1 times as high as the base height, a set of 14 blocks would have females of
+     * 15.4. A set of 13.6 blocks has females of 14.96.
+     */
+    @Test
+    void aSetWithFemalesOverFifteenBlocksGetsTheSpeciesValues() {
+        for (double height : new double[] {13.6, 14}) {
+            errors.clear();
+            JsonObject file =
+                    fileWith(
+                            withOverrides(
+                                    "{'growth': {'base_height_blocks': "
+                                            + height
+                                            + "}, 'movement': {'run_speed': 8}}"));
+            file.getAsJsonObject("growth")
+                    .add("gender_size_weights", json("{'male': 1, 'female': 1.1}"));
+
+            SpeciesData species = load(file);
+
+            boolean fits = height < 14;
+            assertEquals(PACK_HEALTH, species.stats().maxHealth(), DELTA);
+            assertEquals(List.of("", "jp"), idsOf(species));
+            SkinSet set = SkinSets.of(species).get(1);
+            assertEquals(fits ? height : 2.1, set.numbers().adultHeightBlocks(), DELTA);
+            assertEquals(fits ? 8 : 7.5, set.numbers().runSpeed(), DELTA);
+            if (fits) {
+                assertEquals(List.of(), errors);
+            } else {
+                assertOneError("(jp)", "growth.gender_size_weights.female", "14.0");
+            }
+        }
+    }
+
     /** No code reads the speed stat, so a set with it would not be faster. */
     @Test
     void statsSpeedIsNoOverrideKey() {

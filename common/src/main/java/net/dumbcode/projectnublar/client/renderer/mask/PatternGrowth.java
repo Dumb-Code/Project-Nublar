@@ -6,8 +6,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Spreads the paint of one pattern layer over the body of an abundant animal, so its stripes grow
- * together. Each block beside the paint takes the paint of the nearest painted block. One object
- * grows one layer once; not thread-safe.
+ * together. Each block beside the paint takes the paint of the nearest painted block, but none on a
+ * bone that the animal does not draw. One object grows one layer once; not thread-safe.
  */
 final class PatternGrowth {
     /** Grown stripes: how far paint spreads across, down and along the body, as 256 ÷ the reach. */
@@ -35,6 +35,10 @@ final class PatternGrowth {
     private final ModelSurface surface;
     private final SparseLayer pattern;
     private final PatchNoise ripple;
+
+    /** The texels on the bones that no layer of the look paints. */
+    private final Occupancy bare;
+
     private final int[] argb;
     private final int[] free;
     private final int[] sources;
@@ -42,11 +46,15 @@ final class PatternGrowth {
     private final boolean[] isHead;
     private int painted;
 
-    PatternGrowth(ModelSurface surface, SparseLayer pattern, long seed) {
+    /** {@code look}: the painted texels of every layer of the look. */
+    PatternGrowth(ModelSurface surface, SparseLayer pattern, Occupancy look, long seed) {
         this.surface = surface;
         this.pattern = pattern;
         this.ripple = new PatchNoise(seed, RIPPLE_NOISE);
-        this.argb = new int[surface.textureSize() * surface.textureSize()];
+        int size = surface.textureSize();
+        BoneMask drawn = BoneMask.scan(surface, look);
+        this.bare = Occupancy.onFaces(surface, size, size, bone -> !drawn.draws(bone));
+        this.argb = new int[size * size];
         for (int i = 0; i < pattern.size(); i++) {
             argb[pattern.index(i)] = pattern.argb(i);
         }
@@ -97,7 +105,7 @@ final class PatternGrowth {
                 if (argb[texel] != 0) {
                     drawn += surface.covers(texel) ? 1 : 0;
                 } else {
-                    free[i] += surface.covers(texel) ? 1 : 0;
+                    free[i] += takesPaint(texel) ? 1 : 0;
                 }
             }
             painted += drawn;
@@ -222,11 +230,16 @@ final class PatternGrowth {
         int spare = argb[texel(source, first)];
         for (int place = 0; place < texels; place++) {
             int texel = texel(i, place);
-            if (argb[texel] == 0 && surface.covers(texel)) {
+            if (argb[texel] == 0 && takesPaint(texel)) {
                 int colour = argb[texel(source, place)];
                 argb[texel] = colour != 0 ? colour : spare;
             }
         }
+    }
+
+    /** Whether paint can spread to a clear texel: only bones that the look draws show it. */
+    private boolean takesPaint(int texel) {
+        return surface.covers(texel) && !bare.contains(texel);
     }
 
     private int texel(int i, int place) {

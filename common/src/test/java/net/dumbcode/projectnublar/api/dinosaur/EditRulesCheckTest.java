@@ -967,6 +967,34 @@ class EditRulesCheckTest {
     }
 
     /**
+     * An animal has one belly, whatever its set calls it: the one of the male JW Gallimimus is
+     * white. Each of the two bellies alone passes on the model of both sets.
+     */
+    @Test
+    void anOrderWithTwoBelliesIsRefusedAlsoWhenTheirNamesDiffer() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("gallimimus");
+        DriveData hatched = drive(100).withHatch(base).withHatch(base, "jw");
+        VariantLayer white = new VariantLayer("jw", "white");
+        VariantLayer green = VariantLayer.ownSet("green");
+        EditVerdict refused = EditVerdict.PHENOTYPE_LAYER_INVALID;
+        for (String worn : List.of(VariantLayer.OWN_SET, "jw")) {
+            for (VariantLayer belly : List.of(BELLY, white)) {
+                Phenotype oneBelly = orderOn(worn, green, belly);
+                assertEquals(EditVerdict.OK, check(male(oneBelly), hatched, facts), worn + belly);
+            }
+            assertEquals(
+                    refused, check(male(orderOn(worn, BELLY, green, white)), hatched, facts), worn);
+            assertEquals(refused, check(male(orderOn(worn, white, BELLY)), hatched, facts), worn);
+        }
+    }
+
+    /** The look of an animal that wears a set, with these layers from the bottom to the top. */
+    private static Phenotype orderOn(String wornSet, VariantLayer... order) {
+        LayerPicks picks = new LayerPicks(Map.of(), List.of(order));
+        return new Phenotype(Optional.of(wornSet), Optional.empty(), Optional.of(picks));
+    }
+
+    /**
      * A fixed layer is Base or a detail layer: its variant must be one of the species, and a
      * pattern layer belongs in the order.
      */

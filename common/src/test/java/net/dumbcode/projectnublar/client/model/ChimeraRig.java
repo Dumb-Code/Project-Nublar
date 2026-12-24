@@ -1,13 +1,7 @@
 package net.dumbcode.projectnublar.client.model;
 
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -54,7 +48,7 @@ public final class ChimeraRig {
         texels.replace(
                 LayerSources.decode(checked.skins(), (file, _) -> painted(file), Runnable::run)
                         .join());
-        PigmentTable table = table();
+        PigmentTable table = GlowRig.shippedTable(SPECIES.getPath());
         this.source =
                 new SkinLooks.Source(
                         SpeciesLayers.OfSpecies::new,
@@ -80,18 +74,6 @@ public final class ChimeraRig {
             throw new IllegalStateException(path, e);
         }
         return this.files.layers.get(file);
-    }
-
-    private static PigmentTable table() throws IOException {
-        String path = "/assets/projectnublar/pigment/tyrannosaurus_rex.json";
-        try (InputStream stream = ChimeraRig.class.getResourceAsStream(path)) {
-            var reader =
-                    new InputStreamReader(
-                            Objects.requireNonNull(stream, path), StandardCharsets.UTF_8);
-            return PigmentTable.CODEC
-                    .parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
-                    .getOrThrow();
-        }
     }
 
     /** The finished skin of a male with this genome, as ARGB. */

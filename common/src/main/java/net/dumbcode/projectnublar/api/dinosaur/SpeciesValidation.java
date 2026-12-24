@@ -309,8 +309,6 @@ public final class SpeciesValidation {
         checkGroup(data.group(), breaks);
         checkBreeding(data.breeding(), breaks);
         checkGrowth(data.growth(), breaks);
-        data.growth().genderSizeWeights().ifPresent(weights ->
-                checkSizeWeights(weights, data.growth().baseHeightBlocks(), breaks));
         checkBehaviour(data.behaviour(), breaks);
         checkFossil(data.fossil(), breaks);
         checkCarriedOver(data.carriedOver(), breaks);
@@ -384,10 +382,11 @@ public final class SpeciesValidation {
     /**
      * Returns one message per rule that the animals of a skin set would break with the overrides of
      * the set: the rules of the {@code growth}, {@code movement} and {@code body} blocks, for the
-     * blocks of the species with the overrides laid over them. One rule is for the override alone,
-     * because the species key has no range: {@code movement.walk_to_run_switch_speed} 0.5 to 12. A
-     * message names a key as the rules of the blocks do, such as
-     * {@code growth.base_height_blocks}. A set that breaks a rule has the values of its species.
+     * blocks of the species with the overrides laid over them. So the size weights of the species
+     * also hold for the height of the set. One rule is for the override alone, because the species
+     * key has no range: {@code movement.walk_to_run_switch_speed} 0.5 to 12. A message names a key
+     * as the rules of the blocks do, such as {@code growth.base_height_blocks}. A set that breaks a
+     * rule has the values of its species.
      *
      * @param species   the species record; its own blocks break no rule
      * @param overrides the overrides of the set
@@ -557,6 +556,8 @@ public final class SpeciesValidation {
             breaks.minNotAboveMax("growth.height_range_min", min.orElseThrow(),
                     "growth.height_range_max", max.orElseThrow());
         }
+        growth.genderSizeWeights().ifPresent(weights ->
+                checkSizeWeights(weights, growth.baseHeightBlocks(), breaks));
 
         breaks.notNegative("growth.growth_days", growth.growthDays());
         SpeciesData.YoungSizeRatios young = growth.youngSizeRatios();

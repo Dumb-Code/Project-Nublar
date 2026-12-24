@@ -41,6 +41,12 @@ public final class PigmentRoll {
     /** How many conditions the extra roll fills a clone up to. */
     private static final int PAIR = 2;
 
+    /** The strength of {@link #fixedLook}: the middle of what a clone rolls by default. */
+    private static final double FIXED_STRENGTH = 0.8;
+
+    /** The seed of {@link #fixedLook}. Any number: it only keeps the patches at one place. */
+    private static final long FIXED_PATCH_SEED = 1;
+
     private PigmentRoll() {
         throw new AssertionError("No PigmentRoll instances");
     }
@@ -92,15 +98,20 @@ public final class PigmentRoll {
             Map<PigmentCondition, Double> carry,
             double draw) {
         // With chances above 1 in all, as an extreme config gives, each condition keeps its part.
-        double point = draw * Math.max(1, showChanceOf(gene, show));
+        double toShow = chanceOf(gene, show);
+        double point = draw * Math.max(1, toShow);
         for (PigmentCondition condition : CONDITIONS.get(gene)) {
             point -= show.get(condition);
             if (point < 0) {
                 return genes.with(gene, condition, condition);
             }
         }
+        // The carriers share what is left in the same way.
+        double left = Math.max(0, 1 - toShow);
+        double toCarry = chanceOf(gene, carry);
+        double part = toCarry > left ? left / toCarry : 1;
         for (PigmentCondition condition : CONDITIONS.get(gene)) {
-            point -= carry.get(condition);
+            point -= carry.get(condition) * part;
             if (point < 0) {
                 return genes.with(gene, condition, PigmentCondition.NORMAL);
             }
@@ -141,7 +152,7 @@ public final class PigmentRoll {
             PigmentGenes genes, Map<PigmentCondition, Double> show, RandomSource random) {
         double total = 0;
         for (PigmentGene gene : PigmentGene.values()) {
-            total += isFree(genes, gene) ? showChanceOf(gene, show) : 0;
+            total += isFree(genes, gene) ? chanceOf(gene, show) : 0;
         }
         double point = random.nextDouble() * total;
         PigmentCondition last = null;
@@ -242,10 +253,11 @@ public final class PigmentRoll {
         };
     }
 
-    private static double showChanceOf(PigmentGene gene, Map<PigmentCondition, Double> show) {
+    /** The sum of the chances of the conditions of one gene: to show them, or to carry them. */
+    private static double chanceOf(PigmentGene gene, Map<PigmentCondition, Double> chances) {
         double chance = 0;
         for (PigmentCondition condition : CONDITIONS.get(gene)) {
-            chance += show.get(condition);
+            chance += chances.get(condition);
         }
         return chance;
     }
@@ -254,7 +266,7 @@ public final class PigmentRoll {
         double[] chances = new double[CONDITIONS.size()];
         int place = 0;
         for (PigmentGene gene : PigmentGene.values()) {
-            chances[place] = Math.min(1, showChanceOf(gene, show));
+            chances[place] = Math.min(1, chanceOf(gene, show));
             place++;
         }
         return chances;
@@ -283,6 +295,31 @@ public final class PigmentRoll {
                         ? between(rates.abundantGrowthMin(), rates.abundantGrowthMax(), random)
                         : 0;
         return new HalfLook(strength, seed, piebald, growth);
+    }
+
+    /**
+     * Returns a look for an animal that shows its conditions with no hatch, such as one of a debug
+     * command: nothing in it is rolled, so equal genes give equal looks. The patches of a piebald
+     * animal are {@link PiebaldPattern#EXTREMITIES}, at the middle of their ranges, and the
+     * patterns of an abundant one have grown as far as they can.
+     *
+     * @param genes the pigment genes of the animal
+     * @return the look
+     */
+    public static HalfLook fixedLook(PigmentGenes genes) {
+        PigmentCondition cells = genes.shown(PigmentGene.CELLS);
+        PiebaldPattern pattern = PiebaldPattern.EXTREMITIES;
+        PatchRanges ranges = pattern.ranges();
+        Piebald patches =
+                new Piebald(
+                        pattern,
+                        (ranges.minSeeds() + ranges.maxSeeds()) / 2,
+                        (ranges.minCoverage() + ranges.maxCoverage()) / 2);
+        return new HalfLook(
+                FIXED_STRENGTH,
+                FIXED_PATCH_SEED,
+                cells == PigmentCondition.PIEBALD ? Optional.of(patches) : Optional.empty(),
+                cells == PigmentCondition.ABUNDANT ? 1 : 0);
     }
 
     private static Piebald piebald(RandomSource random) {

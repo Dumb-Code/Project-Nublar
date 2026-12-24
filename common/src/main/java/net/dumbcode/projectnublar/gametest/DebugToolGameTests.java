@@ -14,6 +14,7 @@ import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
@@ -203,7 +204,10 @@ public final class DebugToolGameTests {
 
     // debug spawn.
 
-    /** One adult of each gender with the tag's gene and nothing rolled; the inventory stays. */
+    /**
+     * One adult of each gender with the tag's gene and nothing rolled; the inventory stays. A
+     * piebald animal has the patches that its skin needs, the same ones for each command.
+     */
     public static void spawnMakesOneAdultWithTheGenesOfTheTag(GameTestHelper helper) {
         ServerPlayer operator = MachineFrameworkGameTests.makeMenuPlayer(helper, MIDDLE);
         CommandSourceStack source = source(helper, MIDDLE).withEntity(operator);
@@ -228,8 +232,31 @@ public final class DebugToolGameTests {
                             helper.assertTrue(
                                     operator.getInventory().isEmpty(),
                                     "the command gave the operator an item");
+                            female.discard();
+                            checkPiebaldAdults(helper, source);
                         })
                 .thenSucceed();
+    }
+
+    private static void checkPiebaldAdults(GameTestHelper helper, CommandSourceStack source) {
+        String command =
+                "velociraptor female genome"
+                        + " {pigment:{cells:{first:\"piebald\",second:\"piebald\"}}}";
+        Dinosaur piebald = spawn(helper, source, command);
+        CloneVariation known = piebald.getDinoData().variation();
+        PigmentLook.HalfLook look = known.pigmentLook().main();
+        helper.assertTrue(
+                look.piebald().isPresent()
+                        && look.piebald().orElseThrow().seeds() > 0
+                        && look.piebald().orElseThrow().coverage() > 0,
+                "a piebald animal with no patches: " + look);
+        helper.assertTrue(look.strength() > 0, "a piebald animal with no strength");
+        piebald.discard();
+
+        Dinosaur second = spawn(helper, source, command);
+        helper.assertValueEqual(
+                second.getDinoData().variation(), known, "the values of a second animal");
+        second.discard();
     }
 
     private static void checkKnownAdult(GameTestHelper helper, Dinosaur animal) {

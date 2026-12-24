@@ -69,7 +69,7 @@ final class SkinState {
         this.variantId = variantId;
         this.set = worn;
         this.baseHeight = sets.getFirst().numbers().adultHeightBlocks();
-        this.ownModel = worn.model().map(model -> OwnModel.of(model, this.baseHeight)).orElse(null);
+        this.ownModel = worn.model().map(OwnModel::of).orElse(null);
         return worn;
     }
 
@@ -88,18 +88,21 @@ final class SkinState {
      * A model of a skin set, as the animal draws it. Immutable.
      *
      * @param files the model file and the animation file
-     * @param scaleOffset the scale at which the model is as high as the species' base height
      * @param height the height of the model at rest, in blocks at scale 1
      * @param bounds the space that the model needs at rest, in blocks at scale 1
      */
-    record OwnModel(Identifier files, float scaleOffset, float height, EntityDimensions bounds) {
-        private static OwnModel of(SkinModel model, double baseHeight) {
+    record OwnModel(Identifier files, float height, EntityDimensions bounds) {
+        private static OwnModel of(SkinModel model) {
             return new OwnModel(
                     model.files(),
-                    (float) (baseHeight / model.heightBlocks()),
                     (float) model.heightBlocks(),
                     EntityDimensions.scalable(
                             (float) model.boundsWidth(), (float) model.boundsHeight()));
+        }
+
+        /** Returns the scale at which the model is as high as this, in blocks. */
+        float scaleOffset(float adultHeight) {
+            return adultHeight / this.height;
         }
     }
 }

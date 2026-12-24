@@ -18,7 +18,6 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
-import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerSources;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
@@ -45,6 +44,10 @@ import org.jetbrains.annotations.Nullable;
  *   <li>GeckoLib loads its models, before or after this listener: the skins and the masks that were
  *       made on the old models go, and a skin set whose own model is not there draws as the base
  *       set.
+ *   <li>The files are read, and a base file among them cannot be used: it is no picture, or one
+ *       that is fitted to another model has another size than its set. It counts as missing until
+ *       the resource packs load again, so {@link SkinFiles} settles what its animals wear before a
+ *       look is made with it.
  * </ul>
  *
  * <p>The files are read off the render thread. Until those of a species are there, its animals draw
@@ -71,6 +74,9 @@ public final class SkinReload implements PreparableReloadListener {
 
     /** The checked files of each species, also of a set whose model GeckoLib does not have. */
     private Map<Identifier, SkinFiles.OfSpecies> files = Map.of();
+
+    /** The base files of these resource packs that were read and cannot be used. */
+    private final Set<Identifier> badBases = new HashSet<>();
 
     /**
      * The files that are being read for {@link #seen}, or null. Each other snapshot and each reload
@@ -166,8 +172,9 @@ public final class SkinReload implements PreparableReloadListener {
     }
 
     /**
-     * Frees every skin when the client leaves a level, also for another dimension. The layers stay:
-     * the species are the same. Safe on every thread, as {@link #serverLeft}.
+     * Frees every skin and every glow mask when the client leaves a level, also for another
+     * dimension. The layers stay: the species are the same. Safe on every thread, as {@link
+     * #serverLeft}.
      */
     public static void levelLeft() {
         INSTANCE.leaveLevel();
@@ -188,7 +195,10 @@ public final class SkinReload implements PreparableReloadListener {
 
     /** Does the work of {@link #levelLeft}. */
     void leaveLevel() {
-        this.game.onRenderThread(this.baker::clear);
+        this.game.onRenderThread(() -> {
+            this.baker.clear();
+            this.game.forgetAllMasks();
+        });
     }
 
     /** Does the work of {@link #beforeFrame}: a few comparisons in most frames. */
@@ -202,7 +212,10 @@ public final class SkinReload implements PreparableReloadListener {
             this.baker.sources().add(this.reading.join());
             this.reading = null;
             this.loads = new Object();
-            forgetOutdatedMasks();
+            dropBadBases();
+            if (this.reading == null) {
+                forgetOutdatedMasks();
+            }
         }
         if (this.isAuditDue && this.reading == null && !this.seen.isEmpty()) {
             this.isAuditDue = false;
@@ -250,33 +263,78 @@ public final class SkinReload implements PreparableReloadListener {
             this.seen = now;
             return;
         }
-        LayerFiles files = this.game.files();
         Map<Identifier, SpeciesProjection> before = byId(this.seen);
-        Map<Identifier, SkinFiles.OfSpecies> checked = new HashMap<>();
-        Map<Identifier, SkinFiles.OfSpecies> found = new HashMap<>();
         Set<Identifier> changed = new HashSet<>(before.keySet());
         for (SpeciesProjection species : now.values()) {
             Identifier id = species.entityType();
             if (looksTheSame(before.get(id), species)) {
-                checked.put(id, this.files.get(id));
                 changed.remove(id);
             } else {
-                found.put(id, SkinFiles.check(species, files::exists));
                 changed.add(id);
+            }
+        }
+        this.seen = now;
+        checkFiles(changed);
+    }
+
+    /**
+     * Checks the species again of which a base file was read and cannot be used. Each such file is
+     * found once, so this ends also when the file of the mod has a fault too.
+     */
+    private void dropBadBases() {
+        LayerSources sources = this.baker.sources();
+        Set<Identifier> broken = new HashSet<>();
+        this.files.forEach((species, files) -> {
+            for (Identifier base : files.bases()) {
+                if (sources.isUnusable(base) && this.badBases.add(base)) {
+                    broken.add(species);
+                }
+            }
+        });
+        if (!broken.isEmpty()) {
+            checkFiles(broken);
+        }
+    }
+
+    /** Whether a file can be a part of a skin, by what is known of it now. */
+    private boolean isThere(LayerFiles files, Identifier file) {
+        return !this.badBases.contains(file) && files.exists(file);
+    }
+
+    /**
+     * Checks the files of some species of {@link #seen} and reads those that are not here yet. The
+     * finished skins of these species go, and those of species that are gone.
+     *
+     * @param changed the ids of the species; those of all others keep their files
+     */
+    private void checkFiles(Set<Identifier> changed) {
+        LayerFiles files = this.game.files();
+        Map<Identifier, SkinFiles.OfSpecies> checked = new HashMap<>();
+        Map<Identifier, SkinFiles.OfSpecies> found = new HashMap<>();
+        for (SpeciesProjection species : this.seen.values()) {
+            Identifier id = species.entityType();
+            if (changed.contains(id)) {
+                found.put(id, SkinFiles.check(species, file -> isThere(files, file)));
+            } else {
+                checked.put(id, this.files.get(id));
             }
         }
         Map<Identifier, SkinFiles.OfSpecies> drawable = drawable(found, SkinFiles::reportBroken);
         // The masks of a species that did not change are kept by its files, so these stay.
         checked.keySet().forEach(id -> drawable.put(id, SkinFiles.installed().get(id)));
         checked.putAll(found);
-        this.seen = now;
         this.files = checked;
         SkinFiles.install(drawable);
-        this.baker.forget(key -> isOfAny(changed, key));
+        this.baker.forget(key -> isOfAny(changed, key.layers().getFirst().texture()));
 
-        List<LayerSources.Skin> skins = skinsOf(drawable.values());
         LayerSources sources = this.baker.sources();
-        sources.keepOnly(skins);
+        // Of a base set that broke now, the files of the packs are here, and those of the mod must
+        // take their place.
+        sources.keepOnly(
+                skinsOf(checked.values()).stream()
+                        .filter(skin -> !skin.ofMod() || !isOfAny(changed, skin.base()))
+                        .toList());
+        List<LayerSources.Skin> skins = skinsOf(drawable.values());
         this.reading =
                 sources.hasAll(skins) ? null : sources.decodeMissing(skins, files, this.background);
         this.loads = new Object();
@@ -294,8 +352,7 @@ public final class SkinReload implements PreparableReloadListener {
                 && before.layers().equals(now.layers());
     }
 
-    private static boolean isOfAny(Set<Identifier> species, BakeKey key) {
-        Identifier base = key.layers().getFirst().texture();
+    private static boolean isOfAny(Set<Identifier> species, Identifier base) {
         for (Identifier id : species) {
             if (SkinFiles.isOf(id, base)) {
                 return true;
@@ -319,6 +376,7 @@ public final class SkinReload implements PreparableReloadListener {
         this.seen = Map.of();
         this.reading = null;
         this.files = Map.of();
+        this.badBases.clear();
         SkinFiles.install(Map.of());
         this.baker.clear();
         this.baker.sources().clear();
@@ -369,6 +427,7 @@ public final class SkinReload implements PreparableReloadListener {
         this.seen = loaded.species();
         this.reading = null;
         this.files = loaded.files();
+        this.badBases.clear();
         // The models can still be those of the old packs. Then the frame that sees the new ones
         // looks again, and only it may write into the log.
         boolean hasNewModels = this.game.models() != loaded.oldModels();
@@ -380,6 +439,7 @@ public final class SkinReload implements PreparableReloadListener {
         this.game.forgetAllMasks();
         this.isAuditDue = true;
         this.loads = new Object();
+        dropBadBases();
     }
 
     /**

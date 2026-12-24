@@ -19,6 +19,8 @@ public class GallimimusEntity extends HerbivoreDinosaur {
      * {@code base_height_blocks} of its species file, 3.3.
      */
     private static final float BOX_HEIGHT = 2.6F;
+    /** The height of an adult of the size of {@link #BOX_HEIGHT}, in blocks: its head is above the box. */
+    private static final float ADULT_HEIGHT = 3.3F;
     /** {@link #correctedBaseBox()}: built once, so that code of the render path may ask for it. */
     private static final EntityDimensions BASE_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /**
@@ -38,7 +40,7 @@ public class GallimimusEntity extends HerbivoreDinosaur {
 
     @Override
     public float adultScaleOffset() {
-        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET);
+        return this.scaleOffsetOfDrawnModel(ADULT_SCALE_OFFSET, ADULT_HEIGHT);
     }
 
     /**

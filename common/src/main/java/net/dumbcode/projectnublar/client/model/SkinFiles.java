@@ -33,7 +33,11 @@ import org.jetbrains.annotations.Nullable;
  * The texture files of every skin set, checked once. A set that lacks a file would draw an animal
  * with holes, so its animals wear the base set of their species, and the log names the file. So do
  * the animals of a set with a model of its own when the model or its clips are not there ({@link
- * OfSpecies#drawable}).
+ * OfSpecies#drawable}). A base set that lacks a file draws the files of the mod.
+ *
+ * <p>A base file that is there and cannot be used counts as a missing one, because every other
+ * layer lies on it: {@link SkinReload} finds it when the files are read, and checks again. Any
+ * other layer that cannot be used is only left out.
  *
  * <p>A layer of the base set is {@code textures/entity/<species>/<male|female>/<layer>.png}. One of
  * another set lies in the folder of the set in front of the sex folder, a layer painted for another
@@ -122,7 +126,7 @@ public final class SkinFiles {
      * @param species the species' entity type id
      * @param sets its skin sets, the base set first
      * @param rows the layers that each set has for a model
-     * @param exists looks for a file
+     * @param exists looks for a file; false also for a base file that cannot be used
      */
     static OfSpecies check(
             Identifier species,
@@ -246,6 +250,20 @@ public final class SkinFiles {
                         }
                     }));
             return broken;
+        }
+
+        /** Returns the base files of every set, also those that are fitted to another model. */
+        Set<Identifier> bases() {
+            Set<Identifier> bases = new HashSet<>();
+            for (Map<Gender, Resolved> bySex : this.sets.values()) {
+                for (Resolved files : bySex.values()) {
+                    files.byModel.values().stream()
+                            .map(byLayer -> byLayer.get(BaseSpecies.BASE_LAYER))
+                            .filter(Objects::nonNull)
+                            .forEach(bases::add);
+                }
+            }
+            return bases;
         }
 
         /** Returns what the bake must read to draw every animal of the species. */
@@ -404,7 +422,7 @@ public final class SkinFiles {
             Set<Identifier> files = new LinkedHashSet<>();
             missing.values().forEach(files::addAll);
             Gender only = missing.size() == 1 ? missing.keySet().iterator().next() : null;
-            return "%s, %s%s: no file %s%s"
+            return "%s, %s%s: no usable file %s%s"
                     .formatted(
                             this.species,
                             nameOf(set.id()),

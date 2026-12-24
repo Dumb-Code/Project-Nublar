@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * slot that came before the view is then in the page's model, so the version that an edit or a save
  * sends is that of the data the player saw. The Edit page notes its menu when it lays out ({@link
  * #open}), so a view of another menu is not taken, and the screen drops the view when it closes
- * ({@link #clear}). It also numbers and sends the edit packets of the screen ({@link #send}), and
+ * ({@link #leave}). It also numbers and sends the edit packets of the screen ({@link #send}), and
  * hands the server's answers of the open menu to its Edit page ({@link #answer}). Not thread-safe:
  * the client thread only.
  */
@@ -113,7 +113,20 @@ public final class EditView {
         return shownVersion;
     }
 
-    /** Drops the view, the menu and the page's answers: the screen calls it when it closes. */
+    /**
+     * Notes that the screen is not in front any more. With its menu still open, another screen lies
+     * over it, such as a dialog of the server, and it comes back later: the view stays, and newer
+     * ones are still taken, because the server sends each only once. Else it is {@link #clear}.
+     *
+     * @param isMenuOpen whether the player's open menu is still that of the screen
+     */
+    static void leave(boolean isMenuOpen) {
+        if (!isMenuOpen) {
+            clear();
+        }
+    }
+
+    /** Drops the view, the menu and the page's answers: a closed screen and a new one call it. */
     public static void clear() {
         openMenu = NO_MENU;
         current = null;

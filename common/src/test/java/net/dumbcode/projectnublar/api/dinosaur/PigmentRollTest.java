@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
+import java.io.IOException;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -19,6 +20,7 @@ import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Piebald;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.client.model.ChimeraRig;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.PigmentRates;
@@ -103,6 +105,23 @@ class PigmentRollTest {
         assertRate(0.5, count.shown.get(PigmentCondition.HYPOMELANISTIC), "hypomelanistic");
         assertRate(0.5, count.shown.get(PigmentCondition.MELANISTIC), "melanistic");
         assertEquals(CLONES, count.shown.get(PigmentCondition.ERYTHRISTIC));
+    }
+
+    /** So do the chances to carry, also when they share what the chances to show leave. */
+    @Test
+    void carrierChancesAboveOneInAllShareTheClones() {
+        PigmentRates carriers = rates(new double[] {0, 1, 0, 0, 0, 0, 0, 0}, 0, 0);
+        PigmentRates both = rates(new double[] {0.2, 1, 0, 0, 0, 0, 0, 0}, 0, 0);
+
+        Count count = count(egg(), carriers, 14);
+        Count beside = count(egg(), both, 15);
+
+        assertRate(0.5, count.carried.get(PigmentCondition.HYPOMELANISTIC), "hypomelanistic");
+        assertRate(0.5, count.carried.get(PigmentCondition.MELANISTIC), "melanistic");
+        assertRate(0.2, beside.shown.get(PigmentCondition.HYPOMELANISTIC), "hypo shows");
+        assertRate(0.2, beside.shown.get(PigmentCondition.MELANISTIC), "melanistic shows");
+        assertRate(0.3, beside.carried.get(PigmentCondition.HYPOMELANISTIC), "hypo beside");
+        assertRate(0.3, beside.carried.get(PigmentCondition.MELANISTIC), "melanistic beside");
     }
 
     // Donors and biomes
@@ -438,6 +457,46 @@ class PigmentRollTest {
     }
 
     // The hatch
+
+    /** The look of {@code /projectnublar debug spawn}, which rolls nothing. */
+    @Test
+    void theFixedLookOfAPiebaldAnimalPutsPatchesOnItsSkin() throws IOException {
+        PigmentGenes genes = showing(PigmentCondition.PIEBALD);
+        ChimeraRig rex = new ChimeraRig();
+        int[] plain = rex.bake(male(PigmentGenes.NORMAL, HalfLook.NONE));
+
+        int[] patched = rex.bake(male(genes, PigmentRoll.fixedLook(genes)));
+
+        for (boolean left : new boolean[] {true, false}) {
+            double changed = rex.changed(plain, patched, left);
+            assertTrue(changed > 0.1, changed + " of a side has patches");
+        }
+    }
+
+    @Test
+    void theFixedLookHoldsWhatTheShownConditionNeedsAndNothingElse() {
+        HalfLook albino = PigmentRoll.fixedLook(showing(PigmentCondition.ALBINO));
+        HalfLook abundant = PigmentRoll.fixedLook(showing(PigmentCondition.ABUNDANT));
+
+        assertEquals(new HalfLook(0.8, 1, Optional.empty(), 0), albino);
+        assertEquals(new HalfLook(0.8, 1, Optional.empty(), 1), abundant);
+    }
+
+    private static DinoData male(PigmentGenes genes, HalfLook look) {
+        return egg().withPigment(genes)
+                .withVariation(
+                        new CloneVariation(
+                                Map.of(),
+                                1,
+                                Optional.of(Gender.MALE),
+                                RiskBehaviour.NONE,
+                                Map.of(),
+                                Map.of(),
+                                Optional.empty(),
+                                false,
+                                false,
+                                new PigmentLook(look, Optional.empty(), Optional.empty())));
+    }
 
     /** A clone of a lab egg has the rolled genes in its genome and the look in its variation. */
     @Test

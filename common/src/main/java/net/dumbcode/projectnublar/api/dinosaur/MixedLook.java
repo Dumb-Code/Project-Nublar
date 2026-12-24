@@ -36,6 +36,10 @@ import org.jetbrains.annotations.Nullable;
  * it for the model of the young ({@link LookRows#available}); else it has that part of the set of
  * its model. So a young never names a file that does not exist.
  *
+ * <p>The layers of the other sex are read in one more place: a clone whose Male or Female pick was
+ * not sure can hatch the other sex than the one that the player picked layers for ({@link
+ * #forSex}).
+ *
  * <p>The horns are no part of it ({@link HornLook}). Pure but for the random.
  */
 public final class MixedLook {
@@ -79,8 +83,44 @@ public final class MixedLook {
                 && table.canDraw(ofMother, sex)) {
             return new Phenotype(ofMother.variant(), Optional.empty(), ofMother.layers());
         }
-        return new Roll(table, Parent.of(mother, table), Parent.of(father, table), sex, random)
-                .look();
+        Parents parents =
+                new Parents(
+                        Parent.of(ofMother, mother.gender(), table),
+                        Parent.of(ofFather, father.gender(), table),
+                        random);
+        return new OfSex(table, sex).look(parents);
+    }
+
+    /**
+     * Returns the look of an egg for the sex that hatched. A Male or Female pick that is not sure
+     * (D906) can hatch the other sex, and that one does not have each layer of the player's order.
+     * The layers that it has stay, in the order of the player. In place of the others it wears what
+     * a young of its sex gets from such an animal: the rows that its sex alone has in the same skin
+     * sets. A layer that both sexes have and that the player has off stays off.
+     *
+     * <p>Nothing in it is random, and no other pick changes.
+     *
+     * @param rows the layers with a file for a model
+     * @param sets the skin sets of the species, the base set first; at least one
+     * @param egg the genome of the egg: its look, and the sex that the player picked it for
+     * @param sex the sex of the clone
+     * @return the look; the one of the egg when it has no layer picks or they are for this sex
+     * @throws NullPointerException if an argument is null
+     * @throws IndexOutOfBoundsException if there is no skin set
+     */
+    static Phenotype forSex(LookRows.Fitted rows, List<SkinSet> sets, DinoData egg, Gender sex) {
+        Objects.requireNonNull(sex, "sex");
+        Phenotype look = egg.lookChoices().phenotype();
+        LayerPicks picks = look.layers().orElse(null);
+        GenderChoice other = sex == Gender.MALE ? GenderChoice.FEMALE : GenderChoice.MALE;
+        if (picks == null || egg.genderChoice() != other) {
+            return look;
+        }
+        var table = new Table(rows, sets);
+        Gender pickedFor = sex == Gender.MALE ? Gender.FEMALE : Gender.MALE;
+        List<VariantLayer> order =
+                new OfSex(table, sex).orderFrom(Parent.of(look, pickedFor, table));
+        return look.withLayers(new LayerPicks(picks.fixedLayers(), order));
     }
 
     private static boolean isBelly(Layer row) {
@@ -177,10 +217,8 @@ public final class MixedLook {
             List<VariantLayer> order,
             Map<String, String> fixedLayers,
             Map<VariantLayer, Layer> rows) {
-        private static Parent of(DinoData genome, Table table) {
-            Phenotype look = genome.lookChoices().phenotype();
+        private static Parent of(Phenotype look, Gender sex, Table table) {
             LayerPicks picks = look.layers().orElse(null);
-            Gender sex = genome.gender();
             String model = table.resolved(look.modelVariant());
             Map<String, String> fixed = picks == null ? Map.of() : picks.fixedLayers();
             String base = table.resolved(fixed.getOrDefault(BaseSpecies.BASE_LAYER, model));
@@ -199,28 +237,30 @@ public final class MixedLook {
         }
     }
 
-    /** One young. Not thread-safe; one per roll. */
-    private static final class Roll {
-        private final Table table;
-        private final Parent mother;
-        private final Parent father;
-        private final Gender sex;
-        private final RandomSource random;
+    /** The two parents of a young, of which each part of its look picks one. */
+    private record Parents(Parent mother, Parent father, RandomSource random) {
+        private Parent either() {
+            return this.random.nextBoolean() ? this.mother : this.father;
+        }
+    }
 
-        /** Every row that the sex of the young has. */
+    /** What an animal of one sex takes over from others: a young, or a clone. */
+    private static final class OfSex {
+        private final Table table;
+        private final Gender sex;
+
+        /** Every row that the sex has. */
         private final Map<VariantLayer, Layer> rows;
 
-        private Roll(Table table, Parent mother, Parent father, Gender sex, RandomSource random) {
+        private OfSex(Table table, Gender sex) {
             this.table = table;
-            this.mother = mother;
-            this.father = father;
             this.sex = sex;
-            this.random = random;
             this.rows = table.all(sex);
         }
 
-        private Phenotype look() {
-            Parent body = either();
+        /** The look of a young. */
+        private Phenotype look(Parents parents) {
+            Parent body = parents.either();
             String model = body.model();
             List<VariantLayer> available = this.table.available(model, this.sex);
             boolean fits =
@@ -228,18 +268,25 @@ public final class MixedLook {
             String base = fits ? body.base() : model;
 
             List<VariantLayer> belly =
-                    fitting(passed(either(), MixedLook::isBelly), MixedLook::isBelly, model);
+                    fitting(
+                            passed(parents.either(), MixedLook::isBelly),
+                            MixedLook::isBelly,
+                            model);
             List<VariantLayer> order =
-                    fitting(passed(either(), MixedLook::isPattern), MixedLook::isPattern, model);
+                    fitting(
+                            passed(parents.either(), MixedLook::isPattern),
+                            MixedLook::isPattern,
+                            model);
             for (String trait : traits()) {
                 Predicate<Layer> isTrait = row -> trait.equals(row.trait());
-                for (VariantLayer layer : fitting(passedTrait(either(), isTrait), isTrait, model)) {
-                    order = withTrait(order, layer);
+                List<VariantLayer> passed = passedTrait(parents.either(), isTrait);
+                for (VariantLayer layer : fitting(passed, isTrait, model)) {
+                    order = withRow(order, layer);
                 }
             }
             order = withBelly(order, belly);
 
-            Map<String, String> fixed = detailColours(model);
+            Map<String, String> fixed = detailColours(model, parents);
             fixed.put(BaseSpecies.BASE_LAYER, base);
             boolean isWholeSet =
                     order.equals(this.table.wholeSet(model, this.sex))
@@ -250,8 +297,45 @@ public final class MixedLook {
                     isWholeSet ? Optional.empty() : Optional.of(new LayerPicks(fixed, order)));
         }
 
-        private Parent either() {
-            return this.random.nextBoolean() ? this.mother : this.father;
+        /**
+         * The belly and the pattern layers of a clone whose egg has picks for the other sex.
+         *
+         * @param picked the animal that the player picked
+         */
+        private List<VariantLayer> orderFrom(Parent picked) {
+            List<VariantLayer> ofPicked = this.table.available(picked.model(), picked.sex());
+            List<VariantLayer> own = this.table.available(picked.model(), this.sex);
+            List<VariantLayer> order = new ArrayList<>(picked.order());
+            // A layer that neither sex has is one of a lost pack: it stays saved.
+            order.removeIf(layer -> ofPicked.contains(layer) && !own.contains(layer));
+
+            List<VariantLayer> given = new ArrayList<>(passed(picked, MixedLook::isPattern));
+            for (String trait : traits()) {
+                given.addAll(passedTrait(picked, row -> trait.equals(row.trait())));
+            }
+            given.addAll(passed(picked, MixedLook::isBelly));
+            given.retainAll(own);
+            for (VariantLayer layer : given) {
+                if (!isTaken(layer, order)) {
+                    order =
+                            isBelly(this.rows.get(layer))
+                                    ? withBelly(order, List.of(layer))
+                                    : withRow(order, layer);
+                }
+            }
+            return order;
+        }
+
+        /** Whether an order has a layer of this name, or a belly beside this belly. */
+        private boolean isTaken(VariantLayer layer, List<VariantLayer> order) {
+            boolean isBelly = isBelly(this.rows.get(layer));
+            for (VariantLayer on : order) {
+                Layer row = this.rows.get(on);
+                if (on.layer().equals(layer.layer()) || isBelly && row != null && isBelly(row)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // What a parent passes on
@@ -337,13 +421,13 @@ public final class MixedLook {
          * The set of the colour of each detail layer of the model. It is another set only when that
          * set has the layer for the sex of the young.
          */
-        private Map<String, String> detailColours(String model) {
+        private Map<String, String> detailColours(String model, Parents parents) {
             Map<String, String> colours = new HashMap<>();
             for (Layer row : this.table.details(model, this.sex)) {
                 if (row.name().startsWith(HORN_ROWS)) {
                     continue;
                 }
-                Parent parent = either();
+                Parent parent = parents.either();
                 String set = parent.fixedLayers().getOrDefault(row.name(), parent.model());
                 Layer named = this.rows.get(new VariantLayer(set, row.name()));
                 boolean hasLayer = named != null && named.kind() == Kind.DETAIL;
@@ -355,21 +439,21 @@ public final class MixedLook {
         // The order
 
         /**
-         * Puts the layer of a trait over the pattern layers that its own set has under it. With no
-         * layer of that set in the order it lies on top, as a crest for another model always does.
+         * Puts a layer over the layers that its own set has under it. With no layer of that set in
+         * the order it lies on top, as a crest for another model always does.
          */
-        private List<VariantLayer> withTrait(List<VariantLayer> order, VariantLayer trait) {
-            List<VariantLayer> own = this.table.wholeSet(trait.variant(), this.sex);
-            int place = own.indexOf(trait);
+        private List<VariantLayer> withRow(List<VariantLayer> order, VariantLayer layer) {
+            List<VariantLayer> own = this.table.wholeSet(layer.variant(), this.sex);
+            int place = own.indexOf(layer);
             if (place < 0 || Collections.disjoint(own, order)) {
-                return LookRows.withPick(order, trait);
+                return LookRows.withPick(order, layer);
             }
             int at = 0;
             for (VariantLayer under : own.subList(0, place)) {
                 at = Math.max(at, order.indexOf(under) + 1);
             }
             List<VariantLayer> next = new ArrayList<>(order);
-            next.add(at, trait);
+            next.add(at, layer);
             return next;
         }
 

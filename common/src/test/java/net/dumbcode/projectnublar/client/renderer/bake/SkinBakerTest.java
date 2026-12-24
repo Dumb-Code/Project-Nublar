@@ -5,13 +5,13 @@ import static net.dumbcode.projectnublar.client.renderer.bake.BakerRig.key;
 import static net.dumbcode.projectnublar.client.renderer.bake.BakerRig.painted;
 import static net.dumbcode.projectnublar.client.renderer.bake.BakerRig.piebald;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.textures.GpuTexture;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -30,7 +30,9 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.client.model.ReloadRig;
+import net.dumbcode.projectnublar.client.model.SkinFiles;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig.Upload;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
@@ -414,10 +416,12 @@ class SkinBakerTest {
         client.send(ReloadRig.species("rex", 1));
         client.startFrameAndRead();
         this.rig.bake(this.animal, key("rex", RED), Room.PLAIN);
+        client.forgottenMasks.clear();
 
         client.leaveLevel();
 
         assertEquals(Set.of(), this.rig.textures);
+        assertEquals(List.of(ReloadRig.ALL_MASKS), client.forgottenMasks, "the masks go too");
         assertNotNull(this.baker.sources().get(baseFile("rex")));
     }
 
@@ -667,7 +671,153 @@ class SkinBakerTest {
         this.rig.frame(() -> assertNull(this.rig.ask(key("rex", RED), Room.PREVIEW)));
 
         assertEquals(0, this.baker.bakesMade());
-        assertFalse(sources.hasAll(List.of(skin)));
+        assertTrue(sources.isUnusable(baseFile("rex")));
+        assertTrue(sources.hasAll(List.of(skin)), "nothing reads it again before a reload");
+    }
+
+    // Base files of a resource pack that cannot be used
+
+    private static final Identifier RAPTOR =
+            Identifier.fromNamespaceAndPath("projectnublar", "velociraptor");
+    private static final Identifier SORNA_MODEL =
+            Identifier.fromNamespaceAndPath("projectnublar", "velociraptor_test");
+
+    private static Identifier raptorFile(String path) {
+        return RAPTOR.withPath("textures/entity/velociraptor/" + path + ".png");
+    }
+
+    /** The notices of broken skin sets among some lines of the log. */
+    private static List<String> brokenSetsIn(List<String> lines) {
+        return lines.stream().filter(line -> line.startsWith("Broken skin set")).toList();
+    }
+
+    @Test
+    void aDamagedBaseOfAVariantGivesItsAnimalsTheBaseSetUntilAReloadRepairsIt() {
+        ReloadRig client = new ReloadRig(this.baker);
+        Identifier sornaBase = raptorFile("sorna/male/base");
+        client.damaged.add(sornaBase);
+        client.send(ReloadRig.raptorWithSorna(SORNA_MODEL));
+
+        List<String> lines =
+                BakerRig.linesOf(() -> {
+                    client.startFrameAndRead();
+                    client.startFrameAndRead();
+                    // The server sends the species again, and the packs are the same.
+                    client.send(
+                            ReloadRig.raptorWithSorna(SORNA_MODEL), ReloadRig.species("rex", 1));
+                    client.startFrameAndRead();
+                });
+
+        SkinFiles.Resolved male = SkinFiles.of(RAPTOR, "sorna", Gender.MALE);
+        assertNull(male.model(), "it draws the model of its species");
+        assertEquals(raptorFile("male/base"), male.file("base", SORNA_MODEL));
+        assertNotNull(this.baker.sources().get(raptorFile("male/base")));
+        SkinFiles.Resolved female = SkinFiles.of(RAPTOR, "sorna", Gender.FEMALE);
+        assertEquals(SORNA_MODEL, female.model());
+        assertEquals(raptorFile("sorna/female/base"), female.file("base", SORNA_MODEL));
+        assertEquals(
+                List.of(
+                        "Broken skin set: projectnublar:velociraptor, sorna set, male:"
+                                + " no usable file "
+                                + sornaBase),
+                brokenSetsIn(lines));
+        assertEquals(1, client.read.stream().filter(sornaBase::equals).count());
+
+        client.damaged.clear();
+        assertEquals(List.of(), brokenSetsIn(BakerRig.linesOf(client::reloadPacks)));
+        client.startFrame();
+        assertEquals(SORNA_MODEL, SkinFiles.of(RAPTOR, "sorna", Gender.MALE).model());
+        assertNotNull(this.baker.sources().get(sornaBase));
+    }
+
+    @Test
+    void aDamagedPackFileOverTheBaseSetGivesTheFilesOfTheModUntilAReloadRepairsIt() {
+        ReloadRig client = new ReloadRig(this.baker);
+        client.damaged.add(raptorFile("female/base"));
+        client.send(ReloadRig.species("velociraptor", 1));
+        BakeKey female = keyOf(raptorFile("female/base"));
+
+        List<String> lines =
+                BakerRig.linesOf(() -> {
+                    client.startFrameAndRead();
+                    client.startFrameAndRead();
+                });
+        assertEquals(1, brokenSetsIn(lines).size(), lines.toString());
+        this.rig.frame(() -> askPainted(female));
+        assertEquals(0xFF202020, this.rig.uploads.getLast().colour(), "the paint of the mod");
+        for (String layer : List.of("female/base", "female/stripes")) {
+            assertEquals(0xFF202020, this.baker.sources().get(raptorFile(layer)).argb(0), layer);
+        }
+        assertEquals(
+                0xFF101010,
+                this.baker.sources().get(raptorFile("male/base")).argb(0),
+                "the other sex keeps the paint of the pack");
+        assertEquals(0, client.background.waiting());
+
+        // A reload finds the same fault again.
+        client.reloadPacks();
+        client.startFrameAndRead();
+        this.rig.frame(() -> askPainted(female));
+        assertEquals(0xFF202020, this.rig.uploads.getLast().colour());
+
+        client.damaged.clear();
+        client.reloadPacks();
+        client.startFrame();
+        this.rig.frame(() -> askPainted(female));
+        assertEquals(0xFF101010, this.rig.uploads.getLast().colour(), "the repaired pack");
+        assertEquals(3, this.rig.uploads.size());
+    }
+
+    private static BakeKey keyOf(Identifier base) {
+        return BakeKey.of(
+                RAPTOR, List.of(new BakeLayer(base, 0, 1, BakeLayer.NO_MOVE)), LookPart.PLAIN, 0);
+    }
+
+    // Looks that cannot be laid
+
+    /** A layer with a fault, on the other thread and on this one. */
+    @Test
+    void aLookThatCannotBeLaidIsLoggedOnceAndTheNextOneBakes() {
+        this.rig.withFilesOf("rex");
+        for (BakeKey broken : List.of(piebald("rex", RED), key("rex", RED))) {
+            List<BakeKey> laid = new ArrayList<>();
+            Supplier<List<LayerCompositor.Source>> fault =
+                    () -> {
+                        laid.add(broken);
+                        throw new IllegalStateException("a fault of the test");
+                    };
+            BakeKey good = key("rex", broken.look() == LookPart.PLAIN ? GREEN : BLUE);
+            int uploads = this.rig.uploads.size();
+
+            List<String> lines =
+                    BakerRig.linesOf(() -> {
+                        for (int i = 0; i < 30; i++) {
+                            this.rig.frame(() ->
+                                    assertNull(
+                                            this.baker.skinOf(
+                                                    this.animal, broken, Room.PRIORITY, fault)));
+                            this.rig.background.runAll();
+                        }
+                    });
+
+            assertEquals(List.of(broken), laid, "it is tried once");
+            assertEquals(
+                    List.of("Cannot make the dinosaur skin " + broken),
+                    lines.stream().filter(line -> line.startsWith("Cannot make")).toList());
+            assertEquals(uploads, this.rig.uploads.size());
+            assertNull(this.animal.key());
+            assertNotNull(this.rig.bake(new DrawnSkin(), good, Room.PRIORITY));
+            assertEquals(uploads + 1, this.rig.uploads.size(), "the next look");
+        }
+
+        this.baker.clear();
+        this.rig.bake(this.animal, key("rex", RED), Room.PRIORITY);
+        assertEquals(key("rex", RED), this.animal.key(), "a reload tries again");
+    }
+
+    @Test
+    void theClientTestsMayCopyASkinBackFromTheGraphicsCard() {
+        assertTrue((BakedSkinTexture.USAGE & GpuTexture.USAGE_COPY_SRC) != 0);
     }
 
     @Test

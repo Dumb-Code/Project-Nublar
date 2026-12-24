@@ -5,6 +5,7 @@ import com.geckolib.loading.definition.geometry.Geometry;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -48,6 +50,9 @@ public final class GlowRig implements GlowMasks.Game {
 
     /** The loaded models by name. */
     public final Map<Identifier, BakedGeoModel> models = new HashMap<>();
+
+    /** The pigment tables by the species. */
+    public final Map<Identifier, PigmentTable> tables = new HashMap<>();
 
     /** The layer files that were asked for, in order. */
     public final List<Identifier> askedLayers = new ArrayList<>();
@@ -176,6 +181,16 @@ public final class GlowRig implements GlowMasks.Game {
         }
     }
 
+    /** Reads the shipped pigment table of a species. */
+    static PigmentTable shippedTable(String species) throws IOException {
+        try (InputStream stream = open("pigment/" + species + ".json")) {
+            var reader = new InputStreamReader(stream, StandardCharsets.UTF_8);
+            return PigmentTable.CODEC
+                    .parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
+                    .getOrThrow();
+        }
+    }
+
     private static InputStream open(String path) {
         return Objects.requireNonNull(GlowRig.class.getResourceAsStream(ASSETS + path), path);
     }
@@ -199,7 +214,7 @@ public final class GlowRig implements GlowMasks.Game {
                         .sets()
                         .get(SkinSets.BASE)
                         .get(sex);
-        return new GlowMasks.Skin(id(species), sex, files, id(model), shine);
+        return new GlowMasks.Skin(id(species), SkinSets.BASE, sex, files, id(model), shine);
     }
 
     /** The eyeshine pass of a shipped animal, asked for in a frame of its own. */
@@ -226,6 +241,11 @@ public final class GlowRig implements GlowMasks.Game {
         this.askedFiles.add(file);
         int[] argb = this.glowFiles.get(file);
         return argb == null ? null : new GlowMasks.Picture(argb.clone(), SIDE, SIDE);
+    }
+
+    @Override
+    public @Nullable PigmentTable pigments(Identifier species) {
+        return this.tables.get(species);
     }
 
     @Override

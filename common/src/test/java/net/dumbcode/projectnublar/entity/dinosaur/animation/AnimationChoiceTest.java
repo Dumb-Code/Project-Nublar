@@ -75,6 +75,16 @@ class AnimationChoiceTest {
     }
 
     @Test
+    void aLengthFromGeckoLibGivesTheTicksOfTheFile() {
+        // GeckoLib reads a length as a float: 1.2 becomes 1.2000000477.
+        assertEquals(24, AnimationChoice.ticks(1.2F));
+        assertEquals(24, AnimationChoice.ticks(1.2D));
+        assertEquals(25, AnimationChoice.ticks(1.21F), "rounded up");
+        // Its length of a clip with no length and no keyframe.
+        assertEquals(AnimationChoice.LENGTH_UNKNOWN, AnimationChoice.ticks(Double.MAX_VALUE));
+    }
+
+    @Test
     void flinchLastsTheConfiguredValueOrTheAnimationLength() {
         assertEquals(39, AnimationChoice.flinchTicks(39, 18), "a positive species value is kept");
         assertEquals(25, AnimationChoice.flinchTicks(0, 25), "0: the flinch animation's length");

@@ -130,6 +130,20 @@ class EditsOfADriveTest {
         assertEquals(ofSet("sorna"), EditRules.genomeToPrint(editedOn(FIRST), context(unnamed)));
     }
 
+    /**
+     * A freshly crafted drive has the data that an empty slot has. In the slot it is another drive
+     * than the one of the edits, so it takes no sure pick from them; edits that name no drive count
+     * on it as on any other.
+     */
+    @Test
+    void aNewDriveWithNoDataIsAnotherDrive() {
+        DinoData edited = editedOn(FIRST);
+
+        assertTrue(EditRules.isOfAnotherDrive(edited, DriveData.EMPTY));
+        assertEquals(clean(), EditRules.ownEdits(edited, DriveData.EMPTY, base));
+        assertFalse(EditRules.isOfAnotherDrive(edits(), DriveData.EMPTY), "edits of no drive");
+    }
+
     /** With no drive in the slot the Edit tab keeps the last genome in view. */
     @Test
     void anEmptySlotLeavesTheEditsInView() {

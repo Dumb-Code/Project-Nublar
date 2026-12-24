@@ -945,6 +945,24 @@ class EditPreviewTest {
         assertEquals(4, animals.followed);
     }
 
+    /**
+     * The model of the male Tyrannosaurus has the bounds and the scale of the one before it, but in
+     * its main idle its tail tip reaches 6.745 blocks to the side.
+     */
+    @Test
+    void anotherModelWithEqualBoundsFitsAgain() {
+        PreviewSubject<Dinosaur> subject =
+                shownDinosaur(new LegacyEntityPreview(EditPreview.SKIN_ROOM, new PreviewRig()));
+        assertTrue(subject.followsGeneTable());
+        assertEquals(1.5 * 4, subject.size().width(), TOLERANCE);
+
+        subject.animal().setDinoData(LegacyEntityPreviewTest.genomeOf(PreviewRig.LONG_TAIL));
+
+        assertTrue(subject.followsGeneTable(), "it keeps the turning room of the model before");
+        assertEquals(1.5 * 2 * 6.745, subject.size().width(), TOLERANCE);
+        assertFalse(subject.followsGeneTable());
+    }
+
     private static boolean zoomAt(
             PreviewView view, double wheel, double x, double y, ScreenRectangle window) {
         return view.zoomAt(

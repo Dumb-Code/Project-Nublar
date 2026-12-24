@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,6 +21,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>Pure functions of their arguments. An empty list of sets gives an empty answer.
  */
 public final class LookRows {
+    private static final String BELLY = "belly";
+
     private LookRows() {
         throw new AssertionError("No LookRows instances");
     }
@@ -88,8 +91,37 @@ public final class LookRows {
     }
 
     /**
+     * Returns true when a layer is the belly of its skin set, whatever the artist called it: the
+     * one of the male JW Gallimimus is {@code white}. An animal has one belly at most.
+     *
+     * @param species the facts of the species; facts with no rows know a belly by its name
+     * @param layer the layer, with the id of its set
+     * @throws NullPointerException if an argument is null
+     */
+    public static boolean isBelly(BaseSpecies species, VariantLayer layer) {
+        Objects.requireNonNull(layer, "layer");
+        Fitted rows = species.rows();
+        if (rows == null) {
+            return BELLY.equals(layer.layer());
+        }
+        for (SkinSet set : species.sets()) {
+            if (set.id().equals(layer.variant())) {
+                Identifier model = modelOf(set);
+                return Stream.of(Gender.values())
+                        .anyMatch(sex -> hasBelly(rows.rows(set, model, sex), layer.layer()));
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasBelly(List<SpeciesLayers.Layer> rows, String name) {
+        return rows.stream()
+                .anyMatch(row -> row.kind() == SpeciesLayers.Kind.BELLY && row.name().equals(name));
+    }
+
+    /**
      * Returns an order with one more layer on top. When the order has a layer of the same name, the
-     * new one takes its place instead: an animal has one belly and one crest.
+     * new one takes its place instead, such as the crest of another set.
      *
      * @param order the layers that are on, each name once; not changed
      * @param pick the new layer

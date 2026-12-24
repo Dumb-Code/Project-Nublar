@@ -475,7 +475,7 @@ final class RiskStrip extends AbstractWidget {
                 return;
             }
             DinoData stored = sequencer.getDinoData();
-            DriveData drive = DriveData.fromStack(menu.storageSlot.getItem());
+            DriveData drive = EditModel.Sources.driveIn(menu.storageSlot.getItem());
             if (hasNewSources(stored, drive, picked)) {
                 makeLines(stored, drive, picked, font);
             }

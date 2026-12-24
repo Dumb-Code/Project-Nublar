@@ -252,6 +252,29 @@ class ChimeraRollTest {
     }
 
     /**
+     * The player picks Female with a chance and the layers of a female, and a male hatches. Both of
+     * his halves have a colour for the blue, which only his sex has.
+     */
+    @Test
+    void bothHalvesHaveTheLayersOfTheSexThatHatched() {
+        List<VariantLayer> female =
+                List.of(VariantLayer.ownSet("belly"), VariantLayer.ownSet("back"));
+        Phenotype look = Phenotype.NONE.withLayers(new LayerPicks(Map.of(), female));
+        DinoData picked =
+                egg.withGenderChoice(GenderChoice.FEMALE, false)
+                        .withLookChoices(egg.lookChoices().withPhenotype(look));
+        HatchInput male = new HatchInput(BABY, EggOrigin.LAB, null, null, Gender.MALE);
+        Set<VariantLayer> all = new HashSet<>(female);
+        all.add(VariantLayer.ownSet("base"));
+        all.add(VariantLayer.ownSet("blue"));
+
+        DinoData clone = hatch(picked, male, sure(NO_CONDITION), 3);
+
+        assertEquals(all, clone.variation().layerColours().keySet(), "the main half");
+        assertEquals(all, chimeraOf(clone).colours().keySet(), "the second half");
+    }
+
+    /**
      * No other value of the clone changes, so an egg hatches the animal that its id gave before.
      */
     @Test

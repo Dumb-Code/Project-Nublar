@@ -72,8 +72,8 @@ public final class DefaultBase {
      * exceptions, and both take the drive's own dinosaur ({@link #of}): Edit data with no dinosaur
      * base, and edits of another drive ({@link EditRules#isOfAnotherDrive}) when the drive in the
      * slot has too little DNA of their base to make it. When that drive can make no dinosaur at
-     * all, the base stays, so Begin says that DNA is missing. The rule only reads: the stored edits
-     * keep their base for their own drive.
+     * all, the base stays, so Begin says that DNA is missing. The base stays with an empty slot
+     * too. The rule only reads: the stored edits keep their base for their own drive.
      *
      * @param stored the Sequencer's stored Edit data
      * @param drive the drive in the slot, {@link DriveData#EMPTY} for none
@@ -100,10 +100,10 @@ public final class DefaultBase {
 
     /**
      * Returns whether the server takes a request of the Edit tab that names the dinosaur which the
-     * tab shows, such as a press of Random. The named dinosaur counts only where the drive's own
-     * dinosaur is the base ({@link #forEdits}): there it must be a dinosaur that the drive can
-     * make. Where the stored edits give the base, the request passes whatever it names, and the
-     * server answers for the stored base.
+     * tab shows, such as a press of Random. It takes only a request for the base that the Edit data
+     * have on the drive in the slot ({@link #forEdits}). Where the drive's own dinosaur is the
+     * base, that is each dinosaur that the drive can make. Where the stored edits give the base, a
+     * request for another dinosaur comes from a page that shows older edits.
      *
      * @param stored the Sequencer's stored Edit data
      * @param drive the drive in the slot
@@ -119,12 +119,15 @@ public final class DefaultBase {
             EditGates gates,
             EntityType<?> shown) {
         EntityType<?> base = forEdits(stored, drive, isDinosaur, gates, shown);
-        if (base == shown || base == stored.getBaseDino()) {
+        if (base == shown) {
             return EditVerdict.OK;
         }
-        return isDinosaur.test(shown)
-                ? EditVerdict.BASE_BELOW_CLONE_THRESHOLD
-                : EditVerdict.BASE_NOT_DINOSAUR;
+        if (!isDinosaur.test(shown)) {
+            return EditVerdict.BASE_NOT_DINOSAUR;
+        }
+        return base != null && base == stored.getBaseDino()
+                ? EditVerdict.STALE_VIEW
+                : EditVerdict.BASE_BELOW_CLONE_THRESHOLD;
     }
 
     /** Whether Begin makes the species: it asks for some DNA also with a clone threshold of 0. */

@@ -663,9 +663,111 @@ class EditCandidateTest {
     }
 
     /**
-     * The server's view names no species. For edits of another drive it is of the dinosaur that the
-     * server gives with no selection, so a dinosaur that the player selected has no view: its
-     * Variant row must not show the named variants of another one.
+     * The drive in the slot cannot make the stored dinosaur, and it has a donkey and a mule with
+     * other named variants and links. The server sends the view of the donkey with the one of the
+     * mule in it. The page shows what the server says of the dinosaur that the Sequence tab
+     * selects.
+     */
+    @Test
+    void theSelectedDinosaurHasItsOwnNamedVariantsAndLinks() {
+        VariantLayer belly = VariantLayer.ownSet("belly");
+        NamedVariant grey =
+                new NamedVariant(
+                        "grey", VariantLayer.OWN_SET, Map.of(Genes.byName("social"), 20.0));
+        EditViewPayload mule =
+                new EditViewPayload(
+                        MENU,
+                        3,
+                        HiddenColours.NONE,
+                        Optional.empty(),
+                        Map.of(belly, OWN_BASE),
+                        List.of(grey));
+        EditView.open(MENU, answer -> {});
+        EditView.accept(
+                new EditViewPayload(
+                                MENU,
+                                3,
+                                HiddenColours.NONE,
+                                Optional.empty(),
+                                Map.of(),
+                                List.of(BLUE))
+                        .withOthers(Map.of(EntityTypes.MULE, mule)));
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.DONKEY, 1.0))
+                        .withSample(dna(EntityTypes.MULE, 1.0))
+                        .withId(OTHER_DRIVE_ID);
+        EditCandidate candidate = following(baseOnly().withSourceDrive(DRIVE_ID));
+        candidate.pageShown(GATES);
+        EditViewPayload ofDonkey = candidate.viewOf(candidate.model());
+        assertSame(EntityTypes.DONKEY, candidate.model().candidate().getBaseDino());
+        assertEquals(List.of(BLUE), ofDonkey.namedVariants());
+        assertNull(ColourNotes.linkedLine(ofDonkey, belly));
+
+        this.selected = EntityTypes.MULE;
+        candidate.pageShown(GATES);
+
+        assertSame(EntityTypes.MULE, candidate.model().candidate().getBaseDino());
+        EditViewPayload ofMule = candidate.viewOf(candidate.model());
+        assertEquals(List.of(grey), ofMule.namedVariants());
+        assertEquals(ColourNotes.linkedTo(OWN_BASE), ColourNotes.linkedLine(ofMule, belly));
+    }
+
+    /**
+     * A new drive with no data goes into the slot: the page shows a clean animal, as for any other
+     * drive. An empty slot leaves the edits in view.
+     */
+    @Test
+    void aNewDriveStartsFromACleanGenomeAndAnEmptySlotKeepsTheEdits() {
+        DinoData server =
+                baseOnly().withGenderChoice(GenderChoice.MALE, true).withSourceDrive(DRIVE_ID);
+        EditCandidate candidate = following(server);
+        assertTrue(candidate.model().isGenderSure());
+
+        this.drive = DriveData.EMPTY;
+        candidate.rebuild(GATES);
+        assertEquals(server, candidate.model().candidate(), "an empty slot");
+        this.drive = EditModel.Sources.NEW_DRIVE;
+        candidate.rebuild(GATES);
+
+        assertEquals(baseOnly(), candidate.model().candidate(), "a new drive");
+        assertEquals(baseOnly(), candidate.storedGenome());
+        assertEquals(List.of(), this.sent);
+    }
+
+    /**
+     * Begin names the dinosaur that the page shows, and the server refuses it for another one. Just
+     * after the player's own pick of a base, before the server's next genome, it names that pick;
+     * for edits of another drive it names the row of the Sequence tab.
+     */
+    @Test
+    void beginNamesTheDinosaurThatThePageShows() {
+        this.drive = this.drive.withSample(dna(EntityTypes.DONKEY, 1.0));
+        EditCandidate candidate = following(baseOnly().withSourceDrive(DRIVE_ID));
+        this.selected = EntityTypes.DONKEY;
+        assertSame(base, candidate.baseOfBegin(), "the stored dinosaur");
+
+        Object picker = new Object();
+        candidate.change(picker, EditModel.cleanGenome(EntityTypes.DONKEY));
+        assertTrue(candidate.release(picker), "the pick of a base was not sent");
+        assertSame(EntityTypes.DONKEY, candidate.baseOfBegin(), "the pick on its way");
+        candidate.follow(baseOnly().withSourceDrive(DRIVE_ID), GATES);
+        assertSame(base, candidate.baseOfBegin(), "the server refused the pick");
+
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.DONKEY, 1.0))
+                        .withSample(dna(EntityTypes.MULE, 1.0))
+                        .withId(OTHER_DRIVE_ID);
+        this.selected = EntityTypes.MULE;
+        candidate.rebuild(GATES);
+        assertSame(EntityTypes.MULE, candidate.baseOfBegin(), "the selected dinosaur");
+    }
+
+    /**
+     * The view of a second drive is of the dinosaur that the server gives with no selection. With
+     * no view of its own a dinosaur that the player selected has none: its Variant row must not
+     * show the named variants of another one.
      */
     @Test
     void theViewOfASecondDriveCountsForTheServersDinosaurOnly() {

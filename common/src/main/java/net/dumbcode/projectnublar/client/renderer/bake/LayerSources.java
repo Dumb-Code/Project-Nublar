@@ -70,7 +70,7 @@ public final class LayerSources {
     public static final class Decoded {
         private final List<Skin> skins;
         private final Map<Identifier, SparseLayer> layers = new HashMap<>();
-        private final Map<Identifier, IOException> failures = new HashMap<>();
+        private final Map<Identifier, Exception> failures = new HashMap<>();
 
         private Decoded(List<Skin> skins, Collection<CompletableFuture<Result>> results) {
             this.skins = skins;
@@ -96,17 +96,33 @@ public final class LayerSources {
     }
 
     /**
-     * Returns whether nothing is left to read for some skins. A layer that cannot be used counts as
-     * read; a base that cannot be read never does.
+     * Returns whether nothing is left to read for some skins. A file that cannot be used counts as
+     * read.
      */
     public boolean hasAll(Collection<Skin> skins) {
         Loaded now = this.loaded;
         return skins.stream().flatMap(skin -> skin.files().stream()).allMatch(now::isSettled);
     }
 
-    /** Returns whether every layer of a key is read. */
+    /**
+     * Returns whether a file was read and cannot be used: it is no picture, or it has another size
+     * than the base of each skin that it is a file of.
+     *
+     * @param file the layer file
+     */
+    public boolean isUnusable(Identifier file) {
+        return this.loaded.unusable().contains(file);
+    }
+
+    /**
+     * Returns whether a key can be laid: every layer is read, and its base can be used. An animal
+     * draws without any other layer that cannot be used.
+     */
     boolean hasAll(BakeKey key) {
         Loaded now = this.loaded;
+        if (!now.layers().containsKey(key.layers().getFirst().texture())) {
+            return false;
+        }
         for (BakeLayer layer : key.layers()) {
             if (!now.isSettled(layer.texture())) {
                 return false;
@@ -157,7 +173,7 @@ public final class LayerSources {
     }
 
     /**
-     * Adds the files that a {@link #decodeMissing} read.
+     * Adds the files that a {@link #decodeMissing} read. A file that was here already is replaced.
      *
      * @param decoded the files
      */
@@ -198,12 +214,13 @@ public final class LayerSources {
      * @param failure why it cannot be read, or null
      */
     private record Result(
-            Identifier file, @Nullable SparseLayer layer, @Nullable IOException failure) {
+            Identifier file, @Nullable SparseLayer layer, @Nullable Exception failure) {
         private static Result of(Identifier file, boolean ofMod, Reader reader) {
             try {
                 return new Result(file, reader.read(file, ofMod), null);
-            } catch (IOException e) {
-                // Logged when the render thread takes the files: an outdated read stays silent.
+            } catch (IOException | RuntimeException e) {
+                // A pack can hold anything, and no picture of it may stop the game. Logged when the
+                // render thread takes the files: an outdated read stays silent.
                 return new Result(file, null, e);
             }
         }
@@ -213,7 +230,7 @@ public final class LayerSources {
      * The files that are here. Immutable.
      *
      * @param layers the texels of each file that can be used
-     * @param unusable the files that are read and cannot be used; an animal draws without them
+     * @param unusable the files that are read and cannot be used
      */
     private record Loaded(Map<Identifier, SparseLayer> layers, Set<Identifier> unusable) {
         private static final Loaded NOTHING = new Loaded(Map.of(), Set.of());
@@ -243,11 +260,11 @@ public final class LayerSources {
             all.putAll(decoded.layers);
             Set<Identifier> bad = new HashSet<>(this.unusable);
             bad.addAll(decoded.failures.keySet());
+            // The file of the mod can take the place of a bad one of a pack.
+            bad.removeAll(all.keySet());
             Set<Identifier> fitting = new HashSet<>();
             Set<Identifier> misfits = new HashSet<>();
             for (Skin skin : decoded.skins) {
-                // With no base there is no skin to lay: its animals go on with the base file.
-                bad.remove(skin.base());
                 SparseLayer base = all.get(skin.base());
                 for (Identifier file : skin.files()) {
                     SparseLayer layer = all.get(file);

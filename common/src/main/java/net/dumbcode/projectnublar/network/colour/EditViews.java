@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.network.colour;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,7 +21,9 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 
 /**
  * The Edit tab's view of a Sequencer for the player of one open menu (F1.5b Task 16, D927): it
@@ -45,10 +48,24 @@ public final class EditViews {
      *     the skin set that the animal draws, the biome's with no pick ({@link
      *     NamedVariants#withBiomeVariant}), as the server's colour rules read them. The genome is a
      *     clean one with no hidden colour while another drive is in the slot than the one of the
-     *     edits ({@link EditRules#ownEdits})
+     *     edits ({@link EditRules#ownEdits}). When that drive has its own dinosaurs, the view is of
+     *     the first one and holds a view of each other one that a row of the Sequence tab gives
      */
     public static EditViewPayload of(int containerId, SequencerBlockEntity sequencer) {
         DinoData edits = sequencer.editsInSlot(null);
+        Map<EntityType<?>, EditViewPayload> others = new HashMap<>();
+        for (EntityType<?> type : EntityInit.dinosaurTypes()) {
+            DinoData picked = sequencer.editsInSlot(type);
+            if (type != edits.getBaseDino() && type == picked.getBaseDino()) {
+                others.put(type, viewOf(containerId, sequencer, picked));
+            }
+        }
+        return viewOf(containerId, sequencer, edits).withOthers(others);
+    }
+
+    /** The view of one genome that the drive in the slot gives, with no others. */
+    private static EditViewPayload viewOf(
+            int containerId, SequencerBlockEntity sequencer, DinoData edits) {
         BaseSpecies base = BaseSpecies.of(edits.getBaseDino(), SpeciesRegistry::get);
         DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
         DinoData genome = NamedVariants.withBiomeVariant(edits, EditContext.of(drive, base));
@@ -63,9 +80,8 @@ public final class EditViews {
         return new EditViewPayload(
                 containerId,
                 sequencer.viewVersion(),
-                EditRules.isOfAnotherDrive(sequencer.getDinoData(), drive)
-                        ? HiddenColours.NONE
-                        : sequencer.hiddenColours(),
+                // The stored edits themselves, or a clean genome in place of another drive's.
+                edits == sequencer.getDinoData() ? sequencer.hiddenColours() : HiddenColours.NONE,
                 tooClose.map(pair -> new EditViewPayload.ClosePair(pair.getKey(), pair.getValue())),
                 ApplyColours.leadOfFollower(genome, base),
                 namedVariants);

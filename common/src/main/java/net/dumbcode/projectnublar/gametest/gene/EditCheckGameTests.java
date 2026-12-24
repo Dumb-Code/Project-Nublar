@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.gene;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -939,12 +940,13 @@ public final class EditCheckGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(() -> {
-                    new BasePickPayload(pos, Optional.of(rex), true)
+                    new BasePickPayload(pos, Optional.of(rex), true, sequencer.viewVersion())
                             .handle(player, SpeciesRegistry::get);
                     helper.assertTrue(
                             sequencer.isSynthesizing(), "Begin with a pick did not start");
                     helper.assertValueEqual(sequencer.getDinoData(), expected, "picked genome");
-                    new BasePickPayload(pos, Optional.of(brachiosaurus), false)
+                    int version = sequencer.viewVersion();
+                    new BasePickPayload(pos, Optional.of(brachiosaurus), false, version)
                             .handle(player, SpeciesRegistry::get);
                     assertUnchanged(helper, sequencer, expected, "the late pick");
                 })
@@ -952,7 +954,11 @@ public final class EditCheckGameTests {
                 .thenSucceed();
     }
 
-    /** The clean syringe names the bare drive. Putting the first drive back restores the edits. */
+    /**
+     * The clean syringe names the bare drive. Putting the first drive back restores the edits. A
+     * Begin that was sent before the swap is refused, though both drives make a Tyrannosaurus: the
+     * page showed the edited one.
+     */
     public static void beginPrintsTheGenomeOfTheDriveInTheSlot(GameTestHelper helper) {
         SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
         DinoData wish = speedEdit(speedPercent());
@@ -962,6 +968,7 @@ public final class EditCheckGameTests {
         send(player, sequencer, wish);
         assertAccepted(helper, sequencer, drive, wish);
         DinoData stored = sequencer.getDinoData().copy();
+        int seen = sequencer.viewVersion();
 
         int slot = SequencerMachine.SLOT_STORAGE;
         ItemStack first = sequencer.removeItem(slot, 1);
@@ -975,6 +982,7 @@ public final class EditCheckGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(sequencer.canSynth(), "cannot synthesize"))
                 .thenExecute(() -> {
+                    assertBeginStartsNothing(helper, player, sequencer, Optional.of(rex), seen);
                     helper.assertFalse(
                             DriveData.fromStack(sequencer.getItem(slot)).hasId(),
                             "the bare drive already had an id");
@@ -1023,9 +1031,47 @@ public final class EditCheckGameTests {
 
     private static void pressBegin(
             GameTestHelper helper, ServerPlayer player, SequencerBlockEntity sequencer) {
-        new BasePickPayload(sequencer.getBlockPos(), Optional.empty(), true)
+        new BasePickPayload(
+                        sequencer.getBlockPos(), Optional.empty(), true, sequencer.viewVersion())
                 .handle(player, SpeciesRegistry::get);
         helper.assertTrue(sequencer.isSynthesizing(), "Begin did not start synthesis");
+    }
+
+    /**
+     * Sends a Begin on a Sequencer that can start a run, and fails when it starts one, takes an
+     * ingredient, changes the edits or gives the drive in the slot an id.
+     *
+     * @param shown the dinosaur that the sender's screen shows
+     * @param viewVersion the version of the view that the sender's screen shows
+     */
+    static void assertBeginStartsNothing(
+            GameTestHelper helper,
+            ServerPlayer player,
+            SequencerBlockEntity sequencer,
+            Optional<EntityType<?>> shown,
+            int viewVersion) {
+        DinoData edits = sequencer.getDinoData().copy();
+        int water = sequencer.sequencerData().get(SequencerBlockEntity.DATA_WATER_LEVEL);
+        List<ItemStack> before = new ArrayList<>();
+        for (int slot = 0; slot < sequencer.getContainerSize(); slot++) {
+            before.add(sequencer.getItem(slot).copy());
+        }
+
+        new BasePickPayload(sequencer.getBlockPos(), shown, true, viewVersion)
+                .handle(player, SpeciesRegistry::get);
+
+        helper.assertFalse(
+                sequencer.isSynthesizing(), "Begin started on another view than " + viewVersion);
+        assertUnchanged(helper, sequencer, edits, "the refused Begin");
+        helper.assertValueEqual(
+                sequencer.sequencerData().get(SequencerBlockEntity.DATA_WATER_LEVEL),
+                water,
+                "the water after the refused Begin");
+        for (int slot = 0; slot < before.size(); slot++) {
+            helper.assertTrue(
+                    ItemStack.matches(before.get(slot), sequencer.getItem(slot)),
+                    "the refused Begin changed slot " + slot);
+        }
     }
 
     private static void assertSyringe(

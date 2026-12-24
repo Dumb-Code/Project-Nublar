@@ -43,7 +43,10 @@ import org.jetbrains.annotations.Nullable;
 final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     private static final String KEY = GeneGrid.KEY;
     private static final String BASE = BaseSpecies.BASE_LAYER;
+
+    /** The name of the Belly row, whatever the shown set calls its belly. */
     private static final String BELLY = "belly";
+
     private static final Identifier ON = Constants.modLoc("sequencer/edit/tick_box_on");
     private static final Identifier OFF = Constants.modLoc("sequencer/edit/tick_box_off");
     static final Component NO_SLOT = Component.translatable(KEY + "full");
@@ -51,7 +54,10 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     /** The widest tag of a Phenotype row. */
     private static final int TAG_ROOM = 38;
 
-    /** The widest tag of the Pigment row: what its name leaves free, so "None" has its marks. */
+    /**
+     * The widest tag of the Pigment row, and of a Belly row with no belly: what the name leaves
+     * free, so "None" has its marks.
+     */
     private static final int PIGMENT_TAG_ROOM = 42;
 
     private final Consumer<DinoData> change;
@@ -157,8 +163,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
 
     static DinoData pick(EditModel model, LookChoice choice, String id) {
         DinoData genome = model.candidate();
-        if (!model.isLookOpen(choice)
-                || !EditRules.canEdit(model.baseDnaPercent(), model.sources().gates())) {
+        if (!model.isLookOpen(choice)) {
             return genome;
         }
         LookChoices old = genome.lookChoices();
@@ -285,7 +290,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         if (!layersOpen(model)
                 || !available(model).contains(key)
                 || BASE.equals(key.layer())
-                || BELLY.equals(key.layer())) {
+                || LookRows.isBelly(model.sources().base(), key)) {
             return model.candidate();
         }
         List<VariantLayer> order = order(model);
@@ -309,15 +314,67 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         return withOrder(model, next);
     }
 
+    /** Returns the belly of an order, or null when it has none. */
+    private static @Nullable VariantLayer bellyOf(List<VariantLayer> order, EditModel model) {
+        for (VariantLayer layer : order) {
+            if (LookRows.isBelly(model.sources().base(), layer)) {
+                return layer;
+            }
+        }
+        return null;
+    }
+
+    /** Returns the bellies that fit the shown model, set by set. */
+    private static List<VariantLayer> bellies(EditModel model) {
+        return available(model).stream()
+                .filter(layer -> LookRows.isBelly(model.sources().base(), layer))
+                .toList();
+    }
+
+    /**
+     * Returns the order that a click on the Belly row makes: with the next belly that fits the
+     * shown model, at the place of the one that is on. A variant with no belly of its own has
+     * "none" after the last one, and there the first belly goes to the bottom, on the base.
+     */
+    private static List<VariantLayer> withNextBelly(EditModel model) {
+        List<VariantLayer> order = order(model);
+        List<VariantLayer> bellies = bellies(model);
+        VariantLayer worn = bellyOf(order, model);
+        int entry = worn == null ? 0 : bellies.indexOf(worn) + 1;
+        if (entry == bellies.size() && !bellies.isEmpty() && hasOwnBelly(model)) {
+            entry = 0;
+        }
+        List<VariantLayer> next = new ArrayList<>(order);
+        next.removeIf(layer -> LookRows.isBelly(model.sources().base(), layer));
+        if (entry < bellies.size()) {
+            next.add(worn == null ? 0 : order.indexOf(worn), bellies.get(entry));
+        }
+        return next;
+    }
+
+    /** Whether the whole animal of the shown variant has a belly. */
+    private static boolean hasOwnBelly(EditModel model) {
+        DinoData genome = model.candidate();
+        String variant = VariantPicks.shownVariant(genome, model.sources());
+        List<VariantLayer> whole =
+                model.sources().base().wholeSetLayers(variant, genome.genderChoice());
+        return bellyOf(whole, model) != null;
+    }
+
+    /** Returns the candidate after a click on the Belly row, else as it is. */
+    private static DinoData cycleBelly(EditModel model) {
+        List<VariantLayer> next = withNextBelly(model);
+        return next.equals(order(model)) || next.size() > LayerPicks.MAX_ORDER
+                ? model.candidate()
+                : withOrder(model, next);
+    }
+
     /** Returns the candidate with the layer of the next variant that has it, else as it is. */
     private static DinoData cycleLayer(EditModel model, VariantLayer key) {
         DinoData genome = model.candidate();
         VariantLayer next = nextLayer(model, key);
         if (next == null) {
             return genome;
-        }
-        if (BELLY.equals(key.layer())) {
-            return withOrder(model, LookRows.withPick(order(model), next));
         }
         Phenotype look = genome.lookChoices().phenotype();
         Map<String, String> fixed =
@@ -327,21 +384,21 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     }
 
     /**
-     * Returns the layer that a click on a Base, Belly or detail row goes to: that of the next
-     * variant that the server allows for the shown model; null when no other variant has one.
+     * Returns the layer that a click on a Base or detail row goes to: that of the next variant that
+     * the server allows for the shown model; null when no other variant has one.
      */
     private static @Nullable VariantLayer nextLayer(EditModel model, VariantLayer key) {
         BaseSpecies species = model.sources().base();
         DinoData genome = model.candidate();
         String worn = VariantPicks.shownVariant(genome, model.sources());
         List<String> variants = species.variants();
-        boolean drawn = BASE.equals(key.layer()) || BELLY.equals(key.layer());
-        List<VariantLayer> available = drawn ? available(model) : List.of();
+        boolean isBase = BASE.equals(key.layer());
+        List<VariantLayer> available = isBase ? available(model) : List.of();
         int start = variants.indexOf(key.variant());
         for (int i = 1; i < variants.size(); i++) {
             var next = new VariantLayer(variants.get((start + i) % variants.size()), key.layer());
             boolean allowed =
-                    drawn
+                    isBase
                             ? available.contains(next)
                             : species.isDetailPick(worn, next, genome.genderChoice());
             if (allowed) {
@@ -553,17 +610,22 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         ExactSpring slide();
     }
 
+    /**
+     * The Belly row: the belly that is on, else "None" at the place -1.
+     *
+     * @param key the belly; with none, a name that no layer has
+     */
     private record Belly(
             Caption caption, VariantLayer key, boolean enabled, int place, ExactSpring slide)
             implements Moving {
         @Override
         public DinoData change(EditModel model) {
-            return cycleLayer(model, key);
+            return cycleBelly(model);
         }
 
         @Override
         public void fit(ToIntFunction<String> width) {
-            caption.fit(width, 74, true);
+            caption.fit(width, 74, true, place < 0 ? PIGMENT_TAG_ROOM : TAG_ROOM);
         }
     }
 
@@ -680,7 +742,6 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             lines.add(heading("layers"));
             Map<String, String> fixed = look.layers().map(LayerPicks::fixedLayers).orElse(Map.of());
             lines.add(fixed(BASE, fixed, variant));
-            this.firstMoving = lines.size();
             addPatterns(lines);
             addDetails(lines, genome, fixed, variant);
             follow(lines);
@@ -764,7 +825,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             lines.add(new Alert(new Caption(text, Component.empty())));
         }
 
-        /** The variant of a Base, Belly or detail row, with the cycle mark when it has a next. */
+        /** The variant of a Base or detail row, with the cycle mark when it has a next. */
         private Component tag(VariantLayer key) {
             return cycled(label(key.variant()), nextLayer(this.model, key) != null);
         }
@@ -785,26 +846,51 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                     this.layerPicks && nextLayer(this.model, key) != null);
         }
 
+        /**
+         * Adds the rows of the belly and the patterns: the layers that are on, from the bottom to
+         * the top, then each pattern that is off. The Belly row stands for every belly, so one that
+         * is off has no row. With none on, the row comes before the layers that are on.
+         */
         private void addPatterns(List<Line> lines) {
             List<VariantLayer> order = order(this.model);
+            VariantLayer worn = bellyOf(order, this.model);
+            if (worn == null && !bellies(this.model).isEmpty()) {
+                Component none = Component.translatable(KEY + "pigment.none");
+                lines.add(belly(VariantLayer.ownSet("none"), none, -1));
+            }
+            this.firstMoving = lines.size();
             this.count = order.size();
             var keys = new LinkedHashSet<>(order);
             for (VariantLayer key : available(this.model)) {
-                if (!BASE.equals(key.layer()) && !BELLY.equals(key.layer())) {
+                if (!BASE.equals(key.layer())
+                        && !LookRows.isBelly(this.model.sources().base(), key)) {
                     keys.add(key);
                 }
             }
             for (VariantLayer key : keys) {
-                boolean belly = BELLY.equals(key.layer());
-                var caption =
-                        new Caption(label(key.layer()), belly ? tag(key) : label(key.variant()));
                 int place = order.indexOf(key);
-                var slide = new ExactSpring(ExactSpring.MARKER, 0);
+                if (key.equals(worn)) {
+                    lines.add(belly(key, label(key.variant()), place));
+                    continue;
+                }
                 lines.add(
-                        belly
-                                ? new Belly(caption, key, this.layerPicks, place, slide)
-                                : new Pattern(caption, key, this.layerPicks, place, slide));
+                        new Pattern(
+                                new Caption(label(key.layer()), label(key.variant())),
+                                key,
+                                this.layerPicks,
+                                place,
+                                new ExactSpring(ExactSpring.MARKER, 0)));
             }
+        }
+
+        private Belly belly(VariantLayer key, Component tag, int place) {
+            boolean cycles = !withNextBelly(this.model).equals(order(this.model));
+            return new Belly(
+                    new Caption(label(BELLY), cycled(tag, cycles)),
+                    key,
+                    this.layerPicks,
+                    place,
+                    new ExactSpring(ExactSpring.MARKER, 0));
         }
 
         /**
@@ -838,7 +924,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                 for (int j = 0; j < before.size(); j++) {
                     if (before.get(j) instanceof Action prior
                             && next.getClass() == prior.getClass()
-                            && next.key().equals(prior.key())) {
+                            && (next instanceof Belly || next.key().equals(prior.key()))) {
                         if (prior == focused) {
                             this.cursor = i;
                         }
@@ -1064,11 +1150,11 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         private int drawMarks(GuiGraphicsExtractor graphics, Action line, int colour) {
-            if (line instanceof Pigment) {
-                // The dot names a variant, and a condition is of none.
+            boolean placed = line instanceof Moving moving && moving.place() >= 0;
+            if (line instanceof Pigment || (line instanceof Belly && !placed)) {
+                // The dot names a variant, and a condition or no belly is of none.
                 return 7;
             }
-            boolean placed = line instanceof Moving moving && moving.place() >= 0;
             if (placed) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, GRIP, 0, 2, 3, 5, this.dim);
             }

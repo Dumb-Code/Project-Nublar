@@ -96,6 +96,24 @@ public class LookRowsTest {
                 "a new name goes on top");
     }
 
+    /**
+     * The belly of the male JW Gallimimus is called white, and the white of the male Sorna
+     * Triceratops is a pattern. Facts with no rows know the name alone.
+     */
+    @Test
+    void aBellyIsKnownByItsKind() {
+        BaseSpecies gallimimus = shippedFacts("gallimimus");
+        assertTrue(LookRows.isBelly(gallimimus, nublar("belly")));
+        assertTrue(LookRows.isBelly(gallimimus, new VariantLayer("jw", "belly")));
+        assertTrue(LookRows.isBelly(gallimimus, new VariantLayer("jw", "white")));
+        assertFalse(LookRows.isBelly(gallimimus, nublar("green")));
+        assertFalse(LookRows.isBelly(gallimimus, new VariantLayer("gone", "belly")));
+        assertFalse(LookRows.isBelly(shippedFacts("triceratops"), sorna("white")));
+
+        assertTrue(LookRows.isBelly(BaseSpecies.NOT_A_DINOSAUR, nublar("belly")));
+        assertFalse(LookRows.isBelly(BaseSpecies.NOT_A_DINOSAUR, new VariantLayer("jw", "white")));
+    }
+
     @Test
     void aFemaleHasNoMaleRow() {
         for (String model : List.of(SkinSets.BASE, "sorna")) {

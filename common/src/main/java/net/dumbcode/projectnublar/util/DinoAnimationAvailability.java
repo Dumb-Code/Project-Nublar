@@ -107,6 +107,14 @@ public final class DinoAnimationAvailability {
         return known;
     }
 
+    /**
+     * The animation file of {@code model} that GeckoLib has loaded, or {@code null} while there is none: another
+     * object after each resource reload, also for a file that did not change. Client thread.
+     */
+    public static @Nullable BakedAnimations loadedFileOf(Identifier model) {
+        return loadedFile(fileOf(model).file);
+    }
+
     /** The shared animation for one candidate of {@code choice}. */
     public static RawAnimation raw(AnimationChoice choice, int candidate) {
         return RAW[choice.ordinal()][candidate];

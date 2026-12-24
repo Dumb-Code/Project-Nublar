@@ -254,11 +254,13 @@ public final class SpeciesLayers {
                             both("feet", 3), // as the male Tyrannosaurus feet
                             male("white", 2), // as the Nublar male brown
                             male("osteoderms", 1),
-                            shared(both("toes", FIXED)),
+                            // The art has the toes of the female lowest, those of the male on top.
+                            shared(female("toes", FIXED)),
                             both("mouth", FIXED),
                             female("snout", 3), // markings, as the Nublar male head
                             female("eyesockets", 1),
                             shared(both("nostrils", FIXED)),
+                            shared(male("toes", FIXED)),
                             shared(both("eyes", FIXED)),
                             both("eyelids", FIXED)),
                     new SetKey("brachiosaurus", "sorna"),
@@ -282,8 +284,10 @@ public final class SpeciesLayers {
                             belly(male("white", 2)),
                             male("leg-spots", 3), // markings, as body-stripes
                             both("claws", FIXED),
-                            shared(both("nostrils", FIXED)),
+                            // The art has the nostrils of the female on top of the mouth.
+                            shared(male("nostrils", FIXED)),
                             shared(both("mouth", FIXED)),
+                            shared(female("nostrils", FIXED)),
                             shared(both("eyes", FIXED)),
                             both("eyelids", FIXED)));
 
@@ -600,7 +604,7 @@ public final class SpeciesLayers {
      *     place of the folder of the sex
      * @param trait the name of the body part that a young inherits by itself with this layer, such
      *     as a crest (D249); null for a layer that comes with its skin
-     * @param hides the names of the bones on which no layer under this one shows; empty for most
+     * @param hides the names of the bones on which no other layer shows; empty for most
      */
     public record Layer(
             String name,

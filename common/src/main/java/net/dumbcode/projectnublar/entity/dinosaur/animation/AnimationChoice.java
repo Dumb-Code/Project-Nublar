@@ -65,6 +65,8 @@ public enum AnimationChoice {
     public static final int LENGTH_UNKNOWN = 0;
     /** Animation file lengths are in seconds; the game counts ticks. */
     public static final int TICKS_PER_SECOND = 20;
+    /** A length this close above a whole tick is that tick: GeckoLib reads 1.2 seconds as 1.20000005. */
+    private static final double TICK_ROUNDING = 1.0E-3;
     /** Flinch length when the file cannot be read: the Gallimimus flinch, 1.21 s. */
     public static final int FLINCH_FALLBACK_TICKS = 25;
     /**
@@ -224,8 +226,13 @@ public enum AnimationChoice {
         return seconds == null ? LENGTH_NOT_DEFINED : ticks(seconds);
     }
 
-    private static int ticks(double seconds) {
-        return seconds > 0D ? (int) Math.ceil(seconds * TICKS_PER_SECOND) : LENGTH_UNKNOWN;
+    /**
+     * The length in ticks (rounded up) of a clip, or {@link #LENGTH_UNKNOWN} for one with no length: NaN, or
+     * {@code Double.MAX_VALUE}, which GeckoLib gives a clip that has neither a length nor a keyframe.
+     */
+    static int ticks(double seconds) {
+        boolean isKnown = seconds > 0D && seconds < Double.MAX_VALUE;
+        return isKnown ? (int) Math.ceil(seconds * TICKS_PER_SECOND - TICK_ROUNDING) : LENGTH_UNKNOWN;
     }
 
     /**

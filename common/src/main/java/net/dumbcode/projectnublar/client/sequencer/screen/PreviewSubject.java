@@ -20,6 +20,8 @@ import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Piebald;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
@@ -65,6 +67,9 @@ final class PreviewSubject<A> {
 
     /** The bounds of the animal's model at the last fit, at scale 1. */
     private @Nullable EntityDimensions bounds;
+
+    /** The model that the animal drew at the last fit; null for an animal that is no dinosaur. */
+    private @Nullable Identifier drawnModel;
 
     private EntityDimensions size = EntityDimensions.fixed(1, 1);
 
@@ -291,12 +296,17 @@ final class PreviewSubject<A> {
             return false;
         }
         float now = this.animals.followGeneTable(shown);
-        EntityDimensions model = this.animals.bounds(shown);
-        if (Float.compare(now, this.scale) == 0 && model.equals(this.bounds)) {
+        EntityDimensions bounds = this.animals.bounds(shown);
+        // Two models with equal bounds can reach another way in their idle (PreviewFit).
+        Identifier drawn = shown instanceof Dinosaur dinosaur ? dinosaur.drawnModel() : null;
+        if (Float.compare(now, this.scale) == 0
+                && bounds.equals(this.bounds)
+                && Objects.equals(drawn, this.drawnModel)) {
             return false;
         }
         this.scale = now;
-        this.bounds = model;
+        this.bounds = bounds;
+        this.drawnModel = drawn;
         this.size = this.animals.size(shown, now);
         return true;
     }
@@ -350,7 +360,7 @@ final class PreviewSubject<A> {
 
         /**
          * Returns the turning circle and the height that the animal needs in blocks. Called when
-         * its scale or the bounds of its model changed.
+         * its scale or its model changed.
          *
          * @param animal the animal
          * @param scale its scale, from {@link #followGeneTable}

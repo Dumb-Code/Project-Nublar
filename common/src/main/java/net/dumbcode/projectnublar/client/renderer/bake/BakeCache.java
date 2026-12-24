@@ -26,6 +26,24 @@ import org.jetbrains.annotations.Nullable;
  * left, {@link #dropUnused} names the slots above the size one by one, so that the caller frees
  * their textures.
  *
+ * <p>How a skin gives way when the slots of PLAIN and PRIORITY are all in view:
+ *
+ * <ul>
+ *   <li>A PRIORITY key that waits always gets a slot while fewer PRIORITY looks than the ceiling
+ *       are in view. When no slot is free and none is out of view, one skin gives way for it.
+ *   <li>First goes a skin that is nobody's look any more: its animals changed and only draw it
+ *       again ({@link #stamp}). Then goes one that only animals of PLAIN ask for. A skin that an
+ *       animal of PRIORITY asks for in this frame never goes, so two animals can share one.
+ *   <li>Its animals wear a stand-in as soon as one is ready ({@link #givesWay}). The slot gets the
+ *       other skin only after no animal drew it for {@link #KEPT_FRAMES}.
+ *   <li>Until then an animal of PRIORITY that goes back to the look has it at once, and the skin
+ *       also stays when the key that waited is gone. Then another one gives way, or none.
+ *   <li>For PLAIN, each PRIORITY key that waits counts as a skin in view. So an animal that gave
+ *       its skin away asks in each frame and still takes no slot back while the others are there.
+ * </ul>
+ *
+ * <p>The slots of the other rooms, also the one of the Edit preview, never give way like this.
+ *
  * <p>A look with a patch or a grown layer takes too long for one frame, so its job has two parts:
  * the first one tells the caller to lay the look on another thread, and a job of a later frame
  * gives the finished skin its slot. Until then the slots keep what they have. An Edit preview that
@@ -51,6 +69,9 @@ public final class BakeCache {
 
     /** What the notices name. A constant, so that a waiting animal makes no text per frame. */
     private static final String NOTICE_ASSET = "dinosaur skins";
+
+    /** The {@link Skin#lastPriority} of a skin that no animal of PRIORITY asked for. */
+    private static final long NEVER = Long.MIN_VALUE;
 
     private final int size;
     private final int priorityCeiling;
@@ -78,6 +99,9 @@ public final class BakeCache {
     private int evictions;
     private boolean ceilingNoticed;
     private boolean uncolouredNoticed;
+
+    /** Whether a PRIORITY key waited at the end of the last {@link #makeWay}. */
+    private boolean isMakingWay;
 
     /**
      * Creates an empty cache.
@@ -185,16 +209,17 @@ public final class BakeCache {
 
     /**
      * Returns the slot of a baked skin and notes it as drawn in this frame. For a skin that is not
-     * baked it only notes the request: ask again in the next frame.
+     * baked it only notes the request: ask again in the next frame. A skin that gives way is not
+     * given out for PLAIN, and no request is noted for it.
      *
      * @param key the skin
      * @param room the kind of skin; a key of PLAIN that is also asked for as PRIORITY is PRIORITY
      * @param frame the number of this frame; it never goes back
-     * @return the slot, or null while the key waits
+     * @return the slot, or null while the key waits or its skin gives way
      */
     public @Nullable Slot slotOf(BakeKey key, Room room, long frame) {
         Slot slot = bakedSlotOf(key, room, frame);
-        if (slot != null) {
+        if (slot != null || hasSkin(key, room)) {
             return slot;
         }
         Part part = partOf(room);
@@ -220,12 +245,23 @@ public final class BakeCache {
         if (skin == null) {
             return null;
         }
+        if (room == Room.PRIORITY) {
+            skin.lastPriority = frame;
+            skin.givesWay = false;
+        } else if (skin.givesWay) {
+            return null;
+        }
         if (part == this.preview) {
             part.waiting.clear();
         }
         skin.lastDrawn = frame;
-        skin.priority |= room == Room.PRIORITY;
+        skin.lastAsked = frame;
         return skin.slot;
+    }
+
+    /** Returns whether a key has a skin in the part of a room, also one that gives way. */
+    boolean hasSkin(BakeKey key, Room room) {
+        return partOf(room).baked.containsKey(key);
     }
 
     /** Returns whether a key waits for its skin in any room. */
@@ -268,7 +304,8 @@ public final class BakeCache {
 
     /**
      * Notes a kept slot as drawn in this frame, so that it is not evicted, without asking for a
-     * skin.
+     * skin. For the animal it is an old look: while a key of PRIORITY needs a slot, ask {@link
+     * #givesWay} first, because a skin that is drawn again keeps its slot.
      *
      * @param slot a slot of this cache
      * @param key the key that the slot was given for
@@ -282,6 +319,18 @@ public final class BakeCache {
         }
         skin.lastDrawn = frame;
         return true;
+    }
+
+    /**
+     * Returns whether the skin of a kept slot must give its place to a look of PRIORITY. Its animal
+     * then draws a stand-in as soon as one is ready, and the slot again only until then.
+     *
+     * @param slot a slot of this cache
+     * @param key the key that the slot was given for
+     */
+    boolean givesWay(Slot slot, BakeKey key) {
+        Skin skin = heldBy(slot, key);
+        return skin != null && skin.givesWay;
     }
 
     private @Nullable Skin heldBy(Slot slot, BakeKey key) {
@@ -330,7 +379,78 @@ public final class BakeCache {
         if (job == null) {
             job = nextIn(Room.PRIORITY, frame, mayStart);
         }
-        return job == null ? nextIn(Room.PLAIN, frame, mayStart) : job;
+        if (job == null) {
+            job = nextIn(Room.PLAIN, frame, mayStart);
+        }
+        makeWay(frame);
+        return job;
+    }
+
+    /**
+     * Lets one skin give way for each PRIORITY key that waits with no slot to come. Skins that are
+     * no longer needed for it stay. The end of {@link #nextJob}, so every request of the frame is
+     * known. While no such key waits this is one count.
+     */
+    private void makeWay(long frame) {
+        int waiting = this.coloured.waitingFor(Room.PRIORITY);
+        if (waiting == 0 && !this.isMakingWay) {
+            return;
+        }
+        this.isMakingWay = waiting > 0;
+
+        int lacking = waiting - (this.priorityCeiling - this.coloured.baked.size());
+        for (int index = 0; index < this.coloured.end; index++) {
+            Skin skin = skinAt(index);
+            if (skin != null && (skin.givesWay || !isRecent(skin.lastDrawn, frame))) {
+                lacking--;
+            }
+        }
+        for (int index = 0; index < this.coloured.end && lacking < 0; index++) {
+            Skin skin = skinAt(index);
+            if (skin != null && skin.givesWay) {
+                skin.givesWay = false;
+                lacking++;
+            }
+        }
+        for (; lacking > 0; lacking--) {
+            Skin skin = nextToGiveWay(frame);
+            if (skin == null) {
+                noticeCeiling();
+                return;
+            }
+            skin.givesWay = true;
+        }
+    }
+
+    /**
+     * The next skin in view to give way: one that is nobody's look now, else the one of PLAIN that
+     * is drawn longest ago; null when an animal of PRIORITY needs each.
+     */
+    private @Nullable Skin nextToGiveWay(long frame) {
+        Skin plain = null;
+        for (int index = 0; index < this.coloured.end; index++) {
+            Skin skin = skinAt(index);
+            if (skin == null
+                    || skin.givesWay
+                    || !isRecent(skin.lastDrawn, frame)
+                    || skin.lastDrawn == skin.lastPriority) {
+                continue;
+            }
+            if (skin.lastDrawn > skin.lastAsked) {
+                return skin;
+            }
+            if (plain == null || skin.lastDrawn < plain.lastDrawn) {
+                plain = skin;
+            }
+        }
+        return plain;
+    }
+
+    private void noticeCeiling() {
+        if (!this.ceilingNoticed) {
+            this.ceilingNoticed = true;
+            this.notices.accept(RenderNotices.Reason.BAKE_CEILING);
+        }
     }
 
     /** The job of the key of a room that waits longest, or null when none waits or fits. */
@@ -363,7 +483,8 @@ public final class BakeCache {
         this.lastGeneration++;
         Skin skin = new Skin(key, new Slot(index, this.lastGeneration), part);
         skin.lastDrawn = request.lastAsked;
-        skin.priority = room == Room.PRIORITY;
+        skin.lastAsked = request.lastAsked;
+        skin.lastPriority = room == Room.PRIORITY ? request.lastAsked : NEVER;
         part.baked.put(key, skin);
         while (this.slots.size() <= index) {
             this.slots.add(null);
@@ -439,7 +560,7 @@ public final class BakeCache {
             case PRIORITY ->
                     this.coloured.baked.size() < this.priorityCeiling
                             || idle(this.coloured, frame, true) != null;
-            case PLAIN -> this.coloured.inView(frame) < this.size;
+            case PLAIN -> hasPlainPlace(frame);
         };
     }
 
@@ -466,8 +587,9 @@ public final class BakeCache {
 
     /**
      * A slot for an animal that always gets its own skin: it takes the place of a plain skin that
-     * is out of view, then the cache grows, and at the ceiling the priority skin that is out of
-     * view longest gives way.
+     * is out of view, then the cache grows, and at the ceiling it takes the place of the priority
+     * skin that is out of view longest. With none of these it waits until a skin in view gave way
+     * ({@link #makeWay}).
      */
     private int priorityIndex(long frame) {
         int baked = this.coloured.baked.size();
@@ -481,12 +603,7 @@ public final class BakeCache {
         if (baked < this.priorityCeiling) {
             return freeIndex(this.coloured);
         }
-        index = evicted(idle(this.coloured, frame, true));
-        if (index == NO_SLOT && !this.ceilingNoticed) {
-            this.ceilingNoticed = true;
-            this.notices.accept(RenderNotices.Reason.BAKE_CEILING);
-        }
-        return index;
+        return evicted(idle(this.coloured, frame, true));
     }
 
     /**
@@ -495,13 +612,18 @@ public final class BakeCache {
      * there is a place, so a new edited animal finds room again.
      */
     private int plainIndex(long frame) {
-        if (this.coloured.inView(frame) >= this.size) {
+        if (!hasPlainPlace(frame)) {
             return NO_SLOT;
         }
         while (this.coloured.baked.size() >= this.size) {
             evicted(plainOrAnyIdle(frame));
         }
         return freeIndex(this.coloured);
+    }
+
+    /** A PRIORITY key that waits has a claim on a slot, so it counts as a skin in view. */
+    private boolean hasPlainPlace(long frame) {
+        return this.coloured.inView(frame) + this.coloured.waitingFor(Room.PRIORITY) < this.size;
     }
 
     private @Nullable Skin plainOrAnyIdle(long frame) {
@@ -514,7 +636,7 @@ public final class BakeCache {
         Skin oldest = null;
         for (Skin skin : part.baked.values()) {
             if (!isRecent(skin.lastDrawn, frame)
-                    && (priorityToo || !skin.priority)
+                    && (priorityToo || skin.lastPriority == NEVER)
                     && (oldest == null || skin.lastDrawn < oldest.lastDrawn)) {
                 oldest = skin;
             }
@@ -663,6 +785,17 @@ public final class BakeCache {
             return null;
         }
 
+        /** How many keys of a room wait. */
+        private int waitingFor(Room room) {
+            int count = 0;
+            for (Request request : this.waiting.values()) {
+                if (request.room == room) {
+                    count++;
+                }
+            }
+            return count;
+        }
+
         /** How many skins an animal drew in the last frames. */
         private int inView(long frame) {
             int count = 0;
@@ -709,8 +842,18 @@ public final class BakeCache {
         private final BakeKey key;
         private final Slot slot;
         private final Part part;
+
+        /** The last frame that drew it, as the look of an animal or as an old one. */
         private long lastDrawn;
-        private boolean priority;
+
+        /** The last frame in which it was the look of an animal. */
+        private long lastAsked;
+
+        /** The last frame in which it was the look of an animal of PRIORITY, or {@link #NEVER}. */
+        private long lastPriority;
+
+        /** Whether its slot goes to a PRIORITY key that waits, as soon as nobody draws it. */
+        private boolean givesWay;
 
         private Skin(BakeKey key, Slot slot, Part part) {
             this.key = Objects.requireNonNull(key, "key");

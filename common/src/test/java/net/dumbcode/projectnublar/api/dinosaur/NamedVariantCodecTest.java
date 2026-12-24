@@ -210,6 +210,8 @@ class NamedVariantCodecTest {
         expected.writeVarInt(1);
         expected.writeUtf("agility");
         expected.writeDouble(10);
+        // The count of the views of other dinosaurs.
+        expected.writeVarInt(0);
         RegistryFriendlyByteBuf buf = newBuffer();
 
         EditViewPayload.STREAM_CODEC.encode(buf, view);

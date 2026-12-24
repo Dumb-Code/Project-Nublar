@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -13,10 +14,15 @@ import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SkinData;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
@@ -45,7 +51,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>The glow marks are a file: {@code
  *       textures/entity/<species>/glow/<model>_<sex>_glowmask.png}. A model with no such file has
  *       no glow marks, and nothing asks for the texture.
- *   <li>The eyelids are the file of the eyelid row of the skin set.
+ *   <li>The eyelids are the file of the eyelid row of the skin set. When the player picked the
+ *       colour of another skin set for them, code makes the same lids in that colour.
  * </ul>
  *
  * <p>A pass is made when an animal first asks for it, and kept. So an animal that asks in each
@@ -61,6 +68,9 @@ public final class GlowMasks {
 
     /** Where the texture manager has the eyeshine textures. No name of a mask ends in "_e". */
     private static final String EYESHINE_FOLDER = "dino_eyeshine/";
+
+    /** Where it has the eyelids in the colour of another skin set. */
+    private static final String EYELIDS_FOLDER = "dino_eyelids/";
 
     /** What a texel of a glow mask must not be: it draws as black in full light. */
     private static final int OPAQUE_BLACK = 0xFF000000;
@@ -119,6 +129,10 @@ public final class GlowMasks {
          */
         @Nullable
         Picture read(Identifier file) throws IOException;
+
+        /** Returns the pigment table of a species, or null when it has none. */
+        @Nullable
+        PigmentTable pigments(Identifier species);
 
         /** Gives the texture manager a picture under a name, in place of the one before. */
         void upload(Identifier name, Picture picture);
@@ -189,16 +203,27 @@ public final class GlowMasks {
     }
 
     /**
-     * Returns the pass of the closed eyelids of an animal. It does not ask whether the eyes are
-     * closed now: the caller leaves the pass out for an animal that is awake, and for one that
-     * shows a pigment condition, which has its closed eyes in its skin.
+     * Returns the pass of the closed eyelids of an animal: those of the skin set that it wears, in
+     * the colour that the player picked. It does not ask whether the eyes are closed now: the
+     * caller leaves the pass out for an animal that is awake, and for one that shows a pigment
+     * condition, which has its closed eyes in its skin.
      *
      * @param animal an animal of the world or of a screen
      * @return the pass, the same object each time; null when its skin set has no eyelid row, and
      *     until its layer files are read and its mask is made
      */
     public static @Nullable Pass eyelids(Dinosaur animal) {
-        return INSTANCE.eyelids(INSTANCE.skinOf(animal));
+        String colours = eyelidColoursOf(animal.getDinoData(), animal.skinSet().id());
+        return INSTANCE.eyelids(INSTANCE.skinOf(animal), colours);
+    }
+
+    /**
+     * Returns the id of the skin set that the eyelids of an animal have their colour from: the pick
+     * of the player, else the set that the animal wears. It makes no object.
+     */
+    static String eyelidColoursOf(DinoData genome, String wornSet) {
+        LayerPicks picks = genome.lookChoices().phenotype().layers().orElse(null);
+        return picks == null ? wornSet : picks.fixedLayers().getOrDefault(EYELIDS, wornSet);
     }
 
     /**
@@ -213,7 +238,7 @@ public final class GlowMasks {
 
     /**
      * Forgets every mask and every model surface, and frees the textures. Call it after GeckoLib
-     * loaded its models again, and when the client leaves a server.
+     * loaded its models again, and when the client leaves a level or a server.
      */
     public static void reload() {
         INSTANCE.forgetAll();
@@ -229,7 +254,8 @@ public final class GlowMasks {
             // The model that the skin is painted for, as SkinLooks draws it.
             Identifier model = files.model() == null ? animal.modelOfSpecies() : files.model();
             SpeciesProjection projection = Dinosaur.speciesProjection(animal.getType());
-            skin = add(new Skin(species, sex, files, model, shineOf(projection)));
+            String set = animal.skinSet().id();
+            skin = add(new Skin(species, set, sex, files, model, shineOf(projection)));
         }
         return skin;
     }
@@ -271,13 +297,18 @@ public final class GlowMasks {
         return skin.glowMarks.pass;
     }
 
-    /** Does the work of {@link #eyelids(Dinosaur)}. */
+    /**
+     * Does the work of {@link #eyelids(Dinosaur)}.
+     *
+     * @param colours the id of the skin set that gives the lids their colour
+     */
     @Nullable
-    Pass eyelids(Skin skin) {
-        if (skin.eyelids.isOpen) {
-            makeEyelids(skin);
+    Pass eyelids(Skin skin, String colours) {
+        Answer eyelids = skin.eyelids.computeIfAbsent(colours, _ -> new Answer());
+        if (eyelids.isOpen) {
+            makeEyelids(skin, colours, eyelids);
         }
-        return skin.eyelids.pass;
+        return eyelids.pass;
     }
 
     /** Does the work of {@link #forget}. */
@@ -344,9 +375,13 @@ public final class GlowMasks {
 
     /** A name for each model and eyes file: the game keeps a render type for each name for good. */
     private static Identifier eyeshineName(Identifier model, Identifier eyesFile) {
-        String path = eyesFile.getPath();
-        String eyes = path.substring(SKIN_FOLDER.length(), path.length() - PICTURE.length());
-        return eyesFile.withPath(EYESHINE_FOLDER + model.getPath() + "/" + eyes);
+        return eyesFile.withPath(EYESHINE_FOLDER + model.getPath() + "/" + nameOf(eyesFile));
+    }
+
+    /** The path of a layer file, without the folder of all skins and the ending. */
+    private static String nameOf(Identifier file) {
+        String path = file.getPath();
+        return path.substring(SKIN_FOLDER.length(), path.length() - PICTURE.length());
     }
 
     private @Nullable Pass glowMarksOf(Skin skin) {
@@ -388,10 +423,10 @@ public final class GlowMasks {
     /**
      * Makes the eyelids, or leaves them open while their file is not read or it is not their turn.
      */
-    private void makeEyelids(Skin skin) {
+    private void makeEyelids(Skin skin, String colours, Answer eyelids) {
         Identifier file = skin.file(EYELIDS);
         if (file == null) {
-            skin.eyelids.close(null);
+            eyelids.close(null);
             return;
         }
         SparseLayer lids = this.game.layer(file);
@@ -399,14 +434,61 @@ public final class GlowMasks {
             startMask();
             // The pass has the cutout type, so a texel that is too faint for the layer never shows.
             ModelSurface surface = this.game.surface(skin.model, ModelSurfaces.SKIN_SIZE);
-            Occupancy texels = Picture.of(lids).occupancy();
-            skin.eyelids.close(new Pass(file, BoneMask.scan(surface, texels)));
+            BoneMask bones = BoneMask.scan(surface, Picture.of(lids).occupancy());
+            eyelids.close(new Pass(eyelidTexture(skin, file, lids, colours), bones));
         }
+    }
+
+    /**
+     * Returns the texture of the lids: their file, or the same lids in the colour that they have in
+     * another skin set. The rule is that of a detail layer in a baked skin ({@link SkinLooks}): the
+     * file of the worn set gives the shape, and a set with no lids of its own changes nothing.
+     */
+    private Identifier eyelidTexture(Skin skin, Identifier file, SparseLayer lids, String colours) {
+        Identifier source = eyelidFileOf(skin, colours);
+        // The files of a species are read together, so one that is not here cannot be read.
+        SparseLayer named = source == null || source.equals(file) ? null : this.game.layer(source);
+        int movesTo = named == null ? BakeLayer.NO_MOVE : LookSources.middleOf(named);
+        if (movesTo == BakeLayer.NO_MOVE) {
+            return file;
+        }
+
+        SparseLayer coloured =
+                LookSources.moved(
+                        lids,
+                        EYELIDS,
+                        movesTo,
+                        pigmentsOf(skin, skin.set, file),
+                        pigmentsOf(skin, colours, source));
+        Identifier name = file.withPath(EYELIDS_FOLDER + nameOf(file) + "/" + nameOf(source));
+        this.game.upload(name, Picture.of(coloured));
+        skin.textures.add(name);
+        return name;
+    }
+
+    /** The eyelid file of a skin set for its own model, or null; for a broken set the base one. */
+    private static @Nullable Identifier eyelidFileOf(Skin skin, String set) {
+        SkinFiles.Resolved files = SkinFiles.of(skin.species, set, skin.sex);
+        return files.file(EYELIDS, files.model());
+    }
+
+    /**
+     * The entry of the pigment table that describes the paints of an eyelid file, or null for none.
+     * An animal of a broken skin set has the file of the base set, so it has that entry too.
+     */
+    private PigmentTable.@Nullable Skin pigmentsOf(Skin skin, String set, Identifier file) {
+        PigmentTable table = this.game.pigments(skin.species);
+        if (table == null) {
+            return null;
+        }
+        boolean isOfBase = file.equals(eyelidFileOf(skin, SkinSets.BASE));
+        return table.skin(isOfBase ? SkinSets.BASE : set, skin.sex).orElse(null);
     }
 
     /** The passes of the animals of one species, skin set and sex. */
     static final class Skin {
         private final Identifier species;
+        private final String set;
         private final Gender sex;
         private final SkinFiles.Resolved files;
         private final Identifier model;
@@ -414,7 +496,9 @@ public final class GlowMasks {
 
         private final Answer eyeshine = new Answer();
         private final Answer glowMarks = new Answer();
-        private final Answer eyelids = new Answer();
+
+        /** The eyelids by the id of the skin set that gives them their colour. */
+        private final Map<String, Answer> eyelids = new HashMap<>();
 
         /** The names of the textures that go with this skin. */
         private final List<Identifier> textures = new ArrayList<>();
@@ -423,6 +507,7 @@ public final class GlowMasks {
          * Creates a skin with no pass made.
          *
          * @param species the species' entity type id
+         * @param set the id of the skin set
          * @param sex the sex
          * @param files the checked files of the skin set
          * @param model the model that the animals draw
@@ -430,11 +515,13 @@ public final class GlowMasks {
          */
         Skin(
                 Identifier species,
+                String set,
                 Gender sex,
                 SkinFiles.Resolved files,
                 Identifier model,
                 SpeciesData.@Nullable Eyeshine shine) {
             this.species = species;
+            this.set = set;
             this.sex = sex;
             this.files = files;
             this.model = model;
@@ -482,6 +569,11 @@ public final class GlowMasks {
                     NativeImage image = NativeImage.read(stream)) {
                 return new Picture(image.getPixels(), image.getWidth(), image.getHeight());
             }
+        }
+
+        @Override
+        public @Nullable PigmentTable pigments(Identifier species) {
+            return PigmentTables.of(species);
         }
 
         @Override

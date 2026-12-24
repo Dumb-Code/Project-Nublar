@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntBinaryOperator;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.CarcassRules;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
@@ -90,7 +91,7 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
      * @param skin the pigment table entry of the skin set whose file it draws, or null for none
      * @param named the entry of the skin set that a moved detail has its colour from; null for none
      *     and for every other layer
-     * @param hides the bones on which no layer under this one shows; empty for most
+     * @param hides the bones on which no other layer shows, whatever its place; empty for most
      * @param second its colour on the second half of a chimera; for any other animal that of the
      *     whole body
      */
@@ -148,6 +149,32 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
     }
 
     /**
+     * Returns the texels of a detail layer in the colour that the layer has in another skin set, as
+     * the skin of an animal with no condition lays them. Its shape and its shading stay.
+     *
+     * @param painted the layer file that draws
+     * @param layer the layer name
+     * @param movesTo the middle colour of the layer in the other set
+     * @param skin the pigment table entry of the set whose file draws, or null for none
+     * @param named the entry of the other set, or null for none
+     */
+    static SparseLayer moved(
+            SparseLayer painted,
+            String layer,
+            int movesTo,
+            PigmentTable.@Nullable Skin skin,
+            PigmentTable.@Nullable Skin named) {
+        IntBinaryOperator recolour =
+                PigmentTint.forMovedDetail(
+                        skin, named, layer, middleOf(painted), movesTo, List.of(), false, 0);
+        int[] argb = new int[painted.width() * painted.height()];
+        for (int i = 0; i < painted.size(); i++) {
+            argb[painted.index(i)] = recolour.applyAsInt(painted.argb(i), 0);
+        }
+        return SparseLayer.of(argb, painted.width(), painted.height());
+    }
+
+    /**
      * One half of the body, or the whole one of an animal that is no chimera.
      *
      * @param look its pigment look
@@ -189,10 +216,10 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
 
     private List<LayerCompositor.Source> wholeBody(Side body) {
         List<LayerCompositor.Source> sources = new ArrayList<>(this.rows.size());
-        for (int i = 0; i < this.rows.size(); i++) {
-            SparseLayer painted = this.texels.get(this.rows.get(i).layer().texture());
+        for (Row row : this.rows) {
+            SparseLayer painted = this.texels.get(row.layer().texture());
             if (painted != null) {
-                sources.add(new LayerCompositor.Source(half(i, painted, body), null, null));
+                sources.add(new LayerCompositor.Source(half(row, painted, body), null, null));
             }
         }
         return sources;
@@ -207,8 +234,7 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
         Occupancy secondEye = eyeTexels(second.leftEye());
         PatchMask split = split(second, secondEye);
         List<LayerCompositor.Source> sources = new ArrayList<>(this.rows.size() + 1);
-        for (int i = 0; i < this.rows.size(); i++) {
-            Row row = this.rows.get(i);
+        for (Row row : this.rows) {
             SparseLayer painted = this.texels.get(row.layer().texture());
             if (painted == null) {
                 continue;
@@ -217,13 +243,13 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
                 // The split does not part the eyes: across the body both lie on one half.
                 sources.add(
                         new LayerCompositor.Source(
-                                without(secondEye, half(i, painted, main)), null, null));
+                                without(secondEye, half(row, painted, main)), null, null));
                 sources.add(
                         new LayerCompositor.Source(
                                 secondEye(row, painted, secondEye, other), null, null));
             } else {
-                LayerCompositor.Half onOther = split == null ? null : half(i, painted, other);
-                sources.add(new LayerCompositor.Source(half(i, painted, main), onOther, split));
+                LayerCompositor.Half onOther = split == null ? null : half(row, painted, other);
+                sources.add(new LayerCompositor.Source(half(row, painted, main), onOther, split));
             }
         }
         return sources;
@@ -239,10 +265,9 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
     }
 
     /** One layer on one half of the body, before the split leaves a part of it out. */
-    private LayerCompositor.Half half(int place, SparseLayer painted, Side side) {
-        Row row = this.rows.get(place);
+    private LayerCompositor.Half half(Row row, SparseLayer painted, Side side) {
         return new LayerCompositor.Half(
-                shown(place, painted, side.look().growth()),
+                shown(row, painted, side.look().growth()),
                 recolour(row, painted, side),
                 side.passesOf(row),
                 row.takesPatches() ? side.patch() : null);
@@ -374,23 +399,33 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
 
     // The texels
 
-    /** The texels of a layer that show: a grown pattern, without the bones that a row hides. */
-    private SparseLayer shown(int place, SparseLayer painted, LookPart.@Nullable Growth growth) {
-        Row row = this.rows.get(place);
-        SparseLayer shown = painted;
+    /**
+     * The texels of a layer that show: a grown pattern, without the bones that another row hides.
+     * The player can move a crest of another skin set down, so it hides the crest of the body in
+     * the layers over it too.
+     */
+    private SparseLayer shown(Row row, SparseLayer painted, LookPart.@Nullable Growth growth) {
         // The baker leaves a layer of another size than the base out.
         if (!isSkin(painted)) {
-            return shown;
+            return painted;
         }
+        SparseLayer shown = painted;
         if (growth != null && row.isAbundant()) {
-            shown = PatchMask.grown(surface(), shown, growth.growth(), growth.seed());
+            Occupancy look = texelsOf(skinSize(), _ -> true);
+            shown = PatchMask.grown(surface(), shown, look, growth.growth(), growth.seed());
         }
-        for (Row above : this.rows.subList(place + 1, this.rows.size())) {
-            if (!above.hides().isEmpty() && this.texels.get(above.layer().texture()) != null) {
-                shown = shown.without(texelsOn(surface(), above.hides()));
+        for (Row other : this.rows) {
+            if (other != row && !other.hides().isEmpty() && laid(other) != null) {
+                shown = shown.without(texelsOn(surface(), other.hides()));
             }
         }
         return shown;
+    }
+
+    /** The texels of a row; null when the baker leaves it out: no file, or one of another size. */
+    private @Nullable SparseLayer laid(Row row) {
+        SparseLayer painted = this.texels.get(row.layer().texture());
+        return painted != null && isSkin(painted) ? painted : null;
     }
 
     /** Whether a layer has the size of a square skin: then the faces of the model fit on it. */
@@ -475,9 +510,8 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
     /** The texels of one eye on the drawn model, or null when no eyes layer fits the skin. */
     private @Nullable Occupancy eyeTexels(boolean left) {
         for (Row row : this.rows) {
-            SparseLayer eyes =
-                    row.name().equals(EYES) ? this.texels.get(row.layer().texture()) : null;
-            if (eyes != null && isSkin(eyes)) {
+            SparseLayer eyes = row.name().equals(EYES) ? laid(row) : null;
+            if (eyes != null) {
                 // Only the places of the mask count here, not its shine.
                 return EyeshineMask.eyeshine(eyes, surface(), 0, 0).eyeTexels(left);
             }
@@ -496,13 +530,17 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
 
     /** The painted texels of the eyes of the drawn model; none when they do not fit the skin. */
     private Occupancy eyes(int size) {
+        return texelsOf(size, row -> row.name().equals(EYES));
+    }
+
+    /** The painted texels of the rows that pass the test and that the baker lays. */
+    private Occupancy texelsOf(int size, Predicate<Row> which) {
         int[] argb = new int[size * size];
         for (Row row : this.rows) {
-            SparseLayer eyes =
-                    row.name().equals(EYES) ? this.texels.get(row.layer().texture()) : null;
-            if (eyes != null && isSkin(eyes)) {
-                for (int i = 0; i < eyes.size(); i++) {
-                    argb[eyes.index(i)] = eyes.argb(i);
+            SparseLayer painted = which.test(row) ? laid(row) : null;
+            if (painted != null) {
+                for (int i = 0; i < painted.size(); i++) {
+                    argb[painted.index(i)] = painted.argb(i);
                 }
             }
         }
