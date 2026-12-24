@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:wireblockstakenbyacommandbeforearaptorthatwalksroundafenceletitthroughwithinfortyticks",
+  "function": "projectnublar:wireblockstakenbyacommandbeforearaptorthatwalksroundafenceletitthroughwithinfortyticks",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

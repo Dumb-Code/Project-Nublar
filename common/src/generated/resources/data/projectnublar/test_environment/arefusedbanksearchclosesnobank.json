@@ -1,5 +1,15 @@
 {
-  "type": "projectnublar:server_config",
-  "path": "ai.path_budget_per_tick",
-  "value": "4"
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "projectnublar:server_config",
+      "path": "ai.path_budget_per_tick",
+      "value": "4"
+    },
+    {
+      "type": "projectnublar:server_config",
+      "path": "water.bank_search_radius",
+      "value": "18"
+    }
+  ]
 }

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:acancelledfallbackdelaysnootheranimal",
+  "function": "projectnublar:acancelledfallbackdelaysnootheranimal",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

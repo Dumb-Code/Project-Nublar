@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twoherdsthatmeetheadonbothgettotheotherside",
+  "function": "projectnublar:twoherdsthatmeetheadonbothgettotheotherside",
+  "max_ticks": 2600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

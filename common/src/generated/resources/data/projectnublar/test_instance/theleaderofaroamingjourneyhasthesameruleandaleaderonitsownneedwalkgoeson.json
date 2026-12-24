@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theleaderofaroamingjourneyhasthesameruleandaleaderonitsownneedwalkgoeson",
+  "function": "projectnublar:theleaderofaroamingjourneyhasthesameruleandaleaderonitsownneedwalkgoeson",
+  "max_ticks": 2400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}
