@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.locks.LockSupport;
 import net.dumbcode.projectnublar.entity.vehicle.TruckEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
@@ -16,7 +15,6 @@ import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -261,7 +259,7 @@ public final class VehiclePortalGameTests {
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         helper.startSequence()
                 .thenExecuteAfter(3, () -> exit.send(jeep))
-                .thenWaitUntil(() -> patiently(() -> assertNoRoomTexts(helper, driver, 1)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> assertNoRoomTexts(helper, driver, 1)))
                 .thenExecute(() -> {
                     helper.assertFalse(jeep.isRemoved(), "the Jeep went");
                     helper.assertTrue(
@@ -294,7 +292,7 @@ public final class VehiclePortalGameTests {
                             exit.send(one);
                             exit.send(other);
                         })
-                .thenWaitUntil(() -> patiently(() -> exit.arrived(one)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(one)))
                 .thenExecute(() -> {
                     VehicleEntity first = exit.arrived(one);
                     VehicleEntity second = exit.arrived(other);
@@ -342,7 +340,7 @@ public final class VehiclePortalGameTests {
                 })
                 // It has left the portal for the 10 ticks of vanilla's cooldown.
                 .thenExecuteAfter(12, () -> exit.send(jeep))
-                .thenWaitUntil(() -> patiently(() -> assertNoRoomTexts(helper, driver, 2)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> assertNoRoomTexts(helper, driver, 2)))
                 .thenExecute(() -> {
                     helper.assertFalse(jeep.isRemoved(), "the Jeep went at the second try");
                     exit.clear();
@@ -361,15 +359,15 @@ public final class VehiclePortalGameTests {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         VehicleEntity[] parked = new VehicleEntity[1];
         helper.startSequence()
-                .thenWaitUntil(() -> patiently(exit::assertTicks))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(exit::assertTicks))
                 .thenExecute(() -> parked[0] = exit.park(VehicleKind.JEEP, UUID.randomUUID()))
                 .thenExecuteAfter(3, () -> exit.force(false))
                 .thenWaitUntil(() ->
-                        patiently(() ->
+                        VehicleTestRig.patiently(() ->
                                 helper.assertTrue(
                                         parked[0].isRemoved(), "the parked Jeep is loaded")))
                 .thenExecute(() -> exit.send(jeep))
-                .thenWaitUntil(() -> patiently(() -> exit.arrived(jeep)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(jeep)))
                 .thenExecute(() -> {
                     VehicleEntity there = exit.arrived(jeep);
                     VehicleEntity back = exit.arrived(parked[0]);
@@ -396,7 +394,7 @@ public final class VehiclePortalGameTests {
         Vec3[] way = {Vec3.ZERO};
         helper.startSequence()
                 .thenExecuteAfter(3, () -> exit.send(jeep))
-                .thenWaitUntil(() -> patiently(() -> exit.arrivedFor(jeep, 40)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrivedFor(jeep, 40)))
                 .thenExecute(() -> exit.assertAt(exit.arrived(jeep), Vec3.ZERO))
                 .thenExecuteFor(20, () -> way[0] = way[0].add(driver.honestTicks(CarInput.GAS, 1)))
                 .thenExecute(() -> {
@@ -453,7 +451,7 @@ public final class VehiclePortalGameTests {
         Player passenger = passengerOf(helper, jeep, 2);
         Vec3 to = exit.place.add(0.0, 7.0, 0.0);
         helper.startSequence()
-                .thenWaitUntil(() -> patiently(exit::assertTicks))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(exit::assertTicks))
                 .thenExecuteAfter(
                         3,
                         () -> {
@@ -500,7 +498,7 @@ public final class VehiclePortalGameTests {
                                     "he has no outside view, so this test shows nothing");
                             exit.send(jeep);
                         })
-                .thenWaitUntil(() -> patiently(() -> exit.arrived(jeep)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(jeep)))
                 .thenExecute(() -> {
                     VehicleEntity there = exit.arrived(jeep);
                     assertSeats(helper, there, driver, null, null);
@@ -551,7 +549,7 @@ public final class VehiclePortalGameTests {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         helper.startSequence()
-                .thenWaitUntil(() -> patiently(exit::assertTicks))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(exit::assertTicks))
                 .thenExecute(() -> exit.park(VehicleKind.JEEP, jeep.getUUID()))
                 .thenExecuteFor(TRIP_TICKS, () -> exit.send(jeep))
                 .thenExecute(() -> {
@@ -571,7 +569,7 @@ public final class VehiclePortalGameTests {
         exit.force(true);
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         helper.startSequence()
-                .thenWaitUntil(() -> patiently(exit::assertTicks))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(exit::assertTicks))
                 .thenExecute(() -> exit.park(VehicleKind.JEEP, jeep.getUUID()))
                 .thenExecuteAfter(
                         3,
@@ -619,7 +617,7 @@ public final class VehiclePortalGameTests {
                                     jeep.portalProcess == null, "the nose is in the portal");
                         })
                 .thenExecuteFor(2, () -> drive(jeep, driver, 0.5))
-                .thenWaitUntil(() -> patiently(() -> exit.arrived(jeep)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(jeep)))
                 .thenExecute(() -> {
                     exit.assertAt(exit.arrived(jeep), Vec3.ZERO);
                     exit.putOut();
@@ -640,7 +638,7 @@ public final class VehiclePortalGameTests {
                 .thenIdle(2)
                 .thenExecuteFor(3, () -> drive(jeep, driver, 0.5))
                 // It stands in the portal in which it came out, and stays there.
-                .thenWaitUntil(() -> patiently(() -> exit.arrivedFor(jeep, 40)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrivedFor(jeep, 40)))
                 .thenExecute(() -> {
                     there[0] = exit.arrived(jeep);
                     exit.assertAt(there[0], Vec3.ZERO);
@@ -648,7 +646,7 @@ public final class VehiclePortalGameTests {
                 })
                 .thenExecuteFor(5, () -> drive(there[0], driver, 0.5))
                 .thenWaitUntil(() ->
-                        patiently(() ->
+                        VehicleTestRig.patiently(() ->
                                 helper.assertFalse(
                                         there[0].isOnPortalCooldown(), "it still has to wait")))
                 .thenExecuteFor(
@@ -659,7 +657,7 @@ public final class VehiclePortalGameTests {
                             }
                         })
                 .thenWaitUntil(() ->
-                        patiently(() -> helper.assertTrue(there[0].isRemoved(), "still there")))
+                        VehicleTestRig.patiently(() -> helper.assertTrue(there[0].isRemoved(), "still there")))
                 .thenExecute(() -> {
                     Entity home = helper.getLevel().getEntity(jeep.getUUID());
                     if (!(home instanceof VehicleEntity back)) {
@@ -696,7 +694,7 @@ public final class VehiclePortalGameTests {
                             jeep.car().speed = 8.0;
                             jeep.car().oldSpeed = 8.0;
                         })
-                .thenWaitUntil(() -> patiently(() -> exit.arrivedFor(jeep, 40)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrivedFor(jeep, 40)))
                 .thenExecute(() -> {
                     VehicleEntity there = exit.arrived(jeep);
                     exit.assertAt(there, Vec3.ZERO);
@@ -728,7 +726,7 @@ public final class VehiclePortalGameTests {
         driver.setYRot(vehicle.getYRot() + 10.0F);
         helper.startSequence()
                 .thenExecuteAfter(3, () -> exit.send(vehicle))
-                .thenWaitUntil(() -> patiently(() -> exit.arrived(vehicle)))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(vehicle)))
                 .thenExecute(() -> {
                     VehicleEntity there = exit.arrived(vehicle);
                     exit.assertAt(there, expected);
@@ -746,19 +744,6 @@ public final class VehiclePortalGameTests {
         helper.assertTrue(
                 Math.abs(Mth.wrapDegrees(angle - expected)) < SAME_PLACE,
                 what + " is " + angle + ", not " + expected);
-    }
-
-    /**
-     * Gives the disk and the world's own threads some time when a check fails: the GameTest server
-     * makes no pause between two ticks, so a hundred of them can pass before a chunk is there.
-     */
-    private static void patiently(Runnable check) {
-        try {
-            check.run();
-        } catch (GameTestAssertException notYet) {
-            LockSupport.parkNanos(5_000_000L);
-            throw notYet;
-        }
     }
 
     /** Sends the next move of a driver's client, straight along the way to the south. */

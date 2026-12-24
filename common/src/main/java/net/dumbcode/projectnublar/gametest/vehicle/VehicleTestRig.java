@@ -6,12 +6,14 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -124,6 +126,19 @@ public final class VehicleTestRig {
      */
     public static void hold(VehicleEntity vehicle, int heldBits) {
         vehicle.testKeys = heldBits;
+    }
+
+    /**
+     * Gives the disk and the world's own threads some time when a check fails: the GameTest server
+     * makes no pause between two ticks, so a hundred of them can pass before a chunk is there.
+     */
+    static void patiently(Runnable check) {
+        try {
+            check.run();
+        } catch (GameTestAssertException notYet) {
+            LockSupport.parkNanos(5_000_000L);
+            throw notYet;
+        }
     }
 
     /**
