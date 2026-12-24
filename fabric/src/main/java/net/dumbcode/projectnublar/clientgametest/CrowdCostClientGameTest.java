@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -20,6 +21,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -43,10 +45,6 @@ import net.minecraft.world.phys.Vec3;
  *       1280 x 720 pixels with the graphics of the client tests.
  *   <li>Both again in a window of 2560 x 1440 pixels with the Fancy graphics, as the lead plays,
  *       and then with every graphics option at its most and 32 chunks of distance.
- *   <li>Both in a regular world of a fixed seed, with its hills, trees, water, caves and mobs, in a
- *       clearing at the place where a new player starts, seen from a little above the head of a
- *       player with the land up to the horizon behind them: 2560 x 1440 pixels, on Fancy with the
- *       16 chunks that this preset has, and with every option at its most.
  * </ul>
  *
  * <p>Each herd first stands in view once with no line, in both versions. Else the first line, that
@@ -139,22 +137,24 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                     run.crowds();
                 }
             }
-            regularWorld(context);
         }
     }
 
-    private static void regularWorld(ClientGameTestContext context) {
-        try (TestSingleplayerContext world =
-                context.worldBuilder()
-                        .setUseConsistentSettings(false)
-                        .adjustSettings(CrowdCostClientGameTest::regular)
-                        .create()) {
+    /** The herds in a regular world, for {@link CrowdRegularWorldClientGameTest}. */
+    static void regularWorld(ClientGameTestContext context) {
+        try (Restore _ = FramePerformance.fixedSettings(context);
+                TestSingleplayerContext world =
+                        context.worldBuilder()
+                                .setUseConsistentSettings(false)
+                                .adjustSettings(CrowdCostClientGameTest::regular)
+                                .create()) {
             StillAnimalScene scene = new StillAnimalScene(context, world);
             scene.eggs.input.command("time set 1000");
             scene.eggs.input.command("weather clear");
             Run run = new Run(scene, clearing(scene), true);
             try (Restore _ = scene.noHud();
                     Restore _ = scene.eggs.processor.window(LARGE_WINDOW)) {
+                run.warmUp();
                 try (Restore _ =
                         FramePerformance.graphics(context, GraphicsPreset.FANCY, FANCY_CHUNKS)) {
                     run.herdsNow("REGULAR WORLD, FANCY");
@@ -295,14 +295,14 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 placeHerds();
                 this.context.waitTicks(SKIN_TICKS);
                 frames.warmUp("the herds", WARM_UP_FRAMES);
-                this.scene.eggs.clear();
+                clearDinosaurs();
                 lookAtCrowd();
                 add(Crowd.rows(0, UNEDITED, false));
                 frames.warmUp("the unedited crowd", WARM_UP_FRAMES);
-                this.scene.eggs.clear();
+                clearDinosaurs();
                 add(Crowd.rows(0, EDITED, true));
                 frames.warmUp("the edited crowd", WARM_UP_FRAMES);
-                this.scene.eggs.clear();
+                clearDinosaurs();
             }
         }
 
@@ -325,7 +325,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                         "view with 20 Gallimimus and 10 Dilophosaurus, " + name,
                         HerdCostCases.GALLIMIMUS + HerdCostCases.DILOPHOSAURUS);
             }
-            this.scene.eggs.clear();
+            clearDinosaurs();
         }
 
         void crowds() {
@@ -338,11 +338,35 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 if (this.isLow) {
                     ClientGameTestScreenshots.capture(this.context, "f24_regular_world");
                 }
-                this.scene.eggs.clear();
+                clearDinosaurs();
                 add(Crowd.rows(0, EDITED, true));
                 settled(frames, EDITED + " edited settled", EDITED);
-                this.scene.eggs.clear();
+                clearDinosaurs();
             }
+        }
+
+        /** Discards the dinosaurs. The mobs of a regular world stay, as they belong to its cost. */
+        private void clearDinosaurs() {
+            this.scene.eggs.onServer(level -> {
+                List<Dinosaur> dinosaurs = new ArrayList<>();
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof Dinosaur dinosaur) {
+                        dinosaurs.add(dinosaur);
+                    }
+                }
+                dinosaurs.forEach(Entity::discard);
+                return dinosaurs.size();
+            });
+            this.context.waitFor(
+                    client -> {
+                        for (Entity entity : client.level.entitiesForRendering()) {
+                            if (entity instanceof Dinosaur) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    },
+                    CLIENT_TIMEOUT_TICKS);
         }
 
         private FramePerformance timer() {

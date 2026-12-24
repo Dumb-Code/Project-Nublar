@@ -2470,6 +2470,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeGenerator
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeTabNamesClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/Crowd.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CrowdCostClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CrowdRegularWorldClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CullingClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DinosaurPasses.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DinosaurRecolourClientGameTest.java
