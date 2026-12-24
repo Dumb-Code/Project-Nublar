@@ -162,6 +162,7 @@ public class ModLangProvider extends LanguageProvider {
         add("item.projectnublar.dev_filter", "Dev Filter");
         add("item.projectnublar.dev_ssd", "Dev SSD");
         add("tooltip.projectnublar.egg.more", "and %s more…");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.percent", " · %s%%");
         addConfigNames();
         add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");
