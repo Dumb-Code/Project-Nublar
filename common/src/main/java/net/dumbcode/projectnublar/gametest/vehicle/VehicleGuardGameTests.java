@@ -10,8 +10,11 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -21,7 +24,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * likes ({@link VehicleTestRig.Connected#move}). The server's guard sees the packets only.
  *
  * <p>With the start values the guard gives a Jeep 1.925 blocks of way and 13.27 degrees of turn per
- * server tick, and saves up 4 ticks of both: 7.7 blocks and 53 degrees.
+ * server tick, and saves up 10 ticks of both: 19.25 blocks and 132 degrees.
  */
 public final class VehicleGuardGameTests {
     private static final BlockPos ARENA_PLACE = new BlockPos(12, 1, 12);
@@ -37,7 +40,10 @@ public final class VehicleGuardGameTests {
     private static final int START_TICKS = 2;
 
     /** After so many quiet ticks a driver has all of his allowance again. */
-    private static final int QUIET_TICKS = 5;
+    private static final int QUIET_TICKS = 11;
+
+    /** How high {@link Drive#flyUp} goes, in blocks. */
+    private static final double FLOWN_UP = 2.9;
 
     private static final double EXACT = 1.0E-4;
 
@@ -90,6 +96,23 @@ public final class VehicleGuardGameTests {
                     drive.assertNeverSetBack();
                     drive.assertWent(28.0, 0.0, 0.0, 0.1);
                 })
+                .thenSucceed();
+    }
+
+    /** The server or the connection stops for half a second: 10 ticks at 28 blocks per second. */
+    public static void anHonestJeepWithTenLatePacketsInOneTickIsNeverSetBack(
+            GameTestHelper helper) {
+        pave(helper);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            drive.driver.rollAt(28.0);
+                            drive.driver.honestTicks(CarInput.GAS, 10);
+                            drive.assertNeverSetBack();
+                            drive.assertWent(14.0, 0.0, 0.0, 0.05);
+                        })
                 .thenSucceed();
     }
 
@@ -146,8 +169,8 @@ public final class VehicleGuardGameTests {
     }
 
     /**
-     * On a road that makes a Jeep faster by a fifth its boost gives 42 blocks per second. Four late
-     * packets then have more way than the 7.7 blocks that a common road allows. All of it happens
+     * On a road that makes a Jeep faster by a fifth its boost gives 42 blocks per second. Ten late
+     * packets then have more way than the 19.25 blocks that a common road allows. All of it happens
      * in one tick, so no other test sees the changed config.
      */
     public static void withARoadSpeedFactorOfOnePointTwoAnHonestJeepIsNeverSetBack(
@@ -165,33 +188,79 @@ public final class VehicleGuardGameTests {
                                 VehicleKind.JEEP.dropHandlingCache();
                                 drive.fireBurnoutBoost();
                                 drive.driver.rollAt(42.0);
-                                drive.driver.honestTicks(CarInput.GAS, 4);
+                                drive.driver.honestTicks(CarInput.GAS, 10);
                             } finally {
                                 road.set(before);
                                 VehicleKind.JEEP.dropHandlingCache();
                             }
                             drive.assertNeverSetBack();
-                            helper.assertTrue(drive.way().x > 8.0, "it went " + drive.way());
+                            helper.assertTrue(drive.way().x > 20.0, "it went " + drive.way());
                         })
+                .thenSucceed();
+    }
+
+    /**
+     * The Jeep crosses a road that is one block high and leaves it over the side at a slant, with
+     * two wheels beyond the edge for a while. It goes up once and down once.
+     */
+    public static void anHonestJeepOverTheSideOfARaisedRoadIsNeverSetBackAndDoesNotShake(
+            GameTestHelper helper) {
+        pave(helper);
+        fill(helper, new BlockPos(11, 1, 9), new BlockPos(40, 1, 14), Blocks.STONE);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST + 12.0F);
+        double[] height = new double[1];
+        int[] ups = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> drive.driver.rollAt(14.0))
+                .thenExecuteFor(
+                        30,
+                        () -> {
+                            drive.driver.honestTicks(CarInput.GAS, 1);
+                            ups[0] += drive.way().y > height[0] + 0.3 ? 1 : 0;
+                            height[0] = drive.way().y;
+                        })
+                .thenExecute(() -> {
+                    drive.assertNeverSetBack();
+                    helper.assertTrue(
+                            drive.way().x > 14.0 && Math.abs(drive.way().y) < EXACT,
+                            "it did not cross the road: " + drive.way());
+                    helper.assertValueEqual(ups[0], 1, "the ticks in which the Jeep went up");
+                })
+                .thenSucceed();
+    }
+
+    /** The water is 4 deep. The Jeep starts near its top and sinks by 0.1 per tick. */
+    public static void aJeepThatSinksInWaterIsNeverSetBack(GameTestHelper helper) {
+        fill(helper, new BlockPos(9, 1, 8), new BlockPos(15, 4, 16), Blocks.STONE);
+        fill(helper, new BlockPos(10, 1, 9), new BlockPos(14, 4, 15), Blocks.WATER);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE.above(3), SOUTH);
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> drive.sendWay(0.0, 0.0, 0.0))
+                .thenExecuteFor(30, () -> drive.sendWay(0.0, -0.1, 0.0))
+                .thenExecute(() -> {
+                    drive.assertNeverSetBack();
+                    drive.assertWent(0.0, -3.0, 0.0, EXACT);
+                    helper.assertTrue(drive.vehicle.onGround(), "it does not stand on the bottom");
+                })
                 .thenSucceed();
     }
 
     // ---- Too fast ----
 
-    public static void aMoveOfTwelveBlocksAfterStandingStillIsSetBack(GameTestHelper helper) {
+    public static void aMoveOfTwentyBlocksAfterStandingStillIsSetBack(GameTestHelper helper) {
         Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
         helper.startSequence()
                 .thenExecuteAfter(
                         QUIET_TICKS,
                         () -> {
-                            drive.sendWay(12.0, 0.0, 0.0);
+                            drive.sendWay(20.0, 0.0, 0.0);
                             drive.assertSetBackTimes(1);
                             drive.assertWent(0.0, 0.0, 0.0, EXACT);
                         })
                 .thenSucceed();
     }
 
-    /** 2.5 blocks per tick are 50 blocks per second; what was saved up is gone after 9 ticks. */
+    /** 5 blocks per tick are 100 blocks per second; what was saved up is gone after 6 ticks. */
     public static void drivingAboveTheGuardSpeedIsSetBackWithinTwentyTicks(GameTestHelper helper) {
         Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
         int[] ticks = new int[1];
@@ -199,12 +268,12 @@ public final class VehicleGuardGameTests {
                 .thenIdle(START_TICKS)
                 .thenWaitUntil(() -> {
                     ticks[0]++;
-                    drive.sendWay(2.5, 0.0, 0.0);
+                    drive.sendWay(5.0, 0.0, 0.0);
                     helper.assertTrue(drive.setBacks() > 0, "not set back yet");
                 })
                 .thenExecute(() -> {
                     helper.assertTrue(ticks[0] <= 20, "it took " + ticks[0] + " ticks");
-                    drive.assertWent(2.5 * (ticks[0] - 1), 0.0, 0.0, EXACT);
+                    drive.assertWent(5.0 * (ticks[0] - 1), 0.0, 0.0, EXACT);
                 })
                 .thenSucceed();
     }
@@ -216,7 +285,7 @@ public final class VehicleGuardGameTests {
                 .thenExecuteAfter(
                         QUIET_TICKS,
                         () -> {
-                            drive.sendWay(12.0, 0.0, 0.0);
+                            drive.sendWay(20.0, 0.0, 0.0);
                             drive.sendWay(1.0, 0.0, 0.0);
                             drive.assertWent(0.0, 0.0, 0.0, EXACT);
                         })
@@ -229,6 +298,157 @@ public final class VehicleGuardGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * One packet can hold the way of 10 ticks. The server's own car goes on with the speed that it
+     * measured when the driver leaves the wheel, and that is no speed of 300 blocks per second.
+     */
+    public static void aDriverWhoLeavesTheWheelAfterABurstLeavesNoCarAboveTheGuardSpeed(
+            GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> drive.sendWay(0.0, 0.0, 0.0))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            drive.sendWay(15.0, 0.0, 0.0);
+                            drive.assertWent(15.0, 0.0, 0.0, EXACT);
+                            drive.assertLastSpeed(38.5);
+                            drive.vehicle.setRider(1, drive.driver.player());
+                            double speed = drive.vehicle.car().speed;
+                            helper.assertTrue(
+                                    speed > 20.0 && speed < 38.51,
+                                    "the server's car rolls at " + speed);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The way that is left belongs to the Jeep: 1.25 blocks, and some ticks later 5.3. For one tick
+     * nobody is at the wheel, so the server sees a new driver.
+     */
+    public static void aChangeOfSeatsGivesNoNewAllowance(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        double[] rolledTo = new double[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> drive.sendWayAndLeaveTheWheel(18.0))
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            drive.takeTheWheelAgain();
+                            rolledTo[0] = drive.way().x;
+                        })
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            drive.sendWay(8.0, 0.0, 0.0);
+                            drive.assertSetBackTimes(1);
+                            drive.assertWent(rolledTo[0], 0.0, 0.0, EXACT);
+                        })
+                .thenExecuteAfter(
+                        QUIET_TICKS,
+                        () -> {
+                            drive.sendWay(8.0, 0.0, 0.0);
+                            drive.assertWent(rolledTo[0] + 8.0, 0.0, 0.0, EXACT);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * With nobody at the wheel the Jeep rolls on, here for about 24 blocks in 14 ticks. That is
+     * farther than all the way that the server saves up, 19.25 blocks, and still it is paid: about
+     * 8 blocks are left.
+     */
+    public static void theWayThatAJeepRollsWithNobodyAtTheWheelIsPaid(GameTestHelper helper) {
+        pave(helper);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        double[] rolledTo = new double[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> drive.sendWayAndLeaveTheWheel(18.0))
+                .thenExecuteAfter(
+                        14,
+                        () -> {
+                            drive.takeTheWheelAgain();
+                            rolledTo[0] = drive.way().x;
+                            helper.assertTrue(
+                                    rolledTo[0] > 18.0 + 19.25, "it rolled to " + drive.way());
+                        })
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            drive.sendWay(14.0, 0.0, 0.0);
+                            drive.assertSetBackTimes(1);
+                            drive.assertWent(rolledTo[0], 0.0, 0.0, EXACT);
+                        })
+                .thenSucceed();
+    }
+
+    /** A command brings the Jeep 30 blocks on in one tick. The 15 blocks after that are driven. */
+    public static void aTeleportIsNoWayThatAJeepPays(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        QUIET_TICKS,
+                        () -> {
+                            Vec3 at = drive.vehicle.position();
+                            drive.vehicle.teleportTo(at.x + 30.0, at.y, at.z);
+                        })
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            drive.sendWay(15.0, 0.0, 0.0);
+                            drive.assertNeverSetBack();
+                            drive.assertWent(45.0, 0.0, 0.0, EXACT);
+                        })
+                .thenSucceed();
+    }
+
+    /** Each move costs the server a look at all blocks around the car, however short it is. */
+    public static void afterTwentyMovesInOneTickTheRestIsLeftUnread(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            for (int move = 0; move < 30; move++) {
+                                drive.sendWay(0.01, 0.0, 0.0);
+                            }
+                            drive.assertWent(0.2, 0.0, 0.0, EXACT);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            drive.sendWay(0.01, 0.0, 0.0);
+                            drive.assertWent(0.21, 0.0, 0.0, EXACT);
+                            drive.assertNeverSetBack();
+                        })
+                .thenSucceed();
+    }
+
+    /** The connection of the driver is gone: his Jeep stands for everybody, and it stays. */
+    public static void aDriverWhoWasSilentForASecondLeavesAJeepThatStays(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        Vec3[] place = new Vec3[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> drive.driver.rollAt(20.0))
+                .thenExecuteFor(5, () -> drive.driver.honestTicks(CarInput.GAS, 1))
+                .thenExecuteAfter(
+                        20,
+                        () -> {
+                            helper.assertTrue(drive.way().x > 4.0, "it went " + drive.way());
+                            place[0] = drive.vehicle.position();
+                            drive.assertLastSpeed(0.0);
+                            drive.driver.player().stopRiding();
+                            helper.assertTrue(drive.vehicle.driver() == null, "he drives on");
+                        })
+                .thenExecuteAfter(
+                        20,
+                        () ->
+                                helper.assertTrue(
+                                        drive.vehicle.position().closerThan(place[0], EXACT),
+                                        "it rolled to " + drive.way()))
+                .thenSucceed();
+    }
+
     /** The Jeep turns about its rear axle, so the turn is no way. */
     public static void aTurnBeyondTheTurnAllowanceIsSetBack(GameTestHelper helper) {
         Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
@@ -236,7 +456,7 @@ public final class VehicleGuardGameTests {
                 .thenExecuteAfter(
                         QUIET_TICKS,
                         () -> {
-                            drive.sendTurn(60.0F);
+                            drive.sendTurn(140.0F);
                             drive.assertSetBackTimes(1);
                             helper.assertValueEqual(
                                     drive.vehicle.getYRot(), SOUTH, "the yaw after the refusal");
@@ -244,10 +464,10 @@ public final class VehicleGuardGameTests {
                 .thenExecuteAfter(
                         QUIET_TICKS,
                         () -> {
-                            drive.sendTurn(45.0F);
+                            drive.sendTurn(120.0F);
                             drive.assertSetBackTimes(1);
                             helper.assertValueEqual(
-                                    drive.vehicle.getYRot(), 45.0F, "the yaw of a turn it takes");
+                                    drive.vehicle.getYRot(), 120.0F, "the yaw of a turn it takes");
                         })
                 .thenSucceed();
     }
@@ -272,7 +492,10 @@ public final class VehicleGuardGameTests {
                 .thenSucceed();
     }
 
-    /** The Jeep would stand right behind the wall. Without the wall the same move is taken. */
+    /**
+     * All that the Jeep has saved up brings it from the front of the wall to its back. Without the
+     * wall the same move is taken.
+     */
     public static void aMoveThroughAWallIsSetBackAlthoughBothEndsAreFree(GameTestHelper helper) {
         BlockPos from = new BlockPos(9, 1, 8);
         BlockPos to = new BlockPos(9, 4, 16);
@@ -282,7 +505,7 @@ public final class VehicleGuardGameTests {
                 .thenExecuteAfter(
                         QUIET_TICKS,
                         () -> {
-                            drive.sendWay(7.65, 0.0, 0.0);
+                            drive.sendWay(18.0, 0.0, 0.0);
                             drive.assertSetBackTimes(1);
                             drive.assertWent(0.0, 0.0, 0.0, EXACT);
                             fill(helper, from, to, Blocks.AIR);
@@ -290,14 +513,14 @@ public final class VehicleGuardGameTests {
                 .thenExecuteAfter(
                         QUIET_TICKS,
                         () -> {
-                            drive.sendWay(7.65, 0.0, 0.0);
+                            drive.sendWay(18.0, 0.0, 0.0);
                             drive.assertSetBackTimes(1);
-                            drive.assertWent(7.65, 0.0, 0.0, EXACT);
+                            drive.assertWent(18.0, 0.0, 0.0, EXACT);
                         })
                 .thenSucceed();
     }
 
-    /** The other Jeep reaches to x 6.97, and the driven one 1.4 to each side of its place. */
+    /** The other Jeep reaches to x 6.9, and the driven one 1.4 to each side of its place. */
     public static void aPoseInsideAnotherVehicleIsSetBack(GameTestHelper helper) {
         VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(5, 1, 12), SOUTH);
         Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
@@ -338,29 +561,64 @@ public final class VehicleGuardGameTests {
                 .thenSucceed();
     }
 
+    /** The border is 8 blocks from the Jeep, whose nose is 2.8 ahead of its place. */
+    public static void aMoveOverTheWorldBorderIsSetBack(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            WorldBorder border = helper.getLevel().getWorldBorder();
+                            double x = border.getCenterX();
+                            double z = border.getCenterZ();
+                            double size = border.getSize();
+                            // All in one tick, so no other test meets this border.
+                            try {
+                                border.setCenter(drive.vehicle.getX(), drive.vehicle.getZ());
+                                border.setSize(16.0);
+                                drive.sendWay(9.0, 0.0, 0.0);
+                                drive.assertWent(0.0, 0.0, 0.0, EXACT);
+                                drive.sendWay(6.0, 0.0, 0.0);
+                                drive.assertWent(0.0, 0.0, 0.0, EXACT);
+                                drive.sendWay(4.0, 0.0, 0.0);
+                                drive.assertWent(4.0, 0.0, 0.0, EXACT);
+                            } finally {
+                                border.setSize(size);
+                                border.setCenter(x, z);
+                            }
+                            drive.assertSetBackTimes(1);
+                        })
+                .thenSucceed();
+    }
+
     // ---- Up in the air ----
 
-    /** A jump at full launch speed ends 6.48 blocks up, and one block is for a climbed ledge. */
+    /**
+     * A jump at full launch speed ends 6.48 blocks up, and one block is for a climbed ledge. Each
+     * of these moves goes as high as the guard lets it.
+     */
     public static void aClimbInTheAirNeverPassesSevenAndAHalfBlocksAboveTheLastStandingPlace(
             GameTestHelper helper) {
         Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
-        double[] highest = new double[1];
         helper.startSequence()
-                .thenExecuteAfter(START_TICKS, () -> drive.sendWay(0.0, 0.0, 0.0))
-                .thenExecuteFor(
-                        100,
+                .thenExecuteAfter(
+                        START_TICKS,
                         () -> {
-                            for (double rise = 1.0; rise > 0.01; rise /= 2.0) {
-                                drive.sendWay(0.0, rise, 0.0);
+                            drive.sendWay(0.0, 0.0, 0.0);
+                            drive.sendWay(0.0, 1.7, 0.0);
+                            for (int move = 1; move < 18; move++) {
+                                drive.sendWay(0.0, 0.7 - 0.04 * move, 0.0);
                             }
-                            highest[0] = Math.max(highest[0], drive.way().y);
+                            drive.assertNeverSetBack();
+                            drive.assertWent(0.0, 7.48, 0.0, EXACT);
                         })
-                .thenExecute(() -> {
-                    helper.assertTrue(
-                            highest[0] > 6.0 && highest[0] < 7.5,
-                            "it came " + highest[0] + " blocks up");
-                    helper.assertTrue(drive.setBacks() > 0, "it was never set back");
-                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            drive.sendWay(0.0, 0.05, 0.0);
+                            drive.assertSetBackTimes(1);
+                            drive.assertWent(0.0, 7.48, 0.0, EXACT);
+                        })
                 .thenSucceed();
     }
 
@@ -396,6 +654,114 @@ public final class VehicleGuardGameTests {
                 })
                 .thenExecute(() -> {
                     drive.assertNeverSetBack();
+                    drive.assertWent(0.0, 0.0, 0.0, EXACT);
+                })
+                .thenSucceed();
+    }
+
+    /** One move in 4 ticks: with a limit that only counts moves it would fly for 7 seconds. */
+    public static void aDriverWhoSendsFewMovesFliesNoLongerThanAnother(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
+        int[] ticks = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, drive::flyUp)
+                .thenWaitUntil(() -> {
+                    ticks[0]++;
+                    if (ticks[0] % 4 == 0) {
+                        drive.sendWay(0.0, 0.0, 0.0);
+                    }
+                    helper.assertTrue(drive.setBacks() > 0, "it still hovers");
+                })
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                ticks[0] > 30 && ticks[0] <= 52,
+                                "it hovered for " + ticks[0] + " ticks"))
+                .thenSucceed();
+    }
+
+    /**
+     * After 10 silent ticks the server lets the Jeep fall itself. A late move from up there is
+     * refused, and tells the driver's client where the Jeep stands now.
+     */
+    public static void aJeepWhoseDriverGoesSilentInTheAirComesDown(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
+        int[] ticks = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, drive::flyUp)
+                .thenExecuteAfter(9, () -> drive.assertWent(0.0, FLOWN_UP, 0.0, EXACT))
+                .thenWaitUntil(() -> {
+                    ticks[0]++;
+                    helper.assertTrue(drive.vehicle.onGround(), "it hangs at " + drive.way());
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            ticks[0] > 8 && ticks[0] < 30, "it fell for " + ticks[0] + " ticks");
+                    drive.assertNeverSetBack();
+                    drive.assertWent(0.0, 0.0, 0.0, EXACT);
+                    drive.sendWay(0.0, FLOWN_UP, 0.0);
+                    drive.assertSetBackTimes(1);
+                    helper.assertValueEqual(
+                            corrections(drive.driver).getFirst().y(), drive.start.y, "the answer");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A changed client sends one bad move in the air and then glides. It gets nowhere: the Jeep
+     * comes down below the place of the refusal, and only there it drives on.
+     */
+    public static void afterARefusalInTheAirAJeepComesDownAndDoesNotGlide(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        int[] ticks = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            drive.flyUp();
+                            drive.sendWay(30.0, 0.0, 0.0);
+                            drive.assertSetBackTimes(1);
+                        })
+                .thenWaitUntil(() -> {
+                    ticks[0]++;
+                    drive.sendWay(1.4, -0.04, 0.0);
+                    helper.assertTrue(drive.vehicle.onGround(), "it glides at " + drive.way());
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(ticks[0] < 40, "it glided for " + ticks[0] + " ticks");
+                    drive.assertWent(0.0, 0.0, 0.0, EXACT);
+                })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            drive.sendWay(1.4, 0.0, 0.0);
+                            drive.assertWent(1.4, 0.0, 0.0, EXACT);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A player hops off the wheel and back in the air, again and again, and says each time that the
+     * Jeep is as high as before. Only the first hop lets it begin its fall anew.
+     */
+    public static void changesOfSeatsInTheAirHoldNoJeepUp(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
+        int[] ticks = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, drive::flyUp)
+                .thenWaitUntil(() -> {
+                    int step = ticks[0] % 6;
+                    ticks[0]++;
+                    if (step == 0) {
+                        drive.leaveTheWheel();
+                    } else if (step == 1) {
+                        drive.takeTheWheelAgain();
+                    } else if (step > 2) {
+                        drive.sendWay(0.0, 0.0, 0.0);
+                    }
+                    helper.assertTrue(drive.vehicle.onGround(), "it hangs at " + drive.way());
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(ticks[0] < 100, "it hung for " + ticks[0] + " ticks");
                     drive.assertWent(0.0, 0.0, 0.0, EXACT);
                 })
                 .thenSucceed();
@@ -464,6 +830,26 @@ public final class VehicleGuardGameTests {
                 .thenSucceed();
     }
 
+    /** The guard is about the vehicles of this mod only. */
+    public static void aBoatIsStillMovedByVanilla(GameTestHelper helper) {
+        Boat boat = helper.spawn(EntityTypes.OAK_BOAT, ARENA_PLACE);
+        VehicleTestRig.Connected rower =
+                VehicleTestRig.connectedPlayer(helper, new BlockPos(4, 1, 4));
+        helper.assertTrue(rower.player().startRiding(boat), "he does not get into the boat");
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            Vec3 at = boat.position();
+                            rower.move(at.x + 0.2, at.y, at.z, boat.getYRot(), 0.0F, true);
+                            helper.assertTrue(
+                                    boat.position().closerThan(at.add(0.2, 0.0, 0.0), EXACT),
+                                    "the boat is at " + boat.position() + ", it was at " + at);
+                            assertCorrections(helper, rower, 0);
+                        })
+                .thenSucceed();
+    }
+
     /** Vanilla ends the connection of a client that sends no number for an angle. */
     public static void anInfiniteYawNeverReachesTheGuard(GameTestHelper helper) {
         Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
@@ -502,7 +888,13 @@ public final class VehicleGuardGameTests {
     public static void aValidMoveAfterARefusedOneIsCommitted(GameTestHelper helper) {
         Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
         helper.startSequence()
-                .thenExecuteAfter(START_TICKS, () -> drive.sendWay(12.0, 0.0, 0.0))
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            // A real client sends its place in each tick; the speed counts from it.
+                            drive.sendWay(0.0, 0.0, 0.0);
+                            drive.sendWay(20.0, 0.0, 0.0);
+                        })
                 .thenExecuteAfter(
                         1,
                         () -> {
@@ -529,7 +921,7 @@ public final class VehicleGuardGameTests {
                         START_TICKS,
                         () -> {
                             drive.sendWay(0.5, 0.0, 0.0);
-                            drive.sendWay(12.0, 0.0, 0.0);
+                            drive.sendWay(20.0, 0.0, 0.0);
                             drive.sendWay(0.0, 3.0, 0.0);
                             drive.assertSetBackTimes(1);
                             VehicleCorrectionPayload answer = corrections(drive.driver).getFirst();
@@ -548,7 +940,7 @@ public final class VehicleGuardGameTests {
                 .thenExecuteAfter(
                         1,
                         () -> {
-                            drive.sendWay(12.0, 0.0, 0.0);
+                            drive.sendWay(20.0, 0.0, 0.0);
                             drive.assertSetBackTimes(2);
                         })
                 .thenSucceed();
@@ -574,8 +966,8 @@ public final class VehicleGuardGameTests {
                     helper.assertTrue(
                             east.setBacks() + west.setBacks() > 0, "nothing stopped them");
                     double apart = west.vehicle.getX() - east.vehicle.getX();
-                    // An outline box may stand 0.05 block in another vehicle.
-                    helper.assertTrue(apart > 5.6 - 0.06, "they are " + apart + " apart");
+                    // An outline box may stand 0.031 block in another vehicle.
+                    helper.assertTrue(apart > 5.6 - 0.032, "they are " + apart + " apart");
                 })
                 .thenSucceed();
     }
@@ -618,6 +1010,34 @@ public final class VehicleGuardGameTests {
                     turned,
                     0.0F,
                     true);
+        }
+
+        /** Sends one long move to the east, and leaves the Jeep to roll on at its top speed. */
+        private void sendWayAndLeaveTheWheel(double way) {
+            sendWay(way, 0.0, 0.0);
+            assertWent(way, 0.0, 0.0, EXACT);
+            leaveTheWheel();
+        }
+
+        private void leaveTheWheel() {
+            vehicle.setRider(1, driver.player());
+            helper.assertTrue(vehicle.driver() == null, "nobody is at the wheel");
+        }
+
+        private void takeTheWheelAgain() {
+            vehicle.setRider(0, driver.player());
+            helper.assertTrue(vehicle.driver() == driver.player(), "he is at the wheel again");
+        }
+
+        /** Goes up into the air in three moves, by {@link #FLOWN_UP}, as a changed client can. */
+        private void flyUp() {
+            // The guard learns with the first move that the vehicle stands.
+            sendWay(0.0, 0.0, 0.0);
+            sendWay(0.0, 1.5, 0.0);
+            sendWay(0.0, 0.8, 0.0);
+            sendWay(0.0, 0.6, 0.0);
+            assertNeverSetBack();
+            assertWent(0.0, FLOWN_UP, 0.0, EXACT);
         }
 
         /** Spins the wheels at rest and lets the brake go: 20 ticks of boost start. */

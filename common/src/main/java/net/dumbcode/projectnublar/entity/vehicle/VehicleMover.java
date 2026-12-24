@@ -28,8 +28,17 @@ public final class VehicleMover {
     /** The outlines of each kind of vehicle; they never change. */
     private static final Map<VehicleKind, Roofs> OUTLINES = outlines();
 
-    /** Deeper than this in something solid, a vehicle got there by no move of its own. */
-    private static final double DEEP = CarSpace.SKIN + 0.001;
+    /**
+     * The most that a vehicle with no room to turn goes to the side in one tick, in blocks. It
+     * comes free of a wall with it, and nobody sees a jump.
+     */
+    private static final double MAX_SHIFT = 0.2;
+
+    /**
+     * How far the outline of a vehicle stands out of its sections at a slant, in blocks: 0.14 for a
+     * Jeep and 0.29 for a truck. The level finds a vehicle by its sections.
+     */
+    private static final double OUTLINE_OVER_SECTIONS = 0.3;
 
     /** One set of work arrays per game thread: in single player two sides move vehicles. */
     private static final ThreadLocal<Surroundings> SURROUNDINGS =
@@ -48,8 +57,9 @@ public final class VehicleMover {
      * <p>The step is that of the entity's place, with the way that the turn about the rear point
      * gives that place already in it. The vehicle turns first and then moves; with no room for that
      * it moves first and then turns. With no room for that either the yaw stays as it is, and the
-     * caller finds the old value in {@link VehicleEntity#getYRot}. A new yaw is written as it was
-     * given.
+     * caller finds the old value in {@link VehicleEntity#getYRot}. Of the way to the side that the
+     * turn would have given it makes {@link #MAX_SHIFT} at most then. A new yaw is written as it
+     * was given.
      *
      * <p>A step of zero with the same yaw only looks whether the vehicle stands. Where the world is
      * not loaded yet, the vehicle waits: it does not move, not even down. A block that has come
@@ -88,12 +98,14 @@ public final class VehicleMover {
         double startX = vehicle.getX();
         double startY = vehicle.getY();
         double startZ = vehicle.getZ();
-        space.at(startX, startY, startZ).dropOverlapping(around.before, DEEP);
+        space.at(startX, startY, startZ).dropOverlapping(around.before, CarSpace.EDGE);
+        boolean stood = vehicle.onGround() || space.canClimb(around.before, step.y);
         space.at(startX + swingX, startY, startZ + swingZ);
         boolean turned = !turns || space.isFree(around.after, CarSpace.SKIN);
         if (turned) {
             space.move(
                     around.after,
+                    stood,
                     out.wantedRearX,
                     step.y,
                     out.wantedRearZ,
@@ -101,8 +113,7 @@ public final class VehicleMover {
                     way);
         } else {
             space.at(startX, startY, startZ);
-            space.move(around.before, step.x, step.y, step.z, VehicleSpec.STEP_HEIGHT, way);
-            turned = space.isFree(around.after, CarSpace.SKIN);
+            turned = moveAndTurn(around, stood, step.y, swingX, swingZ, out);
         }
 
         out.take(way);
@@ -114,6 +125,42 @@ public final class VehicleMover {
         out.rearZ = turned ? out.z - swingZ : out.z;
         out.stands = space.stands(turned ? around.after : around.before);
         put(vehicle, space.x(), space.y(), space.z(), turned ? newYaw : yaw, out);
+    }
+
+    /**
+     * Moves a vehicle that has no room to turn where it is, and tries the turn again after that. It
+     * lies against something: a part of the swing to the side brings it free.
+     *
+     * @return whether it has turned
+     */
+    private static boolean moveAndTurn(
+            Surroundings around,
+            boolean stood,
+            double stepY,
+            double swingX,
+            double swingZ,
+            Result out) {
+        double share = shareOfSwing(swingX, swingZ);
+        CarSpace space = around.space;
+        space.move(
+                around.before,
+                stood,
+                out.wantedRearX + share * swingX,
+                stepY,
+                out.wantedRearZ + share * swingZ,
+                VehicleSpec.STEP_HEIGHT,
+                around.way);
+        // Only the whole swing leaves the rear point where the turn wants it, and a car that has
+        // just climbed a ledge does not turn off it again in the same tick.
+        return share == 1.0
+                && space.isFree(around.after, CarSpace.SKIN)
+                && (space.stands(around.after) || !space.stands(around.before));
+    }
+
+    /** Returns the part of a swing that a vehicle with no room to turn makes in one tick. */
+    private static double shareOfSwing(double swingX, double swingZ) {
+        double swing = Math.sqrt(swingX * swingX + swingZ * swingZ);
+        return swing > MAX_SHIFT ? MAX_SHIFT / swing : 1.0;
     }
 
     /** Looks whether a vehicle that does not move still stands. It moves nothing. */
@@ -130,6 +177,9 @@ public final class VehicleMover {
         double x = vehicle.getX();
         double z = vehicle.getZ();
         around.coverMove(x, z, x + step.x, z + step.z, swingX, swingZ);
+        // With only a part of the swing it can even go the other way along one axis.
+        double left = 1.0 - shareOfSwing(swingX, swingZ);
+        around.cover(around.before, x + step.x - left * swingX, z + step.z - left * swingZ);
         AABB region =
                 around.region(
                         vehicle.getY() + Math.min(step.y, 0.0) - CarSpace.GROUND_REACH,
@@ -212,7 +262,7 @@ public final class VehicleMover {
      */
     public static boolean stands(VehicleEntity vehicle, double x, double y, double z, float yaw) {
         Surroundings around = SURROUNDINGS.get();
-        around.after.set(outline(vehicle.kind(), vehicle.coversRiders()), yaw);
+        around.setBoxes(vehicle, yaw, yaw);
         around.startRegion();
         around.cover(around.after, x, z);
         AABB ground = around.region(y - CarSpace.GROUND_REACH, y);
@@ -222,6 +272,53 @@ public final class VehicleMover {
         around.collectStoppers(vehicle, ground);
         around.space.at(x, y, z);
         return around.space.stands(around.after);
+    }
+
+    /**
+     * Returns whether a vehicle stands, or still has the edge of what it stood on between two boxes
+     * of its outline ({@link CarSpace#isAtEdge}). A car on falling ground is set down on it in the
+     * same tick, but not at an edge: over the side of a ramp it would go down and up again in every
+     * second tick.
+     *
+     * @param vehicle the vehicle
+     */
+    static boolean isAtEdge(VehicleEntity vehicle) {
+        Surroundings around = SURROUNDINGS.get();
+        around.setBoxes(vehicle, vehicle.getYRot(), vehicle.getYRot());
+        around.startRegion();
+        around.cover(around.after, vehicle.getX(), vehicle.getZ());
+        AABB region =
+                around.region(
+                        vehicle.getY() - CarSpace.GROUND_REACH,
+                        vehicle.getY() + CarSpace.EDGE_FALL);
+        if (!around.collectBlocks(vehicle.level(), vehicle, region)) {
+            return true;
+        }
+        around.collectStoppers(vehicle, region);
+        return around.space
+                .at(vehicle.getX(), vehicle.getY(), vehicle.getZ())
+                .isAtEdge(around.after);
+    }
+
+    /**
+     * Returns whether the server takes a vehicle for one that stands ({@link CarSpace#isHeld}).
+     *
+     * @param vehicle the vehicle
+     */
+    static boolean isHeld(VehicleEntity vehicle) {
+        double x = vehicle.getX();
+        double y = vehicle.getY();
+        double z = vehicle.getZ();
+        if (stands(vehicle, x, y, z, vehicle.getYRot())) {
+            return true;
+        }
+        Surroundings around = SURROUNDINGS.get();
+        AABB region = around.region(y - CarSpace.GROUND_REACH, y + around.highest());
+        if (!around.collectBlocks(vehicle.level(), vehicle, region)) {
+            return vehicle.onGround();
+        }
+        around.collectStoppers(vehicle, region);
+        return around.space.at(x, y, z).isHeld(around.after);
     }
 
     /**
@@ -283,6 +380,9 @@ public final class VehicleMover {
 
         private final CarSpace.Way way = new CarSpace.Way();
 
+        /** The boxes of another vehicle that is in the way. */
+        private final CarSpace.Boxes other = new CarSpace.Boxes();
+
         /** Kept here, so that a fence or a stair makes no new one. */
         private final Shapes.DoubleLineConsumer addSolid = space::addSolid;
 
@@ -321,12 +421,16 @@ public final class VehicleMover {
             maxZ = Math.max(maxZ, z + boxes.maxZ());
         }
 
-        /** Starts a region for a move of the vehicle: it turns before the flat way or after it. */
+        /**
+         * Starts a region for a move of the vehicle: it turns before the flat way or after it, and
+         * a wall can end that way anywhere between its two ends.
+         */
         void coverMove(
                 double fromX, double fromZ, double toX, double toZ, double swingX, double swingZ) {
             startRegion();
             cover(before, fromX, fromZ);
             cover(before, toX, toZ);
+            cover(after, fromX, fromZ);
             cover(after, fromX + swingX, fromZ + swingZ);
             cover(after, toX, toZ);
         }
@@ -359,23 +463,72 @@ public final class VehicleMover {
 
         /** Adds every entity that stops a vehicle as a wall does. */
         void collectStoppers(VehicleEntity vehicle, AABB region) {
-            List<Entity> near = vehicle.level().getEntities(vehicle, region);
+            List<Entity> near = near(vehicle.level(), vehicle, region);
+            addVehicles(near, vehicle);
+            addCreatures(near, vehicle);
+        }
+
+        /** Adds all other vehicles, but no creature. */
+        void collectVehicles(Level level, @Nullable VehicleEntity self, AABB region) {
+            addVehicles(near(level, self, region), self);
+        }
+
+        /**
+         * Adds the same as {@link #collectStoppers}, the vehicles first.
+         *
+         * @return how many solid boxes there are without the creatures
+         */
+        int collectStoppersApart(VehicleEntity vehicle, AABB region) {
+            List<Entity> near = near(vehicle.level(), vehicle, region);
+            addVehicles(near, vehicle);
+            int withoutCreatures = space.solids();
+            addCreatures(near, vehicle);
+            return withoutCreatures;
+        }
+
+        private static List<Entity> near(Level level, @Nullable VehicleEntity self, AABB region) {
+            return level.getEntities(
+                    self, region.inflate(OUTLINE_OVER_SECTIONS, 0.0, OUTLINE_OVER_SECTIONS));
+        }
+
+        /**
+         * Adds the outline of another vehicle, and not its sections: these do not turn, so at a
+         * slant they stand up to 0.18 block out of the outline with which that vehicle moves. Two
+         * vehicles that met would then stand in each other, and drive on into each other.
+         */
+        void addVehicle(VehicleEntity vehicle) {
+            other.set(outline(vehicle.kind(), vehicle.coversRiders()), vehicle.getYRot());
+            space.addCar(other, vehicle.getX(), vehicle.getY(), vehicle.getZ());
+        }
+
+        private void addVehicles(List<Entity> near, @Nullable VehicleEntity self) {
             for (int i = 0; i < near.size(); i++) {
-                Entity other = near.get(i);
-                if (VehicleContacts.stopsAt(vehicle, other)) {
-                    add(other.getBoundingBox());
+                if (near.get(i) instanceof VehicleSectionEntity section
+                        && section.parent() != null
+                        && (self == null || VehicleContacts.stopsAt(self, section))
+                        && isFirstOfItsVehicle(near, i, section.parent())) {
+                    addVehicle(section.parent());
                 }
             }
         }
 
-        /** Adds the bodies of all other vehicles. */
-        void collectVehicles(Level level, @Nullable VehicleEntity self, AABB region) {
-            List<Entity> near = level.getEntities(self, region);
-            for (int i = 0; i < near.size(); i++) {
+        private static boolean isFirstOfItsVehicle(
+                List<Entity> near, int index, VehicleEntity vehicle) {
+            for (int i = 0; i < index; i++) {
                 if (near.get(i) instanceof VehicleSectionEntity section
-                        && section.parent() != null
-                        && section.parent() != self) {
-                    add(section.getBoundingBox());
+                        && section.parent() == vehicle) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void addCreatures(List<Entity> near, VehicleEntity vehicle) {
+            for (int i = 0; i < near.size(); i++) {
+                Entity creature = near.get(i);
+                if (!(creature instanceof VehicleSectionEntity)
+                        && VehicleContacts.stopsAt(vehicle, creature)) {
+                    add(creature.getBoundingBox());
                 }
             }
         }

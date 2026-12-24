@@ -153,6 +153,29 @@ public final class VehicleMoverGameTests {
         helper.succeed();
     }
 
+    /**
+     * From a dirt path onto stone is a step of 1/16, and the lintel begins right over it. The truck
+     * is 3.81 high and the door 4, the open Jeep is 1.75 high and its door 2. A climb of a whole
+     * block would push the roof against the lintel.
+     */
+    public static void aTruckAndAJeepDriveFromAPathThroughALowDoor(GameTestHelper helper) {
+        for (VehicleKind kind : VehicleKind.values()) {
+            boolean truck = kind == VehicleKind.TRUCK;
+            int lintel = truck ? 5 : 3;
+            fill(helper, new BlockPos(8, 0, 1), new BlockPos(16, 0, 16), Blocks.DIRT_PATH);
+            fill(helper, new BlockPos(8, lintel, 17), new BlockPos(16, lintel, 18), Blocks.STONE);
+            VehicleEntity vehicle = VehicleTestRig.built(helper, kind, new BlockPos(12, 1, 13), 0);
+            helper.assertTrue(move(vehicle, 0.0, -0.5, 0.0).stands, "the path does not hold it");
+            // The nose of the truck is at z 15.13 and that of the Jeep at z 16.3.
+            assertWay(helper, move(vehicle, 0.0, 0.0, 1.4), 0.0, truck ? 0.0 : 0.0625, 1.4);
+            assertWay(helper, move(vehicle, 0.0, 0.0, 1.4), 0.0, truck ? 0.0625 : 0.0, 1.4);
+            vehicle.discard();
+            // The lintel of the truck is above the test's own area.
+            fill(helper, new BlockPos(8, lintel, 17), new BlockPos(16, lintel, 18), Blocks.AIR);
+        }
+        helper.succeed();
+    }
+
     // ---- Turns and room ----
 
     /**
@@ -172,6 +195,28 @@ public final class VehicleMoverGameTests {
             helper.assertTrue(result.turned, "the Jeep did not turn with no wall there");
             helper.assertValueEqual(jeep.getYRot(), yaw, "the yaw, just as it was asked for");
         }
+        helper.succeed();
+    }
+
+    /**
+     * The wall to the east is 0.1 block away and leaves no room to turn. Of the 0.87 block to the
+     * side that this turn gives, the Jeep makes 0.2, so its way ends to the west. No wall there may
+     * be missed, although the whole step goes to the east.
+     */
+    public static void aJeepWithNoRoomToTurnShiftsByAFifthOfABlockAndIntoNoWall(
+            GameTestHelper helper) {
+        fill(helper, new BlockPos(14, 1, 8), new BlockPos(14, 2, 17), Blocks.STONE);
+        VehicleEntity jeep = jeep(helper);
+        Vec3 start = jeep.position();
+        VehicleMover.Result result = rollAndTurn(jeep, -0.5, -30.0F);
+        helper.assertFalse(result.turned || result.cutX, "it turned, or something stopped it");
+        assertNear(helper, result.x, -0.3068, "the way to the west");
+
+        jeep.snapTo(start);
+        fill(helper, new BlockPos(10, 1, 8), new BlockPos(10, 2, 17), Blocks.STONE);
+        result = rollAndTurn(jeep, -0.5, -30.0F);
+        assertNear(helper, result.x, -0.1, "the way to the wall in the west");
+        helper.assertTrue(result.cutX, "the wall in the west did not stop it");
         helper.succeed();
     }
 
@@ -196,6 +241,51 @@ public final class VehicleMoverGameTests {
                 VehicleMover.fits(
                         helper.getLevel(), jeep, 2, other, place.x, place.y, place.z, 0.0F),
                 "a Jeep is in its own way");
+        helper.succeed();
+    }
+
+    /** A chunk that is not there looks empty, and a vehicle would fall through its ground. */
+    public static void aVehicleWaitsBeforeAPlaceThatIsNotLoaded(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper);
+        Vec3 place = jeep.position();
+        VehicleMover.Result result = move(jeep, 0.0, 0.0, 30_000.0);
+        assertWay(helper, result, 0.0, 0.0, 0.0);
+        helper.assertTrue(result.cutZ, "nothing stopped the Jeep");
+        helper.assertValueEqual(jeep.position(), place, "the place of the Jeep");
+        helper.assertFalse(
+                fits(helper, VehicleKind.JEEP, 12.5, 30_000.0, 0.0F), "it has room out there");
+        helper.succeed();
+    }
+
+    /**
+     * Two vehicles drive at each other in turns, at a slant. The hit boxes do not turn, so there
+     * they stand out of the vehicle: with them in place of the outline each of the two would count
+     * as inside the other one after the first touch, and drive on into it.
+     */
+    public static void twoVehiclesThatMeetAtASlantStayApartAndCanDriveAway(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 6), 0.0F);
+        VehicleEntity truck =
+                VehicleTestRig.built(helper, VehicleKind.TRUCK, new BlockPos(13, 1, 13), 140.0F);
+        boolean met = false;
+        for (int round = 0; round < 20; round++) {
+            met |= moveAlong(jeep, 0.4, 0.0).cutZ;
+            met |= moveAlong(truck, 0.4, 0.0).cutZ;
+            Vec3 place = jeep.position();
+            helper.assertTrue(
+                    VehicleMover.fits(
+                            helper.getLevel(),
+                            VehicleKind.JEEP,
+                            1,
+                            jeep,
+                            place.x,
+                            place.y,
+                            place.z,
+                            0.0F),
+                    "the truck is in the Jeep after round " + round);
+        }
+        helper.assertTrue(met, "the two never met");
+        assertWay(helper, move(jeep, 0.0, 0.0, -1.0), 0.0, 0.0, -1.0);
         helper.succeed();
     }
 
@@ -262,9 +352,19 @@ public final class VehicleMoverGameTests {
                 VehicleSpec.offsetZ(forward, left, yaw));
     }
 
+    /** Turns a vehicle about its rear point, which stays where it is. */
     private static VehicleMover.Result turn(VehicleEntity vehicle, float yaw) {
+        return rollAndTurn(vehicle, 0.0, yaw);
+    }
+
+    /** Moves the rear point of a vehicle to the east and turns the vehicle about it. */
+    private static VehicleMover.Result rollAndTurn(VehicleEntity vehicle, double east, float yaw) {
         VehicleMover.Result result = new VehicleMover.Result();
-        VehicleMover.move(vehicle, Vec3.ZERO, yaw, result);
+        double rear = vehicle.spec().rearPoint();
+        float before = vehicle.getYRot();
+        double x = VehicleSpec.offsetX(rear, 0.0, before) - VehicleSpec.offsetX(rear, 0.0, yaw);
+        double z = VehicleSpec.offsetZ(rear, 0.0, before) - VehicleSpec.offsetZ(rear, 0.0, yaw);
+        VehicleMover.move(vehicle, new Vec3(east + x, 0.0, z), yaw, result);
         return result;
     }
 

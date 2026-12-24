@@ -8,9 +8,10 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -31,6 +32,15 @@ public final class VehicleMoveCheck {
      * falling ground 2. It bounds how many blocks one packet makes the server read.
      */
     private static final double MAX_HEIGHT_CHANGE = 4.0;
+
+    /**
+     * The most moves that are looked at in one server tick; the rest is dropped unread. The
+     * allowance never pays for so many moves of an honest car at top speed.
+     */
+    private static final int MAX_MOVES_PER_TICK = 20;
+
+    /** After so many ticks without a move that it took, the server knows no speed any more. */
+    private static final int SPEED_LASTS_TICKS = 10;
 
     /** The lowest and the highest pitch that a car has in the air, in degrees. */
     private static final float MIN_PITCH = -45.0F;
@@ -60,6 +70,10 @@ public final class VehicleMoveCheck {
             VehicleEntity vehicle, ServerPlayer driver, ServerboundMoveVehiclePacket packet) {
         State state = vehicle.moveCheck;
         state.follow(vehicle, driver);
+        state.movesThisTick++;
+        if (state.movesThisTick > MAX_MOVES_PER_TICK && !state.ownsTheWorld) {
+            return null;
+        }
 
         Vec3 place = packet.position();
         float yaw = Mth.wrapDegrees(packet.yRot());
@@ -78,16 +92,13 @@ public final class VehicleMoveCheck {
         if (!around.collectBlocks(vehicle.level(), vehicle, region)) {
             return refuse(vehicle, driver);
         }
-        around.collectVehicles(vehicle.level(), vehicle, region);
-        int walls = around.space.solids();
-
         // A car can stand on an animal's back, but no animal is a wall to the guard: the client
         // sees it at another place than the server does.
-        around.collectStoppers(vehicle, region);
+        int walls = around.collectStoppersApart(vehicle, region);
         around.space.at(place.x, place.y, place.z);
-        boolean stands = around.space.stands(around.after);
+        boolean stands = around.space.isHeld(around.after);
         around.space.keepFirst(walls);
-        if (!state.isLowEnough(vehicle, place.y) || !hasRoom(vehicle, place, yaw, around)) {
+        if (!state.isLowEnough(place.y, stands) || !hasRoom(vehicle, place, yaw, around)) {
             return refuse(vehicle, driver);
         }
         return commit(vehicle, driver, place, yaw, pitch, stands);
@@ -97,14 +108,9 @@ public final class VehicleMoveCheck {
     private static @Nullable Vec3 stay(VehicleEntity vehicle, ServerPlayer driver, float pitch) {
         Vec3 place = vehicle.position();
         float yaw = vehicle.getYRot();
-        return vehicle.moveCheck.isLowEnough(vehicle, place.y)
-                ? commit(
-                        vehicle,
-                        driver,
-                        place,
-                        yaw,
-                        pitch,
-                        VehicleMover.stands(vehicle, place.x, place.y, place.z, yaw))
+        boolean stands = VehicleMover.isHeld(vehicle);
+        return vehicle.moveCheck.isLowEnough(place.y, stands)
+                ? commit(vehicle, driver, place, yaw, pitch, stands)
                 : refuse(vehicle, driver);
     }
 
@@ -152,30 +158,28 @@ public final class VehicleMoveCheck {
                 && canGo(vehicle, place, yaw, around);
     }
 
-    /** Tries the two ways in which {@link VehicleMover#move} brings a car to a pose. */
+    /**
+     * Tries the ways in which {@link VehicleMover#move} brings a car to a pose: it turns and then
+     * moves, or it moves and then turns. After that it can still come down onto falling ground.
+     */
     private static boolean canGo(
             VehicleEntity vehicle, Vec3 place, float yaw, VehicleMover.Surroundings around) {
         CarSpace space = around.space;
+        CarSpace.Boxes before = around.before;
+        CarSpace.Boxes after = around.after;
         space.at(place.x, place.y, place.z);
-        if (!space.isFree(around.after, MoveGuard.MARGIN)) {
+        if (!space.isFree(after, MoveGuard.MARGIN)) {
             return false;
         }
-        double wayY = place.y - vehicle.getY();
-        return MoveGuard.couldArrive(
-                        space,
-                        around.after,
-                        rearWayX(vehicle, place, yaw),
-                        wayY,
-                        rearWayZ(vehicle, place, yaw),
-                        VehicleSpec.STEP_HEIGHT)
+        Vec3 way = place.subtract(vehicle.position());
+        double rearX = rearWayX(vehicle, place, yaw);
+        double rearZ = rearWayZ(vehicle, place, yaw);
+        double climb = VehicleSpec.STEP_HEIGHT;
+        return MoveGuard.couldArrive(space, after, after, rearX, way.y, rearZ, climb)
                 || (yaw != vehicle.getYRot()
-                        && MoveGuard.couldArrive(
-                                space,
-                                around.before,
-                                place.x - vehicle.getX(),
-                                wayY,
-                                place.z - vehicle.getZ(),
-                                VehicleSpec.STEP_HEIGHT));
+                        && (MoveGuard.couldArrive(space, before, before, way.x, way.y, way.z, climb)
+                                || MoveGuard.couldArrive(
+                                        space, before, after, way.x, way.y, way.z, climb)));
     }
 
     // ---- The answer ----
@@ -191,7 +195,8 @@ public final class VehicleMoveCheck {
         Vec3 from = vehicle.position();
         float fromYaw = vehicle.getYRot();
         State state = vehicle.moveCheck;
-        state.speed = speed(vehicle, place, yaw);
+        // One packet can hold the way of many ticks. That is no speed that a car can have.
+        state.speed = Math.clamp(speed(vehicle, place, yaw), -state.guardSpeed, state.guardSpeed);
         state.ticksSinceMove = 0;
 
         vehicle.absSnapTo(place.x, place.y, place.z, yaw, Mth.clamp(pitch, MIN_PITCH, MAX_PITCH));
@@ -278,34 +283,75 @@ public final class VehicleMoveCheck {
     // ---- Called by the rest of the vehicle ----
 
     /**
-     * Fills the allowances of one server tick.
+     * Does what belongs to one server tick: it fills the allowances, and it lets a car fall whose
+     * driver has kept it in the air for too long with no move that the guard took.
      *
      * @param vehicle the vehicle
      */
     public static void serverTick(VehicleEntity vehicle) {
         State state = vehicle.moveCheck;
-        if (state.driver == null) {
-            return;
-        }
-        Player driver = vehicle.driver();
-        if (driver == null || !driver.getUUID().equals(state.driver)) {
-            state.forgetDriver();
-            return;
-        }
-        state.fill(vehicle, 1);
-        state.ticksSinceMove++;
+        state.fill(vehicle);
+        state.movesThisTick = 0;
         state.corrected = false;
+        if (!vehicle.isClientAuthoritative()
+                || !(vehicle.driver() instanceof ServerPlayer driver)) {
+            // A driver who has died is still on his seat. The server takes his car over later in
+            // this tick and needs his last speed; in the next tick it is gone.
+            double speed = state.driver == null ? 0.0 : lastSpeed(vehicle);
+            state.forgetDriver();
+            state.speed = speed;
+            state.rollOn(vehicle);
+            return;
+        }
+
+        state.follow(vehicle, driver);
+        state.ticksSinceMove++;
+        state.silentTicks++;
+        if (state.ownsTheWorld) {
+            return;
+        }
+        int spare = NublarConfig.vehicles().serverCheckBudgetTicks();
+        if (!vehicle.onGround()) {
+            state.flight.tick(spare, isInWater(vehicle));
+        }
+        if (state.silentTicks > spare) {
+            letFall(vehicle, state);
+        }
+    }
+
+    /**
+     * Lets a car fall from rest by one tick, as it falls with nobody at the wheel. Its driver's
+     * game is silent, or sends only places that the guard refuses. The next move that is refused
+     * tells it where the car is.
+     */
+    private static void letFall(VehicleEntity vehicle, State state) {
+        boolean stood = vehicle.onGround();
+        state.fallSpeed = stood ? 0.0 : MoveGuard.fall(state.fallSpeed, isInWater(vehicle));
+        VehicleMover.move(
+                vehicle, new Vec3(0.0, state.fallSpeed, 0.0), vehicle.getYRot(), state.fallen);
+        state.place = vehicle.position();
+        if (vehicle.onGround() && !stood) {
+            VehicleRiders.fell(vehicle, state.land(vehicle));
+        }
+    }
+
+    /** The server knows the water of the last tick, and a move can have come into it since. */
+    private static boolean isInWater(VehicleEntity vehicle) {
+        return vehicle.isInWater()
+                || vehicle.level().getFluidState(vehicle.blockPosition()).is(FluidTags.WATER);
     }
 
     /**
      * Returns the speed that the server measured at the last move it took, in blocks per second;
-     * below 0 in reverse. It is 0 for a new driver until his first move is taken, and still the
-     * last speed at the moment in which a driver gets out.
+     * below 0 in reverse. It is never above the guard speed, and 0 when that move is more than 10
+     * ticks old: the car stands for everybody then. It is 0 for a new driver until his first move
+     * is taken, and still the last speed at the moment in which a driver gets out.
      *
      * @param vehicle the vehicle
      */
     public static double lastSpeed(VehicleEntity vehicle) {
-        return vehicle.moveCheck.speed;
+        State state = vehicle.moveCheck;
+        return state.ticksSinceMove > SPEED_LASTS_TICKS ? 0.0 : state.speed;
     }
 
     /** What this class keeps for one vehicle, in the field {@code moveCheck} of the vehicle. */
@@ -313,88 +359,190 @@ public final class VehicleMoveCheck {
         /** The player whose moves this state is about; null = no client drives the vehicle. */
         private @Nullable UUID driver;
 
+        /** Whether the server is this driver's own single-player world. */
+        private boolean ownsTheWorld;
+
         /** The place that the guard knows; another one means that somebody else moved the car. */
         private @Nullable Vec3 place;
 
         private double speed;
         private int ticksSinceMove;
+        private int movesThisTick;
+
+        /**
+         * The ticks with a driver and with no move that was taken, since the car stood. A new
+         * driver goes on with them: else a change of seats would hold a silent car in the air.
+         */
+        private int silentTicks;
 
         /** Whether the driver's client was told in this tick where the vehicle stands. */
         private boolean corrected;
 
-        /** The way in blocks and the turn in degrees that the driver may still make. */
+        /**
+         * The way in blocks and the turn in degrees that the vehicle may still make. They belong to
+         * the vehicle: a new driver gets what the last one has left.
+         */
         private double wayLeft;
 
         private double turnLeft;
 
-        /** The height at which the vehicle last stood, and the moves that were taken since then. */
-        private double standHeight;
+        /** How high the vehicle can be, and the highest place since it last stood. */
+        private final MoveGuard.Flight flight = new MoveGuard.Flight();
 
-        private int movesInAir;
-
-        /** The highest place since the vehicle last stood. */
         private double highest;
 
-        /** Whether the vehicle hangs in the air because it was set back or put there. */
-        private boolean sinks;
+        /** Whether it was set back in the air. Until it stands it has no more way than at rest. */
+        private boolean setBackInTheAir;
 
-        private double sinkHeight;
-        private int sinkMoves;
+        /** The vertical speed of a car that the server lets fall. */
+        private double fallSpeed;
 
-        /** The handling values from which the two amounts below come. */
+        private final VehicleMover.Result fallen = new VehicleMover.Result();
+
+        /** The handling values from which the amounts below come. */
         private @Nullable VehicleHandling handling;
 
+        private double guardSpeed;
         private double wayPerTick;
+        private double wayFromRest;
         private double turnPerTick;
 
-        /** Starts anew for another driver, and for a car that was moved by somebody else. */
+        /** Starts anew for another driver, and goes along with a car that somebody else moved. */
         private void follow(VehicleEntity vehicle, ServerPlayer newDriver) {
-            if (!newDriver.getUUID().equals(driver)) {
+            readHandling(vehicle);
+            boolean takesOver = !newDriver.getUUID().equals(driver);
+            if (takesOver) {
                 forgetDriver();
                 driver = newDriver.getUUID();
-                fill(vehicle, NublarConfig.vehicles().serverCheckBudgetTicks());
+                ownsTheWorld =
+                        newDriver.level().getServer().isSingleplayerOwner(newDriver.nameAndId());
             }
-            if (!vehicle.position().equals(place)) {
-                place = vehicle.position();
-                stand(place.y);
-                if (!vehicle.onGround()) {
-                    // Nobody knows where it last stood, so it may only fall.
-                    standHeight = Double.NEGATIVE_INFINITY;
-                    sinkFrom(place.y);
-                }
+            if (!takesOver && vehicle.position().equals(place)) {
+                return;
             }
+            // A piston, a teleport and a vehicle that has just come into the level do not say
+            // whether it stands.
+            if (!vehicle.onGround() && VehicleMover.isHeld(vehicle)) {
+                vehicle.setOnGround(true);
+            }
+            goAlong(vehicle, takesOver);
+        }
+
+        /**
+         * Goes along with a car that the server runs, tick by tick. So its way is paid and its
+         * flight goes on, and a player who leaves the wheel and comes back has won nothing.
+         */
+        private void rollOn(VehicleEntity vehicle) {
+            if (vehicle.onGround() && !flight.isInTheAir() && vehicle.position().equals(place)) {
+                return;
+            }
+            goAlong(vehicle, false);
+            if (!vehicle.onGround()) {
+                boolean inWater = isInWater(vehicle);
+                flight.move(inWater);
+                flight.tick(NublarConfig.vehicles().serverCheckBudgetTicks(), inWater);
+            }
+        }
+
+        /**
+         * Takes the place to which somebody else has brought the car since the last tick.
+         *
+         * <p>A teleport starts anew. It is told from driving by its way in that one tick: no car
+         * that the server runs goes farther than the guard speed in a tick, or higher or lower than
+         * {@link #MAX_HEIGHT_CHANGE}. A trip through a portal makes a new vehicle with a new state.
+         * A shorter teleport counts as driving and is paid.
+         *
+         * <p>In the air a fall from rest that runs goes on, whoever sits down at the wheel. Only
+         * for a car that somebody has lifted above it does another one begin.
+         */
+        private void goAlong(VehicleEntity vehicle, boolean newDriver) {
+            Vec3 from = place;
+            Vec3 now = vehicle.position();
+            place = now;
+            boolean anew = from == null || isTeleport(from, now);
+            if (!anew) {
+                wayLeft = Math.max(0.0, wayLeft - now.subtract(from).horizontalDistance());
+            }
+            if (vehicle.onGround()) {
+                stand(vehicle);
+                return;
+            }
+            boolean lifted =
+                    !anew && now.y > from.y && !flight.allows(now.y, VehicleSpec.STEP_HEIGHT);
+            int time = NublarConfig.vehicles().serverCheckBudgetTicks();
+            if (anew || lifted) {
+                flight.fallFrom(now.y);
+                highest = now.y;
+                setBackInTheAir = false;
+                silentTicks = 0;
+            } else if (newDriver && flight.changeDriver(now.y, time)) {
+                highest = now.y;
+                silentTicks = -time;
+            }
+        }
+
+        private boolean isTeleport(Vec3 from, Vec3 to) {
+            return to.subtract(from).horizontalDistance() > wayPerTick + ROUNDING
+                    || Math.abs(to.y - from.y) > MAX_HEIGHT_CHANGE;
         }
 
         private void forgetDriver() {
             driver = null;
+            ownsTheWorld = false;
             speed = 0.0;
             ticksSinceMove = 0;
-            wayLeft = 0.0;
-            turnLeft = 0.0;
+            corrected = false;
         }
 
-        /** Adds what some ticks give, up to the most that the server saves up. */
-        private void fill(VehicleEntity vehicle, int ticks) {
+        /**
+         * Takes over the amounts of the handling values. A new vehicle, and one whose values the
+         * server owner has just changed, has all that can be saved up.
+         */
+        private void readHandling(VehicleEntity vehicle) {
             VehicleHandling now = vehicle.kind().handling();
-            if (now != handling) {
-                handling = now;
-                wayPerTick = MoveGuard.wayPerTick(now);
-                turnPerTick = MoveGuard.turnPerTick(now, vehicle.spec().wheelbase());
+            if (now == handling) {
+                return;
             }
+            handling = now;
+            guardSpeed = MoveGuard.guardSpeed(now);
+            wayPerTick = MoveGuard.wayPerTick(now);
+            wayFromRest = MoveGuard.wayFromRest(now);
+            turnPerTick = MoveGuard.turnPerTick(now, vehicle.spec().wheelbase());
             int saved = NublarConfig.vehicles().serverCheckBudgetTicks();
-            wayLeft = Math.min(wayLeft + ticks * wayPerTick, saved * wayPerTick);
+            wayLeft = saved * wayPerTick;
+            turnLeft = saved * turnPerTick;
+        }
+
+        /** Adds what one server tick gives, up to the most that the server saves up. */
+        private void fill(VehicleEntity vehicle) {
+            readHandling(vehicle);
+            MinecraftServer server = vehicle.level().getServer();
+            double ticks =
+                    server == null
+                            ? 1.0
+                            : MoveGuard.ticksOfDriving(
+                                    server.getCurrentSmoothedTickTime(),
+                                    server.tickRateManager().millisecondsPerTick());
+            int saved = NublarConfig.vehicles().serverCheckBudgetTicks();
+            double way = setBackInTheAir ? wayFromRest : wayPerTick;
+            wayLeft = Math.min(wayLeft + ticks * way, saved * way);
             turnLeft = Math.min(turnLeft + ticks * turnPerTick, saved * turnPerTick);
         }
 
         /**
-         * Takes the way of the rear point and the turn out of what the driver has left.
+         * Takes the way of the rear point and the turn out of what the vehicle has left. The owner
+         * of a single-player world pays nothing, as in vanilla: when his own computer stops for a
+         * moment, all his moves come at once. His limit is the size of one move.
          *
-         * @return whether he had enough; what he had is gone in any case
+         * @return whether there was enough; what was left is gone in any case
          */
         private boolean pay(VehicleEntity vehicle, Vec3 to, float yaw) {
             double wayX = rearWayX(vehicle, to, yaw);
             double wayZ = rearWayZ(vehicle, to, yaw);
             double way = Math.sqrt(wayX * wayX + wayZ * wayZ);
+            if (ownsTheWorld) {
+                return way <= NublarConfig.vehicles().serverCheckBudgetTicks() * wayPerTick;
+            }
             double turn = Math.abs(Mth.wrapDegrees(yaw - vehicle.getYRot()));
             boolean enough = way <= wayLeft + ROUNDING && turn <= turnLeft + ROUNDING;
             wayLeft = Math.max(0.0, wayLeft - way);
@@ -402,15 +550,13 @@ public final class VehicleMoveCheck {
             return enough;
         }
 
-        /** Returns whether a car that jumps, climbs or falls can be at a height by now. */
-        private boolean isLowEnough(VehicleEntity vehicle, double height) {
-            double launch = vehicle.kind().handling().air().airLaunchMax();
-            double flight =
-                    standHeight
-                            + MoveGuard.ceiling(movesInAir + 1, launch)
-                            + VehicleSpec.STEP_HEIGHT;
-            return height <= flight + ROUNDING
-                    || (sinks && height <= sinkHeight + MoveGuard.sink(sinkMoves + 1) + ROUNDING);
+        /**
+         * Returns whether a car that jumps, climbs or falls can be at a height by now. A car that
+         * was set back in the air falls, so a ledge can lift it only when it stands there.
+         */
+        private boolean isLowEnough(double height, boolean stands) {
+            boolean climbs = stands || !flight.fallsFromRest();
+            return flight.allows(height, climbs ? VehicleSpec.STEP_HEIGHT : 0.0);
         }
 
         /**
@@ -420,35 +566,44 @@ public final class VehicleMoveCheck {
          */
         private double moved(VehicleEntity vehicle, boolean stands) {
             place = vehicle.position();
+            fallSpeed = 0.0;
+            silentTicks = 0;
+            if (stands) {
+                return land(vehicle);
+            }
             highest = Math.max(highest, place.y);
-            if (!stands) {
-                movesInAir++;
-                sinkMoves++;
-                return 0.0;
-            }
-            double fall = movesInAir > 0 ? highest - place.y : 0.0;
-            stand(place.y);
-            return fall;
+            flight.move(isInWater(vehicle));
+            return 0.0;
         }
 
-        private void stand(double height) {
-            standHeight = height;
-            highest = height;
-            movesInAir = 0;
-            sinks = false;
+        /** Ends a flight, and returns how far the vehicle came down in it, or 0 without one. */
+        private double land(VehicleEntity vehicle) {
+            double fall = flight.isInTheAir() ? highest - vehicle.getY() : 0.0;
+            stand(vehicle);
+            return Math.max(0.0, fall);
         }
 
-        /** After a refused move the client's car starts to fall from rest. */
+        private void stand(VehicleEntity vehicle) {
+            highest = vehicle.getY();
+            flight.stand(highest, vehicle.kind().handling().air().airLaunchMax());
+            setBackInTheAir = false;
+            fallSpeed = 0.0;
+            silentTicks = 0;
+        }
+
+        /**
+         * After a refused move the client's car stands still where the server has it. In the air it
+         * then falls from rest, and has no way that was saved up.
+         */
         private void setBack(VehicleEntity vehicle) {
-            if (!sinks && !vehicle.onGround()) {
-                sinkFrom(vehicle.getY());
+            if (vehicle.onGround()) {
+                return;
             }
-        }
-
-        private void sinkFrom(double height) {
-            sinks = true;
-            sinkHeight = height;
-            sinkMoves = 0;
+            wayLeft = 0.0;
+            setBackInTheAir = true;
+            if (!flight.fallsFromRest()) {
+                flight.fallFrom(vehicle.getY());
+            }
         }
     }
 }
