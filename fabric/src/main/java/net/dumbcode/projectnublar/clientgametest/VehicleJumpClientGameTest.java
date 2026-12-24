@@ -249,7 +249,12 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
         scene.rollAt(id, top);
         VehicleRun run = new VehicleRun(scene, id, VehicleRun.word(kind) + " " + name);
         run.atMost(top);
-        run.until("it leaves the ground", 40, now -> now.car().car().airTicks > 0);
+        try {
+            run.until("it leaves the ground", 40, now -> now.car().car().airTicks > 0);
+        } catch (RuntimeException failure) {
+            run.close();
+            throw failure;
+        }
         return run;
     }
 
@@ -380,7 +385,7 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
 
     private static void anotherPlayerLands(VehicleScene scene) {
         VehicleGuest driver = scene.guest("Jumper", onField(0, 20));
-        UUID id = scene.place(VehicleKind.JEEP, onField(RAMP_WEST - 20, 0), EAST, 1);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(RAMP_WEST - 20, 0), EAST, 1);
         scene.seat(id, 0, driver);
         // From the higher ramp it comes down about 54 blocks behind it.
         scene.stand(onField(RAMP_WEST + 60, 13), onField(RAMP_WEST + 60, 0));
@@ -549,7 +554,8 @@ public final class VehicleJumpClientGameTest implements FabricClientGameTest {
     private static void aPassengerStaysAtHisSeat(VehicleScene scene) {
         VehicleGuest driver = scene.guest("Climber", onField(0, 20));
         for (int seat = 1; seat <= 3; seat++) {
-            UUID id = scene.place(VehicleKind.JEEP, onField(RAMP_WEST - 6, 0), EAST, 1);
+            UUID id =
+                    VehicleRun.placed(scene, VehicleKind.JEEP, onField(RAMP_WEST - 6, 0), EAST, 1);
             scene.seat(id, 0, driver);
             scene.seat(id, seat);
             scene.turnView(EAST, 0);

@@ -159,7 +159,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
 
     private static UUID full(
             VehicleScene scene, VehicleKind kind, int variation, List<VehicleGuest> guests) {
-        UUID id = scene.place(kind, onField(0, 0), EAST, variation);
+        UUID id = VehicleRun.placed(scene, kind, onField(0, 0), EAST, variation);
         for (int seat = 0; seat < kind.spec().seats().size(); seat++) {
             scene.seat(id, seat, guests.get(seat));
             lookAhead(scene, guests.get(seat));
@@ -269,7 +269,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
             VehicleScene scene, List<VehicleGuest> guests, JudgeSheet sheet) {
         int soft = 2;
         // The tested player presses the key at the wheel, so one guest stays outside.
-        UUID id = scene.place(VehicleKind.JEEP, onField(0, 0), EAST, soft);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, soft);
         scene.seat(id, 0);
         for (int seat = 1; seat <= 3; seat++) {
             scene.seat(id, seat, guests.get(seat - 1));
@@ -351,7 +351,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
             for (VehicleKind kind : VehicleKind.values()) {
                 boolean isTruck = kind == VehicleKind.TRUCK;
                 for (int seat = 0; seat < kind.spec().seats().size(); seat++) {
-                    UUID id = scene.place(kind, onField(0, 0), EAST, 1);
+                    UUID id = VehicleRun.placed(scene, kind, onField(0, 0), EAST, 1);
                     scene.seat(id, seat);
                     scene.context.getInput().pressKey(options -> options.keyInventory);
                     String name = VehicleRun.word(kind) + ", seat " + seat;
@@ -515,7 +515,7 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
     }
 
     private static void theListFitsASmallWindow(VehicleScene scene) {
-        UUID id = scene.place(VehicleKind.JEEP, onField(0, 0), EAST, 1);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
         scene.stand(onField(0, 4), onField(0, 0));
         scene.context.getInput().resizeWindow(640, 480);
         int scale = scene.context.computeOnClient(client -> client.options.guiScale().get());

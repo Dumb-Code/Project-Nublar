@@ -28,12 +28,13 @@ import java.util.UUID;
  * higher x is at their left. Each road has its own x and is made by its own method.
  */
 final class NightRoads {
-    /** The middles of the four roads. */
+    /** The middles of the five roads. */
     static final double FLAT_X = 0.5;
 
     static final double UNEVEN_X = 40.5;
     static final double CLIMB_X = 80.5;
     static final double WALL_X = 120.5;
+    static final double BANK_X = 160.5;
     static final double START_Z = 0.5;
 
     /** The flat road goes from here to {@link #ROAD_END}. */
@@ -55,6 +56,11 @@ final class NightRoads {
 
     /** The wall is one block thick and five blocks high. */
     static final int WALL_Z = 11;
+
+    /** A hill across the road begins here. Each row of blocks has its height here. */
+    static final int BANK_Z = 12;
+
+    private static final int[] BANK_HEIGHTS = {1, 2, 3, 4, 5, 5, 4, 3, 2, 1};
 
     private static final int HALF_WIDTH = 12;
     private static final int LANE_END = 72;
@@ -119,6 +125,17 @@ final class NightRoads {
     static void setWall(VehicleScene scene, BlockState block, int leftEnd) {
         int x = (int) WALL_X;
         scene.box(block, x - HALF_WIDTH, GROUND, WALL_Z, x + leftEnd, GROUND + 4, WALL_Z);
+    }
+
+    /** A hill of whole steps lies across the road, and the level road goes on behind it. */
+    static void bank(VehicleScene scene) {
+        lane(scene, BANK_X);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        int x = (int) BANK_X;
+        for (int row = 0; row < BANK_HEIGHTS.length; row++) {
+            int z = BANK_Z + row;
+            scene.box(stone, x - 8, GROUND, z, x + 8, GROUND + BANK_HEIGHTS[row] - 1, z);
+        }
     }
 
     private static BlockState slab() {

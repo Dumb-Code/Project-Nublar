@@ -5,12 +5,15 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -52,6 +55,12 @@ final class VehicleRun implements AutoCloseable {
     /** A Jeep stops from top speed in 28 ticks, a truck in 31. */
     private static final int STOP_LIMIT_TICKS = 60;
 
+    /** From here the client surely sees a vehicle; its view ends after 80 blocks. */
+    private static final double IN_VIEW_BLOCKS = 40;
+
+    /** The numbers in a fault differ from tick to tick, and it is still the same fault. */
+    private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?(E-?\\d+)?");
+
     /** Beside the fields of all scenes. The world is as flat there. */
     private static final int GUESTS_Z = 70;
 
@@ -64,6 +73,7 @@ final class VehicleRun implements AutoCloseable {
     final String name;
 
     private final List<CompletableFuture<Void>> pictures = new ArrayList<>();
+    private final Map<String, Fault> faults = new LinkedHashMap<>();
     private final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(LIMIT_SECONDS);
     private double fastest = Double.POSITIVE_INFINITY;
     private int tick;
@@ -171,9 +181,44 @@ final class VehicleRun implements AutoCloseable {
         car.car().speed = Math.min(car.car().speed, this.fastest);
     }
 
-    /** Notes a fault with the vehicle, the case and the tick. */
+    /**
+     * Notes a fault with the vehicle, the case and the tick. A fault that comes in many ticks is
+     * reported once, with its first tick and a count, at the end of the drive.
+     */
     void check(boolean passed, int atTick, String fault) {
-        this.scene.check(passed, this.name + ", tick " + atTick + ": " + fault);
+        if (!passed) {
+            this.faults
+                    .computeIfAbsent(
+                            NUMBER.matcher(fault).replaceAll("#"), key -> new Fault(atTick, fault))
+                    .count(atTick);
+        }
+    }
+
+    /** One fault, as it was in the first tick, and how often it came. */
+    private static final class Fault {
+        private final int firstTick;
+        private final String text;
+        private int count;
+        private int lastTick;
+
+        Fault(int firstTick, String text) {
+            this.firstTick = firstTick;
+            this.text = text;
+        }
+
+        void count(int tick) {
+            this.count++;
+            this.lastTick = tick;
+        }
+
+        @Override
+        public String toString() {
+            String often =
+                    this.count == 1
+                            ? ""
+                            : " (" + this.count + " times, to tick " + this.lastTick + ")";
+            return "tick " + this.firstTick + ": " + this.text + often;
+        }
     }
 
     /** Notes a fault with the vehicle and the case. */
@@ -217,6 +262,25 @@ final class VehicleRun implements AutoCloseable {
         return new Vec3(x + 0.5, VehicleScene.GROUND_Y, z + 0.5);
     }
 
+    /**
+     * Puts a vehicle somewhere. After a long drive the player stands farther away than the clients
+     * of this test see, which is five chunks. Then he comes back first: a client is told of no
+     * vehicle that is out of its view.
+     */
+    static UUID placed(VehicleScene scene, VehicleKind kind, Vec3 at, float yaw, int variation) {
+        boolean isFar =
+                scene.context.computeOnClient(client ->
+                        !client.player.isPassenger()
+                                && client.player.position().subtract(at).horizontalDistance()
+                                        > IN_VIEW_BLOCKS);
+        if (isFar) {
+            Vec3 ground = new Vec3(at.x, VehicleScene.GROUND_Y, at.z);
+            scene.stand(ground.add(0, 0, 8), ground);
+            scene.settle();
+        }
+        return scene.place(kind, at, yaw, variation);
+    }
+
     /** Puts a vehicle on the field that looks to higher x, with the player at its wheel. */
     static UUID parked(VehicleScene scene, VehicleKind kind, double x, double z) {
         return parked(scene, kind, 1, onField(x, z), EAST);
@@ -224,7 +288,7 @@ final class VehicleRun implements AutoCloseable {
 
     /** Puts a vehicle somewhere, with the player at its wheel, who sees through his own eyes. */
     static UUID parked(VehicleScene scene, VehicleKind kind, int variation, Vec3 at, float yaw) {
-        UUID id = scene.place(kind, at, yaw, variation);
+        UUID id = placed(scene, kind, at, yaw, variation);
         scene.seat(id, 0);
         scene.ownView(CameraType.FIRST_PERSON);
         scene.turnView(yaw, RESTING_PITCH);
@@ -321,9 +385,11 @@ final class VehicleRun implements AutoCloseable {
         view(client, END_OF_TICK);
     }
 
-    /** Waits until every picture is saved. */
+    /** Reports the faults of the drive and waits until every picture is saved. */
     @Override
     public void close() {
+        this.faults.values().forEach(fault -> check(false, fault.toString()));
+        this.faults.clear();
         this.scene.finish(this.pictures);
         this.pictures.clear();
     }

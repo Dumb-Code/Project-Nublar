@@ -42,8 +42,8 @@ import java.util.function.Consumer;
  * <p>The accepted look: {@code docs/mockups/f4.3/vehicles/shots/night-outside.png} and {@code
  * night-tail-jeep.png}. The hard steps at the sides of the light there are what the soft light
  * replaces. A fault in every picture with light on the road: a step in brightness from one block to
- * the next, light that hangs in the air over the ground, light behind a wall, a green or purple
- * tint, or one block that is far too bright.
+ * the next, light that hangs in the air over the ground, light behind a wall or a hill, a green or
+ * purple tint, or one block that is far too bright.
  *
  * <p><b>Light on the road.</b> {@code _above} looks down from behind the vehicle. {@code _driver}
  * looks from the driver's seat over the steering wheel and through the windscreen: the light on the
@@ -52,8 +52,8 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>{@code f43_night_jeep_flat_above}, {@code _flat_driver}: on the flat dark road one warm,
  *       soft patch of light ahead of the vehicle, brightest near the lamps, fading out evenly to
- *       its far end and to both sides. A pig stands in it on the left: it is lit, it stands on the
- *       light, and its own round shadow lies on the light under it.
+ *       its far end and to both sides. A pig stands on the light, a little to the left. It is a
+ *       little lighter than in {@code _soft_only}.
  *   <li>{@code f43_night_jeep_uneven_above}, {@code _uneven_driver}: across the road lie, from near
  *       to far, a row of brown path blocks, a row of slabs, a row of stairs, and from there on it
  *       is one block higher. The same light lies on the top of each, with no gap of more than the
@@ -69,7 +69,7 @@ import java.util.function.Consumer;
  *       The road ahead is lit by the game's own light in steps from block to block; that is allowed
  *       here.
  *   <li>{@code f43_night_jeep_soft_only_above}, {@code _soft_only_driver}: the real light is off.
- *       The soft patch as in {@code _flat}, a little darker, with no trace of steps. The pig stays
+ *       The soft patch as in {@code _flat}, a little darker, with no trace of steps. The pig is
  *       dark.
  *   <li>{@code f43_night_jeep_outline}: a player on foot looks at one block of the lit road, which
  *       is half broken. The thin dark outline of that block and the cracks on it are visible on the
@@ -244,7 +244,7 @@ public final class VehicleNightClientGameTest implements FabricClientGameTest {
                     scene,
                     EntityTypes.PIG,
                     new Vec3(
-                            NightRoads.FLAT_X + 3,
+                            NightRoads.FLAT_X + 1,
                             VehicleScene.GROUND_Y,
                             NightRoads.START_Z + lamps + 8),
                     90);

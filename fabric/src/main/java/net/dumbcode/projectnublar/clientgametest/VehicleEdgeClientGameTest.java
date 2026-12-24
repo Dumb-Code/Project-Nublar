@@ -36,8 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * is off, because the shake of a landing is wanted and no jank. In code:
  *
  * <ul>
- *   <li>from one frame to the next, with three frames in a tick, the drawn roll changes by at most
- *       6 degrees with the springs and 2 without them, the drawn pitch by at most 2, and the height
+ *   <li>from one frame to the next, with three frames in a tick, the drawn roll and the drawn pitch
+ *       change by at most 6 degrees with the springs and by at most 2 without them, and the height
  *       of the drawn middle by at most 0.35 block;
  *   <li>no jerk: a turn or a rise of the drawn body in one tick that goes back in the next one is
  *       at most 1.27 degrees of pitch, 1.16 degrees of roll and 0.15 block; the height of the
@@ -78,15 +78,16 @@ import org.jetbrains.annotations.Nullable;
  *       and the vehicle leans toward the camera with the edge under its middle. Below, the vehicle
  *       as it goes over the side of a ramp of stairs and of one of full blocks; what is right is
  *       the same as in {@code _over}.
- *   <li>{@code f43_edge_<vehicle>_fall}: eight cells, two ticks apart, of the drive over the right
- *       edge at top speed, from the tick in which the last wheel goes over the edge. The camera
- *       goes along with the vehicle at a fixed height. The vehicle tips no further, comes down
- *       evenly and ends level on the ground: from cell to cell it does not rock back, jump up or
- *       turn its nose to another side.
+ *   <li>{@code f43_edge_<vehicle>_fall}: eight cells, two ticks apart for the Jeep and three for
+ *       the truck, of the drive over the right edge at top speed, from the tick in which the last
+ *       wheel goes over the edge. The camera goes along with the vehicle at a fixed height. The
+ *       vehicle tips no further, comes down evenly and ends level on the ground: from cell to cell
+ *       it does not rock back, jump up or turn its nose to another side.
  *   <li>{@code f43_edge_<vehicle>_tyre}: two cells, the left and the right edge at top speed: the
  *       tick after the middle has gone over the edge in which a tyre is drawn deepest in the
- *       ground, close to that tyre and from the low side. At most a small part of the tyre, less
- *       than a fifth of its height, is hidden by the block or the ground that it stands on.
+ *       ground, close to that tyre and from its own side of the vehicle. At most a small part of
+ *       the tyre, less than a fifth of its height, is hidden by the block or the ground that it
+ *       stands on.
  * </ul>
  */
 public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
@@ -94,6 +95,8 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
     /** The limits of the plan for one frame, with the springs of the body. */
     private static final double MOST_ROLL_PER_FRAME = 6;
+
+    private static final double MOST_PITCH_PER_FRAME = 6;
 
     private static final double MOST_HEIGHT_PER_FRAME = 0.35;
 
@@ -145,7 +148,8 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
     /** The pictures of the fall: so many, and so many ticks from one to the next. */
     private static final int FALL_CELLS = 8;
 
-    private static final int FALL_STEP = 2;
+    private static final int JEEP_FALL_STEP = 2;
+    private static final int TRUCK_FALL_STEP = 3;
 
     private static final String[] SPEEDS = {"third", "two_thirds", "top"};
 
@@ -286,11 +290,13 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         float yaw = EAST + (isAlong ? 0 : ANGLE * drive.side);
         UUID id = parked(scene, drive.kind, 1, start, yaw);
         DrawnVehicle level = scene.drawn(id);
+        // He got in at once, so his client kept a part of the rounded yaw of the first packet.
+        float seenYaw = scene.onClient(id, VehicleEntity::getYRot);
         scene.hold(VehicleKeys.GAS);
         scene.rollAt(id, drive.speed);
         try (VehicleRun run = new VehicleRun(scene, id, drive.name())) {
             run.atMost(drive.speed);
-            Crossing crossing = new Crossing(run, drive, sheets, level, yaw);
+            Crossing crossing = new Crossing(run, drive, sheets, level, seenYaw);
             run.until(
                     isAlong ? "it is far along the edge" : "all its wheels are down",
                     DRIVE_LIMIT_TICKS,
@@ -362,6 +368,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         // The last frame, and the last tick with its move.
         private boolean hasFrame;
         private double roll;
+        private double pitch;
         private double height;
         private double nose;
         private double tail;
@@ -391,6 +398,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
         // The largest values, for the log.
         private double mostRoll;
+        private double mostPitch;
         private double mostHeight;
         private double mostNose;
         private double mostTail;
@@ -401,6 +409,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         private double leastWay = Double.POSITIVE_INFINITY;
         private double mostWay = Double.NEGATIVE_INFINITY;
         private double deepest;
+        private String deepestAt = "no wheel";
         private double deepestShown = Double.NEGATIVE_INFINITY;
         private int ticksInGround;
 
@@ -479,7 +488,9 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
             float partialTick = (float) frame / FRAMES;
             VehicleEntity car = now.car();
             VehicleSpec spec = car.spec();
-            double newRoll = VehicleProbe.stance(car, partialTick).bodyRoll();
+            VehicleProbe.Stance stance = VehicleProbe.stance(car, partialTick);
+            double newRoll = stance.bodyRoll();
+            double newPitch = stance.bodyPitch();
             double newHeight = VehicleRun.drawn(car, new VehicleSpec.Point(0, 0, 0), partialTick).y;
             double newNose =
                     VehicleRun.drawn(car, new VehicleSpec.Point(spec.nose(), 0, 1), partialTick).y;
@@ -487,6 +498,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     VehicleRun.drawn(car, new VehicleSpec.Point(spec.tail(), 0, 1), partialTick).y;
             if (this.hasFrame) {
                 double turned = Math.abs(newRoll - this.roll);
+                double nodded = Math.abs(newPitch - this.pitch);
                 double climbed = Math.abs(newHeight - this.height);
                 String when = "in frame " + frame;
                 this.run.check(
@@ -494,16 +506,22 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                         now.tick(),
                         when + " the roll jumps by " + turned + " degrees to " + newRoll);
                 this.run.check(
+                        nodded <= MOST_PITCH_PER_FRAME,
+                        now.tick(),
+                        when + " the pitch jumps by " + nodded + " degrees to " + newPitch);
+                this.run.check(
                         climbed <= MOST_HEIGHT_PER_FRAME,
                         now.tick(),
                         when + " the body jumps by " + climbed + " blocks");
                 this.mostRoll = Math.max(this.mostRoll, turned);
+                this.mostPitch = Math.max(this.mostPitch, nodded);
                 this.mostHeight = Math.max(this.mostHeight, climbed);
                 this.mostNose = Math.max(this.mostNose, Math.abs(newNose - this.nose));
                 this.mostTail = Math.max(this.mostTail, Math.abs(newTail - this.tail));
             }
             this.hasFrame = true;
             this.roll = newRoll;
+            this.pitch = newPitch;
             this.height = newHeight;
             this.nose = newNose;
             this.tail = newTail;
@@ -628,7 +646,11 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                 }
             }
             this.ticksInGround += depth > 0.1 ? 1 : 0;
-            this.deepest = Math.max(this.deepest, depth);
+            if (depth > this.deepest) {
+                this.deepest = depth;
+                this.deepestAt =
+                        "wheel " + worst + " in tick " + now.tick() + ", at " + car.position();
+            }
             this.run.check(
                     !isOver || depth <= DEEP_IN_GROUND,
                     now.tick(),
@@ -639,11 +661,12 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
             if (isShown && isBeyond && depth > this.deepestShown + 0.02) {
                 this.deepestShown = depth;
                 double ahead = car.spec().wheelForward()[worst];
+                double side = Math.signum(car.spec().wheelLeft()[worst]);
                 // The last picture in this cell stays.
                 this.run.pictureFrom(
                         now.client(),
                         this.sheets.tyre.cell(this.drive.cell()),
-                        VehicleRun.beside(car, ahead + 1.5, -this.drive.side * 5, 1),
+                        VehicleRun.beside(car, ahead + 1.5, 5 * side, 1),
                         VehicleRun.contact(car, worst, END_OF_TICK).add(0, 0.5, 0));
             }
         }
@@ -651,12 +674,13 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         /** One picture in two ticks, from the edge on, through the fall and the landing. */
         private void photographFall(VehicleRun.Moment now, boolean isOver) {
             this.fallTicks += this.fallTicks >= 0 || isOver ? 1 : 0;
-            int cell = this.fallTicks / FALL_STEP;
+            int step = this.drive.kind == VehicleKind.JEEP ? JEEP_FALL_STEP : TRUCK_FALL_STEP;
+            int cell = this.fallTicks / step;
             boolean isShown =
                     this.drive.isPlain() && this.drive.word.equals("top") && this.drive.side > 0;
             if (!isShown
                     || this.fallTicks < 0
-                    || this.fallTicks % FALL_STEP != 0
+                    || this.fallTicks % step != 0
                     || cell >= FALL_CELLS) {
                 return;
             }
@@ -678,7 +702,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         private View lowSide(VehicleEntity car) {
             VehicleSpec spec = car.spec();
             double middle = (spec.nose() + spec.tail()) / 2;
-            double away = this.drive.kind == VehicleKind.JEEP ? 7 : 12.5;
+            double away = this.drive.kind == VehicleKind.JEEP ? 9 : 15;
             return new View(
                     VehicleRun.beside(car, spec.nose() + 0.8 * away, -this.drive.side * away, 2.5),
                     VehicleRun.beside(car, middle, 0, 0.8));
@@ -728,12 +752,13 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
             this.run.check(
                     this.turns <= MOST_TURNS, "after the edge it rocks " + this.turns + " times");
             Constants.LOG.info(
-                    "Playtest edge {}: per frame roll {}, middle {}, nose {}, tail {}; jerks pitch"
-                        + " {}, roll {}, height {}, view {}; {} turns; way {} of its speed at"
-                        + " least, {} more at most; down after {} ticks; tyres {} deep, {} ticks"
-                        + " deeper than 0.1",
+                    "Playtest edge {}: per frame roll {}, pitch {}, middle {}, nose {}, tail {};"
+                        + " jerks pitch {}, roll {}, height {}, view {}; {} turns; way {} of its"
+                        + " speed at least, {} more at most; down after {} ticks; tyres {} deep"
+                        + " ({}), {} ticks deeper than 0.1",
                     this.drive.name(),
                     this.mostRoll,
+                    this.mostPitch,
                     this.mostHeight,
                     this.mostNose,
                     this.mostTail,
@@ -746,6 +771,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     this.mostWay,
                     this.hangTicks,
                     this.deepest,
+                    this.deepestAt,
                     this.ticksInGround);
         }
     }

@@ -193,7 +193,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
     // ---- The keys ----
 
     private static void aChangedGasKeyDrivesAndTheWalkingKeyWalks(VehicleScene scene) {
-        UUID jeep = scene.place(VehicleKind.JEEP, onField(0, 0), EAST, 1);
+        UUID jeep = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
         scene.settle();
         bind(scene, VehicleKeys.GAS, GLFW.GLFW_KEY_UP);
         try {
@@ -348,7 +348,6 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
 
     // ---- The view from outside ----
 
-    /** Notes a fault when a corner of the drawn vehicle is not in the picture. */
     /** The other key turns it to the other side. */
     private static void requireTurnToTheRight(VehicleRun run) {
         run.scene.release(VehicleKeys.LEFT);
@@ -363,6 +362,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         run.scene.release(VehicleKeys.RIGHT);
     }
 
+    /** Notes a fault when a corner of the drawn vehicle is not in the picture. */
     private static void requireWhole(VehicleRun run, VehicleRun.Moment now, String side) {
         VehicleRun.view(now.client(), VehicleRun.END_OF_TICK);
         double edge = farthestOnScreen(now.client(), now.car());
@@ -544,10 +544,12 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             VehicleRun run, VehicleRun.Moment now, Consumer<NativeImage> cell) {
         VehicleSpec spec = now.car().spec();
         double middle = (spec.nose() + spec.tail()) / 2;
+        // Far enough for the whole length in a cell.
+        double share = now.car().kind() == VehicleKind.TRUCK ? 0.9 : 0.75;
         run.pictureFrom(
                 now.client(),
                 cell,
-                VehicleRun.beside(now.car(), middle, -0.75 * spec.length() - 2, 1.4),
+                VehicleRun.beside(now.car(), middle, -share * spec.length() - 2, 1.4),
                 VehicleRun.beside(now.car(), middle, 0, 1.2));
     }
 
@@ -564,7 +566,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
         boolean isJeep = kind == VehicleKind.JEEP;
         int wall = isJeep ? 28 : 21;
         scene.box(Blocks.BRICKS.defaultBlockState(), wall, GROUND, -30, wall, GROUND + 3, 38);
-        UUID id = scene.place(kind, onField(0, 0), EAST + (isJeep ? 38 : 28), 1);
+        UUID id = VehicleRun.placed(scene, kind, onField(0, 0), EAST + (isJeep ? 38 : 28), 1);
         scene.seat(id, 0);
         scene.turnView(EAST + (isJeep ? 38 : 28), 8);
         scene.settle();
@@ -698,7 +700,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
 
     private static void aPassengerTakesTheWheelWithNoJump(VehicleScene scene) {
         double speed = 17;
-        UUID jeep = scene.place(VehicleKind.JEEP, onField(0, 0), EAST, 1);
+        UUID jeep = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
         VehicleGuest driver = scene.guest("Driver", onField(0, 6));
         scene.seat(jeep, 0, driver);
         // From the last seat the next free one is the driver's.

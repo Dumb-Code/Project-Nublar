@@ -94,8 +94,8 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
     private static final int RAMP_WEST = 110;
     private static final int RAMP_EAST = 180;
 
-    /** With 28 blocks the ramp is long enough to walk and jump on it at a slow speed. */
-    private static final int RAMP_HALVES = 16;
+    /** With 31 blocks the ramp is long enough to walk and jump on it at a slow speed. */
+    private static final int RAMP_HALVES = 18;
 
     /** Half a block up on each 1.75 blocks is a slope of 16 degrees. */
     private static final double RAMP_STEP = 1.75;
@@ -123,15 +123,16 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             VehicleGuest driver = scene.guest("Driver", onField(-20, 20));
             JudgeSheet ride =
                     new JudgeSheet(
-                            "f43_deck_ride",
-                            3,
-                            List.of(
-                                    "hills",
-                                    "ramp",
-                                    "after",
-                                    "hills_jump",
-                                    "ramp_jump",
-                                    "after_jump"));
+                                    "f43_deck_ride",
+                                    3,
+                                    List.of(
+                                            "hills",
+                                            "ramp",
+                                            "after",
+                                            "hills_jump",
+                                            "ramp_jump",
+                                            "after_jump"))
+                            .aim(VehicleScene.PICTURE_WIDTH / 2, VehicleScene.PICTURE_HEIGHT);
             scene.gameMode(GameType.SURVIVAL);
             part(scene, "hills and a ramp", () -> aRideOverHillsAndUpARamp(scene, driver, ride));
             part(scene, "a ride after a death", () -> aRideAfterADeath(scene, driver, ride));
@@ -200,7 +201,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
 
     /** Puts a truck with another player at the wheel, and the tested player on its deck. */
     private static UUID board(VehicleScene scene, VehicleGuest driver, double x) {
-        UUID id = scene.place(VehicleKind.TRUCK, onField(x, 0), EAST, 1);
+        UUID id = VehicleRun.placed(scene, VehicleKind.TRUCK, onField(x, 0), EAST, 1);
         scene.seat(id, 0, driver);
         Vec3 feet = scene.point(id, -6, 0.4, DECK + 0.02);
         scene.stand(feet, feet.add(10, EYES, 0));
@@ -473,7 +474,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
         double roof = 2.66;
         int gate = 40;
         scene.box(Blocks.BRICKS.defaultBlockState(), gate, GROUND + 3, -4, gate, GROUND + 4, 4);
-        UUID id = scene.place(VehicleKind.JEEP, onField(0, 0), EAST, 2);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 2);
         scene.seat(id, 0, driver);
         Vec3 feet = scene.point(id, -1.4, 0.3, roof + 0.02);
         scene.stand(feet, feet.add(10, EYES, 0));
@@ -537,7 +538,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
         if (isDriver) {
             id = parked(scene, VehicleKind.TRUCK, 0, 0);
         } else {
-            id = scene.place(VehicleKind.TRUCK, onField(0, 0), EAST, 1);
+            id = VehicleRun.placed(scene, VehicleKind.TRUCK, onField(0, 0), EAST, 1);
             scene.seat(id, 0, driver);
             scene.stand(onField(50, 14), onField(50, 0));
             scene.settle();

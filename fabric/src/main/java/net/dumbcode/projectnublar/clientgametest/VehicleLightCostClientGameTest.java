@@ -281,11 +281,15 @@ public final class VehicleLightCostClientGameTest implements FabricClientGameTes
 
     private static void underARoof(VehicleScene scene, UUID id, DrawnVehicle atRest) {
         int up = GROUND + 5;
-        scene.box(Blocks.STONE.defaultBlockState(), -5, up, -5, 5, up, 5);
-        scene.context.waitTicks(40);
-        double way = largestWay(scene, id, atRest, STROKE_TICKS);
-        scene.check(way == 0, "Under a roof the wipers go " + way + " blocks");
-        scene.box(Blocks.AIR.defaultBlockState(), -5, up, -5, 5, up, 5);
+        try {
+            scene.box(Blocks.STONE.defaultBlockState(), -5, up, -5, 5, up, 5);
+            scene.context.waitTicks(40);
+            double way = largestWay(scene, id, atRest, STROKE_TICKS);
+            scene.check(way == 0, "Under a roof the wipers go " + way + " blocks");
+        } finally {
+            // Else the wipers of the truck rest under it too.
+            scene.box(Blocks.AIR.defaultBlockState(), -5, up, -5, 5, up, 5);
+        }
     }
 
     /** Returns the longest way of a corner of the model from its rest within these ticks. */

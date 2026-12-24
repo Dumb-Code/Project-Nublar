@@ -150,7 +150,7 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
         private final JudgeSheet backfire =
                 new JudgeSheet("f43_effects_backfire", 2, List.of("jeep", "truck"));
         private final JudgeSheet brake =
-                new JudgeSheet("f43_effects_brake", 2, List.of("jeep", "truck"));
+                JudgeSheet.whole("f43_effects_brake", 2, List.of("jeep", "truck"));
 
         Sheets() {
             List<String> cells =
@@ -798,7 +798,7 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
         List<UUID> cars = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             VehicleKind kind = i == 1 ? VehicleKind.JEEP : VehicleKind.TRUCK;
-            UUID car = scene.place(kind, onField(0, 7.0 * (i + 1)), EAST, 1);
+            UUID car = VehicleRun.placed(scene, kind, onField(0, 7.0 * (i + 1)), EAST, 1);
             scene.seat(car, 0, scene.guest("Burner" + i, onField(-20, 7.0 * i)));
             scene.guestKeys(car, CarInput.GAS | CarInput.BRAKE);
             cars.add(car);
@@ -894,7 +894,7 @@ public final class VehicleEffectsClientGameTest implements FabricClientGameTest 
     /** The bit of a boost that has run for long is no new boost for a client that comes near. */
     private static void aCarThatComesIntoViewPopsNoFlame(VehicleScene scene) {
         scene.stand(onField(0, 8), onField(0, 0));
-        UUID id = scene.place(VehicleKind.JEEP, onField(0, 0), EAST, 1);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
         VehicleGuest driver = scene.guest("Boosted", onField(0, 5));
         scene.seat(id, 0, driver);
         scene.stand(onField(180, 8), onField(190, 0));

@@ -38,8 +38,9 @@ import java.util.UUID;
 
 /**
  * F4.3, scene 3, second of three: the real light of the headlights on the road, on a wall and on an
- * animal, and what a wall does to both lights. {@link VehicleNightClientGameTest} has the look of
- * the lamps and of the open road, and says what every picture with light on the road must not show.
+ * animal, and what a wall and a hill do to both lights. {@link VehicleNightClientGameTest} has the
+ * look of the lamps and of the open road, and says what every picture with light on the road must
+ * not show.
  *
  * <p>Every picture is taken at night and exists twice, with {@code jeep} and with {@code truck}:
  *
@@ -53,12 +54,16 @@ import java.util.UUID;
  *       left, the road is dark.
  *   <li>{@code f43_night_jeep_wall_near}: from behind and to the left, the vehicle stands 2 blocks
  *       before the wall. The wall right ahead of the lamps is clearly lit.
+ *   <li>{@code f43_night_jeep_hill_side}: the vehicle stands at the right, and a hill of steps lies
+ *       across the road. The slope that faces the vehicle is lit softly, weaker toward its top. The
+ *       other slope and the road behind the hill, at the left, are as dark as the land beside the
+ *       light: no bright patch at the foot.
  * </ul>
  *
  * <p>The code reads the block light of the client: on the road, across the border of a chunk
- * section, before a wall, behind it and at the eyes of a cow, with each setting and after the
- * driver and the vehicle are gone. It also takes light blocks away as a server can, and requires
- * that none is left behind in the end.
+ * section, before a wall, behind it, behind a hill and at the eyes of a cow, with each setting and
+ * after the driver and the vehicle are gone. It also takes light blocks away as a server can, and
+ * requires that none is left behind in the end.
  */
 public final class VehicleRealLightClientGameTest implements FabricClientGameTest {
     /** The real light alone lights a place with 8 or more, under the soft light with 5 or more. */
@@ -90,6 +95,7 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
             scene.stand(new Vec3(-8, GROUND, 0), new Vec3(0, -60, 0));
             NightRoads.flat(scene);
             NightRoads.wall(scene);
+            NightRoads.bank(scene);
             scene.input.command("time set midnight");
             for (VehicleKind kind : VehicleKind.values()) {
                 RealLight real = new RealLight(scene, kind);
@@ -98,6 +104,7 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
                 real.part("the light before a wall", real::beforeTheWall);
                 real.part("the pictures of the wall", real::wall);
                 real.part("the wall 2 blocks ahead", real::nearWall);
+                real.part("the dark side of a hill", real::behindAHill);
             }
             RealLight jeep = new RealLight(scene, VehicleKind.JEEP);
             jeep.part("cells that the game takes away", jeep::heal);
@@ -372,6 +379,58 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
             scene.context.waitTicks(SETTLE_TICKS);
             awaitLit(places, LIT_UNDER_SOFT, "2 blocks before a wall, under the soft light");
             car.picture(car.point(-2, 6, 4.5), car.point(car.spec.nose() + 2, 0, 1.5), "wall_near");
+        }
+
+        /**
+         * A wall is dark behind it because it is one high step. A hill has steps of one block, and
+         * each of them alone is a part of the road.
+         */
+        void behindAHill() {
+            int x = (int) NightRoads.BANK_X;
+            Map<String, BlockPos> behind =
+                    Map.of(
+                            "2 blocks behind the hill", new BlockPos(x, GROUND + 1, 24),
+                            "8 blocks behind the hill", new BlockPos(x, GROUND + 1, 30));
+            Vec3 at = new Vec3(NightRoads.BANK_X, GROUND, NightRoads.START_Z);
+            scene.stand(at.add(6, 0, 0), at);
+            scene.settle();
+            Map<String, Integer> dark = read(behind);
+
+            NightVehicle car = NightVehicle.lit(scene, kind, at);
+            // A parked vehicle looks at the ground once per second.
+            scene.context.waitTicks(30);
+            Pass pool = car.checkedPool("hill");
+            // Without light here the dark places behind the hill would say nothing.
+            car.checkSpot(pool, 9, 0, 0, "on the road before the hill");
+            car.checkSpot(pool, NightRoads.BANK_Z, 0, 1, "on the first step of the hill");
+            checkUnlit(car, pool, 20, 0);
+            for (int forward : new int[] {23, 26, 30}) {
+                for (int left = -3; left <= 3; left += 3) {
+                    checkUnlit(car, pool, forward, left);
+                }
+            }
+
+            Map<String, Integer> now = read(behind);
+            scene.check(
+                    now.equals(dark),
+                    name + ": the real light behind a hill is " + now + ", not " + dark);
+            List<BlockPos> cells = NightRoads.lightBlocks(scene, 18, 40);
+            scene.check(cells.isEmpty(), name + " has light blocks behind a hill: " + cells);
+            car.picture(car.point(22, 16, 14), car.point(18, 0, 1), "hill_side");
+        }
+
+        /** Requires at most a tenth of the full soft light at a place. */
+        private void checkUnlit(NightVehicle car, Pass pool, double forward, double left) {
+            Spot spot = car.spot(pool, forward, left);
+            scene.check(
+                    spot == null || spot.alpha() <= 0.03,
+                    name
+                            + ": behind a hill, "
+                            + forward
+                            + " blocks ahead and "
+                            + left
+                            + " to the left, the soft light is "
+                            + spot);
         }
 
         // ---- The light blocks ----

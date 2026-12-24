@@ -138,7 +138,7 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
         double top = VehicleRun.topSpeed(kind);
         VehicleSpec spec = kind.spec();
         UUID id = parked(scene, kind, 0, 0);
-        UUID leader = scene.place(kind, onField(length(spec) + 2.5, 0), EAST, 1);
+        UUID leader = VehicleRun.placed(scene, kind, onField(length(spec) + 2.5, 0), EAST, 1);
         scene.seat(leader, 0, leadingDriver);
         scene.settle();
         scene.guestKeys(leader, CarInput.GAS);
@@ -290,9 +290,10 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
 
     private static void aPassengerFeelsTheSlipstreamToo(
             VehicleScene scene, VehicleGuest leadingDriver, VehicleGuest driver) {
-        UUID id = scene.place(VehicleKind.JEEP, onField(0, 0), EAST, 1);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(0, 0), EAST, 1);
         UUID leader =
-                scene.place(VehicleKind.JEEP, onField(length(VehicleSpec.JEEP) + 4, 0), EAST, 1);
+                VehicleRun.placed(
+                        scene, VehicleKind.JEEP, onField(length(VehicleSpec.JEEP) + 4, 0), EAST, 1);
         scene.seat(id, 0, driver);
         scene.seat(id, 1);
         scene.seat(leader, 0, leadingDriver);
@@ -327,7 +328,7 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
     private static void aPassengersViewDoesNotDipBetweenTwoBoosts(
             VehicleScene scene, VehicleGuest driver) {
         int drift = CarInput.GAS | CarInput.LEFT | CarInput.HANDBRAKE;
-        UUID id = scene.place(VehicleKind.JEEP, onField(40, 8), EAST, 1);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(40, 8), EAST, 1);
         scene.seat(id, 0, driver);
         scene.seat(id, 1);
         scene.settle();
@@ -501,7 +502,7 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
 
     private static void aPassingJeepSoundsHigherBeforeThanAfter(
             VehicleScene scene, VehicleGuest driver) {
-        UUID id = scene.place(VehicleKind.JEEP, onField(20, 0), EAST, 1);
+        UUID id = VehicleRun.placed(scene, VehicleKind.JEEP, onField(20, 0), EAST, 1);
         scene.seat(id, 0, driver);
         scene.stand(onField(70, 5), onField(70, 0));
         scene.settle();
@@ -584,7 +585,9 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
                 40,
                 VehicleScene.GROUND_Y + height - 1,
                 4);
-        UUID id = scene.place(VehicleKind.JEEP, onField(24, 0).add(0, height, 0), EAST, 1);
+        UUID id =
+                VehicleRun.placed(
+                        scene, VehicleKind.JEEP, onField(24, 0).add(0, height, 0), EAST, 1);
         scene.seat(id, 0, driver);
         scene.stand(onField(50, 10), onField(50, 0));
         scene.settle();
