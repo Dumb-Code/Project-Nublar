@@ -58,6 +58,13 @@ public final class CarModel {
     /** Driver bit: the car is in the air. */
     public static final int AIR = 16384;
 
+    /**
+     * Driver bit: the car in the air has gone over the side of a ramp. It falls, and it does not
+     * jump. The bit is on only together with {@link #AIR}. The three bits between the two are the
+     * server's own.
+     */
+    public static final int SIDE_FALL = 262_144;
+
     /** The way that the rear wheels turn in one tick of a burnout, in blocks. */
     public static final double BURNOUT_SPIN = 1.0;
 
@@ -598,7 +605,8 @@ public final class CarModel {
                 | bit(state.burnTicks > 0, BURNOUT)
                 | bit(state.boostTicks > 0 && !state.boostGap, BOOST)
                 | bit(state.slipstreamTicks > 0, SLIPSTREAM)
-                | bit(state.airTicks > 0, AIR);
+                | bit(state.airTicks > 0, AIR)
+                | bit(state.airTicks > 0 && state.sideFall, SIDE_FALL);
     }
 
     /**

@@ -935,6 +935,27 @@ class BodyMotionTest {
         assertEquals(0.0, motion.rollDegrees(), 0.01);
     }
 
+    /**
+     * On its way over the side a wheel brushed the slope of the ramp, which is lower than the edge.
+     * The model took that for the ground and kept its tilt for the whole fall.
+     */
+    @Test
+    void aWheelThatOnlyBrushesTheRampDoesNotHoldTheTiltOfTheFall() {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = slidOff(motion);
+        tick.airPitch = 0.0;
+        for (int i = 0; i < 6; i++) {
+            fallOn(motion, tick, 0.2, 9.0);
+        }
+        double brushed = motion.rollDegrees();
+        assertTrue(brushed < 19.0, "no wheel has touched the slope");
+        tick.airPitch = -12.0;
+        for (int i = 0; i < 6; i++) {
+            fallOn(motion, tick, 0.2, 0.0);
+        }
+        assertEquals(-12.0, motion.pitchDegrees(), 0.01);
+    }
+
     /** The picture must forget the ledge, or the next jump over a ramp would level out too. */
     @Test
     void aJumpAfterAFallOverASideKeepsItsTiltUntilItLands() {

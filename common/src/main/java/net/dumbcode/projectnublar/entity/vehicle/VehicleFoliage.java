@@ -194,10 +194,24 @@ public final class VehicleFoliage {
             if (chunk == null) {
                 return;
             }
-            int highest = Mth.ceil(vehicle.getY() + top) - 1;
-            for (int y = Mth.floor(vehicle.getY() + bottom); y <= highest; y++) {
-                if (looksFor(chunk.getBlockState(cell.set(x, y, z)))) {
-                    add(cell.asLong(), Math.max(0.0, forward - vehicle.spec().nose()));
+            double distance = Math.max(0.0, forward - vehicle.spec().nose());
+            cell.set(x, 0, z);
+            searchBetween(chunk, vehicle.getY() + bottom, vehicle.getY() + top, distance);
+        }
+
+        /**
+         * Looks through the blocks of the column of {@link #cell} between two heights. At the last
+         * edge of a vehicle the rounding can say that it reaches a column that no section covers.
+         * The bottom is above the top then, both are infinite, and there is nothing to look at.
+         */
+        void searchBetween(BlockGetter blocks, double bottom, double top, double distance) {
+            if (bottom > top) {
+                return;
+            }
+            int highest = Mth.ceil(top) - 1;
+            for (int y = Mth.floor(bottom); y <= highest; y++) {
+                if (looksFor(blocks.getBlockState(cell.setY(y)))) {
+                    add(cell.asLong(), distance);
                 }
             }
         }

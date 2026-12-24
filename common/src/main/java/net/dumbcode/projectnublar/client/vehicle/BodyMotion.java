@@ -90,10 +90,7 @@ public final class BodyMotion {
     /** A slide lasts no longer than this, in ticks. After it the model stays where it is. */
     private static final int LONGEST_SLIDE = 12;
 
-    /**
-     * The same for a car of another player. He sees the flight begin so early that a slide lasts 3
-     * ticks at most. If it lasts longer, the car only lies across a ditch.
-     */
+    /** The same for a car of another player. A longer one only lies across a ditch. */
     private static final int LONGEST_SEEN_SLIDE = 4;
 
     /** Ground that is lower than the edge of a ramp by this is beside the ramp, in blocks. */
@@ -207,7 +204,7 @@ public final class BodyMotion {
     /** The height of the edge over which it falls, in the world. */
     private double edgeY;
 
-    /** Whether the model has touched the ground in that fall. It is level a few ticks later. */
+    /** Whether a corner of the model stands on the ground in that fall. */
     private boolean comesDown;
 
     private int airTicks;
@@ -384,9 +381,9 @@ public final class BodyMotion {
             now.hangs = VehicleDrive.isOnItsCable(vehicle);
             now.pitchComesLate = true;
             now.stands = vehicle.onGround();
-            if (!now.air) {
-                now.leansOver = VehicleTerrain.wasOverASide(vehicle, false);
-            }
+            // A fast car can fly for its driver while it is still drawn on the ramp here.
+            boolean leans = now.air ? now.leansOver : VehicleTerrain.wasOverASide(vehicle, false);
+            now.leansOver = leans || vehicle.flag(CarModel.SIDE_FALL);
             now.slidesOff =
                     now.stands && now.way > 0.0 && VehicleTerrain.wasOverASide(vehicle, true);
             now.landing = landingEvent ? seenFall : -1.0;
@@ -519,9 +516,12 @@ public final class BodyMotion {
         settles = flies || (settles && tilted);
         // After a jump the body goes to the ground only when the car has landed.
         double falls = tick.oldY - tick.y;
-        comesDown = fallsOff && flies && (comesDown || isOnLowerGround(tick.y, drawnY - falls));
+        boolean touches =
+                fallsOff && flies && (comesDown || isOnLowerGround(tick.y, drawnY - falls));
+        double share = touches ? tiltOnOneCorner(tick.y, heightInTheAir(tick, drawnY)) : 1.0;
+        // A wheel that only brushed the ramp on its way down has no ground in the next tick.
+        comesDown = touches && (share < 1.0 || !comesDown);
         if (comesDown) {
-            double share = tiltOnOneCorner(tick.y, heightInTheAir(tick, drawnY));
             wantedPitch = share * pitch;
             wantedRoll = share * roll;
         }

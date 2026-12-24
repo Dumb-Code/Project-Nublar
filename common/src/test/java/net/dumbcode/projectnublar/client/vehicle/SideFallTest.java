@@ -37,7 +37,12 @@ class SideFallTest {
             double roll,
             double middle,
             double nose,
-            double tail) {}
+            double tail) {
+        /** Returns how far the nose or the tail has gone since another tick, up or down. */
+        double wayFrom(Moment before) {
+            return Math.max(Math.abs(nose - before.nose), Math.abs(tail - before.tail));
+        }
+    }
 
     /** A vehicle on its way over the side, seen by its driver or by another player. */
     private static final class Fall {
@@ -68,13 +73,25 @@ class SideFallTest {
 
         /** The ledge ends at x 0. With side 1 the free side is to the east of it. */
         Fall(VehicleKind kind, double ledge, double speed, int side, boolean watched) {
+            this(kind, ledge, speed, side, watched, 10.0F, 0.0);
+        }
+
+        /** The same at another angle, and with its place a little further back at the start. */
+        Fall(
+                VehicleKind kind,
+                double ledge,
+                double speed,
+                int side,
+                boolean watched,
+                float slant,
+                double back) {
             this.kind = kind;
             this.ledge = ledge;
             this.speed = speed;
             this.side = side;
             this.watched = watched;
             spec = kind.spec();
-            yaw = -side * 10.0F;
+            yaw = -side * slant;
             wheels = reader(spec);
             drawnWheels = reader(spec);
             carPose = new GroundPose(spec.wheelCount());
@@ -82,7 +99,7 @@ class SideFallTest {
                     CarSpace.Outline.of(spec.length(), spec.bodyWidth(), spec.nose(), ahead -> 2.0),
                     yaw);
             space.addSolid(side > 0 ? -90.0 : 0.0, 0.0, -90.0, side > 0 ? 0.0 : 90.0, ledge, 90.0);
-            x = -side * (spec.bodyWidth() / 2.0 + 0.6);
+            x = -side * (spec.bodyWidth() / 2.0 + 0.6 + back);
             y = ledge;
             drawnX = x;
             drawnY = y;
@@ -196,9 +213,9 @@ class SideFallTest {
                 tick.leansOver = car.sideFall;
                 return;
             }
-            if (!tick.air) {
-                tick.leansOver = drawnWheels.isOverASide();
-            }
+            boolean leans = tick.air ? tick.leansOver : drawnWheels.isOverASide();
+            int bits = CarModel.bits(car, CarInput.ofBits(0));
+            tick.leansOver = leans || (bits & CarModel.SIDE_FALL) != 0;
             tick.slidesOff = tick.stands && drawnWheels.isOverASide() && drawnWheels.isHanging();
         }
 
@@ -312,11 +329,33 @@ class SideFallTest {
             for (int i = fall.edge(); i < fall.ground(); i++) {
                 Moment before = fall.seen.get(i - 1);
                 Moment now = fall.seen.get(i);
-                double moves =
-                        Math.max(
-                                Math.abs(now.nose - before.nose), Math.abs(now.tail - before.tail));
                 int number = i;
-                assertTrue(moves > 0.015, () -> "still in tick " + number + " of " + fall);
+                assertTrue(
+                        now.wayFrom(before) > 0.015,
+                        () -> "still in tick " + number + " of " + fall);
+            }
+        }
+    }
+
+    /**
+     * At top speed a Jeep is drawn up to 3 blocks behind, and it flies for its driver while its
+     * wheels are still drawn on the ledge. The model took that for a jump: it stood still for 3
+     * ticks, and its tail came down by 0.8 block in one tick at the end.
+     */
+    @Test
+    void anotherPlayerSeesTheFallOfAFastJeepAtEveryAngle() {
+        for (float slant : new float[] {12.0F, 16.0F, 20.0F, 25.0F, 30.0F}) {
+            for (int side = -1; side <= 1; side += 2) {
+                for (double back = 0.0; back < 1.0; back += 0.125) {
+                    Fall fall = new Fall(VehicleKind.JEEP, 2.0, 28.0, side, true, slant, back);
+                    fall.drive(airTicks -> CarInput.GAS);
+                    for (int i = fall.edge(); i < fall.ground(); i++) {
+                        Moment before = fall.seen.get(i - 1);
+                        Moment now = fall.seen.get(i);
+                        assertTrue(before.tail - now.tail < 0.6, () -> slant + " " + fall);
+                        assertTrue(now.wayFrom(before) > 0.015, () -> slant + " " + fall);
+                    }
+                }
             }
         }
     }

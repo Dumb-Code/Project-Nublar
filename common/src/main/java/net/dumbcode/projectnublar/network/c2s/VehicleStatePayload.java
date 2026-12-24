@@ -25,8 +25,11 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public record VehicleStatePayload(int vehicleId, int bits, float roll, byte landing)
         implements CustomPacketPayload {
-    /** All bits that a driver may write: the lowest fifteen. */
-    public static final int DRIVER_BITS = 0x7FFF;
+    /**
+     * All bits that a driver may write: the lowest fifteen, and the nineteenth. The three between
+     * them are the server's own.
+     */
+    public static final int DRIVER_BITS = 0x4_7FFF;
 
     /** The largest roll in the air, in degrees. */
     public static final float MAX_ROLL_DEGREES = 32.0F;

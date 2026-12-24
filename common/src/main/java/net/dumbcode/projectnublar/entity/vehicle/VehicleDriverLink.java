@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -32,7 +33,16 @@ public final class VehicleDriverLink {
         boolean told =
                 landing != VehicleStatePayload.NO_LANDING
                         && vehicle.link.takeLanding(vehicle.level().getGameTime());
-        publish(vehicle, bits, roll, told ? landing : VehicleStatePayload.NO_LANDING);
+        publish(
+                vehicle,
+                withoutAFallOnTheGround(bits),
+                roll,
+                told ? landing : VehicleStatePayload.NO_LANDING);
+    }
+
+    /** Takes the fall over a side out of the state of a car that is not in the air. */
+    static int withoutAFallOnTheGround(int bits) {
+        return (bits & CarModel.AIR) == 0 ? bits & ~CarModel.SIDE_FALL : bits;
     }
 
     /**

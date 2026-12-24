@@ -1,11 +1,13 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import org.junit.jupiter.api.Test;
 
-/** How many landings of a driver's client the others hear and see. */
+/** What the others hear and see of what a driver's client tells. */
 class VehicleDriverLinkTest {
     @Test
     void onlyTheFirstLandingOfATickCounts() {
@@ -24,5 +26,13 @@ class VehicleDriverLinkTest {
         VehicleDriverLink.State other = new VehicleDriverLink.State();
         assertTrue(one.takeLanding(40L));
         assertTrue(other.takeLanding(40L));
+    }
+
+    @Test
+    void aCarOnTheGroundDoesNotFallOverASide() {
+        int falls = CarModel.GAS | CarModel.AIR | CarModel.SIDE_FALL;
+        assertEquals(falls, VehicleDriverLink.withoutAFallOnTheGround(falls));
+        int forged = CarModel.GAS | CarModel.SIDE_FALL;
+        assertEquals(CarModel.GAS, VehicleDriverLink.withoutAFallOnTheGround(forged));
     }
 }

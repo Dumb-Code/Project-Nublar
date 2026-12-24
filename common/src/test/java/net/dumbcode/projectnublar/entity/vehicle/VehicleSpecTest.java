@@ -223,7 +223,9 @@ class VehicleSpecTest {
 
     @Test
     void theServersOwnBitsAreNoDriverBits() {
-        assertEquals(2 * CarModel.AIR - 1, VehicleEntity.DRIVER_BITS);
+        int lowest = 2 * CarModel.AIR - 1;
+        assertEquals(lowest | CarModel.SIDE_FALL, VehicleEntity.DRIVER_BITS);
+        assertEquals(16, Integer.bitCount(VehicleEntity.DRIVER_BITS));
         int serverBits = VehicleEntity.LIGHTS | VehicleEntity.WINCH_PULL | VehicleEntity.RADIO_ON;
         assertEquals(3, Integer.bitCount(serverBits));
         assertEquals(0, serverBits & VehicleEntity.DRIVER_BITS);

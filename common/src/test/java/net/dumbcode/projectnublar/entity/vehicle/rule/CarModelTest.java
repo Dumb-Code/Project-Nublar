@@ -704,6 +704,16 @@ class CarModelTest {
         assertEquals(16384, CarModel.bits(state, NONE));
     }
 
+    /** Other players see a fall and no jump. The three bits below this one are the server's. */
+    @Test
+    void aFallOverASideSetsItsOwnBitTogetherWithTheAirBit() {
+        CarState state = new CarState();
+        state.sideFall = true;
+        assertEquals(0, CarModel.bits(state, NONE), "it is on the ground");
+        state.airTicks = 1;
+        assertEquals(262_144 + 16_384, CarModel.bits(state, NONE));
+    }
+
     @Test
     void aCopyHasEveryValueAndAClearedStateHasNone() throws IllegalAccessException {
         CarState filled = new CarState();

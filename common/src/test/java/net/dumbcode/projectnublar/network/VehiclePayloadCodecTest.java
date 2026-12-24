@@ -24,11 +24,11 @@ class VehiclePayloadCodecTest {
 
     @Test
     void theDriversStateRoundTrips() {
-        VehicleStatePayload state = new VehicleStatePayload(70_000, 0x7FFF, -31.5F, (byte) 2);
+        VehicleStatePayload state = new VehicleStatePayload(70_000, 0x4_7FFF, -31.5F, (byte) 2);
         VehicleStatePayload read = roundTrip(VehicleStatePayload.STREAM_CODEC, state);
         assertEquals(state, read);
         assertEquals(70_000, read.vehicleId());
-        assertEquals(0x7FFF, read.bits());
+        assertEquals(0x4_7FFF, read.bits());
         assertEquals(-31.5F, read.roll());
         assertEquals(2, read.landing());
     }
@@ -60,14 +60,14 @@ class VehiclePayloadCodecTest {
     @Test
     void aForgedStateIsBroughtInsideItsBounds() {
         VehicleStatePayload read = readForged(-1, 90.0F, 7);
-        assertEquals(0x7FFF, read.bits(), "only the driver's fifteen bits");
+        assertEquals(0x4_7FFF, read.bits(), "only the driver's sixteen bits");
         assertEquals(32.0F, read.roll());
         assertEquals(0, read.landing(), "an unknown landing is none");
 
         assertEquals(-32.0F, readForged(0, Float.NEGATIVE_INFINITY, 1).roll());
         assertEquals(0.0F, readForged(0, Float.NaN, 1).roll());
         assertEquals(1, readForged(0, 0.0F, 1).landing());
-        assertEquals(0, readForged(0x18000, 0.0F, 0).bits(), "the lights are the server's own");
+        assertEquals(0, readForged(0x3_8000, 0.0F, 0).bits(), "the lights are the server's own");
     }
 
     private static VehicleStatePayload readForged(int bits, float roll, int landing) {
