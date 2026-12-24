@@ -221,6 +221,128 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `water.swim_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `water.wade_cost` | `1.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 | `path.danger_fire_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
+| `vehicles.jeep.top_speed` | `28.0` | double, 5..44 (blocks per second on a road) | 11.12 | F4.3 |
+| `vehicles.jeep.seconds_to_top_speed` | `4.0` | double, 0.5..30 (seconds from rest to 95 % of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.engine_trim` | `1.012` | double, 1..1.1 (factor on the pull of the engine) | 11.12 | F4.3 |
+| `vehicles.jeep.reverse_share` | `0.3333333333333333` | double, 0..1 (part of the top speed in reverse) | 11.12 | F4.3 |
+| `vehicles.jeep.braking` | `20.0` | double, 1..60 (blocks per second, each second) | 11.12 | F4.3 |
+| `vehicles.jeep.hard_brake_share` | `0.5` | double, 0.1..1 (part of the top speed from which a brake leaves tire marks) | 11.12 | F4.3 |
+| `vehicles.jeep.coasting` | `3.0` | double, 0..20 (blocks per second, each second, with no key held) | 11.12 | F4.3 |
+| `vehicles.jeep.steering_sharpness` | `1.0` | double, 0.5..1.8 (1 = the full wheel angle in 4 ticks) | 11.12 | F4.3 |
+| `vehicles.jeep.max_wheel_angle` | `34.0` | double, 10..45 (degrees) | 11.12 | F4.3 |
+| `vehicles.jeep.grip` | `20.0` | double, 2..40 (blocks per second, each second, to the side) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_slide` | `38.0` | double, 10..50 (degrees) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_min_speed` | `0.4` | double, 0.1..1 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_speed_loss` | `0.045` | double, 0..0.5 (part of the speed lost each second) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_small_ticks` | `20` | int, 1..200 (ticks of drift) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_full_ticks` | `40` | int, 1..200 (ticks of drift) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_boost` | `0.25` | double, 0.05..0.6 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_boost_small_ticks` | `20` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.jeep.drift_boost_full_ticks` | `40` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.jeep.burnout_boost_ticks` | `20` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.jeep.slipstream_range` | `6.0` | double, 0..16 (blocks) | 11.12 | F4.3 |
+| `vehicles.jeep.slipstream_half_width` | `2.0` | double, 0..16 (blocks to the side) | 11.12 | F4.3 |
+| `vehicles.jeep.slipstream_ticks` | `30` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.jeep.slipstream_keep_ticks` | `40` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.jeep.slipstream_boost` | `0.15` | double, 0..0.6 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.air_launch_max` | `0.7` | double, 0..1.4 (blocks per tick) | 11.12 | F4.3 |
+| `vehicles.jeep.air_tilt_max` | `20.0` | double, 0..45 (degrees) | 11.12 | F4.3 |
+| `vehicles.jeep.air_tilt_rate` | `2.2` | double, 0..10 (degrees per tick) | 11.12 | F4.3 |
+| `vehicles.jeep.air_nose_drop` | `1.26` | double, 0..5 (degrees per tick) | 11.12 | F4.3 |
+| `vehicles.jeep.bad_landing_degrees` | `30.0` | double, 5..90 (degrees) | 11.12 | F4.3 |
+| `vehicles.jeep.bad_landing_speed` | `0.5` | double, 0..1 (part of the speed that is left) | 11.12 | F4.3 |
+| `vehicles.jeep.downhill_hold` | `1.0` | double, 0..2 (blocks) | 11.12 | F4.3 |
+| `vehicles.jeep.fall_safe_blocks` | `10.0` | double, 0..64 (blocks) | 11.12 | F4.3 |
+| `vehicles.jeep.fall_damage_share` | `0.5` | double, 0..1 (part of the vanilla fall damage) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.road.speed` | `1.0` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.road.grip` | `1.0` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.grass.speed` | `0.9` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.grass.grip` | `0.85` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.dirt.speed` | `0.95` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.dirt.grip` | `0.8` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.sand.speed` | `0.7` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.sand.grip` | `0.65` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.mud.speed` | `0.7` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.mud.grip` | `0.65` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.ice.speed` | `1.0` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.ground.ice.grip` | `0.25` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.jeep.wade_speed_share` | `0.5` | double, 0..1 (part of the speed in shallow water) | 11.12 | F4.3 |
+| `vehicles.jeep.deep_water_speed` | `4.3` | double, 0..20 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.hurt_speed` | `0.5` | double, 0.1..1 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.jeep.hurt_damage_min` | `4.0` | double, 0..100 (half hearts) | 11.12 | F4.3 |
+| `vehicles.jeep.hurt_damage_max` | `20.0` | double, 0..100 (half hearts) | 11.12 | F4.3 |
+| `vehicles.jeep.foliage_break_speed` | `4.0` | double, 0..44 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.foliage_slowdown` | `6.0` | double, 0..40 (blocks per second, each second) | 11.12 | F4.3 |
+| `vehicles.jeep.push_speed` | `2.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.animal_push_speed` | `1.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.animal_nudge_speed` | `0.25` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.winch_range` | `16.0` | double, 0..32 (blocks; 0 = no winch) | 11.12 | F4.3 |
+| `vehicles.jeep.winch_speed` | `2.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.winch_lift_speed` | `1.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.jeep.camera_distance` | `6.8` | double, 1..32 (blocks) | 11.12 | F4.3 |
+| `vehicles.truck.top_speed` | `20.0` | double, 5..44 (blocks per second on a road) | 11.12 | F4.3 |
+| `vehicles.truck.seconds_to_top_speed` | `6.5` | double, 0.5..30 (seconds from rest to 95 % of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.engine_trim` | `1.00001` | double, 1..1.1 (factor on the pull of the engine) | 11.12 | F4.3 |
+| `vehicles.truck.reverse_share` | `0.3333333333333333` | double, 0..1 (part of the top speed in reverse) | 11.12 | F4.3 |
+| `vehicles.truck.braking` | `13.0` | double, 1..60 (blocks per second, each second) | 11.12 | F4.3 |
+| `vehicles.truck.hard_brake_share` | `0.5` | double, 0.1..1 (part of the top speed from which a brake leaves tire marks) | 11.12 | F4.3 |
+| `vehicles.truck.coasting` | `3.0` | double, 0..20 (blocks per second, each second, with no key held) | 11.12 | F4.3 |
+| `vehicles.truck.steering_sharpness` | `1.0` | double, 0.5..1.8 (1 = the full wheel angle in 4 ticks) | 11.12 | F4.3 |
+| `vehicles.truck.max_wheel_angle` | `34.0` | double, 10..45 (degrees) | 11.12 | F4.3 |
+| `vehicles.truck.grip` | `11.0` | double, 2..40 (blocks per second, each second, to the side) | 11.12 | F4.3 |
+| `vehicles.truck.drift_slide` | `38.0` | double, 10..50 (degrees) | 11.12 | F4.3 |
+| `vehicles.truck.drift_min_speed` | `0.4` | double, 0.1..1 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.drift_speed_loss` | `0.055` | double, 0..0.5 (part of the speed lost each second) | 11.12 | F4.3 |
+| `vehicles.truck.drift_small_ticks` | `20` | int, 1..200 (ticks of drift) | 11.12 | F4.3 |
+| `vehicles.truck.drift_full_ticks` | `40` | int, 1..200 (ticks of drift) | 11.12 | F4.3 |
+| `vehicles.truck.drift_boost` | `0.25` | double, 0.05..0.6 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.drift_boost_small_ticks` | `20` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.truck.drift_boost_full_ticks` | `40` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.truck.burnout_boost_ticks` | `20` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.truck.slipstream_range` | `6.0` | double, 0..16 (blocks) | 11.12 | F4.3 |
+| `vehicles.truck.slipstream_half_width` | `2.0` | double, 0..16 (blocks to the side) | 11.12 | F4.3 |
+| `vehicles.truck.slipstream_ticks` | `30` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.truck.slipstream_keep_ticks` | `40` | int, 1..200 (ticks) | 11.12 | F4.3 |
+| `vehicles.truck.slipstream_boost` | `0.15` | double, 0..0.6 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.air_launch_max` | `0.7` | double, 0..1.4 (blocks per tick) | 11.12 | F4.3 |
+| `vehicles.truck.air_tilt_max` | `20.0` | double, 0..45 (degrees) | 11.12 | F4.3 |
+| `vehicles.truck.air_tilt_rate` | `2.2` | double, 0..10 (degrees per tick) | 11.12 | F4.3 |
+| `vehicles.truck.air_nose_drop` | `1.26` | double, 0..5 (degrees per tick) | 11.12 | F4.3 |
+| `vehicles.truck.bad_landing_degrees` | `30.0` | double, 5..90 (degrees) | 11.12 | F4.3 |
+| `vehicles.truck.bad_landing_speed` | `0.5` | double, 0..1 (part of the speed that is left) | 11.12 | F4.3 |
+| `vehicles.truck.downhill_hold` | `1.0` | double, 0..2 (blocks) | 11.12 | F4.3 |
+| `vehicles.truck.fall_safe_blocks` | `10.0` | double, 0..64 (blocks) | 11.12 | F4.3 |
+| `vehicles.truck.fall_damage_share` | `0.5` | double, 0..1 (part of the vanilla fall damage) | 11.12 | F4.3 |
+| `vehicles.truck.ground.road.speed` | `1.0` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.ground.road.grip` | `1.0` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.truck.ground.grass.speed` | `0.9` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.ground.grass.grip` | `0.85` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.truck.ground.dirt.speed` | `0.95` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.ground.dirt.grip` | `0.8` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.truck.ground.sand.speed` | `0.7` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.ground.sand.grip` | `0.65` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.truck.ground.mud.speed` | `0.7` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.ground.mud.grip` | `0.65` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.truck.ground.ice.speed` | `1.0` | double, 0.1..1.5 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.ground.ice.grip` | `0.25` | double, 0.1..1.5 (part of the grip) | 11.12 | F4.3 |
+| `vehicles.truck.wade_speed_share` | `0.5` | double, 0..1 (part of the speed in shallow water) | 11.12 | F4.3 |
+| `vehicles.truck.deep_water_speed` | `4.3` | double, 0..20 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.truck.hurt_speed` | `0.5` | double, 0.1..1 (part of the top speed) | 11.12 | F4.3 |
+| `vehicles.truck.hurt_damage_min` | `4.0` | double, 0..100 (half hearts) | 11.12 | F4.3 |
+| `vehicles.truck.hurt_damage_max` | `20.0` | double, 0..100 (half hearts) | 11.12 | F4.3 |
+| `vehicles.truck.foliage_break_speed` | `4.0` | double, 0..44 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.truck.foliage_slowdown` | `6.0` | double, 0..40 (blocks per second, each second) | 11.12 | F4.3 |
+| `vehicles.truck.push_speed` | `1.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.truck.animal_push_speed` | `0.5` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.truck.animal_nudge_speed` | `0.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.truck.winch_range` | `0.0` | double, 0..32 (blocks; 0 = no winch) | 11.12 | F4.3 |
+| `vehicles.truck.winch_speed` | `0.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.truck.winch_lift_speed` | `0.0` | double, 0..10 (blocks per second) | 11.12 | F4.3 |
+| `vehicles.truck.camera_distance` | `13.4` | double, 1..32 (blocks) | 11.12 | F4.3 |
+| `vehicles.push.full_resistance` | `0.95` | double, 0..1 (knockback resistance of an animal) | 11.12 | F4.3 |
+| `vehicles.push.nudge_min_width` | `0.9` | double, 0..8 (width of an animal in blocks) | 11.12 | F4.3 |
+| `vehicles.server_check.budget_ticks` | `4` | int, 1..10 (ticks of driving saved up for late packets) | 11.12 | F4.3 |
+| `vehicles.headlight_dark_level` | `7` | int, 0..15 (light level) | 11.12 | F4.3 |
 
 Notes:
 
@@ -296,6 +418,20 @@ Notes:
 - `water.wade_speed_share` sets the speed of a wading dinosaur as a part of its land speed (D383). `water.omega_cap` limits how stiffly the water lifts a swimmer to its float height (D742). `water.exit_gap_share` and `water.exit_gap_min_blocks` set how much shallower than the swim depth the water must be before a swimmer wades again (BD-15).
 - `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
 - `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
+- The `vehicles.*` keys of the server file set how the Jeep and the truck drive (F4.3). `vehicles.jeep.<key>` is for the Jeep and `vehicles.truck.<key>` for the truck, with the same key names. The server sends these values to each player, and the client that drives uses them, not its own server file. The server loads the file again by itself when you save it, and a changed value then holds for every player, with no restart. The command `/reload` does not load this file. When `disableConfigWatcher` is on in the settings of NeoForge or of Forge Config API Port, a change needs a restart. All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
+- The largest speed of a vehicle with a boost is 44 blocks per second, whatever the keys say.
+- `top_speed` is the speed on a road (D1168). `seconds_to_top_speed` sets how long the vehicle takes from rest to 95 % of it, and `engine_trim` makes that time exact. `reverse_share` sets the top speed in reverse. `braking` and `coasting` are the speed that the vehicle loses each second with the brake and with no key held. A brake that starts above `hard_brake_share` of the top speed leaves tire marks under every wheel (D1172).
+- `steering_sharpness` sets how fast the front wheels turn. `max_wheel_angle` limits the turn of a slow vehicle and `grip` the turn of a fast one. A vehicle at rest does not turn (D1165).
+- A drift starts when the driver steers and holds the handbrake above `drift_min_speed`. `drift_slide` is how far the vehicle then turns sideways, and `drift_speed_loss` is what the drift costs. After `drift_small_ticks` of drift the handbrake gives the small boost when the driver lets it go, and after `drift_full_ticks` the full boost. Both add `drift_boost` to the speed, for `drift_boost_small_ticks` or `drift_boost_full_ticks`. A burnout start (gas and brake held at rest, then the brake let go) gives the same boost for `burnout_boost_ticks`.
+- A vehicle is in a slipstream when the tail of another moving vehicle is at most `slipstream_range` ahead of its nose and less than `slipstream_half_width` to the side. After `slipstream_ticks` it gets `slipstream_boost`, and it keeps the boost for `slipstream_keep_ticks` after it leaves the slipstream. Boosts do not add up.
+- `air_launch_max` limits how high a ramp throws a vehicle. In the air, gas and brake tilt the nose up to `air_tilt_max` by `air_tilt_rate` per tick, and the nose drops by `air_nose_drop` per tick. A landing that is tilted more than `bad_landing_degrees` against the ground leaves `bad_landing_speed` of the speed and does no damage. `downhill_hold` is how far the ground can drop under the wheels before the vehicle leaves it.
+- Riders take no fall damage up to `fall_safe_blocks`. After a longer fall they take `fall_damage_share` of the vanilla damage (D1152).
+- `ground.<ground>.speed` and `ground.<ground>.grip` are factors on `top_speed` and `grip` for road (stone and paths), grass, dirt, sand, mud and ice. A block of no such kind counts as grass. `wade_speed_share` slows a vehicle in water less than 1 block deep. In deeper water it crawls along the bottom at `deep_water_speed` (D1153).
+- A hit hurts from `hurt_speed` of the top speed on. The damage goes from `hurt_damage_min` at that speed to `hurt_damage_max` at top speed (D1163). Above `foliage_break_speed` the vehicle breaks leaves and vines, and each second of that takes `foliage_slowdown` off its speed, down to `foliage_break_speed` (D1162).
+- `push_speed` is how fast the vehicle moves when another vehicle pushes it. `animal_push_speed` and `animal_nudge_speed` are how fast a heavy animal and an animal of about the size of a cow move it while it is parked (D1161). At 0 it does not move. `vehicles.push.full_resistance` is the knockback resistance from which an animal counts as heavy. A heavy animal also stops a moving vehicle as a wall does. `vehicles.push.nudge_min_width` is the width from which a lighter animal can move a vehicle a little.
+- `winch_range` is the reach of the winch cable. At 0 the vehicle has no winch. `winch_speed` is the speed of the pull, and `winch_lift_speed` lifts the vehicle out of a hole (D1157). `camera_distance` is the distance of the outside view.
+- `vehicles.server_check.budget_ticks` is for players with a bad connection. The server checks that a vehicle does not go farther than it can. It saves up this many ticks of driving for packets that come late. A higher value sets such a driver back less often, but a changed client can jump farther with it.
+- `vehicles.headlight_dark_level` is the light level below which the headlights of a vehicle with a driver go on by themselves. At 0 only the lights key turns them on.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run with no chip (`base`) and with the iron, gold or diamond chip. The limit of 27 minutes (32,400 ticks) keeps the run time in the range of a signed 16-bit menu value.
 - `sequencer.ingredients_per_run.<ingredient>` sets what one synthesis run takes: water in mB, the others in units. One item is 1 unit, and a bone block is 9. A value above what the Sequencer holds with no tank upgrade counts as that limit, so a run is always possible and its use never changes with the tank upgrade.
@@ -324,6 +460,20 @@ Notes:
 | `names.full_species_names` | `false` | boolean | 11.1 | F1.1 |
 | `screen.reduced_motion` | `false` | boolean | 11.8 | F1.4 |
 | `screen.contrast` | `standard` | one of `standard`, `medium`, `high` | 11.8 | F1.4 |
+| `vehicles.body_movement` | `STRONG` | enum, OFF / LIGHT / STRONG / VERY_SOFT | 11.12 | F4.3 |
+| `vehicles.driver_hands` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.driver_view_tilt` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.view_shake` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.view_recentre` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.fov_change` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.headlight_beam` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.headlight_real_light` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.headlight_cars` | `4` | int, 0..16 (vehicles) | 11.12 | F4.3 |
+| `vehicles.drift_smoke` | `1.0` | double, 0..1 (part of the smoke) | 11.12 | F4.3 |
+| `vehicles.tyre_marks` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.slipstream_lines` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.key_list` | `true` | boolean | 11.12 | F4.3 |
+| `vehicles.speed_display` | `true` | boolean | 11.12 | F4.3 |
 
 Notes:
 
@@ -336,6 +486,14 @@ Notes:
 - `names.full_species_names` sets how species names show. When it is `false` (the default), you see the genus only, for example "Tyrannosaurus". When it is `true`, you see the full species name: Tyrannosaurus Rex, Brachiosaurus Altithorax, Dilophosaurus Wetherilli, Gallimimus Bullatus, Triceratops Horridus or Velociraptor Mongoliensis. The value applies everywhere a species name shows: animals, fossils, fossil ores, test tubes, eggs, tooltips, machine screens, and the server's messages when a dinosaur dies or breaks a fence. The game reads the value when it loads its language, so a change applies at the next resource reload (F3 + T), language change or restart. It changes only your own view: the server needs no setting, and each player sees the names in their own setting.
 - `screen.reduced_motion` makes screen changes appear at once. Slides, fades and waves stop, the rings stand still and the glow holds steady.
 - `screen.contrast` selects a fixed colour palette. Use `medium` or `high` for brighter dim text, borders, tracks and lines.
+- The `vehicles.*` keys of the client file set what you see of the vehicles (F4.3). They change only your own view. How a vehicle drives is in the server file.
+- `vehicles.body_movement` is how much the body of a vehicle dips, leans and bounces (D1158). `OFF` also stops the shake of a running engine. The game takes the names in upper and lower case.
+- `vehicles.driver_hands` shows your hands on the steering wheel in first person. `vehicles.driver_view_tilt` tilts your view a little with the vehicle, `vehicles.view_shake` shakes it at a landing, and `vehicles.view_recentre` turns it back to straight ahead a moment after you last moved the mouse. `vehicles.fov_change` widens your view at speed and in a boost. The vanilla setting "FOV Effects" scales it too.
+- `vehicles.headlight_beam` shows a beam in the air in front of headlights that are on. `vehicles.headlight_real_light` lights up the ground (D1167), for the `vehicles.headlight_cars` nearest vehicles with their lights on. Turn it off, or lower the number, when the game stutters at night near vehicles.
+- `vehicles.drift_smoke` is how much smoke comes from tires and exhausts. At 0 there is none. `vehicles.tyre_marks` shows the marks of a drift and of a hard brake, and `vehicles.slipstream_lines` the lines of wind in a slipstream.
+- `vehicles.key_list` shows the list of the vehicle keys while your vehicle stands. `vehicles.speed_display` shows your speed in the corner of the screen while you drive, in blocks per second (D1170). The needle on the dashboard always moves.
+- The volume of the engines has no key here: the vanilla sound sliders set it.
+- You change the vehicle keys in the vanilla Controls screen, under "Project Nublar: Vehicles". On NeoForge, that screen marks the vehicle keys W, S, A, D, Space, C and H and the vanilla keys on them as shared, with yellow brackets. Both still work.
 
 ## For server owners
 

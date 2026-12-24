@@ -907,7 +907,12 @@ class NublarConfigTest {
         String key = "machines.renderer_view_distance";
         assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
                 "status_display.enabled", "status_display.range", "names.full_species_names",
-                "screen.reduced_motion", "screen.contrast"),
+                "screen.reduced_motion", "screen.contrast", "vehicles.body_movement",
+                "vehicles.driver_hands", "vehicles.driver_view_tilt", "vehicles.view_shake",
+                "vehicles.view_recentre", "vehicles.fov_change", "vehicles.headlight_beam",
+                "vehicles.headlight_real_light", "vehicles.headlight_cars", "vehicles.drift_smoke",
+                "vehicles.tyre_marks", "vehicles.slipstream_lines", "vehicles.key_list",
+                "vehicles.speed_display"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
