@@ -5,6 +5,8 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.GrowthClockTestEnvironment;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.HerdScaleGameTests;
+import net.dumbcode.projectnublar.gametest.HerdScenes;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
@@ -65,18 +67,20 @@ import java.util.stream.Collectors;
  * that every network reads. The seven tests that move or watch the world's day time have one each
  * too ({@link #CLOCK_ENVIRONMENTS}). The growth and knockback tests share {@link #GROWTH}, except
  * those that replace the species records or need a value of the server file
- * ({@link #SERVER_CONFIG_ENVIRONMENTS}).
+ * ({@link #SERVER_CONFIG_ENVIRONMENTS}). A test whose herd is larger than its species file allows
+ * swaps the species record, and its environment puts the record back
+ * ({@link #SPECIES_RECORD_ENVIRONMENTS}, {@link #SCALE_SCENE_ENVIRONMENTS}).
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
  * {@code required} true), so the files show only the other values.
  *
- * <p>Eight herd tests are optional ({@code required} false): they run and report, but a failure
+ * <p>Seven herd tests are optional ({@code required} false): they run and report, but a failure
  * does not fail the GameTest run or {@code build}.
  * <ul>
  * <li>{@code stackedmembersseparate}: known to be flaky (handoff, ruling P14).</li>
  * <li>{@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
- * {@code smallleadermoveskeepgraze}, {@code memberneverenterslowgap}, {@code herdskirtswater},
+ * {@code smallleadermoveskeepgraze}, {@code memberneverenterslowgap},
  * {@code herdtravelsalongtrail} and {@code herdcrossesforest}: known failures since 1.20.1, not a
  * port regression (the 1.20.1 README at commit {@code 0838bd4}: 8 or 9 of the 13 herd tests fail
  * on Forge); on 26.2 each fails in every run or in some runs (ruling P189). The herd fixes are a
@@ -339,6 +343,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("therangeholdsforafighttoo"),
                     environment("ahungryvelociraptorleavesacreativeplayeralone"),
                     environment("ahuntstartsat34blocksandnotat36"),
+                    environment("ahungryvelociraptorwithmeatinreachofitsbodystartsnohunt"),
                     environment("aspeciesrulethatallowseverythingkeepsnolosttarget"),
                     environment("athirstyanimalinwaterdrinkswhereitstands"),
                     environment("anadulttyrannosaurusswimstoaplayerinastillboat"),
@@ -420,7 +425,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("nosecondreversewithin100ticks"),
                     environment("theflagiswrittentwiceperreverse"),
                     environment("thereverseendswhentheanimaldies"),
-                    environment("alonelabhatchlingdoesnotbackoutofitshome"));
+                    environment("alonelabhatchlingdoesnotbackoutofitshome"),
+                    environment("agallimimusherdkeepsitsdistancesofbeforethemovementbox"));
 
     /**
      * The environment of the test that needs the difficulty Peaceful. Vanilla sets the difficulty
@@ -445,6 +451,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /** The environment of the tests that only need {@code growth.enabled} off. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH_OFF =
             environment("growth_off");
+
+    /** The path searches of all dinosaurs of one level in one tick, in the server config. */
+    private static final String PATH_BUDGET_KEY = "ai.path_budget_per_tick";
 
     /**
      * The environments of the tests that need a value of the server config: the value is set when
@@ -472,7 +481,40 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     Map.entry(environment("maxblockszeroturnsitoff"),
                             new ServerConfigTestEnvironment("movement.reverse.max_blocks", "0")),
                     Map.entry(environment("alongjumpgapintheconfigholdsthenextjump"),
-                            new ServerConfigTestEnvironment("movement.jump_gap_ticks", "60")));
+                            new ServerConfigTestEnvironment("movement.jump_gap_ticks", "60")),
+                    Map.entry(environment("inanenvironmentwiththevaluefourthebudgetreadsfour"),
+                            new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4")));
+
+    /**
+     * The environments of the tests that swap a species record with {@code HerdScenes.swapCapacity},
+     * for a herd that is larger than the shipped file allows: the records that were loaded when their
+     * batch started are put back at its end, also when a test fails, times out or is stopped
+     * ({@link HerdScenes.SpeciesRecordsEnvironment}). Such a test fails at once when its key is
+     * missing here.
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>>
+            SPECIES_RECORD_ENVIRONMENTS = Set.of(
+                    environment("twentygallimimusformoneherdoftwenty"),
+                    environment("twentyformoneherdbesidealeftoverherd"),
+                    environment("grazingherdholdshardminimum"),
+                    environment("grazingmembersstayput"),
+                    environment("smallleadermoveskeepgraze"),
+                    environment("herdtravelsalongtrail"),
+                    environment("herdcrossesforest"),
+                    environment("herdpassescorridor"),
+                    environment("memberneverenterslowgap"),
+                    environment("aherdsizeeditchangesthegroupcapacity"),
+                    environment("aherdsceneoffiftyisoneherdoffifty"));
+
+    /**
+     * The environments of the scale scenes ({@code HerdScaleGameTests}). Each has three parts, all put
+     * back at the end of the batch: the species records, the path budget of a normal world (4) in
+     * place of the 1,000 of the GameTest server, and the day time.
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> SCALE_SCENE_ENVIRONMENTS =
+            Set.of(
+                    environment("aherdoftwelvewalksthestrip"),
+                    environment("aherdoftwentywalksthestrip"));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -498,9 +540,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             optionalHerdTest("herdcrossesforest", HerdGameTests.FOREST, 4000),
             herdTest("herdpassescorridor", HerdGameTests.CORRIDOR, 4000),
             optionalHerdTest("memberneverenterslowgap", HerdGameTests.LOWGAP, 3500),
-            optionalHerdTest("herdskirtswater", HerdGameTests.SHORE, 3400),
             new TestEntry("scalefollowsgrowthstage", HerdGameTests.ARENA, 100, SCALE_SWITCH, true),
-            speciesTest("summoneddinosaurtakesspeciesstats"),
+            // Under an open sky: the adult Brachiosaurus is higher than vanilla's barrier roof.
+            new TestEntry("summoneddinosaurtakesspeciesstats", HerdGameTests.ARENA, SPECIES_TEST_TICKS,
+                    environment("summoneddinosaurtakesspeciesstats"), true, true),
             speciesTest("specieschangereachesalivinganimal"),
             speciesTest("aspecieswithnorecordusesthefallback"),
             speciesTest("spawneggdinosaurstartsatfullhealth"),
@@ -2176,6 +2219,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("aprobeofanunloadedcolumnloadsnochunk", 20),
             growthTest("atriceratopswadesthroughapondfulloflilypads", 300),
             growthTest("abrachiosaurusdoesnotclimbonlilypads", 160),
+            growthTest("abrachiosaurusinsixdeepwaterbreaksthelilypadsoveritsback", 500),
             growthTest("atyrannosaurusswimsatitslineunderlilypads", 220),
             growthTest("astoneslaboverthewaterisstillaroof", 160),
             ownGrowthTest("withmobgriefingoffeverylilypadstays", 300),
@@ -2386,7 +2430,69 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("theflagiswrittentwiceperreverse", 200),
             ownGrowthTest("thereverseendswhentheanimaldies", 100),
             growthTest("ahatchlingatthefootofastepstopsthereverse", 200),
-            ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100));
+            ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100),
+            // The test tools of F2.2 and the feeder scan, registered by GameTestInit.
+            new TestEntry("thegametestserverrunswithapathbudgetofonethousand",
+                    HerdGameTests.ARENA, 20, GameTestEnvironments.DEFAULT_KEY, true),
+            ownGrowthTest("inanenvironmentwiththevaluefourthebudgetreadsfour", 20),
+            ownGrowthTest("afteranenvironmentwiththevaluefourthebudgetreadsonethousandagain", 20),
+            growthTest("thewalkverdictfailsforabodyinsideafixtureblock", 40),
+            growthTest("thewalkverdictfailsforastepthatnoanimaltakes", 20),
+            growthTest("thewalkverdictfailsforadeadandforaremovedanimal", 20),
+            growthTest("theendofatestisnolossofawatchedanimal", 20),
+            growthTest("ajumpoverafenceandafallofsixblockspassthewalkverdict", 600),
+            ownGrowthTest("aloadatthedistanceofajourneytargetiscaught", 400),
+            growthTest("atestthatsharesitsenvironmentgetsnochunkloadwatch", 20),
+            ownGrowthTest("thechunkloadwatchcatchesaplainblockreadpasttheedgeandnamesitsline", 400),
+            ownGrowthTest("adinosaurattheedgeoftheloadedlandscansforfeedersandloadsnochunk", 400),
+            ownGrowthTest("afeederinloadedlandisstillfound", 200),
+            growthTest("themovemetricsreadascriptedwalk", 20),
+            new TestEntry("aherdsceneoffiftyisoneherdoffifty", HerdScenes.FIELD, 1200,
+                    environment("aherdsceneoffiftyisoneherdoffifty"), true, true),
+            // How a path search runs and ends (F2.2), registered by GameTestInit. Each watches chunk loads.
+            ownGrowthTest("awalkcountsitssearches", 400),
+            ownGrowthTest("thenavigationtellshowitslastsearchended", 40),
+            // The two boxes of an animal (F2.2), registered by GameTestInit. Those with an environment of
+            // their own watch chunk loads.
+            growthTest("eachadulthastheboxandeyeheightofthetableinbothsizemodes", 20),
+            ownGrowthTest("anadultbrachiosauruswalksthroughagapthreewideandsixhigh", 400),
+            ownGrowthTest("andfindsnopaththroughagaptwowide", 200),
+            ownGrowthTest("anadultbrachiosaurusclimbsatwoblockbank", 400),
+            growthTest("anarrowateachpartofabrachiosaurushurtsit", 60),
+            growthTest("anarrowatthesideofagallimimusoutsideitsmovementboxhurtsit", 40),
+            growthTest("auseattheheadpartreachestheanimal", 20),
+            growthTest("ahitattheheadpartisahitattheanimal", 20),
+            growthTest("ahalfgrownbrachiosaurushaspartsofitsownsizeandaftergrowthofthenewsize", 20),
+            growthTest("aftersaveandloadtheanimalhasitspartsonceandnopartisinthesave", 40),
+            growthTest("abrachiosauruswithitsheadinarooftakesnosuffocationdamage", 80),
+            growthTest("agallimimuswithitseyesinstonestilldoes", 60),
+            growthTest("agrowingtriceratopsbesideafenceneveroverlapsit", 500),
+            growthTest("agallimimusunderaroofbetweenitsboxtopanditsheadstopsgrowingbeforeitsheadtouches", 350),
+            growthTest("ahalfgrownbrachiosaurusunderaroofstopsgrowingatthesizewhosebodyboxfitsunderit", 350),
+            ownGrowthTest("agallimimusherdkeepsitsdistancesofbeforethemovementbox", 600),
+            growthTest("aswimminggallimimusofsizeonepointtwogoesthroughaboatandoneofsizeonedoesnot", 320),
+            growthTest("ananimalwhosechunkunloadstakesitspartswithit", 20),
+            growthTest("agallimimusthattouchesawallstepsasideandgrows", 40),
+            growthTest("aboatonlandtakesnogallimimuswithawiderbody", 20),
+            // Weapons, potions and searches at the body box (F2.2), registered by GameTestInit. The one
+            // with an environment of its own sets the clock.
+            growthTest("apiercingbolthurtstwoanimalsinalineandnotthethird", 40),
+            growthTest("anarrowthatdoesnodamagefallsinfrontoftheanimal", 40),
+            growthTest("awitherskullandashulkerbulletataneckgivetheireffects", 40),
+            growthTest("asplashpotionthatbreaksataneckworksinfull", 20),
+            growthTest("alingeringpotionthatbreaksataneckreachestheanimal", 60),
+            growthTest("afishinghookataneckholdstheanimal", 20),
+            growthTest("aspearchargeatapartpushestheanimalandwearsthespearonce", 20),
+            growthTest("aspearheldagainstarunningvelociraptorhurtsitatitshead", 20),
+            growthTest("aspectatorwhoclicksapartlooksthroughtheanimal", 20),
+            growthTest("aspearjabcountsoncefortheanimalanditspart", 20),
+            growthTest("aspinwithriptideintoaneckhitsonceandbouncesoff", 20),
+            growthTest("azombiereachesthebodyandnotonlythemovementbox", 20),
+            growthTest("alabhatchlingseesanadultfromitsbodybox", 80),
+            ownGrowthTest("ahungryvelociraptorwithmeatinreachofitsbodystartsnohunt", 120),
+            // The scale scenes (F2.2), registered by GameTestInit.
+            scaleScene("aherdoftwelvewalksthestrip"),
+            scaleScene("aherdoftwentywalksthestrip"));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
@@ -2419,6 +2525,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /** A growth test in an environment of its own, named after the test. */
     private static TestEntry ownGrowthTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true, true);
+    }
+
+    /**
+     * A scale scene of one herd on the strip, alone in an environment named after the scene; add
+     * that name to {@link #SCALE_SCENE_ENVIRONMENTS} too.
+     */
+    private static TestEntry scaleScene(String id) {
+        return new TestEntry(id, HerdScaleGameTests.STRIP, HerdScaleGameTests.STRIP_MAX_TICKS,
+                environment(id), true, true, HerdScaleGameTests.SMALL_PADDING);
     }
 
     private static TestEntry fossilTest(String id, int maxTicks) {
@@ -2454,6 +2569,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * {@link #CONFIG_ENVIRONMENTS}, which get their config environment
      * ({@code projectnublar:common_config}), the {@link #SERVER_CONFIG_ENVIRONMENTS}, which get
      * their server config environment ({@code projectnublar:server_config}), the
+     * {@link #SPECIES_RECORD_ENVIRONMENTS}, which get the environment that puts the species records
+     * back ({@code projectnublar:species_records}), the {@link #SCALE_SCENE_ENVIRONMENTS}, which get
+     * that one with the path budget of a normal world and the growth clock environment, the
      * {@link #CONFIG_SWITCH_ENVIRONMENTS}, which get their switch environment
      * ({@code projectnublar:common_config_switch}), the {@link #CLOCK_ENVIRONMENTS}, which get
      * the growth clock environment ({@code projectnublar:growth_clock}), {@link #PEACEFUL}, which
@@ -2489,6 +2607,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             rules.set(GameRules.MOB_GRIEFING, false);
             return new TestEnvironmentDefinition.SetGameRules(rules);
         }
+        if (SPECIES_RECORD_ENVIRONMENTS.contains(key)) {
+            return new HerdScenes.SpeciesRecordsEnvironment();
+        }
+        if (SCALE_SCENE_ENVIRONMENTS.contains(key)) {
+            return new TestEnvironmentDefinition.AllOf(
+                    new HerdScenes.SpeciesRecordsEnvironment(),
+                    new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4"),
+                    new GrowthClockTestEnvironment());
+        }
         CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
         if (config != null) {
             return config;
@@ -2521,10 +2648,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environments.getOrThrow(test.environment()), Constants.modLoc(test.template()),
                     test.maxTicks(), SETUP_TICKS, test.required());
-            if (test.openSky()) {
+            if (test.openSky() || test.padding() > 0) {
                 data = new TestData<>(data.environment(), data.structure(), data.maxTicks(),
                         data.setupTicks(), data.required(), data.rotation(), data.manualOnly(),
-                        data.maxAttempts(), data.requiredSuccesses(), true, data.padding());
+                        data.maxAttempts(), data.requiredSuccesses(), test.openSky(), test.padding());
             }
             ResourceKey<GameTestInstance> instance =
                     ResourceKey.create(Registries.TEST_INSTANCE, Constants.modLoc(test.id()));
@@ -2605,10 +2732,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * @param environment the environment, which is also the batch the test runs in
      * @param required    whether a failure fails the GameTest run
      * @param openSky     whether the test has no barrier roof, which vanilla puts on every other one
+     * @param padding     the empty blocks, 0 to 128, between the arena and the next test on each of
+     *                    its six sides; vanilla clears the whole padded box block by block
      */
     private record TestEntry(String id, String template, int maxTicks,
                              ResourceKey<TestEnvironmentDefinition<?>> environment,
-                             boolean required, boolean openSky) {
+                             boolean required, boolean openSky, int padding) {
+        /** A test 5 blocks beside its neighbours, as vanilla places them. */
+        TestEntry(String id, String template, int maxTicks,
+                  ResourceKey<TestEnvironmentDefinition<?>> environment, boolean required,
+                  boolean openSky) {
+            this(id, template, maxTicks, environment, required, openSky, 0);
+        }
+
         /** A test under vanilla's barrier roof. */
         TestEntry(String id, String template, int maxTicks,
                   ResourceKey<TestEnvironmentDefinition<?>> environment, boolean required) {

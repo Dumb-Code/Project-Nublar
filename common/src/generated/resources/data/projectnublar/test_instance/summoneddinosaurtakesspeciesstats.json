@@ -3,5 +3,6 @@
   "environment": "projectnublar:summoneddinosaurtakesspeciesstats",
   "function": "projectnublar:summoneddinosaurtakesspeciesstats",
   "max_ticks": 100,
+  "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }
