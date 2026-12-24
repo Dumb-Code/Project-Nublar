@@ -31,8 +31,11 @@ public final class HerdCorridorClientGameTest implements FabricClientGameTest {
     private static final int LAST_X = 101;
     private static final int GOAL_X = 160;
 
-    /** The wedge stands when each follower is this near to its slot. */
-    private static final double WEDGE_BLOCKS = 2;
+    /**
+     * The wedge stands when each follower is this near to its slot. A slot is about 4 blocks from
+     * the next one, and a follower can walk 2.3 blocks beside its own for long.
+     */
+    private static final double WEDGE_BLOCKS = 2.5;
 
     private static final double END_BLOCKS = 1;
     private static final int MOST_OVERLAP_TICKS = 20;
