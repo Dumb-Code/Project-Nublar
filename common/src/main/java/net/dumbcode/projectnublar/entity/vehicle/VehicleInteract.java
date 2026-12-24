@@ -8,12 +8,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.Vec3;
 
 /** What a click on a vehicle does, by the item in the hand. */
 public final class VehicleInteract {
     private static final String PART_FIRST = "message.projectnublar.vehicle.part_first";
+    private static final String NO_PLACE = "message.projectnublar.vehicle.no_place";
+
+    /** A packet rounds the clicked place, but by less than this, in blocks. */
+    private static final double ROUNDING = 0.01;
 
     private VehicleInteract() {
         throw new AssertionError("No instances");
@@ -26,35 +34,49 @@ public final class VehicleInteract {
      * <p>A part, the Wrench and a dye end the click also when they change nothing. Else the game
      * would go on to the other hand, and an empty one gets in.
      *
+     * <p>The place comes from the player's client. One beside the clicked entity does nothing: else
+     * a changed client could put a wheel on at the far end of a truck.
+     *
      * @param vehicle the vehicle
+     * @param clicked what the player has clicked: the vehicle itself or one of its sections
      * @param player the player who clicks; a rider of this vehicle does nothing here
      * @param hand the hand that he uses
-     * @param hitForward the clicked place, in blocks ahead of the vehicle's place
-     * @param hitLeft the clicked place, in blocks to the left of it
+     * @param location the clicked place, seen from the place of {@code clicked}
      * @return PASS when the click does nothing
      */
     public static InteractionResult interact(
             VehicleEntity vehicle,
+            Entity clicked,
             Player player,
             InteractionHand hand,
-            double hitForward,
-            double hitLeft) {
-        if (vehicle.isRemoved() || player.getVehicle() == vehicle) {
+            Vec3 location) {
+        if (vehicle.isRemoved()
+                || player.getVehicle() == vehicle
+                || !isOn(location, clicked.getBbWidth())) {
             return InteractionResult.PASS;
         }
 
+        Vec3 place = clicked.position().add(location);
         ItemStack held = player.getItemInHand(hand);
         if (held.getItem() instanceof VehiclePartItem item) {
-            return placePart(vehicle, player, held, item.part(), hitForward, hitLeft);
+            Vec3 way = place.subtract(vehicle.position());
+            float yaw = vehicle.getYRot();
+            return placePart(
+                    vehicle,
+                    player,
+                    held,
+                    item.part(),
+                    VehicleSpec.forwardOf(way.x, way.z, yaw),
+                    VehicleSpec.leftOf(way.x, way.z, yaw));
         }
         if (held.getItem() instanceof WrenchItem) {
-            return useWrench(vehicle, player);
+            return useWrench(vehicle, player, held);
         }
         if (!vehicle.isComplete()) {
             return InteractionResult.PASS;
         }
         if (DyeUse.isTool(held)) {
-            return useDye(vehicle, player, held);
+            return useDye(vehicle, player, held, place.subtract(player.getEyePosition()));
         }
         if (VehicleRadio.takes(held)) {
             if (!vehicle.level().isClientSide()) {
@@ -71,6 +93,19 @@ public final class VehicleInteract {
             VehicleSeats.board(vehicle, player);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Returns whether a clicked place lies on the clicked box, seen from above. Its height does not
+     * count: the server makes a box lower when the last wheel goes on, and a click that is on its
+     * way at that moment still holds.
+     *
+     * @param location the clicked place, seen from the middle of the box
+     * @param width the width of the box
+     */
+    static boolean isOn(Vec3 location, double width) {
+        double most = width / 2.0 + ROUNDING;
+        return Math.abs(location.x) <= most && Math.abs(location.z) <= most;
     }
 
     // ---- Parts ----
@@ -94,15 +129,22 @@ public final class VehicleInteract {
             double hitForward,
             double hitLeft) {
         int bit =
-                switch (part) {
-                    case WHEEL -> freeWheelBit(spec, parts, hitForward, hitLeft);
-                    case SEATS -> spec.seatsBit();
-                    case CAB -> spec.cabBit();
-                    case DECK -> spec.deckBit();
-                };
-        return bit != VehicleSpec.NO_PART && MachineAssembly.canPlace(parts, bit, needs(spec, part))
+                part == VehiclePartItem.Part.WHEEL
+                        ? freeWheelBit(spec, parts, hitForward, hitLeft)
+                        : firstBit(spec, part);
+        return bit != VehicleSpec.NO_PART && MachineAssembly.canPlace(parts, bit, spec.needs(bit))
                 ? bit
                 : VehicleSpec.NO_PART;
+    }
+
+    /** Returns the bit of a kind of part, that of the first wheel for all wheels. */
+    private static int firstBit(VehicleSpec spec, VehiclePartItem.Part part) {
+        return switch (part) {
+            case WHEEL -> spec.wheelBit(0);
+            case SEATS -> spec.seatsBit();
+            case CAB -> spec.cabBit();
+            case DECK -> spec.deckBit();
+        };
     }
 
     private static int freeWheelBit(
@@ -111,24 +153,6 @@ public final class VehicleInteract {
                 WheelPick.nearestFree(
                         hitForward, hitLeft, spec.wheelForward(), spec.wheelLeft(), parts);
         return wheel == WheelPick.NONE ? VehicleSpec.NO_PART : spec.wheelBit(wheel);
-    }
-
-    /**
-     * Returns the parts that must be on before a part, one bit per part. The seats of a truck stand
-     * in its cab; those of a car with no cab need every wheel.
-     */
-    private static int needs(VehicleSpec spec, VehiclePartItem.Part part) {
-        int needs = 1 << VehicleSpec.BODY;
-        if (part != VehiclePartItem.Part.SEATS) {
-            return needs;
-        }
-        if (spec.cabBit() != VehicleSpec.NO_PART) {
-            return needs | (1 << spec.cabBit());
-        }
-        for (int wheel = 0; wheel < spec.wheelCount(); wheel++) {
-            needs |= 1 << spec.wheelBit(wheel);
-        }
-        return needs;
     }
 
     private static InteractionResult placePart(
@@ -140,7 +164,7 @@ public final class VehicleInteract {
             double hitLeft) {
         int bit = partToPlace(vehicle.spec(), vehicle.parts(), part, hitForward, hitLeft);
         if (bit == VehicleSpec.NO_PART) {
-            tellMissingPart(vehicle, player, part);
+            tellWhyNot(vehicle, player, part);
             return InteractionResult.CONSUME;
         }
         if (!VehicleBuild.hasRoomFor(vehicle, vehicle.variation(), vehicle.parts() | (1 << bit))) {
@@ -171,39 +195,50 @@ public final class VehicleInteract {
     }
 
     /**
-     * Shows "Add the &lt;part&gt; first". A part that is spare here, such as a fifth wheel, names
-     * what the vehicle still lacks. A finished vehicle lacks nothing, and a cab never fits a Jeep:
-     * they show no text.
+     * Shows "Add the &lt;part&gt; first". A part that needs nothing more is spare here, such as a
+     * fifth wheel: the text says that it has no free place. A cab never fits a Jeep: it shows no
+     * text.
      */
-    private static void tellMissingPart(
+    private static void tellWhyNot(
             VehicleEntity vehicle, Player player, VehiclePartItem.Part part) {
         VehicleSpec spec = vehicle.spec();
-        boolean truckPart = part == VehiclePartItem.Part.CAB || part == VehiclePartItem.Part.DECK;
-        if (truckPart && spec.cabBit() == VehicleSpec.NO_PART) {
+        int bit = firstBit(spec, part);
+        if (bit == VehicleSpec.NO_PART) {
             return;
         }
 
-        int missing = MachineAssembly.firstMissing(vehicle.parts(), needs(spec, part));
+        int missing = MachineAssembly.firstMissing(vehicle.parts(), spec.needs(bit));
         if (missing < 0) {
-            missing = MachineAssembly.firstMissing(vehicle.parts(), spec.allParts());
+            VehicleBuild.tell(player, Component.translatable(NO_PLACE));
+            return;
         }
-        if (missing >= 0) {
-            Component name =
-                    Component.translatable(
-                            VehicleBuild.partItem(vehicle.kind(), missing).getDescriptionId());
-            VehicleBuild.tell(player, Component.translatable(PART_FIRST, name));
-        }
+        Component name =
+                Component.translatable(
+                        VehicleBuild.partItem(vehicle.kind(), missing).getDescriptionId());
+        VehicleBuild.tell(player, Component.translatable(PART_FIRST, name));
     }
 
     // ---- Tools ----
+
+    /**
+     * Returns whether a click on a vehicle with an item takes the last part off: sneak with the
+     * Wrench. The click ends there, also when nothing comes off, so the other hand gets no turn.
+     *
+     * @param player the player who clicks
+     * @param held the item in the hand that he uses
+     */
+    public static boolean takesApart(Player player, ItemStack held) {
+        return held.getItem() instanceof WrenchItem && player.isSecondaryUseActive();
+    }
 
     /**
      * The next variation of a finished vehicle, if its roof has room to close; with sneak, the last
      * part comes off. A half-built vehicle has no variation to change, so the part in the other
      * hand gets its turn.
      */
-    private static InteractionResult useWrench(VehicleEntity vehicle, Player player) {
-        if (player.isSecondaryUseActive()) {
+    private static InteractionResult useWrench(
+            VehicleEntity vehicle, Player player, ItemStack held) {
+        if (takesApart(player, held)) {
             if (vehicle.level() instanceof ServerLevel level) {
                 VehicleBuild.takeOffLastPart(vehicle, level, player);
             }
@@ -227,15 +262,64 @@ public final class VehicleInteract {
     /**
      * Colours what the player aims at: the number, the seats or the body. With sneak it is always
      * the stripes of a Jeep. From outside a truck takes a dye only on its camouflage.
+     *
+     * @param look the way from his eye to the place that he aims at, of any length. A click on a
+     *     box gives the clicked place: the game sends his turn of the same tick only after it, so
+     *     the server does not know yet where he looks.
      */
-    private static InteractionResult useDye(VehicleEntity vehicle, Player player, ItemStack held) {
+    private static InteractionResult useDye(
+            VehicleEntity vehicle, Player player, ItemStack held, Vec3 look) {
         if (!vehicle.level().isClientSide() && player.mayBuild()) {
             boolean stripes = vehicle.kind() == VehicleKind.JEEP && player.isSecondaryUseActive();
             VehiclePaint.Zone zone =
-                    stripes ? VehiclePaint.Zone.STRIPES : DyeTarget.of(vehicle, player);
+                    stripes
+                            ? VehiclePaint.Zone.STRIPES
+                            : DyeTarget.of(vehicle, player.getEyePosition(), look);
             VehiclePaint.use(vehicle, player, held, zone);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Uses a dye or a wet sponge on the top of a backrest of an open Jeep. It stands higher than
+     * the boxes that take a click ({@link DyeTarget#seatOverTheBoxes}), so the crosshair finds no
+     * vehicle there.
+     *
+     * <p>Both sides ask this, for a click that nothing under the crosshair has taken. The server
+     * does the work.
+     *
+     * @param player the player who uses an item; he rides no vehicle
+     * @param hand the hand that holds it
+     * @return true when the click was for a Jeep; false when the game goes on with the item
+     */
+    static boolean useDyeOverTheBoxes(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (!DyeUse.isTool(held) || !player.mayBuild()) {
+            return false;
+        }
+        Vec3 look = player.getLookAngle();
+        VehicleEntity vehicle = DyeTarget.seatOverTheBoxes(player, look);
+        if (vehicle == null) {
+            return false;
+        }
+        useDye(vehicle, player, held, look);
+        return true;
+    }
+
+    /**
+     * Returns whether a player aims with a wet sponge at the top of a backrest and not at the block
+     * behind it. The game would put the sponge down on that block, and the click would never come
+     * to {@link #useDyeOverTheBoxes}.
+     *
+     * @param click the item, the block and the player, who can be missing
+     */
+    static boolean isSpongeOverTheBoxes(UseOnContext click) {
+        Player player = click.getPlayer();
+        if (player == null || !click.getItemInHand().is(Items.WET_SPONGE) || !player.mayBuild()) {
+            return false;
+        }
+        Vec3 look = click.getClickLocation().subtract(player.getEyePosition());
+        return DyeTarget.seatOverTheBoxes(player, look) != null;
     }
 
     /** An empty main hand takes the disc out of the radio, before it opens the goods. */

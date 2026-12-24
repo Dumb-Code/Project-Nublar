@@ -599,10 +599,11 @@ public final class VehicleDrive {
     /** Lets a car that is in the air for everybody else fly on with its tilt. */
     private static void flyOn(VehicleEntity vehicle) {
         if (vehicle.flag(CarModel.AIR)) {
-            CarState car = vehicle.car();
-            car.airTicks = 1;
-            car.airPitch = -vehicle.getXRot();
-            car.airRoll = vehicle.roll();
+            CarModel.flyOn(
+                    vehicle.car(),
+                    -vehicle.getXRot(),
+                    vehicle.roll(),
+                    vehicle.flag(CarModel.SIDE_FALL));
         }
     }
 

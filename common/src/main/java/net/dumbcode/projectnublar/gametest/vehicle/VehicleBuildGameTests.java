@@ -14,6 +14,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -60,6 +61,7 @@ public final class VehicleBuildGameTests {
 
     private static final String PART_FIRST = "message.projectnublar.vehicle.part_first";
     private static final String NO_ROOM = "message.projectnublar.vehicle.no_room";
+    private static final String NO_PLACE = "message.projectnublar.vehicle.no_place";
 
     private VehicleBuildGameTests() {
         throw new AssertionError("No instances");
@@ -264,6 +266,7 @@ public final class VehicleBuildGameTests {
         helper.succeed();
     }
 
+    /** It says that no wheel place is free, and names no other part, before and after the seats. */
     public static void aFifthWheelOnAJeepDoesNothingAndStaysInTheHand(GameTestHelper helper) {
         VehicleEntity jeep = body(helper, VehicleKind.JEEP, MIDDLE);
         for (int bit = 1; bit <= 4; bit++) {
@@ -272,16 +275,11 @@ public final class VehicleBuildGameTests {
         VehicleTestRig.Connected player = connected(helper);
         hold(player.player(), VehicleInit.WHEEL.get(), 1);
         assertRefused(helper, player.player(), jeep, 2.0, 1.4);
-        assertLastText(
-                helper,
-                player,
-                Component.translatable(
-                        PART_FIRST, Component.translatable("item.projectnublar.vehicle_seats")));
+        assertLastText(helper, player, Component.translatable(NO_PLACE));
 
         jeep.addPart(5);
-        player.sent().clear();
         assertRefused(helper, player.player(), jeep, 2.0, 1.4);
-        helper.assertTrue(texts(player).isEmpty(), "a finished Jeep lacks: " + texts(player));
+        assertLastText(helper, player, Component.translatable(NO_PLACE));
         helper.succeed();
     }
 
@@ -361,6 +359,44 @@ public final class VehicleBuildGameTests {
                 player.interactOn(rearLeft, InteractionHand.MAIN_HAND, new Vec3(-0.34, 0.5, 0.95));
         helper.assertTrue(result.consumesAction(), "the click did nothing");
         assertParts(helper, jeep, 0b101);
+        helper.succeed();
+    }
+
+    /**
+     * Only a changed client sends such a place: it clicks the front of a truck and names a place 8
+     * blocks behind it, beside the rear wheels. The corner of a section is a place that a player
+     * can click.
+     */
+    public static void aPlaceBesideTheClickedSectionPutsNoWheelOn(GameTestHelper helper) {
+        VehicleEntity truck = body(helper, VehicleKind.TRUCK, TRUCK_PLACE);
+        VehicleTestRig.Connected player = connected(helper);
+        hold(player.player(), VehicleInit.WHEEL.get(), 2);
+        player.sent().clear();
+        for (Entity clicked : List.<Entity>of(truck.section(0), truck)) {
+            InteractionResult far =
+                    player.player()
+                            .interactOn(
+                                    clicked, InteractionHand.MAIN_HAND, new Vec3(0.0, 0.5, -8.0));
+            helper.assertFalse(far.consumesAction(), "the click on " + clicked + " did something");
+            assertParts(helper, truck, 0b1);
+            assertHeld(helper, player.player(), VehicleInit.WHEEL.get(), 2);
+        }
+        helper.assertTrue(
+                player.sent().stream().noneMatch(ClientboundSoundPacket.class::isInstance),
+                "he hears a wheel go on");
+        truck.discard();
+
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 30.0F);
+        takeApart(jeep);
+        InteractionResult corner =
+                player.player()
+                        .interactOn(
+                                jeep.section(0),
+                                InteractionHand.MAIN_HAND,
+                                new Vec3(0.95, 0.5, 0.95));
+        helper.assertTrue(corner.consumesAction(), "the click on the corner did nothing");
+        assertParts(helper, jeep, 0b11);
+        assertHeld(helper, player.player(), VehicleInit.WHEEL.get(), 1);
         helper.succeed();
     }
 
@@ -482,7 +518,12 @@ public final class VehicleBuildGameTests {
         helper.assertTrue(truck.isEmpty(), "goods stayed in a truck with no deck");
         assertGoodsOnce(helper);
         helper.assertValueEqual(dropped(helper, VehicleInit.TRUCK_DECK.get()), 1, "decks");
-        assertGoodsCameFirst(helper);
+        // The seats came off before.
+        assertGoodsCameBefore(
+                helper,
+                VehicleInit.TRUCK_DECK.get(),
+                VehicleInit.TRUCK_CHASSIS.get(),
+                VehicleInit.WHEEL.get());
 
         takeOff(player, truck);
         assertParts(helper, truck, 0b111_1111);
@@ -680,13 +721,29 @@ public final class VehicleBuildGameTests {
     private static InteractionResult click(
             Player player, VehicleEntity vehicle, double forward, double left) {
         float yaw = vehicle.getYRot();
+        Vec3 place =
+                vehicle.position()
+                        .add(
+                                VehicleSpec.offsetX(forward, left, yaw),
+                                1.0,
+                                VehicleSpec.offsetZ(forward, left, yaw));
+        Entity clicked = boxAt(vehicle, place);
         return player.interactOn(
-                vehicle,
-                InteractionHand.MAIN_HAND,
-                new Vec3(
-                        VehicleSpec.offsetX(forward, left, yaw),
-                        1.0,
-                        VehicleSpec.offsetZ(forward, left, yaw)));
+                clicked, InteractionHand.MAIN_HAND, place.subtract(clicked.position()));
+    }
+
+    /** Returns the small box of a vehicle, or the section that a place farther out lies in. */
+    private static Entity boxAt(VehicleEntity vehicle, Vec3 place) {
+        if (vehicle.getBoundingBox().contains(place)) {
+            return vehicle;
+        }
+        for (int index = 0; index < vehicle.spec().sections().size(); index++) {
+            VehicleSectionEntity section = vehicle.section(index);
+            if (section != null && section.getBoundingBox().contains(place)) {
+                return section;
+            }
+        }
+        throw new IllegalArgumentException("No box of " + vehicle + " is at " + place);
     }
 
     private static void sneakClick(Player player, VehicleEntity vehicle) {
@@ -939,24 +996,24 @@ public final class VehicleBuildGameTests {
     }
 
     /**
-     * Checks that the goods of {@link #loadedTruck} came out before the deck and what came with it.
-     * An entity that is made later has a higher id. The seats may have come off long before.
+     * Checks that the goods of {@link #loadedTruck} came out before every part of some kinds. An
+     * entity that is made later has a higher id.
+     *
+     * @param parts the kinds of parts that may only drop after the goods
      */
-    static void assertGoodsCameFirst(GameTestHelper helper) {
+    static void assertGoodsCameBefore(GameTestHelper helper, Item... parts) {
         int lastGoods = Integer.MIN_VALUE;
-        int deck = Integer.MAX_VALUE;
+        int firstPart = Integer.MAX_VALUE;
         for (ItemEntity entity : items(helper)) {
             ItemStack stack = entity.getItem();
-            if (stack.is(VehicleInit.TRUCK_DECK.get())
-                    || stack.is(VehicleInit.TRUCK_CHASSIS.get())
-                    || stack.is(VehicleInit.WHEEL.get())) {
-                deck = Math.min(deck, entity.getId());
+            if (List.of(parts).contains(stack.getItem())) {
+                firstPart = Math.min(firstPart, entity.getId());
             } else if (stack.is(Items.STONE)
                     || stack.is(Items.DIAMOND_SWORD)
                     || stack.is(Items.ENDER_PEARL)) {
                 lastGoods = Math.max(lastGoods, entity.getId());
             }
         }
-        helper.assertTrue(lastGoods < deck, "a part dropped before the goods");
+        helper.assertTrue(lastGoods < firstPart, "a part dropped before the goods");
     }
 }

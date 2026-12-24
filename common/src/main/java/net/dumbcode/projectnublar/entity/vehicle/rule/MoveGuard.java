@@ -20,6 +20,9 @@ public final class MoveGuard {
 
     private static final double TICKS_PER_SECOND = 20.0;
 
+    /** The server saves up the turn of at most so many ticks. */
+    private static final int MOST_TURN_PARTS = 10;
+
     /** The speed that a fall gains in each tick, in blocks per tick. */
     private static final double GRAVITY = 0.04;
 
@@ -56,6 +59,45 @@ public final class MoveGuard {
     }
 
     /**
+     * Returns the highest speed that the server takes from a car in deep water. The bottom has a
+     * top speed of its own, which can be above that of every ground.
+     *
+     * @param handling the handling values of the vehicle
+     * @return the speed of the rear point, in blocks per second
+     */
+    public static double guardSpeedInDeepWater(VehicleHandling handling) {
+        return SLACK * handling.boostedDeepWaterSpeed();
+    }
+
+    /**
+     * Returns the highest speed that the server takes from a car that its winch cable pulls. The
+     * cable needs no engine, so it can be faster than that.
+     *
+     * @param handling the handling values of the vehicle
+     * @return the speed of the rear point, in blocks per second
+     */
+    public static double guardSpeedOnTheCable(VehicleHandling handling) {
+        return SLACK * handling.extras().winchSpeed();
+    }
+
+    /**
+     * Returns the highest speed that the server takes one tick later. A car that comes out of the
+     * water, or whose top speed a server owner has just lowered, keeps its speed for a while: it
+     * rolls out, or loses a little more with the gas held, and in the air it loses nothing. So the
+     * limit comes down no faster than that. It goes up at once.
+     *
+     * @param before the highest speed now, in blocks per second
+     * @param limit the highest speed that a car can drive where this one is
+     * @param handling the handling values of the vehicle
+     * @param stands whether the car stands
+     */
+    public static double nextGuardSpeed(
+            double before, double limit, VehicleHandling handling, boolean stands) {
+        double loss = stands ? Math.min(CarModel.BLEED, handling.engine().coasting()) : 0.0;
+        return Math.max(limit, before - loss / TICKS_PER_SECOND);
+    }
+
+    /**
      * Returns the way of the rear point that the server takes for one tick, in blocks.
      *
      * @param handling the handling values of the vehicle
@@ -75,6 +117,34 @@ public final class MoveGuard {
     public static double turnPerTick(VehicleHandling handling, double wheelbase) {
         double slide = handling.drift().driftSlide() / FASTEST_SLIDE_TICKS;
         return SLACK * (handling.largestHeadingTurnDegrees(wheelbase) + slide);
+    }
+
+    /**
+     * Returns in how many parts the server looks at a turn that one move of a car makes. No car
+     * turns faster than {@link #turnPerTick}, so a larger turn took some ticks, and the body has
+     * been at the headings between.
+     *
+     * @param degrees the turn, of any sign
+     * @param turnPerTick the most that the car turns in one tick, in degrees
+     * @return 1 for the turn of one tick, and never more than {@link #MOST_TURN_PARTS}
+     */
+    public static int turnParts(double degrees, double turnPerTick) {
+        double parts = Math.ceil(Math.abs(degrees) / turnPerTick - ROUNDING);
+        return (int) Math.clamp(parts, 1.0, MOST_TURN_PARTS);
+    }
+
+    /**
+     * Returns the speed that the server takes for the first move of a new driver. His game starts
+     * from where he sees the car, some ticks behind the place of the server, and the move needs
+     * time to come. So the first move of a car that rolls is too short or goes back, but the car is
+     * no slower.
+     *
+     * @param before the speed that the car had when he took the wheel, below 0 in reverse
+     * @param measured the speed of his first move
+     */
+    public static double firstSpeed(double before, double measured) {
+        double sameWay = before < 0.0 ? -measured : measured;
+        return before != 0.0 && sameWay < Math.abs(before) ? before : measured;
     }
 
     /**

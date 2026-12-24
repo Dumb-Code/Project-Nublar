@@ -139,6 +139,7 @@ public class ProjectNublarFabric implements ModInitializer {
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         // The vehicles and their GameTests; only the loader entry points name these packages.
         VehicleInit.loadClass();
+        VehicleTestInit.testBreakEvent(FabricBreakEvent::listen);
         VehicleTestInit.loadClass();
         VehicleHooks.install();
         SequencerMenu.setColourButtons(SequencerColourButtons::press);

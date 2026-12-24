@@ -11,7 +11,10 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
+import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -166,6 +169,29 @@ class LoopSetTest {
         }
         assertEquals(0, another.count(START));
         assertEquals(1.0, another.volume(IDLE), EXACT);
+    }
+
+    /** The door tells of him in the same tick as his seat, or one tick before it. */
+    @Test
+    void aDriverWhoGetsInAndOutRightAfterTheVehicleHasAppearedStartsAndStopsTheEngine() {
+        for (int in : new int[] {1, 2, 10, 18}) {
+            for (int late = 0; late <= 1; late++) {
+                FakeEngine another = new FakeEngine();
+                LoopSet newcomer = new LoopSet(another);
+                int out = in + 7;
+                for (int tick = 0; tick < 40; tick++) {
+                    if (tick == in || tick == out) {
+                        newcomer.event(VehicleEntity.EVENT_DOOR_LEFT);
+                    }
+                    car.engineOn = tick >= in + late && tick < out + late;
+                    newcomer.step(car);
+                    another.tick();
+                }
+                String when = "in at tick " + in + ", the seat " + late + " later";
+                assertEquals(1, another.count(START), when);
+                assertEquals(1, another.count(STOP), when);
+            }
+        }
     }
 
     @Test
@@ -506,6 +532,51 @@ class LoopSetTest {
             run(1);
         }
         assertEquals(3, engine.count(BOOST));
+    }
+
+    /**
+     * The nose of a Jeep is at a wall. Its driver holds the gas and lets the brake go twice, 7
+     * ticks apart. The model of the car makes the bits, and each boost also pops in the exhaust.
+     */
+    @Test
+    void aSecondBurnoutInTheSameSecondIsHeardToo() {
+        CarState atTheWall = new CarState();
+        atTheWall.standing = true;
+        TestDrive exhaust = new TestDrive(VehicleKind.JEEP, 0.0F);
+        List<Integer> boosts = new ArrayList<>();
+        List<Integer> pops = new ArrayList<>();
+        for (int tick = 0; tick < 20; tick++) {
+            boolean brakes = tick < 3 || (tick >= 6 && tick < 9);
+            CarInput keys = new CarInput(true, brakes, 0, false);
+            CarModel.step(atTheWall, keys, VehicleHandling.JEEP_START, 3.37, 1.0, 1.0, false);
+            CarModel.afterMove(atTheWall, 0.0, atTheWall.speed / 20.0, 0.0, 0.0, true);
+            car.bits = CarModel.bits(atTheWall, keys);
+            int before = engine.count(BOOST);
+            run(1);
+            if (engine.count(BOOST) > before) {
+                boosts.add(tick);
+            }
+            exhaust.tick.flags = car.bits;
+            if (exhaust.go(0.0, 1).backfire(0.0F) == 0.0F) {
+                pops.add(tick);
+            }
+        }
+        // The bit goes off for one tick when the second boost replaces the first one.
+        assertEquals(List.of(3, 10), boosts);
+        assertEquals(boosts, pops);
+        assertEquals(1, engine.playing(BOOST).size(), "the first sound has ended softly");
+        assertTrue(engine.largestStep <= LARGEST_STEP, "a step of " + engine.largestStep);
+    }
+
+    /** The bits of a changed client can say in every second tick that a burnout is over. */
+    @Test
+    void aBurnoutInEverySecondTickNeverStacksItsSounds() {
+        for (int tick = 0; tick < 60; tick++) {
+            car.bits = tick % 2 == 0 ? CarModel.BURNOUT : CarModel.BOOST;
+            run(1);
+            assertTrue(engine.playing(BOOST).size() <= 2, "tick " + tick);
+        }
+        assertEquals(10, engine.count(BOOST));
     }
 
     @Test

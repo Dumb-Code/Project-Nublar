@@ -1,7 +1,10 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import java.util.UUID;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Switches the lights of a vehicle: by themselves when it gets dark around it, or by the key of a
@@ -30,10 +33,13 @@ public final class VehicleLights {
      */
     public static void tick(VehicleEntity vehicle) {
         State state = vehicle.lights;
-        if (vehicle.driver() == null) {
+        Player driver = vehicle.driver();
+        if (state.isDriverGone(driver)) {
             vehicle.manualLights = false;
             vehicle.setFlag(VehicleEntity.LIGHTS, false);
             state.lookNext();
+        }
+        if (driver == null) {
             return;
         }
         if (vehicle.manualLights) {
@@ -80,6 +86,25 @@ public final class VehicleLights {
     static final class State {
         /** The ticks until the vehicle looks again how dark it is. */
         private int ticksToLook;
+
+        /**
+         * Who drove in the last tick, or null. A vehicle that comes from the save file or out of a
+         * portal has seen nobody yet, so its first driver finds the lights as they were.
+         */
+        private @Nullable UUID lastDriver;
+
+        /**
+         * Notes who drives now. Two players can change places between two ticks, so an empty
+         * driver's seat alone does not tell it.
+         *
+         * @param driver who drives now, or null
+         * @return whether nobody drives, or another one than in the last tick
+         */
+        private boolean isDriverGone(@Nullable Player driver) {
+            UUID before = lastDriver;
+            lastDriver = driver == null ? null : driver.getUUID();
+            return lastDriver == null || (before != null && !before.equals(lastDriver));
+        }
 
         /** Lets the vehicle look in the next tick. */
         void lookNext() {

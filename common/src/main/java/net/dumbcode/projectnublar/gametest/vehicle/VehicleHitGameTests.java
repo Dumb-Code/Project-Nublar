@@ -5,7 +5,7 @@ import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.TRUCK_PLACE;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.allDropped;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.assertDropped;
-import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.assertGoodsCameFirst;
+import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.assertGoodsCameBefore;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.assertGoodsOnce;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.loadedTruck;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleBuildGameTests.player;
@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSectionEntity;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
@@ -32,6 +33,8 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * The GameTests of the hits that break a vehicle, and of what drops when it goes (F4.3). The
@@ -176,7 +179,14 @@ public final class VehicleHitGameTests {
                             assertDropped(helper, Items.MUSIC_DISC_CAT, 1);
                             // 81 goods, the disc and 10 parts.
                             helper.assertValueEqual(allDropped(helper), 92, "items in all");
-                            assertGoodsCameFirst(helper);
+                            // The kinds of all ten parts.
+                            assertGoodsCameBefore(
+                                    helper,
+                                    VehicleInit.TRUCK_CHASSIS.get(),
+                                    VehicleInit.WHEEL.get(),
+                                    VehicleInit.TRUCK_CAB.get(),
+                                    VehicleInit.TRUCK_DECK.get(),
+                                    VehicleInit.SEATS.get());
                         })
                 .thenSucceed();
     }
@@ -267,6 +277,51 @@ public final class VehicleHitGameTests {
         player.attack(section);
         helper.assertTrue(jeep.isRemoved(), "the parked Jeep took no hit");
         helper.succeed();
+    }
+
+    /**
+     * Somebody digs the ground away under a parked Jeep, which falls 4 blocks. No hit and no Wrench
+     * takes it apart on its way down, nor while it slides off an edge. Once it lies still both do.
+     */
+    public static void aFallingOrSlidingJeepWithNobodyInItIsNotTakenApart(GameTestHelper helper) {
+        setFloor(helper, Blocks.STONE);
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE.above(4), 0.0F);
+        VehicleSectionEntity section = jeep.section(0);
+        Player player = player(helper, BESIDE);
+        GameType.CREATIVE.updatePlayerAbilities(player.getAbilities());
+        jeep.car().slideX = 0.1;
+        player.attack(section);
+        takeOff(player, jeep);
+        assertUnbroken(helper, jeep);
+        jeep.car().slideX = 0.0;
+
+        setFloor(helper, Blocks.AIR);
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                jeep.car().verticalSpeed < -0.1, "the Jeep does not fall yet"))
+                .thenExecute(() -> {
+                    helper.assertTrue(jeep.car().speed == 0.0, "the Jeep rolls");
+                    player.attack(section);
+                    takeOff(player, jeep);
+                    assertUnbroken(helper, jeep);
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                CarModel.isAtRest(jeep.car()), "the Jeep does not lie still yet"))
+                .thenExecute(() -> {
+                    takeOff(player, jeep);
+                    assertDropped(helper, VehicleInit.SEATS.get(), 1);
+                    player.attack(section);
+                    helper.assertTrue(jeep.isRemoved(), "the parked Jeep took no hit");
+                })
+                .thenSucceed();
+    }
+
+    /** Lays a floor under a Jeep 4 blocks above the middle, or takes it away. */
+    private static void setFloor(GameTestHelper helper, Block block) {
+        BlockPos.betweenClosed(MIDDLE.offset(-2, 3, -4), MIDDLE.offset(2, 3, 4))
+                .forEach(pos -> helper.setBlock(pos, block));
     }
 
     /** The player of these hits is in creative mode, so one that counts removes the Jeep. */

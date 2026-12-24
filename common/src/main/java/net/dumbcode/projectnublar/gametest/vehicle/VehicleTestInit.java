@@ -94,6 +94,9 @@ public final class VehicleTestInit {
                 VehicleBaseGameTests
                         ::aWarmedHandlingCacheFollowsTheSlowEnvironmentAndIsBackAfterIt);
         test(
+                "aReloadOfTheConfigReachesTheKeptValuesOfBothVehicles",
+                VehicleBaseGameTests::aReloadOfTheConfigReachesTheKeptValuesOfBothVehicles);
+        test(
                 "theRigsConnectedDriverGetsAMoveAccepted",
                 VehicleBaseGameTests::theRigsConnectedDriverGetsAMoveAccepted);
         test(
@@ -138,6 +141,9 @@ public final class VehicleTestInit {
         test(
                 "aRearWheelClickedThroughASectionGoesOnAtTheRear",
                 VehicleBuildGameTests::aRearWheelClickedThroughASectionGoesOnAtTheRear);
+        test(
+                "aPlaceBesideTheClickedSectionPutsNoWheelOn",
+                VehicleBuildGameTests::aPlaceBesideTheClickedSectionPutsNoWheelOn);
         test(
                 "aHalfBuiltJeepTakesNoDyeAndNoRider",
                 VehicleBuildGameTests::aHalfBuiltJeepTakesNoDyeAndNoRider);
@@ -196,6 +202,9 @@ public final class VehicleTestInit {
         test(
                 "aRollingJeepWithNobodyInItIsNotTakenApart",
                 VehicleHitGameTests::aRollingJeepWithNobodyInItIsNotTakenApart);
+        test(
+                "aFallingOrSlidingJeepWithNobodyInItIsNotTakenApart",
+                VehicleHitGameTests::aFallingOrSlidingJeepWithNobodyInItIsNotTakenApart);
         test(
                 "noExplosionArrowOrMobBreaksAVehicle",
                 VehicleHitGameTests::noExplosionArrowOrMobBreaksAVehicle);
@@ -383,6 +392,30 @@ public final class VehicleTestInit {
                 "changesOfSeatsInTheAirHoldNoJeepUp",
                 VehicleGuardGameTests::changesOfSeatsInTheAirHoldNoJeepUp);
         test("aBoatIsStillMovedByVanilla", VehicleGuardGameTests::aBoatIsStillMovedByVanilla);
+        test(
+                "aLowerTopSpeedInTheConfigSetsNoDrivingJeepBack",
+                VehicleGuardGameTests::aLowerTopSpeedInTheConfigSetsNoDrivingJeepBack);
+        test(
+                "onTheBottomOfFastDeepWaterTheGuardTakesMoreWayThanOnTheRoad",
+                VehicleGuardGameTests::onTheBottomOfFastDeepWaterTheGuardTakesMoreWayThanOnTheRoad);
+        test(
+                "aTruckThatTurnsThroughAPostInOneMoveIsSetBack",
+                VehicleGuardGameTests::aTruckThatTurnsThroughAPostInOneMoveIsSetBack);
+        test(
+                "tenLateMovesInOneTickPressThePlateOnTheWay",
+                VehicleGuardGameTests::tenLateMovesInOneTickPressThePlateOnTheWay);
+        test(
+                "tenLateMovesInOneTickEnterThePortalOnTheWay",
+                VehicleGuardGameTests::tenLateMovesInOneTickEnterThePortalOnTheWay);
+        test(
+                "aNewDriverOfARollingJeepKeepsItsSpeedAndHitsNobodyBehindIt",
+                VehicleGuardGameTests::aNewDriverOfARollingJeepKeepsItsSpeedAndHitsNobodyBehindIt);
+        test(
+                "aFalseFlightPoseOfAStandingTruckPutsNoRiderIntoTheRoad",
+                VehicleGuardGameTests::aFalseFlightPoseOfAStandingTruckPutsNoRiderIntoTheRoad);
+        test(
+                "aFallOverTheSideStaysOneWhenTheDriverLeavesTheWheel",
+                VehicleGuardGameTests::aFallOverTheSideStaysOneWhenTheDriverLeavesTheWheel);
 
         // Driving, the seats and the state that others see (Task 18).
         test(
@@ -607,6 +640,19 @@ public final class VehicleTestInit {
         test(
                 "theDotComesBackWithItsOwnerAndGoesWithAPartOrTheJeep",
                 VehicleRiderGameTests::theDotComesBackWithItsOwnerAndGoesWithAPartOrTheJeep);
+        test(
+                "aPassengerKeepsHisSavedSeatWhenFifteenDriversHaveLeftTheGame",
+                VehicleRiderGuardGameTests
+                        ::aPassengerKeepsHisSavedSeatWhenFifteenDriversHaveLeftTheGame);
+        test(
+                "aSpearDoesNotThrowARiderOutThroughAClosedRoof",
+                VehicleRiderGuardGameTests::aSpearDoesNotThrowARiderOutThroughAClosedRoof);
+        test(
+                "inAPortalEachRiderGetsOutBesideTheJeep",
+                VehicleRiderGuardGameTests::inAPortalEachRiderGetsOutBesideTheJeep);
+        test(
+                "theDotGoesAtOnceWhenItsOwnerGoesToAnotherLevel",
+                VehicleRiderGuardGameTests::theDotGoesAtOnceWhenItsOwnerGoesToAnotherLevel);
 
         // Players on the deck and on a roof, the goods and the items (Task 9).
         test(
@@ -625,6 +671,9 @@ public final class VehicleTestInit {
         test(
                 "aTiltOfThirtyFiveDegreesThrowsADeckRiderOff",
                 VehicleDeckGameTests::aTiltOfThirtyFiveDegreesThrowsADeckRiderOff);
+        test(
+                "whoFallsBehindADrivingTruckIsNotOnItsDeck",
+                VehicleDeckGameTests::whoFallsBehindADrivingTruckIsNotOnItsDeck);
         test(
                 "twentySevenStacksAreThereAfterAReload",
                 VehicleDeckGameTests::twentySevenStacksAreThereAfterAReload);
@@ -814,6 +863,9 @@ public final class VehicleTestInit {
                 "theKindOfGroundIsThatOfTheBlockUnderTheRearPoint",
                 VehicleTerrainGameTests::theKindOfGroundIsThatOfTheBlockUnderTheRearPoint);
         test(
+                "onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts",
+                VehicleTerrainGameTests::onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts);
+        test(
                 "inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank",
                 VehicleTerrainGameTests
                         ::inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank);
@@ -833,6 +885,12 @@ public final class VehicleTestInit {
         test(
                 "aSlowConnectedJeepBreaksNoLeaf",
                 VehicleTerrainGameTests::aSlowConnectedJeepBreaksNoLeaf);
+        test(
+                "aConnectedJeepBreaksNoLeavesBehindAWallOfLogs",
+                VehicleTerrainGameTests::aConnectedJeepBreaksNoLeavesBehindAWallOfLogs);
+        test(
+                "leavesBehindAWallDoNotSlowAConnectedJeep",
+                VehicleTerrainGameTests::leavesBehindAWallDoNotSlowAConnectedJeep);
         test(
                 "atFullTopSpeedOverATwoBlockRampTheJeepIsInTheAirForTenTicksOrMore",
                 VehicleTerrainGameTests
@@ -860,6 +918,10 @@ public final class VehicleTestInit {
                 "aJeepAndATruckThatLeaveARampOverTheSideStandOnTheirWheelsAndStopWhenTheDriverBrakes",
                 VehicleTerrainGameTests
                         ::aJeepAndATruckThatLeaveARampOverTheSideStandOnTheirWheelsAndStopWhenTheDriverBrakes);
+        test(
+                "theFootBrakeWorksFromTheFirstTickAfterALandingBesideTheRamp",
+                VehicleTerrainGameTests
+                        ::theFootBrakeWorksFromTheFirstTickAfterALandingBesideTheRamp);
         test(
                 "aConnectedHonestJeepOverTheRampAndBackToTheGroundIsNeverSetBack",
                 VehicleTerrainGameTests
@@ -926,6 +988,9 @@ public final class VehicleTestInit {
         test(
                 "aCreativePlayerIsNotThrownAndAFlyingOneIsNotEvenPushed",
                 VehicleRunOverGameTests::aCreativePlayerIsNotThrownAndAFlyingOneIsNotEvenPushed);
+        test(
+                "withNoDamageInTheConfigAJeepThrowsOnlyWhomItMayHurt",
+                VehicleRunOverGameTests::withNoDamageInTheConfigAJeepThrowsOnlyWhomItMayHurt);
         test(
                 "aPassengerWhoGetsOutIsNotHitByTheTailOfTheTruck",
                 VehicleRunOverGameTests::aPassengerWhoGetsOutIsNotHitByTheTailOfTheTruck);
@@ -1011,6 +1076,15 @@ public final class VehicleTestInit {
         test(
                 "aWetSpongeAimedAtTheNumberClearsOnlyTheNumber",
                 DyeAimGameTests::aWetSpongeAimedAtTheNumberClearsOnlyTheNumber);
+        test(
+                "aClickBeforeTheTurnReachesTheServerColoursWhatIsClicked",
+                DyeAimGameTests::aClickBeforeTheTurnReachesTheServerColoursWhatIsClicked);
+        test(
+                "aDyeOrASpongeAtTheTopOfABackrestIsForTheSeats",
+                DyeAimGameTests::aDyeOrASpongeAtTheTopOfABackrestIsForTheSeats);
+        test(
+                "theTopOfABackrestIsNotReachedUnderTheSoftTopOrBehindABlock",
+                DyeAimGameTests::theTopOfABackrestIsNotReachedUnderTheSoftTopOrBehindABlock);
 
         // The horn and the crashes (Task 12).
         test(
@@ -1043,6 +1117,9 @@ public final class VehicleTestInit {
         test(
                 "aJeepThatFollowsCloselyAndBrakesGivesNoCrashSound",
                 VehicleSoundGameTests::aJeepThatFollowsCloselyAndBrakesGivesNoCrashSound);
+        test(
+                "theThudOfABlowOnTheRoofComesTenTicksAfterACrash",
+                VehicleSoundGameTests::theThudOfABlowOnTheRoofComesTenTicksAfterACrash);
 
         // Riders on a slope (Task 11).
         test(
@@ -1086,6 +1163,9 @@ public final class VehicleTestInit {
         test(
                 "aFalsePlaceOnTheDeckIsDropped",
                 VehicleDeckPlaceGameTests::aFalsePlaceOnTheDeckIsDropped);
+        test(
+                "aPlaceInsideTheDeckOfADrivingTruckIsDropped",
+                VehicleDeckPlaceGameTests::aPlaceInsideTheDeckOfADrivingTruckIsDropped);
         // The lights (Task 14).
         test(
                 "theLightsGoOnAtNightWithADriverAndOffWithNone",
@@ -1100,6 +1180,9 @@ public final class VehicleTestInit {
         test(
                 "aSavedVehicleKeepsItsLightsAndTheHandOnTheSwitch",
                 VehicleLightGameTests::aSavedVehicleKeepsItsLightsAndTheHandOnTheSwitch);
+        test(
+                "aNewDriverInTheSameTickGetsLightsThatWorkByThemselves",
+                VehicleLightGameTests::aNewDriverInTheSameTickGetsLightsThatWorkByThemselves);
 
         // Leaves, lily pads, water and cars with no wheel on the ground (Task 10, round 1).
         test(
@@ -1283,6 +1366,20 @@ public final class VehicleTestInit {
      */
     public static String id(String methodName) {
         return ID_PREFIX + methodName.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Registers the test of a cancelled block break. Each loader's entry point calls it once with
+     * its own event, before {@link #loadClass}.
+     *
+     * @param event the event of the loader that asks before a player breaks a block
+     */
+    public static void testBreakEvent(VehicleTerrainGameTests.BreakEvent event) {
+        test(
+                "aBreakThatAnotherModCancelsKeepsTheLeaf",
+                helper ->
+                        VehicleTerrainGameTests.aBreakThatAnotherModCancelsKeepsTheLeaf(
+                                helper, event));
     }
 
     private static void test(String methodName, Consumer<GameTestHelper> body) {

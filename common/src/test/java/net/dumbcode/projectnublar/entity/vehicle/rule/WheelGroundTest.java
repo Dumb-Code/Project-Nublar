@@ -422,6 +422,25 @@ class WheelGroundTest {
         assertFalse(jeep.touches((x, z) -> Double.NaN, 0.5, -30.0, 30.0));
     }
 
+    /**
+     * The nose of a Jeep is down by 30 degrees and one side by 20. Its low front wheel is 1.46
+     * blocks ahead for the pitch alone, and the roll brings it 0.18 back: from z 12.16 to 11.98.
+     */
+    @Test
+    void withPitchAndRollTheLowWheelTouchesTheBlockUnderIt() {
+        Car jeep = jeep();
+        assertTrue(touchesOnly(jeep, 5, 11, 20.0), "the left wheel is over this block");
+        assertFalse(touchesOnly(jeep, 5, 12, 20.0), "no wheel is over the block ahead of it");
+        assertTrue(touchesOnly(jeep, 3, 11, -20.0), "the right wheel");
+        assertFalse(touchesOnly(jeep, 3, 12, -20.0));
+    }
+
+    /** One block column is the only ground there is. */
+    private static boolean touchesOnly(Car jeep, int blockX, int blockZ, double roll) {
+        WheelGround.Columns one = (x, z) -> x == blockX && z == blockZ ? 0.0 : Double.NaN;
+        return jeep.ground.touches(one, 4.5, 1.1, 10.7, 0.0F, -30.0, roll);
+    }
+
     /** What a moving car costs in each tick. */
     @Test
     void eachColumnIsReadOnceAndNotMoreThanTheseAre() {

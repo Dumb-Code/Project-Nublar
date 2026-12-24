@@ -56,7 +56,7 @@ public final class VehiclePortalGameTests {
     private static final Component NO_ROOM =
             Component.translatable("message.projectnublar.vehicle.no_room");
 
-    /** Longer than the 20 ticks for which a trip waits for the world at its end. */
+    /** Longer than a trip takes once the world at its end is loaded. */
     private static final int TRIP_TICKS = 30;
 
     private static final double SAME_PLACE = 0.01;
@@ -85,7 +85,7 @@ public final class VehiclePortalGameTests {
                             before[0] = saved(jeep);
                             exit.send(jeep);
                         })
-                .thenWaitUntil(() -> exit.arrived(jeep))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(jeep)))
                 .thenExecute(() -> {
                     VehicleEntity there = exit.arrived(jeep);
                     helper.assertTrue(there.isComplete(), "a part is gone");
@@ -115,7 +115,7 @@ public final class VehiclePortalGameTests {
         Player driver = VehicleTestRig.connectedDriver(helper, truck).player();
         helper.startSequence()
                 .thenExecuteAfter(3, () -> exit.send(truck))
-                .thenWaitUntil(() -> exit.arrived(truck))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(truck)))
                 .thenExecute(() -> {
                     TruckEntity there = (TruckEntity) exit.arrived(truck);
                     for (int slot = 0; slot < 27; slot++) {
@@ -147,7 +147,7 @@ public final class VehiclePortalGameTests {
         VehicleTestRig.connectedDriver(helper, truck);
         helper.startSequence()
                 .thenExecuteAfter(3, () -> exit.send(truck))
-                .thenWaitUntil(() -> exit.arrived(truck))
+                .thenWaitUntil(() -> VehicleTestRig.patiently(() -> exit.arrived(truck)))
                 .thenExecute(() -> {
                     helper.assertValueEqual(
                             count(helper.getLevel(), VehicleEntity.class, helper.getBounds()),
@@ -177,7 +177,7 @@ public final class VehiclePortalGameTests {
         exit.floor(Blocks.STONE);
         exit.fill(1, 0, -24, 1, 5, 23, Blocks.STONE);
         VehicleEntity truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F);
-        assertComesOutAt(helper, exit, truck, new Vec3(-2.0, 0.0, 0.0), 0.0F);
+        assertComesOutAt(helper, exit, truck, new Vec3(-1.5, 0.0, 0.0), 0.0F);
     }
 
     /**
@@ -229,7 +229,7 @@ public final class VehiclePortalGameTests {
         exit.fill(-24, 2, -24, 5, 9, 23, Blocks.STONE);
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         helper.assertValueEqual(jeep.variation(), 1, "the variation with a roll bar");
-        assertComesOutAt(helper, exit, jeep, new Vec3(6.0, 0.0, 0.0), 90.0F);
+        assertComesOutAt(helper, exit, jeep, new Vec3(5.5, 0.0, 0.0), 90.0F);
     }
 
     /**
@@ -307,15 +307,15 @@ public final class VehiclePortalGameTests {
     }
 
     /**
-     * The posts leave 2 blocks between them and the Jeep is 2.8 wide; on top of them its wheels
-     * would hang 5 blocks up. It tries once, and again only after it has left the portal.
+     * The posts leave 2 blocks between them and the Jeep is 2.8 wide; their tops are 9 blocks up,
+     * and it looks 8 blocks up. It tries once, and again only after it has left the portal.
      */
     public static void withNoFreePlaceTheJeepStaysWithItsRiders(GameTestHelper helper) {
         PortalExit exit = PortalExit.inTheEnd(helper);
         exit.floor(Blocks.STONE);
         for (int x = -24; x < 24; x += 3) {
             for (int z = -24; z < 24; z += 3) {
-                exit.fill(x, 0, z, x, 4, z, Blocks.STONE);
+                exit.fill(x, 0, z, x, 8, z, Blocks.STONE);
             }
         }
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
@@ -326,6 +326,11 @@ public final class VehiclePortalGameTests {
         jeep.setRider(1, passenger.player());
         helper.startSequence()
                 .thenIdle(3)
+                .thenWaitUntil(() ->
+                        VehicleTestRig.patiently(() -> {
+                            exit.send(jeep);
+                            assertNoRoomTexts(helper, driver, 1);
+                        }))
                 .thenExecuteFor(TRIP_TICKS, () -> exit.send(jeep))
                 .thenExecute(() -> {
                     helper.assertFalse(jeep.isRemoved(), "the Jeep went");

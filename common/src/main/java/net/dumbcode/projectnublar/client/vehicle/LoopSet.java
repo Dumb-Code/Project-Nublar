@@ -42,7 +42,11 @@ public final class LoopSet {
     /** Its sounds go off beyond this. So a car at the border does not start and stop. */
     private static final double FAR = 40.0;
 
-    /** A vehicle that has come into view this many ticks ago or less has its engine on already. */
+    /**
+     * The driver of a vehicle that has just come into view can be known some ticks later than the
+     * vehicle. For so many ticks only one who opens a door starts or stops the engine; the engine
+     * of any other one runs already.
+     */
     private static final int NEWCOMER_TICKS = 20;
 
     /** Loops glide up in 8 ticks and down in 4. */
@@ -91,7 +95,10 @@ public final class LoopSet {
      */
     private static final int CLIP_GAP_TICKS = 5;
 
-    /** The boost clip is 4 seconds long. The next boost needs a drift of 20 ticks. */
+    /**
+     * A drift charges for 20 ticks before it gives a boost. Only a burnout gives the next one
+     * sooner, and its sound has the gap {@link #CLIP_GAP_TICKS}.
+     */
     private static final int BOOST_GAP_TICKS = 20;
 
     /** The engine starts, and stops, with a sound at most once per second. */
@@ -203,7 +210,7 @@ public final class LoopSet {
 
     private final Ignition start = new Ignition();
     private final Ignition stop = new Ignition();
-    private final Clip boost = new Clip(BOOST_GAP_TICKS);
+    private final Boost boost = new Boost();
     private final Clip smallCharge = new Clip(CLIP_GAP_TICKS);
     private final Clip fullCharge = new Clip(CLIP_GAP_TICKS);
     private final Clip landing = new Clip(CLIP_GAP_TICKS);
@@ -368,15 +375,15 @@ public final class LoopSet {
     }
 
     private void playClips(Tick tick, Voice voice) {
-        boolean turned = tick.engineOn != ran && place.ticks > NEWCOMER_TICKS;
+        boolean seenToTurn =
+                place.ticks > NEWCOMER_TICKS || leftDoor.isOpen() || rightDoor.isOpen();
+        boolean turned = tick.engineOn != ran && seenToTurn;
         start.tick(voice.start(), turned, tick.engineOn);
         stop.tick(voice.stop(), turned, !tick.engineOn);
 
         // When somebody else takes the wheel, the bits come from another side: no step of the car.
         int came = place.ticks > 1 && tick.drives == drove ? tick.bits & ~seenBits : 0;
-        if ((came & CarModel.BOOST) != 0) {
-            boost.play(VehicleInit.BOOST_PLAY, 1.0);
-        }
+        boost.tick((came & CarModel.BOOST) != 0, tick.has(CarModel.BURNOUT));
         if ((came & CarModel.CHARGE_SMALL) != 0) {
             smallCharge.play(VehicleInit.DRIFT_CHARGE_SMALL, 1.0);
         }
@@ -531,6 +538,42 @@ public final class LoopSet {
         }
     }
 
+    /**
+     * The sound of a boost. It is 4 seconds long, and a new boost takes the place of the running
+     * one, so the old sound ends softly when the new one begins.
+     */
+    private final class Boost {
+        private @Nullable VehicleLoop clip;
+
+        /** The tick of the last sound, and whether the rear wheels have spun in a burnout since. */
+        private int played = -BOOST_GAP_TICKS;
+
+        private boolean burnt;
+
+        /**
+         * Moves the sound on by one tick.
+         *
+         * @param fired whether a boost begins in this tick
+         * @param burns whether the car is in a burnout
+         */
+        private void tick(boolean fired, boolean burns) {
+            burnt |= burns;
+            int gap = burnt ? CLIP_GAP_TICKS : BOOST_GAP_TICKS;
+            if (!fired || !near || place.ticks < played + gap) {
+                return;
+            }
+            played = place.ticks;
+            burnt = false;
+            if (clip != null) {
+                clip.fadeAway();
+            }
+            clip =
+                    new VehicleLoop(
+                            VehicleInit.BOOST_PLAY.getId(), false, place, () -> 1.0, () -> 1.0);
+            out.play(clip);
+        }
+    }
+
     /** A short sound that plays once. */
     private final class Clip {
         private final int gapTicks;
@@ -559,6 +602,11 @@ public final class LoopSet {
 
         /** The ticks until it closes; 0 = it is shut. */
         private int ticksOpen;
+
+        /** Returns whether somebody gets in or out by it now. */
+        private boolean isOpen() {
+            return moves || ticksOpen > 0;
+        }
 
         private void tick(Voice voice) {
             if (moves) {

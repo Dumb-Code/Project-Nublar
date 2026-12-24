@@ -1,7 +1,10 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -13,13 +16,16 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.GameType;
@@ -146,6 +152,56 @@ public final class VehicleTerrainGameTests {
         jeep.discard();
     }
 
+    /**
+     * Ice lies in one row only: the one under the rear point. The Jeep has it 1.69 blocks behind
+     * its place, and the truck 6.91. Under the place is stone, ahead of it sand, and grass behind
+     * the ice. Both stand on it with their nose to the east, to the west and to the south.
+     */
+    public static void onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts(
+            GameTestHelper helper) {
+        for (Direction nose : List.of(Direction.EAST, Direction.WEST, Direction.SOUTH)) {
+            assertIceUnderTheRearPoint(helper, VehicleKind.JEEP, nose, 2);
+            assertIceUnderTheRearPoint(helper, VehicleKind.TRUCK, nose, 7);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Puts a vehicle on rows of ground across its way.
+     *
+     * @param behind how many rows the ice is behind the one under the place of the vehicle
+     */
+    private static void assertIceUnderTheRearPoint(
+            GameTestHelper helper, VehicleKind kind, Direction nose, int behind) {
+        BlockPos place = new BlockPos(12, 1, 12).relative(nose, 3);
+        for (BlockPos pos : BlockPos.betweenClosed(2, 1, 2, 21, 1, 21)) {
+            int row =
+                    (pos.getX() - place.getX()) * nose.getStepX()
+                            + (pos.getZ() - place.getZ()) * nose.getStepZ();
+            Block ground = row > 0 ? Blocks.SAND : Blocks.STONE;
+            if (row <= -behind) {
+                ground = row == -behind ? Blocks.PACKED_ICE : Blocks.GRASS_BLOCK;
+            }
+            helper.setBlock(pos, ground);
+        }
+        VehicleEntity vehicle =
+                vehicle(
+                        helper,
+                        kind,
+                        place.getX() + 0.5,
+                        FLOOR + 1.0,
+                        place.getZ() + 0.5,
+                        nose.toYRot());
+        String who = kind + " with its nose to the " + nose;
+        helper.assertValueEqual(
+                VehicleTerrain.kind(vehicle), GroundKind.ICE, "the ground of " + who);
+        GroundKind.Factors factors = new GroundKind.Factors();
+        VehicleTerrain.ground(vehicle, factors);
+        helper.assertValueEqual(factors.speed, 1.0, "the speed on the ice of " + who);
+        helper.assertValueEqual(factors.grip, 0.25, "the grip on the ice of " + who);
+        vehicle.discard();
+    }
+
     // ---- Deep water ----
 
     /**
@@ -238,6 +294,56 @@ public final class VehicleTerrainGameTests {
     }
 
     /**
+     * A wall of logs across the whole way, four blocks high, with leaves right before it and right
+     * behind it. The Jeep never comes behind it, so the leaves there stay and drop nothing.
+     */
+    public static void aConnectedJeepBreaksNoLeavesBehindAWallOfLogs(GameTestHelper helper) {
+        pave(helper);
+        fill(helper, 40, 1, 1, 40, 4, 22, Blocks.OAK_LOG);
+        tree(helper, 38, 3, 39, 21, 4);
+        tree(helper, 41, 3, 46, 21, 4);
+        VehicleEntity jeep = vehicle(helper, VehicleKind.JEEP, 7.5, FLOOR, LANE, EAST);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> driver.rollAt(20.0))
+                .thenExecuteFor(60, () -> driver.honestTicks(CarInput.GAS, 1))
+                .thenExecute(() -> {
+                    assertNeverSetBack(helper, driver);
+                    // Its nose is 2.8 blocks ahead of its place, and it stands at the log.
+                    double x = place(helper, jeep).x;
+                    helper.assertTrue(Math.abs(x - 37.2) < 1.0E-3, "it stands at x " + x);
+                    assertAir(helper, new BlockPos(39, 1, 12));
+                    for (BlockPos pos : BlockPos.betweenClosed(41, 1, 3, 46, 4, 21)) {
+                        assertBlock(helper, pos, Blocks.OAK_LEAVES);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The only leaves are behind the wall. With no key held a Jeep rolls 9.59 blocks in ten ticks,
+     * and less when leaves slow it. It looks 12 blocks ahead, and at the end the leaves are 6
+     * blocks ahead of its nose.
+     */
+    public static void leavesBehindAWallDoNotSlowAConnectedJeep(GameTestHelper helper) {
+        pave(helper);
+        fill(helper, 25, 1, 1, 25, 4, 22, Blocks.OAK_LOG);
+        tree(helper, 26, 3, 30, 21, 4);
+        VehicleEntity jeep = vehicle(helper, VehicleKind.JEEP, 7.5, FLOOR, LANE, EAST);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        Vec3 start = jeep.position();
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> driver.rollAt(20.0))
+                .thenExecuteFor(10, () -> driver.honestTicks(0, 1))
+                .thenExecute(() -> {
+                    assertNeverSetBack(helper, driver);
+                    double way = jeep.position().subtract(start).horizontalDistance();
+                    helper.assertTrue(Math.abs(way - 9.5875) < 1.0E-3, "it rolled " + way);
+                })
+                .thenSucceed();
+    }
+
+    /**
      * With no key held it rolls 9.59 blocks in ten ticks on an open road, and 8.76 in leaves that
      * take 6 blocks per second each second.
      */
@@ -313,6 +419,69 @@ public final class VehicleTerrainGameTests {
                             assertBlock(helper, leaf, Blocks.OAK_LEAVES);
 
                             driver.player().setGameMode(GameType.SURVIVAL);
+                            VehicleFoliage.tick(jeep);
+                            assertAir(helper, leaf);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The loader's event that asks before a player breaks a block. Another mod uses it to protect a
+     * place. Each loader has an event of its own, so its entry point hands this in.
+     */
+    @FunctionalInterface
+    public interface BreakEvent {
+        /**
+         * Listens to the event until the returned action runs.
+         *
+         * @param refuses gets the player and the place of each break, and says whether to cancel it
+         * @return takes the listener away again
+         */
+        Runnable listen(BiPredicate<Player, BlockPos> refuses);
+    }
+
+    /**
+     * Another mod refuses the first try, so the leaves stay whole. The driver may build there, and
+     * the same leaves break once nobody refuses. All of it happens in one tick.
+     *
+     * @param event the event of the loader
+     */
+    public static void aBreakThatAnotherModCancelsKeepsTheLeaf(
+            GameTestHelper helper, BreakEvent event) {
+        pave(helper);
+        tree(helper, 14, 9, 16, 16, 3);
+        BlockPos leaf = new BlockPos(14, 1, 12);
+        VehicleEntity jeep = vehicle(helper, VehicleKind.JEEP, 7.5, FLOOR, LANE, EAST);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            driver.rollAt(20.0);
+                            driver.honestTicks(CarInput.GAS, 1);
+                            List<BlockPos> asked = new ArrayList<>();
+                            Runnable stopListening =
+                                    event.listen((player, pos) ->
+                                            player == driver.player()
+                                                    && asked.add(pos.immutable()));
+                            try {
+                                VehicleFoliage.tick(jeep);
+                            } finally {
+                                stopListening.run();
+                            }
+                            helper.assertTrue(
+                                    asked.contains(helper.absolutePos(leaf)),
+                                    "nobody was asked about the leaf, only about " + asked);
+                            for (BlockPos pos : BlockPos.betweenClosed(14, 1, 9, 16, 3, 16)) {
+                                assertBlock(helper, pos, Blocks.OAK_LEAVES);
+                            }
+                            int drops =
+                                    helper.getLevel()
+                                            .getEntitiesOfClass(
+                                                    ItemEntity.class, helper.getBounds())
+                                            .size();
+                            helper.assertValueEqual(drops, 0, "items on the ground");
+
                             VehicleFoliage.tick(jeep);
                             assertAir(helper, leaf);
                         })
@@ -524,9 +693,7 @@ public final class VehicleTerrainGameTests {
                     GameTestHelper helper) {
         pave(helper);
         fill(helper, 6, 1, 1, LAST_X, 2, 8, Blocks.STONE);
-        VehicleEntity jeep =
-                driven(helper, VehicleKind.JEEP, 11.5, FLOOR + 2, 7.0, EAST + 10.0F, 14.0);
-        VehicleTestRig.hold(jeep, CarInput.GAS);
+        VehicleEntity jeep = drivenOverTheSide(helper, VehicleKind.JEEP);
         VehicleEntity[] truck = new VehicleEntity[1];
         helper.startSequence()
                 .thenWaitUntil(() -> assertLandedAndBrake(helper, jeep))
@@ -535,20 +702,82 @@ public final class VehicleTerrainGameTests {
                         () -> {
                             assertStandsStill(helper, jeep);
                             jeep.discard();
-                            truck[0] =
-                                    driven(
-                                            helper,
-                                            VehicleKind.TRUCK,
-                                            18.5,
-                                            FLOOR + 2,
-                                            6.5,
-                                            EAST + 10.0F,
-                                            10.0);
-                            VehicleTestRig.hold(truck[0], CarInput.GAS);
+                            truck[0] = drivenOverTheSide(helper, VehicleKind.TRUCK);
                         })
                 .thenWaitUntil(() -> assertLandedAndBrake(helper, truck[0]))
                 .thenExecuteAfter(40, () -> assertStandsStill(helper, truck[0]))
                 .thenSucceed();
+    }
+
+    /**
+     * The driver changes from the gas to the foot brake in the tick of the landing. From the next
+     * tick on the Jeep loses 1 block per second in each tick, and the truck 0.65.
+     */
+    public static void theFootBrakeWorksFromTheFirstTickAfterALandingBesideTheRamp(
+            GameTestHelper helper) {
+        pave(helper);
+        fill(helper, 6, 1, 1, LAST_X, 2, 8, Blocks.STONE);
+        VehicleEntity jeep = drivenOverTheSide(helper, VehicleKind.JEEP);
+        VehicleEntity[] truck = new VehicleEntity[1];
+        GameTestSequence sequence = helper.startSequence();
+        brakeAfterTheLanding(helper, sequence, () -> jeep, 1.0);
+        sequence.thenExecute(() -> {
+            jeep.discard();
+            truck[0] = drivenOverTheSide(helper, VehicleKind.TRUCK);
+        });
+        brakeAfterTheLanding(helper, sequence, () -> truck[0], 0.65);
+        sequence.thenSucceed();
+    }
+
+    /** Waits for the landing of a vehicle, brakes, and checks each of the five ticks after it. */
+    private static void brakeAfterTheLanding(
+            GameTestHelper helper,
+            GameTestSequence sequence,
+            Supplier<VehicleEntity> which,
+            double lossPerTick) {
+        boolean[] flew = new boolean[1];
+        double[] speed = new double[1];
+        sequence.thenWaitUntil(() -> {
+            VehicleEntity vehicle = which.get();
+            flew[0] |= vehicle.flag(CarModel.AIR);
+            helper.assertTrue(
+                    flew[0]
+                            && !vehicle.flag(CarModel.AIR)
+                            && place(helper, vehicle).y < FLOOR + 0.1,
+                    "it has not landed beside the ramp yet: " + place(helper, vehicle));
+            speed[0] = vehicle.car().speed;
+            VehicleTestRig.hold(vehicle, CarInput.BRAKE);
+        });
+        for (int tick = 1; tick <= 5; tick++) {
+            int ticks = tick;
+            sequence.thenExecuteAfter(
+                    1,
+                    () -> {
+                        VehicleEntity vehicle = which.get();
+                        helper.assertTrue(
+                                speed[0] > 5 * lossPerTick, "it landed with only " + speed[0]);
+                        assertSpeed(helper, vehicle, speed[0] - ticks * lossPerTick, EXACT);
+                        helper.assertTrue(
+                                vehicle.onGround() && !vehicle.flag(CarModel.AIR),
+                                "it left the ground again, " + ticks + " ticks after the landing");
+                    });
+        }
+    }
+
+    /** Lets a vehicle drive at a slant over the side of a ramp two blocks high, with the gas on. */
+    private static VehicleEntity drivenOverTheSide(GameTestHelper helper, VehicleKind kind) {
+        boolean truck = kind == VehicleKind.TRUCK;
+        VehicleEntity vehicle =
+                driven(
+                        helper,
+                        kind,
+                        truck ? 18.5 : 11.5,
+                        FLOOR + 2,
+                        truck ? 6.5 : 7.0,
+                        EAST + 10.0F,
+                        truck ? 10.0 : 14.0);
+        VehicleTestRig.hold(vehicle, CarInput.GAS);
+        return vehicle;
     }
 
     private static void assertLandedAndBrake(GameTestHelper helper, VehicleEntity vehicle) {
@@ -615,42 +844,85 @@ public final class VehicleTerrainGameTests {
     }
 
     /**
-     * The driver lets the nose drop with the gas and lifts it with the brake. His client tells the
-     * bit of a car in the air and the landing.
+     * Two drivers jump side by side off a cliff of five blocks. Both hold the gas for the same four
+     * ticks in the air. Then the first one brakes until he lands, and the other one holds no key:
+     * his nose comes up a little too, but drops again. Their clients tell the bit of a car in the
+     * air and the landing.
      */
     public static void
             anObserverOfAConnectedJumpGetsTheAirBitThePitchDownUpAndBackToZeroAndTheLandingEvent(
                     GameTestHelper helper) {
         pave(helper);
         fill(helper, 1, 1, 1, 14, 5, 22, Blocks.STONE);
-        VehicleEntity jeep = vehicle(helper, VehicleKind.JEEP, 5.5, FLOOR + 5, LANE, EAST);
-        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        VehicleEntity braking = vehicle(helper, VehicleKind.JEEP, 5.5, FLOOR + 5, LANE, EAST);
+        VehicleEntity gliding = vehicle(helper, VehicleKind.JEEP, 5.5, FLOOR + 5, 18.5, EAST);
+        VehicleTestRig.Connected brakingDriver = VehicleTestRig.connectedDriver(helper, braking);
+        VehicleTestRig.Connected glidingDriver = VehicleTestRig.connectedDriver(helper, gliding);
         VehicleTestRig.Connected observer =
                 VehicleTestRig.connectedPlayer(helper, new BlockPos(30, 1, 3));
-        int[] airTicks = new int[1];
+        int[] brakingAirTicks = new int[1];
+        int[] glidingAirTicks = new int[1];
         helper.startSequence()
-                .thenWaitUntil(() -> assertSees(helper, observer, jeep))
+                .thenWaitUntil(() -> {
+                    assertSees(helper, observer, braking);
+                    assertSees(helper, observer, gliding);
+                })
                 .thenExecuteAfter(
                         START_TICKS,
                         () -> {
                             observer.sent().clear();
-                            driver.rollAt(20.0);
+                            brakingDriver.rollAt(20.0);
+                            glidingDriver.rollAt(20.0);
                         })
                 .thenExecuteFor(
                         36,
                         () -> {
-                            int keys =
-                                    airTicks[0] == 0 || airTicks[0] > 7
-                                            ? CarInput.BRAKE
-                                            : CarInput.GAS;
-                            driver.honestTicks(jeep.onGround() ? 0 : keys, 1);
-                            airTicks[0] = jeep.getXRot() != 0.0F ? airTicks[0] + 1 : 0;
+                            jumpOn(brakingDriver, braking, brakingAirTicks, CarInput.BRAKE);
+                            jumpOn(glidingDriver, gliding, glidingAirTicks, 0);
                         })
-                .thenExecuteAfter(3, () -> assertSawTheJump(helper, observer, jeep))
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            List<Float> braked = pitchesOfTheJump(helper, observer, braking);
+                            List<Float> glided = pitchesOfTheJump(helper, observer, gliding);
+                            // Above 0 the nose is down.
+                            float lowest = Collections.max(braked);
+                            helper.assertTrue(lowest > 12.0F, "the nose was never down: " + braked);
+                            float last = braked.getLast();
+                            helper.assertTrue(
+                                    last < lowest - 3.0F, "the nose did not come up: " + braked);
+                            helper.assertTrue(
+                                    last < glided.getLast() - 8.0F,
+                                    "the brake did not lift the nose: "
+                                            + braked
+                                            + ", and without it "
+                                            + glided);
+                        })
                 .thenSucceed();
     }
 
-    private static void assertSawTheJump(
+    /**
+     * Drives for one tick: no key on the ground, then the gas for four ticks in the air, then other
+     * keys until the landing.
+     *
+     * @param airTicks counts the ticks in which the car was tilted in the air
+     */
+    private static void jumpOn(
+            VehicleTestRig.Connected driver, VehicleEntity jeep, int[] airTicks, int lastKeys) {
+        int keys = 0;
+        if (airTicks[0] > 0) {
+            keys = airTicks[0] <= 4 ? CarInput.GAS : lastKeys;
+        }
+        driver.honestTicks(keys, 1);
+        airTicks[0] = jeep.getXRot() != 0.0F ? airTicks[0] + 1 : 0;
+    }
+
+    /**
+     * Checks that a client saw the flight of a Jeep and one good landing, after which it is level.
+     *
+     * @return the pitches of the flight that the client got, the oldest first
+     */
+    private static List<Float> pitchesOfTheJump(
             GameTestHelper helper, VehicleTestRig.Connected observer, VehicleEntity jeep) {
         List<Float> pitches = new ArrayList<>();
         List<Byte> events = new ArrayList<>();
@@ -678,23 +950,12 @@ public final class VehicleTerrainGameTests {
         }
         helper.assertTrue(sawAirBit, "he never got the bit of a car in the air");
         helper.assertValueEqual(events, List.of((byte) 66), "the events of the Jeep");
-        // Above 0 the nose is down.
-        float lowest = 0.0F;
-        int at = 0;
-        for (int i = 0; i < pitches.size(); i++) {
-            if (pitches.get(i) > lowest) {
-                lowest = pitches.get(i);
-                at = i;
-            }
-        }
-        helper.assertTrue(lowest > 12.0F, "the nose was never down: " + pitches);
-        float up = lowest;
-        for (float pitch : pitches.subList(at, pitches.size() - 1)) {
-            up = pitch != 0.0F ? Math.min(up, pitch) : up;
-        }
-        helper.assertTrue(up < lowest - 3.0F, "the brake did not lift the nose: " + pitches);
+        helper.assertTrue(!pitches.isEmpty(), "he never got a pitch");
         helper.assertValueEqual(pitches.getLast(), 0.0F, "the pitch at the end");
         helper.assertValueEqual(jeep.getXRot(), 0.0F, "the pitch of the Jeep");
+        pitches.removeIf(pitch -> pitch == 0.0F);
+        helper.assertTrue(!pitches.isEmpty(), "the Jeep was level for its whole flight");
+        return pitches;
     }
 
     /** The server runs this car, so it tells the landing itself. */

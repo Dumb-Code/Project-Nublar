@@ -5,8 +5,10 @@
     "mixins": [
         "EntityTypeTrackingMixin",
         "ItemEntityMixin",
+        "VehicleDismountMixin",
         "VehicleItemPickupMixin",
-        "VehicleMovePacketMixin"
+        "VehicleMovePacketMixin",
+        "VehicleStabMixin"
     ],
     "client": [
         "AbstractClientPlayerMixin",
@@ -19,7 +21,8 @@
         "InventoryScreenMixin",
         "ItemInHandRendererMixin",
         "LivingEntityRendererMixin",
-        "SectionCompileCountMixin"
+        "SectionCompileCountMixin",
+        "VehicleLightPacketMixin"
     ],
     "injectors": {
         "defaultRequire": 1

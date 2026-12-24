@@ -2,11 +2,15 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.InteractionEvent;
+import dev.architectury.event.events.common.PlayerEvent;
 import net.dumbcode.projectnublar.network.c2s.DeckPlacePayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,25 +26,39 @@ public final class VehicleHooks {
     }
 
     /**
-     * Gives the three payloads their handlers and listens for a dye that a rider uses from his
-     * seat. Each loader entry point calls it once.
+     * Gives the three payloads their handlers and listens for a dye that no click on a vehicle
+     * brings: that of a rider in his seat, and one on the top of a backrest of an open Jeep. It
+     * also takes the dot of a parked vehicle off the locator bar of a player who goes to another
+     * level. Each loader entry point calls it once.
      */
     public static void install() {
         VehicleStatePayload.setHandler(VehicleHooks::takeState);
         VehicleActionPayload.setHandler(VehicleHooks::takeAction);
         DeckPlacePayload.setHandler(VehicleDeck::takePlace);
-        // A rider's dye or wet sponge is for the seats, when nothing under his crosshair takes it.
+        // The dye or the wet sponge is for the seats, when nothing under his crosshair takes it.
         InteractionEvent.RIGHT_CLICK_ITEM.register((player, hand) ->
                 VehiclePaint.useFromSeat(player, hand)
+                                || VehicleInteract.useDyeOverTheBoxes(player, hand)
                         ? EventResult.interruptTrue()
                         : EventResult.pass());
-        // The game would put a rider's wet sponge on the block under his crosshair. The empty
-        // answer stops only that: the block had its turn already, and the click goes on to the
-        // seats.
+        // The game would put his wet sponge on the block under his crosshair. The empty answer
+        // stops only that: the block had its turn already, and the click goes on to the seats.
         InteractionEvent.USE_ITEM_ON.register(click ->
-                VehiclePaint.isSpongeOfRider(click)
+                VehiclePaint.isSpongeOfRider(click) || VehicleInteract.isSpongeOverTheBoxes(click)
                         ? EventResult.interruptDefault()
                         : EventResult.pass());
+        PlayerEvent.CHANGE_DIMENSION.register((player, from, to) -> {
+            ServerLevel before = player.level().getServer().getLevel(from);
+            if (before != null) {
+                VehicleDot.playerLeaves(player, before);
+            }
+        });
+        // After his death a player is a new entity, often in another level.
+        PlayerEvent.PLAYER_CLONE.register((before, now, wonGame) -> {
+            if (before.level() != now.level()) {
+                VehicleDot.playerLeaves(before, before.level());
+            }
+        });
     }
 
     /**
@@ -61,6 +79,7 @@ public final class VehicleHooks {
      */
     public static void onLeave(ServerPlayer player) {
         VehicleRiders.leave(player);
+        VehicleDot.playerLeaves(player, player.level());
     }
 
     /**
@@ -72,6 +91,23 @@ public final class VehicleHooks {
      */
     public static boolean allowDamage(LivingEntity victim, DamageSource source) {
         return VehicleRiders.allowDamage(victim, source);
+    }
+
+    /**
+     * Returns whether a stab with a spear reaches its target; false when the closed roof of the
+     * vehicle in which the target rides stops it. Then it neither hurts nor pushes him, and he
+     * stays on his seat.
+     *
+     * @param attacker who stabs
+     * @param weaponSlot the slot that holds the spear
+     * @param target who is in its way
+     */
+    public static boolean allowStab(
+            LivingEntity attacker, EquipmentSlot weaponSlot, Entity target) {
+        return !(target instanceof LivingEntity victim)
+                || !(victim.getVehicle() instanceof VehicleEntity)
+                || allowDamage(
+                        victim, attacker.getItemBySlot(weaponSlot).getDamageSource(attacker));
     }
 
     /**

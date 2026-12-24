@@ -535,6 +535,38 @@ class CarModelAirTest {
         assertEquals(25.0, CarModel.possibleSpeed(154.0, VehicleHandling.TRUCK_START), EXACT);
     }
 
+    /** The driver changes while the Jeep falls over the side of a ramp, with 12 degrees of roll. */
+    @Test
+    void aFallOverASideStaysOneForANewDriver() {
+        CarState car = new CarState();
+        CarModel.flyOn(car, -20.0, 12.0, true);
+        assertEquals(CarModel.AIR | CarModel.SIDE_FALL, CarModel.bits(car, NONE));
+
+        // He has held the gas since before he took the wheel, so it does not lower the nose.
+        fly(car, GAS, 2);
+        assertEquals(-22.52, car.airPitch, EXACT);
+        fly(car, NONE, 1);
+        fly(car, GAS, 1);
+        assertEquals(-27.24, car.airPitch, EXACT, "he has pressed it anew");
+
+        car.touched = true;
+        fly(car, GAS, 40);
+        assertEquals(0.0, car.airPitch, 0.0, "once a wheel stands, the rest comes down level");
+        assertEquals(0.0, car.airRoll, 0.0);
+    }
+
+    @Test
+    void aJumpStaysAJumpForANewDriver() {
+        CarState car = new CarState();
+        CarModel.flyOn(car, -20.0, 12.0, false);
+        assertEquals(CarModel.AIR, CarModel.bits(car, NONE));
+        fly(car, GAS, 1);
+        assertEquals(-23.46, car.airPitch, EXACT);
+        car.touched = true;
+        fly(car, GAS, 40);
+        assertEquals(-23.46, car.airPitch, EXACT, "the landing is judged by this tilt");
+    }
+
     private static CarState flying(double pitch, double roll) {
         CarState car = new CarState();
         CarModel.follow(car, 10.0, pitch, roll);

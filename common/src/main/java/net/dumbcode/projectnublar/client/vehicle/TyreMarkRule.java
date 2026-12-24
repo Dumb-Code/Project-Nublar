@@ -78,6 +78,50 @@ final class TyreMarkRule {
     }
 
     /**
+     * The room for the squares of all vehicles. The newest squares have it, and an older one goes
+     * when so many newer ones lie on the ground. So no new square is left out, however many
+     * vehicles brake together and whichever of them the game asks first, and with room for all of
+     * them each square shows for its whole time.
+     *
+     * <p>It counts squares and no ticks, so a change of the world needs no care: the squares there
+     * have only newer ones of that world.
+     */
+    static final class Room {
+        /** Below this share of the room the newer squares take nothing from an old one. */
+        private static final double FREE_SHARE = 0.5;
+
+        private final int squares;
+
+        /** The squares that were laid so far. */
+        private long laid;
+
+        /**
+         * Makes the room.
+         *
+         * @param squares the most squares that may lie on the ground at the end of a tick
+         */
+        Room(int squares) {
+            this.squares = squares;
+        }
+
+        /** Counts a new square and returns its number. */
+        long add() {
+            return ++laid;
+        }
+
+        /**
+         * Returns how far newer squares push one out: 0 while there is room enough, then more with
+         * each new one, and 1 when it has to go.
+         *
+         * @param number the number of the square, from {@link #add}
+         */
+        float pushedOut(long number) {
+            double newer = (double) (laid - number) / squares;
+            return (float) Math.clamp((newer - FREE_SHARE) / (1.0 - FREE_SHARE), 0.0, 1.0);
+        }
+    }
+
+    /**
      * The mark of one wheel. It lays a square as soon as the wheel has left it, so the mark ends at
      * most one square behind the wheel, under the car. The print goes on from square to square and
      * from mark to mark.

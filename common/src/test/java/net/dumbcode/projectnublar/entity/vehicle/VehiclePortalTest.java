@@ -1,11 +1,14 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Random;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
 import net.dumbcode.projectnublar.entity.vehicle.rule.Footprint;
@@ -87,7 +90,66 @@ class VehiclePortalTest {
         assertTrue(found >= 4 && found < 12, found + " of 12 worlds have a place");
     }
 
+    // ---- The wait for the world at the exit ----
+
+    /** Nobody knows yet whether a car is parked at the exit, so no wait ends with the trip. */
+    @Test
+    void inItsPortalAVehicleWaitsHoweverSlowTheDiskIs() {
+        assertTrue(VehiclePortal.waitsOn(1, true, false));
+        assertTrue(VehiclePortal.waitsOn(21, true, false));
+        assertTrue(VehiclePortal.waitsOn(5_000, true, true));
+    }
+
+    /** Else it would be taken away from somewhere on the road, long after it met the portal. */
+    @Test
+    void aVehicleThatHasDrivenOnDoesNotWaitForLong() {
+        assertTrue(VehiclePortal.waitsOn(19, false, true));
+        assertFalse(VehiclePortal.waitsOn(20, false, true));
+        assertTrue(VehiclePortal.waitsOn(5_000, false, false));
+    }
+
     // ---- One rule each ----
+
+    /**
+     * Vanilla's place is half a block beside the middle of a passage 4 blocks wide. The truck is
+     * 3.63 wide, so it has room in the middle only. In 3 blocks it has none, nor turned.
+     */
+    @Test
+    void aTruckComesOutInTheMiddleOfAPassageThatIsJustWideEnough() {
+        VehiclePortal.Place place = passage(7, 10, 8.5).with(VehicleSpec.TRUCK, 1).search();
+        assertNotNull(place);
+        assertEquals(new Vec3(CORNER + 9.0, GROUND, CORNER + 8.5), place.position());
+        assertEquals(0.0F, place.turn());
+        assertNull(passage(7, 9, 8.5).with(VehicleSpec.TRUCK, 1).search());
+    }
+
+    /** The Jeep is 2.80 wide, and vanilla's place can be anywhere in a block. */
+    @Test
+    void aJeepComesOutInTheMiddleOfAPassageThatIsJustWideEnough() {
+        VehiclePortal.Place place = passage(8, 10, 8.2).search();
+        assertNotNull(place);
+        assertEquals(CORNER + 9.5, place.position().x, 1.0E-6);
+        assertEquals(CORNER + 8.5, place.position().z, 1.0E-6);
+        assertNull(passage(8, 9, 8.2).search());
+    }
+
+    /** Rock with a passage from north to south in it, 5 blocks high. */
+    private static Case passage(int fromX, int toX, double vanillasX) {
+        return new Case(
+                pos -> {
+                    int x = pos.getX() - CORNER;
+                    boolean isFree =
+                            x >= fromX
+                                    && x <= toX
+                                    && pos.getY() >= GROUND
+                                    && pos.getY() < GROUND + 5;
+                    return !isFree;
+                },
+                VehicleSpec.JEEP,
+                1,
+                new Vec3(CORNER + vanillasX, GROUND, CORNER + 8.5),
+                0.0F);
+    }
 
     /** The hood of the open Jeep is 1.75 high and passes. A head on the rear seat is at 2.6. */
     @Test
@@ -346,12 +408,12 @@ class VehiclePortalTest {
                 for (int box = 0; box < boxes; box++) {
                     tops[box] = solidTop(forward[box]);
                 }
-                for (int x = -16; x <= 16; x++) {
-                    for (int z = -16; z <= 16; z++) {
+                for (double x : waysTo(middle.x)) {
+                    for (double z : waysTo(middle.z)) {
                         for (int y = -8; y <= 8; y++) {
                             double distance = x * x + y * y + z * z;
                             Vec3 place = middle.add(x, y, z);
-                            if (x * x + z * z <= 256
+                            if (x * x + z * z <= 256.0
                                     && distance < nearest
                                     && fitsByHand(place, east, south, tops)
                                     && ridersFit(place, yaw + turn)
@@ -363,6 +425,25 @@ class VehiclePortalTest {
                 }
             }
             return nearest;
+        }
+
+        /**
+         * Returns the ways of up to 16 blocks along one axis: whole blocks from vanilla's place,
+         * and to each edge and each middle of a block.
+         */
+        private static double[] waysTo(double vanillas) {
+            double lowest = Math.floor(vanillas) - 17.0;
+            return IntStream.rangeClosed(0, 34)
+                    .boxed()
+                    .flatMap(block ->
+                            Stream.of(
+                                    block - 17.0,
+                                    lowest + block - vanillas,
+                                    lowest + block + 0.5 - vanillas))
+                    .filter(way -> Math.abs(way) <= 16.0)
+                    .distinct()
+                    .mapToDouble(Double::doubleValue)
+                    .toArray();
         }
 
         private boolean fitsByHand(Vec3 place, double[] east, double[] south, double[] tops) {

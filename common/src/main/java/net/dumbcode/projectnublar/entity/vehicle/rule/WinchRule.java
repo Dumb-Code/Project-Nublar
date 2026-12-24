@@ -181,11 +181,12 @@ public final class WinchRule {
      *
      * @param flat the way from the winch to the hook over the ground, in blocks
      * @param length the length of the cable now, in blocks
-     * @param range the longest cable with which the hook can be set, in blocks
+     * @param range the longest cable with which the hook can be set, in blocks; 0 = no winch, and
+     *     no hook holds
      * @param isBelow whether the car hangs on the cable or stands below the bank of its hook
      */
     public static boolean letsGo(double flat, double length, double range, boolean isBelow) {
-        return (flat <= SHORTEST && !isBelow) || length > range + STRETCH;
+        return range <= 0.0 || (flat <= SHORTEST && !isBelow) || length > range + STRETCH;
     }
 
     /**

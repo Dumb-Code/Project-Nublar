@@ -7,21 +7,30 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.DyeAim.Box;
 import net.dumbcode.projectnublar.entity.vehicle.rule.DyeAim.Place;
 import net.dumbcode.projectnublar.entity.vehicle.rule.DyeAim.Plate;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
+import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Finds what a player outside a vehicle aims at with a dye: the number of a Jeep, its seats over
  * the open top, or its body.
  *
- * <p>The clicked place does not tell it, because the boxes that take the click do not turn with the
- * vehicle and stand out from its body. So the look ray is followed to the areas below. They are
- * measured from the exported models at the size of the game, and {@code DyeTargetTest} holds them
- * against the model files.
+ * <p>The clicked place alone does not tell it, because the boxes that take the click do not turn
+ * with the vehicle and stand out from its body. So the look ray is followed through that place to
+ * the areas below. They are measured from the exported models at the size of the game, and {@code
+ * DyeTargetTest} holds them against the model files.
  */
 final class DyeTarget {
     /** A click this close beside the lettering still counts for it, in blocks. */
     private static final double MARGIN = 0.15;
+
+    /** No seat of a Jeep is farther from its place than this, in blocks. */
+    private static final double FARTHEST_SEAT = 3.0;
 
     /** The variations of the Jeep in their order: roll bar, soft top, open. */
     private static final List<DyeAim.Shape> JEEPS =
@@ -39,24 +48,75 @@ final class DyeTarget {
      * Returns the zone that a dye colours with a click from outside and with no sneak.
      *
      * @param vehicle a finished vehicle
-     * @param player the player who clicks; he does not ride the vehicle
+     * @param eye the eye of the player who clicks, in the level; he does not ride the vehicle
+     * @param look the way from his eye to what he aims at, of any length
      * @return the number or the seats of a Jeep, else the body; a truck has only its camouflage
      */
-    static VehiclePaint.Zone of(VehicleEntity vehicle, Player player) {
+    static VehiclePaint.Zone of(VehicleEntity vehicle, Vec3 eye, Vec3 look) {
         if (vehicle.kind() != VehicleKind.JEEP) {
             return VehiclePaint.Zone.BODY;
         }
 
-        double[] eye = inFrame(vehicle, player.getEyePosition().subtract(vehicle.position()));
-        double[] look = inFrame(vehicle, player.getLookAngle());
-        GroundPose pose = new GroundPose(vehicle.spec().wheelCount());
-        VehicleTerrain.groundPose(vehicle, pose);
-        DyeAim.turnIntoBody(pose, eye, look);
-        return switch (DyeAim.first(jeep(vehicle.variation()), eye, look)) {
+        double[] eyeOnBody = inFrame(vehicle, eye.subtract(vehicle.position()));
+        double[] lookOnBody = inFrame(vehicle, look);
+        turnIntoBody(vehicle, eyeOnBody, lookOnBody);
+        return switch (DyeAim.first(jeep(vehicle.variation()), eyeOnBody, lookOnBody)) {
             case NUMBER -> VehiclePaint.Zone.NUMBER;
             case SEATS -> VehiclePaint.Zone.SEATS;
             case NONE -> VehiclePaint.Zone.BODY;
         };
+    }
+
+    /**
+     * Returns the open Jeep whose seat a player aims at, or null. It is for a click that no box of
+     * the Jeep has taken: the backrests stand up to 0.34 block over those boxes, which stay low so
+     * that an open Jeep fits under a low roof. As for a click on a box, the seat must be within his
+     * reach, and nothing may stand before it.
+     *
+     * @param player the player who clicks
+     * @param look the direction in which he looks, of any length
+     */
+    static @Nullable VehicleEntity seatOverTheBoxes(Player player, Vec3 look) {
+        double reach = player.entityInteractionRange();
+        Vec3 eye = player.getEyePosition();
+        Vec3 way = look.normalize().scale(reach);
+        AABB near = player.getBoundingBox().inflate(reach + FARTHEST_SEAT);
+        for (VehicleEntity vehicle :
+                player.level()
+                        .getEntitiesOfClass(VehicleEntity.class, near, VehicleEntity::isComplete)) {
+            double share = shareOfTheWayToASeat(vehicle, eye, way);
+            if (share <= 1.0 && isFree(player, eye, eye.add(way.scale(share)))) {
+                return vehicle;
+            }
+        }
+        return null;
+    }
+
+    /** Returns which share of a way the nearest seat takes that nothing of its Jeep hides. */
+    private static double shareOfTheWayToASeat(VehicleEntity vehicle, Vec3 eye, Vec3 way) {
+        if (vehicle.kind() != VehicleKind.JEEP) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double[] eyeOnBody = inFrame(vehicle, eye.subtract(vehicle.position()));
+        double[] wayOnBody = inFrame(vehicle, way);
+        turnIntoBody(vehicle, eyeOnBody, wayOnBody);
+        return DyeAim.distanceToSeat(jeep(vehicle.variation()), eyeOnBody, wayOnBody);
+    }
+
+    /** Returns whether no block and no entity takes a click before a place, as the game picks. */
+    private static boolean isFree(Player player, Vec3 eye, Vec3 place) {
+        ClipContext toThePlace =
+                new ClipContext(
+                        eye, place, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player);
+        return player.level().clip(toThePlace).getType() == HitResult.Type.MISS
+                && ProjectileUtil.getEntityHitResult(
+                                player,
+                                eye,
+                                place,
+                                new AABB(eye, place).inflate(1.0),
+                                EntitySelector.CAN_BE_PICKED,
+                                eye.distanceToSqr(place))
+                        == null;
     }
 
     /**
@@ -66,6 +126,13 @@ final class DyeTarget {
      */
     static DyeAim.Shape jeep(int variation) {
         return JEEPS.get(variation - 1);
+    }
+
+    /** Turns a look ray from the frame of a level vehicle into that of its body on a slope. */
+    private static void turnIntoBody(VehicleEntity vehicle, double[] eye, double[] look) {
+        GroundPose pose = new GroundPose(vehicle.spec().wheelCount());
+        VehicleTerrain.groundPose(vehicle, pose);
+        DyeAim.turnIntoBody(pose, eye, look);
     }
 
     private static double[] inFrame(VehicleEntity vehicle, Vec3 way) {

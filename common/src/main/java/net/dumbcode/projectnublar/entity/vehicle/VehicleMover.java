@@ -438,6 +438,9 @@ public final class VehicleMover {
         /** The boxes at the yaw that it wants. */
         final CarSpace.Boxes after = new CarSpace.Boxes();
 
+        /** The boxes at a yaw on its way from the one to the other. */
+        final CarSpace.Boxes between = new CarSpace.Boxes();
+
         private final CarSpace.Way way = new CarSpace.Way();
 
         /** The boxes of another vehicle that is in the way. */
@@ -456,6 +459,7 @@ public final class VehicleMover {
         /** Whether a lily pad or the like was in the region. */
         private boolean coverFound;
 
+        private @Nullable CarSpace.Outline outline;
         private double highest;
         private double minX;
         private double minZ;
@@ -464,10 +468,15 @@ public final class VehicleMover {
 
         /** Turns both sets of boxes. */
         void setBoxes(VehicleEntity vehicle, float yaw, float newYaw) {
-            CarSpace.Outline outline = outline(vehicle.kind(), vehicle.coversRiders());
+            outline = outline(vehicle.kind(), vehicle.coversRiders());
             before.set(outline, yaw);
             after.set(outline, newYaw);
             highest = outline.highest();
+        }
+
+        /** Turns the boxes of the way to a yaw. Call {@link #setBoxes} first. */
+        void setBetween(float yaw) {
+            between.set(outline, yaw);
         }
 
         /** Returns the height of the vehicle, in blocks. */

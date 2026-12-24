@@ -50,9 +50,10 @@ public final class VehicleContacts {
 
     /**
      * For so many ticks a vehicle still hits with the speed that it had: a wall animal can have
-     * stopped it in this very move.
+     * stopped it in this very move. The driver's packets can come late by as much, and the server's
+     * guard still takes them ({@link VehicleMoveCheck#lastSpeed}).
      */
-    private static final int SPEED_LASTS_TICKS = 5;
+    private static final int SPEED_LASTS_TICKS = 10;
 
     /** Two bodies this close touch, when one pushes the other, in blocks. */
     private static final double TOUCHES_WITHIN = 0.1;
@@ -559,7 +560,7 @@ public final class VehicleContacts {
         // Asked before the hit: nobody dead can be pushed.
         boolean moves =
                 share > 0.0 && step.horizontalDistanceSqr() > 0.0 && isPushable(vehicle, target);
-        if (damage > 0.0 && !hurt(vehicle, level, target, damage)) {
+        if (hurts && !hurt(vehicle, level, target, damage)) {
             return;
         }
         if (moves) {
@@ -572,13 +573,33 @@ public final class VehicleContacts {
      * Hurts a creature, if the game allows it. With a driver vanilla asks for PvP and for his team.
      * With nobody at the wheel it cannot, so this does: or a driver could get out just before the
      * hit.
+     *
+     * @param damage the damage in half hearts; the config can set it to 0
+     * @return whether the game allows the hit
      */
     private static boolean hurt(
             VehicleEntity vehicle, ServerLevel level, LivingEntity target, double damage) {
         if (target instanceof Player && vehicle.driver() == null && !level.isPvpAllowed()) {
             return false;
         }
-        return target.hurtServer(level, damageOf(vehicle, level), (float) damage);
+        DamageSource source = damageOf(vehicle, level);
+        return damage > 0.0
+                ? target.hurtServer(level, source, (float) damage)
+                : mayBeHurt(level, target, source);
+    }
+
+    /**
+     * Asks what vanilla asks before it hurts somebody. With a damage of 0 vanilla itself says that
+     * no player was hurt, whether he may be or not.
+     */
+    private static boolean mayBeHurt(ServerLevel level, LivingEntity target, DamageSource source) {
+        if (target.isInvulnerableTo(level, source)) {
+            return false;
+        }
+        return !(target instanceof Player player)
+                || (!player.getAbilities().invulnerable
+                        && (!(source.getEntity() instanceof Player driver)
+                                || player.canHarmPlayer(driver)));
     }
 
     /**
@@ -687,11 +708,19 @@ public final class VehicleContacts {
         /**
          * Takes the speed of a move.
          *
+         * <p>A driver's client sends one move per tick. When his packets come late, the first of
+         * them has the way of one tick, but its speed is measured over the whole gap. So that move
+         * counts with the speed of its own tick, and at most with that of the move before.
+         *
+         * @param speed the measured speed, in blocks per second
+         * @param now the game time
          * @return the larger of it and the speed of the move before, which was just now
          */
-        private double takeSpeed(double speed, long now) {
-            double before = now - lastMove < SPEED_LASTS_TICKS ? lastSpeed : 0.0;
-            lastSpeed = Math.abs(speed);
+        double takeSpeed(double speed, long now) {
+            long gap = now - lastMove;
+            double before = gap <= SPEED_LASTS_TICKS ? lastSpeed : 0.0;
+            double measured = Math.abs(speed);
+            lastSpeed = Math.max(measured, Math.min(measured * gap, before));
             lastMove = now;
             return Math.max(lastSpeed, before);
         }

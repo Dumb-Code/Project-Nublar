@@ -21,7 +21,8 @@ final class ShineRank {
     private final List<LightCells.Car> cars = new ArrayList<>();
 
     /**
-     * Notes a vehicle whose rear lamps are on, once per tick, and answers for it.
+     * Notes a vehicle whose rear lamps are on, once per tick, and answers for it. {@link #endTick}
+     * comes after the last vehicle of the tick.
      *
      * @param id its entity id
      * @param lamp its left headlight
@@ -33,10 +34,6 @@ final class ShineRank {
             return false;
         }
         LightCells.Car car = find(id);
-        if (car != null && car.seen) {
-            // The first one comes round again: every vehicle has had its last tick.
-            startTick();
-        }
         if (car == null) {
             // Who brakes has his shine at once and not a tick later.
             car = new LightCells.Car(id, lamp);
@@ -58,8 +55,12 @@ final class ShineRank {
         return null;
     }
 
-    /** Forgets the vehicles that were not noted in the last tick, and ranks the others. */
-    private void startTick() {
+    /**
+     * Ends a tick: ranks the vehicles that were noted in it for the next one, and forgets the
+     * others. So a vehicle that is gone, whose lamps are dark or that was in the world before this
+     * one holds no place.
+     */
+    void endTick() {
         cars.removeIf(car -> !car.seen);
         LightCells.rank(cars, MOST);
         for (int i = 0; i < cars.size(); i++) {

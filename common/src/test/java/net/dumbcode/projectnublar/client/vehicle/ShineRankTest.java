@@ -21,6 +21,7 @@ class ShineRankTest {
         for (int id = 1; id <= vehicles; id++) {
             note(id, 7.0 + 3.0 * id);
         }
+        rank.endTick();
     }
 
     @Test
@@ -78,7 +79,26 @@ class ShineRankTest {
             for (int id = 2; id <= 9; id++) {
                 note(id, 7.0 + 3.0 * id);
             }
+            rank.endTick();
         }
         assertTrue(note(9, 34.0));
+    }
+
+    /**
+     * Eight vehicles brake for a moment with their lights off. A tick later none of them holds a
+     * place any more, also when nobody else brakes and also when they were in another world.
+     */
+    @Test
+    void whoBrakesNoMoreKeepsNobodyFromAShine() {
+        for (int group = 0; group < 20; group++) {
+            for (int car = 1; car <= 8; car++) {
+                assertTrue(note(10 * group + car, 10.0), "group " + group + ", car " + car);
+            }
+            rank.endTick();
+            rank.endTick();
+            assertTrue(note(1000 + group, 30.0), "a farther one after group " + group);
+            rank.endTick();
+            rank.endTick();
+        }
     }
 }

@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -82,14 +83,34 @@ public final class GhostPart {
                 vehicle.getYRot());
     }
 
-    /** Returns the part in the main hand, else that in the other hand: a click tries both. */
     private static VehiclePartItem.@Nullable Part heldPart(Player player) {
-        if (player.getMainHandItem().getItem() instanceof VehiclePartItem item) {
-            return item.part();
+        ItemStack main = player.getMainHandItem();
+        return firstToGoOn(
+                partOf(main),
+                VehicleInteract.takesApart(player, main),
+                partOf(player.getOffhandItem()));
+    }
+
+    private static VehiclePartItem.@Nullable Part partOf(ItemStack held) {
+        return held.getItem() instanceof VehiclePartItem item ? item.part() : null;
+    }
+
+    /**
+     * Returns the part that a click uses: the one in the main hand, else the one in the other hand.
+     * While the main hand takes a part off, the click ends there and no part goes on.
+     *
+     * @param main the part in the main hand, or null for anything else
+     * @param takesApart whether the main hand takes a part off ({@link VehicleInteract#takesApart})
+     * @param other the part in the other hand, or null for anything else
+     */
+    static VehiclePartItem.@Nullable Part firstToGoOn(
+            VehiclePartItem.@Nullable Part main,
+            boolean takesApart,
+            VehiclePartItem.@Nullable Part other) {
+        if (takesApart) {
+            return null;
         }
-        return player.getOffhandItem().getItem() instanceof VehiclePartItem item
-                ? item.part()
-                : null;
+        return main != null ? main : other;
     }
 
     /**

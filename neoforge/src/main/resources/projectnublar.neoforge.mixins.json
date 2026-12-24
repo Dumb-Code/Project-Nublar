@@ -4,8 +4,10 @@
     "compatibilityLevel": "JAVA_25",
     "mixins": [
         "EntityTypeTrackingMixin",
+        "VehicleDismountMixin",
         "VehicleItemPickupMixin",
-        "VehicleMovePacketMixin"
+        "VehicleMovePacketMixin",
+        "VehicleStabMixin"
     ],
     "client": [
         "AbstractClientPlayerMixin",
@@ -17,7 +19,8 @@
         "HumanoidModelMixin",
         "InventoryScreenMixin",
         "ItemInHandRendererMixin",
-        "LivingEntityRendererMixin"
+        "LivingEntityRendererMixin",
+        "VehicleLightPacketMixin"
     ],
     "injectors": {
         "defaultRequire": 1

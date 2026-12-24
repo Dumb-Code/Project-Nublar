@@ -145,6 +145,58 @@ class HeadlightFieldTest {
     }
 
     @Test
+    void aLightBlockOfTheServerThatIsAsBrightAsTheCellStays() {
+        drive(1, 0.5);
+        serverPuts(NEAR, light(14));
+        drive(1, 0.5);
+        assertEquals(light(14), world.block(NEAR.above()), "the cell stands over it now");
+        step();
+        assertEquals(Set.of(NEAR), world.lightBlocks());
+        assertTheWorldHasTheServersLight("the car is gone");
+        for (int tick = 0; tick < 20; tick++) {
+            step();
+        }
+        assertEquals(light(14), world.block(NEAR));
+    }
+
+    /** The car has had two levels there, and the server puts a block there twice. */
+    @Test
+    void aLightBlockOfTheServerStaysWhereACellOfItsLevelHasBeen() {
+        for (int level : new int[] {10, 14}) {
+            softLight = true;
+            drive(1, 0.5);
+            assertEquals(light(10), world.block(NEAR));
+            softLight = false;
+            drive(1, 0.5);
+            assertEquals(light(14), world.block(NEAR));
+
+            serverPuts(NEAR, stone);
+            for (int tick = 0; tick < 40; tick++) {
+                step();
+            }
+            serverPuts(NEAR, light(level));
+            step();
+            assertEquals(light(level), world.block(NEAR));
+            assertTheWorldHasTheServersLight("a light block of level " + level);
+            serverPuts(NEAR, air);
+            step();
+        }
+    }
+
+    @Test
+    void aLightBlockInAChunkThatTheServerSendsAgainStays() {
+        drive(1, 0.5);
+        server.serverPuts(NEAR, light(14));
+        world.serverSendsChunk(0, 0, server);
+        field.giveUpChunk(world.getLevel(), 0, 0);
+        step();
+        world.serverSendsChunkLight(0, 0, server);
+        step();
+        assertEquals(Set.of(NEAR), world.lightBlocks());
+        assertTheWorldHasTheServersLight("the chunk is new and the car is gone");
+    }
+
+    @Test
     void aCellIsNeverLaidIntoABlockThatIsNotAir() {
         world.serverPuts(NEAR, Blocks.WATER.defaultBlockState());
         world.serverPuts(MIDDLE, Blocks.SHORT_GRASS.defaultBlockState());
@@ -260,6 +312,43 @@ class HeadlightFieldTest {
         everythingIsDarkOnceTheCarIsGone();
     }
 
+    /** The last cell stands in the corner of its section: its light goes round to a fourth one. */
+    @Test
+    void lightInASectionAtACornerComesBackAfterTheServerHasWipedIt() {
+        softLight = true;
+        BlockPos roundTheCorner = new BlockPos(16, 65, 16);
+        driveAt(15.5, -3.5);
+        assertEquals(light(9), world.block(new BlockPos(15, 65, 15)));
+        assertEquals(7, world.light(roundTheCorner));
+
+        world.serverSendsLight(SectionPos.of(1, 4, 1), server);
+        assertEquals(0, world.light(roundTheCorner), "the server knows no headlights");
+        for (int tick = 0; tick < 6; tick++) {
+            driveAt(15.5, -3.5);
+        }
+        assertEquals(7, world.light(roundTheCorner));
+        everythingIsDarkOnceTheCarIsGone();
+    }
+
+    /** No straight line goes from a cell to the wiped section: the wall stands between them. */
+    @Test
+    void lightThatWentRoundAWallComesBackAfterTheServerHasWipedIt() {
+        world.fill(-1, 64, 0, -1, 79, 15);
+        server.fill(-1, 64, 0, -1, 79, 15);
+        BlockPos behindTheWall = new BlockPos(-2, 65, 0);
+        driveAt(1.5, -5.5);
+        // From the cell at (1, 65, 1) it is six blocks round the north end of the wall.
+        assertEquals(8, world.light(behindTheWall));
+
+        world.serverSendsLight(SectionPos.of(-1, 4, 0), server);
+        assertEquals(0, world.light(behindTheWall), "the server knows no headlights");
+        for (int tick = 0; tick < 6; tick++) {
+            driveAt(1.5, -5.5);
+        }
+        assertEquals(8, world.light(behindTheWall));
+        everythingIsDarkOnceTheCarIsGone();
+    }
+
     /**
      * The straight lines from the cells are all in order here: the light behind the wall came round
      * its end, and there the server has wiped it.
@@ -366,6 +455,7 @@ class HeadlightFieldTest {
         for (int tick = 0; tick < 40; tick++) {
             step();
         }
+        // The game puts back what it has kept. No packet names this place.
         world.serverPuts(NEAR, kept);
         step();
         assertEquals(air, world.block(NEAR));
@@ -394,6 +484,29 @@ class HeadlightFieldTest {
         }
         assertEquals(writes, world.writes);
         assertEquals(Set.of(), world.dirtySections, "sections that the game draws anew");
+    }
+
+    /** At the side of a section light changes in many ways, and none of them is a gap to mend. */
+    @Test
+    void aCarThatStandsBesideWallsSlabsAndTorchesCostsNothing() {
+        BlockState upperHalf =
+                Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        world.fill(4, 64, 15, 6, 66, 15);
+        world.serverPuts(new BlockPos(10, 64, 15), Blocks.TORCH.defaultBlockState());
+        world.serverPuts(new BlockPos(10, 65, 15), upperHalf);
+        world.serverPuts(new BlockPos(10, 64, 16), Blocks.STONE_SLAB.defaultBlockState());
+        world.serverPuts(new BlockPos(11, 65, 16), upperHalf);
+        world.serverPuts(new BlockPos(9, 64, 16), Blocks.STONE_STAIRS.defaultBlockState());
+        world.serverPuts(new BlockPos(7, 64, 16), Blocks.OAK_LEAVES.defaultBlockState());
+        for (int tick = 0; tick < 3; tick++) {
+            drive(1, 0.5);
+        }
+        assertEquals(Set.of(NEAR, MIDDLE, FAR), world.lightBlocks());
+        int checks = world.checks;
+        for (int tick = 0; tick < 40; tick++) {
+            drive(1, 0.5);
+        }
+        assertEquals(checks, world.checks, "places whose light is worked out anew");
     }
 
     /**
@@ -645,7 +758,7 @@ class HeadlightFieldTest {
             for (int tick = 0; tick < 3; tick++) {
                 cars.step(client, client, 4, true, false);
             }
-            assertEquals(Set.of(), client.lightBlocks(), "seed " + seed);
+            assertEquals(truth.lightBlocks(), client.lightBlocks(), "seed " + seed);
             if (chunksLeave) {
                 assertNoLightStayed();
             } else {
@@ -673,6 +786,7 @@ class HeadlightFieldTest {
         private void sendChunk(int x, int z) {
             gone.remove(new ChunkPos(x, z));
             client.serverSendsChunk(x, z, truth);
+            cars.giveUpChunk(client.getLevel(), x, z);
             if (random.nextBoolean()) {
                 cars.step(client, client, 4, true, false);
             }
@@ -710,7 +824,8 @@ class HeadlightFieldTest {
                     }
                 }
                 case 4 -> sendChunk(place.getX() >> 4, place.getZ() >> 4);
-                default -> {}
+                // As bright as one of the cells.
+                default -> build(place, light(random.nextInt(9, 15)));
             }
         }
 
@@ -718,6 +833,7 @@ class HeadlightFieldTest {
             truth.dirtySections.clear();
             truth.serverPuts(place, block);
             client.serverPuts(place, block);
+            cars.giveUp(place);
             if (gone.contains(ChunkPos.containing(place))) {
                 // The client cannot work this light out, so the server sends it.
                 for (long section : truth.dirtySections) {
@@ -753,8 +869,21 @@ class HeadlightFieldTest {
         LightCellsTest.note(field, id, VehicleSpec.JEEP, 8.5, 64.0, z, 0.0F);
     }
 
+    /** As {@link #drive}, with the car at another x. */
+    private void driveAt(double x, double z) {
+        LightCellsTest.note(field, 1, VehicleSpec.JEEP, x, 64.0, z, 0.0F);
+        step();
+    }
+
     private void step() {
         field.step(world, world, 4, realLight, softLight);
+    }
+
+    /** The server changes a block, and the client tells the field so. */
+    private void serverPuts(BlockPos pos, BlockState block) {
+        server.serverPuts(pos, block);
+        world.serverPuts(pos, block);
+        field.giveUp(pos);
     }
 
     private void everythingIsDarkOnceTheCarIsGone() {

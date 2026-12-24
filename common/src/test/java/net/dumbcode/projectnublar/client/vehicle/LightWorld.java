@@ -49,6 +49,9 @@ final class LightWorld implements HeadlightField.World, LightChunkGetter {
     /** What the field has written. */
     int writes;
 
+    /** How often the field has let the light of a place be worked out anew. */
+    int checks;
+
     // ---- What a test does to the world ----
 
     /** Puts a block into the world as a packet of the server does, and lets the light follow. */
@@ -183,6 +186,7 @@ final class LightWorld implements HeadlightField.World, LightChunkGetter {
 
     @Override
     public void checkLight(BlockPos pos) {
+        checks++;
         engine.getLayerListener(LightLayer.BLOCK).checkBlock(pos);
     }
 

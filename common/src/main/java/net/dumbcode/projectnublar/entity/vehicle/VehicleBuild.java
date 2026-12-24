@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -109,9 +110,12 @@ public final class VehicleBuild {
         tell(player, Component.translatable(NO_ROOM));
     }
 
-    /** Returns whether a vehicle stands still with nobody in it, so that it can be taken apart. */
+    /**
+     * Returns whether a vehicle stands still with nobody in it, so that it can be taken apart. One
+     * that falls or slides off an edge does not stand still.
+     */
     private static boolean isParked(VehicleEntity vehicle) {
-        return !vehicle.isRemoved() && !vehicle.isVehicle() && vehicle.car().speed == 0.0;
+        return !vehicle.isRemoved() && !vehicle.isVehicle() && CarModel.isAtRest(vehicle.car());
     }
 
     // ---- The Wrench ----
@@ -119,7 +123,7 @@ public final class VehicleBuild {
     /**
      * Takes the part off that went on last and drops it at the player; the body comes last, and the
      * vehicle goes with it. The goods of a truck drop before its deck. Nothing happens to a vehicle
-     * that rolls, and one with riders gives a text.
+     * that rolls or falls, and one with riders gives a text.
      */
     static void takeOffLastPart(VehicleEntity vehicle, ServerLevel level, Player player) {
         if (vehicle.isVehicle()) {

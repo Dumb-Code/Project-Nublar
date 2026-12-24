@@ -277,6 +277,7 @@ public final class EffectState {
      * @param vehicle the vehicle
      */
     void tick(VehicleEntity vehicle) {
+        VehicleEffects.CLIENT.enter(vehicle.level());
         read(vehicle);
         ground.blocks = vehicle.level();
         step(drive, VehicleClientState.of(vehicle).body, ground, VehicleEffects.CLIENT);
@@ -614,7 +615,7 @@ public final class EffectState {
                 double height = floor.top + TyreMarkRule.HEIGHT;
                 birth.at(partOfTick, trail.middleX(), height, trail.middleZ())
                         .flying(0.0, 0.0, 0.0, 0.0F);
-                effects.mark(birth, tread, trail, tick.gameTime);
+                effects.mark(birth, tread, trail);
             }
         }
     }

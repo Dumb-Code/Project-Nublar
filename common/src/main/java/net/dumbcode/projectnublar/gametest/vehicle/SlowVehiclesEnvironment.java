@@ -68,10 +68,20 @@ public record SlowVehiclesEnvironment()
         VehicleKind.TRUCK.dropHandlingCache();
     }
 
-    /** Every top speed is a decimal number, so the cast is safe; a wrong path fails here. */
+    /** Returns the config value with the top speed of a vehicle. */
+    static ModConfigSpec.ConfigValue<Double> topSpeed(VehicleKind kind) {
+        return decimal(kind, "top_speed");
+    }
+
+    /**
+     * Returns a config value of a vehicle that is a decimal number, so the cast is safe; a wrong
+     * path fails here.
+     *
+     * @param key the name of the value in the section of the vehicle
+     */
     @SuppressWarnings("unchecked")
-    private static ModConfigSpec.ConfigValue<Double> topSpeed(VehicleKind kind) {
-        String path = "vehicles." + kind.configName() + ".top_speed";
+    static ModConfigSpec.ConfigValue<Double> decimal(VehicleKind kind, String key) {
+        String path = "vehicles." + kind.configName() + "." + key;
         Object entry = NublarConfig.SERVER_SPEC.getValues().get(path);
         if (!(entry instanceof ModConfigSpec.ConfigValue<?> value)
                 || !(value.getDefault() instanceof Double)) {

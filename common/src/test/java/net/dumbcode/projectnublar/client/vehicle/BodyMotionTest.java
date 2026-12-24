@@ -1157,6 +1157,60 @@ class BodyMotionTest {
         assertEquals(0.0, motion.height(), ROUNDING);
     }
 
+    /**
+     * Another player comes near while a Jeep is in a long jump, 3 blocks over flat ground. The
+     * first packets tell him its tilt.
+     */
+    @Test
+    void aCarThatComesIntoViewInItsFlightIsTiltedInTheAirFromTheFirstTickOn() {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = comesIntoView(-30.0, 15.0);
+        tick.y = 67.0;
+        for (int i = 0; i < 6; i++) {
+            tick.count = i;
+            tick.oldY = tick.y;
+            tick.y -= i == 0 ? 0.0 : 0.2;
+            motion.step(
+                    VehicleKind.JEEP,
+                    tick,
+                    pose ->
+                            VehicleBonesTest.onHeights(
+                                    VehicleKind.JEEP, pose, -3.0, -3.0, -3.0, -3.0));
+            for (float part = 0.0F; part <= 1.0F; part += 0.5F) {
+                BodyMotion.Pose pose = motion.pose(part);
+                String when = "tick " + i + " and " + part;
+                assertEquals(-30.0, Math.toDegrees(pose.groundPitch()), ROUNDING, when);
+                assertEquals(0.0, pose.height(), ROUNDING, when);
+            }
+            assertEquals(15.0, motion.rollDegrees(), ROUNDING);
+        }
+    }
+
+    /** The nose is up by 20 degrees, so the middle is 3.37 / 2 x sin 20 below the front wheels. */
+    @Test
+    void aJeepThatComesIntoViewOnItsCableHangsThereFromTheFirstTickOn() {
+        BodyMotion motion = new BodyMotion();
+        BodyMotion.Tick tick = comesIntoView(20.0, 0.0);
+        tick.hangs = true;
+        for (int i = 0; i < 6; i++) {
+            tick.count = i;
+            motion.step(VehicleKind.JEEP, tick, BodyMotionTest::noGround);
+            assertEquals(20.0, motion.pitchDegrees(), ROUNDING, "tick " + i);
+            assertEquals(-0.5763, motion.height(), 0.001, "tick " + i);
+        }
+    }
+
+    /** Returns a tick of another player's car that is off the ground. */
+    private static BodyMotion.Tick comesIntoView(double pitch, double roll) {
+        BodyMotion.Tick tick = VehicleBonesTest.standing();
+        tick.stands = false;
+        tick.air = true;
+        tick.pitchComesLate = true;
+        tick.airPitch = pitch;
+        tick.airRoll = roll;
+        return tick;
+    }
+
     /** In the first tick of a new driver his car can say that it stands. */
     @Test
     void aHandOverToAnotherDriverDoesNotRockTheBody() {

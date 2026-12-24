@@ -477,8 +477,28 @@ public final class VehicleSpec {
      * @param parts the parts that are on, one bit per part
      */
     public boolean hasAllWheels(int parts) {
-        int wheels = ((1 << wheelCount()) - 1) << wheelBit(0);
-        return (parts & wheels) == wheels;
+        return (parts & allWheels()) == allWheels();
+    }
+
+    private int allWheels() {
+        return ((1 << wheelCount()) - 1) << wheelBit(0);
+    }
+
+    /**
+     * Returns the parts that must be on before a part, one bit per part. The seats of a truck stand
+     * in its cab; those of a car with no cab need every wheel. Every other part needs the body.
+     *
+     * @param bit the part bit
+     */
+    public int needs(int bit) {
+        if (bit == BODY) {
+            return 0;
+        }
+        int body = 1 << BODY;
+        if (bit != seatsBit()) {
+            return body;
+        }
+        return body | (assembly.hasCabAndDeck() ? 1 << cabBit() : allWheels());
     }
 
     /** Returns the part bit of the truck's cab, or {@link #NO_PART}. */

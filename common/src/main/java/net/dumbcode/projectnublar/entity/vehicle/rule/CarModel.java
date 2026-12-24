@@ -87,7 +87,7 @@ public final class CarModel {
     private static final double CURVE_RATE = atanh(CURVE_END);
 
     /** The speed that a car above its top speed loses, in blocks per second each second. */
-    private static final double BLEED = 8.0;
+    static final double BLEED = 8.0;
 
     /** A held brake lets a standing car stand for this many ticks, then it reverses. */
     private static final int REVERSE_DELAY_TICKS = 5;
@@ -168,10 +168,10 @@ public final class CarModel {
     private static final double MOST_EDGE_WAY = 3.0;
 
     /** The nose never points further down in the air than this, in degrees. */
-    private static final double LOWEST_PITCH = -43.0;
+    public static final double LOWEST_PITCH = -43.0;
 
     /** The nose never points further up in the air than this, in degrees. */
-    private static final double HIGHEST_PITCH = 47.0;
+    public static final double HIGHEST_PITCH = 47.0;
 
     /** The roll that a car loses in each tick in the air, in degrees. */
     private static final double ROLL_FADE = 1.15;
@@ -241,6 +241,7 @@ public final class CarModel {
         }
         rollWheels(state);
         fall(state);
+        state.steerKey = input.steer();
         state.heldKeys = tiltKeys(input);
     }
 
@@ -450,6 +451,24 @@ public final class CarModel {
     }
 
     /**
+     * Lets a car fly on that another side has run until now. It keeps its tilt, and a fall over the
+     * side of a ramp stays one. The new driver holds his gas or brake key since before he took the
+     * wheel, so in such a fall it does not tilt the car until he presses it anew.
+     *
+     * @param state the car; it is changed
+     * @param pitch its pitch now, in degrees
+     * @param roll its roll now, in degrees
+     * @param sideFall whether the flight began over a side ({@link CarState#sideFall})
+     */
+    public static void flyOn(CarState state, double pitch, double roll, boolean sideFall) {
+        state.airTicks = 1;
+        state.airPitch = pitch;
+        state.airRoll = roll;
+        state.sideFall = sideFall;
+        state.muteKeys = sideFall ? CarInput.GAS | CarInput.BRAKE : 0;
+    }
+
+    /**
      * Forgets the height of the ground: the next one that the car stands on is no climb.
      *
      * @param state the car; it is changed
@@ -555,16 +574,15 @@ public final class CarModel {
     }
 
     /**
-     * Returns a speed inside what the vehicle can drive: up to its boosted top speed forward, and
-     * up to its top speed in reverse. It bounds a speed that another side has told.
+     * Returns a speed inside what the vehicle can have: on its fastest ground, on the bottom of
+     * deep water or on its cable, forward with a boost and in reverse without one. It bounds a
+     * speed that another side has told.
      *
      * @param speed the speed in blocks per second; below 0 in reverse
      * @param handling the handling values of the vehicle
      */
     public static double possibleSpeed(double speed, VehicleHandling handling) {
-        double reverse = handling.engine().topSpeed() * handling.engine().reverseShare();
-        return Math.clamp(
-                speed, -reverse * handling.ground().largestSpeed(), handling.boostedTopSpeed());
+        return Math.clamp(speed, -handling.highestReverseSpeed(), handling.highestSpeed());
     }
 
     // ---- Boosts and bits ----
@@ -585,7 +603,8 @@ public final class CarModel {
     }
 
     /**
-     * Returns the driver bits: what the other players see and hear of the car.
+     * Returns the driver bits: what the other players see and hear of the car. They see the
+     * steering that counted in the step: on a tight winch cable the wheels stay straight.
      *
      * @param state the car after its step
      * @param input the held keys
@@ -595,8 +614,8 @@ public final class CarModel {
                 | bit(state.braking, BRAKING)
                 | bit(state.hardBrake, HARD_BRAKE)
                 | bit(state.speed < 0.0, REVERSE)
-                | bit(input.steer() > 0, STEER_LEFT)
-                | bit(input.steer() < 0, STEER_RIGHT)
+                | bit(state.steerKey > 0, STEER_LEFT)
+                | bit(state.steerKey < 0, STEER_RIGHT)
                 | bit(state.wheelsLocked, WHEELS_LOCKED)
                 | bit(state.drift > 0, DRIFT_LEFT)
                 | bit(state.drift < 0, DRIFT_RIGHT)

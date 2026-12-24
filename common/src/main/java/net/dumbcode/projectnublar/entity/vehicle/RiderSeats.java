@@ -28,6 +28,12 @@ public final class RiderSeats {
      */
     private static final double SIDE_ROOM = 0.3;
 
+    /**
+     * In the air, eyes stay at least this far above the place of the vehicle: no block is there. A
+     * truck that comes down nose first has its seats so far ahead that they go below its place.
+     */
+    private static final double LOWEST_IN_THE_AIR = 0.3;
+
     /** Under a ceiling, eyes stay this far below the top of the vehicle. */
     private static final double TOP_ROOM = 0.1;
 
@@ -99,7 +105,19 @@ public final class RiderSeats {
         double up = vehicle.spec().seatUp(seat, vehicle.variation());
         Vec3 eyes = body.point(vehicle, place.forward(), place.left(), up + EYE);
         double top = highestForEyes(vehicle, vehicle.getX() + eyes.x, vehicle.getZ() + eyes.z);
-        return keepInside(vehicle.spec(), top, vehicle.getYRot(), eyes).subtract(0.0, EYE, 0.0);
+        Vec3 inside = keepInside(vehicle.spec(), top, vehicle.getYRot(), eyes);
+        Vec3 kept = VehicleDrive.isInTheAir(vehicle) ? keepOffTheGround(inside) : inside;
+        return kept.subtract(0.0, EYE, 0.0);
+    }
+
+    /**
+     * Keeps eyes in the air above the bottom of the vehicle, whatever pitch its driver's client
+     * tells.
+     *
+     * @param eyes the point, seen from the vehicle's place along the axes of the world
+     */
+    static Vec3 keepOffTheGround(Vec3 eyes) {
+        return eyes.y >= LOWEST_IN_THE_AIR ? eyes : new Vec3(eyes.x, LOWEST_IN_THE_AIR, eyes.z);
     }
 
     /**
@@ -209,9 +227,11 @@ public final class RiderSeats {
         public Vec3 point(VehicleEntity vehicle, double forward, double left, double up) {
             double[] forwards = vehicle.spec().wheelForward();
             double pivot = (forwards[0] + forwards[forwards.length - 1]) / 2.0;
-            if (VehicleDrive.isInTheAir(vehicle)) {
+            boolean hangs = VehicleDrive.isOnItsCable(vehicle);
+            // The driver's client says that the car flies, and only the server knows that it
+            // stands. A car that stands does not take a pitch from him.
+            if (VehicleDrive.isInTheAir(vehicle) && (hangs || !vehicle.onGround())) {
                 float pitch = -vehicle.getXRot();
-                boolean hangs = VehicleDrive.isOnItsCable(vehicle);
                 double wanted = hangs ? heightOnTheCable(vehicle.spec(), pitch) : 0.0;
                 double flying = heightInFlight(vehicle.tickCount, wanted);
                 Tilt tilt = new Tilt(pitch, vehicle.roll(), flying, pivot);

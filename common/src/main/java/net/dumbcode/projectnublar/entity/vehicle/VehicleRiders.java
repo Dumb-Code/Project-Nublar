@@ -10,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
@@ -51,9 +50,6 @@ public final class VehicleRiders {
     private static final double ON_TOP_SEARCH_BLOCKS = 48.0;
 
     private static final int DRIVER_SEAT = 0;
-
-    /** At most one thud against the roof in this many ticks. */
-    private static final int THUD_TICKS = 10;
 
     private static final Identifier VIEW = Constants.modLoc("vehicle_view");
 
@@ -132,6 +128,27 @@ public final class VehicleRiders {
         List<VehicleSpec.Point> seats = vehicle.spec().seats();
         VehicleSpec.Point seat = seats.get(vehicle.riders.lastSeat);
         return placeBeside(vehicle, rider, seat.forward(), seat.left());
+    }
+
+    /**
+     * Puts a rider who gets out beside the vehicle, also where it stands in a portal. Vanilla asks
+     * no vehicle in a portal for a place and leaves him where he sat. On a trip through the portal
+     * nobody gets out, so vanilla does all of that itself.
+     *
+     * @param left the entity that he has left
+     * @param rider the rider, on the server
+     * @return whether he has his place now
+     */
+    public static boolean standBeside(Entity left, LivingEntity rider) {
+        if (!(left instanceof VehicleEntity vehicle)
+                || vehicle.isRemoved()
+                || vehicle.travelling
+                || rider.isRemoved()) {
+            return false;
+        }
+        Vec3 place = exitPlace(vehicle, rider);
+        rider.dismountTo(place.x, place.y, place.z);
+        return true;
     }
 
     /**
@@ -338,7 +355,7 @@ public final class VehicleRiders {
         }
         if (seat != SavedSeats.NONE && player.isAlive()) {
             // Getting out has just taken him off the list.
-            vehicle.savedSeats.put(player.getUUID(), seat);
+            VehicleSeats.saveSeat(vehicle, player.getUUID(), seat);
         }
     }
 
@@ -451,7 +468,7 @@ public final class VehicleRiders {
      */
     static boolean allowDamage(LivingEntity victim, DamageSource source) {
         if (!(victim.getVehicle() instanceof VehicleEntity vehicle)
-                || !(victim.level() instanceof ServerLevel level)) {
+                || !(victim.level() instanceof ServerLevel)) {
             return true;
         }
         Entity attacker = source.getDirectEntity();
@@ -463,24 +480,8 @@ public final class VehicleRiders {
         if (!CoverRule.stops(vehicle.coversRiders(), attack)) {
             return true;
         }
-        thud(vehicle, level);
+        VehicleNoise.thud(vehicle);
         return false;
-    }
-
-    private static void thud(VehicleEntity vehicle, ServerLevel level) {
-        long now = level.getGameTime();
-        if (now >= vehicle.riders.nextThud) {
-            vehicle.riders.nextThud = now + THUD_TICKS;
-            level.playSound(
-                    null,
-                    vehicle.getX(),
-                    vehicle.getY(),
-                    vehicle.getZ(),
-                    VehicleInit.CRASH_SLOW_BUMP.get(),
-                    SoundSource.NEUTRAL,
-                    1.0F,
-                    1.0F);
-        }
     }
 
     // ---- Items and view ----
@@ -537,7 +538,5 @@ public final class VehicleRiders {
 
         /** True while a rider gets out because he leaves the game. */
         private boolean leavesTheGame;
-
-        private long nextThud;
     }
 }

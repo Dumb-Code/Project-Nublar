@@ -75,6 +75,23 @@ class HitRuleTest {
         assertEquals(20.0, jeep(28.0), TOLERANCE);
     }
 
+    /**
+     * On a shallow road the Jeep drives 14 blocks per second. At z 150 the server takes the way of
+     * a tick, 0.7 blocks, from two numbers that leave a hair less. It is the same far away from the
+     * middle of the world and on its other side.
+     */
+    @Test
+    void theRoundingOfAPlaceInTheWorldDoesNotTakeTheHitAway() {
+        double atOneHundredFifty = (150.7 - 150.0) * 20.0;
+        assertTrue(atOneHundredFifty < 14.0, "no rounding, so this test shows nothing");
+        assertEquals(4.0, jeep(atOneHundredFifty), 1.0E-6);
+        for (double z = -29_999_000.0; z < 30_000_000.0; z += 1_234_567.8) {
+            assertEquals(4.0, jeep((z + 0.7 - z) * 20.0), 1.0E-6, "at z " + z);
+            assertEquals(4.0, jeep((z - 0.7 - z) * 20.0), 1.0E-6, "in reverse at z " + z);
+        }
+        assertEquals(0.0, jeep(13.9999), TOLERANCE);
+    }
+
     /** An owner may set the first hit that hurts to the top speed itself. */
     @Test
     void withTheThresholdAtTopSpeedAHitGivesTheMaximum() {

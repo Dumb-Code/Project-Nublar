@@ -621,6 +621,7 @@
   "key.projectnublar.vehicle.winch": "Winch",
   "message.projectnublar.egg.no_room": "The egg has no room to hatch",
   "message.projectnublar.machine.part_first": "Add the %s first",
+  "message.projectnublar.vehicle.no_place": "There is no free place for this part",
   "message.projectnublar.vehicle.no_room": "Not enough room for the vehicle",
   "message.projectnublar.vehicle.not_empty": "Everyone must get out first",
   "message.projectnublar.vehicle.part_first": "Add the %s first",

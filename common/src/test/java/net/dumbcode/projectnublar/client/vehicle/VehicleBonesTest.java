@@ -35,10 +35,12 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
+import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
@@ -298,17 +300,17 @@ class VehicleBonesTest {
     void onlyTheFrontWheelsSteerAndTheySteerAtRest() throws IOException {
         WheelSpin wheels = new WheelSpin();
         VehicleHandling.Steering steering = VehicleHandling.JEEP_START.steering();
-        wheels.watch(CarModel.STEER_LEFT, 0.0, steering, VehicleSpec.JEEP);
+        wheels.watch(CarModel.STEER_LEFT, 0.0, steering, 1.0, VehicleSpec.JEEP);
         assertEquals(0.25F, wheels.lock(1.0F), 0.001F, "four ticks to full lock");
         assertEquals(0.125F, wheels.lock(0.5F), 0.001F, "half a tick");
         for (int tick = 0; tick < 5; tick++) {
-            wheels.watch(CarModel.STEER_LEFT, 0.0, steering, VehicleSpec.JEEP);
+            wheels.watch(CarModel.STEER_LEFT, 0.0, steering, 1.0, VehicleSpec.JEEP);
         }
         assertEquals(1.0F, wheels.lock(1.0F), 0.001F);
         assertEquals(0.593F, wheels.steer(1.0F), 0.001F, "34 degrees at rest");
-        wheels.watch(CarModel.STEER_LEFT, 1.4, steering, VehicleSpec.JEEP);
+        wheels.watch(CarModel.STEER_LEFT, 1.4, steering, 1.0, VehicleSpec.JEEP);
         assertEquals(0.086F, wheels.steer(1.0F), 0.001F, "4.9 degrees at 28 blocks per second");
-        wheels.watch(CarModel.STEER_RIGHT, 0.0, steering, VehicleSpec.JEEP);
+        wheels.watch(CarModel.STEER_RIGHT, 0.0, steering, 1.0, VehicleSpec.JEEP);
         assertEquals(0.75F, wheels.lock(1.0F), 0.001F, "back toward the right");
         assertEquals(0.0F, wheels.front(0.0F) - 1.4F / 0.55F, 0.001F, "steering rolls no wheel");
 
@@ -355,16 +357,45 @@ class VehicleBonesTest {
     void anotherPlayersCarSpinsItsRearWheelsInABurnoutAndLocksThemWithTheHandbrake() {
         VehicleHandling.Steering steering = VehicleHandling.JEEP_START.steering();
         WheelSpin wheels = new WheelSpin();
-        wheels.watch(0, 0.55, steering, VehicleSpec.JEEP);
+        wheels.watch(0, 0.55, steering, 1.0, VehicleSpec.JEEP);
         assertAngles(1.0F, 1.0F, wheels);
-        wheels.watch(CarModel.BURNOUT, 0.0, steering, VehicleSpec.JEEP);
+        wheels.watch(CarModel.BURNOUT, 0.0, steering, 1.0, VehicleSpec.JEEP);
         assertAngles(1.0F, 2.818F, wheels);
-        wheels.watch(CarModel.WHEELS_LOCKED, 0.55, steering, VehicleSpec.JEEP);
+        wheels.watch(CarModel.WHEELS_LOCKED, 0.55, steering, 1.0, VehicleSpec.JEEP);
         assertAngles(2.0F, 2.818F, wheels);
-        wheels.watch(CarModel.HARD_BRAKE, 0.55, steering, VehicleSpec.JEEP);
+        wheels.watch(CarModel.HARD_BRAKE, 0.55, steering, 1.0, VehicleSpec.JEEP);
         assertAngles(2.0F, 2.818F, wheels);
-        wheels.watch(CarModel.REVERSE, -0.55, steering, VehicleSpec.JEEP);
+        wheels.watch(CarModel.REVERSE, -0.55, steering, 1.0, VehicleSpec.JEEP);
         assertAngles(1.0F, 1.818F, wheels);
+    }
+
+    /** The driver holds the steering wheel at full lock at 28 blocks per second. */
+    @Test
+    void anotherPlayersCarSteersItsFrontWheelsAsItsDriverSeesThemOnEachGround() {
+        assertEquals(4.914, degreesAtFullLock(GroundKind.ROAD), 0.001);
+        assertEquals(1.231, degreesAtFullLock(GroundKind.ICE), 0.001);
+        for (GroundKind ground : GroundKind.values()) {
+            degreesAtFullLock(ground);
+        }
+    }
+
+    /** Returns how far the front wheels turn for another player, who sees what the driver sees. */
+    private static double degreesAtFullLock(GroundKind ground) {
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        double grip = ground.on(jeep.ground()).grip();
+        CarInput left = new CarInput(true, false, 1, false);
+        CarState car = new CarState();
+        car.standing = true;
+        car.speed = 28.0;
+        WheelSpin driver = new WheelSpin();
+        WheelSpin other = new WheelSpin();
+        for (int tick = 0; tick < 5; tick++) {
+            CarModel.step(car, left, jeep, VehicleSpec.JEEP.wheelbase(), 1.0, grip, false);
+            driver.follow(car, VehicleSpec.JEEP);
+            other.watch(CarModel.STEER_LEFT, 1.4, jeep.steering(), grip, VehicleSpec.JEEP);
+            assertEquals(driver.steer(1.0F), other.steer(1.0F), 1.0E-5F, ground + ", " + tick);
+        }
+        return Math.toDegrees(other.steer(1.0F));
     }
 
     private static void assertAngles(float front, float rear, WheelSpin wheels) {

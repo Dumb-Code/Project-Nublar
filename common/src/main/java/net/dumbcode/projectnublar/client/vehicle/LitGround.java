@@ -278,6 +278,12 @@ final class LitGround {
         }
     }
 
+    /** Forgets the light of before: the next {@link #step} then starts as the very first one. */
+    void forget() {
+        columns.clear();
+        known = false;
+    }
+
     /** Returns the way along the light of a place, in the numbers of {@link LightPool}. */
     private double along(double forward, double lightLength) {
         return direction * (forward - lampForward) / lightLength;
@@ -461,7 +467,8 @@ final class LitGround {
 
     /**
      * Notes how high a column stands in the way of the light. Only what stops light counts, so the
-     * road behind a glass front or under a tree is lit, as by the real light.
+     * road behind a glass front or under a tree is lit, as by the real light. A wall with an open
+     * block at its foot counts too: the road goes on under it, and the light meets it above that.
      */
     private void findShade(
             BlockGetter blocks, int cell, double surface, double forward, double left) {
@@ -471,6 +478,10 @@ final class LitGround {
             dark = wallTop(blocks, road, surface);
         } else if (plane.over(surface, forward, left) > lampUp) {
             dark = darkTop(blocks, surface);
+        }
+        double wall = surface == road ? wallTop(blocks, road, road + TALL) : road;
+        if (wall > road) {
+            dark = wall;
         }
         columns.stands[cell] = dark - road;
         columns.over[cell] = plane.over(dark, forward, left);

@@ -8,6 +8,12 @@ public final class HitRule {
     /** How fast a slow vehicle moves a creature out of its lane, in blocks per tick. */
     public static final double SIDE_PUSH = 0.1;
 
+    /**
+     * The server takes the speed from two places in the world. Far from the middle of the world
+     * their difference is a hair too small, by less than this, in blocks per second.
+     */
+    private static final double ROUNDING = 1.0E-6;
+
     private HitRule() {
         throw new AssertionError("No instances");
     }
@@ -20,7 +26,7 @@ public final class HitRule {
      * @param hits the values of the vehicle
      */
     public static boolean hurts(double speed, double topSpeed, VehicleHandling.Hits hits) {
-        return Math.abs(speed) >= hits.hurtSpeed() * topSpeed;
+        return Math.abs(speed) >= hits.hurtSpeed() * topSpeed - ROUNDING;
     }
 
     /**

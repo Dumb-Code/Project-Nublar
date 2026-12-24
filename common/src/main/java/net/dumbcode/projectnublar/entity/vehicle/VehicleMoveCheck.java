@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import java.util.UUID;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
 import net.dumbcode.projectnublar.entity.vehicle.rule.MoveGuard;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
@@ -43,10 +44,13 @@ public final class VehicleMoveCheck {
     /** After so many ticks without a move that it took, the server knows no speed any more. */
     private static final int SPEED_LASTS_TICKS = 10;
 
-    /** The lowest and the highest pitch that a car has in the air, in degrees. */
-    private static final float MIN_PITCH = -45.0F;
+    /**
+     * The pitches with which a car points its nose highest and lowest in the air, in degrees. The
+     * car model counts up as above 0, and an entity counts down so.
+     */
+    static final float MIN_PITCH = (float) -CarModel.HIGHEST_PITCH;
 
-    private static final float MAX_PITCH = 50.0F;
+    static final float MAX_PITCH = (float) -CarModel.LOWEST_PITCH;
 
     /**
      * What the server allows a car that hangs on its winch above the way that the cable pulls it. A
@@ -148,6 +152,8 @@ public final class VehicleMoveCheck {
     /** Returns the region of the old and the new pose and of every way between them. */
     private static AABB regionOf(
             VehicleEntity vehicle, Vec3 place, float yaw, VehicleMover.Surroundings around) {
+        double rearX = rearWayX(vehicle, place, yaw);
+        double rearZ = rearWayZ(vehicle, place, yaw);
         around.coverMove(
                 vehicle.getX(),
                 vehicle.getZ(),
@@ -155,6 +161,15 @@ public final class VehicleMoveCheck {
                 place.z,
                 VehicleMover.swingX(vehicle.spec(), vehicle.getYRot(), yaw),
                 VehicleMover.swingZ(vehicle.spec(), vehicle.getYRot(), yaw));
+        int parts = turnParts(vehicle, yaw);
+        for (int part = 1; part < parts; part++) {
+            float between = yawBetween(vehicle, yaw, part, parts);
+            around.setBetween(between);
+            double x = vehicle.getX() + swingX(vehicle, between);
+            double z = vehicle.getZ() + swingZ(vehicle, between);
+            around.cover(around.between, x, z);
+            around.cover(around.between, x + rearX, z + rearZ);
+        }
         return around.region(
                 Math.min(place.y, vehicle.getY()) - CarSpace.GROUND_REACH,
                 Math.max(place.y, vehicle.getY() + VehicleSpec.STEP_HEIGHT) + around.highest());
@@ -168,12 +183,13 @@ public final class VehicleMoveCheck {
      */
     private static boolean hasRoom(
             VehicleEntity vehicle, Vec3 place, float yaw, VehicleMover.Surroundings around) {
-        if (canGo(vehicle, place, yaw, around)) {
+        if (canGo(vehicle, place, yaw, around) && couldTurn(vehicle, place, yaw, around)) {
             return true;
         }
         around.space.at(vehicle.getX(), vehicle.getY(), vehicle.getZ());
         return around.space.dropOverlapping(around.before, MoveGuard.MARGIN)
-                && canGo(vehicle, place, yaw, around);
+                && canGo(vehicle, place, yaw, around)
+                && couldTurn(vehicle, place, yaw, around);
     }
 
     /**
@@ -200,6 +216,57 @@ public final class VehicleMoveCheck {
                                         space, before, after, way.x, way.y, way.z, climb)));
     }
 
+    /**
+     * Returns whether the body had room at the headings between the old one and the new one. One
+     * move with the turn of some ticks leaves them out, and with them a post beside the car, which
+     * its nose or its tail would hit. The turn of one tick has none, as in {@link
+     * VehicleMover#move}.
+     *
+     * <p>Nobody knows how far the rear point was at each heading. It counts when the body had room
+     * with that point at the start, at the end or as far on as the turn, at one of the two heights.
+     */
+    private static boolean couldTurn(
+            VehicleEntity vehicle, Vec3 place, float yaw, VehicleMover.Surroundings around) {
+        double rearX = rearWayX(vehicle, place, yaw);
+        double rearZ = rearWayZ(vehicle, place, yaw);
+        int parts = turnParts(vehicle, yaw);
+        for (int part = 1; part < parts; part++) {
+            float between = yawBetween(vehicle, yaw, part, parts);
+            around.setBetween(between);
+            double x = vehicle.getX() + swingX(vehicle, between);
+            double z = vehicle.getZ() + swingZ(vehicle, between);
+            double share = (double) part / parts;
+            if (!isFreeBetween(vehicle, place, x, z, around)
+                    && !isFreeBetween(vehicle, place, x + rearX, z + rearZ, around)
+                    && !isFreeBetween(
+                            vehicle, place, x + share * rearX, z + share * rearZ, around)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Tries the boxes of the way at the height of the old place and of the new one. */
+    private static boolean isFreeBetween(
+            VehicleEntity vehicle,
+            Vec3 place,
+            double x,
+            double z,
+            VehicleMover.Surroundings around) {
+        CarSpace space = around.space;
+        return space.at(x, place.y, z).isFree(around.between, MoveGuard.MARGIN)
+                || space.at(x, vehicle.getY(), z).isFree(around.between, MoveGuard.MARGIN);
+    }
+
+    private static int turnParts(VehicleEntity vehicle, float yaw) {
+        return MoveGuard.turnParts(
+                Mth.wrapDegrees(yaw - vehicle.getYRot()), vehicle.moveCheck.turnPerTick);
+    }
+
+    private static float yawBetween(VehicleEntity vehicle, float yaw, int part, int parts) {
+        return vehicle.getYRot() + Mth.wrapDegrees(yaw - vehicle.getYRot()) * part / parts;
+    }
+
     // ---- The answer ----
 
     /** Does what vanilla does after a good move, then what the vehicle itself needs. */
@@ -214,12 +281,16 @@ public final class VehicleMoveCheck {
         float fromYaw = vehicle.getYRot();
         State state = vehicle.moveCheck;
         // One packet can hold the way of many ticks. That is no speed that a car can have.
-        state.measure(Math.clamp(speed(vehicle, place, yaw), -state.guardSpeed, state.guardSpeed));
+        double measured =
+                Math.clamp(speed(vehicle, place, yaw), -state.guardSpeed, state.guardSpeed);
+        boolean stepsBack = state.stepsBackToTheDriver(measured);
+        state.measure(measured);
         state.ticksSinceMove = 0;
+        boolean moves = yaw != fromYaw || !place.equals(from);
 
         vehicle.absSnapTo(place.x, place.y, place.z, yaw, Mth.clamp(pitch, MIN_PITCH, MAX_PITCH));
         vehicle.placeSections();
-        if (stands && VehicleTerrain.hangsOnAnEdge(vehicle)) {
+        if (state.looksForAnEdge(moves) && stands && VehicleTerrain.hangsOnAnEdge(vehicle)) {
             state.slideMoves = SLIDE_MOVES;
         }
         keepOnSeat(vehicle, driver);
@@ -232,7 +303,11 @@ public final class VehicleMoveCheck {
         if (fall > 0.0) {
             VehicleRiders.fell(vehicle, fall);
         }
-        VehicleContacts.moved(vehicle, from, fromYaw, state.speed);
+        if (!stepsBack) {
+            VehicleContacts.moved(vehicle, from, fromYaw, state.speed);
+        }
+        // A burst of late moves passes the plates and portals one by one, as moves in time do.
+        vehicle.pressBlocksOnTheWay();
         return way;
     }
 
@@ -249,15 +324,20 @@ public final class VehicleMoveCheck {
     }
 
     private static double rearWayX(VehicleEntity vehicle, Vec3 place, float yaw) {
-        return place.x
-                - vehicle.getX()
-                - VehicleMover.swingX(vehicle.spec(), vehicle.getYRot(), yaw);
+        return place.x - vehicle.getX() - swingX(vehicle, yaw);
     }
 
     private static double rearWayZ(VehicleEntity vehicle, Vec3 place, float yaw) {
-        return place.z
-                - vehicle.getZ()
-                - VehicleMover.swingZ(vehicle.spec(), vehicle.getYRot(), yaw);
+        return place.z - vehicle.getZ() - swingZ(vehicle, yaw);
+    }
+
+    /** Returns the way that the place goes when the vehicle turns about its rear point. */
+    private static double swingX(VehicleEntity vehicle, float yaw) {
+        return VehicleMover.swingX(vehicle.spec(), vehicle.getYRot(), yaw);
+    }
+
+    private static double swingZ(VehicleEntity vehicle, float yaw) {
+        return VehicleMover.swingZ(vehicle.spec(), vehicle.getYRot(), yaw);
     }
 
     /**
@@ -388,15 +468,15 @@ public final class VehicleMoveCheck {
     /**
      * Returns the speed that the server measured at the last move it took, in blocks per second;
      * below 0 in reverse. It is never above the guard speed, and 0 when that move is more than 10
-     * ticks old: the car stands for everybody then. It is 0 for a new driver until his first move
-     * is taken, and still the last speed at the moment in which a driver gets out. The way to the
-     * side of a car that slides off an edge is no speed.
+     * ticks old: the car stands for everybody then. For a new driver it is the speed that the car
+     * had, until his first move tells more ({@link MoveGuard#firstSpeed}), and it is still the last
+     * speed at the moment in which a driver gets out. The way to the side of a car that slides off
+     * an edge is no speed.
      *
      * @param vehicle the vehicle
      */
     public static double lastSpeed(VehicleEntity vehicle) {
-        State state = vehicle.moveCheck;
-        return state.ticksSinceMove > SPEED_LASTS_TICKS ? 0.0 : state.speed;
+        return vehicle.moveCheck.lastSpeed();
     }
 
     /** What this class keeps for one vehicle, in the field {@code moveCheck} of the vehicle. */
@@ -412,8 +492,14 @@ public final class VehicleMoveCheck {
 
         private double speed;
 
+        /** Whether a new driver has the wheel, of whom the guard has taken no move yet. */
+        private boolean awaitsFirstMove;
+
         /** For so many moves a slide off an edge can still be a part of the way. */
         private int slideMoves;
+
+        /** The moves at rest since the last look for an edge; below 0 there was no look yet. */
+        private int restMoves = -1;
 
         private int ticksSinceMove;
         private int movesThisTick;
@@ -478,8 +564,12 @@ public final class VehicleMoveCheck {
         /** The handling values from which the amounts below come. */
         private @Nullable VehicleHandling handling;
 
+        /**
+         * The highest speed that the guard takes, in blocks per second. It falls no faster than the
+         * speed of a car ({@link MoveGuard#nextGuardSpeed}).
+         */
         private double guardSpeed;
-        private double wayPerTick;
+
         private double wayFromRest;
         private double turnPerTick;
 
@@ -488,7 +578,10 @@ public final class VehicleMoveCheck {
             readHandling(vehicle);
             boolean takesOver = !newDriver.getUUID().equals(driver);
             if (takesOver) {
+                double speedNow = VehicleDrive.speedHere(vehicle);
                 forgetDriver();
+                speed = Math.clamp(speedNow, -guardSpeed, guardSpeed);
+                awaitsFirstMove = true;
                 driver = newDriver.getUUID();
                 ownsTheWorld =
                         newDriver.level().getServer().isSingleplayerOwner(newDriver.nameAndId());
@@ -559,8 +652,20 @@ public final class VehicleMoveCheck {
         }
 
         private boolean isTeleport(Vec3 from, Vec3 to) {
-            return to.subtract(from).horizontalDistance() > wayPerTick + ROUNDING
+            return to.subtract(from).horizontalDistance() > wayPerTick() + ROUNDING
                     || Math.abs(to.y - from.y) > MAX_HEIGHT_CHANGE;
+        }
+
+        private double lastSpeed() {
+            return ticksSinceMove > SPEED_LASTS_TICKS ? 0.0 : speed;
+        }
+
+        /**
+         * Returns whether a move only brings a rolling car back to where its new driver has seen
+         * it. Ask before {@link #measure}.
+         */
+        private boolean stepsBackToTheDriver(double measured) {
+            return awaitsFirstMove && measured * lastSpeed() < 0.0;
         }
 
         /**
@@ -568,15 +673,31 @@ public final class VehicleMoveCheck {
          * it goes faster than before is its slide.
          */
         private void measure(double measured) {
-            if (slideMoves == 0 || Math.abs(measured) < Math.abs(speed)) {
+            if (awaitsFirstMove) {
+                awaitsFirstMove = false;
+                speed = MoveGuard.firstSpeed(lastSpeed(), measured);
+            } else if (slideMoves == 0 || Math.abs(measured) < Math.abs(speed)) {
                 speed = measured;
             }
             slideMoves = Math.max(0, slideMoves - 1);
         }
 
+        /**
+         * Returns whether the server looks after a move whether the car lies on an edge. For a car
+         * at rest it looks once in {@link #SLIDE_MOVES} moves: the answer stays the same, unless
+         * somebody digs its ground away.
+         *
+         * @param moves whether the car has moved or turned
+         */
+        boolean looksForAnEdge(boolean moves) {
+            restMoves = moves ? 0 : restMoves + 1;
+            return restMoves % SLIDE_MOVES == 0;
+        }
+
         private void forgetDriver() {
             driver = null;
             ownsTheWorld = false;
+            awaitsFirstMove = false;
             speed = 0.0;
             ticksSinceMove = 0;
             corrected = false;
@@ -584,7 +705,8 @@ public final class VehicleMoveCheck {
 
         /**
          * Takes over the amounts of the handling values. A new vehicle, and one whose values the
-         * server owner has just changed, has all that can be saved up.
+         * server owner has just changed, has all that can be saved up. A lower guard speed comes
+         * with the next ticks: the car that drives now is as fast as before.
          */
         private void readHandling(VehicleEntity vehicle) {
             VehicleHandling now = vehicle.kind().handling();
@@ -592,18 +714,41 @@ public final class VehicleMoveCheck {
                 return;
             }
             handling = now;
-            guardSpeed = MoveGuard.guardSpeed(now);
-            wayPerTick = MoveGuard.wayPerTick(now);
+            guardSpeed = Math.max(guardSpeed, MoveGuard.guardSpeed(now));
             wayFromRest = MoveGuard.wayFromRest(now);
             turnPerTick = MoveGuard.turnPerTick(now, vehicle.spec().wheelbase());
             int saved = NublarConfig.vehicles().serverCheckBudgetTicks();
-            wayLeft = saved * wayPerTick;
+            wayLeft = saved * wayPerTick();
             turnLeft = saved * turnPerTick;
+        }
+
+        /** Returns the way of the rear point that the guard takes for one tick, in blocks. */
+        private double wayPerTick() {
+            return guardSpeed / TICKS_PER_SECOND;
+        }
+
+        /**
+         * Returns the highest speed that the guard takes where the vehicle is. On the bottom of
+         * deep water and on its cable a car can be faster than on every ground, if the server owner
+         * wants it so.
+         */
+        private double guardSpeedHere(VehicleEntity vehicle) {
+            double highest = MoveGuard.guardSpeed(handling);
+            if (VehicleTerrain.isInDeepWater(vehicle)) {
+                highest = Math.max(highest, MoveGuard.guardSpeedInDeepWater(handling));
+            }
+            if (vehicle.flag(VehicleEntity.WINCH_PULL)) {
+                highest = Math.max(highest, MoveGuard.guardSpeedOnTheCable(handling));
+            }
+            return highest;
         }
 
         /** Adds what one server tick gives, up to the most that the server saves up. */
         private void fill(VehicleEntity vehicle) {
             readHandling(vehicle);
+            guardSpeed =
+                    MoveGuard.nextGuardSpeed(
+                            guardSpeed, guardSpeedHere(vehicle), handling, vehicle.onGround());
             MinecraftServer server = vehicle.level().getServer();
             double ticks =
                     server == null
@@ -612,7 +757,7 @@ public final class VehicleMoveCheck {
                                     server.getCurrentSmoothedTickTime(),
                                     server.tickRateManager().millisecondsPerTick());
             int saved = NublarConfig.vehicles().serverCheckBudgetTicks();
-            double way = setBackInTheAir ? wayFromRest : wayPerTick;
+            double way = setBackInTheAir ? wayFromRest : wayPerTick();
             wayLeft = Math.min(wayLeft + ticks * way, saved * way);
             turnLeft = Math.min(turnLeft + ticks * turnPerTick, saved * turnPerTick);
         }
@@ -629,7 +774,7 @@ public final class VehicleMoveCheck {
             double wayZ = rearWayZ(vehicle, to, yaw);
             double way = Math.sqrt(wayX * wayX + wayZ * wayZ);
             if (ownsTheWorld) {
-                return way <= NublarConfig.vehicles().serverCheckBudgetTicks() * wayPerTick;
+                return way <= NublarConfig.vehicles().serverCheckBudgetTicks() * wayPerTick();
             }
             double turn = Math.abs(Mth.wrapDegrees(yaw - vehicle.getYRot()));
             boolean enough = way <= wayLeft + ROUNDING && turn <= turnLeft + ROUNDING;

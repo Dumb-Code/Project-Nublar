@@ -80,6 +80,7 @@ public final class VehicleClientInit {
         DeckRide.tick();
         GhostPart.tick();
         HeadlightField.tick();
+        GroundLight.clientTick();
         VehicleView.tick();
     }
 

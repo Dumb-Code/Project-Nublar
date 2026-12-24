@@ -85,12 +85,16 @@ final class DeckPlace {
     private float legSwing;
 
     /**
-     * Takes a word of his client.
+     * Takes a word of his client. When he steps from one vehicle onto another, the server can send
+     * on that he has left the first one after his place on the second one: he stays there then.
      *
      * @param vehicle the entity id of the vehicle
      * @param rides whether he rides on it now; the place counts only then
      */
     void tell(int vehicle, boolean rides, double forward, double left, double up) {
+        if (!rides && vehicle != vehicleId) {
+            return;
+        }
         silentTicks = 0;
         told = rides;
         if (!rides) {

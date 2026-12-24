@@ -1,19 +1,26 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleMoveCheck;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PressurePlateBlock;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -181,7 +188,8 @@ public final class VehicleGuardGameTests {
                 .thenExecuteAfter(
                         START_TICKS,
                         () -> {
-                            ModConfigSpec.ConfigValue<Double> road = roadSpeedOfTheJeep();
+                            ModConfigSpec.ConfigValue<Double> road =
+                                    configOfTheJeep("ground.road.speed");
                             double before = road.get();
                             try {
                                 road.set(1.2);
@@ -196,6 +204,62 @@ public final class VehicleGuardGameTests {
                             drive.assertNeverSetBack();
                             helper.assertTrue(drive.way().x > 20.0, "it went " + drive.way());
                         })
+                .thenSucceed();
+    }
+
+    /**
+     * The server owner sets the top speed from 28 to 5 while a Jeep drives. It loses 0.4 per tick
+     * then, and ten late packets go 12.9 blocks. A guard for 5 blocks per second saves up 3.4.
+     */
+    public static void aLowerTopSpeedInTheConfigSetsNoDrivingJeepBack(GameTestHelper helper) {
+        pave(helper);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            drive.driver.rollAt(28.0);
+                            withConfigOfTheJeep(
+                                    Map.of("top_speed", 5.0),
+                                    () -> drive.driver.honestTicks(CarInput.GAS, 10));
+                            drive.assertNeverSetBack();
+                            helper.assertTrue(drive.way().x > 12.0, "it went " + drive.way());
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * On a server where the road allows 5 blocks per second and the bottom of deep water 20, the
+     * guard takes a move of 8 blocks in the water, and sets the same one back on the road. All of
+     * it happens in one tick, so no other test sees the changed config. The guard's own ticks run
+     * here one after another, because its limit comes down slowly.
+     */
+    public static void onTheBottomOfFastDeepWaterTheGuardTakesMoreWayThanOnTheRoad(
+            GameTestHelper helper) {
+        fill(helper, new BlockPos(1, 1, 14), new BlockPos(40, 4, 22), Blocks.STONE);
+        fill(helper, new BlockPos(2, 1, 15), new BlockPos(39, 4, 21), Blocks.WATER);
+        Drive dry = new Drive(helper, VehicleKind.JEEP, new BlockPos(6, 1, 6), EAST);
+        Drive wet = new Drive(helper, VehicleKind.JEEP, new BlockPos(6, 1, 18), EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        QUIET_TICKS,
+                        () ->
+                                withConfigOfTheJeep(
+                                        Map.of("top_speed", 5.0, "deep_water_speed", 20.0),
+                                        () -> {
+                                            for (int tick = 0; tick < 220; tick++) {
+                                                VehicleMoveCheck.serverTick(dry.vehicle);
+                                                VehicleMoveCheck.serverTick(wet.vehicle);
+                                            }
+                                            dry.sendWay(8.0, 0.0, 0.0);
+                                            wet.sendWay(8.0, 0.0, 0.0);
+                                        }))
+                .thenExecute(() -> {
+                    dry.assertSetBackTimes(1);
+                    dry.assertWent(0.0, 0.0, 0.0, EXACT);
+                    wet.assertNeverSetBack();
+                    wet.assertWent(8.0, 0.0, 0.0, EXACT);
+                })
                 .thenSucceed();
     }
 
@@ -473,6 +537,70 @@ public final class VehicleGuardGameTests {
     }
 
     // ---- Into and through things ----
+
+    /**
+     * The truck turns by 90 degrees about its rear point. A post stands where its front comes by at
+     * 45 degrees, and touches it neither before nor after the turn. Without the post the same move
+     * is taken.
+     */
+    public static void aTruckThatTurnsThroughAPostInOneMoveIsSetBack(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(7, 1, 17);
+        fill(helper, foot, foot.above(2), Blocks.STONE);
+        Drive drive = new Drive(helper, VehicleKind.TRUCK, new BlockPos(12, 1, 19), SOUTH);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        QUIET_TICKS,
+                        () -> {
+                            drive.sendTurn(90.0F);
+                            drive.assertSetBackTimes(1);
+                            helper.assertValueEqual(
+                                    drive.vehicle.getYRot(), SOUTH, "the yaw after the refusal");
+                            fill(helper, foot, foot.above(2), Blocks.AIR);
+                        })
+                .thenExecuteAfter(
+                        QUIET_TICKS,
+                        () -> {
+                            drive.sendTurn(90.0F);
+                            drive.assertSetBackTimes(1);
+                            helper.assertValueEqual(
+                                    drive.vehicle.getYRot(), WEST, "the yaw with no post");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Ten late moves of 1.9 blocks come in one tick. The plate is 16.5 blocks ahead, and the last
+     * move ends beyond it.
+     */
+    public static void tenLateMovesInOneTickPressThePlateOnTheWay(GameTestHelper helper) {
+        BlockPos plate = new BlockPos(22, 1, 12);
+        helper.setBlock(plate, Blocks.OAK_PRESSURE_PLATE);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(QUIET_TICKS, drive::sendTenLateMoves)
+                .thenExecuteAfter(
+                        1,
+                        () -> helper.assertBlockProperty(plate, PressurePlateBlock.POWERED, true))
+                .thenSucceed();
+    }
+
+    /** As with the plate. The portal must not carry the Jeep away here, so it goes at once. */
+    public static void tenLateMovesInOneTickEnterThePortalOnTheWay(GameTestHelper helper) {
+        BlockPos portal = new BlockPos(22, 1, 12);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        QUIET_TICKS,
+                        () -> {
+                            helper.setBlock(portal, Blocks.NETHER_PORTAL);
+                            drive.sendTenLateMoves();
+                            boolean isEntered = drive.vehicle.portalProcess != null;
+                            drive.vehicle.portalProcess = null;
+                            helper.setBlock(portal, Blocks.AIR);
+                            helper.assertTrue(isEntered, "the Jeep jumped over the portal");
+                        })
+                .thenSucceed();
+    }
 
     /** The tail of the Jeep is 0.41 block before the wall. */
     public static void aPoseWithItsTailATenthOfABlockInAWallIsSetBack(GameTestHelper helper) {
@@ -883,6 +1011,106 @@ public final class VehicleGuardGameTests {
                 .thenSucceed();
     }
 
+    // ---- A new driver, and what the driver tells of the flight ----
+
+    /**
+     * An empty Jeep rolls at about 20 blocks per second, and a passenger takes the wheel. His game
+     * saw it two blocks behind the place of the server, so his first move goes back. The Jeep is no
+     * slower by that, and a cow behind it is not run over.
+     */
+    public static void aNewDriverOfARollingJeepKeepsItsSpeedAndHitsNobodyBehindIt(
+            GameTestHelper helper) {
+        pave(helper);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, TRACK_PLACE, EAST);
+        Mob[] cow = new Mob[1];
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> drive.driver.rollAt(20.0))
+                .thenExecuteFor(5, () -> drive.driver.honestTicks(CarInput.GAS, 1))
+                .thenExecute(drive::leaveTheWheel)
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            drive.takeTheWheelAgain();
+                            // The tail is 3.09 behind the place, and the cow is 0.9 wide.
+                            double behind = TRACK_PLACE.getX() + 0.5 + drive.way().x - 4.2;
+                            cow[0] =
+                                    helper.spawnWithNoFreeWill(
+                                            EntityTypes.COW, new Vec3(behind, 1.0, 12.5));
+                        })
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            double before = VehicleMoveCheck.lastSpeed(drive.vehicle);
+                            helper.assertTrue(
+                                    before > 18.0, "nobody drives, and it rolls at " + before);
+                            drive.sendWay(-2.0, 0.0, 0.0);
+                            drive.assertNeverSetBack();
+                            drive.assertLastSpeed(before);
+                            helper.assertValueEqual(
+                                    cow[0].getHealth(), cow[0].getMaxHealth(), "the cow's health");
+                            drive.leaveTheWheel();
+                            double speed = drive.vehicle.car().speed;
+                            helper.assertTrue(speed > 18.0, "it rolls on at " + speed);
+                        })
+                .thenSucceed();
+    }
+
+    /** A changed client drives a truck that stands, and says that its nose points down by 43. */
+    public static void aFalseFlightPoseOfAStandingTruckPutsNoRiderIntoTheRoad(
+            GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.TRUCK, new BlockPos(12, 1, 16), SOUTH);
+        ServerPlayer passenger =
+                VehicleTestRig.connectedPlayer(helper, new BlockPos(3, 1, 3)).player();
+        drive.vehicle.setRider(1, passenger);
+        VehicleStatePayload flies = stateOf(drive.vehicle, CarModel.AIR, 0.0F);
+        helper.startSequence()
+                .thenIdle(START_TICKS)
+                .thenExecuteFor(
+                        20,
+                        () -> {
+                            Vec3 at = drive.vehicle.position();
+                            flies.handle(drive.driver.player());
+                            drive.driver.move(at.x, at.y, at.z, SOUTH, 43.0F, true);
+                        })
+                .thenExecute(() -> {
+                    helper.assertTrue(drive.vehicle.flag(CarModel.AIR), "the state did not come");
+                    helper.assertTrue(drive.vehicle.getXRot() > 42.0F, "nor did the pitch");
+                    for (ServerPlayer rider : List.of(drive.driver.player(), passenger)) {
+                        double eyes = rider.getEyeY() - drive.start.y;
+                        helper.assertTrue(eyes > 2.5, "his eyes are " + eyes + " above the road");
+                        helper.assertFalse(rider.isInWall(), "a rider is in the road");
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** The Jeep falls over the side of a ramp. For the server it goes on as such a fall. */
+    public static void aFallOverTheSideStaysOneWhenTheDriverLeavesTheWheel(GameTestHelper helper) {
+        Drive drive = new Drive(helper, VehicleKind.JEEP, ARENA_PLACE, SOUTH);
+        int falls = CarModel.AIR | CarModel.SIDE_FALL;
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            drive.flyUp();
+                            stateOf(drive.vehicle, falls, 12.0F).handle(drive.driver.player());
+                            drive.leaveTheWheel();
+                            helper.assertTrue(drive.vehicle.car().sideFall, "it is a jump now");
+                            helper.assertValueEqual(drive.vehicle.car().airRoll, 12.0, "its roll");
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertTrue(
+                                        drive.vehicle.flag(CarModel.SIDE_FALL),
+                                        "nobody else sees the fall any more"))
+                .thenSucceed();
+    }
+
+    private static VehicleStatePayload stateOf(VehicleEntity vehicle, int bits, float roll) {
+        return new VehicleStatePayload(vehicle.getId(), bits, roll, VehicleStatePayload.NO_LANDING);
+    }
+
     // ---- After a refusal ----
 
     public static void aValidMoveAfterARefusedOneIsCommitted(GameTestHelper helper) {
@@ -994,6 +1222,15 @@ public final class VehicleGuardGameTests {
             driver.move(to.x, to.y, to.z, vehicle.getYRot(), 0.0F, true);
         }
 
+        /** Sends ten moves of 1.9 blocks to the east at once: most of what is saved up. */
+        private void sendTenLateMoves() {
+            for (int move = 0; move < 10; move++) {
+                sendWay(1.9, 0.0, 0.0);
+            }
+            assertNeverSetBack();
+            assertWent(19.0, 0.0, 0.0, EXACT);
+        }
+
         /** Sends a turn about the rear point, which stays where it is. */
         private void sendTurn(float degrees) {
             double rear = vehicle.spec().rearPoint();
@@ -1098,10 +1335,29 @@ public final class VehicleGuardGameTests {
         BlockPos.betweenClosed(from, to).forEach(pos -> helper.setBlock(pos, block));
     }
 
-    /** Every speed factor is a decimal number, so the cast is safe; a wrong path fails here. */
+    /**
+     * Does something with other numbers in the config of the Jeep, and puts the old ones back. It
+     * is done in one tick, so no other test sees the change.
+     *
+     * @param values the new number for each key below {@code vehicles.jeep}
+     */
+    private static void withConfigOfTheJeep(Map<String, Double> values, Runnable action) {
+        Map<String, Double> before = new HashMap<>();
+        values.keySet().forEach(key -> before.put(key, configOfTheJeep(key).get()));
+        try {
+            values.forEach((key, value) -> configOfTheJeep(key).set(value));
+            VehicleKind.JEEP.dropHandlingCache();
+            action.run();
+        } finally {
+            before.forEach((key, value) -> configOfTheJeep(key).set(value));
+            VehicleKind.JEEP.dropHandlingCache();
+        }
+    }
+
+    /** Every speed is a decimal number, so the cast is safe; a wrong key fails here. */
     @SuppressWarnings("unchecked")
-    private static ModConfigSpec.ConfigValue<Double> roadSpeedOfTheJeep() {
-        String path = "vehicles.jeep.ground.road.speed";
+    private static ModConfigSpec.ConfigValue<Double> configOfTheJeep(String key) {
+        String path = "vehicles.jeep." + key;
         Object entry = NublarConfig.SERVER_SPEC.getValues().get(path);
         if (!(entry instanceof ModConfigSpec.ConfigValue<?> value)
                 || !(value.getDefault() instanceof Double)) {

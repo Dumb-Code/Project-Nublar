@@ -109,6 +109,7 @@ public class ProjectNublarNeoForge {
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         VehicleInit.loadClass();
+        VehicleTestInit.testBreakEvent(NeoForgeBreakEvent::listen);
         VehicleTestInit.loadClass();
         VehicleHooks.install();
         SequencerMenu.setColourButtons(SequencerColourButtons::press);

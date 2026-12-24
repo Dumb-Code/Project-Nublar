@@ -55,6 +55,39 @@ class WinchRuleTest {
         assertFalse(WinchRule.letsGo(2.1, 5.4, 16.0, false));
     }
 
+    /** The server owner has set the range to 0 while a hook held: there is no winch any more. */
+    @Test
+    void withARangeOfZeroEveryHookLetsGo() {
+        assertTrue(WinchRule.letsGo(3.0, 3.0, 0.0, false));
+        assertTrue(WinchRule.letsGo(0.5, 0.5, 0.0, true), "also below the bank");
+        assertFalse(WinchRule.letsGo(3.0, 3.0, 1.0, false));
+    }
+
+    /** The cable steers the car, so nobody sees its front wheels turn. */
+    @Test
+    void aTightCableTakesTheSteeringFromTheDriverAndFromTheWheelsThatOthersSee() {
+        CarInput held = CarInput.ofBits(CarInput.GAS | CarInput.LEFT);
+        ground();
+        hookX = Double.NaN;
+        tick(held);
+        assertEquals(CarModel.GAS | CarModel.STEER_LEFT, seen(held), "with no cable");
+
+        hookAt(0.0, 0.5, 14.0);
+        ticks(held, 10);
+        assertEquals(CarModel.GAS, seen(held));
+
+        // Faster than the cable: it is loose, and the driver steers again.
+        car.speed = 10.0;
+        tick(held);
+        assertEquals(CarModel.GAS | CarModel.STEER_LEFT, seen(held));
+    }
+
+    /** Returns what others see of the gas and the steering. */
+    private int seen(CarInput held) {
+        int asked = CarModel.GAS | CarModel.STEER_LEFT | CarModel.STEER_RIGHT;
+        return CarModel.bits(car, held) & asked;
+    }
+
     /** Beside the winch the hook still holds, and in the air or below the bank it always does. */
     @Test
     void aHookBehindTheWinchLetsGoWhenTheCarStands() {

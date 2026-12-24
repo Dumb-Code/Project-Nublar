@@ -6,7 +6,9 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.waypoints.Waypoint;
 import org.jetbrains.annotations.Nullable;
@@ -17,10 +19,14 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The vehicle asks once per tick who should see the dot now and tells the client only what has
  * changed. So the dot also comes back when its owner joins, returns from another dimension or walks
- * near enough that the vehicle loads. Server thread only.
+ * near enough that the vehicle loads. A vehicle far from every player does not tick, so an owner
+ * who leaves its level loses the dot at once ({@link #playerLeaves}). Server thread only.
  */
 final class VehicleDot {
     private static final int WHITE = 0xFF_FFFF;
+
+    private static final EntityTypeTest<Entity, VehicleEntity> VEHICLES =
+            EntityTypeTest.forClass(VehicleEntity.class);
 
     /** The player whose client shows the dot now, or null. */
     private @Nullable ServerPlayer shownTo;
@@ -61,6 +67,19 @@ final class VehicleDot {
         if (shownTo != null) {
             send(shownTo, ClientboundTrackedWaypointPacket.removeWaypoint(vehicle.getUUID()));
             shownTo = null;
+        }
+    }
+
+    /**
+     * Takes every dot in a level off the bar of a player who leaves that level or the game.
+     *
+     * @param player the player, as he was in that level
+     * @param level the level that he leaves
+     */
+    static void playerLeaves(ServerPlayer player, ServerLevel level) {
+        for (VehicleEntity vehicle :
+                level.getEntities(VEHICLES, parked -> parked.riders.dot.shownTo == player)) {
+            vehicle.riders.dot.hide(vehicle);
         }
     }
 

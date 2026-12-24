@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
@@ -46,15 +47,18 @@ public final class WheelSpin {
      * Runs at the end of each client tick of the vehicle.
      *
      * @param vehicle the vehicle
+     * @param ground the ground under it
      */
-    void tick(VehicleEntity vehicle) {
+    void tick(VehicleEntity vehicle, GroundKind ground) {
         if (vehicle.isLocalInstanceAuthoritative()) {
             follow(vehicle.car(), vehicle.spec());
         } else {
+            VehicleHandling handling = vehicle.kind().handling();
             watch(
                     vehicle.flags(),
                     wayForward(vehicle),
-                    vehicle.kind().handling().steering(),
+                    handling.steering(),
+                    ground.on(handling.ground()).grip(),
                     vehicle.spec());
         }
     }
@@ -90,9 +94,15 @@ public final class WheelSpin {
      * @param flags its state bits, {@link VehicleEntity#flags()}
      * @param way the way that it moved along its nose, in blocks
      * @param steering how its wheels steer
+     * @param groundGrip the grip factor of the ground: on ice the wheels turn less
      * @param spec its measures
      */
-    void watch(int flags, double way, VehicleHandling.Steering steering, VehicleSpec spec) {
+    void watch(
+            int flags,
+            double way,
+            VehicleHandling.Steering steering,
+            double groundGrip,
+            VehicleSpec spec) {
         keepOldAngles();
         following = false;
         if ((flags & CarModel.HARD_BRAKE) == 0) {
@@ -102,12 +112,9 @@ public final class WheelSpin {
         int left = (flags & CarModel.STEER_LEFT) != 0 ? 1 : 0;
         int right = (flags & CarModel.STEER_RIGHT) != 0 ? 1 : 0;
         lock = CarModel.nextLock(lock, left - right, steering);
-        // The client does not know the ground under the car, so the grip is that of a road.
         double speed = way * SharedConstants.TICKS_PER_SECOND;
-        steer =
-                lock
-                        * CarModel.largestWheelAngle(
-                                steering, steering.grip(), spec.wheelbase(), speed);
+        double grip = steering.grip() * groundGrip;
+        steer = lock * CarModel.largestWheelAngle(steering, grip, spec.wheelbase(), speed);
     }
 
     private static double rearWay(int flags, double way) {

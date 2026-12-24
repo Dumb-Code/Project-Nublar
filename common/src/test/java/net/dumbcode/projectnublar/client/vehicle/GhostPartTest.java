@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -76,6 +77,15 @@ class GhostPartTest {
     private static int next(
             VehicleSpec spec, int parts, @Nullable Part held, double forward, double left) {
         return GhostPart.next(spec, parts, held, new Vec3(left, 1.0, forward), 0.0F);
+    }
+
+    /** Sneak with the Wrench takes a part off, and the wheel in the other hand gets no turn. */
+    @Test
+    void noGhostFromTheOtherHandWhileTheWrenchTakesAPartOff() {
+        assertNull(GhostPart.firstToGoOn(null, true, Part.WHEEL));
+        assertEquals(Part.WHEEL, GhostPart.firstToGoOn(null, false, Part.WHEEL));
+        assertEquals(Part.CAB, GhostPart.firstToGoOn(Part.CAB, false, Part.WHEEL));
+        assertNull(GhostPart.firstToGoOn(null, false, null));
     }
 
     @Test

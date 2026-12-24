@@ -9,10 +9,12 @@ import static net.dumbcode.projectnublar.gametest.vehicle.VehicleContactGameTest
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleContactGameTests.putBeside;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleContactGameTests.truck;
 import static net.dumbcode.projectnublar.gametest.vehicle.VehicleContactGameTests.walk;
+import static net.dumbcode.projectnublar.gametest.vehicle.VehicleRiderGameTests.assertHealth;
 
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleContacts;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
@@ -36,6 +38,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * The GameTests of what a moving vehicle does to a creature that it meets (F4.3): a slow one pushes
@@ -508,6 +513,77 @@ public final class VehicleRunOverGameTests {
                     helper.assertTrue(cow.getHealth() < STRONG_HEALTH, "the cow is not hit");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The owner of the server has switched the damage off. The Jeep still throws whom it may hurt:
+     * the stranger, but not the player in creative mode and not the driver's team mate. All of it
+     * happens in one tick, so no other test sees the config and the team.
+     */
+    public static void withNoDamageInTheConfigAJeepThrowsOnlyWhomItMayHurt(GameTestHelper helper) {
+        VehicleEntity jeep = jeep(helper, 8.5, LANE, EAST);
+        Player driver = VehicleTestRig.mockDriver(helper, jeep);
+        VehicleTestRig.Connected stranger = walkerAt(helper, 4.5, 4.5);
+        VehicleTestRig.Connected creative = walkerAt(helper, 6.5, 4.5);
+        VehicleTestRig.Connected mate = walkerAt(helper, 8.5, 4.5);
+        creative.player().setGameMode(GameType.CREATIVE);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            meetWithNoDamage(helper, jeep, driver, stranger, creative, mate);
+                            List<Vec3> throwsOfHim = pushesOf(stranger);
+                            helper.assertValueEqual(throwsOfHim.size(), 1, "the throws");
+                            assertNear(helper, throwsOfHim.getFirst().x, 1.0, NEAR, "the throw");
+                            assertHealth(helper, stranger.player(), 20.0F);
+                            helper.assertValueEqual(
+                                    pushesOf(creative), List.of(), "the throws in creative mode");
+                            helper.assertValueEqual(
+                                    pushesOf(mate), List.of(), "the throws of the team mate");
+                        })
+                .thenSucceed();
+    }
+
+    /** The players of the rig have one name, so the mate gets his team after the other two. */
+    private static void meetWithNoDamage(
+            GameTestHelper helper,
+            VehicleEntity jeep,
+            Player driver,
+            VehicleTestRig.Connected stranger,
+            VehicleTestRig.Connected creative,
+            VehicleTestRig.Connected mate) {
+        ModConfigSpec.ConfigValue<Double> least =
+                SlowVehiclesEnvironment.decimal(VehicleKind.JEEP, "hurt_damage_min");
+        ModConfigSpec.ConfigValue<Double> most =
+                SlowVehiclesEnvironment.decimal(VehicleKind.JEEP, "hurt_damage_max");
+        double leastBefore = least.get();
+        double mostBefore = most.get();
+        Scoreboard scoreboard = helper.getLevel().getScoreboard();
+        PlayerTeam friends = scoreboard.addPlayerTeam("vehicle_friends");
+        friends.setAllowFriendlyFire(false);
+        try {
+            least.set(0.0);
+            most.set(0.0);
+            VehicleKind.JEEP.dropHandlingCache();
+            hitAtTheNose(jeep, stranger);
+            hitAtTheNose(jeep, creative);
+            scoreboard.addPlayerToTeam(driver.getScoreboardName(), friends);
+            scoreboard.addPlayerToTeam(mate.player().getScoreboardName(), friends);
+            hitAtTheNose(jeep, mate);
+        } finally {
+            scoreboard.removePlayerTeam(friends);
+            least.set(leastBefore);
+            most.set(mostBefore);
+            VehicleKind.JEEP.dropHandlingCache();
+        }
+    }
+
+    /** Puts a player into the nose of a Jeep that has just come one block to the east. */
+    private static void hitAtTheNose(VehicleEntity jeep, VehicleTestRig.Connected player) {
+        player.player().setPos(jeep.getX() + JEEP_NOSE - 0.2, jeep.getY(), jeep.getZ());
+        player.sent().clear();
+        VehicleContacts.moved(
+                jeep, jeep.position().subtract(1.0, 0.0, 0.0), jeep.getYRot(), HIT_SPEED);
     }
 
     /** Vanilla's explosions leave a flying creative player alone too. */

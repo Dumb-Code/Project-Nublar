@@ -99,6 +99,18 @@ public final class DyeAim {
     }
 
     /**
+     * Returns how many lengths of the look the ray goes to a seat, or infinity when it meets none
+     * or something of the vehicle hides it.
+     *
+     * @param shape the fields of the vehicle
+     * @param eye the eye: forward, left and up in the frame of the body
+     * @param look the direction of the view in the same frame, of any length
+     */
+    public static double distanceToSeat(Shape shape, double[] eye, double[] look) {
+        return first(shape, eye, look) == Target.SEATS ? nearest(shape.seats(), eye, look) : NEVER;
+    }
+
+    /**
      * Turns a look ray from the level frame of a vehicle into the frame of its tilted body: it
      * undoes the way in which {@link GroundPose} draws the model.
      *

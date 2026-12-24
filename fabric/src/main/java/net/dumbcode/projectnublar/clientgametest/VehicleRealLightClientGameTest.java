@@ -31,6 +31,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
@@ -470,22 +471,36 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
                                         null,
                                         null));
 
-                setOnServer(cell, Blocks.STONE);
+                setOnServer(cell, Blocks.STONE.defaultBlockState());
                 scene.check(
                         scene.context.computeOnClient(
                                         client -> client.level.getBlockState(cell).is(Blocks.STONE))
                                 && serverHas(cell, Blocks.STONE),
                         "A light block took the place of a block that the server put there");
-                setOnServer(cell, Blocks.AIR);
+                setOnServer(cell, Blocks.AIR.defaultBlockState());
+
+                // The server's own light block can be the same as that of the headlights.
+                BlockState same = blockOnClient(cell);
+                require(same.is(Blocks.LIGHT), "The light block is not back, there is " + same);
+                setOnServer(cell, same);
                 scene.getOut();
                 scene.discard(id);
+                scene.context.waitTicks(2 * HEAL_TICKS);
+                BlockState left = blockOnClient(cell);
+                scene.check(
+                        left == same,
+                        "The vehicle took a light block of the server along, there is " + left);
+                setOnServer(cell, Blocks.AIR.defaultBlockState());
             }
             checkNoLightBlocks("after the server changed them");
         }
 
-        private void setOnServer(BlockPos pos, Block block) {
-            scene.change(
-                    level -> level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS));
+        private BlockState blockOnClient(BlockPos pos) {
+            return scene.context.computeOnClient(client -> client.level.getBlockState(pos));
+        }
+
+        private void setOnServer(BlockPos pos, BlockState block) {
+            scene.change(level -> level.setBlock(pos, block, Block.UPDATE_CLIENTS));
             scene.context.waitTicks(2 * HEAL_TICKS);
         }
 

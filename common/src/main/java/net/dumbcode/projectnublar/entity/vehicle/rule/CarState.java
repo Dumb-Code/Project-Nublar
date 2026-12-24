@@ -36,6 +36,12 @@ public final class CarState {
     /** The angle of the front wheels. */
     public double steer;
 
+    /**
+     * The steering key that counted in the last step: +1 left, −1 right, 0 none. A tight winch
+     * cable takes it from the driver.
+     */
+    int steerKey;
+
     /** The side of the drift: +1 left, −1 right, 0 no drift. */
     public int drift;
 
@@ -228,6 +234,7 @@ public final class CarState {
         skid = other.skid;
         lock = other.lock;
         steer = other.steer;
+        steerKey = other.steerKey;
         drift = other.drift;
         driftLatch = other.driftLatch;
         charge = other.charge;

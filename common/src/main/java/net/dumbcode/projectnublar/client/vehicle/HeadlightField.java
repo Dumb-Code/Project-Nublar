@@ -174,7 +174,10 @@ public final class HeadlightField {
         /** The level of the light block that the field has there; 0 = it has none there now. */
         private int laid;
 
-        /** Every level that the field has laid there, one bit each. */
+        /**
+         * Every level that the field has laid there, one bit each. A block that the server puts
+         * there clears them: a light block is then the server's own, however bright it is.
+         */
         private int everLaid;
 
         /** The level that the vehicles want in this tick, the highest one of all; 0 = none. */
@@ -283,6 +286,30 @@ public final class HeadlightField {
         LEVEL.level = null;
     }
 
+    /**
+     * Notes that the server has put a block into a place. When that is a light block, it stays
+     * there after the vehicle has gone, also when it is as bright as one of the headlights.
+     *
+     * @param pos the place
+     */
+    public static void serverPut(BlockPos pos) {
+        FIELD.giveUp(pos);
+    }
+
+    /**
+     * Notes that the server has sent a chunk, for the first time or again. The light blocks in it
+     * stay as those of {@link #serverPut}.
+     *
+     * @param chunkX the place of the chunk
+     * @param chunkZ the place of the chunk
+     */
+    public static void serverSentChunk(int chunkX, int chunkZ) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) {
+            FIELD.giveUpChunk(level, chunkX, chunkZ);
+        }
+    }
+
     // ---- The vehicles ----
 
     /**
@@ -361,10 +388,10 @@ public final class HeadlightField {
             Cell cell = cells.get(i);
             cell.wanted = 0;
             check(world, cell);
-            if (looks && cell.laid > 0 && !shines(world, cell)) {
-                // The light block stays, and its light is worked out anew before the next frame.
-                clearLight(world, cell);
-                world.checkLight(cell.pos);
+            if (looks && cell.laid > 0 && mendLight(world, cell)) {
+                // The light block stays, and its light is whole again before the next frame.
+                noteSections(cell.pos, cell.laid);
+                changed = true;
             }
         }
         if (realLight) {
@@ -431,6 +458,34 @@ public final class HeadlightField {
     private static int blocksOutside(int block, int section) {
         int first = (section << 4) - 1;
         return Math.max(Math.max(first - block, block - (first + 17)), 0);
+    }
+
+    /** Gives a cell to the server, which has put a block of its own there. */
+    void giveUp(BlockPos pos) {
+        Cell cell = cellAt(pos);
+        if (cell != null) {
+            cell.everLaid = 0;
+        }
+    }
+
+    /**
+     * Gives those cells of a chunk to the server in which it has a light block of its own. The
+     * others stay watched, for an answer to the player can still bring their light blocks back.
+     *
+     * @param blocks the blocks of the level, with those of the new chunk
+     * @param chunkX the place of the chunk
+     * @param chunkZ the place of the chunk
+     */
+    void giveUpChunk(BlockGetter blocks, int chunkX, int chunkZ) {
+        for (int i = 0; i < cells.size(); i++) {
+            Cell cell = cells.get(i);
+            boolean isInside =
+                    SectionPos.blockToSectionCoord(cell.pos.getX()) == chunkX
+                            && SectionPos.blockToSectionCoord(cell.pos.getZ()) == chunkZ;
+            if (isInside && cell.ownLevel(blocks.getBlockState(cell.pos)) > 0) {
+                cell.everLaid = 0;
+            }
+        }
     }
 
     /** Looks whether the light block of a cell is still there, or is there again. */
@@ -589,33 +644,76 @@ public final class HeadlightField {
     }
 
     /**
-     * Returns whether the light around a cell is in order: straight through the air it loses one
-     * level per block. It is not after the server has sent the light of a section, because the
-     * server does not know the cell. The look goes on in each direction to the first block of the
-     * next section.
+     * Brings the light of a cell back where the server has taken it away. The server does not know
+     * the cell, and the light that it sends for a section takes the place of all light in there.
+     * The light engine does not look at such a section by itself. So the light has a break at a
+     * side of the section, wherever it came in: also round a corner or round a wall. The dark place
+     * at each break is worked out anew, and from there the light goes on. Light that is in order is
+     * only read.
+     *
+     * @return whether light was missing
      */
-    private boolean shines(World world, Cell cell) {
-        for (Direction direction : DIRECTIONS) {
-            cursor.set(cell.pos);
-            boolean sameSection = true;
-            for (int level = cell.laid - 1; level > 0 && sameSection; level--) {
-                cursor.move(direction);
-                if (!isAir(world.block(cursor))) {
-                    break;
-                }
-                if (world.light(cursor) < level) {
-                    return false;
-                }
-                sameSection = isInSection(cursor, cell.pos);
-            }
+    private boolean mendLight(World world, Cell cell) {
+        boolean missing = world.light(cell.pos) < cell.laid;
+        if (missing) {
+            world.checkLight(cell.pos);
         }
-        return true;
+        for (Direction direction : DIRECTIONS) {
+            missing |= mendBorder(world, cell, direction);
+        }
+        return missing;
     }
 
-    private static boolean isInSection(BlockPos pos, BlockPos other) {
-        return pos.getX() >> 4 == other.getX() >> 4
-                && pos.getY() >> 4 == other.getY() >> 4
-                && pos.getZ() >> 4 == other.getZ() >> 4;
+    /**
+     * Mends the light along the next border between sections in one direction. The light of a cell
+     * goes less far than a section is wide, so it never comes to a second border there.
+     */
+    private boolean mendBorder(World world, Cell cell, Direction direction) {
+        Direction.Axis axis = direction.getAxis();
+        int inSection = cell.pos.get(axis) & 15;
+        boolean goesUp = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        int way = goesUp ? 15 - inSection : inSection;
+        // So far to the sides the light still has a level for the first block behind the border.
+        int reach = cell.laid - 2 - way;
+        if (reach < 0) {
+            return false;
+        }
+        BlockPos border = cell.pos.relative(direction, way);
+        int reachX = axis == Direction.Axis.X ? 0 : reach;
+        int reachY = axis == Direction.Axis.Y ? 0 : reach;
+        int reachZ = axis == Direction.Axis.Z ? 0 : reach;
+        boolean missing = false;
+        for (BlockPos pos : BlockPos.withinManhattan(border, reachX, reachY, reachZ)) {
+            if (pos.distManhattan(border) > reach) {
+                // The places come from near to far.
+                break;
+            }
+            BlockPos beyond = cursor.setWithOffset(pos, direction);
+            int more = world.light(pos) - world.light(beyond);
+            // Light loses one level or more from each place to the next one.
+            if (more > 1 && more > lostInto(world, pos, beyond, direction)) {
+                world.checkLight(beyond);
+                missing = true;
+            } else if (more < -1 && -more > lostInto(world, beyond, pos, direction.getOpposite())) {
+                world.checkLight(pos);
+                missing = true;
+            }
+        }
+        return missing;
+    }
+
+    /**
+     * Returns how many levels light loses on its way from a place into the next one. Where no chunk
+     * is loaded it loses all.
+     */
+    private static int lostInto(World world, BlockPos from, BlockPos to, Direction direction) {
+        BlockState beside = world.block(from);
+        BlockState block = world.block(to);
+        if (beside.is(Blocks.VOID_AIR) || block.is(Blocks.VOID_AIR)) {
+            return LightEngine.MAX_LEVEL;
+        }
+        int lost = Math.max(block.getLightDampening(), 1);
+        return lostBetween(beside, block, direction.getOpposite(), lost);
     }
 
     /**

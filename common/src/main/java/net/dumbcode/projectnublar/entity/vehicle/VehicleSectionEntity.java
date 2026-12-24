@@ -164,8 +164,7 @@ public class VehicleSectionEntity extends Entity {
         VehicleEntity parent = parent();
         return parent == null
                 ? InteractionResult.PASS
-                : parent.interact(
-                        player, hand, position().add(location).subtract(parent.position()));
+                : VehicleInteract.interact(parent, this, player, hand, location);
     }
 
     @Override

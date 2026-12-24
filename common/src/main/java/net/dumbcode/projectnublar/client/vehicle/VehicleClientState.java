@@ -49,7 +49,8 @@ public final class VehicleClientState {
 
     /** Passes one client tick on to every part. */
     void tick(VehicleEntity vehicle) {
-        wheels.tick(vehicle);
+        // The body looked at the ground one tick ago, so the wheels need no search of their own.
+        wheels.tick(vehicle, body.seenGround());
         body.tick(vehicle);
         loops.tick(vehicle);
         radio.tick(vehicle);

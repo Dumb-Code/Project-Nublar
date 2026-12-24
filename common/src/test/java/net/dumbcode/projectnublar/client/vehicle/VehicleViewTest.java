@@ -16,6 +16,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.saveddata.maps.MapId;
@@ -171,6 +172,39 @@ class VehicleViewTest {
             assertEquals(expected, VehicleView.boostFelt(car, true), "the driver, tick " + tick);
             assertEquals(expected, passenger.boostSeen(true, jeep), "the passenger, tick " + tick);
         }
+    }
+
+    /** The server stops the car, and with it the pull; a new driver has none yet either. */
+    @Test
+    void aPassengersViewClosesInASlipstreamAsSoonAsTheDriverIsGone() {
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        int nobody = 0;
+        int driver = 7;
+        int another = 8;
+        for (int next : new int[] {nobody, another, driver}) {
+            VehicleView view = new VehicleView();
+            for (int tick = 0; tick < 60; tick++) {
+                watch(view, driver, CarModel.SLIPSTREAM);
+            }
+            assertEquals(0.15, view.boostSeen(true, jeep));
+            assertEquals(6.6, view.opening(), 0.01);
+
+            // With the same driver the car has only left the slipstream, which pulls on for a time.
+            double expected = next == driver ? 0.15 : 0.0;
+            for (int tick = 1; tick <= 20; tick++) {
+                watch(view, next, 0);
+                assertEquals(expected, view.boostSeen(true, jeep), next + ", tick " + tick);
+            }
+            assertEquals(next == driver ? 6.6 : 0.05, view.opening(), 0.05, "driver " + next);
+        }
+    }
+
+    /** One tick of a passenger who sits in a car with this driver. */
+    private static void watch(VehicleView view, int driver, int flags) {
+        view.watchDriver(driver);
+        view.watchBoost(flags, SLIPSTREAM);
+        double boost = view.boostSeen(true, VehicleHandling.JEEP_START);
+        view.open(VehicleView.wantedOpening(boost, 0.0, false));
     }
 
     /** The view of a passenger who has seen these bits for so many ticks. */
@@ -355,6 +389,22 @@ class VehicleViewTest {
         assertEquals(Y + 2.45, view.y(), CLOSE);
     }
 
+    /** The search reads up to 12 blocks in each frame. */
+    @Test
+    void onlyTheViewOverTheWheelLooksForACeiling() {
+        assertTrue(Mode.WHEEL.needsCeiling());
+        assertFalse(Mode.OUTSIDE.needsCeiling());
+        assertFalse(Mode.VANILLA.needsCeiling());
+
+        // The two views from outside do not go lower under one that another frame has found.
+        VehicleView view = at(VehicleKind.JEEP, 0.0F, 0.0, 0.0);
+        view.ride().highest = 1.0;
+        view.place(Mode.OUTSIDE);
+        assertPlace(X, Y + 1.57, Z, view);
+        view.lookBack();
+        assertPlace(X, Y + 2.2, Z - 3.29, view);
+    }
+
     /** The right wheels are on a ledge, and a wall can stand 1.40 to the left of the middle. */
     @Test
     void theDriverCameraStaysInTheCarWhenItLeansTowardAWall() {
@@ -525,6 +575,39 @@ class VehicleViewTest {
         assertFalse(VehicleView.wheelMode(0, CameraType.THIRD_PERSON_FRONT, true, free, false));
         assertFalse(VehicleView.wheelMode(1, CameraType.FIRST_PERSON, true, free, false));
         assertFalse(VehicleView.wheelMode(-1, CameraType.FIRST_PERSON, true, free, false));
+    }
+
+    /** They fly where the player looks, and in a drift the view over the wheel looks elsewhere. */
+    @Test
+    void wheelModeEndsWithAnItemInAHandThatFliesOffAtTheClick() {
+        ItemStack nothing = ItemStack.EMPTY;
+        ItemStack torch = new ItemStack(Items.TORCH);
+        List<Item> thrown =
+                List.of(
+                        Items.SNOWBALL,
+                        Items.EGG,
+                        Items.ENDER_PEARL,
+                        Items.EXPERIENCE_BOTTLE,
+                        Items.SPLASH_POTION,
+                        Items.LINGERING_POTION,
+                        Items.WIND_CHARGE,
+                        Items.FISHING_ROD);
+        for (Item item : thrown) {
+            ItemStack stack = new ItemStack(item);
+            assertFalse(VehicleView.handsStayOnWheel(false, stack, torch), "main hand: " + item);
+            assertFalse(VehicleView.handsStayOnWheel(false, torch, stack), "other hand: " + item);
+            // He still sits inside the door, as with any other item that he only holds.
+            assertTrue(RiderPose.handsAreFree(false, stack, nothing), item::toString);
+        }
+
+        List<Item> carried =
+                List.of(Items.BOW, Items.BREAD, Items.TRIDENT, Items.ARROW, Items.FIREWORK_ROCKET);
+        for (Item item : carried) {
+            ItemStack stack = new ItemStack(item);
+            assertTrue(VehicleView.handsStayOnWheel(false, stack, torch), item::toString);
+            assertTrue(VehicleView.handsStayOnWheel(false, nothing, stack), item::toString);
+            assertFalse(VehicleView.handsStayOnWheel(true, stack, nothing), "in use: " + item);
+        }
     }
 
     @Test

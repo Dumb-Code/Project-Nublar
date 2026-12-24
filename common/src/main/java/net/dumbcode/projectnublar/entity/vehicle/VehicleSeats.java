@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.vehicle;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -172,7 +173,15 @@ public final class VehicleSeats {
             vehicle.riders.lastSeat = seat;
             before.stopRiding();
         }
-        vehicle.savedSeats.put(rider.getUUID(), seat);
+        saveSeat(vehicle, rider.getUUID(), seat);
+    }
+
+    /** Saves the seat of a player with the vehicle. No rider loses his own saved seat by it. */
+    static void saveSeat(VehicleEntity vehicle, UUID player, int seat) {
+        vehicle.savedSeats.put(
+                player,
+                seat,
+                other -> vehicle.hasPassenger(rider -> rider.getUUID().equals(other)));
     }
 
     /**
@@ -221,7 +230,7 @@ public final class VehicleSeats {
         }
         if (seat != SavedSeats.NONE) {
             writeSeat(vehicle, seat, passenger.getId());
-            vehicle.savedSeats.put(passenger.getUUID(), seat);
+            saveSeat(vehicle, passenger.getUUID(), seat);
         }
     }
 

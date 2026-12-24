@@ -98,6 +98,43 @@ public final class VehicleLightGameTests {
                 .thenSucceed();
     }
 
+    /** The first driver has switched the lights off. Both change places between two ticks. */
+    public static void aNewDriverInTheSameTickGetsLightsThatWorkByThemselves(
+            GameTestHelper helper) {
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
+        setTime(helper, MIDNIGHT);
+        ServerPlayer first = VehicleTestRig.connectedDriver(helper, jeep).player();
+        ServerPlayer second =
+                VehicleTestRig.connectedPlayer(helper, new BlockPos(4, 1, 4)).player();
+        VehicleActionPayload key =
+                new VehicleActionPayload(jeep.getId(), VehicleActionPayload.LIGHTS);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            key.handle(first);
+                            assertLights(helper, jeep, false, "after the key");
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            assertLights(helper, jeep, false, "two ticks after the key");
+                            first.stopRiding();
+                            jeep.setRider(0, second);
+                            helper.assertTrue(jeep.driver() == second, "he did not get in");
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            assertLights(helper, jeep, true, "with the new driver");
+                            key.handle(second);
+                        })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> assertLights(helper, jeep, false, "after the new driver's key"))
+                .thenSucceed();
+    }
+
     public static void brakingSetsTheBrakeBit(GameTestHelper helper) {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         VehicleTestRig.mockDriver(helper, jeep);

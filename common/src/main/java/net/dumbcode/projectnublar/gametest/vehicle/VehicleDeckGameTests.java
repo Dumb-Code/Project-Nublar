@@ -243,6 +243,50 @@ public final class VehicleDeckGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The truck has driven on, and he comes down where its deck was some ticks ago. He falls to the
+     * road: the server counts his fall and his time in the air, and the truck can hit him. Whoever
+     * stands at the same place sees the truck late.
+     */
+    public static void whoFallsBehindADrivingTruckIsNotOnItsDeck(GameTestHelper helper) {
+        VehicleDriveGameTests.layRoad(helper, TRACK_LENGTH);
+        VehicleEntity truck =
+                VehicleDriveGameTests.onRoad(helper, VehicleKind.TRUCK, 14.5, LANE, EAST, 10.0);
+        VehicleTestRig.mockDriver(helper, truck);
+        Vec3 beside = helper.absoluteVec(Vec3.atBottomCenterOf(BESIDE));
+        VehicleTestGuest falls = VehicleTestGuest.join(helper, beside);
+        VehicleTestGuest stands = VehicleTestGuest.join(helper, beside);
+        int[] resets = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        10,
+                        () -> {
+                            falls.setPos(on(truck, new Vec3(-12.0, DECK, 0.6)));
+                            falls.setOnGround(false);
+                            falls.fallDistance = 4.0;
+                            resets[0] = falls.flightResets();
+                            stands.setPos(on(truck, new Vec3(-12.0, DECK, -0.6)));
+                            stands.setOnGround(true);
+                            helper.assertFalse(
+                                    VehicleDeck.standsOn(falls, truck), "the server has him on it");
+                            helper.assertTrue(
+                                    VehicleDeck.standsOn(stands, truck),
+                                    "the deck was never where the two are");
+                        })
+                .thenExecuteAfter(
+                        5,
+                        () -> {
+                            helper.assertFalse(
+                                    VehicleDeck.immune(truck, falls), "the truck spares him");
+                            helper.assertValueEqual(
+                                    falls.flightResets(), resets[0], "words that he does not fly");
+                            helper.assertTrue(
+                                    falls.fallDistance >= 4.0,
+                                    "his fall is only " + falls.fallDistance);
+                        })
+                .thenSucceed();
+    }
+
     private static List<VehicleTestWalker> inBothOrders(
             GameTestHelper helper, VehicleEntity vehicle, Vec3 point) {
         return Stream.of(VehicleTestWalker.Order.values())

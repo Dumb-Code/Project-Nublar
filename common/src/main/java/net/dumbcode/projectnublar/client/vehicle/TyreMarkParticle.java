@@ -17,11 +17,13 @@ import net.minecraft.core.particles.ParticleLimit;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
 /**
  * One square of a tyre mark. It lies flat on the ground, shows its part of the print and fades in
- * 10 seconds. When the block under it goes, it goes too.
+ * 10 seconds, or sooner when a crowd of vehicles needs its room. When the block under it goes, it
+ * goes too.
  */
 class TyreMarkParticle extends VehicleParticle {
     /** The most squares of all vehicles that live at a time. */
@@ -68,6 +70,11 @@ class TyreMarkParticle extends VehicleParticle {
     /** In which of the ticks it looks, so that not all marks look in the same one. */
     private final int lookTick;
 
+    /** The room that it shares with all other squares, and its number there. */
+    private TyreMarkRule.@Nullable Room room;
+
+    private long number;
+
     TyreMarkParticle(
             ClientLevel level,
             double x,
@@ -96,10 +103,22 @@ class TyreMarkParticle extends VehicleParticle {
                 .rotateX((float) (-Math.PI / 2.0));
     }
 
+    /** Takes its place among the squares of all vehicles. Without it the square is alone. */
+    void takeRoom(TyreMarkRule.Room shared) {
+        room = shared;
+        number = shared.add();
+    }
+
+    private float pushedOut() {
+        return room == null ? 0.0F : room.pushedOut(number);
+    }
+
     /** A mark lies still. */
     @Override
     public void tick() {
-        if (age++ >= lifetime || (age % LOOK_TICKS == lookTick && !hasGround(level))) {
+        if (age++ >= lifetime
+                || pushedOut() >= 1.0F
+                || (age % LOOK_TICKS == lookTick && !hasGround(level))) {
             remove();
         }
     }
@@ -115,10 +134,13 @@ class TyreMarkParticle extends VehicleParticle {
         return Math.abs(ground.getY() + top - groundTop) <= SAME_HEIGHT;
     }
 
-    /** A mark gets weaker by the same step in each tick, down to the last that still shows. */
+    /**
+     * A mark gets weaker by the same step in each tick, down to the last that still shows. One that
+     * has to make room does so with each new square.
+     */
     @Override
     protected float fade(float life) {
-        return 1.0F - (1.0F - LAST_SHARE) * life;
+        return 1.0F - (1.0F - LAST_SHARE) * Math.max(life, pushedOut());
     }
 
     @Override

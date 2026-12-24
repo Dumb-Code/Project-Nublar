@@ -43,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.waypoints.TrackedWaypoint;
 import net.minecraft.world.waypoints.TrackedWaypointManager;
@@ -58,6 +59,10 @@ public final class VehicleRiderGameTests {
     private static final BlockPos BESIDE = new BlockPos(4, 1, 4);
     private static final int TRACK_LENGTH = 64;
     private static final float EAST = -90.0F;
+
+    /** Chunks west of the test to the Jeep that unloads; other tests use 640 to 960. */
+    private static final int FAR_CHUNKS_WEST = 1024;
+
     private static final double EXACT = 1.0E-3;
     private static final float FULL_HEALTH = 20.0F;
 
@@ -211,24 +216,74 @@ public final class VehicleRiderGameTests {
 
     // ---- Leaving the game and coming back ----
 
+    /** A real unload: the empty Jeep goes to the disk with its chunk and comes back from there. */
     public static void
             aPlayerWhoLeavesAloneLeavesOneJeepInTheSavedChunkAndNoVehicleInHisSavedPlayerData(
                     GameTestHelper helper) {
-        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
-        ServerPlayer driver = VehicleTestRig.connectedDriver(helper, jeep).player();
-        VehicleTestGuest.leave(helper, driver);
+        VehicleBaseGameTests.FarVehicle far =
+                new VehicleBaseGameTests.FarVehicle(helper, VehicleKind.JEEP, FAR_CHUNKS_WEST);
+        ServerPlayer[] driver = new ServerPlayer[1];
+        far.force(far.chunks, true);
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        VehicleTestRig.patiently(
+                                () -> VehicleBaseGameTests.assertTicking(helper, far.chunks)))
+                .thenExecute(() -> {
+                    far.build();
+                    VehicleEntity jeep = far.vehicle();
+                    driver[0] = VehicleTestRig.connectedDriver(helper, jeep).player();
+                    VehicleTestGuest.leave(helper, driver[0]);
+                    helper.assertFalse(
+                            VehicleTestGuest.saved(helper, driver[0]).contains("RootVehicle"),
+                            "a vehicle is in the player's file");
+                    helper.assertFalse(jeep.isRemoved(), "the Jeep went with him");
+                    helper.assertTrue(
+                            jeep.getPassengers().isEmpty(), "somebody still sits in the Jeep");
+                    far.force(far.chunks, false);
+                })
+                .thenWaitUntil(() ->
+                        VehicleTestRig.patiently(() ->
+                                helper.assertTrue(
+                                        far.vehicle().isRemoved(), "the Jeep is still loaded")))
+                .thenExecute(() -> far.force(far.chunks, true))
+                .thenWaitUntil(() ->
+                        VehicleTestRig.patiently(() -> {
+                            VehicleBaseGameTests.assertTicking(helper, far.chunks);
+                            helper.assertTrue(far.isBack(), "the Jeep did not come back");
+                        }))
+                .thenExecute(() -> {
+                    try {
+                        assertCameBackOnceWithTheSeatOf(helper, far.vehicle(), driver[0]);
+                    } finally {
+                        far.clear();
+                    }
+                })
+                .thenSucceed();
+    }
 
-        CompoundTag saved = VehicleTestGuest.saved(helper, driver);
-        helper.assertFalse(saved.contains("RootVehicle"), "a vehicle is in the player's file");
-        helper.assertFalse(jeep.isRemoved(), "the Jeep went with him");
-        helper.assertTrue(jeep.shouldBeSaved(), "the chunk does not save the Jeep");
-        helper.assertTrue(jeep.getPassengers().isEmpty(), "somebody still sits in the Jeep");
-        helper.assertValueEqual(vehicles(helper).size(), 1, "vehicles in the test");
+    /** Checks a Jeep that came from the disk, and lets its driver come back into it. */
+    private static void assertCameBackOnceWithTheSeatOf(
+            GameTestHelper helper, VehicleEntity jeep, ServerPlayer driver) {
+        ServerLevel level = helper.getLevel();
+        AABB room = jeep.getBoundingBox().inflate(16.0);
+        helper.assertValueEqual(
+                level.getEntitiesOfClass(VehicleEntity.class, room, Entity::isAlive).size(),
+                1,
+                "vehicles after the reload");
+        helper.assertValueEqual(
+                level.getEntitiesOfClass(VehicleSectionEntity.class, room, Entity::isAlive).size(),
+                8,
+                "sections after the reload");
+        helper.assertTrue(jeep.getPassengers().isEmpty(), "somebody came back with the Jeep");
         helper.assertValueEqual(
                 save(helper, jeep).getCompoundOrEmpty("Seats").getIntOr(driver.getStringUUID(), -1),
                 0,
-                "his seat in the saved Jeep");
-        helper.succeed();
+                "his seat in the Jeep from the disk");
+
+        VehicleTestGuest back = VehicleTestGuest.comeBack(helper, driver);
+        helper.assertTrue(back.getVehicle() == jeep, "he is not in the Jeep");
+        helper.assertValueEqual(jeep.seatOf(back), 0, "his seat");
+        VehicleTestGuest.leave(helper, back);
     }
 
     public static void oneOfTwoRidersLeavesAndTheJeepKeepsTheOther(GameTestHelper helper) {
@@ -794,7 +849,7 @@ public final class VehicleRiderGameTests {
     }
 
     /** Checks where somebody stands, seen from the place of the vehicle. */
-    private static void assertStandsAt(
+    static void assertStandsAt(
             GameTestHelper helper,
             Entity who,
             VehicleEntity vehicle,
@@ -813,7 +868,7 @@ public final class VehicleRiderGameTests {
      * Checks that no part of the solid body is where somebody stands. {@code noCollision} cannot
      * tell that: the body is not solid to whoever is in it already.
      */
-    private static void assertClearOf(
+    static void assertClearOf(
             GameTestHelper helper, Entity who, VehicleEntity vehicle, String name) {
         for (int index = 0; index < vehicle.spec().sections().size(); index++) {
             VehicleSectionEntity section = vehicle.section(index);
@@ -824,7 +879,7 @@ public final class VehicleRiderGameTests {
         }
     }
 
-    private static void assertHealth(GameTestHelper helper, LivingEntity who, float expected) {
+    static void assertHealth(GameTestHelper helper, LivingEntity who, float expected) {
         helper.assertValueEqual(
                 who.getHealth(), expected, "the health of " + who.getPlainTextName());
     }
@@ -903,7 +958,7 @@ public final class VehicleRiderGameTests {
         return vehicle;
     }
 
-    private static void assertDot(
+    static void assertDot(
             GameTestHelper helper, List<Packet<?>> sent, VehicleEntity vehicle, boolean expected) {
         helper.assertValueEqual(
                 bar(sent).shown(vehicle).isPresent(), expected, "whether he has the dot");

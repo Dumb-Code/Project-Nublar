@@ -429,7 +429,8 @@ public final class BodyMotion {
         if (first) {
             pitch = wantedPitch;
             roll = wantedRoll;
-            height = ground.chassisHeight();
+            cameFromCable = tick.hangs;
+            height = firstHeight(tick);
         } else {
             turn(tick, drawnY);
             boolean tilted = Math.abs(wantedPitch - pitch) > SETTLED;
@@ -499,7 +500,11 @@ public final class BodyMotion {
         if (fallsOff && !fell) {
             edgeY = tick.oldY;
         }
-        if (first || !flies) {
+        if (first && flies) {
+            // A car that comes into view in its flight has brought its pitch along.
+            airTicks = PITCH_DELAY_TICKS + 1;
+        }
+        if (!flies) {
             wantedPitch = ground.pitchDegrees();
             wantedRoll = ground.rollDegrees();
         } else if (tick.hangs || !tick.pitchComesLate || airTicks > PITCH_DELAY_TICKS) {
@@ -584,6 +589,17 @@ public final class BodyMotion {
     }
 
     // ---- The height ----
+
+    /**
+     * Returns how far above the vehicle's place a model stands that has just come into view. One in
+     * the air is where the vehicle is, also when its wheels can reach the ground far below it.
+     */
+    private double firstHeight(Tick tick) {
+        if (tick.hangs) {
+            return RiderSeats.heightOnTheCable(kind.spec(), pitch);
+        }
+        return flies ? Math.max(0.0, stance.highest(pitch, roll) - tick.y) : ground.chassisHeight();
+    }
 
     /**
      * Returns the height of the model in the world. On the ground it stands on the wheels that fit
@@ -751,6 +767,11 @@ public final class BodyMotion {
     }
 
     // ---- What a frame reads ----
+
+    /** Returns the ground under the vehicle in its last tick, and a road before the first one. */
+    GroundKind seenGround() {
+        return seenGround == null ? GroundKind.ROAD : seenGround;
+    }
 
     /** Returns the drawn tilt along the length in degrees; above 0 the nose is up. */
     double pitchDegrees() {

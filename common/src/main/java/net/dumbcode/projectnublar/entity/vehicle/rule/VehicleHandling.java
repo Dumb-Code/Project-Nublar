@@ -73,8 +73,8 @@ public record VehicleHandling(
     }
 
     /**
-     * Returns the most that the heading of an honest car turns in one tick, over all speeds up to
-     * the boosted top speed, on the ground with the most speed and the most hold.
+     * Returns the most that the heading of an honest car turns in one tick, over all speeds that it
+     * can have, on the ground with the most hold.
      *
      * @param wheelbase the length from the front axle to the rear point, in blocks
      * @return the turn in degrees
@@ -83,8 +83,8 @@ public record VehicleHandling(
         double pull = steering.grip * ground.largestGrip();
         double lock = Math.tan(Math.toRadians(steering.maxWheelAngle));
         // Below this speed the wheel angle is the limit, above it the grip. The turn is largest
-        // where the two meet, or at the boosted top speed when the car never gets that fast.
-        double speed = Math.min(boostedTopSpeed(), Math.sqrt(pull * wheelbase / lock));
+        // where the two meet, or at the highest speed when the car never gets that fast.
+        double speed = Math.min(highestSpeed(), Math.sqrt(pull * wheelbase / lock));
         return Math.toDegrees(speed * lock / wheelbase / TICKS_PER_SECOND);
     }
 
@@ -93,8 +93,31 @@ public record VehicleHandling(
      * ground, never above {@link #MAX_SPEED}.
      */
     double boostedTopSpeed() {
+        return boosted(engine.topSpeed * ground.largestSpeed());
+    }
+
+    /**
+     * Returns the highest speed that this vehicle reaches with its strongest boost on the bottom of
+     * deep water. A server owner can make it faster there than on any ground.
+     */
+    double boostedDeepWaterSpeed() {
+        return boosted(ground.deepWaterSpeed);
+    }
+
+    private double boosted(double speed) {
         double boost = Math.max(drift.driftBoost, slipstream.slipstreamBoost);
-        return Math.min(MAX_SPEED, engine.topSpeed * ground.largestSpeed() * (1.0 + boost));
+        return Math.min(MAX_SPEED, speed * (1.0 + boost));
+    }
+
+    /** Returns the highest speed of all: on the ground, in deep water or on the winch cable. */
+    double highestSpeed() {
+        return Math.max(extras.winchSpeed, Math.max(boostedTopSpeed(), boostedDeepWaterSpeed()));
+    }
+
+    /** Returns the highest speed in reverse, on the ground or in deep water, above 0. */
+    double highestReverseSpeed() {
+        double forward = Math.max(engine.topSpeed * ground.largestSpeed(), ground.deepWaterSpeed);
+        return forward * engine.reverseShare;
     }
 
     private static GroundTable startGround() {

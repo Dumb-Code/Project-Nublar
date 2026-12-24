@@ -209,7 +209,7 @@ final class TestDrive extends VehicleEffects {
     }
 
     @Override
-    void mark(Birth birth, Tread tread, TyreMarkRule.Trail trail, long gameTime) {
+    void mark(Birth birth, Tread tread, TyreMarkRule.Trail trail) {
         marks.add(
                 new Mark(
                         ticks,

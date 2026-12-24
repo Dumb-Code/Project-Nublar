@@ -90,6 +90,12 @@ public final class VehicleDeck {
     /** So far his feet can be beside the outline while he still stands on it, in blocks. */
     private static final double BESIDE_OUTLINE_BLOCKS = 0.6;
 
+    /**
+     * Half the width of a player, and some room more: the vehicle has turned a little since his
+     * client has told his place, so somebody at an edge can seem to stand beside it.
+     */
+    private static final double WORD_HALF_WIDTH = 0.6;
+
     private VehicleDeck() {
         throw new AssertionError("No instances");
     }
@@ -99,7 +105,9 @@ public final class VehicleDeck {
     /**
      * Returns whether an entity stands on top of a vehicle, as nobody's rider. Its feet are on the
      * top of the body, as the body was before the move of this tick. The server also takes a place
-     * where the vehicle was up to a second ago, because a player's client sees it late.
+     * where the vehicle was up to a second ago, because a player's client sees it late. But not for
+     * somebody who falls there: he counts only when the vehicle is still under him, or when he has
+     * stood on it a moment ago.
      *
      * @param entity the entity
      * @param vehicle the vehicle
@@ -111,8 +119,10 @@ public final class VehicleDeck {
         if (vehicle.level().isClientSide()) {
             return heightBefore(entity, vehicle, STANDS_WITHIN_BLOCKS) <= STANDS_WITHIN_BLOCKS;
         }
-        return vehicle.deck.isOrWasUnder(
-                entity, vehicle, STANDS_WITHIN_BLOCKS, STANDS_WITHIN_BLOCKS);
+        return isUnder(entity, vehicle, STANDS_WITHIN_BLOCKS, STANDS_WITHIN_BLOCKS)
+                || ((entity.onGround() || ridesOnTop(vehicle, entity))
+                        && vehicle.deck.wasUnder(
+                                entity, vehicle, STANDS_WITHIN_BLOCKS, STANDS_WITHIN_BLOCKS));
     }
 
     /**
@@ -126,7 +136,8 @@ public final class VehicleDeck {
     private static boolean jumpsOn(VehicleEntity vehicle, ServerPlayer player) {
         return ridesOnTop(vehicle, player)
                 && canBeOnTop(player, vehicle)
-                && vehicle.deck.isOrWasUnder(player, vehicle, SUNK_BLOCKS, JUMP_BLOCKS);
+                && (isUnder(player, vehicle, SUNK_BLOCKS, JUMP_BLOCKS)
+                        || vehicle.deck.wasUnder(player, vehicle, SUNK_BLOCKS, JUMP_BLOCKS));
     }
 
     private static boolean canBeOnTop(Entity entity, VehicleEntity vehicle) {
@@ -168,6 +179,25 @@ public final class VehicleDeck {
         vehicle.deck.spare(entity.getId(), vehicle.level().getGameTime());
     }
 
+    /**
+     * Returns whether the top of a vehicle is under an entity now.
+     *
+     * @param deepest how far the top can be above its feet
+     * @param highest how far its feet can be above the top
+     */
+    private static boolean isUnder(
+            Entity entity, VehicleEntity vehicle, double deepest, double highest) {
+        return heightAbove(
+                        entity,
+                        vehicle,
+                        vehicle.getX(),
+                        vehicle.getY(),
+                        vehicle.getZ(),
+                        vehicle.getYRot(),
+                        deepest)
+                <= highest;
+    }
+
     /** {@link #heightAbove} with the vehicle where it was before the move of this tick. */
     private static double heightBefore(Entity entity, VehicleEntity vehicle, double deepest) {
         return heightAbove(
@@ -188,10 +218,37 @@ public final class VehicleDeck {
             double z,
             float yawDegrees,
             double deepest) {
+        return heightOverBody(
+                vehicle,
+                entity.getX() - x,
+                entity.getY() - y,
+                entity.getZ() - z,
+                entity.getBbWidth() / 2.0,
+                yawDegrees,
+                deepest);
+    }
+
+    /**
+     * Returns how high a place is above the top of the body under it; infinity when no part of the
+     * body is under it.
+     *
+     * @param x blocks to the east of the vehicle's place
+     * @param y blocks above it
+     * @param z blocks to the south of it
+     * @param half half the width of whoever stands there
+     * @param deepest a top that is up to this far above the place still counts as under it
+     */
+    private static double heightOverBody(
+            VehicleEntity vehicle,
+            double x,
+            double y,
+            double z,
+            double half,
+            float yawDegrees,
+            double deepest) {
         double yaw = Math.toRadians(yawDegrees);
         double sin = Math.sin(yaw);
         double cos = Math.cos(yaw);
-        double half = entity.getBbWidth() / 2.0;
         boolean closedRoof = vehicle.coversRiders();
         List<VehicleSpec.Section> sections = vehicle.spec().sections();
         double lowest = Double.POSITIVE_INFINITY;
@@ -200,9 +257,9 @@ public final class VehicleDeck {
             double reach = section.size() / 2.0 + half;
             double east = section.left() * cos - section.forward() * sin;
             double south = section.left() * sin + section.forward() * cos;
-            double height = entity.getY() - y - section.top(closedRoof);
-            if (Math.abs(entity.getX() - x - east) < reach
-                    && Math.abs(entity.getZ() - z - south) < reach
+            double height = y - section.top(closedRoof);
+            if (Math.abs(x - east) < reach
+                    && Math.abs(z - south) < reach
                     && height >= -deepest
                     && height < lowest) {
                 lowest = height;
@@ -340,8 +397,9 @@ public final class VehicleDeck {
     }
 
     /**
-     * Whether a word can be true: he is on that vehicle, and the place is where his own moves have
-     * brought him. That he has left it counts only when others see him on it.
+     * Whether a word can be true: he is on that vehicle, the place is on top of it and not inside,
+     * and it is where his own moves have brought him. That he has left it counts only when others
+     * see him on it.
      */
     private static boolean isTrue(
             DeckPlacePayload word,
@@ -516,25 +574,13 @@ public final class VehicleDeck {
         }
 
         /**
-         * Returns whether the vehicle is under somebody, or was at one of its last places.
+         * Returns whether the vehicle was under somebody at one of its last places.
          *
          * @param deepest how far its top can be above his feet
          * @param highest how far his feet can be above its top
          */
-        private boolean isOrWasUnder(
+        private boolean wasUnder(
                 Entity entity, VehicleEntity vehicle, double deepest, double highest) {
-            double now =
-                    heightAbove(
-                            entity,
-                            vehicle,
-                            vehicle.getX(),
-                            vehicle.getY(),
-                            vehicle.getZ(),
-                            vehicle.getYRot(),
-                            deepest);
-            if (now <= highest) {
-                return true;
-            }
             for (int back = 0; back < places; back++) {
                 int i = Math.floorMod(newest - back, MEMORY_TICKS);
                 double then = heightAbove(entity, vehicle, x[i], y[i], z[i], yaw[i], deepest);
@@ -546,39 +592,35 @@ public final class VehicleDeck {
         }
 
         /**
-         * Returns whether a point on the vehicle is, or was at one of its last places, where
-         * somebody is. His client has him on a vehicle that it draws between two such places; one
-         * that has stood for a second is drawn where it is.
+         * Returns whether a point on top of the vehicle was at one of its last places where
+         * somebody is; the newest of them is its present place. His client has him on a vehicle
+         * that it draws between two such places; one that has stood for a second is drawn where it
+         * is.
          *
          * @param point blocks ahead of the vehicle's place (x), above it (y) and to the left (z)
          */
         private boolean wasAt(VehicleEntity vehicle, Vec3 point, Vec3 somebody) {
             double within = places == 1 ? WORD_AT_REST_WITHIN_BLOCKS : WORD_WITHIN_BLOCKS;
-            if (isAt(
-                    vehicle.getX(),
-                    vehicle.getY(),
-                    vehicle.getZ(),
-                    vehicle.getYRot(),
-                    point,
-                    somebody,
-                    within)) {
-                return true;
-            }
             for (int back = 0; back < places; back++) {
                 int i = Math.floorMod(newest - back, MEMORY_TICKS);
-                if (isAt(x[i], y[i], z[i], yaw[i], point, somebody, within)) {
+                double pointX = VehicleSpec.offsetX(point.x, point.z, yaw[i]);
+                double pointZ = VehicleSpec.offsetZ(point.x, point.z, yaw[i]);
+                double east = x[i] + pointX - somebody.x;
+                double up = y[i] + point.y - somebody.y;
+                double south = z[i] + pointZ - somebody.z;
+                if (east * east + up * up + south * south <= within * within
+                        && isOnTop(vehicle, pointX, point.y, pointZ, yaw[i])) {
                     return true;
                 }
             }
             return false;
         }
 
-        private static boolean isAt(
-                double x, double y, double z, float yaw, Vec3 point, Vec3 somebody, double within) {
-            double east = x + VehicleSpec.offsetX(point.x, point.z, yaw) - somebody.x;
-            double up = y + point.y - somebody.y;
-            double south = z + VehicleSpec.offsetZ(point.x, point.z, yaw) - somebody.z;
-            return east * east + up * up + south * south <= within * within;
+        /** In the deck the others would see him with his legs in the truck. */
+        private static boolean isOnTop(
+                VehicleEntity vehicle, double x, double y, double z, float yaw) {
+            double height = heightOverBody(vehicle, x, y, z, WORD_HALF_WIDTH, yaw, SUNK_BLOCKS);
+            return height <= JUMP_BLOCKS;
         }
 
         private @Nullable Guest guest(int entityId) {

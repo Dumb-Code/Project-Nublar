@@ -10,9 +10,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The sounds of a vehicle that the server plays for everyone near: the horn and the crashes. They
- * follow the vehicle. The server itself measures a crash and counts the horn, so a changed client
- * can neither fake the one nor fill the air with the other. Server thread only.
+ * The sounds of a vehicle that the server plays for everyone near: the horn, the crashes and the
+ * thud of a blow on a closed roof. They follow the vehicle. The server itself measures a crash and
+ * counts the horn, so a changed client can neither fake the one nor fill the air with the other.
+ * Server thread only.
  */
 public final class VehicleNoise {
     /**
@@ -20,7 +21,10 @@ public final class VehicleNoise {
      */
     private static final int HORN_TICKS = 10;
 
-    /** Two crash sounds of one vehicle are never closer together than this many ticks. */
+    /**
+     * Two crash sounds of one vehicle are never closer together than this many ticks. The thud on
+     * its roof is one of them.
+     */
     private static final int CRASH_TICKS = 10;
 
     /** A vehicle that loses this much speed at once has bumped into something, in blocks/s. */
@@ -37,6 +41,8 @@ public final class VehicleNoise {
     private static final double LOUDEST_BUMP = 0.6;
     private static final double SOFTEST_CRASH = 0.7;
     private static final double LOUDEST_CRASH = 1.0;
+
+    private static final double THUD_VOLUME = 1.0;
 
     /**
      * The volume of the horn and of a hard crash of the truck. Its outside view stands up to 18.2
@@ -226,10 +232,24 @@ public final class VehicleNoise {
         return false;
     }
 
-    /** Plays the sound of a hit that cost a speed. */
+    /**
+     * Sounds a blow that the closed roof has kept from a rider, unless the vehicle has just had
+     * another crash sound.
+     *
+     * @param vehicle the vehicle, on the server
+     */
+    static void thud(VehicleEntity vehicle) {
+        if (vehicle.noise.takeCrash(vehicle.level().getGameTime())) {
+            play(vehicle, VehicleInit.CRASH_SLOW_BUMP.get(), THUD_VOLUME);
+        }
+    }
+
+    /** Plays the sound of a hit that cost a speed, unless there has just been a thud. */
     private static void crash(VehicleEntity vehicle, double loss) {
         vehicle.noise.bumpedAt = 0.0;
-        vehicle.noise.nextCrash = vehicle.level().getGameTime() + CRASH_TICKS;
+        if (!vehicle.noise.takeCrash(vehicle.level().getGameTime())) {
+            return;
+        }
         boolean hard = loss >= CRASH_LOSS;
         play(
                 vehicle,
@@ -305,6 +325,19 @@ public final class VehicleNoise {
 
         /** The speed that this bump has left. */
         private double leftByBump;
+
+        /**
+         * Asks for a crash sound at a game time.
+         *
+         * @return false when the last one is less than {@link #CRASH_TICKS} ago
+         */
+        boolean takeCrash(long now) {
+            if (now < nextCrash) {
+                return false;
+            }
+            nextCrash = now + CRASH_TICKS;
+            return true;
+        }
 
         /**
          * Takes the speed and the place of this tick.

@@ -119,6 +119,34 @@ class DeckPlaceTest {
         assertTrue(place.rides());
     }
 
+    /**
+     * He walks from truck 7 onto truck 8, and the server sends the two words in the wrong order.
+     */
+    @Test
+    void thatHeHasLeftTheOldTruckDoesNotTakeHimOffTheNewOne() {
+        place.tell(7, true, -5.0, 0.0, DECK);
+        ride(5);
+        place.tell(8, true, -4.0, 0.0, DECK);
+        place.tell(7, false, 0.0, 0.0, 0.0);
+        assertTrue(place.rides(), "he is off the new truck");
+        assertEquals(8, place.vehicleId());
+        ride(39);
+        assertTrue(place.rides());
+        ride(1);
+        assertFalse(place.rides(), "his client has said nothing for 40 ticks");
+    }
+
+    @Test
+    void inTheRightOrderHeChangesTheTruckTooAndThenLeavesIt() {
+        place.tell(7, true, -5.0, 0.0, DECK);
+        place.tell(7, false, 0.0, 0.0, 0.0);
+        assertFalse(place.rides());
+        place.tell(8, true, -4.0, 0.0, DECK);
+        assertTrue(place.rides());
+        place.tell(8, false, 0.0, 0.0, 0.0);
+        assertFalse(place.rides(), "he stays on the truck that he has left");
+    }
+
     @Test
     void aTeleportIsNoFlightThroughTheAir() {
         place.tell(7, true, -5.0, 0.0, DECK);

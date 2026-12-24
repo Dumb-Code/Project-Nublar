@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleMoveCheck;
@@ -11,10 +13,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SculkSensorBlock;
@@ -23,8 +28,8 @@ import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The GameTests of the sounds that the server sends (F4.3): the horn and the crashes. They read the
- * sound packets that the client of a player beside the vehicle gets.
+ * The GameTests of the sounds that the server sends (F4.3): the horn, the crashes and the thud on a
+ * closed roof. They read the sound packets that the client of a player beside the vehicle gets.
  *
  * <p>The long track is 64 blocks from west to east and 24 wide. Every car looks to the east.
  */
@@ -397,6 +402,46 @@ public final class VehicleSoundGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A Jeep with a closed roof drives into a wall. From then on a zombie strikes at its driver in
+     * each tick, and the roof stops every blow. Its thud is a crash sound too.
+     */
+    public static void theThudOfABlowOnTheRoofComesTenTicksAfterACrash(GameTestHelper helper) {
+        pave(helper);
+        fill(helper, new BlockPos(WALL, 1, 1), new BlockPos(WALL, 3, 22));
+        VehicleEntity jeep = jeepAt(helper, WALL - JEEP_NOSE - 6 * 1.4 - 1.2, LANE);
+        jeep.setVariation(2);
+        VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
+        float health = driver.player().getHealth();
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, BESIDE);
+        Ear ear = new Ear(helper, BEHIND_THE_WALL);
+        helper.startSequence()
+                .thenExecuteAfter(START_TICKS, () -> driver.rollAt(28.0))
+                .thenExecuteFor(
+                        45,
+                        () -> {
+                            driver.honestTicks(CarInput.GAS, 1);
+                            if (!ear.sounds(jeep).isEmpty()) {
+                                zombie.doHurtTarget(helper.getLevel(), driver.player());
+                            }
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            List<Heard> sounds = ear.sounds(jeep);
+                            helper.assertTrue(sounds.size() >= 3, "he heard only " + sounds);
+                            helper.assertValueEqual(sounds.getFirst().name(), CRASH, "the wall");
+                            for (Heard thud : sounds.subList(1, sounds.size())) {
+                                helper.assertValueEqual(thud.name(), BUMP, "a blow on the roof");
+                            }
+                            assertTenTicksApart(helper, sounds);
+                            helper.assertValueEqual(
+                                    driver.player().getHealth(), health, "the driver's health");
+                        })
+                .thenExecute(ear::leave)
+                .thenSucceed();
+    }
+
     // ---- Helpers ----
 
     /** Returns the way in one tick of a car that brakes from 20 blocks per second. */
@@ -438,10 +483,14 @@ public final class VehicleSoundGameTests {
      * both loaders, and he keeps the recording connection of the rig.
      *
      * <p>He stays on the list until {@link #leave}. A test that fails runs no step any more, so the
-     * server itself takes him off when no test has listened for three ticks.
+     * server itself takes him off when no test has listened for three ticks. A server never forgets
+     * an action of its tick, so all players share one, and it holds nobody who has left.
      */
     private static final class Ear {
         private static final int LEAVE_AFTER_TICKS = 3;
+
+        /** The players who listen now, by their server. Only the server thread uses it. */
+        private static final Map<MinecraftServer, List<Ear>> LISTENING = new WeakHashMap<>();
 
         private final GameTestHelper helper;
         private final VehicleTestRig.Connected client;
@@ -462,7 +511,14 @@ public final class VehicleSoundGameTests {
                 ticksWithoutTest = 0;
                 listen();
             });
-            helper.getLevel().getServer().addTickable(this::leaveWithoutTest);
+            LISTENING.computeIfAbsent(helper.getLevel().getServer(), Ear::watch).add(this);
+        }
+
+        /** Makes the list of a server, and lets the server look through it in each tick. */
+        private static List<Ear> watch(MinecraftServer server) {
+            List<Ear> ears = new ArrayList<>();
+            server.addTickable(() -> List.copyOf(ears).forEach(Ear::leaveWithoutTest));
+            return ears;
         }
 
         private void leaveWithoutTest() {
@@ -477,6 +533,7 @@ public final class VehicleSoundGameTests {
         }
 
         private void leave() {
+            LISTENING.get(helper.getLevel().getServer()).remove(this);
             if (online().getPlayers().contains(player)) {
                 online().remove(player);
             }

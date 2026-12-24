@@ -4,22 +4,26 @@ import java.util.List;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * What a vehicle breaks on its way. A fast one breaks the leaves and vines ahead of it, and they
  * cost it some speed. Leaves that a player has placed stay. A log stops the vehicle as any block
- * does. A vehicle of any speed breaks the lily pads that it goes through; they never carry it. What
- * the driver may not break stays.
+ * does, and leaves behind a wall stay. A vehicle of any speed breaks the lily pads that it goes
+ * through; they never carry it. What the driver may not break stays.
  */
 public final class VehicleFoliage {
     /** The most blocks that one vehicle breaks in a tick. */
@@ -36,6 +40,20 @@ public final class VehicleFoliage {
      * the leaves are gone before they could slow it.
      */
     private static final double SEEN_AHEAD = 2.0;
+
+    /**
+     * The way ahead is looked at for a wall along so many lines, from the one side of a vehicle to
+     * the other. They are less than one block apart, so no gap of a block is missed.
+     */
+    private static final int LINES = 5;
+
+    /** The lines are this far inside the sides: a wall that a car drives along is not ahead. */
+    private static final double LINE_INSET = 0.05;
+
+    /** The way between two looks along a line, in blocks. */
+    private static final double LINE_STEP = 0.25;
+
+    private static final double ROUNDING = 1.0E-6;
 
     private static final double TICKS_PER_SECOND = 20.0;
 
@@ -89,8 +107,8 @@ public final class VehicleFoliage {
     }
 
     /**
-     * Returns whether a car drives into leaves or vines that it breaks. The side that runs it asks
-     * this for a car with a player's client.
+     * Returns whether a car drives into leaves or vines that it breaks, with no wall before them.
+     * The side that runs it asks this for a car with a player's client.
      *
      * @param vehicle the vehicle
      * @param speed its speed in blocks per second
@@ -106,6 +124,68 @@ public final class VehicleFoliage {
         return (state.is(BlockTags.LEAVES) || state.is(VehicleInit.VEHICLE_BREAKABLE))
                 && !(state.hasProperty(LeavesBlock.PERSISTENT)
                         && state.getValue(LeavesBlock.PERSISTENT));
+    }
+
+    /**
+     * Returns how far a car can go along one line until something is there that it cannot climb. It
+     * climbs ledges of one block one after another, so a hill or a stair is no wall. Leaves that it
+     * breaks are none either.
+     *
+     * @param level the level; where it is not loaded there is no wall
+     * @param from the start of the line, as high as the car stands
+     * @param aheadX the direction of the line, one block long
+     * @param aheadZ the direction of the line
+     * @param height the height of the car, in blocks
+     * @param farthest how far to look, in blocks
+     * @return the way in blocks, or infinity when there is no wall
+     */
+    static double wayToAWall(
+            CollisionGetter level,
+            Vec3 from,
+            double aheadX,
+            double aheadZ,
+            double height,
+            double farthest) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        double floor = from.y;
+        for (double way = 0.0; way <= farthest; way += LINE_STEP) {
+            int x = Mth.floor(from.x + way * aheadX);
+            int z = Mth.floor(from.z + way * aheadZ);
+            if (way > 0.0 && x == cell.getX() && z == cell.getZ()) {
+                continue;
+            }
+            cell.set(x, 0, z);
+            double top = solidTop(level, cell, floor, floor + height);
+            if (top > floor + VehicleSpec.STEP_HEIGHT + ROUNDING) {
+                return way;
+            }
+            // Where the ground falls the car can be higher than it: the last height counts.
+            floor = Math.max(floor, top);
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /** Returns the top of the highest thing in a block column that stops a car, or -infinity. */
+    private static double solidTop(
+            CollisionGetter level, BlockPos.MutableBlockPos cell, double bottom, double top) {
+        BlockGetter chunk =
+                level.getChunkForCollisions(
+                        SectionPos.blockToSectionCoord(cell.getX()),
+                        SectionPos.blockToSectionCoord(cell.getZ()));
+        if (chunk == null) {
+            return Double.NEGATIVE_INFINITY;
+        }
+        int lowest = Mth.floor(bottom);
+        for (int y = Mth.ceil(top) - 1; y >= lowest; y--) {
+            BlockState state = chunk.getBlockState(cell.setY(y));
+            if (!state.isAir() && !isBreakable(state)) {
+                VoxelShape shape = state.getCollisionShape(chunk, cell);
+                if (!shape.isEmpty()) {
+                    return y + shape.max(Direction.Axis.Y);
+                }
+            }
+        }
+        return Double.NEGATIVE_INFINITY;
     }
 
     /** The breakable blocks in the way of one vehicle, the nearest first. One object is reused. */
@@ -165,6 +245,45 @@ public final class VehicleFoliage {
                         searchColumn(vehicle, x, z, forward);
                     }
                 }
+            }
+            if (!covers && found > 0) {
+                dropBehind(wayToTheWall(vehicle, distances[found - 1]));
+            }
+        }
+
+        /**
+         * Returns how far the nose can go until a wall stops the whole width of a vehicle. When one
+         * line is free there is no wall: past a trunk the car can still slide or steer.
+         *
+         * @param farthest how far to look, in blocks
+         * @return the way in blocks, or infinity
+         */
+        private static double wayToTheWall(VehicleEntity vehicle, double farthest) {
+            VehicleSpec spec = vehicle.spec();
+            float yaw = vehicle.getYRot();
+            double aheadX = VehicleSpec.offsetX(1.0, 0.0, yaw);
+            double aheadZ = VehicleSpec.offsetZ(1.0, 0.0, yaw);
+            double height = 0.0;
+            for (int i = 0; i < spec.sections().size(); i++) {
+                height = Math.max(height, spec.sections().get(i).top(vehicle.coversRiders()));
+            }
+            double side = spec.bodyWidth() / 2.0 - LINE_INSET;
+            double way = 0.0;
+            for (int line = 0; line < LINES && way < Double.POSITIVE_INFINITY; line++) {
+                double left = side * (2.0 * line / (LINES - 1) - 1.0);
+                double x = vehicle.getX() + VehicleSpec.offsetX(spec.nose(), left, yaw);
+                double z = vehicle.getZ() + VehicleSpec.offsetZ(spec.nose(), left, yaw);
+                Vec3 nose = new Vec3(x, vehicle.getY(), z);
+                double free = wayToAWall(vehicle.level(), nose, aheadX, aheadZ, height, farthest);
+                way = Math.max(way, free);
+            }
+            return way;
+        }
+
+        /** Forgets every block that begins behind a wall. */
+        private void dropBehind(double wayToTheWall) {
+            while (found > 0 && distances[found - 1] - half > wayToTheWall) {
+                found--;
             }
         }
 

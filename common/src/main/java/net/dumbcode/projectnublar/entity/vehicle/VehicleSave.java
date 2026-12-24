@@ -83,28 +83,54 @@ final class VehicleSave {
      * first one, a bit of no part is dropped, and a part that the saved order does not name counts
      * as put on last.
      *
+     * <p>A part that a damaged save names before one that it needs moves back to right after that
+     * one. So the Wrench never takes the cab of a truck off while the seats are still in. When the
+     * needed part is not on at all, the part stays and comes off first.
+     *
      * @param spec the kind of vehicle
      * @param savedParts the parts that are on, one bit per part
      * @param savedOrder the bit of each part, as they went on
      */
     static List<Byte> partsOf(VehicleSpec spec, int savedParts, List<Byte> savedOrder) {
         int parts = (savedParts & spec.allParts()) | (1 << VehicleSpec.BODY);
-        List<Byte> order = new ArrayList<>();
-        order.add((byte) VehicleSpec.BODY);
-        int listed = 1 << VehicleSpec.BODY;
+        List<Byte> waiting = new ArrayList<>();
+        int listed = 0;
         for (byte bit : savedOrder) {
             int mask = bit >= 0 && bit < spec.partCount() ? 1 << bit : 0;
             if ((parts & ~listed & mask) != 0) {
-                order.add(bit);
+                waiting.add(bit);
                 listed |= mask;
             }
         }
         for (int bit = 0; bit < spec.partCount(); bit++) {
             if ((parts & ~listed & (1 << bit)) != 0) {
-                order.add((byte) bit);
+                waiting.add((byte) bit);
             }
         }
+
+        List<Byte> order = new ArrayList<>();
+        int placed = 0;
+        while (!waiting.isEmpty()) {
+            byte next = waiting.remove(firstToGoOn(spec, waiting, placed));
+            order.add(next);
+            placed |= 1 << next;
+        }
         return order;
+    }
+
+    /**
+     * Returns the index of the first part in a list whose needed parts are all on. The body needs
+     * none, so it is the first of all. When every part waits for one that is not on the vehicle,
+     * this is the first in the list.
+     */
+    private static int firstToGoOn(VehicleSpec spec, List<Byte> waiting, int placed) {
+        for (int i = 0; i < waiting.size(); i++) {
+            int needs = spec.needs(waiting.get(i));
+            if ((placed & needs) == needs) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     /** Returns a saved variation, or the fallback when this kind has no such one. */

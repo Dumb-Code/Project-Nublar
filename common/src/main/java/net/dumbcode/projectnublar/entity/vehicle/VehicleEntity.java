@@ -191,6 +191,9 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
     /** The place up to which plates and wires have felt this vehicle; null = start anew. */
     private @Nullable Vec3 pressedUpTo;
 
+    /** Whether a move of the driver's client has pressed them since the last tick. */
+    private boolean pressedByMoves;
+
     /**
      * Makes a vehicle with its body only.
      *
@@ -714,27 +717,33 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
         if (isLocalInstanceAuthoritative()) {
             VehicleDrive.tick(this);
             applyEffectsFromBlocks();
+            pressedUpTo = position();
         } else {
             VehicleDrive.follow(this);
-            if (!client) {
+            // At rest once in a tick too: a plate holds only while something presses it.
+            if (!client && !(pressedByMoves && position().equals(pressedUpTo))) {
                 pressBlocksOnTheWay();
             }
         }
-        if (!client) {
-            pressedUpTo = position();
-        }
+        pressedByMoves = false;
     }
 
     /**
      * Presses plates, trips wires and enters portals for a car that a player's client drives, as
-     * vanilla does for a boat. The guard sets such a car from place to place, so the way since the
-     * last tick is not in vanilla's own record.
+     * vanilla does for a boat. The guard sets such a car from place to place, so the way is not in
+     * vanilla's own record.
+     *
+     * <p>The guard calls it for each move that it takes. Vanilla looks at the first 16 blocks of a
+     * way only, and a plate feels a car only while it stands there; so of ten late moves in one
+     * tick each one must count, and not their sum.
      */
-    private void pressBlocksOnTheWay() {
+    void pressBlocksOnTheWay() {
         Vec3 now = position();
         applyEffectsFromBlocks(pressedUpTo == null ? now : pressedUpTo, now);
         // What a piston has written there would press the old plates again when the driver leaves.
         clearMovementThisTick();
+        pressedUpTo = now;
+        pressedByMoves = true;
     }
 
     private void tickWorldAround() {
@@ -828,20 +837,9 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
 
     // ---- Clicks, hits and events ----
 
-    /**
-     * Passes a click on. The clicked place is turned into the vehicle's frame.
-     *
-     * @param location the clicked place, seen from the vehicle's place
-     */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
-        float yaw = getYRot();
-        return VehicleInteract.interact(
-                this,
-                player,
-                hand,
-                VehicleSpec.forwardOf(location.x, location.z, yaw),
-                VehicleSpec.leftOf(location.x, location.z, yaw));
+        return VehicleInteract.interact(this, this, player, hand, location);
     }
 
     /** No fire, mob, arrow or explosion harms a vehicle; only {@link VehicleBuild} decides. */

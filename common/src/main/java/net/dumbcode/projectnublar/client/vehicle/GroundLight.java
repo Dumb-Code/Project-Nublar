@@ -75,7 +75,11 @@ public final class GroundLight {
     private final Placement drawn = new Placement();
     private final TailHalo halo = new TailHalo();
 
-    /** Null while the light is off, so that a dark vehicle holds and draws nothing. */
+    /**
+     * The two lights, made when the lamps first need them. They are large, so the vehicle keeps
+     * them while its lamps are dark: a driver brakes all the time. {@link #road()} and {@link
+     * #shine()} say whether there is light now.
+     */
     private @Nullable LitGround road;
 
     private @Nullable LitGround shine;
@@ -251,6 +255,14 @@ public final class GroundLight {
         }
     }
 
+    /** Runs at the end of each client tick, after every vehicle has had its own. */
+    static void clientTick() {
+        // In a paused game no vehicle ticks, and the picture stays as it is.
+        if (!Minecraft.getInstance().isPaused()) {
+            SHINES.endTick();
+        }
+    }
+
     /**
      * Runs as the last part of each client tick of the vehicle.
      *
@@ -305,6 +317,7 @@ public final class GroundLight {
      */
     void step(VehicleKind vehicleKind, Tick tick, Ground ground) {
         kind = vehicleKind;
+        boolean roadWasDark = roadFade.isDark();
         roadFade.step(tick.lights, tick.softLight, started);
         if (!roadFade.isDark()) {
             if (road == null) {
@@ -316,14 +329,15 @@ public final class GroundLight {
                                 1.0,
                                 ROAD_GRID,
                                 MOST_ROAD_QUADS);
+            } else if (roadWasDark) {
+                road.forget();
             }
             road.step(tick, ground, 1.0);
-        } else {
-            road = null;
         }
 
         double wantedRed = tick.braking ? 2.0 : 1.0;
         boolean glows = tick.tailGlow && (tick.lights || tick.braking);
+        boolean shineWasDark = shineFade.isDark();
         // Who brakes with his lights off has the whole shine at once.
         shineFade.step(glows, tick.redShine, red > 0.0);
         if (glows) {
@@ -343,10 +357,10 @@ public final class GroundLight {
                                 -1.0,
                                 SHINE_GRID,
                                 MOST_SHINE_QUADS);
+            } else if (shineWasDark) {
+                shine.forget();
             }
             shine.step(tick, ground, LightPool.tailLength(red - 1.0));
-        } else {
-            shine = null;
         }
         started = true;
     }
@@ -375,7 +389,7 @@ public final class GroundLight {
     public static void extract(VehicleEntity vehicle, EntityRenderState state, float partialTick) {
         VehicleClientState client = VehicleClientState.of(vehicle);
         GroundLight light = client.ground;
-        if (light.road == null && !light.hasHalos()) {
+        if (light.road() == null && !light.hasHalos()) {
             return;
         }
         float yaw = vehicle.getYRot(partialTick);
@@ -410,12 +424,12 @@ public final class GroundLight {
             return;
         }
         light.dimForPack(isPackInUse());
-        if (light.road != null) {
+        if (light.road() != null) {
             tasks.order(UNDER_ALL)
                     .submitCustomGeometry(
                             poses, LightPicture.headlight(light.kind), light.drawRoad);
         }
-        if (light.shine != null) {
+        if (light.shine() != null) {
             tasks.order(UNDER_ALL)
                     .submitCustomGeometry(poses, LightPicture.tail(light.kind), light.drawShine);
         }
@@ -466,8 +480,9 @@ public final class GroundLight {
      * @param buffer takes the corners
      */
     public void drawRoad(PoseStack.Pose pose, VertexConsumer buffer) {
-        if (road != null) {
-            road.draw(
+        LitGround lit = road();
+        if (lit != null) {
+            lit.draw(
                     pose.pose(),
                     buffer,
                     drawn,
@@ -482,8 +497,9 @@ public final class GroundLight {
      * @param buffer takes the corners
      */
     public void drawShine(PoseStack.Pose pose, VertexConsumer buffer) {
-        if (shine != null) {
-            shine.draw(
+        LitGround lit = shine();
+        if (lit != null) {
+            lit.draw(
                     pose.pose(),
                     buffer,
                     drawn,
@@ -513,7 +529,7 @@ public final class GroundLight {
     /** Returns the light of the headlights on the ground, or null while there is none. */
     @Nullable
     LitGround road() {
-        return road;
+        return roadFade.isDark() ? null : road;
     }
 
     /** Returns whether the rear lamps glow. A far car has its halos also with no shine. */
@@ -524,6 +540,6 @@ public final class GroundLight {
     /** Returns the red shine, or null while there is none. */
     @Nullable
     LitGround shine() {
-        return shine;
+        return shineFade.isDark() ? null : shine;
     }
 }

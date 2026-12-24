@@ -133,21 +133,68 @@ public final class VehicleDeckPlaceGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A truck that drives leaves room for a late client, up to 2 blocks. A place on its bed under
+     * the deck is nearer than that to one who stands on the deck, and so is one with his knees in
+     * it. Over the deck he can be: he jumps.
+     */
+    public static void aPlaceInsideTheDeckOfADrivingTruckIsDropped(GameTestHelper helper) {
+        VehicleDriveGameTests.layRoad(helper, 64);
+        VehicleEntity truck =
+                VehicleDriveGameTests.onRoad(helper, VehicleKind.TRUCK, 14.5, 12.5, -90.0F, 6.0);
+        VehicleTestRig.mockDriver(helper, truck);
+        Deck deck = new Deck(helper, truck);
+        float[] inside = {0.0F, 0.9F, 1.4F};
+        int[] next = new int[1];
+        helper.startSequence()
+                .thenExecuteFor(10, () -> deck.rider.walk(VehicleDeckGameTests.on(truck, PLACE)))
+                .thenExecuteFor(
+                        inside.length,
+                        () -> {
+                            deck.rider.walk(VehicleDeckGameTests.on(truck, PLACE));
+                            deck.tell(true, -5.0F, 0.6F, inside[next[0]]);
+                            next[0]++;
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            helper.assertTrue(
+                                    deck.heard().isEmpty(), "the watcher heard " + deck.heard());
+                            deck.rider.walk(VehicleDeckGameTests.on(truck, PLACE));
+                            deck.tell(true, -5.0F, 0.6F, 1.94F);
+                        })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            deck.assertHeard(true, -5.0F);
+                            deck.watcher.sent().clear();
+                            deck.rider.walk(VehicleDeckGameTests.on(truck, PLACE));
+                            deck.tell(true, -5.0F, 0.6F, 3.0F);
+                        })
+                .thenExecuteAfter(2, () -> deck.assertHeard(true, -5.0F))
+                .thenSucceed();
+    }
+
     private static boolean isWord(Packet<?> packet) {
         return packet instanceof ClientboundCustomPayloadPacket custom
                 && custom.payload() instanceof DeckRiderPayload;
     }
 
-    /** A parked truck, a player on its deck and one who watches him. */
+    /** A truck, a player on its deck and one who watches him. */
     private static final class Deck {
         private final GameTestHelper helper;
         private final VehicleEntity truck;
         private final VehicleTestGuest rider;
         private final VehicleTestRig.Connected watcher;
 
+        /** With a parked truck. */
         private Deck(GameTestHelper helper) {
+            this(helper, VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F));
+        }
+
+        private Deck(GameTestHelper helper, VehicleEntity truck) {
             this.helper = helper;
-            truck = VehicleTestRig.built(helper, VehicleKind.TRUCK, TRUCK_PLACE, 0.0F);
+            this.truck = truck;
             rider = VehicleTestGuest.join(helper, VehicleDeckGameTests.on(truck, PLACE));
             watcher = VehicleTestRig.connectedPlayer(helper, WATCHER);
         }

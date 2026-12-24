@@ -207,7 +207,7 @@ public final class VehiclePaintGameTests {
         VehicleEntity jeep = jeepOfASave(helper, Map.of("number_dye_color", "blue"));
         assertColours(helper, jeep, "null, null, blue, null");
 
-        // He looks along the Jeep and past it, so he aims at its body.
+        // He clicks the middle of the Jeep from the side, so he aims at its door.
         Player player = playerBeside(helper);
         hold(player, Items.DYE.pick(DyeColor.RED), 1);
         click(player, jeep);

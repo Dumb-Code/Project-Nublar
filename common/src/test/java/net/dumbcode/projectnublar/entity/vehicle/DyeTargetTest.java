@@ -197,6 +197,17 @@ class DyeTargetTest {
         assertEquals(DyeAim.Target.NUMBER, aim(jeep, eye, new Vec3(0.76, 1.05, 1.33)));
     }
 
+    /** The ray goes over the solid boxes of the open Jeep, which end at 1.75. */
+    @ParameterizedTest
+    @CsvSource({"1, 1.0", "2, Infinity", "3, 1.0"})
+    void theTopOfABackrestIsAsFarAwayAsItIsAimed(int variation, double expected) {
+        double[] eye = {-0.95, 3.05, 1.62};
+        double[] look = {0.0, -2.13, 0.36};
+
+        double distance = DyeAim.distanceToSeat(DyeTarget.jeep(variation), eye, look);
+        assertEquals(expected, distance, 1.0E-9);
+    }
+
     /** Each ray goes on to a seat or, past the mirror, to the lettering on the hood. */
     @Test
     void theSpareWheelARollAndAMirrorHideWhatIsBehindThem() {

@@ -397,6 +397,7 @@ public class ModLangProvider extends LanguageProvider {
 
         add("message.projectnublar.vehicle.no_room", "Not enough room for the vehicle");
         add("message.projectnublar.vehicle.part_first", "Add the %s first");
+        add("message.projectnublar.vehicle.no_place", "There is no free place for this part");
         add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
 
         // The second name is the driver, or the vehicle when it rolls with no driver.

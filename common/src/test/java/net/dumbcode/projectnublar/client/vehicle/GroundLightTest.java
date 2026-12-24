@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
@@ -73,18 +74,24 @@ class GroundLightTest {
                 car.tick();
                 List<Quad> quads = car.road(1.0F);
                 most = Math.max(most, quads.size());
-                assertEveryLitColumnHasOneQuad(car, quads, 1.0F);
+                assertEveryLitColumnHasOneQuad(car, quads, 1.0F, z -> GROUND);
             }
             assertTrue(most > 400 && most <= 640, kind + " has " + most);
         }
     }
 
-    /** Checks each column whose middle has a strength above 0.02 at the drawn place of a car. */
-    private static void assertEveryLitColumnHasOneQuad(Car car, List<Quad> quads, float partial) {
+    /**
+     * Checks each column whose middle has a strength above 0.02 at the drawn place of a car.
+     *
+     * @param topAtZ the height of the road, which is the same from side to side
+     */
+    private static void assertEveryLitColumnHasOneQuad(
+            Car car, List<Quad> quads, float partial, IntUnaryOperator topAtZ) {
         Map<Long, Integer> count = new HashMap<>();
         for (Quad quad : quads) {
-            count.merge(quad.column(), 1, Integer::sum);
-            assertEquals(GROUND, quad.top(), EXACT);
+            long column = quad.column();
+            count.merge(column, 1, Integer::sum);
+            assertEquals(topAtZ.applyAsInt(BlockPos.getZ(column)), quad.top(), EXACT);
         }
         for (int x = -50; x <= 50; x++) {
             for (int z = -50; z <= 50; z++) {
@@ -132,7 +139,7 @@ class GroundLightTest {
                         0.7 + VehicleSpec.offsetZ(1.75, 0.0, yaw),
                         yaw + 10.0F);
                 for (float partial = 0.0F; partial <= 1.0F; partial += 0.125F) {
-                    assertEveryLitColumnHasOneQuad(car, car.road(partial), partial);
+                    assertEveryLitColumnHasOneQuad(car, car.road(partial), partial, z -> GROUND);
                 }
             }
         }
@@ -142,7 +149,9 @@ class GroundLightTest {
     void theQuadsFaceUp() {
         Car car = new Car(VehicleKind.JEEP, new World(), 0.3, 0.7, 20.0F);
         car.tick();
-        for (Quad quad : car.road(1.0F)) {
+        List<Quad> quads = car.road(1.0F);
+        assertEveryLitColumnHasOneQuad(car, quads, 1.0F, z -> GROUND);
+        for (Quad quad : quads) {
             Corner a = quad.corners[0];
             Corner b = quad.corners[1];
             Corner c = quad.corners[2];
@@ -195,23 +204,27 @@ class GroundLightTest {
             World hump = new World().fill(-20, 64, 12, 20, 64, 12, Blocks.STONE);
             World kerbUp = new World().fill(-20, 64, 9, 20, 64, 60, Blocks.STONE);
             World kerbDown = new World().fill(-20, 63, 9, 20, 63, 60, Blocks.AIR);
-            for (World world : List.of(hump, kerbUp, kerbDown)) {
-                Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
-                car.tick();
-                assertNoColumnIsDarker(car);
-            }
+            assertNoColumnIsDarker(new Car(kind, hump, 0.5, 0.5, 0.0F), z -> z == 12 ? 65 : 64);
+            assertNoColumnIsDarker(new Car(kind, kerbUp, 0.5, 0.5, 0.0F), z -> z >= 9 ? 65 : 64);
+            assertNoColumnIsDarker(new Car(kind, kerbDown, 0.5, 0.5, 0.0F), z -> z >= 9 ? 63 : 64);
         }
     }
 
     @Test
     void onAFlatRoadNoColumnIsInShade() {
         for (VehicleKind kind : VehicleKind.values()) {
-            Car car = new Car(kind, new World(), 0.5, 0.5, 30.0F);
-            car.tick();
-            assertNoColumnIsDarker(car);
+            assertNoColumnIsDarker(new Car(kind, new World(), 0.5, 0.5, 30.0F), z -> GROUND);
         }
     }
 
+    /** Checks that each column of the road that the lamps reach has its light, and all of it. */
+    private static void assertNoColumnIsDarker(Car car, IntUnaryOperator topAtZ) {
+        car.tick();
+        assertEveryLitColumnHasOneQuad(car, car.road(1.0F), 1.0F, topAtZ);
+        assertNoColumnIsDarker(car);
+    }
+
+    /** Checks that each piece of the road that is drawn has all of its light. */
     private static void assertNoColumnIsDarker(Car car) {
         for (Quad quad : car.road(1.0F)) {
             for (Corner corner : quad.corners) {
@@ -363,6 +376,36 @@ class GroundLightTest {
         }
     }
 
+    /** A wall with one open block under it is a wall all the same. The road under it is lit. */
+    @Test
+    void aWallWithAnOpenBlockAtItsFootThrowsItsShade() {
+        World world = new World().fill(-20, 65, 10, 20, 67, 10, Blocks.STONE);
+        for (VehicleKind kind : VehicleKind.values()) {
+            Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
+            car.tick();
+            assertEquals(0.30, car.light(4.0), 0.01);
+            assertEquals(List.of(64.0), tops(car.road(1.0F), 0, 10));
+            assertEquals(0.0, car.light(12.0), EXACT);
+            assertEquals(0.0, car.light(20.0), EXACT);
+        }
+    }
+
+    /** Glass and leaves may hang as low as that wall. A bridge hangs one block higher. */
+    @Test
+    void glassLeavesAndABridgeOverTheRoadThrowNoShade() {
+        World glass = new World().fill(-20, 65, 10, 20, 67, 10, Blocks.GLASS);
+        World leaves = new World().fill(-20, 65, 10, 20, 67, 10, Blocks.OAK_LEAVES);
+        World bridge = new World().fill(-20, 66, 10, 20, 68, 14, Blocks.STONE);
+        for (VehicleKind kind : VehicleKind.values()) {
+            for (World world : List.of(glass, leaves, bridge)) {
+                Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
+                car.tick();
+                assertEquals(0.30, car.light(12.0), 0.01);
+                assertEquals(0.205, car.light(20.0), 0.01);
+            }
+        }
+    }
+
     private static Quad topAt(List<Quad> quads, int x, int z) {
         return quads.stream()
                 .filter(quad -> quad.column() == BlockPos.asLong(x, 0, z))
@@ -392,7 +435,7 @@ class GroundLightTest {
             Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
             car.tick();
             assertNoColumnIsDarker(car);
-            assertEveryLitColumnHasOneQuad(car, car.road(1.0F), 1.0F);
+            assertEveryLitColumnHasOneQuad(car, car.road(1.0F), 1.0F, z -> GROUND);
         }
     }
 
@@ -405,7 +448,7 @@ class GroundLightTest {
             car.tilt(pitch, 0.0);
             car.tick();
             assertNoColumnIsDarker(car);
-            assertEveryLitColumnHasOneQuad(car, car.road(1.0F), 1.0F);
+            assertEveryLitColumnHasOneQuad(car, car.road(1.0F), 1.0F, z -> GROUND);
         }
     }
 
@@ -557,7 +600,7 @@ class GroundLightTest {
             car.tilt(tilt, 0.0);
             car.tick();
             assertNoColumnIsDarker(car);
-            assertEveryLitColumnHasOneQuad(car, car.road(1.0F), 1.0F);
+            assertEveryLitColumnHasOneQuad(car, car.road(1.0F), 1.0F, z -> GROUND);
         }
     }
 
@@ -945,6 +988,69 @@ class GroundLightTest {
         car.tick();
         assertNull(car.light.road());
         assertEquals(56.0 / 255.0, car.shine(1.0F).getFirst().corners[0].alpha, EXACT);
+    }
+
+    /**
+     * A driver brakes and switches his lights again and again, so the large arrays of each light
+     * stay with the vehicle. Nothing of the old light may be in them: a wall that somebody builds
+     * in the dark has its whole shade at once.
+     */
+    @Test
+    void aLightThatComesAgainKeepsItsArraysAndShowsNothingOld() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            World world = new World();
+            Car car = new Car(kind, world, 0.5, 0.5, 0.0F);
+            switchLamps(car, true);
+            LitGround road = car.light.road();
+            LitGround shine = car.light.shine();
+            assertNotNull(road);
+            assertNotNull(shine);
+            for (int time = 0; time < 20; time++) {
+                switchLamps(car, false);
+                assertNull(car.light.road());
+                assertNull(car.light.shine());
+                assertEquals(List.of(), car.road(1.0F));
+                assertEquals(List.of(), car.shine(1.0F));
+                switchLamps(car, true);
+                assertSame(road, car.light.road());
+                assertSame(shine, car.light.shine());
+            }
+
+            switchLamps(car, false);
+            int behind = Mth.floor(0.5 + kind.spec().tailLamps().getFirst().forward()) - 2;
+            world.fill(-20, 64, 8, 20, 66, 8, Blocks.STONE);
+            world.fill(-20, 64, behind, 20, 66, behind, Blocks.STONE);
+            switchLamps(car, true);
+            Car other = new Car(kind, world, 0.5, 0.5, 0.0F);
+            switchLamps(other, true);
+            // The headlights come up in five ticks, and the shine of a brake is whole at once.
+            assertSameLight(other.road(1.0F), car.road(1.0F), 0.2);
+            assertSameLight(other.shine(1.0F), car.shine(1.0F), 1.0);
+        }
+    }
+
+    /** Runs one tick with the lights and the brake on, or with both off. */
+    private static void switchLamps(Car car, boolean on) {
+        car.lamps.lights = on;
+        car.lamps.softLight = on;
+        car.lamps.braking = on;
+        car.tick();
+    }
+
+    /** Checks that a light lies as another one does, with a share of its strength. */
+    private static void assertSameLight(List<Quad> expected, List<Quad> found, double share) {
+        assertFalse(expected.isEmpty());
+        assertEquals(expected.size(), found.size());
+        for (int quad = 0; quad < found.size(); quad++) {
+            for (int i = 0; i < 4; i++) {
+                Corner corner = expected.get(quad).corners[i];
+                Corner same = found.get(quad).corners[i];
+                assertEquals(corner.x, same.x, EXACT);
+                assertEquals(corner.z, same.z, EXACT);
+                String place = "at " + corner.x + ", " + corner.z;
+                assertEquals(share * corner.alpha, same.alpha, STEP, place);
+            }
+        }
     }
 
     @Test

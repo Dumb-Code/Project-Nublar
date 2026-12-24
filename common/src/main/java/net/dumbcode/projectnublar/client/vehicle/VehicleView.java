@@ -16,6 +16,15 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.EggItem;
+import net.minecraft.world.item.EnderpearlItem;
+import net.minecraft.world.item.ExperienceBottleItem;
+import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SnowballItem;
+import net.minecraft.world.item.ThrowablePotionItem;
+import net.minecraft.world.item.WindChargeItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -95,7 +104,15 @@ public final class VehicleView {
         /** The driver's view over the steering wheel. */
         WHEEL,
         /** The view from outside, also the mirrored one. */
-        OUTSIDE
+        OUTSIDE;
+
+        /**
+         * Returns whether the camera goes up with the body of the car, so that it can come into a
+         * ceiling. The search for one reads blocks in each frame, and no other view needs it.
+         */
+        boolean needsCeiling() {
+            return this == WHEEL;
+        }
     }
 
     /** What a frame knows of the vehicle under the camera. One object is reused. */
@@ -117,7 +134,10 @@ public final class VehicleView {
         float viewPitch;
         double eyeUp;
 
-        /** Under a ceiling, how high the camera may be above the vehicle's place. */
+        /**
+         * Under a ceiling, how high the camera may be above the vehicle's place. Only a view with
+         * {@link Mode#needsCeiling} sets and reads it.
+         */
         double highest = Double.POSITIVE_INFINITY;
 
         /** The part of the running tick, 0 to 1. */
@@ -130,6 +150,9 @@ public final class VehicleView {
 
     /** The entity id of the vehicle under the camera; 0 = none. */
     private int vehicleId;
+
+    /** The entity id of its driver; 0 = nobody. */
+    private int driverId;
 
     /** How far the outside view hangs behind the turn of the car, in degrees of yaw. */
     private double lag;
@@ -193,8 +216,38 @@ public final class VehicleView {
                         vehicle.seatOf(player),
                         minecraft.options.getCameraType(),
                         VehicleConfig.looks().driverHands(),
-                        RiderPose.handsAreFree(player),
+                        handsStayOnWheel(
+                                player.isUsingItem(),
+                                player.getMainHandItem(),
+                                player.getOffhandItem()),
                         VehicleKeys.LOOK_BACK.isDown());
+    }
+
+    /**
+     * Returns whether the hands of a driver can stay on the wheel. An item that flies off at the
+     * click goes where the player looks, and in a drift the camera over the wheel looks up to 38
+     * degrees aside of that. So with a snowball in a hand he has the game's own view, as with a
+     * drawn bow, and hits what is in his crosshair.
+     *
+     * @param usesItem whether he uses an item now
+     * @param mainHand the item in his main hand
+     * @param offHand the item in his other hand
+     */
+    static boolean handsStayOnWheel(boolean usesItem, ItemStack mainHand, ItemStack offHand) {
+        return RiderPose.handsAreFree(usesItem, mainHand, offHand)
+                && !fliesAtTheClick(mainHand.getItem())
+                && !fliesAtTheClick(offHand.getItem());
+    }
+
+    /** The game has no common type for these. Arrows and rockets are not thrown by hand. */
+    private static boolean fliesAtTheClick(Item item) {
+        return item instanceof SnowballItem
+                || item instanceof EggItem
+                || item instanceof EnderpearlItem
+                || item instanceof ExperienceBottleItem
+                || item instanceof ThrowablePotionItem
+                || item instanceof WindChargeItem
+                || item instanceof FishingRodItem;
     }
 
     /**
@@ -203,7 +256,7 @@ public final class VehicleView {
      * @param seat the seat of the local player; 0 is the driver's
      * @param camera the view that he has chosen
      * @param handsWanted the setting "driver_hands"
-     * @param handsFree whether he uses no item and holds none that takes both hands
+     * @param handsFree whether his hands can stay on the wheel ({@link #handsStayOnWheel})
      * @param looksBack whether the key for the look back is held
      */
     static boolean wheelMode(
@@ -279,12 +332,20 @@ public final class VehicleView {
      */
     public static @Nullable VehicleView of(
             @Nullable Entity viewer, float partialTick, float yaw, float pitch) {
-        if (!VIEW.look(viewer, partialTick)) {
+        if (viewer == null || !(viewer.getVehicle() instanceof VehicleEntity vehicle)) {
             return null;
+        }
+        Mode mode = modeOf(viewer);
+        if (mode == Mode.VANILLA) {
+            return null;
+        }
+        VIEW.look(vehicle, viewer, partialTick);
+        if (mode.needsCeiling()) {
+            VIEW.ride.highest = RiderSeats.highestForEyes(vehicle, viewer.getX(), viewer.getZ());
         }
         VIEW.ride.viewYaw = yaw;
         VIEW.ride.viewPitch = pitch;
-        return VIEW.place(modeOf(viewer)) ? VIEW : null;
+        return VIEW.place(mode) ? VIEW : null;
     }
 
     /**
@@ -294,9 +355,12 @@ public final class VehicleView {
      * @param partialTick the part of the running tick, 0 to 1
      */
     public static @Nullable VehicleView lookBack(@Nullable Entity viewer, float partialTick) {
-        if (!VehicleKeys.LOOK_BACK.isDown() || !VIEW.look(viewer, partialTick)) {
+        if (!VehicleKeys.LOOK_BACK.isDown()
+                || viewer == null
+                || !(viewer.getVehicle() instanceof VehicleEntity vehicle)) {
             return null;
         }
+        VIEW.look(vehicle, viewer, partialTick);
         VIEW.putOverTheCar(VIEW.ride.kind.spec().rearPoint());
         Vec3 overTheAxle = new Vec3(VIEW.x, VIEW.y, VIEW.z);
         VIEW.lookBack();
@@ -401,6 +465,7 @@ public final class VehicleView {
 
     private void reset(int vehicle) {
         vehicleId = vehicle;
+        driverId = 0;
         lag = 0.0;
         oldLag = 0.0;
         slide = 0.0;
@@ -430,6 +495,7 @@ public final class VehicleView {
         fadeShake();
 
         VehicleHandling handling = vehicle.kind().handling();
+        watchDriver(vehicle.riderId(0));
         watchBoost(vehicle.flags(), handling.slipstream());
         boolean slipstreamView = VehicleConfig.looks().slipstreamView();
         double boost =
@@ -512,8 +578,23 @@ public final class VehicleView {
     }
 
     /**
-     * Takes what the driver tells about boosts. Call it in each tick, also for the driver: a player
-     * who changes seats then keeps the view that he has.
+     * Ends the pull of a slipstream with its driver. Who leaves the wheel, in whatever way, takes
+     * it along: the car rolls on without it, or stops at once when he has left the game. A new
+     * driver has to follow the leader for some time first. Call it before {@link #watchBoost}.
+     *
+     * @param driver the entity id of the driver now; 0 = nobody
+     */
+    void watchDriver(int driver) {
+        if (driver != driverId) {
+            driverId = driver;
+            slipstreamTicks = 0;
+            pullTicks = 0;
+        }
+    }
+
+    /**
+     * Takes what the driver tells about boosts. Call it in each tick, also for the driver, because
+     * he can change to another seat.
      *
      * @param flags the bits of the vehicle
      */
@@ -628,11 +709,8 @@ public final class VehicleView {
         return viewer == minecraft.player && wheelMode() ? Mode.WHEEL : Mode.VANILLA;
     }
 
-    /** Reads the vehicle of the viewer for this frame, and answers false when he rides none. */
-    private boolean look(@Nullable Entity viewer, float partialTick) {
-        if (viewer == null || !(viewer.getVehicle() instanceof VehicleEntity vehicle)) {
-            return false;
-        }
+    /** Reads the vehicle of the viewer for this frame, but no block. */
+    private void look(VehicleEntity vehicle, Entity viewer, float partialTick) {
         ride.kind = vehicle.kind();
         ride.variation = vehicle.variation();
         ride.pose = VehicleClientState.of(vehicle).body.pose(partialTick);
@@ -642,8 +720,6 @@ public final class VehicleView {
         ride.yaw = vehicle.getYRot(partialTick);
         ride.eyeUp = viewer.getEyeHeight() - viewer.getVehicleAttachmentPoint(vehicle).y;
         ride.partialTick = partialTick;
-        ride.highest = RiderSeats.highestForEyes(vehicle, viewer.getX(), viewer.getZ());
-        return true;
     }
 
     /** Returns what the next frame reads; for a test, which has no entity. */

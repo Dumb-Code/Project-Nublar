@@ -98,6 +98,21 @@ class RiderSeatsTest {
         assertEquals(3.71, RiderSeats.keepInside(VehicleSpec.TRUCK, 3.71, 0.0F, flying).y, CLOSE);
     }
 
+    /**
+     * The nose of a truck in the air is down by 43 degrees. Its driver sits 4.16 ahead of the
+     * middle of the axles, so his eyes would be 0.58 below the bottom of the truck: in the road,
+     * when it is close above it.
+     */
+    @Test
+    void theEyesOfATruckDriverStayAboveTheBottomOfATruckThatComesDownNoseFirst() {
+        Vec3 falling = new Tilt(-43.0, 0.0, 0.0, -4.16).move(0.0, 0.69, 3.08, 0.0F);
+        assertPoint(0.69, -0.5845, 0.983, falling);
+        assertPoint(0.69, 0.3, 0.983, RiderSeats.keepOffTheGround(falling));
+
+        Vec3 level = new Tilt(0.0, 0.0, 0.0, -4.16).move(0.0, 0.69, 3.08, 0.0F);
+        assertPoint(0.69, 3.08, 0.0, RiderSeats.keepOffTheGround(level));
+    }
+
     @Test
     void onLevelGroundTheLimitsMoveNobody() {
         for (VehicleKind kind : VehicleKind.values()) {

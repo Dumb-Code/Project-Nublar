@@ -62,10 +62,20 @@ public final class VehiclePortal {
     private static final double HEAD_WIDTH = 0.6;
 
     /**
-     * Vehicles that are parked at the exit come from the disk one or two ticks after their chunk.
-     * The trip waits for them, but not longer than this.
+     * Vehicles that are parked at the exit come from the disk one or two ticks after their chunk,
+     * on a slow disk later. The trip waits for them. A vehicle that has driven out of its portal
+     * does not wait longer than this, in ticks.
      */
-    private static final int LONGEST_WAIT_TICKS = 20;
+    private static final int WAIT_OUTSIDE_TICKS = 20;
+
+    /** Further than this from where it met the portal a vehicle has driven on, in blocks. */
+    private static final double DRIVEN_ON_BLOCKS = 1.0;
+
+    /** The ticket that keeps the exit loaded lasts 300 ticks, so a long wait asks for it again. */
+    private static final int LOAD_AGAIN_TICKS = 200;
+
+    /** Two places this close are the same one, in blocks. */
+    private static final double SAME_PLACE = 1.0E-6;
 
     /** The turns from vanilla's exit yaw. With places equally near the first one counts. */
     private static final float[] TURNS = {0.0F, 90.0F, 270.0F, 180.0F};
@@ -88,6 +98,7 @@ public final class VehiclePortal {
         State state = vehicle.portal;
         if (state.atPortal) {
             state.exit = way;
+            state.metAt = vehicle.position();
             state.waitedTicks = 0;
             return true;
         }
@@ -143,11 +154,16 @@ public final class VehiclePortal {
         if (exit == null) {
             return;
         }
-        if (state.waitedTicks == 0) {
+        if (state.waitedTicks % LOAD_AGAIN_TICKS == 0) {
             loadAround(exit);
         }
-        if (state.waitedTicks < LONGEST_WAIT_TICKS && !areEntitiesLoaded(exit)) {
+        if (!areEntitiesLoaded(exit)) {
+            // Nobody knows yet what stands there, so the vehicle never goes now.
             state.waitedTicks++;
+            boolean drivenOn = !vehicle.position().closerThan(state.metAt, DRIVEN_ON_BLOCKS);
+            if (!waitsOn(state.waitedTicks, vehicle.isOnPortalCooldown(), drivenOn)) {
+                state.exit = null;
+            }
             return;
         }
 
@@ -168,6 +184,18 @@ public final class VehiclePortal {
             return;
         }
         travel(vehicle, exit, place);
+    }
+
+    /**
+     * Returns whether a trip still waits for what stands at the exit.
+     *
+     * @param waitedTicks for how long it has waited
+     * @param isAtPortal whether the vehicle is in its portal or was there a moment ago: vanilla
+     *     starts the cooldown anew in each tick in which it is there
+     * @param drivenOn whether it is somewhere else than where it met the portal
+     */
+    static boolean waitsOn(int waitedTicks, boolean isAtPortal, boolean drivenOn) {
+        return isAtPortal || !drivenOn || waitedTicks < WAIT_OUTSIDE_TICKS;
     }
 
     /** Vanilla carries the vehicle over; it stands at rest at its new place. */
@@ -299,19 +327,23 @@ public final class VehiclePortal {
      */
     record Place(Vec3 position, float turn) {}
 
-    /** A way from vanilla's place along the ground, in whole blocks. */
-    private record Way(int x, int z) {
-        int squared() {
-            return x * x + z * z;
-        }
-    }
+    /**
+     * A way from vanilla's place along the ground.
+     *
+     * @param stances the vehicle at the end of the way, at each yaw
+     * @param x whole blocks to the east; the shift of the stances comes on top
+     * @param z whole blocks to the south, in the same way
+     * @param squared the square of the whole way
+     * @param ahead how far the way goes ahead, as vanilla's exit yaw looks
+     */
+    private record Way(List<Stance> stances, int x, int z, double squared, double ahead) {}
 
     /**
      * Returns the nearest place where a vehicle has room and stands with ground under each wheel.
      * It asks {@code isFree} only for a place that is nearer than each one before.
      *
      * @param blocks the world at the exit
-     * @param stances the vehicle at each yaw that counts, the best one first
+     * @param stances what {@link #stances} returns
      * @param middle vanilla's place
      * @param highestTop the height that no part of the vehicle may pass
      * @param isFree has the last word on a place
@@ -324,11 +356,11 @@ public final class VehiclePortal {
             Predicate<Place> isFree) {
         Place best = null;
         double nearest = Double.POSITIVE_INFINITY;
-        for (Way way : nearToFar(stances.getFirst())) {
+        for (Way way : nearToFar(stances)) {
             if (way.squared() >= nearest) {
                 break;
             }
-            for (Stance stance : stances) {
+            for (Stance stance : way.stances()) {
                 if (!blocks.covers(stance, way.x(), way.z())) {
                     continue;
                 }
@@ -347,7 +379,10 @@ public final class VehiclePortal {
                     }
                     Place place =
                             new Place(
-                                    new Vec3(middle.x + way.x(), y, middle.z + way.z()),
+                                    new Vec3(
+                                            middle.x + stance.shiftX + way.x(),
+                                            y,
+                                            middle.z + stance.shiftZ + way.z()),
                                     stance.turn);
                     if (isFree.test(place)) {
                         best = place;
@@ -360,26 +395,40 @@ public final class VehiclePortal {
     }
 
     /** Returns each way in reach, the shortest first; of equal ones the one ahead comes first. */
-    private static List<Way> nearToFar(Stance ahead) {
-        double aheadX = VehicleSpec.offsetX(1.0, 0.0, ahead.yaw);
-        double aheadZ = VehicleSpec.offsetZ(1.0, 0.0, ahead.yaw);
+    private static List<Way> nearToFar(List<Stance> stances) {
         List<Way> ways = new ArrayList<>();
-        for (int x = -FLAT_REACH; x <= FLAT_REACH; x++) {
-            for (int z = -FLAT_REACH; z <= FLAT_REACH; z++) {
-                Way way = new Way(x, z);
-                if (way.squared() <= FLAT_REACH * FLAT_REACH) {
-                    ways.add(way);
-                }
-            }
+        for (int first = 0; first < stances.size(); first += TURNS.length) {
+            addWays(ways, stances.subList(first, first + TURNS.length));
         }
         ways.sort(
-                Comparator.comparingInt(Way::squared)
-                        .thenComparingDouble(way -> -way.x() * aheadX - way.z() * aheadZ));
+                Comparator.comparingDouble(Way::squared)
+                        .thenComparing(Comparator.comparingDouble(Way::ahead).reversed()));
         return ways;
     }
 
+    /** Adds each way in reach that ends at one part of a block. */
+    private static void addWays(List<Way> ways, List<Stance> turned) {
+        Stance first = turned.getFirst();
+        double aheadX = VehicleSpec.offsetX(1.0, 0.0, first.yaw);
+        double aheadZ = VehicleSpec.offsetZ(1.0, 0.0, first.yaw);
+        // One block more on each side: the shift can bring such a way back into reach.
+        for (int x = -FLAT_REACH - 1; x <= FLAT_REACH + 1; x++) {
+            for (int z = -FLAT_REACH - 1; z <= FLAT_REACH + 1; z++) {
+                double east = x + first.shiftX;
+                double south = z + first.shiftZ;
+                double squared = east * east + south * south;
+                if (squared <= FLAT_REACH * FLAT_REACH) {
+                    ways.add(new Way(turned, x, z, squared, east * aheadX + south * aheadZ));
+                }
+            }
+        }
+    }
+
     /**
-     * Returns the finished vehicle at each of the four yaws.
+     * Returns the finished vehicle at each of the four yaws, and for each of them at vanilla's own
+     * part of a block, on the edge of a block and in the middle of one. A truck is 3.63 blocks
+     * wide, so between two walls 4 blocks apart it has room only when it stands in their middle.
+     * The four yaws at one part of a block come one after the other, vanilla's own yaw first.
      *
      * @param spec the measures of the vehicle
      * @param variation its variation, from 1
@@ -387,20 +436,48 @@ public final class VehiclePortal {
      * @param yaw vanilla's yaw
      */
     static List<Stance> stances(VehicleSpec spec, int variation, Vec3 middle, float yaw) {
-        List<Stance> stances = new ArrayList<>(TURNS.length);
-        for (float turn : TURNS) {
-            stances.add(new Stance(spec, variation, middle, yaw, turn));
+        List<Stance> stances = new ArrayList<>();
+        for (double shiftX : shifts(middle.x)) {
+            for (double shiftZ : shifts(middle.z)) {
+                for (float turn : TURNS) {
+                    stances.add(new Stance(spec, variation, middle, shiftX, shiftZ, yaw, turn));
+                }
+            }
         }
         return stances;
     }
 
     /**
-     * The block columns that a vehicle covers at one yaw, when it stands at vanilla's place. All
-     * other places are whole blocks away, so the columns there are the same ones, moved.
+     * Returns the ways from a coordinate to the places in a block that count, each at most half a
+     * block long: 0 for its own place, then the nearest edge and the middle of its block.
+     */
+    private static List<Double> shifts(double coordinate) {
+        List<Double> shifts = new ArrayList<>();
+        shifts.add(0.0);
+        double toEdge = Math.rint(coordinate) - coordinate;
+        if (Math.abs(toEdge) > SAME_PLACE) {
+            shifts.add(toEdge);
+        }
+        double toMiddle = Math.floor(coordinate) + 0.5 - coordinate;
+        if (Math.abs(toMiddle) > SAME_PLACE) {
+            shifts.add(toMiddle);
+        }
+        return shifts;
+    }
+
+    /**
+     * The block columns that a vehicle covers at one yaw, when it stands at vanilla's place or at
+     * most half a block beside it along each axis. All other places are whole blocks away from
+     * there, so the columns there are the same ones, moved.
      */
     static final class Stance {
         private final float yaw;
         private final float turn;
+
+        /** The way from vanilla's place. */
+        private final double shiftX;
+
+        private final double shiftZ;
 
         /** The columns, from the nose to the tail, and how high the vehicle is in each. */
         private final int[] x;
@@ -414,10 +491,20 @@ public final class VehiclePortal {
 
         private final int[] wheelZ;
 
-        private Stance(VehicleSpec spec, int variation, Vec3 middle, float exitYaw, float turn) {
+        private Stance(
+                VehicleSpec spec,
+                int variation,
+                Vec3 vanillasPlace,
+                double shiftX,
+                double shiftZ,
+                float exitYaw,
+                float turn) {
             this.yaw = exitYaw + turn;
             this.turn = turn;
+            this.shiftX = shiftX;
+            this.shiftZ = shiftZ;
 
+            Vec3 middle = vanillasPlace.add(shiftX, 0.0, shiftZ);
             Long2DoubleMap columns = columns(spec, variation, middle, yaw);
             x = columns.keySet().longStream().mapToInt(ChunkPos::getX).toArray();
             z = columns.keySet().longStream().mapToInt(ChunkPos::getZ).toArray();
@@ -745,6 +832,9 @@ public final class VehiclePortal {
 
         /** Where vanilla lets the vehicle out; null = it goes nowhere. */
         private @Nullable TeleportTransition exit;
+
+        /** Where the vehicle was when it met the portal. */
+        private Vec3 metAt = Vec3.ZERO;
 
         private int waitedTicks;
 

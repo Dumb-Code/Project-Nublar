@@ -12,6 +12,7 @@ class MoveGuardTest {
     private static final double LAUNCH = 0.7;
     private static final double JEEP_WHEELBASE = 3.37;
     private static final double TRUCK_WHEELBASE = 6.41;
+    private static final CarInput GAS = CarInput.ofBits(CarInput.GAS);
 
     @Test
     void theGuardSpeedOfTheJeepIsThirtyEightPointFive() {
@@ -28,6 +29,104 @@ class MoveGuardTest {
     @Test
     void theGuardSpeedNeverPassesFortyEightPointFour() {
         assertEquals(48.4, MoveGuard.guardSpeed(jeep(44.0, 1.5)), TOLERANCE);
+    }
+
+    /** At the start values both are far slower than a road. The boost of 25 percent counts. */
+    @Test
+    void deepWaterAndTheCableHaveAGuardSpeedOfTheirOwn() {
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        assertEquals(5.9125, MoveGuard.guardSpeedInDeepWater(jeep), TOLERANCE);
+        assertEquals(2.2, MoveGuard.guardSpeedOnTheCable(jeep), TOLERANCE);
+
+        VehicleHandling slowOnTheRoad = jeep(5.0, 1.0, 20.0, 10.0);
+        assertEquals(6.875, MoveGuard.guardSpeed(slowOnTheRoad), TOLERANCE);
+        assertEquals(27.5, MoveGuard.guardSpeedInDeepWater(slowOnTheRoad), TOLERANCE);
+        assertEquals(11.0, MoveGuard.guardSpeedOnTheCable(slowOnTheRoad), TOLERANCE);
+    }
+
+    /** The server's own car goes on with the speed that it had in the water or on the cable. */
+    @Test
+    void aTakenOverCarKeepsTheSpeedOfFastWaterAndOfAFastCable() {
+        VehicleHandling inWater = jeep(5.0, 1.0, 20.0, 2.0);
+        assertEquals(25.0, CarModel.possibleSpeed(154.0, inWater), TOLERANCE);
+        assertEquals(-20.0 / 3.0, CarModel.possibleSpeed(-154.0, inWater), TOLERANCE);
+        assertEquals(10.0, CarModel.possibleSpeed(154.0, jeep(5.0, 1.0, 4.3, 10.0)), TOLERANCE);
+    }
+
+    /** The bottom of the water is four times as fast as a road. The car starts from rest. */
+    @Test
+    void aCarInFastDeepWaterStaysBelowTheGuardSpeedThere() {
+        VehicleHandling jeep = jeep(5.0, 1.0, 20.0, 2.0);
+        CarState car = new CarState();
+        car.standing = true;
+        car.deepWater = true;
+        double fastest = 0.0;
+        for (int tick = 0; tick < 200; tick++) {
+            CarModel.step(car, GAS, jeep, JEEP_WHEELBASE, 20.0 / 5.0, 1.0, false);
+            fastest = Math.max(fastest, CarModel.wantedForward(car) * 20.0);
+        }
+        assertTrue(fastest > 19.0, "it drove only " + fastest);
+        assertTrue(fastest < MoveGuard.guardSpeedInDeepWater(jeep));
+        assertTrue(fastest > MoveGuard.guardSpeed(jeep), "the guard of the road would refuse it");
+    }
+
+    /**
+     * The server owner sets the top speed from 28 to 5 while a Jeep drives with its boost. With the
+     * gas held it loses 0.4 per tick, and with no key 0.15.
+     */
+    @Test
+    void afterALowerTopSpeedTheGuardSpeedFallsNoFasterThanTheCar() {
+        VehicleHandling slow = jeep(5.0, 1.0);
+        for (CarInput keys : new CarInput[] {GAS, CarInput.ofBits(0)}) {
+            CarState car = new CarState();
+            car.standing = true;
+            car.speed = 35.0;
+            double guard = MoveGuard.guardSpeed(VehicleHandling.JEEP_START);
+            for (int tick = 0; tick < 215; tick++) {
+                guard = MoveGuard.nextGuardSpeed(guard, 6.875, slow, true);
+                CarModel.step(car, keys, slow, JEEP_WHEELBASE, 1.0, 1.0, false);
+                double speed = CarModel.wantedForward(car) * 20.0;
+                assertTrue(speed < guard, speed + " in tick " + tick + ", allowed " + guard);
+            }
+            assertEquals(6.875, guard, 0.0, "after eleven seconds the new limit holds");
+        }
+    }
+
+    @Test
+    void theGuardSpeedRisesAtOnceAndFallsOnlyOnTheGround() {
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        assertEquals(38.5, MoveGuard.nextGuardSpeed(6.0, 38.5, jeep, true), 0.0);
+        assertEquals(38.35, MoveGuard.nextGuardSpeed(38.5, 6.0, jeep, true), TOLERANCE);
+        assertEquals(38.5, MoveGuard.nextGuardSpeed(38.5, 6.0, jeep, false), 0.0);
+        assertEquals(6.0, MoveGuard.nextGuardSpeed(6.1, 6.0, jeep, true), 0.0);
+    }
+
+    /** His game starts two or three ticks behind the place that the server has. */
+    @Test
+    void theStepBackOfANewDriverIsNoSpeedInReverse() {
+        assertEquals(20.0, MoveGuard.firstSpeed(20.0, -20.0), 0.0);
+        assertEquals(20.0, MoveGuard.firstSpeed(20.0, 0.0), 0.0);
+        assertEquals(20.0, MoveGuard.firstSpeed(20.0, 6.0), 0.0);
+        assertEquals(21.0, MoveGuard.firstSpeed(20.0, 21.0), 0.0);
+        assertEquals(-8.0, MoveGuard.firstSpeed(-8.0, 8.0), 0.0);
+        assertEquals(-9.0, MoveGuard.firstSpeed(-8.0, -9.0), 0.0);
+    }
+
+    @Test
+    void theFirstMoveWithACarAtRestTellsItsSpeed() {
+        assertEquals(38.5, MoveGuard.firstSpeed(0.0, 38.5), 0.0);
+        assertEquals(-2.0, MoveGuard.firstSpeed(0.0, -2.0), 0.0);
+    }
+
+    /** The truck turns by at most 10.36 degrees in a tick. */
+    @Test
+    void theTurnOfSomeTicksIsLookedAtInAsManyParts() {
+        assertEquals(1, MoveGuard.turnParts(0.0, 10.36));
+        assertEquals(1, MoveGuard.turnParts(-10.36, 10.36));
+        assertEquals(2, MoveGuard.turnParts(10.4, 10.36));
+        assertEquals(9, MoveGuard.turnParts(-90.0, 10.36));
+        assertEquals(10, MoveGuard.turnParts(103.6, 10.36));
+        assertEquals(10, MoveGuard.turnParts(180.0, 10.36), "the owner of the world pays no turn");
     }
 
     /** The heading turns by at most 5.73 and 3.08 degrees, and a slide of 38 goes in 6 ticks. */
@@ -259,7 +358,13 @@ class MoveGuardTest {
     }
 
     private static VehicleHandling jeep(double topSpeed, double roadSpeed) {
+        return jeep(topSpeed, roadSpeed, 4.3, 2.0);
+    }
+
+    private static VehicleHandling jeep(
+            double topSpeed, double roadSpeed, double deepWaterSpeed, double winchSpeed) {
         VehicleHandling start = VehicleHandling.JEEP_START;
+        VehicleHandling.Extras extras = start.extras();
         VehicleHandling.Engine engine = start.engine();
         VehicleHandling.GroundTable ground = start.ground();
         return new VehicleHandling(
@@ -283,8 +388,12 @@ class MoveGuardTest {
                         ground.mud(),
                         ground.ice(),
                         ground.wadeSpeedShare(),
-                        ground.deepWaterSpeed()),
+                        deepWaterSpeed),
                 start.hits(),
-                start.extras());
+                new VehicleHandling.Extras(
+                        extras.winchRange(),
+                        winchSpeed,
+                        extras.winchLiftSpeed(),
+                        extras.cameraDistance()));
     }
 }

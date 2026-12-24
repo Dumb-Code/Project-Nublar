@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.entity.vehicle.TruckEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleHooks;
@@ -51,6 +52,7 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** The GameTests of the vehicle types: sections, save, seats, harm and the rig itself (F4.3). */
 public final class VehicleBaseGameTests {
@@ -59,7 +61,7 @@ public final class VehicleBaseGameTests {
     /** The truck's place: its tail is 10 blocks to the north of it. */
     private static final BlockPos TRUCK_PLACE = new BlockPos(12, 1, 14);
 
-    /** Chunks west of the test to the two unload tests; other tests use 640 to 832. */
+    /** Chunks west of the test to the two unload tests; others use 640 to 832, and 1024. */
     private static final int FAR_CHUNKS_WEST = 896;
 
     private static final int FARTHER_CHUNKS_WEST = 960;
@@ -113,12 +115,12 @@ public final class VehicleBaseGameTests {
     /** A real unload: the front of the truck is in one chunk and its tail in the next one. */
     public static void aTruckAcrossTwoChunksLosesAndGetsBackItsSectionsThroughAnUnloadAndAReload(
             GameTestHelper helper) {
-        unloadAndReload(new FarTruck(helper, FAR_CHUNKS_WEST), List.of());
+        unloadAndReload(new FarVehicle(helper, VehicleKind.TRUCK, FAR_CHUNKS_WEST), List.of());
     }
 
     /** The chunk under the tail stays loaded, so only the truck itself can take the tail away. */
     public static void theTailGoesTooWhenOnlyTheChunkOfTheVehicleUnloads(GameTestHelper helper) {
-        FarTruck far = new FarTruck(helper, FARTHER_CHUNKS_WEST);
+        FarVehicle far = new FarVehicle(helper, VehicleKind.TRUCK, FARTHER_CHUNKS_WEST);
         // A forced chunk keeps the two chunks around it loaded. The third one is the truck's.
         ChunkPos behindTheTail = new ChunkPos(far.front.x(), far.front.z() - 3);
         unloadAndReload(far, List.of(behindTheTail));
@@ -130,7 +132,7 @@ public final class VehicleBaseGameTests {
      * @param far the truck and its chunks
      * @param stays chunks that stay forced for the whole test
      */
-    private static void unloadAndReload(FarTruck far, List<ChunkPos> stays) {
+    private static void unloadAndReload(FarVehicle far, List<ChunkPos> stays) {
         GameTestHelper helper = far.helper;
         List<VehicleSectionEntity> sections = new ArrayList<>();
         far.force(stays, true);
@@ -145,14 +147,15 @@ public final class VehicleBaseGameTests {
                 .thenExecuteAfter(
                         3,
                         () -> {
-                            assertSectionsOnce(helper, far.truck(), 14);
-                            sections.addAll(sectionsOf(far.truck()));
+                            assertSectionsOnce(helper, far.vehicle(), 14);
+                            sections.addAll(sectionsOf(far.vehicle()));
                             assertStandInEach(helper, sections, far.chunks);
                             far.force(far.chunks, false);
                         })
                 .thenWaitUntil(() ->
                         VehicleTestRig.patiently(() -> {
-                            helper.assertTrue(far.truck().isRemoved(), "the truck is still loaded");
+                            helper.assertTrue(
+                                    far.vehicle().isRemoved(), "the truck is still loaded");
                             helper.assertTrue(
                                     sections.stream().allMatch(Entity::isRemoved),
                                     "a section stayed without its truck");
@@ -170,7 +173,7 @@ public final class VehicleBaseGameTests {
                         }))
                 .thenExecute(() -> {
                     try {
-                        assertSectionsOnce(helper, far.truck(), 14);
+                        assertSectionsOnce(helper, far.vehicle(), 14);
                     } finally {
                         far.clear();
                         far.force(stays, false);
@@ -298,9 +301,10 @@ public final class VehicleBaseGameTests {
 
         VehicleEntity truck = load(helper, VehicleInit.TRUCK.get(), tag);
 
-        // All ten parts are on. The order names 9 and 3; the others count as put on after them.
+        // All ten parts are on. The order names 9 and 3; the others count as put on after them. But
+        // 9, the seats, needs 7, the cab: it goes on right after the cab, so it comes off before.
         helper.assertValueEqual(truck.parts(), 0x3FF, "parts");
-        for (int expected : new int[] {8, 7, 6, 5, 4, 2, 1, 3, 9, VehicleSpec.BODY}) {
+        for (int expected : new int[] {8, 9, 7, 6, 5, 4, 2, 1, 3, VehicleSpec.BODY}) {
             helper.assertValueEqual(truck.lastPart(), expected, "the part that went on last");
             truck.removeLastPart();
         }
@@ -470,6 +474,49 @@ public final class VehicleBaseGameTests {
                 truckBefore,
                 "the truck after it");
         helper.succeed();
+    }
+
+    /**
+     * Both vehicles drive with kept values. A reload of the config file reaches both of them, and
+     * nothing here drops what they keep. All of it happens in one tick, so no other test sees it.
+     */
+    public static void aReloadOfTheConfigReachesTheKeptValuesOfBothVehicles(GameTestHelper helper) {
+        ModConfigSpec.ConfigValue<Double> jeep = SlowVehiclesEnvironment.topSpeed(VehicleKind.JEEP);
+        ModConfigSpec.ConfigValue<Double> truck =
+                SlowVehiclesEnvironment.topSpeed(VehicleKind.TRUCK);
+        double jeepBefore = jeep.get();
+        double truckBefore = truck.get();
+        helper.assertValueEqual(topSpeed(VehicleKind.JEEP), jeepBefore, "the Jeep at the start");
+        helper.assertValueEqual(topSpeed(VehicleKind.TRUCK), truckBefore, "the truck at the start");
+        double jeepKept;
+        double truckKept;
+        double jeepAfter;
+        double truckAfter;
+        try {
+            jeep.set(13.0);
+            truck.set(9.0);
+            jeepKept = topSpeed(VehicleKind.JEEP);
+            truckKept = topSpeed(VehicleKind.TRUCK);
+            RuleReloads.changed();
+            jeepAfter = topSpeed(VehicleKind.JEEP);
+            truckAfter = topSpeed(VehicleKind.TRUCK);
+        } finally {
+            jeep.set(jeepBefore);
+            truck.set(truckBefore);
+            RuleReloads.changed();
+        }
+
+        helper.assertValueEqual(jeepKept, jeepBefore, "the Jeep before the reload");
+        helper.assertValueEqual(truckKept, truckBefore, "the truck before the reload");
+        helper.assertValueEqual(jeepAfter, 13.0, "the Jeep after the reload");
+        helper.assertValueEqual(truckAfter, 9.0, "the truck after the reload");
+        helper.assertValueEqual(topSpeed(VehicleKind.JEEP), jeepBefore, "the Jeep at the end");
+        helper.assertValueEqual(topSpeed(VehicleKind.TRUCK), truckBefore, "the truck at the end");
+        helper.succeed();
+    }
+
+    private static double topSpeed(VehicleKind kind) {
+        return kind.handling().engine().topSpeed();
     }
 
     public static void theRigsConnectedDriverGetsAMoveAccepted(GameTestHelper helper) {
@@ -765,7 +812,7 @@ public final class VehicleBaseGameTests {
                                 && sync.id() == entity.getId();
     }
 
-    private static void assertTicking(GameTestHelper helper, List<ChunkPos> chunks) {
+    static void assertTicking(GameTestHelper helper, List<ChunkPos> chunks) {
         for (ChunkPos chunk : chunks) {
             helper.assertTrue(
                     helper.getLevel().isPositionTickingWithEntitiesLoaded(chunk.pack()),
@@ -782,18 +829,23 @@ public final class VehicleBaseGameTests {
         }
     }
 
-    /** A truck far from every test that stands with its tail in the next chunk to the north. */
-    private static final class FarTruck {
+    /**
+     * A vehicle far from every test. A Jeep stands in one chunk; a truck has its tail in the next
+     * chunk to the north.
+     */
+    static final class FarVehicle {
         private final GameTestHelper helper;
+        private final VehicleKind kind;
         private final ChunkPos front;
         private final ChunkPos rear;
-        private final List<ChunkPos> chunks;
+        final List<ChunkPos> chunks;
         private final BlockPos place;
         private UUID id;
         private VehicleEntity latest;
 
-        FarTruck(GameTestHelper helper, int chunksWest) {
+        FarVehicle(GameTestHelper helper, VehicleKind kind, int chunksWest) {
             this.helper = helper;
+            this.kind = kind;
             BlockPos origin = helper.absolutePos(MIDDLE);
             front = new ChunkPos((origin.getX() >> 4) - chunksWest, origin.getZ() >> 4);
             rear = new ChunkPos(front.x(), front.z() - 1);
@@ -807,20 +859,19 @@ public final class VehicleBaseGameTests {
 
         void build() {
             layFloor(Blocks.STONE);
-            latest =
-                    VehicleTestRig.builtAt(
-                            helper, VehicleKind.TRUCK, Vec3.atBottomCenterOf(place), 0.0F);
+            latest = VehicleTestRig.builtAt(helper, kind, Vec3.atBottomCenterOf(place), 0.0F);
             id = latest.getUUID();
         }
 
-        /** Returns the truck that was built, or the one that came back. */
-        VehicleEntity truck() {
+        /** Returns the vehicle that was built, or the one that came back. */
+        VehicleEntity vehicle() {
             return latest;
         }
 
-        /** Returns whether the truck is loaded again and has ticked. */
+        /** Returns whether the vehicle is loaded again and has ticked. */
         boolean isBack() {
-            if (helper.getLevel().getEntity(id) instanceof TruckEntity back && back.tickCount > 1) {
+            if (helper.getLevel().getEntity(id) instanceof VehicleEntity back
+                    && back.tickCount > 1) {
                 latest = back;
                 return true;
             }

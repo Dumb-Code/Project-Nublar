@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.UUIDUtil;
 
 /**
@@ -15,7 +16,10 @@ final class SavedSeats {
     /** The answer for a player who has no seat here. */
     static final int NONE = -1;
 
-    /** Players who never come back must not fill the save file: the oldest entry goes first. */
+    /**
+     * Players who never come back must not fill the save file: the oldest entry of a player who
+     * does not sit in the vehicle now goes first.
+     */
     static final int MAX_ENTRIES = 16;
 
     private static final Codec<Map<UUID, Integer>> CODEC =
@@ -34,14 +38,29 @@ final class SavedSeats {
         return seat == null ? NONE : seat;
     }
 
-    /** Saves the seat of a player; an earlier one of his goes. */
-    void put(UUID player, int seat) {
+    /**
+     * Saves the seat of a player; an earlier one of his goes. Whoever sits in the vehicle now keeps
+     * his entry: after a trip through a portal he gets his seat back from it.
+     *
+     * @param player the player
+     * @param seat his seat, from 0
+     * @param isAboard whether a player sits in the vehicle now
+     */
+    void put(UUID player, int seat, Predicate<UUID> isAboard) {
         seats.remove(player);
         seats.put(player, seat);
         if (seats.size() > MAX_ENTRIES) {
-            Iterator<UUID> oldest = seats.keySet().iterator();
-            oldest.next();
-            oldest.remove();
+            forgetOldest(other -> !other.equals(player) && !isAboard.test(other));
+        }
+    }
+
+    private void forgetOldest(Predicate<UUID> mayGo) {
+        Iterator<UUID> oldestFirst = seats.keySet().iterator();
+        while (oldestFirst.hasNext()) {
+            if (mayGo.test(oldestFirst.next())) {
+                oldestFirst.remove();
+                return;
+            }
         }
     }
 
@@ -62,7 +81,7 @@ final class SavedSeats {
 
     /**
      * Takes the seats of a save file in place of the present ones. A seat that the vehicle does not
-     * have is left out.
+     * have is left out. Nobody sits in the vehicle yet.
      *
      * @param saved the players with their seats
      * @param seatCount the number of seats of the vehicle
@@ -71,7 +90,7 @@ final class SavedSeats {
         seats.clear();
         saved.forEach((player, seat) -> {
             if (seat >= 0 && seat < seatCount) {
-                put(player, seat);
+                put(player, seat, nobody -> false);
             }
         });
     }

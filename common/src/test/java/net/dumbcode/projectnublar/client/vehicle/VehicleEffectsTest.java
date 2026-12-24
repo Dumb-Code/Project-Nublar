@@ -13,6 +13,8 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.TyreMark;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.core.particles.ParticleLimit;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.server.level.ParticleStatus;
@@ -37,8 +39,8 @@ class VehicleEffectsTest {
         game.puff(at(31.9), -1, 1.0, 20);
         game.puff(at(32.1), -1, 1.0, 20);
         assertEquals(1, game.puffs.size());
-        game.mark(at(63.9), Tread.JEEP, laid(), 1);
-        game.mark(at(64.1), Tread.JEEP, laid(), 1);
+        game.mark(at(63.9), Tread.JEEP, laid());
+        game.mark(at(64.1), Tread.JEEP, laid());
         assertEquals(1, game.marks.size());
 
         // The rear of a truck is 10 blocks behind its place.
@@ -57,7 +59,7 @@ class VehicleEffectsTest {
         }
         assertEquals(2000, game.puffs.size(), 150);
         for (int i = 0; i < 20; i++) {
-            game.mark(at(1.0), Tread.JEEP, laid(), 1);
+            game.mark(at(1.0), Tread.JEEP, laid());
         }
         assertEquals(20, game.marks.size());
 
@@ -65,7 +67,7 @@ class VehicleEffectsTest {
         game.puffs.clear();
         game.puff(at(1.0), -1, 1.0, 20);
         game.landingPuff(at(1.0), -1, 1.0, 20);
-        game.mark(at(1.0), Tread.JEEP, laid(), 1);
+        game.mark(at(1.0), Tread.JEEP, laid());
         assertTrue(game.puffs.isEmpty());
         assertEquals(20, game.marks.size());
     }
@@ -86,6 +88,10 @@ class VehicleEffectsTest {
     private static double shareAfter(double puffs, double away, ParticleStatus status) {
         Game game = new Game();
         game.status = status;
+        return shareAfter(game, puffs, away);
+    }
+
+    private static double shareAfter(Game game, double puffs, double away) {
         for (int tick = 0; tick < 60; tick++) {
             game.smokeShare(tick);
             game.wantSmoke(puffs, away, 0.0, 0.0);
@@ -93,18 +99,138 @@ class VehicleEffectsTest {
         return game.smokeShare(60);
     }
 
+    /** The time of the next world can be earlier, the same or later. */
+    @Test
+    void aNewLevelHasNoSmokeOfTheLastOne() {
+        for (long time : new long[] {5, 60, 90_000}) {
+            Game game = new Game();
+            game.enter("the last level");
+            assertEquals(0.54, shareAfter(game, 20.0, 1.0), CLOSE);
+            game.enter("the last level");
+            assertEquals(0.54, game.smokeShare(60), CLOSE, "still the same level");
+            game.enter("a new level");
+            assertEquals(1.0, game.smokeShare(time), CLOSE, "at time " + time);
+        }
+    }
+
     @Test
     void theMarksOfACrowdFadeSoonerAndNoneIsLeftOut() {
-        Game game = new Game();
+        Road road = new Road();
         for (int tick = 0; tick < 100; tick++) {
             for (int square = 0; square < 61; square++) {
-                game.mark(at(1.0), Tread.JEEP, laid(), tick);
+                road.lay();
+            }
+            road.engine.tick();
+            // 3686 marks lie on the ground at a time: with 61 in a tick each lies for 60 ticks.
+            TestMark first = road.game.marks.getFirst();
+            assertEquals(tick < 60, first.isAlive(), "tick " + tick);
+            if (tick == 45) {
+                // Alone it would have 64 % left.
+                assertEquals(0.435, first.draw(0.0F).opacity(), 0.005);
             }
         }
-        assertEquals(6100, game.marks.size());
-        assertEquals(200, game.marks.getFirst().getLifetime(), "one car alone: 10 seconds");
-        // 3686 marks live at a time: with 61 in a tick each lives for 60 ticks.
-        assertEquals(60, game.marks.getLast().getLifetime(), 1);
+        assertEquals(0, road.refused);
+        assertEquals(3686, road.engine.living);
+
+        // The crowd has gone, and the last mark has its ten seconds.
+        TestMark last = road.game.marks.getLast();
+        for (int tick = 1; tick <= 200; tick++) {
+            road.engine.tick();
+            assertTrue(last.isAlive(), "after " + tick + " ticks");
+        }
+        road.engine.tick();
+        assertEquals(0, road.engine.living);
+    }
+
+    /** At top speed each of the eight wheels lays three squares in a tick. */
+    @Test
+    void theMarksOfTwoJeepsThatBrakeTogetherShowForTenSeconds() {
+        Road road = new Road();
+        TestMark alone = new TestMark(Tread.JEEP, 0.0F);
+        for (int tick = 0; tick < 229; tick++) {
+            for (int square = 0; tick < 28 && square < 24; square++) {
+                road.lay();
+            }
+            road.engine.tick();
+            int ticksOfMarks = Math.min(tick, 27) + 1 - Math.max(0, tick - 200);
+            assertEquals(24 * ticksOfMarks, road.engine.living, "tick " + tick);
+            if (tick > 0 && tick <= 200) {
+                alone.tick();
+                double expected = alone.draw(0.0F).opacity();
+                assertEquals(expected, road.game.marks.getFirst().draw(0.0F).opacity(), CLOSE);
+            }
+        }
+        assertEquals(0, road.refused);
+    }
+
+    /**
+     * Twenty Jeeps brake from 40 blocks per second. Each of the 80 wheels lays 60 squares in 18
+     * ticks, which is more than the limit of the game.
+     */
+    @Test
+    void eachWheelOfTwentyBrakingJeepsKeepsTheNewestPartOfItsMark() {
+        for (boolean lastWheelFirst : new boolean[] {false, true}) {
+            Road road = new Road();
+            List<List<TestMark>> wheels = new ArrayList<>();
+            for (int wheel = 0; wheel < 80; wheel++) {
+                wheels.add(new ArrayList<>());
+            }
+            for (int tick = 0; tick < 18; tick++) {
+                for (int i = 0; i < 80; i++) {
+                    List<TestMark> wheel = wheels.get(lastWheelFirst ? 79 - i : i);
+                    for (int square = 0; square < (tick % 3 == 2 ? 4 : 3); square++) {
+                        wheel.add(road.lay());
+                    }
+                }
+                road.engine.tick();
+            }
+            assertEquals(0, road.refused);
+            assertEquals(3686, road.engine.living);
+            for (List<TestMark> wheel : wheels) {
+                assertEquals(60, wheel.size());
+                int lying = (int) wheel.stream().filter(TestMark::isAlive).count();
+                assertTrue(lying >= 44 && lying <= 47, "squares of a wheel: " + lying);
+                List<TestMark> newest = wheel.subList(60 - lying, 60);
+                assertTrue(newest.stream().allMatch(TestMark::isAlive), "a mark has a gap");
+            }
+        }
+    }
+
+    /** A road that takes the marks of many wheels, with the particle engine of the game. */
+    private static final class Road {
+        private final Game game = new Game();
+        private final CountingEngine engine = new CountingEngine();
+        private int refused;
+
+        private Road() {
+            game.eye = new Vec3(5.5, 64.0, 0.5);
+        }
+
+        /** Lays a square on the block of stone that each test mark has. */
+        private TestMark lay() {
+            VehicleEffects.Birth birth = new VehicleEffects.Birth();
+            game.mark(birth.at(0.0, 5.5, 64.013, 0.5), Tread.JEEP, laid());
+            TestMark mark = game.marks.getLast();
+            int before = engine.living;
+            engine.add(mark);
+            refused += engine.living == before ? 1 : 0;
+            return mark;
+        }
+    }
+
+    /** The game's own engine: it refuses a particle over the limit, and it ages all others. */
+    private static final class CountingEngine extends ParticleEngine {
+        private int living;
+
+        private CountingEngine() {
+            super(null, null);
+        }
+
+        @Override
+        protected void updateCount(ParticleLimit limit, int change) {
+            super.updateCount(limit, change);
+            living += change;
+        }
     }
 
     // ---- The puffs ----

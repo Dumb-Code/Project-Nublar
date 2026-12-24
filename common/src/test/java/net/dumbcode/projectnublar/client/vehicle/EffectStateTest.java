@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -30,8 +31,10 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleLimit;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.BlockGetter;
@@ -393,7 +396,26 @@ class EffectStateTest {
         assertEquals(156, crowded.puffs.size(), 50);
     }
 
-    /** They count and share with the code of the game. */
+    /** The game's own particle engine, with a look at how many puffs it counts under the limit. */
+    private static final class CountingEngine extends ParticleEngine {
+        private int alive;
+
+        CountingEngine() {
+            super(null, null);
+        }
+
+        @Override
+        protected void updateCount(ParticleLimit limit, int change) {
+            super.updateCount(limit, change);
+            assertSame(SmokeParticle.LIMIT, limit);
+            alive += change;
+        }
+    }
+
+    /**
+     * They count and share with the code of the game, and its engine lets each puff live and die.
+     * It refuses a puff at 300. That happens to a few only, most of them while all ten cars begin.
+     */
     @Test
     void tenDriftingCarsStayBelowTheLimitTogether() {
         VehicleEffectsTest.Game game = new VehicleEffectsTest.Game();
@@ -405,11 +427,23 @@ class EffectStateTest {
             drive.effects = game;
             cars.add(drive);
         }
+        CountingEngine engine = new CountingEngine();
         int before = 0;
+        int refused = 0;
         for (int tick = 0; tick < 130; tick++) {
-            before = tick == 30 ? game.puffs.size() : before;
+            int old = game.puffs.size();
+            before = tick == 30 ? old : before;
             cars.forEach(car -> car.go(TOP_WAY, 1));
+            for (TestPuff puff : game.puffs.subList(old, game.puffs.size())) {
+                int alive = engine.alive;
+                engine.add(puff);
+                refused += engine.alive == alive ? 1 : 0;
+                assertTrue(engine.alive <= 300, "tick " + tick + ": " + engine.alive);
+            }
+            engine.tick();
+            assertTrue(tick < 30 || engine.alive >= 200, "tick " + tick + ": " + engine.alive);
         }
+        assertTrue(refused <= 70, "the engine refused " + refused);
         // 270 puffs that live for 25 ticks are 10.8 in a tick. The cars want 80.
         assertEquals(1080, game.puffs.size() - before, 60);
     }

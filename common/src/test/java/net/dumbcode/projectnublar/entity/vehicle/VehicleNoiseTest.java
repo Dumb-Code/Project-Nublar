@@ -81,6 +81,19 @@ class VehicleNoiseTest {
                 .getRange((float) volume);
     }
 
+    // ---- One in ten ticks ----
+
+    /** A crash and a thud on the closed roof both ask here, in any order. */
+    @Test
+    void twoCrashSoundsOfAVehicleAreAtLeastTenTicksApart() {
+        assertTrue(state.takeCrash(100));
+        assertFalse(state.takeCrash(101));
+        assertFalse(state.takeCrash(109));
+        assertTrue(state.takeCrash(110), "one that was refused does not count");
+        assertFalse(state.takeCrash(119));
+        assertTrue(state.takeCrash(120));
+    }
+
     // ---- What is right ahead ----
 
     /**

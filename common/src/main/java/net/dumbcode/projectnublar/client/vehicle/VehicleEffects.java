@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import java.lang.ref.WeakReference;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions;
@@ -40,14 +41,14 @@ class VehicleEffects {
     /** No part of a vehicle is farther from its place than this, in blocks. */
     private static final double LONGEST_REACH = 11.0;
 
-    /** The vehicles share a little less than the limit, so that the engine refuses no puff. */
+    /**
+     * The vehicles share a little less than the limit, so that the engine refuses nothing. For the
+     * marks the rest holds what twenty cars lay in one tick: the old ones go at its end.
+     */
     private static final double SHARED_PART = 0.9;
 
     /** How long a puff lives on average, in ticks. */
     private static final double SMOKE_TICKS = 25.0;
-
-    /** A mark of a crowd shows at least this long, in ticks. */
-    private static final int SHORTEST_MARK_TICKS = 20;
 
     /** At "Decreased" the game leaves out one in so many particles. */
     private static final int DECREASED_LOSS = 3;
@@ -58,11 +59,13 @@ class VehicleEffects {
     private static final double SMALLEST_SIZE = 0.01;
 
     private final RandomSource random = RandomSource.create();
-    private final SmokeRule.Crowd smoke =
-            new SmokeRule.Crowd(SHARED_PART * SmokeParticle.LIMIT.limit(), SMOKE_TICKS);
-    private final SmokeRule.Crowd marks =
-            new SmokeRule.Crowd(
-                    SHARED_PART * TyreMarkParticle.LIMIT.limit(), TyreMarkParticle.LIFE_TICKS);
+
+    /** The level whose vehicles smoke now. It is not held, because this object outlives it. */
+    private WeakReference<Object> home = new WeakReference<>(null);
+
+    private SmokeRule.Crowd smoke = noSmoke();
+    private final TyreMarkRule.Room marks =
+            new TyreMarkRule.Room((int) (SHARED_PART * TyreMarkParticle.LIMIT.limit()));
 
     /**
      * Where, when and how fast a particle is born. One object is reused, so a tick makes none.
@@ -170,6 +173,23 @@ class VehicleEffects {
 
     // ---- Smoke ----
 
+    private static SmokeRule.Crowd noSmoke() {
+        return new SmokeRule.Crowd(SHARED_PART * SmokeParticle.LIMIT.limit(), SMOKE_TICKS);
+    }
+
+    /**
+     * Takes the level of a vehicle that ticks now. The game has thrown away the smoke of the level
+     * before it, so in a new one nobody has asked for a puff yet, whatever its time is.
+     *
+     * @param level the client's level
+     */
+    void enter(Object level) {
+        if (!home.refersTo(level)) {
+            home = new WeakReference<>(level);
+            smoke = noSmoke();
+        }
+    }
+
     /**
      * Counts puffs that a vehicle would like to make in this tick, so that {@link #smokeShare}
      * shares the limit fairly. Those that the player does not see take no part of it.
@@ -272,25 +292,21 @@ class VehicleEffects {
 
     /**
      * Lays a square of a tyre mark. Marks last for 10 seconds; while so many vehicles mark the
-     * ground that the limit would be reached, all of them fade sooner and none has a gap.
+     * ground that the limit would be reached, the oldest ones fade sooner and none has a gap.
      *
      * @param birth its middle on the ground, and when the wheel has left it
      * @param tread the tread of the tyre
      * @param trail the mark, which has just laid the square
-     * @param gameTime the time of the level
      */
-    void mark(Birth birth, Tread tread, TyreMarkRule.Trail trail, long gameTime) {
+    void mark(Birth birth, Tread tread, TyreMarkRule.Trail trail) {
         if (status() == ParticleStatus.MINIMAL
                 || !isWithin(MARK_RANGE, birth.x, birth.y, birth.z)) {
             return;
         }
-        double share = marks.share(gameTime);
-        marks.want(1.0);
         TyreMark square = new TyreMark(tread, trail.yaw(), trail.printStart(), trail.printEnd());
         if (make(birth, square) instanceof TyreMarkParticle mark) {
             mark.bornAt(birth.partOfTick);
-            mark.setLifetime(
-                    Math.max(SHORTEST_MARK_TICKS, (int) (TyreMarkParticle.LIFE_TICKS * share)));
+            mark.takeRoom(marks);
         }
     }
 

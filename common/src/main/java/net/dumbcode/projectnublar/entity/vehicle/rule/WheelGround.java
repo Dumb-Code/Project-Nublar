@@ -427,8 +427,13 @@ public final class WheelGround implements GroundPose.Heights {
             for (int side = LEFT; side <= RIGHT; side++) {
                 double left = side == LEFT ? halfTrack : -halfTrack;
                 double rise = forward * Math.sin(pitch) - left * Math.sin(roll) * Math.cos(pitch);
-                double wheelX = worldX(middle + forward * Math.cos(pitch), left * Math.cos(roll));
-                double wheelZ = worldZ(middle + forward * Math.cos(pitch), left * Math.cos(roll));
+                // The same turn as in GroundPose: first the roll, then the pitch.
+                double ahead =
+                        middle
+                                + forward * Math.cos(pitch)
+                                + left * Math.sin(roll) * Math.sin(pitch);
+                double wheelX = worldX(ahead, left * Math.cos(roll));
+                double wheelZ = worldZ(ahead, left * Math.cos(roll));
                 double top = ground.top(floor(wheelX), floor(wheelZ));
                 if (top >= y + rise && top <= y + STEP) {
                     return true;
