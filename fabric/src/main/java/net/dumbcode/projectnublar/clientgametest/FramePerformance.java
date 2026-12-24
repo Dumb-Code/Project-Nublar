@@ -34,6 +34,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -639,9 +640,17 @@ final class FramePerformance implements AutoCloseable {
             return isInView;
         }
 
+        /**
+         * GeckoLib's renderers answer null here. In the game they make the state in {@code
+         * createRenderState(entity, partialTicks)}, which a test cannot override: for a living
+         * animal a new {@link LivingEntityRenderState}, and then the same two steps as vanilla's
+         * method, which calls this one.
+         */
         @Override
+        @SuppressWarnings("unchecked") // The state type of every renderer that answers null.
         public S createRenderState() {
-            return this.renderer.createRenderState();
+            S state = this.renderer.createRenderState();
+            return state == null ? (S) new LivingEntityRenderState() : state;
         }
 
         @Override
