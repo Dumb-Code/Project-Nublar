@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.PigmentRates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -105,7 +107,7 @@ class PigmentRollTest {
 
     // Donors and biomes
 
-    /** 0.0125 of its tier plus 0.05 of the rabbit; half the rabbit adds 0.025. */
+    /** 0.00125 of its tier plus 0.05 of the rabbit; half the rabbit adds 0.025. */
     @Test
     void aFullRabbitShareAddsFivePercentAlbino() {
         Count full = count(DonorShareTest.mix(EntityTypes.RABBIT, "brown", 50), SINGLE_ROLLS, 5);
@@ -457,6 +459,111 @@ class PigmentRollTest {
             cells.add(shown);
         }
         assertEquals(EnumSet.of(PigmentCondition.PIEBALD, PigmentCondition.ABUNDANT), cells);
+    }
+
+    /**
+     * Pinned: four eggs and the clone that each one hatches. A draw in another place of the roll,
+     * or one more in front of these, gives each egg in a world another animal. A new draw goes to
+     * the end of the hatch roll, and then these values stay.
+     */
+    @Test
+    void anEggHatchesTheCloneThatItsIdHasAlwaysGiven() {
+        assertHatches(
+                1,
+                0xCFCB95,
+                0x806F23,
+                true,
+                PigmentGenes.NORMAL.with(
+                        PigmentGene.CELLS, PigmentCondition.ABUNDANT, PigmentCondition.NORMAL),
+                new HalfLook(0.682_510_352, -2_847_150_282_193_451_565L, Optional.empty(), 0));
+        assertHatches(
+                3,
+                0xA95F31,
+                0xBCAA84,
+                false,
+                PigmentGenes.NORMAL.with(
+                        PigmentGene.RED, PigmentCondition.ERYTHRISTIC, PigmentCondition.NORMAL),
+                new HalfLook(0.770_239_699, 6_774_757_655_380_021_000L, Optional.empty(), 0));
+        assertHatches(
+                147,
+                0xD7A079,
+                0xA8813C,
+                false,
+                showing(PigmentCondition.ABUNDANT)
+                        .with(
+                                PigmentGene.DARK,
+                                PigmentCondition.ISABELLINE,
+                                PigmentCondition.NORMAL),
+                new HalfLook(
+                        0.686_752_594,
+                        -1_424_145_382_594_877_984L,
+                        Optional.empty(),
+                        0.341_855_586));
+        assertHatches(
+                1_018,
+                0x714D36,
+                0xC3C27D,
+                false,
+                showing(PigmentCondition.PIEBALD)
+                        .with(
+                                PigmentGene.DARK,
+                                PigmentCondition.MELANISTIC,
+                                PigmentCondition.MELANISTIC),
+                new HalfLook(
+                        0.762_134_540,
+                        -5_608_947_344_791_781_503L,
+                        Optional.of(new Piebald(PiebaldPattern.ROUNDED_SPOTS, 25, 0.659_693_229)),
+                        0));
+    }
+
+    private static void assertHatches(
+            int egg, int belly, int back, boolean tips, PigmentGenes genes, HalfLook look) {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.addProperty("entity_type", "projectnublar:triceratops");
+        VariantLayer bellyLayer = VariantLayer.ownSet("belly");
+        VariantLayer backLayer = VariantLayer.ownSet("osteoderms");
+        SpeciesData triceratops =
+                SpeciesDataCodecTest.parse(json)
+                        .getOrThrow()
+                        .withLook(
+                                new SpeciesData.Look(
+                                        Optional.empty(),
+                                        List.of(),
+                                        List.of(brown(bellyLayer), brown(backLayer))));
+        DinoData female = egg().withGenderChoice(GenderChoice.FEMALE, true);
+
+        EggHatch.Result baby = EggHatch.roll(female, triceratops, new UUID(0, egg), EggOrigin.LAB);
+
+        String what = "egg " + egg;
+        assertTrue(baby.hatched(), what);
+        CloneVariation rolled = baby.rolled().variation();
+        assertEquals(
+                Map.of(bellyLayer, LayerColour.of(belly), backLayer, LayerColour.of(back)),
+                rolled.layerColours(),
+                what);
+        assertEquals(tips, rolled.yellowTips(), what);
+        assertEquals(genes, baby.rolled().pigment(), what);
+        HalfLook main = rolled.pigmentLook().main();
+        assertEquals(look.strength(), main.strength(), 1e-8, what);
+        assertEquals(look.patchSeed(), main.patchSeed(), what);
+        assertEquals(look.abundantGrowth(), main.abundantGrowth(), 1e-8, what);
+        assertEquals(look.piebald().isPresent(), main.piebald().isPresent(), what);
+        if (look.piebald().isPresent()) {
+            Piebald patches = main.piebald().orElseThrow();
+            assertEquals(look.piebald().get().pattern(), patches.pattern(), what);
+            assertEquals(look.piebald().get().seeds(), patches.seeds(), what);
+            assertEquals(look.piebald().get().coverage(), patches.coverage(), 1e-8, what);
+        }
+    }
+
+    private static Palette.Layer brown(VariantLayer layer) {
+        Palette palette =
+                new Palette(
+                        new InclusiveRange<>(20, 60),
+                        new InclusiveRange<>(30, 60),
+                        new InclusiveRange<>(30, 70),
+                        10);
+        return new Palette.Layer(layer, List.of(palette), Optional.empty());
     }
 
     /** The genes pass on, but each young rolls its own strength, seed and patches. */
