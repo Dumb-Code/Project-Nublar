@@ -76,6 +76,7 @@ final class PigmentRig {
     static final int BELLY_ROW = 9;
     static final int EYES_ROW = 4;
     static final int HORNS_ROW = 6;
+    static final int FRILLS_ROW = 7;
     static final int CREST_ROW = 13;
 
     /** The columns of the eyes row: a pupil, a highlight and an iris. */
@@ -102,6 +103,7 @@ final class PigmentRig {
     static final int HORN = 0x605040;
     static final int TIP = 0xC8A020;
     static final int CREST = 0xA03828;
+    static final int FRILL = 0xA82820;
 
     // The colours of the looks.
     static final int ALBINO_SKIN = 0xD8C0B8;
@@ -114,6 +116,7 @@ final class PigmentRig {
     static final int ALBINO_LID = 0xD8B0A8;
     static final int ALBINO_HORN = 0xD0C8C0;
     static final int ALBINO_TIP = 0xF0E0A0;
+    static final int ALBINO_FRILL = 0xF0C8C0;
     static final int PALE_SKIN = 0xA0B098;
     static final int WHITE_SKIN = 0xF4F4F0;
     static final int VITILIGO_IRIS = 0xB08040;
@@ -123,6 +126,9 @@ final class PigmentRig {
 
     Predicate<Identifier> exists = _ -> true;
     @Nullable PigmentTable raptorTable = raptorTable();
+
+    /** Whether the JW set and the green one have a frill, as two sets of the Dilophosaurus have. */
+    boolean hasFrills;
 
     /** The side of the eyes files; another one than {@link #SIDE} does not fit the skin. */
     int eyesSide = SIDE;
@@ -170,6 +176,15 @@ final class PigmentRig {
         return set == SORNA && model == null
                 ? List.of(row("crest", Kind.PATTERN, "crest1", "crest2"))
                 : List.of();
+    }
+
+    private List<SpeciesLayers.Layer> rowsWithFrills(
+            SkinSet set, @Nullable Identifier model, Gender sex) {
+        List<SpeciesLayers.Layer> rows = new ArrayList<>(raptorRows(set, model, sex));
+        if (this.hasFrills && model == null && (set == JW || set == GREEN)) {
+            rows.add(row("frills", Kind.DETAIL));
+        }
+        return rows;
     }
 
     static List<SpeciesLayers.Layer> triceratopsRows() {
@@ -220,6 +235,7 @@ final class PigmentRig {
             }
             case "eyelids" -> fill(argb, EYES_ROW, 0, EYE_WIDTH, LID);
             case "crest" -> fill(argb, CREST_ROW, CREST_LEFT, CREST_LEFT + 4, CREST);
+            case "frills" -> fill(argb, FRILLS_ROW, 0, SIDE, isJw ? FRILL : LEAF);
             case "horn2_grey" -> fill(argb, HORNS_ROW, 0, SIDE, HORN);
             case "horn2_yellow" -> fill(argb, HORNS_ROW, 0, 4, TIP);
             default -> throw new IllegalArgumentException(path);
@@ -302,6 +318,7 @@ final class PigmentRig {
                         "back", paint("back", DARK),
                         "belly", paint("belly", SAND),
                         "crest", paint("crest", CREST),
+                        "frills", paint("frills", set.equals("green") ? LEAF : FRILL),
                         "eyes", eyes(eyes),
                         "eyelids", paint("eyelids", LID),
                         "horn2_grey", paint("horns", HORN),
@@ -316,6 +333,7 @@ final class PigmentRig {
                                                 "eyes", iris,
                                                 "pupil", ALBINO_PUPIL,
                                                 "eyelids", ALBINO_LID,
+                                                "frills", ALBINO_FRILL,
                                                 "horns", ALBINO_HORN,
                                                 "horn_tips", ALBINO_TIP)),
                         "hypomelanistic", look(Map.of("base", PALE_SKIN)),
@@ -356,7 +374,7 @@ final class PigmentRig {
                             SkinSets.of(projection(species).skins()),
                             (set, model, sex) ->
                                     species.equals(RAPTOR)
-                                            ? raptorRows(set, model, sex)
+                                            ? rowsWithFrills(set, model, sex)
                                             : triceratopsRows(),
                             this.exists));
         }
@@ -370,7 +388,7 @@ final class PigmentRig {
         return new SkinLooks.Source(
                 species ->
                         species.equals(RAPTOR)
-                                ? PigmentRig::raptorRows
+                                ? this::rowsWithFrills
                                 : (_, _, _) -> triceratopsRows(),
                 SkinFiles::of,
                 texels,

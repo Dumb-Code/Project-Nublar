@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.model;
 
 import static net.dumbcode.projectnublar.client.model.PigmentRig.ALBINO_BACK;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.ALBINO_BELLY;
+import static net.dumbcode.projectnublar.client.model.PigmentRig.ALBINO_FRILL;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.ALBINO_HORN;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.ALBINO_IRIS;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.ALBINO_JW_BELLY;
@@ -22,6 +23,8 @@ import static net.dumbcode.projectnublar.client.model.PigmentRig.CREST_ROW;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.CREST_TOP;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.DARK;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.EYES_ROW;
+import static net.dumbcode.projectnublar.client.model.PigmentRig.FRILL;
+import static net.dumbcode.projectnublar.client.model.PigmentRig.FRILLS_ROW;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.HIGHLIGHT;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.HORN;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.HORNS_ROW;
@@ -71,6 +74,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -85,11 +89,11 @@ import net.dumbcode.projectnublar.api.dinosaur.PiebaldPattern;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Chimera;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Piebald;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Vitiligo;
-import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
@@ -101,8 +105,8 @@ import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
-import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin.Look;
 import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
+import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin.Look;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerCompositor;
 import net.dumbcode.projectnublar.client.renderer.bake.LookPart;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
@@ -633,7 +637,30 @@ class PigmentLooksTest {
         assertColour(LEAF, skin[at(EYES_ROW, IRIS)], "a detail keeps its colour");
     }
 
-    /** The approved sheet of the male Dilophosaurus: the red of his frill fades, his eye does not. */
+    /** The approved sheet of the male Dilophosaurus: his frill fades with his body. */
+    @Test
+    void theBakedFrillOfAPalerMaleHasLessChromaThanThatOfTheFemale() {
+        this.rig.hasFrills = true;
+        var ofGreen = new LayerPicks(Map.of("frills", "green"), List.of(layer("jw", "back")));
+
+        assertFrills(FRILL, 0x92433A, sex -> animal(sex, "jw"), "a frill of the set");
+        assertFrills(LEAF, 0x95AC6A, sex -> withPicks(sex, "jw", ofGreen), "a moved frill");
+        assertFrills(ALBINO_FRILL, 0xE6CCC7, sex -> albino(animal(sex, "jw")), "an albino");
+        assertFrills(LEAF, LEAF, sex -> animal(sex, "green"), "a set with equal sexes");
+    }
+
+    /** Compares each texel of the frill of both sexes with one colour for each. */
+    private void assertFrills(
+            int female, int male, Function<Gender, DinoData> genome, String what) {
+        int[] ofFemale = this.rig.baked(genome.apply(Gender.FEMALE));
+        int[] ofMale = this.rig.baked(genome.apply(Gender.MALE));
+        for (int column = 0; column < SIDE; column++) {
+            assertColour(female, ofFemale[at(FRILLS_ROW, column)], what + " on a female");
+            assertColour(male, ofMale[at(FRILLS_ROW, column)], what + " on a male");
+        }
+    }
+
+    /** The names of the shipped files: a frill fades, and the eye, the mouth and a claw do not. */
     @Test
     void theFrillOfAPalerMaleFadesAndNoOtherDetailDoes() {
         List<String> fading = new ArrayList<>();
@@ -649,8 +676,12 @@ class PigmentLooksTest {
 
         assertEquals(
                 List.of(
-                        "MALE frills", "MALE frillsgreen", "MALE frillsred",
-                        "FEMALE frills", "FEMALE frillsgreen", "FEMALE frillsred"),
+                        "MALE frills",
+                        "MALE frillsgreen",
+                        "MALE frillsred",
+                        "FEMALE frills",
+                        "FEMALE frillsgreen",
+                        "FEMALE frillsred"),
                 fading);
         assertTrue(LookSources.isPaintedSkin(false, "pattern"));
     }

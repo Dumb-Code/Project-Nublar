@@ -305,12 +305,12 @@ final class FramePerformance implements AutoCloseable {
             var window = client.getWindow();
             Constants.LOG.info(
                     "Performance: settings of {}: window {} x {}, GUI scale {}; {} processors, Java"
-                        + " heap up to {} MB; V-Sync {}, frame limit {} (260 is none), limit when"
-                        + " idle: {}; render distance {}, simulation distance {}, entity distance"
-                        + " {}; clouds {}, smooth light {}, entity shadows {}, mipmaps {}, texture"
-                        + " filter {}; the mipmaps are those of the option, and the block textures"
-                        + " do not follow it: they keep the mipmaps that they loaded with; no"
-                        + " shader pack, no optimization mod",
+                            + " heap up to {} MB; V-Sync {}, frame limit {} (260 is none), limit when"
+                            + " idle: {}; render distance {}, simulation distance {}, entity distance"
+                            + " {}; clouds {}, smooth light {}, entity shadows {}, mipmaps {}, texture"
+                            + " filter {}; the mipmaps are those of the option, and the block textures"
+                            + " do not follow it: they keep the mipmaps that they loaded with; no"
+                            + " shader pack, no optimization mod",
                     what,
                     window.getWidth(),
                     window.getHeight(),

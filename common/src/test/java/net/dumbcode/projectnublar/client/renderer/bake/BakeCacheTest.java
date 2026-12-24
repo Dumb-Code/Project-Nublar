@@ -744,6 +744,34 @@ class BakeCacheTest {
         }
     }
 
+    /**
+     * Nobody notes the times inside the size, so each minute starts when the cache gets over it.
+     */
+    @Test
+    void aSkinOutOfViewForLongStaysAMinuteMoreWhenTheCacheGetsOverItsSize() {
+        List<BakeKey> edited = keys("edited", 33);
+        bakeAll(Room.PRIORITY, edited.subList(0, 32));
+        assertEquals(List.of(), freedIn(10_000, 100, edited.subList(1, 32)), "inside the size");
+
+        List<BakeKey> inView = edited.subList(1, 33);
+        assertEquals(List.of(), freedIn(600, 100, inView), "in the first 59.9 seconds");
+        assertEquals(List.of(0), freedIn(1, 100, inView));
+    }
+
+    /** One of 40 animals comes back after its texture went, while the others are in view. */
+    @Test
+    void aSkinThatIsMadeAgainWhileTheCacheIsOverItsSizeStays() {
+        List<BakeKey> edited = keys("edited", 40);
+        bakeAll(Room.PRIORITY, edited);
+        assertEquals(List.of(39), freedIn(700, 100, edited.subList(0, 39)));
+        assertEquals(39, this.cache.bakedIn(Room.PRIORITY));
+
+        assertEquals(List.of(), freedIn(1, 100, edited), "the frame that makes it");
+        assertNotNull(this.cache.slotOf(edited.get(39), Room.PRIORITY, this.frame));
+        assertEquals(List.of(), freedIn(1_000, 100, edited));
+        assertEquals(40, this.cache.bakedIn(Room.PRIORITY));
+    }
+
     @Test
     void aSlotWithNoSkinIsFreedBeforeASkinThatIsOnlyOutOfView() {
         List<BakeKey> edited = keys("edited", 30);

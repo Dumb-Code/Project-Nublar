@@ -294,7 +294,10 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
                 : chroma;
     }
 
-    /** Returns whether a layer fades with the colours of a paler sex: all skin, and no detail. */
+    /**
+     * Returns whether a layer fades with the colours of a paler sex: every colour layer, and of the
+     * detail layers only those of the frill.
+     */
     static boolean isPaintedSkin(boolean isDetail, String layer) {
         return !isDetail || layer.startsWith(FRILL);
     }

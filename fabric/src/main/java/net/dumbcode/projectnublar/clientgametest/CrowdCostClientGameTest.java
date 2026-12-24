@@ -56,10 +56,10 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     /** What the reader of two logs must know. The line is the same in both. */
     private static final String DIFFERENCES =
             "the version with baked skins and the one before it do not draw the same picture. Of"
-                + " the 100 unedited animals 32 have colours of their own with baked skins, and the"
-                + " others share those of their species; before, all 100 have their own. The male"
-                + " Dilophosaurus has new art with baked skins, with three layers fewer:"
-                + " frillsgreen, frillswhite and whiteoutline";
+                    + " the 100 unedited animals 32 have colours of their own with baked skins, and the"
+                    + " others share those of their species; before, all 100 have their own. The male"
+                    + " Dilophosaurus has new art with baked skins, with three layers fewer:"
+                    + " frillsgreen, frillswhite and whiteoutline";
 
     private static final int UNEDITED = 100;
     private static final int EDITED = 140;

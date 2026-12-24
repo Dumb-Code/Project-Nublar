@@ -127,6 +127,22 @@ class BaseSpeciesTest {
         assertFalse(client.hasVariant("sorna"));
     }
 
+    /** A save can name a set that a data pack no longer has: its animal draws the base set. */
+    @Test
+    void anUnknownWornSetHasTheDetailLayersOfTheBaseSet() {
+        BaseSpecies facts = BaseSpecies.ofLook(RAPTOR, true, species);
+        VariantLayer eyes = VariantLayer.ownSet("eyes");
+
+        for (Gender sex : Gender.values()) {
+            List<String> ofBaseSet = facts.detailNames(VariantLayer.OWN_SET, sex);
+            assertTrue(ofBaseSet.contains("eyes"), sex + ": " + ofBaseSet);
+            assertEquals(ofBaseSet, facts.detailNames("gone", sex));
+        }
+        assertTrue(facts.isDetailPick("gone", eyes, GenderChoice.MALE));
+        assertFalse(facts.isDetailPick("gone", OWN_BODY, GenderChoice.MALE));
+        assertFalse(facts.isDetailPick("", new VariantLayer("gone", "eyes"), GenderChoice.MALE));
+    }
+
     private static Palette.Layer layer(VariantLayer key) {
         Palette palette =
                 new Palette(

@@ -82,7 +82,8 @@ public final class PigmentTint {
      * @param shown the conditions that the animal shows
      * @param vitiligo true for an animal with vitiligo: its eyes take that look
      * @param strength how far the colours move to the look, 0 to 1
-     * @param chromaFactor the factor of the colour strength; 1 for a detail layer
+     * @param chromaFactor the factor of the colour strength, below 1 for a paler male and for a
+     *     carcass; of the detail layers of a paler male only the frill has less than 1
      * @param ownColour how far the coat of the animal is from its natural colour ({@link
      *     #ownColour(double)}), 0 to 1; 0 for a detail layer
      * @return the recolour
