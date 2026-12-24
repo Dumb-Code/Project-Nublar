@@ -25,7 +25,9 @@ public final class PrinterFrame {
     /** The kind of egg to draw. */
     public EggShow egg = EggShow.NONE;
 
-    /** Replaces every field from the synced values and the time of this frame. */
+    private double sweepTicks;
+
+    /** Samples the run before the renderer measures the cut face with {@link #setReach}. */
     public void set(
             Blend platform,
             Blend needle,
@@ -35,21 +37,32 @@ public final class PrinterFrame {
             float eggHeightPx,
             long gameTime,
             float partialTick) {
-        float progress =
+        this.egg = egg;
+        eggScale = PrinterPose.eggScale(eggHeightPx);
+        eggCutPx =
                 switch (egg) {
-                    case PRINTING -> clock.fractionAt(gameTime, partialTick);
-                    case READY -> 1;
+                    case PRINTING ->
+                            PrinterPose.printCutPx(clock, eggHeightPx, gameTime, partialTick);
+                    case READY -> eggHeightPx;
                     case NONE, GHOST -> 0;
                 };
-        float target = PrinterPose.platformTargetPx(platform.active(), egg, progress);
-        dropPx = platform.value(target, gameTime, partialTick);
-        float size = needle.value(needle.active() ? 1 : 0, gameTime, partialTick);
-        needleXPx = PrinterPose.needleXPx(size, gameTime, partialTick);
-        railZPx = PrinterPose.railZPx(size, gameTime, partialTick);
+        dropPx =
+                PrinterPose.dropPx(
+                        platform, egg, clock, eggCutPx * eggScale, gameTime, partialTick);
         float lidTarget = lid.active() ? PrinterPose.LID_OPEN_DEGREES : 0;
         lidDegrees = lid.value(lidTarget, gameTime, partialTick);
-        this.egg = egg;
-        eggCutPx = PrinterPose.eggCutPx(progress, eggHeightPx);
-        eggScale = PrinterPose.eggScale(eggHeightPx);
+
+        needleXPx = 0;
+        railZPx = 0;
+        sweepTicks = 0;
+        if (egg == EggShow.PRINTING && needle.active() && !PrinterPose.rising(clock, gameTime)) {
+            sweepTicks = clock.fractionAt(gameTime, partialTick) * clock.runTimeTicks();
+        }
+    }
+
+    /** Fits both sweeps to this frame's cut face in unscaled model pixels. */
+    public void setReach(float widthPx, float depthPx) {
+        needleXPx = PrinterPose.needleXPx(widthPx * eggScale, sweepTicks);
+        railZPx = PrinterPose.railZPx(depthPx * eggScale, sweepTicks);
     }
 }

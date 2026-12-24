@@ -8,13 +8,29 @@ import static net.dumbcode.projectnublar.client.printer.EggOnPlatform.drawing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.client.machine.HandOverTest;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
+import net.dumbcode.projectnublar.printer.rule.Blend;
 import net.dumbcode.projectnublar.printer.rule.EggShow;
+import net.dumbcode.projectnublar.printer.rule.PrinterFrame;
+import net.dumbcode.projectnublar.printer.rule.PrinterPose;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -49,6 +65,16 @@ final class EggOnPlatformTest {
     void theGhostKindDrawsTheGhostAndNoCutEgg() {
         assertEquals(GHOST, drawing(EggShow.GHOST, 0, true));
         assertEquals(GHOST, drawing(EggShow.GHOST, 4.5F, true));
+    }
+
+    @Test
+    void aCancelledPrintWaitsForRoomBeforeShowingTheFullGhost() {
+        var frame = new PrinterFrame();
+        frame.egg = EggShow.GHOST;
+        frame.dropPx = -9;
+        assertEquals(NONE, drawing(frame, true));
+        frame.dropPx = 0;
+        assertEquals(GHOST, drawing(frame, true));
     }
 
     @Test
@@ -109,8 +135,218 @@ final class EggOnPlatformTest {
     @Test
     void theEggStandsOnThePlatformAndSinksWithIt() {
         assertEquals(3.5F, baseYPx(0));
-        assertEquals(3.375F, baseYPx(0.125F));
+        assertEquals(13.5F, baseYPx(-10));
+        assertEquals(7.1F, baseYPx(-3.6F), 0.00001F);
         assertEquals(3F, baseYPx(0.5F));
+    }
+
+    @Test
+    void theReachIsHalfTheWidthOfTheCutFace() throws IOException {
+        for (String model : EggPrintFilesTest.EGGS) {
+            JsonArray boxes = EggPrintFilesTest.elements(model);
+            CutEgg cut = shell(boxes);
+            var edges = new TreeSet<Float>();
+            for (JsonElement box : boxes) {
+                edges.add(point(box, "from").y);
+                edges.add(point(box, "to").y);
+            }
+            float previous = 0;
+            float scale = Math.min(1, 10.5F / edges.last());
+            for (float edge : edges) {
+                checkReach(cut, boxes, (previous + edge) / 2, scale);
+                checkReach(cut, boxes, edge, scale);
+                previous = edge;
+            }
+        }
+    }
+
+    private static void checkReach(CutEgg cut, JsonArray boxes, float height, float scale) {
+        float width = 0;
+        float depth = 0;
+        // All five shells have concentric boxes. A step belongs to the box below it.
+        for (JsonElement box : boxes) {
+            Vector3f low = point(box, "from");
+            Vector3f high = point(box, "to");
+            if ((height == 0 ? low.y == 0 : low.y < height) && high.y >= height) {
+                width = Math.max(width, high.x - low.x);
+                depth = Math.max(depth, high.z - low.z);
+            }
+        }
+        PrinterFrame frame = peak();
+        frame.eggCutPx = height;
+        frame.eggScale = scale;
+        EggOnPlatform.cutAndPose(cut, frame);
+        assertEquals(width * scale / 2, frame.needleXPx, 0.00001F);
+        assertEquals(depth * scale / 2, frame.railZPx, 0.00001F);
+    }
+
+    @Test
+    void theReachFollowsAChangeOfTheWidthInTheSameFrame() throws IOException {
+        CutEgg cut = shell(EggPrintFilesTest.elements("tyrannosaurus"));
+        PrinterFrame frame = peak();
+        frame.eggCutPx = 1;
+        EggOnPlatform.cutAndPose(cut, frame);
+        assertEquals(1.5F, frame.needleXPx);
+        frame.eggCutPx = 1.015625F;
+        EggOnPlatform.cutAndPose(cut, frame);
+        assertEquals(2, frame.needleXPx);
+        assertEquals(2, frame.railZPx);
+        EggOnPlatform.cutAndPose(cut, frame);
+        assertEquals(2, frame.needleXPx);
+    }
+
+    private static PrinterFrame peak() {
+        var frame = new PrinterFrame();
+        Blend live = Blend.settled(true, 1);
+        RunClock clock = new RunClock(0, 25, 100, false);
+        frame.set(live, live, Blend.REST, clock, EggShow.PRINTING, 10, 0, 0);
+        return frame;
+    }
+
+    // Exercise the renderer's actual quad cut. Two opposite sides give all four cap corners.
+    private static CutEgg shell(JsonArray boxes) {
+        CutEgg cut = new CutEgg();
+        var layer = cut.state.newLayer();
+        var faces = layer.prepareQuadList();
+        float height = 0;
+        for (JsonElement box : boxes) {
+            Vector3f low = point(box, "from").div(16);
+            Vector3f high = point(box, "to").div(16);
+            height = Math.max(height, high.y);
+            float x = low.x;
+            float y = low.y;
+            float z = low.z;
+            float right = high.x;
+            float top = high.y;
+            float back = high.z;
+            Vector3f frontTopLeft = new Vector3f(x, top, z);
+            Vector3f frontTopRight = new Vector3f(right, top, z);
+            Vector3f frontBottomRight = new Vector3f(right, y, z);
+            Vector3f backTopLeft = new Vector3f(x, top, back);
+            Vector3f backBottomLeft = new Vector3f(x, y, back);
+            Vector3f backBottomRight = new Vector3f(right, y, back);
+            faces.add(face(Direction.NORTH, low, frontTopLeft, frontTopRight, frontBottomRight));
+            faces.add(face(Direction.SOUTH, high, backTopLeft, backBottomLeft, backBottomRight));
+            faces.add(face(Direction.DOWN, low, frontBottomRight, backBottomRight, backBottomLeft));
+            faces.add(face(Direction.UP, high, frontTopRight, frontTopLeft, backTopLeft));
+        }
+        cut.cacheLayers(height);
+        return cut;
+    }
+
+    private static BakedQuad face(Direction side, Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
+        var shell = new BakedQuad.MaterialInfo(null, null, null, 0, true, 0);
+        return new BakedQuad(a, b, c, d, 0, 0, 0, 0, side, shell);
+    }
+
+    private static Vector3f point(JsonElement box, String key) {
+        JsonArray xyz = box.getAsJsonObject().getAsJsonArray(key);
+        return new Vector3f(
+                xyz.get(0).getAsFloat(), xyz.get(1).getAsFloat(), xyz.get(2).getAsFloat());
+    }
+
+    @Test
+    void theLidAndRailClearTheRaisedPlatformThroughoutTheSwing() throws IOException {
+        JsonObject model = asset("geckolib/models/block/egg_printer.geo.json");
+        JsonObject geometry = model.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+        JsonArray bones = geometry.getAsJsonArray("bones");
+        JsonObject door = bone(bones, "Door");
+        Vector3f pivot = point(door, "pivot");
+        float top = baseYPx(-PrinterPose.NEEDLE_GAP_PX);
+        assertEquals(13.5F, top);
+        assertEquals(60, PrinterPose.LID_OPEN_DEGREES);
+        assertTrue(pivot.y > top);
+        for (JsonElement panel : bone(bones, "Panel").getAsJsonArray("cubes")) {
+            Vector3f low = point(panel, "origin");
+            assertTrue(low.z >= -8);
+            assertTrue(low.y + point(panel, "size").y + 10 <= top);
+        }
+        for (JsonElement rail : bone(bones, "rail").getAsJsonArray("cubes")) {
+            assertEquals(2, point(rail, "origin").y - top);
+        }
+        int uprights = 0;
+        for (JsonElement cube : door.getAsJsonArray("cubes")) {
+            Vector3f low = point(cube, "origin");
+            Vector3f high = point(cube, "size").add(low);
+            if (low.y != 10 || high.y != 14) {
+                continue;
+            }
+            uprights++;
+            // Below the hinge, dZ/d(angle) = Y - pivotY is negative. With the
+            // upright in front of the hinge, Y increases over the whole opening.
+            assertTrue(high.y < pivot.y && high.z < pivot.z);
+            assertTrue(high.z <= -8);
+            assertTrue(high.x <= 2 || low.x >= 14);
+        }
+        assertEquals(2, uprights);
+        // Rotation about X preserves the space between the uprights for the whole egg.
+        for (String egg : EggPrintFilesTest.EGGS) {
+            for (JsonElement box : EggPrintFilesTest.elements(egg)) {
+                assertTrue(point(box, "from").x >= 2 && point(box, "to").x <= 14, egg);
+            }
+        }
+    }
+
+    private static JsonObject bone(JsonArray bones, String name) {
+        for (JsonElement bone : bones) {
+            if (name.equals(bone.getAsJsonObject().get("name").getAsString())) {
+                return bone.getAsJsonObject();
+            }
+        }
+        throw new AssertionError(name);
+    }
+
+    @Test
+    void theNeedleIconFillsTwelveOfSixteenPixels() throws IOException {
+        JsonObject model = asset("models/item/egg_printer_needle.json");
+        JsonObject gui = model.getAsJsonObject("display").getAsJsonObject("gui");
+        Vector3f rotation = point(gui, "rotation").mul((float) Math.PI / 180);
+        Matrix4f transform =
+                new Matrix4f()
+                        .translation(point(gui, "translation"))
+                        .rotateXYZ(rotation.x, rotation.y, rotation.z)
+                        .scale(point(gui, "scale"))
+                        .translate(-8, -8, -8);
+        JsonArray boxes = model.getAsJsonArray("elements");
+        // Only the top of the rail and the front and back of the stem have paint.
+        assertTrue(rotation.x > 0 && rotation.x < Math.PI / 2);
+        assertEquals(0, rotation.y);
+        assertEquals(0, rotation.z);
+        assertTrue(paintedWidth(transform, boxes.get(0), true) >= 12);
+        assertTrue(paintedWidth(transform, boxes.get(1), false) > 0);
+    }
+
+    private static float paintedWidth(Matrix4f transform, JsonElement box, boolean rail) {
+        Vector3f low = point(box, "from");
+        Vector3f high = point(box, "to");
+        Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
+        Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
+        for (int i = 0; i < 4; i++) {
+            float x = (i & 1) == 0 ? low.x : high.x;
+            float y = rail || (i & 2) == 0 ? high.y : low.y;
+            float z = rail && (i & 2) == 0 ? low.z : high.z;
+            var corner = transform.transformPosition(new Vector3f(x, y, z));
+            min.min(corner);
+            max.max(corner);
+        }
+        assertTrue(min.x >= -8 && min.y >= -8 && max.x <= 8 && max.y <= 8);
+        // At GUI scale 1, a face between two pixel centres disappears.
+        assertTrue(Math.ceil(min.x - 0.5) + 0.5 < max.x);
+        assertTrue(Math.ceil(min.y - 0.5) + 0.5 < max.y);
+        return max.x - min.x;
+    }
+
+    @Test
+    void theOtherViewsOfTheNeedleAreAsToday() throws IOException {
+        JsonObject model = asset("models/item/egg_printer_needle.json");
+        assertEquals("minecraft:block/block", model.get("parent").getAsString());
+        assertEquals(Set.of("gui"), model.getAsJsonObject("display").keySet());
+    }
+
+    private static JsonObject asset(String file) throws IOException {
+        Path root =
+                RepositoryFiles.resolve(Path.of("common/src/main/resources/assets/projectnublar"));
+        return JsonParser.parseString(Files.readString(root.resolve(file))).getAsJsonObject();
     }
 
     @Test

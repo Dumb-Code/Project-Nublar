@@ -57,7 +57,15 @@ final class EggOnPlatform {
                 modelHeightPx,
                 gameTime,
                 partialTick);
-        drawing = drawing(frame.egg, frame.eggCutPx, machine.isAssembled());
+        drawing = drawing(frame, machine.isAssembled());
+    }
+
+    static Drawing drawing(PrinterFrame frame, boolean assembled) {
+        // The idle ghost is 10 px high. A cancelled print must make room for it first.
+        if (frame.egg == EggShow.GHOST && frame.dropPx < 0) {
+            return Drawing.NONE;
+        }
+        return drawing(frame.egg, frame.eggCutPx, assembled);
     }
 
     enum Drawing {
@@ -90,6 +98,25 @@ final class EggOnPlatform {
         return EggVisual.stack(new EggLook(model(species), tint, true, 0, false));
     }
 
+    /** Measures the face before the bones move. Submit reuses these same quads. */
+    PrinterFrame prepare(ItemModelResolver resolver) {
+        if (frame.egg == EggShow.PRINTING || drawing == Drawing.PRINTED) {
+            ItemStack stack = stacks.forSpecies(species);
+            if (stack.isEmpty()) {
+                drawing = Drawing.NONE;
+            } else {
+                cut.resolve(resolver, stack, null);
+                cutAndPose(cut, frame);
+            }
+        }
+        return frame;
+    }
+
+    static void cutAndPose(CutEgg cut, PrinterFrame frame) {
+        cut.cutAt(frame.eggCutPx);
+        frame.setReach(cut.widthPx(), cut.depthPx());
+    }
+
     /**
      * Submits this frame's egg.
      *
@@ -110,13 +137,6 @@ final class EggOnPlatform {
                 submitGhost(resolver, poses, tasks, ghostOrder, light, frame.dropPx);
                 return;
             }
-            ItemStack stack = stacks.forSpecies(species);
-            if (stack.isEmpty()) {
-                return;
-            }
-            // Resolve checks stack identity. The collector keeps the cut lists until it draws.
-            cut.resolve(resolver, stack, null);
-            cut.cutAt(frame.eggCutPx);
             place(poses, cut.fullBounds(), frame.dropPx, frame.eggScale);
             cut.submit(poses, tasks, light);
         } finally {

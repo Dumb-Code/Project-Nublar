@@ -28,7 +28,7 @@ final class EggPrinterSoundFilesTest {
     private static final Map<String, List<String>> FILES =
             Map.of(
                     "start", List.of("start"),
-                    "print", List.of("print_1", "print_2"),
+                    "print", List.of("print"),
                     "finished", List.of("finished"),
                     "lid_open", List.of("lid_open"),
                     "lid_close", List.of("lid_close"),
@@ -94,6 +94,19 @@ final class EggPrinterSoundFilesTest {
                 assertTrue(Files.isRegularFile(soundFile(name)), name);
             }
         }
+    }
+
+    @Test
+    void thePrintLoopHasOneFileAndNoVolumeLine() throws IOException {
+        var entry = read(ASSETS.resolve("sounds.json")).getAsJsonObject(PREFIX + "print");
+        assertFalse(entry.has("volume"));
+        var sounds = entry.getAsJsonArray("sounds");
+        assertEquals(1, sounds.size());
+        assertTrue(sounds.get(0).isJsonPrimitive());
+        assertEquals("projectnublar:block/egg_printer/print", sounds.get(0).getAsString());
+        assertTrue(Files.isRegularFile(soundFile("print")));
+        assertFalse(Files.exists(soundFile("print_1")));
+        assertFalse(Files.exists(soundFile("print_2")));
     }
 
     @Test

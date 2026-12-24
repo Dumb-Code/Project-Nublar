@@ -3071,6 +3071,10 @@ public final class GameTestInit {
                 () -> DyedLookGameTests::aBasicGeneratorSetsAndClearsDyedWithItsDye);
         TEST_FUNCTIONS.register("adyedbasicgeneratoritemplacesadyedblock",
                 () -> DyedLookGameTests::aDyedBasicGeneratorItemPlacesADyedBlock);
+        TEST_FUNCTIONS.register("theplatformblendstartsagainwhenaprintends",
+                () -> EggPrinterGameTests::thePlatformBlendStartsAgainWhenAPrintEnds);
+        TEST_FUNCTIONS.register("apausedprintkeepsitsneedleflag",
+                () -> EggPrinterGameTests::aPausedPrintKeepsItsNeedleFlag);
     }
 
     private GameTestInit() {

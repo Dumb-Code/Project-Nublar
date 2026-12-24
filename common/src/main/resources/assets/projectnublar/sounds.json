@@ -248,8 +248,7 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.egg_printer.print",
     "sounds": [
-      "projectnublar:block/egg_printer/print_1",
-      "projectnublar:block/egg_printer/print_2"
+      "projectnublar:block/egg_printer/print"
     ]
   },
 

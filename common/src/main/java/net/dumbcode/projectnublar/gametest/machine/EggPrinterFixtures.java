@@ -390,9 +390,11 @@ public final class EggPrinterFixtures {
                 printer.lidBlend(),
                 printer.clock(0),
                 printer.eggShow(),
-                12.6F,
+                printer.eggHeightPx(),
                 now,
                 partial);
+        // Server tests have no baked item. Use the same face for both frame rates.
+        frame.setReach(4, 4);
     }
 
     static BlockHitResult ray(

@@ -583,7 +583,7 @@ public final class EggPrinterGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(progress(half), 5, "half run"))
                 .thenExecute(() -> {
                     swap(helper, half);
-                    helper.assertValueEqual(half.platformBlend().valueAtFlip(), 0.25F, "half drop");
+                    helper.assertValueEqual(half.platformBlend().valueAtFlip(), -5F, "half rise");
                 })
                 .thenExecuteAfter(1, () -> newClock(helper, half))
                 .thenSucceed();
@@ -610,15 +610,17 @@ public final class EggPrinterGameTests {
                             long now = helper.getLevel().getGameTime();
                             helper.assertTrue(
                                     printer.platformBlend().moving(now), "rise ended early");
-                            helper.assertValueEqual(frame(printer, now).dropPx, 0.375F, "halfway");
+                            helper.assertValueEqual(frame(printer, now).dropPx, -4.75F, "halfway");
                         })
                 .thenExecuteAfter(
                         5,
-                        () ->
-                                helper.assertFalse(
-                                        printer.platformBlend()
-                                                .moving(helper.getLevel().getGameTime()),
-                                        "still rising"))
+                        () -> {
+                            long now = helper.getLevel().getGameTime();
+                            helper.assertValueEqual(printer.eggShow(), EggShow.READY, "next egg");
+                            helper.assertValueEqual(frame(printer, now).dropPx, 0.5F, "end drop");
+                            helper.assertValueEqual(
+                                    printer.platformBlend().flipGameTime(), now, "new descent");
+                        })
                 .thenSucceed();
     }
 
@@ -703,9 +705,38 @@ public final class EggPrinterGameTests {
                         () -> {
                             helper.assertValueEqual(progress(printer), 2, "held ticks");
                             helper.assertTrue(
-                                    printer.isDark() && !printer.needleBlend().active(),
-                                    "unpaid motion");
+                                    printer.isDark() && printer.needleBlend().active(),
+                                    "lost paused print");
+                            var held = frame(printer, helper.getLevel().getGameTime());
+                            helper.assertValueEqual(held.dropPx, -2F, "held rise");
+                            helper.assertValueEqual(held.needleXPx, 0F, "needle during rise");
                             issue(helper, printer, MachineIssue.NO_POWER);
+                        })
+                .thenSucceed();
+    }
+
+    /** Losing power after the rise stops the clock and keeps the live needle. */
+    public static void aPausedPrintKeepsItsNeedleFlag(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(SLOT_CHIP, ItemStack.EMPTY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(progress(printer), 15, "live print"))
+                .thenExecute(() -> printer.getEnergyStorage().setEnergy(0))
+                .thenWaitUntil(() -> helper.assertFalse(printer.clock(0).running(), "still paid"))
+                .thenExecuteAfter(
+                        40,
+                        () -> {
+                            var copy = client(helper, printer);
+                            helper.assertTrue(copy.needleBlend().active(), "needle flag cleared");
+                            helper.assertValueEqual(copy.clock(0).ticksAtEdge(), 15, "paid ticks");
+                            var held = frame(copy, helper.getLevel().getGameTime());
+                            helper.assertTrue(held.needleXPx < 0 && held.railZPx < 0, "centred");
+                            helper.assertValueEqual(held.eggCutPx, 0.015625F, "first layer");
+                            var removed = printer.removeItem(SLOT_SYRINGE, 1);
+                            helper.assertTrue(ItemStack.matches(removed, syringe()), "input");
+                            helper.assertTrue(printer.getItem(SLOT_SYRINGE).isEmpty(), "slot");
+                            helper.assertValueEqual(
+                                    printer.platformBlend().valueAtFlip(), held.dropPx, "cancel");
                         })
                 .thenSucceed();
     }
@@ -1289,6 +1320,25 @@ public final class EggPrinterGameTests {
         helper.succeed();
     }
 
+    /** A shorter egg descends with the platform while the output keeps it active. */
+    public static void thePlatformBlendStartsAgainWhenAPrintEnds(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(
+                SLOT_SYRINGE, EggPrinterMachine.embryoSyringe(EntityInit.TRICERATOPS.get()));
+        finish(helper, printer);
+        var end = printer.platformBlend();
+        long now = helper.getLevel().getGameTime();
+        helper.assertTrue(end.active() && end.moving(now), "no new descent");
+        helper.assertValueEqual(end.flipGameTime(), now, "finish tick");
+        helper.assertTrue(Math.abs(end.valueAtFlip() + 0.1F) < 0.00001F, "last layer");
+        var copy = client(helper, printer);
+        helper.assertValueEqual(frame(copy, now).eggCutPx, 9.9F, "Triceratops egg height");
+        helper.assertTrue(Math.abs(frame(copy, now).dropPx + 0.1F) < 0.00001F, "start of descent");
+        helper.assertTrue(Math.abs(frame(copy, now + 5).dropPx - 0.2F) < 0.00001F, "halfway");
+        helper.assertValueEqual(frame(copy, now + 10).dropPx, 0.5F, "end of descent");
+        helper.succeed();
+    }
+
     /** Both outcomes hold the platform down. Only the good egg opens the lid. */
     public static void thePlatformStaysDownForAnEggAndForACrackedEgg(GameTestHelper helper) {
         var good = ready(helper, MASTER, 1);
@@ -1393,13 +1443,13 @@ public final class EggPrinterGameTests {
                         () -> {
                             issue(helper, copy, MachineIssue.NO_POWER);
                             helper.assertValueEqual(progress(copy), 2, "paused progress");
-                            helper.assertFalse(
-                                    copy.needleBlend().active() || copy.clock(0).running(),
-                                    "motion");
+                            helper.assertTrue(
+                                    copy.needleBlend().active() && !copy.clock(0).running(),
+                                    "paused needle");
                             helper.assertValueEqual(
                                     frame(copy, helper.getLevel().getGameTime()).dropPx,
-                                    0.1F,
-                                    "held drop");
+                                    -10F,
+                                    "settled raised platform");
                             helper.assertTrue(copy.syncsSent() <= 1, "repeat updates after load");
                             settled(helper, copy);
                         })

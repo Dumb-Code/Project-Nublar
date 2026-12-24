@@ -136,7 +136,7 @@ public final class EggPrinterRenderer extends MachineRenderer<EggPrinterBlockEnt
     @Override
     protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
         PrinterView view = (PrinterView) pass.getGeckolibData(SCREEN_STATE);
-        PrinterFrame frame = view.platform.frame;
+        PrinterFrame frame = view.platform.prepare(itemModelResolver);
         if (frame.dropPx != 0) {
             BoneSnapshot panel = snapshots.get("Panel").orElse(null);
             if (panel != null) {

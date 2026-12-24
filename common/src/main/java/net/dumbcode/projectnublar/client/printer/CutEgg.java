@@ -24,14 +24,14 @@ import org.joml.Vector3fc;
 /**
  * The printed part of one machine's egg. Client render thread only.
  *
- * <p>Resolve and cut in the submit step before calling {@link #submit}. The collector keeps the
+ * <p>Resolve and cut before the renderer poses the needle and rail. The collector keeps the
  * layer lists until it draws them. Leave them unchanged for the rest of the frame.
  */
 public final class CutEgg {
     private static final Identifier CAP_MODEL = Constants.modLoc("egg_print_cap");
     private static final float PIXELS_PER_BLOCK = 16F;
 
-    private final EggState state = new EggState();
+    final EggState state = new EggState();
     private final float[] xyz = new float[12];
     private final float[] uv = new float[8];
     private final EggCutMath.Cap cap = new EggCutMath.Cap();
@@ -60,7 +60,19 @@ public final class CutEgg {
 
         resolver.updateForTopItem(state, fullEgg, ItemDisplayContext.NONE, level, null, 0);
         // The NONE transform shifts the bounds by half a block. The height stays the same.
-        fullHeightBlocks = (float) state.getModelBoundingBox().getYsize();
+        cacheLayers((float) state.getModelBoundingBox().getYsize());
+        if (!canCut) {
+            Constants.LOG.warn(
+                    "Egg Printer shows the whole egg because model {} has a sloping face",
+                    fullEgg.get(DataComponents.ITEM_MODEL));
+        }
+        lastStack = fullEgg;
+    }
+
+    void cacheLayers(float heightBlocks) {
+        lastHeightPx = Float.NaN;
+        cap.clear();
+        fullHeightBlocks = heightBlocks;
         originals = new BakedQuad[state.activeLayers.size()][];
         shellLayer = -1;
         canCut = true;
@@ -75,13 +87,6 @@ public final class CutEgg {
                 }
             }
         }
-        if (!canCut) {
-            Constants.LOG.warn(
-                    "Egg Printer shows the whole egg because model {} has a sloping face",
-                    fullEgg.get(DataComponents.ITEM_MODEL));
-        }
-        lastStack = fullEgg;
-        lastHeightPx = Float.NaN;
     }
 
     private static boolean isAxisAligned(BakedQuad quad) {
@@ -107,34 +112,54 @@ public final class CutEgg {
         if (!canCut || heightPx == lastHeightPx) {
             return;
         }
-        float cutY = heightPx / PIXELS_PER_BLOCK;
+        float cutY = Math.clamp(heightPx / PIXELS_PER_BLOCK, 0F, fullHeightBlocks);
+        boolean partial = cutY > 0 && cutY < fullHeightBlocks;
+        Direction end = cutY == 0 ? Direction.DOWN : Direction.UP;
         cap.clear();
         for (int i = 0; i < originals.length; i++) {
             List<BakedQuad> quads = state.activeLayers.get(i).prepareQuadList();
             quads.clear();
-            if (cutY <= 0) {
-                continue;
-            }
             for (BakedQuad original : originals[i]) {
-                if (cutY >= fullHeightBlocks) {
-                    quads.add(original);
-                } else {
+                if (partial) {
                     cutFace(original, cutY, i == shellLayer, quads);
+                    continue;
+                }
+                // At either end the shell supplies the face. Never add a cream top.
+                if (i == shellLayer && original.direction() == end) {
+                    readPositions(original);
+                    EggCutMath.includeInCap(cap, xyz, cutY, EggCutMath.DROPPED, true, true);
+                }
+                if (cutY > 0) {
+                    quads.add(original);
                 }
             }
         }
-        if (!cap.isEmpty() && capFace != null) {
+        if (partial && !cap.isEmpty() && capFace != null) {
             state.activeLayers.get(shellLayer).prepareQuadList().add(top(cutY, capFace));
         }
         lastHeightPx = heightPx;
     }
 
-    private void cutFace(BakedQuad original, float cutY, boolean shell, List<BakedQuad> quads) {
+    float widthPx() {
+        return cap.isEmpty() ? 0 : (cap.maxX - cap.minX) * PIXELS_PER_BLOCK;
+    }
+
+    float depthPx() {
+        return cap.isEmpty() ? 0 : (cap.maxZ - cap.minZ) * PIXELS_PER_BLOCK;
+    }
+
+    private void readPositions(BakedQuad original) {
         for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
             Vector3fc corner = original.position(i);
             xyz[3 * i] = corner.x();
             xyz[3 * i + 1] = corner.y();
             xyz[3 * i + 2] = corner.z();
+        }
+    }
+
+    private void cutFace(BakedQuad original, float cutY, boolean shell, List<BakedQuad> quads) {
+        readPositions(original);
+        for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
             long packed = original.packedUV(i);
             uv[2 * i] = UVPair.unpackU(packed);
             uv[2 * i + 1] = UVPair.unpackV(packed);
