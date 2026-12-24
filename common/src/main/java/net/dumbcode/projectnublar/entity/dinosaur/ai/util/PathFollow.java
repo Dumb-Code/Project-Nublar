@@ -1,12 +1,14 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import java.util.List;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BendBrake;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
@@ -14,11 +16,14 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroundSpeed
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.MoveOperation;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -40,10 +45,13 @@ import org.jetbrains.annotations.Nullable;
  *       walks on the middle line of the free part of the opening, beside the door's panel. The
  *       doors are read again in each of these ticks, so a door that closes ends this at once. A
  *       path with no marked node reads no block for it.
+ *   <li><b>Open gates</b> (BD-33, {@link #markGates}): the same line-up. The walk itself looks for
+ *       the gates on the next places of its path.
  *   <li><b>Places of the path</b> ({@link #followThePath}): a wide body reaches a path node where
  *       it walks to, and it walks on to the last one.
- *   <li><b>Straight run</b> ({@link #runStraight}): on open ground a hunter runs straight at a
- *       place farther on along its path, and not from block centre to block centre.
+ *   <li><b>Straight way</b> ({@link StraightWay}): on open ground an animal walks straight to a
+ *       place farther on along its path, and not from block centre to block centre. On a new path
+ *       it does so from its first tick, so it takes no step back to the first place (audit 47).
  *   <li><b>Turns</b> ({@link #aimIntoBend}, {@link BendBrake}): an animal slows down in time for a
  *       bend that is tighter than its turning circle. Before an edge or a hazard it turns on the
  *       spot, and at a run also before a wall. Without this a large hunter walks round the next
@@ -65,14 +73,27 @@ final class PathFollow {
     /** A body this near a block does not lie in it, in blocks. */
     private static final double TOUCH_BLOCKS = 1.0E-4;
 
-    /** The longest straight run of a hunter, in blocks. */
-    private static final int STRAIGHT_BLOCKS = 4;
+    /**
+     * A body whose next place lies at most this far beside its heading goes straight to it. While
+     * it comes to rest from a run it is then less beside its way than a straight way has to spare
+     * ({@link StraightWay#SPARE_BLOCKS}). In degrees.
+     */
+    private static final double STRAIGHT_DEGREES = 3;
 
     /**
-     * A place of the path this much higher or lower than the body can lie on another floor. In
-     * blocks.
+     * A body that a block stops slides back to its lane from at most so far beside it, in blocks:
+     * the reach of the nudge in the plan (D388).
      */
-    private static final double LEVEL_BLOCKS = 1.0;
+    private static final double LANE_BLOCKS = 0.25;
+
+    /** How far a body slides back to its lane in one tick, in blocks (start value). */
+    private static final double SLIDE_BLOCKS = 0.02;
+
+    /** No place of the path. */
+    private static final int NO_PLACE = -1;
+
+    private static final Predicate<BlockState> IS_GATE =
+            state -> state.is(TagInit.ALIGNED_PASSAGES);
 
     /**
      * An animal jumps from here to the middle of its take-off place, in blocks on each axis. The
@@ -111,8 +132,19 @@ final class PathFollow {
     private final Level level;
     private final FenceAwareNodeEvaluator evaluator;
 
-    /** The place that a hunter last chose for a straight run, on the path of that time. */
-    private @Nullable Node straightPlace;
+    /** The straight way of a dinosaur; null for another mob. */
+    private final @Nullable StraightWay straightWay;
+
+    /** The path of the last look ahead, and its next place then ({@link #lookAhead}). */
+    private @Nullable Path knownPath;
+
+    private int knownPlace = NO_PLACE;
+
+    /** The gates that the line-up knows, as they were at the last look ahead. */
+    private DoorAim.Gates gates = DoorAim.Gates.NONE;
+
+    /** Whether the body lined up with a door or a gate in the last tick. */
+    private boolean isLinedUp;
 
     /** For how many ticks in a row the animal has been at a take-off place and could not jump. */
     private int takeOffTicks;
@@ -137,6 +169,8 @@ final class PathFollow {
         this.mob = mob;
         this.level = level;
         this.evaluator = evaluator;
+        this.straightWay =
+                mob instanceof Dinosaur dinosaur ? new StraightWay(navigation, dinosaur) : null;
     }
 
     /**
@@ -149,22 +183,33 @@ final class PathFollow {
      * <p>A wide body walks on to {@link #END_TOLERANCE} from the last node; vanilla's half body
      * width would end the path of the widest species more than a block before it.
      *
-     * <p>For a hunter the next place is the farthest one that it can run straight at. A swimmer has
-     * its feet deep below the surface, where a swim node lies, so it reaches each place under the
-     * surface that it swims over.
+     * <p>After that the next place is the farthest one that the body can walk straight to ({@link
+     * #lookAhead}). A swimmer has its feet deep below the surface, where a swim node lies, so it
+     * reaches each place under the surface that it swims over.
      *
-     * <p>The place before a jump is reached only by the jump.
+     * <p>The place before a jump is reached only by the jump. The straight way to it is checked as
+     * each other one.
      */
     void followThePath() {
         Path path = this.navigation.getPath();
+        if (path != this.knownPath) {
+            this.beginPath(path);
+        }
+        if (this.straightWay != null) {
+            this.straightWay.check(path);
+            if (this.navigation.isDone()) {
+                return;
+            }
+            if (this.navigation.getPath() != path) {
+                path = this.navigation.getPath();
+                this.beginPath(path);
+            }
+        }
         if (isLandingAt(path, path.getNextNodeIndex() + 1)) {
             this.walkToTakeOff(path);
             return;
         }
         this.takeOffTicks = 0;
-        if (this.mob.getTarget() != null) {
-            this.runStraight(path);
-        }
         Vec3 feet = this.feet();
         Vec3 place = path.getNextEntityPos(this.mob);
         float width = this.mob.getBbWidth();
@@ -189,6 +234,10 @@ final class PathFollow {
             // Something stopped the jump beside its landing, and no step leads there.
             this.giveUpJump(path, path.getNextNodeIndex() - 1);
             return;
+        }
+        if (!path.isDone() && this.straightWay != null) {
+            this.lookAhead(this.straightWay, path);
+            this.slideToLane(path);
         }
         this.navigation.doStuckDetection(feet);
     }
@@ -404,8 +453,10 @@ final class PathFollow {
                         this.level,
                         this.navigation.getPath(),
                         this.mob.position(),
-                        this.mob.getBbWidth());
-        if (aim != null) {
+                        this.mob.getBbWidth(),
+                        this.gates);
+        this.isLinedUp = aim != null;
+        if (this.isLinedUp) {
             control.setWantedPosition(
                     aim.x, this.navigation.groundYAt(aim), aim.z, this.navigation.speedModifier());
         }
@@ -414,52 +465,137 @@ final class PathFollow {
         }
     }
 
-    /** Forgets the straight run: its path ended. */
+    /** Forgets the path: it ended. */
     void stop() {
-        this.straightPlace = null;
+        this.beginPath(null);
+    }
+
+    // The straight way and the gates.
+
+    /**
+     * Looks for gates ({@link #markGates}) when the next place changed or the path is new, and then
+     * for a straight way ({@link StraightWay#look}). A body that lines up with a door or a gate
+     * looks for no straight way: it would leave the line.
+     */
+    private void lookAhead(StraightWay way, Path path) {
+        boolean isNewPlace = path.getNextNodeIndex() != this.knownPlace;
+        if (isNewPlace) {
+            this.markGates(path);
+        }
+        if (!this.isLinedUp) {
+            way.look(path, isNewPlace);
+        }
+        this.knownPlace = path.getNextNodeIndex();
+    }
+
+    private void beginPath(@Nullable Path path) {
+        this.knownPath = path;
+        this.knownPlace = NO_PLACE;
+        this.gates = DoorAim.Gates.NONE;
+        this.isLinedUp = false;
+        if (this.straightWay != null) {
+            this.straightWay.forget();
+        }
     }
 
     /**
-     * Makes the farthest place of the path that the body can run straight at the next one. A path
-     * goes from block centre to block centre, so behind prey that flees at a slant to the grid it
-     * bends at most of its places. A body that turns slowly swings from side to side on it and
-     * loses a tenth of its speed.
+     * Moves a body that a block stops back to the middle of its lane, sideways and by a hair at a
+     * time ({@value #SLIDE_BLOCKS} blocks). The search takes a gap that the body just fits, so a
+     * body a hundredth of a block beside its lane is caught on the end of a wall. Its heading
+     * brings it back ever more slowly, and vanilla drops a step below 0.0003 blocks ({@code
+     * Entity.move}): without this it stands there for good.
+     *
+     * <p>The lane is the line from the place that the body left to the next one. A straight way
+     * needs no such help, because it has room to spare.
      */
-    private void runStraight(Path path) {
+    private void slideToLane(Path path) {
         int next = path.getNextNodeIndex();
-        for (int i = Math.min(next + STRAIGHT_BLOCKS, path.getNodeCount() - 1); i > next; i--) {
-            if (this.isStraightWayFree(path.getEntityPosAtNode(this.mob, i))) {
-                path.setNextNodeIndex(i);
-                this.straightPlace = path.getNode(i);
-                return;
+        if (!this.mob.horizontalCollision
+                || next == 0
+                || this.isLinedUp
+                || this.straightWay.wayFrom(path) != null
+                || !(this.mob instanceof Dinosaur dinosaur)) {
+            return;
+        }
+        Vec3 aside =
+                blocksToLane(
+                        path.getEntityPosAtNode(this.mob, next - 1),
+                        path.getEntityPosAtNode(this.mob, next),
+                        this.mob.position());
+        double blocks = aside.length();
+        if (blocks == 0 || blocks > LANE_BLOCKS) {
+            return;
+        }
+        Vec3 step = aside.scale(Math.min(1, SLIDE_BLOCKS / blocks));
+        AABB box = this.mob.getBoundingBox().move(step).deflate(TOUCH_BLOCKS);
+        if (BlockReads.isFreeFor(
+                this.level, dinosaur, box, ThinCover.readAsAir(dinosaur), dinosaur.blockFilter())) {
+            this.mob.setPos(this.mob.position().add(step));
+        }
+    }
+
+    /**
+     * Returns the horizontal way from a body straight to the side, to the line through two places.
+     * A wide body reaches a place more than a block before it, so it can still be behind the first.
+     */
+    static Vec3 blocksToLane(Vec3 from, Vec3 to, Vec3 body) {
+        Vec3 lane = to.subtract(from).multiply(1, 0, 1);
+        if (lane.lengthSqr() == 0) {
+            return Vec3.ZERO;
+        }
+        Vec3 way = body.subtract(from).multiply(1, 0, 1);
+        return lane.scale(way.dot(lane) / lane.lengthSqr()).subtract(way);
+    }
+
+    /** Whether an area lies in land that is loaded: no look ahead may load any. */
+    private boolean isLoaded(double minX, double minZ, double maxX, double maxZ) {
+        int lastX = SectionPos.blockToSectionCoord(maxX);
+        int lastZ = SectionPos.blockToSectionCoord(maxZ);
+        for (int x = SectionPos.blockToSectionCoord(minX); x <= lastX; x++) {
+            for (int z = SectionPos.blockToSectionCoord(minZ); z <= lastZ; z++) {
+                if (this.level.getChunkForCollisions(x, z) == null) {
+                    return false;
+                }
             }
         }
-        if (path.getNextNode() == this.straightPlace
-                && !this.isStraightWayFree(path.getNextEntityPos(this.mob))) {
-            // The body was pushed aside, or a block changed. Vanilla plans a new path at its next
-            // tick.
-            this.navigation.recomputePathLater();
-        }
+        return true;
     }
 
     /**
-     * Whether the way to a place is short, free and level, with ground under all of it and no block
-     * that the path search avoids. The lane is the box round the way, so it is wider than the way
-     * itself.
+     * Marks the places of the path that hold an open gate, as the search marks those with an open
+     * door. {@link DoorAim} reads the marked ones that are near in each tick, so a gate that closes
+     * ends the line-up at once.
+     *
+     * <p>It looks at all places to which a straight way can lead, because none may go past a gate,
+     * and at the places that the line-up knows from the last of them ({@code
+     * ai.path.gate_lookahead_nodes}).
      */
-    private boolean isStraightWayFree(Vec3 place) {
-        Vec3 way = place.subtract(this.mob.position());
-        if (!(this.mob instanceof Dinosaur dinosaur)
-                || Math.abs(way.y) > LEVEL_BLOCKS
-                || way.horizontalDistanceSqr() > STRAIGHT_BLOCKS * STRAIGHT_BLOCKS) {
-            return false;
+    private void markGates(Path path) {
+        int placesAhead = TravelKeys.pathGateLookaheadNodes();
+        if (placesAhead == 0 || !(this.mob instanceof Dinosaur dinosaur)) {
+            return;
         }
-        AABB lane = dinosaur.getBoundingBox().expandTowards(way.x, 0, way.z);
-        BlockFilter filter = dinosaur.blockFilter();
-        return BlockReads.isFreeFor(
-                        this.level, dinosaur, lane, ThinCover.readAsAir(dinosaur), filter)
-                && BlockReads.fullSupport(this.level, lane, filter)
-                && !BlockReads.touchesHazard(this.level, lane, filter);
+        this.gates =
+                new DoorAim.Gates(
+                        IS_GATE,
+                        dinosaur.blockFilter(),
+                        placesAhead,
+                        TravelKeys.pathGateAlignBlocks(),
+                        TravelKeys.pathGateLateralBlocks());
+        float width = dinosaur.getBbWidth();
+        int next = path.getNextNodeIndex();
+        int last = Math.min(next + StraightWay.MOST_BLOCKS + placesAhead, path.getNodeCount() - 1);
+        for (int i = next; i <= last; i++) {
+            Node node = path.getNode(i);
+            if (!this.isLoaded(node.x, node.z, node.x + width, node.z + width)) {
+                return;
+            }
+            if (!(node instanceof DoorAim.DoorNode)
+                    && !(node instanceof JumpEdge.Landing)
+                    && this.gates.isOpenGateAt(this.level, node.asBlockPos(), width)) {
+                path.replaceNode(i, new DoorAim.GateNode(node));
+            }
+        }
     }
 
     /**
@@ -477,18 +613,28 @@ final class PathFollow {
                 BendBrake.modifier(
                         dinosaur,
                         this.navigation.getPath(),
+                        this.straightWay == null
+                                ? null
+                                : this.straightWay.wayFrom(this.navigation.getPath()),
                         angle,
                         Math.sqrt(dx * dx + dz * dz),
                         modifier);
-        boolean isDangerAhead =
-                Math.abs(angle) > HerdMoveControl.TURN_DEGREES && this.rollsIntoDanger(dinosaur);
+        double left = Math.abs(angle);
+        boolean isTurning = left > HerdMoveControl.TURN_DEGREES;
+        boolean rollsIntoDanger =
+                left > STRAIGHT_DEGREES && this.rollsIntoDanger(dinosaur, isTurning);
+        if (rollsIntoDanger && !isTurning) {
+            // Too little of the turn is left to stop for it, but the body would still roll over the
+            // corner of a hazard beside its way. A slow body turns at once.
+            bendModifier = Math.min(bendModifier, BendBrake.slowestModifier(dinosaur));
+        }
         control.walkOnPath(
                 control.getWantedX(),
                 control.getWantedY(),
                 control.getWantedZ(),
                 modifier,
                 bendModifier,
-                isDangerAhead);
+                rollsIntoDanger && isTurning);
     }
 
     /**
@@ -499,8 +645,10 @@ final class PathFollow {
      * <p>Above its walk also a wall ahead is a danger ({@link #meetsWall}): the straight run of a
      * hunter goes past the bend at the corner of a pen, and the body would swing into the fence. At
      * its walk an animal turns so tightly that it needs no such test.
+     *
+     * @param countsWalls whether a wall ahead counts too
      */
-    private boolean rollsIntoDanger(Dinosaur dinosaur) {
+    private boolean rollsIntoDanger(Dinosaur dinosaur, boolean countsWalls) {
         if (!Double.isNaN(this.swimRow())) {
             return false;
         }
@@ -510,8 +658,10 @@ final class PathFollow {
         double leastRoll =
                 BendBrake.rollBlocks(
                         GroundSpeed.MIN_WALK_BLOCKS_PER_TICK, BodyMass.brakingTicks(dinosaur));
-        double roll = Math.max(leastRoll, BendBrake.rollBlocks(dinosaur));
-        boolean isFast = BendBrake.speedOf(dinosaur) > dinosaur.walkBlocksPerTick();
+        // One move more: an animal that does not brake now does so in the next tick at best.
+        double roll =
+                Math.max(leastRoll, BendBrake.rollBlocks(dinosaur) + BendBrake.speedOf(dinosaur));
+        boolean isFast = countsWalls && BendBrake.speedOf(dinosaur) > dinosaur.walkBlocksPerTick();
         Vec3 way = Vec3.directionFromRotation(0, dinosaur.getYRot()).scale(roll);
         int steps = Mth.ceil(roll / LOOK_AHEAD_STEP);
         for (int step = 1; step <= steps; step++) {

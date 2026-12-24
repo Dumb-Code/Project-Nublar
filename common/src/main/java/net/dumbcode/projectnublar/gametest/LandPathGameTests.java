@@ -74,6 +74,13 @@ public final class LandPathGameTests {
      */
     static final int NO_WAY_TICKS = 130;
 
+    /**
+     * Ticks in which a Velociraptor hatchling comes to a door from 2 blocks before it. The look at
+     * its aim ends with them: an animal that a door holds for 60 ticks looks for another way
+     * ({@code StuckLadder}), and the first of them can lie a little before the door closes.
+     */
+    private static final int TO_DOOR_TICKS = 40;
+
     /** The way of a hungry animal to its food. */
     private static final int MEAL_WALK_BLOCKS = 8;
 
@@ -561,7 +568,10 @@ public final class LandPathGameTests {
 
     /**
      * The door closes with no block update, so vanilla does not plan again. The animal must walk to
-     * the middle of the path node again, because its navigation reads the door in each tick.
+     * the middle of the path node again, because its navigation reads the door in each tick. Later
+     * it stands at its last place, where an animal keeps its heading, so its aim may lie a little
+     * beside the middle. The aim at the door would lie 0.094 beside it, so less than half of that
+     * tells the two apart.
      */
     public static void aDoorThatClosesTwoBlocksAheadDropsTheAim(GameTestHelper helper) {
         BlockPos door = placeDoorWall(helper, true);
@@ -585,8 +595,14 @@ public final class LandPathGameTests {
                             assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5);
                         })
                 .thenExecuteFor(
-                        NO_WAY_TICKS, () -> assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5))
-                .thenExecute(() -> assertBelowBank(helper, hatchling))
+                        TO_DOOR_TICKS,
+                        () -> assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5, 0.04))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            relative(helper, hatchling).x > BANK_X - 1,
+                            "the animal has not come to the door");
+                    assertBelowBank(helper, hatchling);
+                })
                 .thenSucceed();
     }
 
@@ -1003,10 +1019,15 @@ public final class LandPathGameTests {
 
     /** Checks the line on which the move control walks: the z of the place that it walks to. */
     private static void assertAimsAt(GameTestHelper helper, Dinosaur animal, double z) {
+        assertAimsAt(helper, animal, z, TOLERANCE);
+    }
+
+    private static void assertAimsAt(
+            GameTestHelper helper, Dinosaur animal, double z, double tolerance) {
         MoveControl<?> control = animal.getMoveControl();
         Vec3 wanted =
                 helper.relativeVec(
                         new Vec3(control.getWantedX(), control.getWantedY(), control.getWantedZ()));
-        GrowthGameTests.assertNear(helper, wanted.z, z, TOLERANCE, "z of the place it walks to");
+        GrowthGameTests.assertNear(helper, wanted.z, z, tolerance, "z of the place it walks to");
     }
 }

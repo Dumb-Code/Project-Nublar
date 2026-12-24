@@ -309,9 +309,18 @@ public final class SpeedGameTests {
 
     private static final int PEN_X = 20;
 
+    /** What fills the pen but for a lane along its fence and an open place at its corner. */
+    private static final int FILL_Z = PEN_Z + 4;
+
+    private static final int FILL_LAST_X = PEN_X - 6;
+    private static final int OPEN_LAST_Z = PEN_Z + 7;
+    private static final int FILL_NEAR_CORNER_X = PEN_X - 4;
+
     /**
      * A pen of oak fence. The hunter runs along the fence on the two cells beside it, round the
-     * corner and on. The inside of the pen is open, so this is no tight ground.
+     * corner and on. Stone fills the rest of the pen, or a straight way would lead through it and
+     * leave the corner out. Before the corner 5 blocks are open to the inside, so this is no tight
+     * ground.
      */
     public static void aHunterTurnsAtAPenCornerAndDoesNotTouchTheFence(GameTestHelper helper) {
         BlockPos.betweenClosed(1, FLOOR_Y, PEN_Z, PEN_X, FLOOR_Y, PEN_Z)
@@ -349,7 +358,12 @@ public final class SpeedGameTests {
      * A Tyrannosaurus hunts a cow that ran round the corner. The way along the fence is given, as
      * the way behind prey that runs along it: a new plan would cut the corner through the pen.
      */
-    private static void huntRoundTheCorner(GameTestHelper helper, List<AABB> fences) {
+    private static void huntRoundTheCorner(GameTestHelper helper, List<AABB> outside) {
+        List<AABB> fences = new ArrayList<>(outside);
+        fences.add(placeWall(helper, 1, FILL_Z, FILL_LAST_X, LANE_END_Z));
+        fences.add(
+                placeWall(
+                        helper, FILL_LAST_X + 1, OPEN_LAST_Z + 1, FILL_NEAR_CORNER_X, LANE_END_Z));
         Walk hunter =
                 new Walk(
                         helper,

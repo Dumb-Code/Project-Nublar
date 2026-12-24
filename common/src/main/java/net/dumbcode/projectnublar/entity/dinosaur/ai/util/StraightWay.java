@@ -1,0 +1,446 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BendBrake;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.BlockReads;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The straight way of one animal to a later place of its path. A path goes from block centre to
+ * block centre, so on a way at a slant to the grid it bends at most of its places. On open ground
+ * the animal leaves out the places between and walks in one line.
+ *
+ * <ul>
+ *   <li><b>Choice</b> ({@link #look}): the farthest place to which the box of the body has a free
+ *       way, with ground under all of it and no block that the path search avoids. The way must
+ *       have {@link #SPARE_BLOCKS} to spare on each side, because no body follows a line exactly.
+ *   <li><b>Check</b> ({@link #check}): the way that the body needs to come to rest is read anew in
+ *       each tick, the rest of it now and then, both with the exact box. A way that is no longer
+ *       free is dropped at once: the animal goes on to the nearest place that it left out. When the
+ *       block is right before the body, it plans a new path in the same tick.
+ * </ul>
+ *
+ * <p>Cost: each block column of a way is read once in {@value #COLUMN_TICKS} ticks, but for those
+ * right before the body. It loads no chunk. The server thread only.
+ */
+final class StraightWay {
+    /** The longest way, in blocks and in places of the path (start value). */
+    static final int MOST_BLOCKS = 16;
+
+    /** The ticks between two looks for a farther place, and between two checks of a whole way. */
+    private static final int LOOK_TICKS = 5;
+
+    /** What is known of a block column far ahead holds so long. In ticks. */
+    static final int COLUMN_TICKS = 20;
+
+    /**
+     * The room that a way has to spare on each side when the animal takes it, in blocks (start
+     * value): after a turn a walking body is up to this far beside its line.
+     */
+    static final double SPARE_BLOCKS = 0.15;
+
+    /**
+     * The box goes along a way in steps of half its width, and of no less than this: a hatchling
+     * can be 0.05 blocks wide. In blocks.
+     */
+    private static final double LEAST_STEP = 0.5;
+
+    /**
+     * What is at most this much higher than the feet does not stop a body on its way: grass beside
+     * a dirt path, a carpet, one layer of snow. In blocks.
+     */
+    private static final double LOW_BLOCKS = 0.13;
+
+    /** A body this near a block does not lie in it, in blocks. */
+    private static final double TOUCH_BLOCKS = 1.0E-4;
+
+    /** More columns than the longest way of the widest animal has: then the old ones go. */
+    private static final int MOST_COLUMNS = 512;
+
+    private static final int NO_PLACE = -1;
+
+    private final FenceAwareNavigation navigation;
+    private final Dinosaur animal;
+    private final Columns columns = new Columns(this::readColumn);
+    private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+
+    /** The place to which the straight way leads, by its index in the path, or none. */
+    private int place = NO_PLACE;
+
+    /** The first place that the way left out. */
+    private int firstSkipped;
+
+    /** Where the way began. */
+    private @Nullable Vec3 wayFrom;
+
+    private long nextLookTime;
+    private long nextCheckTime;
+
+    /** Game time from which the animal may plan again at once for a block right before it. */
+    private long nextPlanTime;
+
+    /** What the columns in {@link #columns} were read for. */
+    private double feetY = Double.NaN;
+
+    private double height;
+    private BlockFilter filter = BlockFilter.VANILLA;
+
+    /**
+     * Makes the straight way of an animal. It reads nothing of the animal yet.
+     *
+     * @param navigation the navigation of the animal
+     * @param animal the animal
+     */
+    StraightWay(FenceAwareNavigation navigation, Dinosaur animal) {
+        this.navigation = navigation;
+        this.animal = animal;
+    }
+
+    /** Forgets the way: the animal has another path, or none. */
+    void forget() {
+        this.place = NO_PLACE;
+        this.wayFrom = null;
+    }
+
+    /** Returns where the straight way to the next place of the path began, or null for none. */
+    @Nullable
+    Vec3 wayFrom(Path path) {
+        return path.getNextNodeIndex() == this.place ? this.wayFrom : null;
+    }
+
+    // The check of a way in use.
+
+    /**
+     * Drops the way when it is no longer free: the body was pushed aside, or a block changed. Call
+     * it in each tick on the ground, before anything reads the next place of the path. The
+     * navigation can have another path afterwards, or none.
+     */
+    void check(Path path) {
+        if (path.getNextNodeIndex() != this.place) {
+            return;
+        }
+        long now = this.level().getGameTime();
+        boolean isWholeDue = now >= this.nextCheckTime;
+        if (isWholeDue) {
+            this.nextCheckTime = this.nextTime(now);
+        }
+        Vec3 way = path.getNextEntityPos(this.animal).subtract(this.animal.position());
+        this.standHere();
+        if (!this.isNearFree(way)) {
+            this.drop(path);
+            this.planAgain(now);
+        } else if (!this.isOnLevel(way) || (isWholeDue && !this.isWayFree(way, 0))) {
+            this.drop(path);
+            this.navigation.recomputePathLater();
+        }
+    }
+
+    /**
+     * Asks for a new path, because the old one can lead through the block right before the body.
+     * Vanilla would plan it up to a second later, and a runner is in the lava by then. The animal
+     * plans at once every {@value #LOOK_TICKS} ticks at most.
+     */
+    private void planAgain(long now) {
+        if (now < this.nextPlanTime) {
+            this.navigation.recomputePathLater();
+            return;
+        }
+        this.nextPlanTime = now + LOOK_TICKS;
+        this.navigation.recomputePathNow();
+    }
+
+    /**
+     * Whether the way is free as far as the body goes before it can come to rest, when it brakes in
+     * the next tick. It reads each block anew: lava flows, and doors close.
+     */
+    private boolean isNearFree(Vec3 way) {
+        double roll = BendBrake.rollBlocks(this.animal) + BendBrake.speedOf(this.animal);
+        double near = Math.max(roll, LEAST_STEP);
+        AABB body = this.animal.getBoundingBox();
+        return isFree(body, way, 0, near, box -> this.isBoxFree(box, true));
+    }
+
+    /**
+     * Gives the way up: the animal goes to the nearest of the places that it left out. What it knew
+     * of the blocks is out of date, or it would take the same way again.
+     */
+    private void drop(Path path) {
+        int nearest = this.firstSkipped;
+        double least = Double.POSITIVE_INFINITY;
+        for (int i = this.firstSkipped; i < this.place; i++) {
+            Vec3 aside = path.getEntityPosAtNode(this.animal, i).subtract(this.animal.position());
+            if (aside.horizontalDistanceSqr() < least) {
+                least = aside.horizontalDistanceSqr();
+                nearest = i;
+            }
+        }
+        path.setNextNodeIndex(nearest);
+        this.forget();
+        this.columns.clear();
+    }
+
+    // The choice of a way.
+
+    /**
+     * Makes the farthest place of the path to which a straight way is free the next one.
+     *
+     * @param isNewPlace whether the next place changed or the path is new. Otherwise the animal
+     *     looks every {@value #LOOK_TICKS} ticks, and in between it walks to the last answer
+     */
+    void look(Path path, boolean isNewPlace) {
+        long now = this.level().getGameTime();
+        if (!isNewPlace && now < this.nextLookTime) {
+            return;
+        }
+        this.nextLookTime = this.nextTime(now);
+        this.standHere();
+        int next = path.getNextNodeIndex();
+        for (int i = this.lastLevelPlace(path); i > next; i--) {
+            Vec3 goal = path.getEntityPosAtNode(this.animal, i);
+            Vec3 way = goal.subtract(this.animal.position());
+            // The move control ends the walk of a lone lab hatchling when its next place lies
+            // outside its home. So it goes place by place to the edge.
+            if (way.horizontalDistance() <= MOST_BLOCKS
+                    && this.isOnLevel(way)
+                    && !LabHatchling.blocksMove(this.animal, goal.x, goal.z)
+                    && this.isWayFree(way, SPARE_BLOCKS)) {
+                if (next != this.place) {
+                    this.firstSkipped = next;
+                }
+                this.place = i;
+                this.wayFrom = this.animal.position();
+                path.setNextNodeIndex(i);
+                return;
+            }
+        }
+    }
+
+    /**
+     * The time of the next look or check. Animals that set off in one tick spread from there on.
+     */
+    private long nextTime(long now) {
+        return now + LOOK_TICKS - Math.floorMod(now + this.animal.getId(), LOOK_TICKS);
+    }
+
+    /**
+     * Returns the last place after the next one to which a straight way can lead: they all lie on
+     * the same height, and none lies behind a jump, a door or a gate. In water there is none.
+     */
+    private int lastLevelPlace(Path path) {
+        int next = path.getNextNodeIndex();
+        if (this.animal.isInWater() || path.getNextNode() instanceof DoorAim.DoorNode) {
+            return next;
+        }
+        int farthest = Math.min(next + MOST_BLOCKS, path.getNodeCount() - 1);
+        int last = next;
+        while (last < farthest) {
+            Node node = path.getNode(last + 1);
+            if (node.y != path.getNextNode().y
+                    || node instanceof JumpEdge.Landing
+                    || node instanceof DoorAim.DoorNode) {
+                break;
+            }
+            last++;
+        }
+        return last;
+    }
+
+    /** Whether the feet are so near the height of the place that the body reaches it on foot. */
+    private boolean isOnLevel(Vec3 way) {
+        return Math.abs(way.y) < this.navigation.getMaxVerticalDistanceToWaypoint();
+    }
+
+    // The way of a box.
+
+    private boolean isWayFree(Vec3 way, double spare) {
+        AABB body = this.animal.getBoundingBox();
+        return isFree(body, way, spare, MOST_BLOCKS, box -> this.isBoxFree(box, false))
+                && this.holdsNoSolidEntity(body, way);
+    }
+
+    /**
+     * Returns whether a body can go along a way. Its box goes along in steps of half its width;
+     * each step asks for the box round all of that step, so it misses no post between two.
+     *
+     * @param body the box of the body where it stands
+     * @param way the way, of which only the horizontal part counts
+     * @param spare the room to spare on each side, in blocks. The first step needs none: a body
+     *     that stands at a wall can walk away from it
+     * @param nearBlocks the part of the way to test, from the body on, in blocks. It has the steps
+     *     of the whole way: with others its boxes would cover corners beside a slant way that the
+     *     choice of the way did not test
+     * @param isBoxFree whether the body can be in a box
+     */
+    static boolean isFree(
+            AABB body, Vec3 way, double spare, double nearBlocks, Predicate<AABB> isBoxFree) {
+        double stepBlocks = Math.max(body.getXsize() / 2, LEAST_STEP);
+        double blocks = way.horizontalDistance();
+        int steps = Math.max(1, Mth.ceil(blocks / stepBlocks));
+        Vec3 step = new Vec3(way.x / steps, 0, way.z / steps);
+        for (int i = 0; i < steps && i * blocks / steps < nearBlocks; i++) {
+            AABB box = body.move(step.scale(i)).expandTowards(step);
+            if (!isBoxFree.test(i == 0 ? box : box.inflate(spare, 0, spare))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether no boat and no other solid entity stands on a way. Mostly there is none in the whole
+     * area round it, so one question is enough.
+     */
+    private boolean holdsNoSolidEntity(AABB body, Vec3 way) {
+        Level level = this.level();
+        return level.noEntityCollision(this.animal, body.expandTowards(way.x, 0, way.z))
+                || isFree(
+                        body,
+                        way,
+                        0,
+                        MOST_BLOCKS,
+                        box -> level.noEntityCollision(this.animal, box));
+    }
+
+    /**
+     * Whether the body can be in a box: each block column under it has ground and nothing that the
+     * path search avoids, and no block is in the box.
+     *
+     * @param isReadAnew whether each column is read now, and not taken from what is known
+     */
+    private boolean isBoxFree(AABB box, boolean isReadAnew) {
+        long now = this.level().getGameTime();
+        boolean isPartly = false;
+        int lastX = Mth.floor(box.maxX - TOUCH_BLOCKS);
+        int lastZ = Mth.floor(box.maxZ - TOUCH_BLOCKS);
+        for (int x = Mth.floor(box.minX + TOUCH_BLOCKS); x <= lastX; x++) {
+            for (int z = Mth.floor(box.minZ + TOUCH_BLOCKS); z <= lastZ; z++) {
+                Column column = isReadAnew ? this.readColumn(x, z) : this.columns.at(x, z, now);
+                if (column == Column.CLOSED) {
+                    return false;
+                }
+                isPartly |= column == Column.PARTLY;
+            }
+        }
+        return !isPartly
+                || BlockReads.isFreeFor(
+                        this.level(),
+                        this.animal,
+                        box.move(0, LOW_BLOCKS, 0).deflate(TOUCH_BLOCKS),
+                        ThinCover.readAsAir(this.animal),
+                        this.filter);
+    }
+
+    // The block columns.
+
+    /** What a block column is for a body that goes over it on foot. */
+    enum Column {
+        /** It has ground, and nothing is over it. */
+        FREE,
+        /** Something is over the ground that does not fill the column, such as a post. */
+        PARTLY,
+        /** No part of the body may be in it: no ground, a danger or a full block. */
+        CLOSED
+    }
+
+    /** What an animal knows of the block columns near its way. */
+    static final class Columns {
+        /** Reads the blocks of a column. */
+        @FunctionalInterface
+        interface Reader {
+            Column read(int x, int z);
+        }
+
+        private record Known(Column column, long time) {}
+
+        private final Reader reader;
+        private final Long2ObjectMap<Known> known = new Long2ObjectOpenHashMap<>();
+
+        Columns(Reader reader) {
+            this.reader = reader;
+        }
+
+        /** Returns a column. It reads the blocks when the last answer is too old. */
+        Column at(int x, int z, long now) {
+            long key = ChunkPos.pack(x, z);
+            Known last = this.known.get(key);
+            if (last != null && now - last.time < COLUMN_TICKS) {
+                return last.column;
+            }
+            if (this.known.size() >= MOST_COLUMNS) {
+                this.known.clear();
+            }
+            Column column = this.reader.read(x, z);
+            this.known.put(key, new Known(column, now));
+            return column;
+        }
+
+        void clear() {
+            this.known.clear();
+        }
+    }
+
+    /** Forgets the columns when the body stands higher or lower now, or has grown. */
+    private void standHere() {
+        BlockFilter filterNow = this.animal.blockFilter();
+        if (this.feetY != this.animal.getY()
+                || this.height != this.animal.getBbHeight()
+                || this.filter != filterNow) {
+            this.feetY = this.animal.getY();
+            this.height = this.animal.getBbHeight();
+            this.filter = filterNow;
+            this.columns.clear();
+        }
+    }
+
+    private Column readColumn(int x, int z) {
+        Level level = this.level();
+        int chunkX = SectionPos.blockToSectionCoord(x);
+        int chunkZ = SectionPos.blockToSectionCoord(z);
+        if (level.getChunkForCollisions(chunkX, chunkZ) == null) {
+            return Column.CLOSED;
+        }
+        AABB all = new AABB(x, this.feetY, z, x + 1, this.feetY + this.height, z + 1);
+        if (!BlockReads.fullSupport(level, all, this.filter)
+                || BlockReads.touchesHazard(level, all, this.filter)) {
+            return Column.CLOSED;
+        }
+        Column column = Column.FREE;
+        int head = Mth.floor(all.maxY + LOW_BLOCKS - TOUCH_BLOCKS);
+        for (int y = Mth.floor(this.feetY) - 1; y <= head; y++) {
+            BlockState state = level.getBlockState(this.cell.set(x, y, z));
+            VoxelShape shape = BlockReads.shape(level, this.cell, state, this.filter);
+            if (shape.isEmpty()
+                    || y + shape.max(Direction.Axis.Y) <= this.feetY + LOW_BLOCKS
+                    || y + shape.min(Direction.Axis.Y) >= all.maxY + LOW_BLOCKS - TOUCH_BLOCKS) {
+                continue;
+            }
+            if (state.isCollisionShapeFullBlock(level, this.cell)) {
+                return Column.CLOSED;
+            }
+            column = Column.PARTLY;
+        }
+        return column;
+    }
+
+    private Level level() {
+        return this.animal.level();
+    }
+}

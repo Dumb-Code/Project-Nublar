@@ -220,8 +220,39 @@ class BendBrakeTest {
         Vec3 place = new Vec3(4, 0, 2);
         assertEquals(
                 INFINITE,
-                BendBrake.speedLimit(stairs, place, 0, BRAKING_BLOCKS, null, WALK, RUN),
+                BendBrake.speedLimit(stairs, null, place, 0, BRAKING_BLOCKS, null, WALK, RUN),
                 "the slant way over the grid");
+    }
+
+    /**
+     * The path goes 8 blocks east and 8 south. A straight way that left the corner out comes to the
+     * place 4 blocks behind it at 45 degrees, where the places of the path show no bend at all.
+     */
+    @Test
+    void theBendAtTheEndOfAStraightWayIsMeasuredFromThatWay() {
+        Path path = line(0, 0, 8, 0, 8, 12);
+        path.setNextNodeIndex(12);
+        Vec3 place = new Vec3(8, 0, 4);
+        assertEquals(INFINITE, limitOnWay(path, null, place, RADIUS));
+        Vec3 slant = new Vec3(4, 0, 0);
+        // The same bend on the block grid allows the run, and one of 90 degrees does not.
+        assertEquals(INFINITE, limitOnWay(path, slant, place, RADIUS));
+        assertEquals(WALK_FLOOR, limitOnWay(path, slant, place, null), 0.0001, "in tight ground");
+        Vec3 across = new Vec3(2, 0, 4);
+        assertTrue(limitOnWay(path, across, place, RADIUS) < RUN);
+        // From one block before the next place the bend two places on still knows the way in.
+        path.setNextNodeIndex(7);
+        Vec3 row = Vec3.ZERO;
+        Vec3 before = new Vec3(6.5, 0, 0);
+        assertEquals(
+                limitOnWay(path, null, before, RADIUS),
+                limitOnWay(path, row, before, RADIUS),
+                0.0001);
+    }
+
+    private static double limitOnWay(
+            Path path, Vec3 wayFrom, Vec3 feet, DoubleUnaryOperator radius) {
+        return BendBrake.speedLimit(path, wayFrom, feet, 0, BRAKING_BLOCKS, radius, WALK, RUN);
     }
 
     // A body on its way.
@@ -291,12 +322,12 @@ class BendBrakeTest {
 
     private static double limitOfHunter(Path path, double x, double blocksToPrey) {
         return BendBrake.speedLimit(
-                path, new Vec3(x, 0, 0), blocksToPrey, BRAKING_BLOCKS, RADIUS, WALK, RUN);
+                path, null, new Vec3(x, 0, 0), blocksToPrey, BRAKING_BLOCKS, RADIUS, WALK, RUN);
     }
 
     private static double limitInTightGround(Path path, double x) {
         Vec3 place = new Vec3(x, 0, 0);
-        return BendBrake.speedLimit(path, place, 0, BRAKING_BLOCKS, null, WALK, RUN);
+        return BendBrake.speedLimit(path, null, place, 0, BRAKING_BLOCKS, null, WALK, RUN);
     }
 
     /** A path in steps of one block through the corners x, z, x, z and so on. */

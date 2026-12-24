@@ -23,6 +23,13 @@ public class TagInit {
     public static TagKey<Block> SANDSTONE_ORE_REPLACEABLES = TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("sandstone_ore_replaceables"));
     /** Thin things that lie on water, for pack authors: a dinosaur in water breaks them. */
     public static TagKey<Block> THIN_WATER_COVER = TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("thin_water_cover"));
+    /**
+     * The gates that a dinosaur lines up with when they are open, so that it walks square through
+     * the gap, for pack authors: the fence gates. A block counts only when it has the properties
+     * {@code open} and {@code facing} (to a side).
+     */
+    public static final TagKey<Block> ALIGNED_PASSAGES =
+            TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("aligned_passages"));
     /** The blocks that a charge of a big dinosaur breaks, for pack authors: the logs. */
     public static final TagKey<Block> CHARGE_BREAKABLE =
             TagKey.create(BuiltInRegistries.BLOCK.key(), Constants.modLoc("charge_breakable"));
