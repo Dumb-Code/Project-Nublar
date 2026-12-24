@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunk
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 
 import java.util.List;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,6 +42,7 @@ public final class SolidBlockReloadGameTests {
         ChunkPos chunk = GridMemoryFixtures.regionChunk(helper, REGION);
         int y = helper.absolutePos(BlockPos.ZERO).getY() + 10;
         BlockPos first = chunk.getBlockAt(1, y, 5);
+        ProcessorBlockEntity[] before = new ProcessorBlockEntity[1];
         Runnable ready =
                 chunkWait(
                         helper,
@@ -54,16 +56,19 @@ public final class SolidBlockReloadGameTests {
         helper.startSequence()
                 .thenWaitUntil(ready)
                 .thenExecute(() -> placeRows(helper, chunk, first))
-                .thenExecuteAfter(FLOW_TICKS, () -> checkAndRelease(helper, chunk, first))
+                .thenExecuteAfter(
+                        FLOW_TICKS, () -> before[0] = checkAndRelease(helper, chunk, first))
+                // A chunk can disappear from getChunkNow while its unload is still pending.
                 .thenWaitUntil(
                         chunkWait(
                                 helper,
                                 () ->
                                         helper.assertTrue(
-                                                !isLoaded(level, chunk), "Still loaded " + chunk)))
+                                                before[0].isRemoved() && !isLoaded(level, chunk),
+                                                "Waiting for unload of " + chunk)))
                 .thenExecute(() -> level.setChunkForced(chunk.x(), chunk.z(), true))
                 .thenWaitUntil(ready)
-                .thenExecute(() -> checkReloaded(helper, chunk, first))
+                .thenExecute(() -> checkReloaded(helper, chunk, first, before[0]))
                 .thenSucceed();
     }
 
@@ -81,16 +86,25 @@ public final class SolidBlockReloadGameTests {
         }
     }
 
-    private static void checkAndRelease(GameTestHelper helper, ChunkPos chunk, BlockPos first) {
+    private static ProcessorBlockEntity checkAndRelease(
+            GameTestHelper helper, ChunkPos chunk, BlockPos first) {
         try {
             checkRows(helper, first);
+            return GridMemoryFixtures.blockEntityAt(
+                    helper, first.east(), ProcessorBlockEntity.class);
         } finally {
             helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
         }
     }
 
-    private static void checkReloaded(GameTestHelper helper, ChunkPos chunk, BlockPos first) {
+    private static void checkReloaded(
+            GameTestHelper helper, ChunkPos chunk, BlockPos first, ProcessorBlockEntity before) {
         try {
+            var after =
+                    GridMemoryFixtures.blockEntityAt(
+                            helper, before.getBlockPos(), ProcessorBlockEntity.class);
+            helper.assertTrue(
+                    after != before, "Same Processor after reload at " + before.getBlockPos());
             checkRows(helper, first);
         } finally {
             clearAndRelease(helper.getLevel(), chunk, first);
