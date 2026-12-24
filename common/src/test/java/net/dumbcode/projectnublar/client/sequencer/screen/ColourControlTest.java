@@ -51,6 +51,7 @@ import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
+import net.minecraft.client.InputType;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
@@ -285,7 +286,7 @@ class ColourControlTest {
                 text -> 100 * text.length());
         list.visible = true;
         list.setFocused(true);
-        list.updateKeyboardFocus(true);
+        list.updateKeyboardFocus(InputType.KEYBOARD_TAB);
         return list;
     }
 
@@ -310,7 +311,7 @@ class ColourControlTest {
     void withTheMouseAsLastInputThereIsNoFocusTip() {
         ColourRows.LayerList list = focusedLayers();
         assertNotNull(list.focusTip());
-        list.updateKeyboardFocus(false);
+        list.updateKeyboardFocus(InputType.MOUSE);
         assertNull(list.focusTip());
     }
 
