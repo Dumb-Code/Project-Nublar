@@ -1,18 +1,12 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.DoubleUnaryOperator;
 
 /**
  * One herd or pack: a capacity, the members and the leader, and the herd's movement state (spec: redesign).
@@ -31,6 +25,10 @@ import java.util.function.DoubleUnaryOperator;
  * the pause is not a path end. A leader change ends any journey. Each journey end is
  * recorded once for the server log ({@link #recordEnd}). The group also holds the caches its
  * members share each tick: {@link BodyFit}, {@link HerdBodies}, the layout and the evaluation cap.
+ * <p>
+ * The state lies in four parts: {@link HerdRoster} (members, leader), {@link JourneyState} (state, journey,
+ * pause, drag), {@link GrazeSpots} (reserved spots) and {@link Band} (travel order, layout, budgets). This
+ * class is their one door: it passes each call on, and it does itself the steps that touch several parts.
  * <p>
  * An unloaded member stays in the set, but it cannot lead: the leader is always a present member.
  */
@@ -55,22 +53,12 @@ public final class DinoGroup {
     static final int STRAGGLER_LOG_MIN_TICKS = 100;
     /** At most this many context-steering evaluations per herd per tick (spec: performance budget). */
     static final int MAX_EVALUATIONS_PER_TICK = 10;
-    /** Lanes per row come from the tightest side room within this many blocks of the row's arc, so they do not flicker between trail points. */
-    static final double ROW_ROOM_WINDOW = 2.0D;
 
-    private final int capacity;
-    private final Set<UUID> members = new HashSet<>();
-    private final Set<UUID> memberView = Collections.unmodifiableSet(this.members);
-    private @Nullable UUID leader;
-    /** The lead changed hands and the walks of the leaders involved are not reset yet ({@link #leaderChanged}). */
-    private boolean leaderChanged;
-    /** Leaders that lost the lead since the last {@link #leaderChangeSettled}. */
-    private final List<UUID> deposed = new ArrayList<>();
-    private final List<UUID> deposedView = Collections.unmodifiableList(this.deposed);
-
-    private HerdState state = HerdState.GRAZE;
+    private final HerdRoster members;
+    private final JourneyState journey = new JourneyState();
+    private final GrazeSpots spots = new GrazeSpots();
     private final LeaderTrail trail = new LeaderTrail();
-    private final FallbackBudget fallbacks = new FallbackBudget();
+    private final Band band;
     private final BodyFit fit = new BodyFit();
     private final HerdBodies bodies = new HerdBodies();
 
@@ -82,85 +70,19 @@ public final class DinoGroup {
     private int outsideTicks;
     /** This herd's area scale ({@link #radius}): {@link HerdArea#HERD_AREA_SCALE} unless a GameTest sets its own. Not saved. */
     private double areaScale = HerdArea.HERD_AREA_SCALE;
-    private final Map<UUID, HerdArea.Point> spots = new HashMap<>();
-    private final Collection<HerdArea.Point> spotView = Collections.unmodifiableCollection(this.spots.values());
     /** The lead switched this herd's debug visuals on with the debug stick ({@code HerdDebugVisuals}). Not saved. */
     private boolean debugVisuals;
 
-    private boolean journeyActive;
-    /** Journeys started so far: a follower that did not run across a whole journey still sees the count change. */
-    private int journeys;
-    private JourneyPolicy.Kind journeyKind = JourneyPolicy.Kind.ROAM;
-    private double journeyX;
-    private double journeyY;
-    private double journeyZ;
-    private long settleUntil = UNSET;
-    private int waitedTicks;
-    /** The leader's navigation speed was slowed for stragglers and not restored yet. */
-    private boolean leaderSlowed;
-    /** The last straggler check was a slow walk ({@link JourneyPolicy.Gathering#SLOW}): for the start and end log lines. */
-    private boolean stragglerSlow;
-    /** Why the roaming journey is paused (P13a): the leader is down. */
-    private JourneyPolicy.Pause pause = JourneyPolicy.Pause.NONE;
-    private long pauseStartTick = UNSET;
-    /** The herd left its slots to rest during this pause (ruling Q1, {@link JourneyPolicy#herdSpreads}). */
-    private boolean herdSpread;
-    /** Spreads so far ({@link #spreads}): a member compares it to notice a new one, even one it slept through the start of. */
-    private int spreads;
-    /** The leader is in its get-up during the pause (fix round 1: no spread, no lie-down at a rest spot). */
-    private boolean leaderRising;
-    /** Members {@code HerdNeeds.lieDown} marked tired, until the leader's tick checks them after the pause ({@link #takeTiredMarks}). */
-    private final List<UUID> tiredMarks = new ArrayList<>();
-    /** The last tick a straggler slow-walk start was logged, and whether the current one was ({@link #mayLogStragglerStart}). */
-    private long stragglerLogTick = UNSET;
-    private boolean stragglerStartLogged;
-    /** Where and when the journey started, for its end record; NaN when the leader's position was not known. */
-    private double journeyStartX = Double.NaN;
-    private double journeyStartZ = Double.NaN;
-    private long journeyStartTick = UNSET;
-    /** This journey's end is recorded ({@link #recordEnd}): one log line per journey. */
-    private boolean endRecorded;
-    private @Nullable JourneyPolicy.JourneyEnd unloggedEnd;
-    private boolean hasPathEnd;
-    private double pathEndX;
-    private double pathEndZ;
-    /** The journey is a drag (playtest 2 fix P8c): its target is the leader, it ends when the leader stood still. */
-    private boolean dragged;
-    /** Where the dragged leader stopped ({@link #countStill}). */
-    private double stillX;
-    private double stillZ;
-    private int stillTicks;
-    /** The leader's position on its previous tick ({@link #leaderStep}). */
-    private long lastLeaderTick = UNSET;
-    private double lastLeaderX;
-    private double lastLeaderZ;
-    /** Unit direction of the leader's last step of at least {@link JourneyPolicy#DRAG_MIN_STEP}; 0, 0 before one. */
-    private double dragDirX;
-    private double dragDirZ;
     private long nextJourneyTick = UNSET;
     private long nextGrazeMoveTick = UNSET;
-    private boolean grazePinned;
-
-    private final List<UUID> travelOrder = new ArrayList<>();
-    private final List<UUID> travelOrderView = Collections.unmodifiableList(this.travelOrder);
-    private boolean orderDirty;
-    private double[] targetArcs = new double[0];
-    private double[] laneOffsets = new double[0];
-    private long layoutTick = UNSET;
-    /** The trail head arc the latest layout was laid from; NaN when the layout has no slots. */
-    private double layoutHeadArc = Double.NaN;
-    /** {@link #roomAt}, held once so a layout refresh allocates nothing. */
-    private final DoubleUnaryOperator roomAtArc = this::roomAt;
-
-    private long evaluationTick = UNSET;
-    private int evaluations;
 
     DinoGroup(int capacity) {
-        this.capacity = capacity;
+        this.members = new HerdRoster(capacity, this::onLeaderChange);
+        this.band = new Band(this.members, this.trail);
     }
 
     int capacity() {
-        return this.capacity;
+        return this.members.capacity();
     }
 
     public int size() {
@@ -169,12 +91,12 @@ public final class DinoGroup {
 
     /** A read-only view of the member UUIDs. */
     Set<UUID> memberIds() {
-        return this.memberView;
+        return this.members.memberIds();
     }
 
     /** {@code true} if {@code member} is the stored leader. Does not check that the leader is present. */
     boolean isLeader(UUID member) {
-        return member.equals(this.leader);
+        return this.members.isLeader(member);
     }
 
     /**
@@ -186,34 +108,22 @@ public final class DinoGroup {
      */
     void add(UUID member, Roster roster) {
         this.members.add(member);
-        if (this.state == HerdState.TRAVEL) {
-            this.orderDirty = true;
+        if (this.journey.state() == HerdState.TRAVEL) {
+            this.band.markOrderDirty();
         }
-        if (this.leader == null || !roster.isPresent(this.leader)) {
-            electLeader(roster);
-        } else if (roster.isPresent(member)
-                && Dominance.outranks(roster.dominance(member), member, roster.dominance(this.leader), this.leader)) {
-            UUID previous = this.leader;
-            this.leader = member;
-            onLeaderChange(previous);
-        }
+        this.members.contest(member, roster);
     }
 
     /** Removes the member, its spot and its place in the order. If it led, the next {@link #leader} call elects a new one. */
     void remove(UUID member) {
         this.members.remove(member);
-        this.fallbacks.forget(member);
-        this.spots.remove(member);
-        if (this.travelOrder.remove(member)) {
-            this.layoutTick = UNSET;
+        this.band.fallbacks().forget(member);
+        this.spots.release(member);
+        this.band.removeFromOrder(member);
+        if (this.journey.state() == HerdState.TRAVEL) {
+            this.band.markOrderDirty();
         }
-        if (this.state == HerdState.TRAVEL) {
-            this.orderDirty = true;
-        }
-        if (member.equals(this.leader)) {
-            this.leader = null;
-            onLeaderChange(member);
-        }
+        this.members.dropLeader(member);
     }
 
     /**
@@ -223,10 +133,7 @@ public final class DinoGroup {
      * @return the leader, or {@code null} if no member is present
      */
     @Nullable UUID leader(Roster roster) {
-        if (this.leader == null || !roster.isPresent(this.leader)) {
-            electLeader(roster);
-        }
-        return this.leader;
+        return this.members.leader(roster);
     }
 
     /**
@@ -237,19 +144,11 @@ public final class DinoGroup {
      * @return {@code true} if the challenger is now the leader
      */
     boolean challenge(UUID challenger, float margin, Roster roster) {
-        UUID current = leader(roster);
-        if (current == null || current.equals(challenger) || !this.members.contains(challenger)
-                || !roster.isPresent(challenger)
-                || roster.dominance(challenger) <= roster.dominance(current) + margin) {
-            return false;
-        }
-        this.leader = challenger;
-        onLeaderChange(current);
-        return true;
+        return this.members.challenge(challenger, margin, roster);
     }
 
     public HerdState state() {
-        return this.state;
+        return this.journey.state();
     }
 
     /**
@@ -258,33 +157,16 @@ public final class DinoGroup {
      * roaming target that has no ground height yet ({@link #journeyTargetKnown}).
      */
     boolean startJourney(JourneyPolicy.Kind kind, double x, double y, double z, List<UUID> followerOrder, long now) {
-        if (this.grazePinned) {
+        if (this.journey.grazePinned()) {
             return false;
         }
-        if (this.journeyActive) {
+        if (this.journey.journeyActive()) {
             // A GameTest's beginRoam over a running journey: that one ends here.
-            recordEnd(JourneyPolicy.End.REPLACED, this.leader, this.lastLeaderX, this.lastLeaderZ, now);
+            recordEnd(JourneyPolicy.End.REPLACED, this.members.storedLeader(), this.journey.lastLeaderX(), this.journey.lastLeaderZ(), now);
         }
-        this.endRecorded = false;
-        this.journeyStartTick = now;
-        // The leader's latest tick position (this tick from HerdLeading, the previous one from a brain or a GameTest).
-        boolean known = this.lastLeaderTick != UNSET;
-        this.journeyStartX = known ? this.lastLeaderX : Double.NaN;
-        this.journeyStartZ = known ? this.lastLeaderZ : Double.NaN;
-        this.stragglerSlow = false;
+        this.journey.beginRecord(now);
         clearPause();
-        this.state = HerdState.TRAVEL;
-        this.journeyActive = true;
-        this.journeys++;
-        this.journeyKind = kind;
-        this.journeyX = x;
-        this.journeyY = y;
-        this.journeyZ = z;
-        this.dragged = false;
-        this.settleUntil = UNSET;
-        this.waitedTicks = 0;
-        this.leaderSlowed = false;
-        this.hasPathEnd = false;
+        this.journey.begin(kind, x, y, z);
         this.trail.clear();
         this.spots.clear();
         setTravelOrder(followerOrder);
@@ -292,7 +174,7 @@ public final class DinoGroup {
     }
 
     boolean journeyActive() {
-        return this.journeyActive;
+        return this.journey.journeyActive();
     }
 
     /**
@@ -305,12 +187,7 @@ public final class DinoGroup {
         if (!startJourney(JourneyPolicy.Kind.URGENT, x, y, z, followerOrder, now)) {
             return false;
         }
-        this.dragged = true;
-        this.stillX = x;
-        this.stillZ = z;
-        this.stillTicks = 0;
-        // Ahead from the first tick: a follower's one make-way check per journey may come right after this.
-        followDrag(x, y, z);
+        this.journey.beginDrag(x, y, z);
         return true;
     }
 
@@ -322,22 +199,14 @@ public final class DinoGroup {
      * speed if {@link #leaderSlowed} and clears its walk target first.
      */
     void becomeDrag(double x, double y, double z) {
-        this.journeyKind = JourneyPolicy.Kind.URGENT;
-        this.dragged = true;
-        this.stillX = x;
-        this.stillZ = z;
-        this.stillTicks = 0;
-        this.waitedTicks = 0;
-        this.leaderSlowed = false;
-        this.stragglerSlow = false;
-        this.hasPathEnd = false;
+        this.journey.turnIntoDrag(x, z);
         clearPause();
         followDrag(x, y, z);
     }
 
     /** {@code true} while the journey is a drag ({@link #startDrag}, {@link #becomeDrag}). */
     boolean dragged() {
-        return this.dragged;
+        return this.journey.dragged();
     }
 
     /**
@@ -345,7 +214,7 @@ public final class DinoGroup {
      * followers treat it like a leader that waits or settles.
      */
     boolean dragStanding() {
-        return this.dragged && this.stillTicks > 0;
+        return this.journey.dragStanding();
     }
 
     /**
@@ -354,9 +223,7 @@ public final class DinoGroup {
      * to it is the leader's line of travel (the make-way line, the debug readout).
      */
     void followDrag(double x, double y, double z) {
-        this.journeyX = x + this.dragDirX * JourneyPolicy.DRAG_AHEAD;
-        this.journeyY = y;
-        this.journeyZ = z + this.dragDirZ * JourneyPolicy.DRAG_AHEAD;
+        this.journey.followDrag(x, y, z);
     }
 
     /**
@@ -368,14 +235,7 @@ public final class DinoGroup {
      * @return the ticks stood still so far
      */
     int countStill(double x, double z) {
-        if (JourneyPolicy.leftStillSpot(x - this.stillX, z - this.stillZ)) {
-            this.stillX = x;
-            this.stillZ = z;
-            this.stillTicks = 0;
-        } else {
-            this.stillTicks++;
-        }
-        return this.stillTicks;
+        return this.journey.countStill(x, z);
     }
 
     /**
@@ -383,11 +243,7 @@ public final class DinoGroup {
      * to it, with the usual arrival rules (within 3 blocks, or the walk ended).
      */
     void adoptTarget(double x, double y, double z) {
-        this.dragged = false;
-        this.journeyX = x;
-        this.journeyY = y;
-        this.journeyZ = z;
-        this.hasPathEnd = false;
+        this.journey.adoptTarget(x, y, z);
     }
 
     /**
@@ -397,42 +253,29 @@ public final class DinoGroup {
      * example unloaded) and after a change of lead. Call once per leader tick.
      */
     double leaderStep(double x, double z, long now) {
-        double step = 0D;
-        if (this.lastLeaderTick != UNSET && now == this.lastLeaderTick + 1) {
-            double dx = x - this.lastLeaderX;
-            double dz = z - this.lastLeaderZ;
-            step = Math.sqrt(dx * dx + dz * dz);
-            if (step >= JourneyPolicy.DRAG_MIN_STEP) {
-                this.dragDirX = dx / step;
-                this.dragDirZ = dz / step;
-            }
-        }
-        this.lastLeaderTick = now;
-        this.lastLeaderX = x;
-        this.lastLeaderZ = z;
-        return step;
+        return this.journey.leaderStep(x, z, now);
     }
 
     /** How many journeys have started (refused ones do not count). Followers compare it to notice a journey they missed. */
     int journeys() {
-        return this.journeys;
+        return this.journey.journeys();
     }
 
     JourneyPolicy.Kind journeyKind() {
-        return this.journeyKind;
+        return this.journey.journeyKind();
     }
 
     double journeyX() {
-        return this.journeyX;
+        return this.journey.journeyX();
     }
 
     /** The journey target's feet height; NaN while a far roaming target is only a heading and a distance ({@link #journeyTargetKnown}). */
     double journeyY() {
-        return this.journeyY;
+        return this.journey.journeyY();
     }
 
     double journeyZ() {
-        return this.journeyZ;
+        return this.journey.journeyZ();
     }
 
     /**
@@ -441,7 +284,7 @@ public final class DinoGroup {
      * ({@link #retarget}); a GameTest goal, a need's walk target and a drag have one from the start.
      */
     boolean journeyTargetKnown() {
-        return !Double.isNaN(this.journeyY);
+        return this.journey.journeyTargetKnown();
     }
 
     /**
@@ -449,9 +292,7 @@ public final class DinoGroup {
      * at (or, when the target itself is not usable, beside) the target. Arrival is measured to it from now on.
      */
     void retarget(double x, double y, double z) {
-        this.journeyX = x;
-        this.journeyY = y;
-        this.journeyZ = z;
+        this.journey.retarget(x, y, z);
     }
 
     /**
@@ -461,62 +302,46 @@ public final class DinoGroup {
      * target is set again; {@code false} when the walk ended twice in one place, which counts as arrival.
      */
     boolean pathEnded(double x, double z) {
-        double dx = x - this.pathEndX;
-        double dz = z - this.pathEndZ;
-        boolean progressed = !this.hasPathEnd
-                || dx * dx + dz * dz >= JourneyPolicy.REISSUE_PROGRESS * JourneyPolicy.REISSUE_PROGRESS;
-        this.hasPathEnd = true;
-        this.pathEndX = x;
-        this.pathEndZ = z;
-        return progressed;
+        return this.journey.pathEnded(x, z);
     }
 
     /** The leader arrived: the herd stays in TRAVEL for {@link JourneyPolicy#SETTLE_TICKS} more ticks. */
     void arrive(long now) {
-        if (this.journeyActive && this.settleUntil == UNSET) {
-            this.settleUntil = now + JourneyPolicy.SETTLE_TICKS;
-        }
-        this.leaderSlowed = false;
-        this.stragglerSlow = false;
+        this.journey.settle(now);
         clearPause();
     }
 
     boolean settling() {
-        return this.settleUntil != UNSET;
+        return this.journey.settling();
     }
 
     boolean settleDone(long now) {
-        return settling() && now >= this.settleUntil;
+        return this.journey.settleDone(now);
     }
 
     /** Ends the journey: GRAZE, and the herd area recentres on the leader. */
     void endJourney(double leaderX, double leaderY, double leaderZ) {
-        this.state = HerdState.GRAZE;
-        this.journeyActive = false;
-        this.dragged = false;
-        this.settleUntil = UNSET;
-        this.leaderSlowed = false;
-        this.stragglerSlow = false;
-        this.waitedTicks = 0;
+        this.journey.stop();
+        this.journey.clearWait();
         clearPause();
         recentre(leaderX, leaderY, leaderZ);
     }
 
     void addWait() {
-        this.waitedTicks++;
+        this.journey.addWait();
     }
 
     int waitedTicks() {
-        return this.waitedTicks;
+        return this.journey.waitedTicks();
     }
 
     /** {@code true} while the straggler wait slows the leader ({@code HerdLeading.gather}; the log lines at its start and end). */
     boolean stragglerSlow() {
-        return this.stragglerSlow;
+        return this.journey.stragglerSlow();
     }
 
     void setStragglerSlow(boolean slow) {
-        this.stragglerSlow = slow;
+        this.journey.setStragglerSlow(slow);
     }
 
     /**
@@ -525,60 +350,50 @@ public final class DinoGroup {
      * the pause ticks count from now).
      */
     boolean startPause(JourneyPolicy.Pause kind, long now) {
-        if (kind == this.pause) {
-            return false;
-        }
-        this.pause = kind;
-        this.pauseStartTick = now;
-        return true;
+        return this.journey.startPause(kind, now);
     }
 
     JourneyPolicy.Pause pause() {
-        return this.pause;
+        return this.journey.pause();
     }
 
     /** {@code true} while the journey is paused: followers treat the leader like one that settles (no stuck window). */
     boolean journeyPaused() {
-        return this.pause != JourneyPolicy.Pause.NONE;
+        return this.journey.journeyPaused();
     }
 
     /** Ticks since the current pause started; 0 without a pause. */
     int pausedTicks(long now) {
-        return journeyPaused() ? (int) Math.min(Integer.MAX_VALUE, now - this.pauseStartTick) : 0;
+        return this.journey.pausedTicks(now);
     }
 
     /** The herd leaves its slots to rest for the rest of this pause (ruling Q1); counted once per pause ({@link #spreads}). */
     void spreadHerd() {
-        if (!this.herdSpread) {
-            this.herdSpread = true;
-            this.spreads++;
-        }
+        this.journey.spreadHerd();
     }
 
     /** How many times a herd spread out to rest (fix round 1, item 6). */
     int spreads() {
-        return this.spreads;
+        return this.journey.spreads();
     }
 
     /** Sets whether the leader is in its get-up during the pause ({@link JourneyPolicy#herdSpreads}). */
     void setLeaderRising(boolean rising) {
-        this.leaderRising = rising;
+        this.journey.setLeaderRising(rising);
     }
 
     /** {@code true} while the paused leader gets up: members at a rest spot no longer lie down ({@link JourneyPolicy#sleepsAtSpot}). */
     boolean leaderRising() {
-        return this.leaderRising;
+        return this.journey.leaderRising();
     }
 
     /** {@code HerdNeeds.lieDown} marked this member tired (fix round 1, item 5); kept once. */
     void markTired(UUID member) {
-        if (!this.tiredMarks.contains(member)) {
-            this.tiredMarks.add(member);
-        }
+        this.journey.markTired(member);
     }
 
     boolean hasTiredMarks() {
-        return !this.tiredMarks.isEmpty();
+        return this.journey.hasTiredMarks();
     }
 
     /**
@@ -586,9 +401,7 @@ public final class DinoGroup {
      * pause is on, and clears the tired memory of each that never started its rest.
      */
     List<UUID> takeTiredMarks() {
-        List<UUID> marks = new ArrayList<>(this.tiredMarks);
-        this.tiredMarks.clear();
-        return marks;
+        return this.journey.takeTiredMarks();
     }
 
     /**
@@ -597,23 +410,17 @@ public final class DinoGroup {
      * ({@link #takeStragglerStartLogged}). Debug only.
      */
     boolean mayLogStragglerStart(long now) {
-        this.stragglerStartLogged = this.stragglerLogTick == UNSET || now - this.stragglerLogTick >= STRAGGLER_LOG_MIN_TICKS;
-        if (this.stragglerStartLogged) {
-            this.stragglerLogTick = now;
-        }
-        return this.stragglerStartLogged;
+        return this.journey.mayLogStragglerStart(now);
     }
 
     /** {@code true} once if the current slow walk's start was logged, so its end is logged too. */
     boolean takeStragglerStartLogged() {
-        boolean logged = this.stragglerStartLogged;
-        this.stragglerStartLogged = false;
-        return logged;
+        return this.journey.takeStragglerStartLogged();
     }
 
     /** {@code true} while the herd rests spread out round the leader (members pick rest spots, {@code FollowFormation}). */
     boolean herdSpread() {
-        return this.herdSpread;
+        return this.journey.herdSpread();
     }
 
     /**
@@ -625,23 +432,20 @@ public final class DinoGroup {
      *         positions, so the wedge re-forms
      */
     boolean endPause() {
-        boolean spread = this.herdSpread;
+        boolean spread = this.journey.herdSpread();
         clearPause();
-        this.hasPathEnd = false;
+        this.journey.forgetPathEnd();
         // Fix round 1 (lead ruling Q1): members that rose late follow, and the straggler wait covers them again.
-        this.waitedTicks = 0;
-        this.stragglerSlow = false;
+        this.journey.clearWait();
+        this.journey.setStragglerSlow(false);
         return spread;
     }
 
     private void clearPause() {
-        if (this.herdSpread) {
+        if (this.journey.herdSpread()) {
             this.spots.clear();
         }
-        this.pause = JourneyPolicy.Pause.NONE;
-        this.pauseStartTick = UNSET;
-        this.herdSpread = false;
-        this.leaderRising = false;
+        this.journey.clearPause();
     }
 
     /**
@@ -651,40 +455,29 @@ public final class DinoGroup {
      * @param leader the leader that led it; the leader at (leaderX, leaderZ) at tick {@code now}
      */
     void recordEnd(JourneyPolicy.End reason, @Nullable UUID leader, double leaderX, double leaderZ, long now) {
-        if (!this.journeyActive || this.endRecorded) {
-            return;
-        }
-        this.endRecorded = true;
-        double headArc = this.trail.headArc();
-        this.unloggedEnd = new JourneyPolicy.JourneyEnd(leader, reason, this.journeyKind,
-                Math.hypot(this.journeyX - leaderX, this.journeyZ - leaderZ),
-                Math.hypot(leaderX - this.journeyStartX, leaderZ - this.journeyStartZ),
-                Double.isNaN(headArc) ? 0D : headArc,
-                this.journeyStartTick == UNSET ? 0L : now - this.journeyStartTick);
+        this.journey.recordEnd(reason, leader, leaderX, leaderZ, this.trail.headArc(), now);
     }
 
     /** The journey end recorded since the last call, or {@code null}; each end is handed out once. */
     @Nullable JourneyPolicy.JourneyEnd takeEnd() {
-        JourneyPolicy.JourneyEnd end = this.unloggedEnd;
-        this.unloggedEnd = null;
-        return end;
+        return this.journey.takeEnd();
     }
 
     boolean leaderSlowed() {
-        return this.leaderSlowed;
+        return this.journey.leaderSlowed();
     }
 
     void setLeaderSlowed(boolean slowed) {
-        this.leaderSlowed = slowed;
+        this.journey.setLeaderSlowed(slowed);
     }
 
     /** While pinned, no journey starts (roaming or urgent). For GameTests that need a grazing herd. */
     public void pinGraze(boolean pinned) {
-        this.grazePinned = pinned;
+        this.journey.pinGraze(pinned);
     }
 
     boolean grazePinned() {
-        return this.grazePinned;
+        return this.journey.grazePinned();
     }
 
     long nextJourneyTick() {
@@ -756,20 +549,20 @@ public final class DinoGroup {
     }
 
     void reserveSpot(UUID member, double x, double z) {
-        this.spots.put(member, new HerdArea.Point(x, z));
+        this.spots.reserve(member, x, z);
     }
 
     void releaseSpot(UUID member) {
-        this.spots.remove(member);
+        this.spots.release(member);
     }
 
     @Nullable HerdArea.Point spotOf(UUID member) {
-        return this.spots.get(member);
+        return this.spots.of(member);
     }
 
     /** Every reserved graze spot, the leader's included, as a read-only view (debug visuals). */
     Collection<HerdArea.Point> reservedSpots() {
-        return this.spotView;
+        return this.spots.all();
     }
 
     /** {@code true} while the lead has this herd's debug visuals switched on. */
@@ -784,88 +577,53 @@ public final class DinoGroup {
 
     /** The other members' reserved spots, as a new list (spot picks only). */
     List<HerdArea.Point> reservedSpotsExcept(UUID member) {
-        List<HerdArea.Point> reserved = new ArrayList<>(this.spots.size());
-        for (Map.Entry<UUID, HerdArea.Point> entry : this.spots.entrySet()) {
-            if (!entry.getKey().equals(member)) {
-                reserved.add(entry.getValue());
-            }
-        }
-        return reserved;
+        return this.spots.allExcept(member);
     }
 
     /** x of the member's graze spot, NaN without one. Public for GameTests. */
     public double spotX(UUID member) {
-        HerdArea.Point spot = this.spots.get(member);
+        HerdArea.Point spot = this.spots.of(member);
         return spot == null ? Double.NaN : spot.x();
     }
 
     /** z of the member's graze spot, NaN without one. Public for GameTests. */
     public double spotZ(UUID member) {
-        HerdArea.Point spot = this.spots.get(member);
+        HerdArea.Point spot = this.spots.of(member);
         return spot == null ? Double.NaN : spot.z();
     }
 
     /** The followers in travel order, read-only. */
     List<UUID> travelOrder() {
-        return this.travelOrderView;
+        return this.band.travelOrder();
     }
 
     boolean orderDirty() {
-        return this.orderDirty;
+        return this.band.orderDirty();
     }
 
     /** Sets the travel order (followers nearest-first); the leader and non-members are skipped. */
     void setTravelOrder(List<UUID> followerOrder) {
-        this.travelOrder.clear();
-        for (UUID member : followerOrder) {
-            if (this.members.contains(member) && !member.equals(this.leader) && !this.travelOrder.contains(member)) {
-                this.travelOrder.add(member);
-            }
-        }
-        this.orderDirty = false;
-        this.layoutTick = UNSET;
+        this.band.setTravelOrder(followerOrder);
     }
 
     /** Who goes first (spec "Who yields"): the leader 0, then the travel order from 1, others last. */
     int rank(UUID member) {
-        if (member.equals(this.leader)) {
-            return 0;
-        }
-        int index = this.travelOrder.indexOf(member);
-        return index < 0 ? Integer.MAX_VALUE : index + 1;
+        return this.band.rank(member);
     }
 
     /** Lays out the travel targets once per tick, from the trail's head (the leader) back (see {@link TravelOrder#layout}). */
     void refreshLayout(long now, double openSpacing, double tightSpacing) {
-        if (this.layoutTick == now) {
-            return;
-        }
-        this.layoutTick = now;
-        int followers = this.travelOrder.size();
-        if (this.targetArcs.length < followers) {
-            this.targetArcs = new double[followers];
-            this.laneOffsets = new double[followers];
-        }
-        double head = this.trail.headArc();
-        this.layoutHeadArc = head;
-        if (Double.isNaN(head)) {
-            Arrays.fill(this.targetArcs, 0, followers, Double.NaN);
-            Arrays.fill(this.laneOffsets, 0, followers, 0D);
-            return;
-        }
-        TravelOrder.layout(head, followers, openSpacing, tightSpacing, this.roomAtArc, this.targetArcs, this.laneOffsets);
+        this.band.refreshLayout(now, openSpacing, tightSpacing);
     }
 
     /** The member's target arc from the latest layout; NaN if it has none. Public for GameTests. */
     public double targetArcOf(UUID member) {
-        int index = this.travelOrder.indexOf(member);
-        return index < 0 || this.layoutTick == UNSET ? Double.NaN : this.targetArcs[index];
+        return this.band.targetArcOf(member);
     }
 
     /** The member's lane offset from the latest layout; NaN if it has none. Public for GameTests. */
     public double laneOffsetOf(UUID member) {
-        int index = this.travelOrder.indexOf(member);
-        return index < 0 || this.layoutTick == UNSET ? Double.NaN : this.laneOffsets[index];
+        return this.band.laneOffsetOf(member);
     }
 
     /**
@@ -874,25 +632,21 @@ public final class DinoGroup {
      * ({@link JourneyPolicy.Tally}). NaN if it has no slot.
      */
     double slotDistanceOf(UUID member) {
-        int index = this.travelOrder.indexOf(member);
-        if (index < 0 || this.layoutTick == UNSET) {
-            return Double.NaN;
-        }
-        double depth = this.layoutHeadArc - this.targetArcs[index];
-        return Math.sqrt(depth * depth + this.laneOffsets[index] * this.laneOffsets[index]);
+        return this.band.slotDistanceOf(member);
+    }
+
+    /**
+     * Horizontal distance from the member's place to its slot now, in blocks: the slot of the latest layout as
+     * the debug visuals draw it ({@link TravelOrder#slot}). NaN if it has no slot, or if the slot lies behind the
+     * trail's tail. {@link #slotDistanceOf} is another number: how far the slot lies behind the leader.
+     */
+    public double blocksFromSlot(Dinosaur member) {
+        return this.band.blocksFromSlot(member.getUUID(), member.getX(), member.getZ());
     }
 
     /** {@code true} if one more context-steering evaluation fits this herd's budget for this tick. */
     boolean tryEvaluate(long now) {
-        if (now != this.evaluationTick) {
-            this.evaluationTick = now;
-            this.evaluations = 0;
-        }
-        if (this.evaluations >= MAX_EVALUATIONS_PER_TICK) {
-            return false;
-        }
-        this.evaluations++;
-        return true;
+        return this.band.tryEvaluate(now);
     }
 
     LeaderTrail trail() {
@@ -900,7 +654,7 @@ public final class DinoGroup {
     }
 
     FallbackBudget fallbacks() {
-        return this.fallbacks;
+        return this.band.fallbacks();
     }
 
     BodyFit fit() {
@@ -913,22 +667,22 @@ public final class DinoGroup {
 
     /** One line for the debug stick: herd state from the first step of a journey, centre, spot, travel target (on a journey), rank. */
     public String describe(UUID member) {
-        StringBuilder text = new StringBuilder("Herd: ").append(this.state);
-        if (this.journeyActive) {
-            text.append(", journey ").append(this.journeyKind)
-                    .append(String.format(" to %.0f %.0f", this.journeyX, this.journeyZ))
-                    .append(this.dragged ? " (dragged)" : "")
+        StringBuilder text = new StringBuilder("Herd: ").append(this.journey.state());
+        if (this.journey.journeyActive()) {
+            text.append(", journey ").append(this.journey.journeyKind())
+                    .append(String.format(" to %.0f %.0f", this.journey.journeyX(), this.journey.journeyZ()))
+                    .append(this.journey.dragged() ? " (dragged)" : "")
                     .append(settling() ? " (settling)" : "")
-                    .append(this.leaderSlowed ? " (leader slowed)" : "")
-                    .append(this.pause == JourneyPolicy.Pause.REST ? " (leader resting)" : "")
-                    .append(this.herdSpread ? " (herd resting)" : "");
+                    .append(this.journey.leaderSlowed() ? " (leader slowed)" : "")
+                    .append(this.journey.pause() == JourneyPolicy.Pause.REST ? " (leader resting)" : "")
+                    .append(this.journey.herdSpread() ? " (herd resting)" : "");
         }
         if (this.hasCentre) {
             text.append(String.format(", centre %.1f %.1f", this.centreX, this.centreZ));
         }
-        HerdArea.Point spot = this.spots.get(member);
+        HerdArea.Point spot = this.spots.of(member);
         text.append(spot == null ? ", spot: none" : String.format(", spot %.1f %.1f", spot.x(), spot.z()));
-        double arc = this.journeyActive ? targetArcOf(member) : Double.NaN;
+        double arc = this.journey.journeyActive() ? targetArcOf(member) : Double.NaN;
         if (!Double.isNaN(arc)) {
             text.append(String.format(", target arc %.1f lane %.1f", arc, laneOffsetOf(member)));
         }
@@ -943,24 +697,11 @@ public final class DinoGroup {
      */
     public String describeSchedule(long now) {
         return "Leader schedule: next graze move " + ticksUntil(this.nextGrazeMoveTick, now)
-                + ", next journey " + ticksUntil(this.nextJourneyTick, now) + (this.grazePinned ? " (pinned to graze)" : "");
+                + ", next journey " + ticksUntil(this.nextJourneyTick, now) + (this.journey.grazePinned() ? " (pinned to graze)" : "");
     }
 
     private static String ticksUntil(long tick, long now) {
         return tick == UNSET ? "not scheduled" : "in " + (tick - now) + " ticks";
-    }
-
-    /**
-     * Side room on the tighter side near an arc: the tightest point within {@link #ROW_ROOM_WINDOW} either
-     * way, so lanes per row do not flicker between trail points. NaN when not measured (no point, or either
-     * side unknown anywhere in the window).
-     */
-    private double roomAt(double arc) {
-        if (this.trail.size() == 0) {
-            return Double.NaN;
-        }
-        return Math.min(this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + ROW_ROOM_WINDOW, true),
-                this.trail.minRoom(arc - ROW_ROOM_WINDOW, arc + ROW_ROOM_WINDOW, false));
     }
 
     /**
@@ -969,31 +710,21 @@ public final class DinoGroup {
      * then calls {@link #leaderChangeSettled}.
      */
     boolean leaderChanged() {
-        return this.leaderChanged;
+        return this.members.leaderChanged();
     }
 
     /** Read-only: the animals that lost the lead (here, or in a group merged into this one) since the last settle. */
     List<UUID> deposedLeaders() {
-        return this.deposedView;
+        return this.members.deposedLeaders();
     }
 
     void leaderChangeSettled() {
-        this.leaderChanged = false;
-        this.deposed.clear();
+        this.members.leaderChangeSettled();
     }
 
     /** A merge dissolves {@code from}: its deposed leaders are this group's to settle now (its own leader is one). */
     void takeDeposed(DinoGroup from) {
-        for (UUID member : from.deposed) {
-            depose(member);
-        }
-        from.leaderChangeSettled();
-    }
-
-    private void depose(UUID member) {
-        if (!member.equals(this.leader) && !this.deposed.contains(member)) {
-            this.deposed.add(member);
-        }
+        this.members.takeDeposed(from.members);
     }
 
     /**
@@ -1008,45 +739,18 @@ public final class DinoGroup {
      */
     private void onLeaderChange(@Nullable UUID previous) {
         if (previous != null) {
-            this.leaderChanged = true;
-            depose(previous);
+            this.members.noteLeaderChange(previous);
         }
         // Before the trail and the last leader tick go: they give the end's distances and time.
-        recordEnd(JourneyPolicy.End.LEADER_CHANGE, previous, this.lastLeaderX, this.lastLeaderZ,
-                this.lastLeaderTick == UNSET ? this.journeyStartTick : this.lastLeaderTick);
+        recordEnd(JourneyPolicy.End.LEADER_CHANGE, previous, this.journey.lastLeaderX(), this.journey.lastLeaderZ(),
+                this.journey.lastKnownTick());
         this.trail.clear();
-        this.layoutTick = UNSET;
-        this.lastLeaderTick = UNSET;
-        if (this.state == HerdState.TRAVEL || this.journeyActive) {
-            this.state = HerdState.GRAZE;
-            this.journeyActive = false;
-            this.dragged = false;
-            this.settleUntil = UNSET;
-            this.leaderSlowed = false;
-            this.stragglerSlow = false;
+        this.band.dropLayout();
+        this.journey.forgetLeaderTick();
+        if (this.journey.travelling()) {
+            this.journey.stop();
             clearPause();
             this.hasCentre = false;
-        }
-    }
-
-    private void electLeader(Roster roster) {
-        UUID best = null;
-        float bestDominance = 0F;
-        for (UUID member : this.members) {
-            if (!roster.isPresent(member)) {
-                continue;
-            }
-            float dominance = roster.dominance(member);
-            if (best == null || Dominance.outranks(dominance, member, bestDominance, best)) {
-                best = member;
-                bestDominance = dominance;
-            }
-        }
-        boolean changed = best == null ? this.leader != null : !best.equals(this.leader);
-        UUID previous = this.leader;
-        this.leader = best;
-        if (changed) {
-            onLeaderChange(previous);
         }
     }
 }
