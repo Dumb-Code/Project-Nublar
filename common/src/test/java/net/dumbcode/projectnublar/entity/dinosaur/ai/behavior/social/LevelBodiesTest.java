@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -258,7 +259,7 @@ class LevelBodiesTest {
         double width = 2 * spine.halfWidth();
         double byWidth = HerdSpacing.hardMinimum(width, width, false, false);
         assertTrue(beside > byWidth + CrowdRelief.SIDE_STEP_MARGIN, "clear by the half widths");
-        assertTrue(beside < HerdSpacing.clearOfOtherHerd(first, askew, false), "not by the trunk");
+        assertTrue(beside < HerdSpacing.clearOfLine(first, askew, false), "not by the trunk");
     }
 
     @Test
@@ -336,16 +337,92 @@ class LevelBodiesTest {
     }
 
     @Test
+    void aTurnThatLeavesOneAnimalIsStillHeldBeforeItSwingsThroughAnother() {
+        BodySpine spine = TrunkGapTest.BRACHIOSAURUS;
+        Body leader = TrunkGapTest.body(68, OTHER_HERD, spine, 1, 30.45, 14.99, 180);
+        Body through = TrunkGapTest.body(67, TrunkGapTest.HERD, spine, 1, 25.79, 15.51, -510);
+        // It stands 0.9 beside the chest, on the side from which the turn leads away.
+        Body left = TrunkGapTest.gallimimus(66, 32.935, 12.99, 180);
+        double way = Math.toRadians(20);
+        double wayX = -Math.sin(way);
+        double wayZ = Math.cos(way);
+        assertNull(snapshot(leader, left).turnBlocker(leader, 178, wayX, wayZ, 0.6, false));
+        LevelBodies level = snapshot(leader, left, through);
+        assertNotNull(level.turnBlocker(leader, 178, wayX, wayZ, 0.6, false));
+    }
+
+    @Test
+    void insideOneHerdATurnMaySwingPastAMateAndIsHeldAlsoWhenItLeavesOne() {
+        BodySpine spine = TrunkGapTest.BRACHIOSAURUS;
+        Body walker = TrunkGapTest.body(68, OTHER_HERD, spine, 1, 30.45, 14.99, 180);
+        Body mate = TrunkGapTest.body(67, OTHER_HERD, spine, 1, 25.79, 15.51, -510);
+        double way = Math.toRadians(20);
+        double wayX = -Math.sin(way);
+        double wayZ = Math.cos(way);
+        assertNull(snapshot(walker, mate).turnBlocker(walker, 178, wayX, wayZ, 0.6, false));
+        // The places of 51, 49 and 52, now in one herd.
+        Body turner = triceratops(51, OTHER_HERD, 31.58, 5.08, -12);
+        Body left = triceratops(49, OTHER_HERD, 30.53, 8.42, -71);
+        Body ahead = triceratops(52, OTHER_HERD, 34.31, 7.85, 180);
+        way = Math.toRadians(-80);
+        LevelBodies level = snapshot(turner, left, ahead);
+        Body holder = level.turnBlocker(turner, -20, -Math.sin(way), Math.cos(way), 0.6, false);
+        assertEquals(52, idOf(holder));
+    }
+
+    @Test
+    void aWalkerWhoseTurnIsHeldNeedsRoomForItsChest() {
+        // The trunk of a Brachiosaurus reaches 3.08 from its middle, that of a Gallimimus 1.23. An
+        // animal 4.0 beside the line counts as clear for a walk past it, and not for the turn.
+        BodySpine spine = TrunkGapTest.BRACHIOSAURUS;
+        Body walker = TrunkGapTest.body(1, OTHER_HERD, spine, 1, 0, 0, 0);
+        Body other = TrunkGapTest.gallimimus(2, 4, 0, 90);
+        assertTrue(HerdSpacing.clearOfLine(walker, other, false) < 4);
+        assertEquals(3.08 + 1.23, HerdSpacing.clearOfTurn(walker, other), 1e-6);
+        assertEquals(2, idOf(snapshot(walker, other).turnBlocker(walker, -2, 1, 0, 0.6, false)));
+    }
+
+    @Test
     void aSpeciesWithNoSpineIsAskedAsideByItsHalfWidth() {
         Body walker = triceratops(1, OTHER_HERD, 0, 0, 0);
         BodySpine spine = BodySpine.ofBox(2.4, 3);
         Body box = TrunkGapTest.body(2, TrunkGapTest.HERD, spine, 1, 3, 3, 0);
-        double clear = HerdSpacing.clearOfOtherHerd(walker, box, false);
+        double clear = HerdSpacing.clearOfLine(walker, box, false);
         assertEquals(0.725 + 1.2 + HerdSpacing.GAP + HerdSpacing.OTHER_HERD_MARGIN, clear, 1e-6);
     }
 
     private static Body triceratops(int id, DinoGroup herd, double x, double z, float yaw) {
         return TrunkGapTest.body(id, herd, TrunkGapTest.TRICERATOPS, 1, x, z, yaw);
+    }
+
+    @Test
+    void aMemberOnAHerdPathIsNotHeldByTheLeaderThatItHolds() {
+        // The logged places of a herd of five that stood for 958 ticks: the mate 54 on its path and
+        // the leader 51 face each other.
+        Body leader = TrunkGapTest.gallimimus(51, 66.950, 68.356, 149.9F);
+        Body mate = TrunkGapTest.gallimimus(54, 68.130, 65.327, 52.0F);
+        LevelBodies level = snapshot(leader, mate);
+        assertEquals(54, idOf(aheadOf(level, leader, false)));
+        assertEquals(51, idOf(aheadOf(level, mate, false)));
+        assertNull(aheadOf(level, mate, true), "it passes through the mates of its herd");
+    }
+
+    @Test
+    void aMateThatStandsAskewIsAskedAsideAlsoWhereItsMiddleIsClear() {
+        // The leader stands 2.2 beside the way of the member and looks to it. The half widths ask
+        // for 1.8, and its chest still holds the member.
+        Body leader = TrunkGapTest.gallimimus(1, 2.2, 2.4, 90);
+        Body member = TrunkGapTest.gallimimus(2, 0, 0, 0);
+        assertEquals(1, idOf(aheadOf(snapshot(leader, member), member, false)));
+        assertTrue(2.2 > HerdSpacing.hardMinimum(0.8, 0.8, false, false), "clear by the middle");
+        assertTrue(2.2 < HerdSpacing.clearOfLine(member, leader, false), "not by the trunk");
+    }
+
+    /** The body that the guard finds on the way that this one faces. */
+    private static @Nullable Body aheadOf(LevelBodies level, Body body, boolean passesOwnHerd) {
+        double yaw = Math.toRadians(body.yaw());
+        return level.blockerAt(
+                body, -Math.sin(yaw), Math.cos(yaw), HerdMoveControl.GUARD_AHEAD, passesOwnHerd);
     }
 
     @Test

@@ -226,6 +226,15 @@ public final class HerdTravelGameTests {
         private static final int START_X = 24;
         private static final int BESIDE = 20;
 
+        /** A follower goes when its slot is so near before the end of the trail, in blocks. */
+        private static final double ASKS_BEFORE_TRAIL = 0.5;
+
+        /** The trail gets a point after each block of way, up to one tick's walk later. */
+        private static final double TRAIL_STEP = 1.1;
+
+        /** The yaw of the way that the leader takes. */
+        private static final float EAST = -90;
+
         private final GameTestHelper helper;
         private final Travel travel;
         private final Dinosaur follower;
@@ -245,17 +254,38 @@ public final class HerdTravelGameTests {
                                     at(START_X, MIDDLE + BESIDE)));
             this.follower = this.travel.animals.getLast();
             this.travel.startAfterStanding(at(100, MIDDLE));
+            helper.onEachTick(this::keepLeaderAhead);
             helper.onEachTick(this::holdPlaces);
+        }
+
+        /**
+         * The herd forms in the tick in which the journey starts, so the leader looks at the
+         * newcomers while it calls: it would turn away from its way, and its trail would begin with
+         * a bend beside the follower. The follower must ask first when its slot is on the trail.
+         */
+        private void keepLeaderAhead() {
+            if (this.travel.isUnderWay()
+                    && this.travel.herd().journeyPhase() == JourneyState.Phase.CALLING) {
+                Dinosaur leader = this.travel.leader();
+                leader.setYRot(EAST);
+                leader.setYBodyRot(EAST);
+                leader.setYHeadRot(EAST);
+            }
         }
 
         private double trailZ() {
             return this.helper.absoluteVec(at(0, MIDDLE)).z;
         }
 
-        /** The slot of the follower comes onto the trail with the next point of the trail. */
+        /**
+         * The follower asks in the tick in which its slot comes near enough to the trail. The slot
+         * moves with each new point of the trail, so the scene must see it one whole step before.
+         */
         void assertAsksSoon() {
             double slot = this.travel.herd().targetArcOf(this.follower.getUUID());
-            this.helper.assertTrue(slot > -0.5, "the slot of the follower is not on the trail");
+            this.helper.assertTrue(
+                    slot > -(ASKS_BEFORE_TRAIL + TRAIL_STEP),
+                    "the slot of the follower is not near the trail: " + slot);
         }
 
         /**
@@ -785,6 +815,7 @@ public final class HerdTravelGameTests {
         void start(Vec3 goal) {
             Dinosaur leader = this.leader();
             this.helper.assertTrue(leader == this.animals.getFirst(), "another animal leads");
+            JourneyScenes.openGround(leader);
             this.helper.assertTrue(
                     LeaderJourney.beginRoam(leader, this.helper.absoluteVec(goal)),
                     "the leader starts no journey");

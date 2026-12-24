@@ -408,7 +408,10 @@ final class StuckLadder {
      * Asks for the new path to where the animal wants to go now. A search that the budget refused
      * is asked again in the next tick, and the animal keeps its old path until then. An animal that
      * wants to go nowhere any more gets no path. The walk behaviour takes the new path over from
-     * the navigation.
+     * the navigation when the animal has a walk target. A follower that is steered has none, and
+     * its path is a herd fallback path like the one that it asks for itself: it passes its mates,
+     * and the guard ends it when it is held ({@link BodyGuard#holdPath}). Without that nobody owned
+     * the path: a mate held the body on it, and it stood there for ever, before its leader.
      */
     private void askPath(ServerLevel level) {
         SearchControl search = SearchControl.of(this.dinosaur);
@@ -422,6 +425,13 @@ final class StuckLadder {
             search.withdrawRequest();
             return;
         }
+        if (this.walkTarget() == null && this.steering.isRequested()) {
+            // Its herd steers it, so this is a fallback path of the herd: the search asks its
+            // gates.
+            // Any other walk has the limits of its asker.
+            this.guard.fallbackRequested(goal);
+            LeaderJourney.limitOwnPath(this.dinosaur, goal);
+        }
         Path path = search.searchAvoiding(goal, this.heldAt);
         if (search.lastResult() == SearchResult.REFUSED) {
             return;
@@ -429,11 +439,10 @@ final class StuckLadder {
         this.asksPath = false;
         if (path != null && !this.leadsThroughFence(level, path)) {
             WalkTarget walk = this.walkTarget();
-            this.dinosaur
-                    .getNavigation()
-                    .moveTo(
-                            path,
-                            walk == null ? this.control.wantedModifier() : walk.getSpeedModifier());
+            double speed = walk == null ? this.control.wantedModifier() : walk.getSpeedModifier();
+            if (this.dinosaur.getNavigation().moveTo(path, speed) && walk == null) {
+                this.guard.fallbackRequested(path.getTarget());
+            }
         }
     }
 

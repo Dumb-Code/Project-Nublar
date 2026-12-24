@@ -246,6 +246,49 @@ class TrunkGapTest {
     // Who yields, and which bodies meet.
 
     @Test
+    void aMateHasPassedWhenItsHipIsPastTheTrunkOfTheOneThatStandsAside() {
+        // The one aside looks along the way: its chest reaches 1.23 ahead. The hip of the walker is
+        // 0.40 behind its middle.
+        Body aside = gallimimus(1, 2.5, 0, 0);
+        assertFalse(HerdSpacing.hasPassed(walker(0, 1.6, 0, true), aside, 0, 1));
+        assertTrue(HerdSpacing.hasPassed(walker(0, 1.7, 0, true), aside, 0, 1));
+        // Across the way it reaches only its half width, 0.40.
+        Body across = gallimimus(1, 2.5, 0, 90);
+        assertFalse(HerdSpacing.hasPassed(walker(0, 0.7, 0, true), across, 0, 1));
+        assertTrue(HerdSpacing.hasPassed(walker(0, 0.9, 0, true), across, 0, 1));
+    }
+
+    @Test
+    void nobodyStandsAsideForAMateThatGoesAnotherWayOrNowhere() {
+        Body aside = gallimimus(1, 2.5, 0, 0);
+        assertFalse(HerdSpacing.hasPassed(walker(0, -3, 80, true), aside, 0, 1));
+        assertTrue(HerdSpacing.hasPassed(walker(0, -3, 100, true), aside, 0, 1), "turned away");
+        assertFalse(
+                HerdSpacing.hasPassed(walker(0, -3, 0, false), aside, 0, 1), "between two walks");
+    }
+
+    /** A Gallimimus with a way to go, or without one. */
+    private static Body walker(double x, double z, float yaw, boolean wantsToMove) {
+        return new Body(
+                2,
+                new UUID(0, 2),
+                HERD,
+                x,
+                64,
+                z,
+                0,
+                0,
+                yaw,
+                1,
+                GALLIMIMUS,
+                440,
+                false,
+                false,
+                wantsToMove,
+                false);
+    }
+
+    @Test
     void betweenTwoHerdsTheLighterBodyYieldsThenTheHigherEntityId() {
         DinoGroup other = new DinoGroup(5);
         Body small = gallimimus(1, 0, 0, 0);

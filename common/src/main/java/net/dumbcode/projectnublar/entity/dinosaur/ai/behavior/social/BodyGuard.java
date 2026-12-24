@@ -224,6 +224,11 @@ final class BodyGuard {
         return this.guardBlocker;
     }
 
+    /** Whether the guard took back a turn in this tick, and the animal stands for it. */
+    boolean holdsTurn() {
+        return this.turnHeld != null;
+    }
+
     /** The x part of the direction of this tick's member test ({@link #guardDirection}). */
     double dirX() {
         return this.guardDirX;

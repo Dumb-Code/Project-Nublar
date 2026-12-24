@@ -297,6 +297,11 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.herdSteering.stopSteering();
     }
 
+    /** Whether the animal walks, runs or rolls out, and nobody drags or pushes it. */
+    boolean movesItself() {
+        return this.speedStep.isMoving();
+    }
+
     /** {@code true} while an unstack or side step moves the animal instead of follower steering. */
     boolean overriding() {
         return this.crowdRelief.overriding();
@@ -467,9 +472,9 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
 
     /**
      * Read-only: a side step is in progress, its wait through a get-up included
-     * ({@link CrowdRelief#sideStepping}).
+     * ({@link CrowdRelief#sideStepping}). Public for GameTests.
      */
-    boolean sideStepping() {
+    public boolean sideStepping() {
         return this.crowdRelief.sideStepping();
     }
 

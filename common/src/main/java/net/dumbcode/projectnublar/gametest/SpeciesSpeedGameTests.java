@@ -281,6 +281,7 @@ public final class SpeciesSpeedGameTests {
                         LandPathGameTests.STAND_TICKS,
                         () -> {
                             Vec3 goal = Vec3.atBottomCenterOf(new BlockPos(56, FLOOR_Y, 12));
+                            JourneyScenes.openGround(leader);
                             helper.assertTrue(
                                     LeaderJourney.beginRoam(leader, helper.absoluteVec(goal)),
                                     "the leader starts no journey");

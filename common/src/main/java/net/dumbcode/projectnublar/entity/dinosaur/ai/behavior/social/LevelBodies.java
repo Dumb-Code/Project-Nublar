@@ -477,8 +477,9 @@ public final class LevelBodies {
      * turn to a free way counts never, also when the trunk swings past somebody: without it an
      * animal between others could not leave. Between two herds a turn counts also when the way is
      * free, but the body would be too near on it from the start, or the trunk would swing through
-     * the other one. It is held before it begins. A turn that takes the body away from an animal to
-     * which it is too near is held only before it swings through one: it would stop too near to it.
+     * the other one. It is held before it begins. A turn that takes the body away from an animal of
+     * another herd to which it is too near is held only before it swings through one: it would stop
+     * too near to it.
      *
      * @param yaw the way that this body faces after the turn of this tick, in degrees
      * @param dirX the unit direction of the way to which it turns
@@ -509,18 +510,16 @@ public final class LevelBodies {
             Trunk trunk = this.trunks[index];
             double now = own.gapTo(trunk);
             double after = turned.gapTo(trunk);
-            leavesOne |= now < HerdSpacing.leastGap(self, other) && after > now;
-            boolean swingsThrough =
-                    other.herd() != self.herd() && HerdSpacing.turnCrowds(own, onTheWay, trunk, 0);
+            boolean isOtherHerd = other.herd() != self.herd();
+            leavesOne |= isOtherHerd && now < HerdSpacing.leastGap(self, other) && after > now;
+            boolean swingsThrough = isOtherHerd && HerdSpacing.turnCrowds(own, onTheWay, trunk, 0);
             anySwingsThrough |= swingsThrough;
             if (distanceSqr >= nearestSqr) {
                 continue;
             }
             double gap = HerdSpacing.gapToKeep(self, other);
             boolean endsTooNear =
-                    other.herd() != self.herd()
-                            && onTheWay.gapTo(trunk) < gap
-                            && onTheWay.gapTo(trunk) < now;
+                    isOtherHerd && onTheWay.gapTo(trunk) < gap && onTheWay.gapTo(trunk) < now;
             boolean swingsIn =
                     after < gap
                             && after < now

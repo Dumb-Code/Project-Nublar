@@ -526,7 +526,7 @@ public final class HerdGameTests {
         requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
-        List<Dinosaur> animals = hatchTwenty(helper, 3);
+        List<Dinosaur> animals = hatchTwentyInField(helper);
         int[][] close = new int[animals.size()][animals.size()];
         long[] clock = new long[3]; // ticks, pinned ticks, counted ticks
         helper.onEachTick(() -> {
@@ -559,7 +559,7 @@ public final class HerdGameTests {
         requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
-        List<Dinosaur> animals = hatchTwenty(helper, 3);
+        List<Dinosaur> animals = hatchTwentyInField(helper);
         double[][] last = new double[animals.size()][2];
         long[] clock = new long[4]; // ticks, pinned ticks, counted ticks, ticks with enough members standing
         helper.onEachTick(() -> {
@@ -614,7 +614,7 @@ public final class HerdGameTests {
      * <p>
      * No follower that holds a spot changes or loses it before holding it {@link #SPOT_STAY_MIN_TICKS} (the
      * schedule's own minimum stay). Followers without a spot are not checked for changes: random best-of-8
-     * sampling cannot always place 19 spots a graze spacing apart inside the 22-wide arena
+     * sampling cannot always place 19 spots a graze spacing apart inside the herd area
      * (Review Focus 1). But at least {@link #MIN_SPOT_HOLDER_FRACTION} of the followers must hold a
      * spot on every tick after the moves begin, so the spot check cannot pass with no spots.
      */
@@ -622,7 +622,7 @@ public final class HerdGameTests {
         requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
-        List<Dinosaur> animals = hatchTwenty(helper, 3);
+        List<Dinosaur> animals = hatchTwentyInField(helper);
         double[][] spots = new double[animals.size()][];
         Dinosaur[] ordered = new Dinosaur[1]; // the leader that got the last order
         double[] orderedFrom = new double[3]; // its x and z when it got the order, the farthest it got from there since
@@ -863,11 +863,23 @@ public final class HerdGameTests {
      * ({@link HerdScenes#swapCapacity}).
      */
     private static List<Dinosaur> hatchTwenty(GameTestHelper helper, int firstZ) {
+        return hatchTwenty(helper, 3, firstZ);
+    }
+
+    /**
+     * Twenty adult Gallimimus in the middle of {@link HerdScenes#FIELD}, which holds the whole herd area round
+     * them: R = 11.2 at the tests' area scale 1 ({@link #herdOf}).
+     */
+    private static List<Dinosaur> hatchTwentyInField(GameTestHelper helper) {
+        return hatchTwenty(helper, 48, 48);
+    }
+
+    private static List<Dinosaur> hatchTwenty(GameTestHelper helper, int firstX, int firstZ) {
         HerdScenes.swapCapacity(helper, EntityInit.GALLIMIMUS.get(), HERD_OF_TWENTY);
         List<Dinosaur> animals = new ArrayList<>();
         for (int row = 0; row < 4; row++) {
             for (int column = 0; column < 5; column++) {
-                animals.add(hatch(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(3 + 4 * column, FLOOR_Y, firstZ + 5 * row), 0D));
+                animals.add(hatch(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(firstX + 4 * column, FLOOR_Y, firstZ + 5 * row), 0D));
             }
         }
         return animals;
@@ -1049,7 +1061,9 @@ public final class HerdGameTests {
      */
     private static void startJourney(GameTestHelper helper, DinoGroup group, BlockPos goal) {
         Dinosaur leader = GroupManager.leaderOf(group, helper.getLevel());
-        if (leader == null || !LeaderJourney.beginRoam(leader, helper.absoluteVec(Vec3.atBottomCenterOf(goal)))) {
+        helper.assertTrue(leader != null, "the herd has no leader");
+        JourneyScenes.openGround(leader);
+        if (!LeaderJourney.beginRoam(leader, helper.absoluteVec(Vec3.atBottomCenterOf(goal)))) {
             helper.fail("the herd leader could not start a journey");
         }
     }

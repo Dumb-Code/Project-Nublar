@@ -127,17 +127,32 @@ public final class HerdSpacing {
     }
 
     /**
-     * How far the middle of an animal lies from the line of a walker of another herd when its trunk is off that line
-     * in every direction. Its half width is not enough: a long animal that stepped aside and stands askew still
-     * holds the walker with its chest or its hip, while the walker holds its turn back to its own way. A body that
-     * is wider than long counts with its half width, as in {@link Trunk#of}.
+     * How far the middle of an animal lies from the line of a walker when its trunk is off that line in every
+     * direction. Its half width is not enough: a long animal that stepped aside and stands askew still holds the
+     * walker with its chest or its hip. A body that is wider than long counts with its half width, as in
+     * {@link Trunk#of}.
      *
      * @param isTight whether one of the two stands in tight ground
      */
-    static double clearOfOtherHerd(Body walker, Body asked, boolean isTight) {
-        BodySpine spine = asked.spine();
-        double longest = asked.reach(Math.max(spine.halfWidth(), Math.max(spine.chestReach(), spine.hipReach())));
-        return walker.reach(walker.spine().halfWidth()) + longest + leastGap(false, isTight) + OTHER_HERD_MARGIN;
+    static double clearOfLine(Body walker, Body asked, boolean isTight) {
+        double longest = longestReach(asked);
+        double gap = leastGap(false, isTight) + (walker.herd() == asked.herd() ? 0D : OTHER_HERD_MARGIN);
+        return walker.reach(walker.spine().halfWidth()) + longest + gap;
+    }
+
+    /**
+     * How far apart the middles of two animals lie when neither of them can reach the other by a turn on its place.
+     * A walker whose turn is held ({@link LevelBodies#turnBlocker}) needs so much: its chest swings farther out than
+     * its half width.
+     */
+    static double clearOfTurn(Body walker, Body asked) {
+        return longestReach(walker) + longestReach(asked);
+    }
+
+    /** How far the trunk of a body reaches from its middle at most, in blocks. */
+    private static double longestReach(Body body) {
+        BodySpine spine = body.spine();
+        return body.reach(Math.max(spine.halfWidth(), Math.max(spine.chestReach(), spine.hipReach())));
     }
 
     /**
@@ -325,14 +340,26 @@ public final class HerdSpacing {
 
     /**
      * Whether a walker held by a standing member asks it to make way ({@code HerdMoveControl.makeWay}, fix
-     * round 1): never the herd leader (spec "Who yields: leader first": followers go round a standing leader
-     * or wait); never a walking blocker (it is making way already); a blocker that is not trying to move
+     * round 1): never the herd leader while it goes first ({@link #leaderGoesFirst}); never a walking blocker (it is making way already); a blocker that is not trying to move
      * (arrived, resting, eating, stopped by blocks: {@link HerdMoveControl#wantsToMove} false) whatever the
      * ranks; between two members that both want to move, only the one that outranks the other. A blocker
      * that does not want to move is never itself held, so it never asks back: no ping-pong.
      */
-    static boolean asksToMakeWay(boolean blockerIsLeader, boolean blockerWalking, boolean blockerWantsToMove, boolean walkerOutranksBlocker) {
-        return !blockerIsLeader && !blockerWalking && (walkerOutranksBlocker || !blockerWantsToMove);
+    static boolean asksToMakeWay(boolean leaderGoesFirst, boolean blockerWalking, boolean blockerWantsToMove, boolean walkerOutranksBlocker) {
+        return !leaderGoesFirst && !blockerWalking && (walkerOutranksBlocker || !blockerWantsToMove);
+    }
+
+    /**
+     * Whether a leader that stands in the way of a member of its herd is not asked to step aside (spec "Who yields:
+     * leader first"): on a journey, on a walk of its own, and for a member that is only steered, which goes round
+     * it. A member on a path of its own, to water or to food, cannot go round. It stood behind its grazing leader
+     * for 13 seconds and more.
+     *
+     * @param leaderWantsToMove whether the leader has a way of its own now
+     * @param walkerHasPath whether the member walks a path
+     */
+    static boolean leaderGoesFirst(HerdState state, boolean leaderWantsToMove, boolean walkerHasPath) {
+        return state != HerdState.GRAZE || leaderWantsToMove || !walkerHasPath;
     }
 
     /** The herd area radius for a member of this herd. Public for GameTests. */
@@ -395,6 +422,22 @@ public final class HerdSpacing {
     }
 
     /**
+     * Whether a walker needs no more room beside an animal that stepped out of its way: its hip is past the other
+     * trunk, or it faces more than 90 degrees off that way. One that wants to go nowhere now has not passed: between
+     * two walks along one way there are ticks with no walk.
+     *
+     * @param dirX the unit direction of the way of the walker
+     * @param dirZ the unit direction of the way of the walker
+     */
+    static boolean hasPassed(Body walker, Body aside, double dirX, double dirZ) {
+        if (!ContextSteering.facesDirection(walker.yaw(), dirX, dirZ, 90D)) {
+            return true;
+        }
+        double hip = -Trunk.of(walker).farthestAlong(-dirX, -dirZ);
+        return hip > Trunk.of(aside).farthestAlong(dirX, dirZ);
+    }
+
+    /**
      * The trunk of a body seen from above: a capsule from the chest to the hip, as wide as the torso and the legs.
      * Its axis is a line along the heading; its round ends reach to the chest and to the hip. A body that is
      * wider than long is a circle.
@@ -417,6 +460,13 @@ public final class HerdSpacing {
             return new Trunk(body.x(), body.z(), -Math.sin(yaw), Math.cos(yaw),
                     Math.max(0D, body.reach(spine.chestReach()) - radius),
                     Math.max(0D, body.reach(spine.hipReach()) - radius), radius);
+        }
+
+        /** How far this trunk reaches along a unit direction, as a coordinate on that line. */
+        double farthestAlong(double alongX, double alongZ) {
+            double facing = this.dirX * alongX + this.dirZ * alongZ;
+            double end = Math.max(this.front * facing, -this.back * facing);
+            return this.x * alongX + this.z * alongZ + end + this.radius;
         }
 
         /** This trunk, turned on its place to a unit direction. */

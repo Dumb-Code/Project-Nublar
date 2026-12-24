@@ -94,8 +94,16 @@ class HerdSpacingTest {
     }
 
     @Test
-    void theLeaderIsNeverAskedToMakeWay() {
-        // Spec "Who yields: leader first": followers go round a standing leader or wait, whatever it does.
+    void aLeaderThatOnlyGrazesIsAskedByAMemberOnItsOwnPath() {
+        assertFalse(HerdSpacing.leaderGoesFirst(HerdState.GRAZE, false, true));
+        assertTrue(HerdSpacing.leaderGoesFirst(HerdState.TRAVEL, false, true), "on a journey");
+        assertTrue(HerdSpacing.leaderGoesFirst(HerdState.GRAZE, true, true), "on a walk of its own");
+        assertTrue(HerdSpacing.leaderGoesFirst(HerdState.GRAZE, false, false), "a steered member goes round it");
+    }
+
+    @Test
+    void aLeaderThatGoesFirstIsNeverAskedToMakeWay() {
+        // Spec "Who yields: leader first": followers go round a standing leader or wait.
         assertFalse(HerdSpacing.asksToMakeWay(true, false, false, false));
         assertFalse(HerdSpacing.asksToMakeWay(true, false, false, true));
         assertFalse(HerdSpacing.asksToMakeWay(true, false, true, true));
