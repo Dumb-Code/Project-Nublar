@@ -41,7 +41,7 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         var origin = context.origin();
-        var group = BiomeGroup.of(context.level().getBiome(origin));
+        var group = VeinBiomes.groupAt(context.level(), origin);
         return group != null && placeVein(context.level(), context.random(), origin,
                 FossilTable.current(), NublarConfig.fossilExposedVeinChance());
     }
@@ -90,7 +90,7 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
             var host = FossilBase.hostOf(guard.stateAt(pos));
             var state = FossilBlocks.amber(host).defaultBlockState()
                     .setValue(AmberOreBlock.DEPTH_BAND, table.depthBandAt(pos.getY()))
-                    .setValue(AmberOreBlock.BIOME_GROUP, BiomeGroup.of(level.getBiome(pos)));
+                    .setValue(AmberOreBlock.BIOME_GROUP, VeinBiomes.groupAt(level, pos));
             placed |= level.setBlock(pos, state, Block.UPDATE_CLIENTS);
         }
         return placed;
@@ -134,7 +134,7 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
                 || FossilBase.hostOf(guard.stateAt(pos)) == null) {
             return null;
         }
-        return BiomeGroup.of(level.getBiome(pos));
+        return VeinBiomes.groupAt(level, pos);
     }
 
     /**

@@ -47,18 +47,23 @@ import net.dumbcode.projectnublar.registry.FeatureInit;
 import net.dumbcode.projectnublar.worldgen.AirSeek;
 import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
 import net.dumbcode.projectnublar.worldgen.FossilForm;
+import net.dumbcode.projectnublar.worldgen.VeinBiomes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.stats.Stats;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
@@ -96,6 +101,9 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkPyramid;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -685,6 +693,150 @@ public final class FossilGameTests {
                 "frozen_peaks", "frozen_river", "stony_shore", "mushroom_fields", "deep_dark",
                 "sulfur_caves", "the_void");
         helper.succeed();
+    }
+
+    /** Checks a cave that has no fossil group of its own. */
+    public static void aBiomeOnlyInIsCaveGivesTheForestGroupUnderAForest(GameTestHelper helper) {
+        var column = new BiomeColumn(helper, Biomes.FOREST);
+        helper.assertTrue(column.group() == BiomeGroup.FOREST, "Expected forest fossils");
+        helper.assertTrue(column.heightReads == 1, "Expected one surface lookup");
+        helper.succeed();
+    }
+
+    /** Checks that a jungle stops fossils in the same cave. */
+    public static void aBiomeOnlyInIsCaveGivesNoneUnderAJungle(GameTestHelper helper) {
+        var column = new BiomeColumn(helper, Biomes.FOREST);
+        helper.assertTrue(column.group() == BiomeGroup.FOREST, "Expected forest fossils");
+        column.surface = column.biomes.getOrThrow(Biomes.JUNGLE);
+        helper.assertTrue(column.group() == null, "Found fossils under a jungle");
+        var forestCave = new ModCave(column.biomes, Set.of(BiomeGroup.FOREST.tag()));
+        column.underground = forestCave;
+        helper.assertTrue(column.group() == null, "A local forest tag overrode the jungle");
+        column.surface = forestCave;
+        helper.assertTrue(column.group() == null, "A second cave supplied a fossil group");
+        helper.assertTrue(column.heightReads == 4, "Expected one surface lookup per cave");
+        helper.succeed();
+    }
+
+    /** Checks the old result at every vanilla biome without consulting any surface. */
+    public static void forEveryVanillaBiomeTheNewRuleGivesTheGroupOfTheOldRule(
+            GameTestHelper helper) {
+        var column = new BiomeColumn(helper, Biomes.FOREST);
+        for (var key : column.biomes.registryKeySet()) {
+            if (!key.identifier().getNamespace().equals("minecraft")) {
+                continue;
+            }
+            column.underground = column.biomes.getOrThrow(key);
+            BiomeGroup expected = BiomeGroup.of(column.underground);
+            if (key == Biomes.LUSH_CAVES || key == Biomes.DRIPSTONE_CAVES) {
+                expected = BiomeGroup.CAVES;
+            } else if (key == Biomes.DEEP_DARK || key == Biomes.SULFUR_CAVES) {
+                expected = null;
+            }
+            var actual = column.group();
+            helper.assertTrue(actual == expected,
+                    key + " gave " + actual + ", expected " + expected);
+            helper.assertTrue(column.heightReads == 0, "Read the surface for " + key);
+        }
+        helper.succeed();
+    }
+
+    /** Checks that a jungle cannot suppress lush cave fossils. */
+    public static void lushCavesStillGiveTheCaveGroup(GameTestHelper helper) {
+        var column = new BiomeColumn(helper, Biomes.JUNGLE);
+        var modCave = column.underground;
+        column.underground = column.biomes.getOrThrow(Biomes.LUSH_CAVES);
+        helper.assertTrue(column.group() == BiomeGroup.CAVES, "Expected lush cave fossils");
+        column.underground = modCave;
+        column.surface = column.biomes.getOrThrow(Biomes.LUSH_CAVES);
+        helper.assertTrue(column.group() == BiomeGroup.CAVES, "Ignored lush caves at the surface");
+        helper.succeed();
+    }
+
+    /** Checks that a forest cannot supply fossils to the deep dark. */
+    public static void theDeepDarkGivesNoGroup(GameTestHelper helper) {
+        var column = new BiomeColumn(helper, Biomes.FOREST);
+        helper.assertTrue(column.group() == BiomeGroup.FOREST, "Expected forest fossils");
+        column.underground = column.biomes.getOrThrow(Biomes.DEEP_DARK);
+        helper.assertTrue(column.group() == null, "Found fossils in the deep dark");
+        helper.succeed();
+    }
+
+    /** Checks the group on the ore placed by the amber feature. */
+    public static void anAmberBlockInAModCaveStoresTheGroupOfTheLandAbove(GameTestHelper helper) {
+        var column = new BiomeColumn(helper, Biomes.FOREST);
+        helper.setBlock(BiomeColumn.ORIGIN, Blocks.STONE);
+        var origin = column.origin;
+        helper.assertTrue(FeatureInit.AMBER_ORE.get().tryVein(column, RandomSource.create(0),
+                origin, DepthBand.JURASSIC), "No amber under the forest");
+        var ore = helper.getLevel().getBlockState(origin);
+        helper.assertTrue(ore.getBlock() instanceof AmberOreBlock
+                        && ore.getValue(AmberOreBlock.BIOME_GROUP) == BiomeGroup.FOREST,
+                "Expected forest amber at " + origin + ", got " + ore);
+        helper.succeed();
+    }
+
+    /** A common cave with test tags. Leaves the level's registry intact. */
+    private static final class ModCave extends Holder.Reference<Biome> {
+        private static final TagKey<Biome> CAVE =
+                TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("c", "is_cave"));
+        private final Set<TagKey<Biome>> extraTags;
+
+        ModCave(Registry<Biome> biomes, Set<TagKey<Biome>> extraTags) {
+            super(Type.STAND_ALONE, biomes, null, null);
+            this.extraTags = Set.copyOf(extraTags);
+        }
+
+        @Override
+        public boolean is(TagKey<Biome> tag) {
+            return CAVE.equals(tag) || extraTags.contains(tag);
+        }
+    }
+
+    /** Uses live chunks for ore placement and supplies two biomes in the same column. */
+    private static final class BiomeColumn extends WorldGenRegion {
+        private static final BlockPos ORIGIN = new BlockPos(10, 6, 10);
+        private final BlockPos origin;
+        private final BlockPos surfacePos;
+        private final Registry<Biome> biomes;
+        private Holder<Biome> underground;
+        private Holder<Biome> surface;
+        private int heightReads;
+
+        BiomeColumn(GameTestHelper helper, ResourceKey<Biome> surfaceBiome) {
+            // All chunk reads go to the test level, as in OreStructureGameTests.
+            super(helper.getLevel(), StaticCache2D.create(0, 0, 0, (x, z) -> null),
+                    ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES),
+                    helper.getLevel().getChunkAt(helper.absolutePos(ORIGIN)));
+            origin = helper.absolutePos(ORIGIN);
+            surfacePos = origin.atY(origin.getY() + 16);
+            biomes = getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+            underground = new ModCave(biomes, Set.of());
+            surface = biomes.getOrThrow(surfaceBiome);
+        }
+
+        @Override
+        public @Nullable ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) {
+            return getLevel().getChunkSource().getChunkNow(x, z);
+        }
+
+        @Override
+        public int getHeight(Heightmap.Types type, int x, int z) {
+            if (type != Heightmap.Types.WORLD_SURFACE || x != origin.getX() || z != origin.getZ()) {
+                throw new AssertionError("Unexpected " + type + " lookup at " + x + ", " + z);
+            }
+            heightReads++;
+            return surfacePos.getY();
+        }
+
+        @Override
+        public Holder<Biome> getBiome(BlockPos pos) {
+            return pos.equals(surfacePos) ? surface : underground;
+        }
+
+        @Nullable BiomeGroup group() {
+            return VeinBiomes.groupAt(this, origin);
+        }
     }
 
     /** Checks ordinary amber loot and the block state preserved by Silk Touch. */

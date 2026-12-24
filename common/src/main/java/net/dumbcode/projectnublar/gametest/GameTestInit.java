@@ -2921,6 +2921,18 @@ public final class GameTestInit {
                 () -> SolidBlockGameTests::aVillagerReachesABedBehindASequencerACableRowAndAnIncubator);
         TEST_FUNCTIONS.register("theclimbposeofapartialtickistheposeofitsoneclockread",
                 () -> EggOpeningGameTests::theClimbPoseOfAPartialTickIsThePoseOfItsOneClockRead);
+        TEST_FUNCTIONS.register("abiomeonlyiniscavegivestheforestgroupunderaforest",
+                () -> FossilGameTests::aBiomeOnlyInIsCaveGivesTheForestGroupUnderAForest);
+        TEST_FUNCTIONS.register("abiomeonlyiniscavegivesnoneunderajungle",
+                () -> FossilGameTests::aBiomeOnlyInIsCaveGivesNoneUnderAJungle);
+        TEST_FUNCTIONS.register("foreveryvanillabiomethenewrulegivesthegroupoftheoldrule",
+                () -> FossilGameTests::forEveryVanillaBiomeTheNewRuleGivesTheGroupOfTheOldRule);
+        TEST_FUNCTIONS.register("lushcavesstillgivethecavegroup",
+                () -> FossilGameTests::lushCavesStillGiveTheCaveGroup);
+        TEST_FUNCTIONS.register("thedeepdarkgivesnogroup",
+                () -> FossilGameTests::theDeepDarkGivesNoGroup);
+        TEST_FUNCTIONS.register("anamberblockinamodcavestoresthegroupofthelandabove",
+                () -> FossilGameTests::anAmberBlockInAModCaveStoresTheGroupOfTheLandAbove);
     }
 
     private GameTestInit() {

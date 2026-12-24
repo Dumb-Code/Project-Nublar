@@ -2401,7 +2401,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("waterandlavaleaveeverylabblockstanding", 1200),
             machineTest(FeatureConditionGameTests.WRONG_NAME, 20),
             configuredMachineTest(FeatureConditionGameTests.SWITCHED_OFF, 20),
-            speciesTest("theclimbposeofapartialtickistheposeofitsoneclockread"));
+            speciesTest("theclimbposeofapartialtickistheposeofitsoneclockread"),
+            fossilTest("abiomeonlyiniscavegivestheforestgroupunderaforest", 20),
+            fossilTest("abiomeonlyiniscavegivesnoneunderajungle", 20),
+            fossilTest("foreveryvanillabiomethenewrulegivesthegroupoftheoldrule", 20),
+            fossilTest("lushcavesstillgivethecavegroup", 20),
+            fossilTest("thedeepdarkgivesnogroup", 20),
+            fossilTest("anamberblockinamodcavestoresthegroupofthelandabove", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

@@ -41,7 +41,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
 
     @Override
     public boolean place(FeaturePlaceContext<FossilConfiguration> context) {
-        var group = BiomeGroup.of(context.level().getBiome(context.origin()));
+        var group = VeinBiomes.groupAt(context.level(), context.origin());
         return group != null && tryVein(context.level(), context.random(), context.origin(),
                 group, FossilTable.current(), context.config(),
                 NublarConfig.fossilExposedVeinChance());
@@ -71,7 +71,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         }
         var veinOrigin = origin.atY(pick.y());
         // Biomes are 3D: a cave biome can lie under a desert, so read the vein's own height.
-        var veinGroup = BiomeGroup.of(level.getBiome(veinOrigin));
+        var veinGroup = VeinBiomes.groupAt(level, veinOrigin);
         return veinGroup != null && placeVein(level, random,
                 new Site(veinOrigin, veinGroup, exposedVeinChance), pick.species(),
                 table.maxPeriodRarity(), config);
@@ -229,7 +229,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         if (host == null) {
             return null;
         }
-        var group = BiomeGroup.of(level.getBiome(pos));
+        var group = VeinBiomes.groupAt(level, pos);
         return group == null || species.biomePercent().getInt(group) <= 0 ? null : host;
     }
 

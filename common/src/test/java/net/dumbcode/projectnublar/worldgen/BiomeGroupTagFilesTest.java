@@ -22,7 +22,15 @@ class BiomeGroupTagFilesTest {
     private static final Map<String, String> COMMON_TAGS = Map.of(
             "desert", "is_desert", "badlands", "is_badlands", "plains", "is_plains",
             "forest", "is_forest", "taiga", "is_taiga", "hills", "is_hill",
-            "swamp", "is_swamp", "river", "is_river", "caves", "is_cave", "none", "is_snowy");
+            "swamp", "is_swamp", "river", "is_river", "none", "is_snowy");
+
+    @Test
+    void onlyDripstoneAndLushCavesGiveCaveFossils() throws IOException {
+        var caves = entries("caves");
+        assertEquals(2, caves.size(), caves.toString());
+        assertTrue(caves.contains(new JsonPrimitive("minecraft:dripstone_caves")));
+        assertTrue(caves.contains(new JsonPrimitive("minecraft:lush_caves")));
+    }
 
     @Test
     void everyGroupHasARequiredBiome() throws IOException {
