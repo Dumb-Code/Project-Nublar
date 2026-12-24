@@ -29,6 +29,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
+import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
@@ -906,14 +907,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Client: returns how far the renderer darkens this animal, 0 for a living animal. The animal that a carcass draws
-     * has the carcass's step.
+     * Client: returns how dark the skin of this animal is baked, 0 for a living animal. The animal that a carcass
+     * draws has the carcass's step.
      */
     public int displayTintStep() {
         return this.displayTintStep;
     }
 
-    /** Client: sets how far the renderer darkens this animal; the renderer of a carcass calls it. */
+    /** Client: sets how dark the skin of this animal is baked; the renderer of a carcass calls it. */
     public void setDisplayTintStep(int step) {
         this.displayTintStep = step;
     }
@@ -1072,6 +1073,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     protected void afterGrowthPass() {
         LabHatchling.tick(this);
         RaisedToAdult.tick(this);
+        VitiligoWatch.tick(this);
+    }
+
+    /**
+     * Server: returns the factor on the chance that this animal gets vitiligo on the present day. No dinosaur has
+     * stress yet, so the factor is 1. The growth pass of an adult asks it every {@link GrowthCurve#PASS_TICKS} ticks.
+     */
+    protected double vitiligoStressFactor() {
+        return 1.0D;
     }
 
     /**
@@ -1703,11 +1713,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Returns whether this animal shows a condition of its pigment genes, such as an albino. The colour of the
-     * condition is in its skin, and so are its closed eyelids. Both sides, with no allocation.
+     * Returns whether this animal shows a condition of its pigment genes, such as an albino, on its body or on the
+     * second half of a chimera. The colour of the condition is in its skin, and so are its closed eyelids. Both
+     * sides, with no allocation.
      */
     public boolean showsPigmentCondition() {
-        return !this.getDinoData().pigment().shown().isEmpty();
+        return VitiligoRoll.showsCondition(this.getDinoData());
     }
 
     /** The id of the skin set in the genome; the species may not have it. */

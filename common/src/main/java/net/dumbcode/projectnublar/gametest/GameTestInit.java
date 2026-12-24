@@ -1197,6 +1197,22 @@ public final class GameTestInit {
                 () -> PigmentGameTests::beginWritesThePullOfTheDriveIntoTheEgg);
         TEST_FUNCTIONS.register("twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth",
                 () -> PigmentGameTests::twoBreedingAnimalsOfTwoSetsGetAYoungWithCopiesAndLayersOfBoth);
+        TEST_FUNCTIONS.register(
+                "apigmentpickandatippickhatchaspickedandsurvivesaveandload",
+                () -> PigmentGameTests::aPigmentPickAndATipPickHatchAsPickedAndSurviveSaveAndLoad);
+        // Vitiligo and chimeras (F2.4).
+        TEST_FUNCTIONS.register("anadultwithastartedvitiligokeepsitoversaveandload",
+                () -> VitiligoGameTests::anAdultWithAStartedVitiligoKeepsItOverSaveAndLoad);
+        TEST_FUNCTIONS.register("anadultthatmissedtodaydoesnotrollagainaftersaveandload",
+                () -> VitiligoGameTests::anAdultThatMissedTodayDoesNotRollAgainAfterSaveAndLoad);
+        TEST_FUNCTIONS.register("achimerakeepsitssecondhalfanditseyeoversaveandload",
+                () -> VitiligoGameTests::aChimeraKeepsItsSecondHalfAndItsEyeOverSaveAndLoad);
+        TEST_FUNCTIONS.register("theclientcomputesthesamestepastheserver",
+                () -> VitiligoGameTests::theClientComputesTheSameStepAsTheServer);
+        TEST_FUNCTIONS.register("acarcasskeepsthevitiligostepofthedeath",
+                () -> VitiligoGameTests::aCarcassKeepsTheVitiligoStepOfTheDeath);
+        TEST_FUNCTIONS.register("aheldanimalcountsitsadultdaysbyitsage",
+                () -> VitiligoGameTests::aHeldAnimalCountsItsAdultDaysByItsAge);
         // Placed eggs (F1.9).
         TEST_FUNCTIONS.register("usinganeggonatopfaceplacesoneeggandtakesoneitem",
                 () -> PlacedEggGameTests::usingAnEggOnATopFacePlacesOneEggAndTakesOneItem);
@@ -1879,6 +1895,8 @@ public final class GameTestInit {
                 () -> GrowthReloadGameTests::aHalfGrownAnimalKeepsItsFractionWhenItsGrowthTimeHalves);
         TEST_FUNCTIONS.register("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles",
                 () -> GrowthReloadGameTests::aFrozenAnimalKeepsItsFractionWhenItsGrowthTimeDoubles);
+        TEST_FUNCTIONS.register("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges",
+                () -> GrowthReloadGameTests::aFullyGrownAnimalKeepsItsAdultDaysWhenItsGrowthTimeChanges);
         TEST_FUNCTIONS.register("asavewiththeoldgrowthtimeloadswiththesamefraction",
                 () -> GrowthReloadGameTests::aSaveWithTheOldGrowthTimeLoadsWithTheSameFraction);
         TEST_FUNCTIONS.register("anoldsavewithnogrowthtimetakesthetimeoftoday",
@@ -2939,6 +2957,18 @@ public final class GameTestInit {
                 () -> SkinSetGameTests::aOneShotOnTheServerLastsAsLongAsTheClipOfTheModel);
         TEST_FUNCTIONS.register("asetwithitsownmodelplaysonlytheclipsofitsfile",
                 () -> SkinSetGameTests::aSetWithItsOwnModelPlaysOnlyTheClipsOfItsFile);
+        TEST_FUNCTIONS.register(
+                "eachbetasetislistedwithitsrowsforbothsexes",
+                () -> SkinSetGameTests::eachBetaSetIsListedWithItsRowsForBothSexes);
+        TEST_FUNCTIONS.register(
+                "asornavelociraptorhasitsownmodelfiles",
+                () -> SkinSetGameTests::aSornaVelociraptorHasItsOwnModelFiles);
+        TEST_FUNCTIONS.register(
+                "themalesornasethasthequillrowandthefemalehasnot",
+                () -> SkinSetGameTests::theMaleSornaSetHasTheQuillRowAndTheFemaleHasNot);
+        TEST_FUNCTIONS.register(
+                "eachoftheeightmaleraptorlookspassesthelayercheck",
+                () -> SkinSetGameTests::eachOfTheEightMaleRaptorLooksPassesTheLayerCheck);
     }
 
     private GameTestInit() {

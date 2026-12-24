@@ -240,8 +240,11 @@ public final class DebugToolGameTests {
                 animal.getDinoData().getAdvancedGenes().get(GeneInit.SPEED.get()),
                 10.0,
                 "the speed gene");
+        // Each adult can get vitiligo in a growth pass. The command itself rolls nothing.
         helper.assertValueEqual(
-                animal.getDinoData().variation(), CloneVariation.EMPTY, "the rolled values");
+                VitiligoGameTests.withoutVitiligo(animal.getDinoData().variation()),
+                CloneVariation.EMPTY,
+                "the rolled values");
         helper.assertValueEqual(animal.riskBehaviour(), RiskBehaviour.NONE, "the risk behaviour");
         GrowthGameTests.assertNear(
                 helper, animal.getBbHeight(), 2.1, SIZE_TOLERANCE, "the box height");

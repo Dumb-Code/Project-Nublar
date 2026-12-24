@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
+import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -1675,9 +1676,15 @@ public final class GrowthGameTests {
                 .thenSucceed();
     }
 
-    /** From hatching to adult the genome stays one object, so there is nothing to send. */
+    /**
+     * From hatching to adult the genome stays one object, so there is nothing to send. The animal
+     * is one that gets no vitiligo as an adult, because that is a new genome.
+     */
     public static void growthSendsNoGenome(GameTestHelper helper) {
-        Dinosaur animal = spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), 0);
+        EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
+        Dinosaur animal = create(helper, type);
+        animal.setUUID(VitiligoGameTests.idWithHitOn(helper, type, VitiligoRoll.NO_DAY, "growth"));
+        place(helper, animal, MIDDLE, DefaultBase.cleanGenome(type), 0);
         DinoData genome = animal.getDinoData();
         for (int step = 1; step <= 4; step++) {
             animal.shiftBirthStamp(270_000);

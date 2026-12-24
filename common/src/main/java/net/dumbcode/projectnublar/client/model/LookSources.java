@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.api.dinosaur.CarcassRules;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.OkLab;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTint;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
@@ -21,8 +22,10 @@ import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerCompositor;
 import net.dumbcode.projectnublar.client.renderer.bake.LayerSources;
 import net.dumbcode.projectnublar.client.renderer.bake.LookPart;
+import net.dumbcode.projectnublar.client.renderer.mask.EyeshineMask;
 import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
 import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
+import net.dumbcode.projectnublar.client.renderer.mask.PatchKind;
 import net.dumbcode.projectnublar.client.renderer.mask.PatchMask;
 import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
@@ -31,7 +34,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Makes the layers of one skin when it is baked: the painted texels that show, each layer with its
- * recolour, and the white patches of a piebald animal.
+ * recolour, and the white patches of a piebald animal or of vitiligo. A chimera has two halves,
+ * each with its own colours, conditions and patches, and one eye of another colour.
  *
  * <p>It knows the key of the skin and what follows from the files of the key, never the animal. So
  * two skins with equal keys are equal, and any thread may call {@link #get}. Immutable.
@@ -45,6 +49,11 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
         implements Supplier<List<LayerCompositor.Source>> {
     /** The name of the layer of the eyes. */
     private static final String EYES = "eyes";
+
+    /** Turns a split from nose to tail round, so that the halves change places. */
+    private static final double HALF_TURN_DEGREES = 180;
+
+    private static final int OPAQUE = 0xFF << 24;
 
     /** The middle colour of each layer file that gave or took a colour, for as long as it lives. */
     private static final Map<SparseLayer, Integer> middles =
@@ -76,6 +85,8 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
      * @param named the entry of the skin set that a moved detail has its colour from; null for none
      *     and for every other layer
      * @param hides the bones on which no layer under this one shows; empty for most
+     * @param second its colour on the second half of a chimera; for any other animal that of the
+     *     whole body
      */
     record Row(
             BakeLayer layer,
@@ -83,13 +94,21 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
             boolean isDetail,
             PigmentTable.@Nullable Skin skin,
             PigmentTable.@Nullable Skin named,
-            List<String> hides) {
+            List<String> hides,
+            LookPart.SecondLayer second) {
         /** Returns the same row with another part in the key. */
         Row with(BakeLayer other) {
-            return new Row(other, this.name, this.isDetail, this.skin, this.named, this.hides);
+            return new Row(
+                    other,
+                    this.name,
+                    this.isDetail,
+                    this.skin,
+                    this.named,
+                    this.hides,
+                    this.second);
         }
 
-        /** Returns whether the white patches of a piebald animal lie on this layer too. */
+        /** Returns whether white patches lie on this layer too, of piebald or of vitiligo. */
         boolean takesPatches() {
             return this.skin != null && !this.skin.noPatch().contains(this.name);
         }
@@ -122,42 +141,116 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
         return OkLab.middleOf(argb);
     }
 
+    /**
+     * One half of the body, or the whole one of an animal that is no chimera.
+     *
+     * @param look its pigment look
+     * @param isSecond whether it is the second half
+     * @param conditions the conditions that it shows, in gene order
+     * @param ownColour how far its coat is from its natural colour
+     * @param patch its white patches, or null for none
+     */
+    private record Side(
+            LookPart.HalfPart look,
+            boolean isSecond,
+            List<PigmentCondition> conditions,
+            double ownColour,
+            @Nullable PatchMask patch) {
+        /** Whether the half has vitiligo: only its patches still spread. */
+        private boolean hasVitiligo() {
+            LookPart.Patch spread = this.look.patch();
+            return spread != null && spread.step() != LookPart.Patch.FULL;
+        }
+
+        /** The colour of a layer on this half. */
+        private int packedColourOf(Row row) {
+            return this.isSecond ? row.second().packedColour() : row.layer().packedColour();
+        }
+
+        private int passesOf(Row row) {
+            return this.isSecond ? row.second().passes() : row.layer().passes();
+        }
+    }
+
     /** Lays out the layers. One that cannot be read is out. */
     @Override
     public List<LayerCompositor.Source> get() {
-        double ownColour = ownColour();
-        PatchMask patch = patch();
+        LookPart.SecondPart second = this.key.look().second();
+        LookPart.HalfPart look = this.key.look().main();
+        Side main = side(look, false, patch(look.patch()));
+        return second == null ? wholeBody(main) : twoHalves(main, second);
+    }
+
+    private List<LayerCompositor.Source> wholeBody(Side body) {
         List<LayerCompositor.Source> sources = new ArrayList<>(this.rows.size());
         for (int i = 0; i < this.rows.size(); i++) {
-            Row row = this.rows.get(i);
-            SparseLayer painted = this.texels.get(row.layer().texture());
+            SparseLayer painted = this.texels.get(this.rows.get(i).layer().texture());
             if (painted != null) {
-                LayerCompositor.Half main =
-                        new LayerCompositor.Half(
-                                shown(i, painted),
-                                recolour(row, painted, ownColour),
-                                row.layer().passes(),
-                                row.takesPatches() ? patch : null);
-                sources.add(new LayerCompositor.Source(main, null, null));
+                sources.add(new LayerCompositor.Source(half(i, painted, body), null, null));
             }
         }
         return sources;
     }
 
+    /** The layers of a chimera: each one twice, and its second eye after its eyes. */
+    private List<LayerCompositor.Source> twoHalves(Side main, LookPart.SecondPart second) {
+        // A vitiligo spreads over both halves, so they have one mask.
+        LookPart.Patch patch = second.look().patch();
+        boolean isShared = Objects.equals(patch, main.look().patch());
+        Side other = side(second.look(), true, isShared ? main.patch() : patch(patch));
+        Occupancy secondEye = eyeTexels(second.leftEye());
+        PatchMask split = split(second, secondEye);
+        List<LayerCompositor.Source> sources = new ArrayList<>(this.rows.size() + 1);
+        for (int i = 0; i < this.rows.size(); i++) {
+            Row row = this.rows.get(i);
+            SparseLayer painted = this.texels.get(row.layer().texture());
+            if (painted == null) {
+                continue;
+            }
+            if (row.name().equals(EYES) && secondEye != null && isSkin(painted)) {
+                // The split does not part the eyes: across the body both lie on one half.
+                sources.add(
+                        new LayerCompositor.Source(
+                                without(secondEye, half(i, painted, main)), null, null));
+                sources.add(
+                        new LayerCompositor.Source(
+                                secondEye(row, painted, secondEye, other), null, null));
+            } else {
+                LayerCompositor.Half onOther = split == null ? null : half(i, painted, other);
+                sources.add(new LayerCompositor.Source(half(i, painted, main), onOther, split));
+            }
+        }
+        return sources;
+    }
+
+    private Side side(LookPart.HalfPart look, boolean isSecond, @Nullable PatchMask patch) {
+        List<PigmentCondition> conditions =
+                look.conditions().stream()
+                        .map(PigmentCondition.CODEC::byName)
+                        .filter(Objects::nonNull)
+                        .toList();
+        return new Side(look, isSecond, conditions, ownColour(isSecond), patch);
+    }
+
+    /** One layer on one half of the body, before the split leaves a part of it out. */
+    private LayerCompositor.Half half(int place, SparseLayer painted, Side side) {
+        Row row = this.rows.get(place);
+        return new LayerCompositor.Half(
+                shown(place, painted, side.look().growth()),
+                recolour(row, painted, side),
+                side.passesOf(row),
+                row.takesPatches() ? side.patch() : null);
+    }
+
+    private static LayerCompositor.Half without(Occupancy left, LayerCompositor.Half half) {
+        return new LayerCompositor.Half(
+                half.texels().without(left), half.recolour(), half.passes(), half.patch());
+    }
+
     // The colours
 
-    private IntBinaryOperator recolour(Row row, SparseLayer painted, double ownColour) {
-        BakeLayer layer = row.layer();
-        LookPart look = this.key.look();
-        List<PigmentCondition> conditions = conditions();
-        double strength = LookPart.strengthOf(look.main().strengthStep());
-        int step = this.key.carcassStep();
-        double chroma = row.isDetail() ? 1 : look.chromaFactor();
-        if (look.darkensWhole()) {
-            chroma *= CarcassRules.saturation(step);
-        }
-
-        IntBinaryOperator recolour;
+    private IntBinaryOperator recolour(Row row, SparseLayer painted, Side side) {
+        double strength = LookPart.strengthOf(side.look().strengthStep());
         if (row.isMoved()) {
             IntBinaryOperator moved =
                     PigmentTint.forMovedDetail(
@@ -165,25 +258,78 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
                             row.named(),
                             row.name(),
                             middleOf(painted),
-                            layer.movesTo(),
-                            conditions,
-                            false,
+                            row.layer().movesTo(),
+                            side.conditions(),
+                            side.hasVitiligo(),
                             strength);
-            recolour = duller(moved, row.name(), chroma);
-        } else {
-            recolour =
-                    PigmentTint.forLayer(
-                            conditions.isEmpty() ? null : row.skin(),
-                            row.name(),
-                            layer.packedColour(),
-                            conditions,
-                            false,
-                            strength,
-                            chroma,
-                            row.isDetail() ? 0 : ownColour);
+            return decayed(duller(moved, row.name(), chroma(row)), LayerTint.NONE);
         }
-        boolean isDarker = look.darkensWhole() || layer.packedColour() == LayerTint.NONE;
+        boolean isRare = !side.conditions().isEmpty() || side.hasVitiligo();
+        int packedColour = side.packedColourOf(row);
+        IntBinaryOperator recolour =
+                PigmentTint.forLayer(
+                        isRare ? row.skin() : null,
+                        row.name(),
+                        packedColour,
+                        side.conditions(),
+                        side.hasVitiligo(),
+                        strength,
+                        chroma(row),
+                        row.isDetail() ? 0 : side.ownColour());
+        return decayed(recolour, packedColour);
+    }
+
+    /** The factor of the colour strength of a layer, with what the decay of a carcass takes. */
+    private double chroma(Row row) {
+        LookPart look = this.key.look();
+        double chroma = row.isDetail() ? 1 : look.chromaFactor();
+        return look.darkensWhole()
+                ? chroma * CarcassRules.saturation(this.key.carcassStep())
+                : chroma;
+    }
+
+    /** The recolour with the darkness of a carcass, on a layer that its genome does not darken. */
+    private IntBinaryOperator decayed(IntBinaryOperator recolour, int packedColour) {
+        int step = this.key.carcassStep();
+        boolean isDarker = this.key.look().darkensWhole() || packedColour == LayerTint.NONE;
         return step > 0 && isDarker ? darker(recolour, CarcassRules.brightness(step)) : recolour;
+    }
+
+    /**
+     * The eye of the second half of a chimera: its iris has the eye colour of that half and keeps
+     * the shading of the artist, and the pupil and the highlight stay. The conditions of the half
+     * act on all of it.
+     */
+    private LayerCompositor.Half secondEye(
+            Row row, SparseLayer painted, Occupancy texels, Side side) {
+        LookPart.SecondPart second = Objects.requireNonNull(this.key.look().second(), "second");
+        SparseLayer eye = only(painted, texels);
+        IntBinaryOperator iris =
+                PigmentTint.forMovedDetail(
+                        row.skin(),
+                        null,
+                        row.name(),
+                        middleOfIris(eye),
+                        OPAQUE | second.eyeColour(),
+                        side.conditions(),
+                        side.hasVitiligo(),
+                        LookPart.strengthOf(side.look().strengthStep()));
+        IntBinaryOperator ofIris = decayed(duller(iris, row.name(), chroma(row)), LayerTint.NONE);
+        IntBinaryOperator ofRest = recolour(row, painted, side);
+        return new LayerCompositor.Half(
+                eye,
+                (argb, patch) ->
+                        (EyeshineMask.isIris(argb) ? ofIris : ofRest).applyAsInt(argb, patch),
+                side.passesOf(row),
+                null);
+    }
+
+    private static int middleOfIris(SparseLayer eye) {
+        int[] iris = new int[eye.size()];
+        for (int i = 0; i < iris.length; i++) {
+            iris[i] = EyeshineMask.isIris(eye.argb(i)) ? eye.argb(i) : 0;
+        }
+        return OkLab.middleOf(iris);
     }
 
     private static IntBinaryOperator duller(
@@ -200,19 +346,12 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
         return (painted, patch) -> ARGB.scaleRGB(recolour.applyAsInt(painted, patch), brightness);
     }
 
-    private List<PigmentCondition> conditions() {
-        return this.key.look().main().conditions().stream()
-                .map(PigmentCondition.CODEC::byName)
-                .filter(Objects::nonNull)
-                .toList();
-    }
-
-    /** How far the coat of the animal is from its natural colour; read by the pale conditions. */
-    private double ownColour() {
+    /** How far the coat of a half is from its natural colour; read by the pale conditions. */
+    private double ownColour(boolean isSecond) {
         double largest = 0;
         for (Row row : this.rows) {
             if (!row.isDetail() && row.skin() != null) {
-                int packed = row.layer().packedColour();
+                int packed = isSecond ? row.second().packedColour() : row.layer().packedColour();
                 largest = Math.max(largest, PigmentTint.coatShift(row.skin(), row.name(), packed));
             }
         }
@@ -222,9 +361,8 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
     // The texels
 
     /** The texels of a layer that show: a grown pattern, without the bones that a row hides. */
-    private SparseLayer shown(int place, SparseLayer painted) {
+    private SparseLayer shown(int place, SparseLayer painted, LookPart.@Nullable Growth growth) {
         Row row = this.rows.get(place);
-        LookPart.Growth growth = this.key.look().main().growth();
         SparseLayer shown = painted;
         // The baker leaves a layer of another size than the base out.
         if (!isSkin(painted)) {
@@ -263,20 +401,83 @@ record LookSources(BakeKey key, List<Row> rows, LayerSources texels, Surfaces su
                 .computeIfAbsent(bones, names -> Occupancy.ofBones(surface, Set.copyOf(names)));
     }
 
-    private @Nullable PatchMask patch() {
-        LookPart.Patch patch = this.key.look().main().patch();
+    /** The white patches of a half; of a vitiligo the part that has spread. */
+    private @Nullable PatchMask patch(LookPart.@Nullable Patch patch) {
         int size = skinSize();
         if (patch == null || size == 0) {
             return null;
         }
-        return PatchMask.of(
-                surface(),
-                eyes(size),
-                patch.kind(),
-                patch.seed(),
-                patch.seeds(),
-                patch.coverage(),
-                0);
+        PatchMask whole =
+                PatchMask.of(
+                        surface(),
+                        eyes(size),
+                        patch.kind(),
+                        patch.seed(),
+                        patch.seeds(),
+                        patch.coverage(),
+                        0);
+        return patch.step() == LookPart.Patch.FULL
+                ? whole
+                : whole.atStep(patch.step(), PigmentLook.VITILIGO_STEPS);
+    }
+
+    // The two halves of a chimera
+
+    /**
+     * Where the second half shows. From nose to tail it is the side of its own eye: the seed alone
+     * would put it on either side.
+     */
+    private @Nullable PatchMask split(LookPart.SecondPart second, @Nullable Occupancy secondEye) {
+        int size = skinSize();
+        if (size == 0) {
+            return null;
+        }
+        LookPart.Split split = second.split();
+        PatchMask halves = halves(split.kind(), split.seed(), split.angleDegrees(), size);
+        boolean isTurned =
+                split.kind() == PatchKind.SPLIT_LENGTH
+                        && secondEye != null
+                        && !liesOn(halves, secondEye);
+        return isTurned
+                ? halves(PatchKind.SPLIT_SLANTED, split.seed(), HALF_TURN_DEGREES, size)
+                : halves;
+    }
+
+    private PatchMask halves(PatchKind kind, long seed, double angleDegrees, int size) {
+        return PatchMask.of(surface(), eyes(size), kind, seed, 0, 0, angleDegrees);
+    }
+
+    /** Whether more than half of some texels lie on the second half. */
+    private static boolean liesOn(PatchMask halves, Occupancy texels) {
+        int on = 0;
+        for (int texel = 0; texel < texels.width() * texels.height(); texel++) {
+            if (texels.contains(texel)) {
+                on += halves.strengthAt(texel) > 0 ? 1 : -1;
+            }
+        }
+        return on > 0;
+    }
+
+    /** The texels of one eye on the drawn model, or null when no eyes layer fits the skin. */
+    private @Nullable Occupancy eyeTexels(boolean left) {
+        for (Row row : this.rows) {
+            SparseLayer eyes =
+                    row.name().equals(EYES) ? this.texels.get(row.layer().texture()) : null;
+            if (eyes != null && isSkin(eyes)) {
+                // Only the places of the mask count here, not its shine.
+                return EyeshineMask.eyeshine(eyes, surface(), 0, 0).eyeTexels(left);
+            }
+        }
+        return null;
+    }
+
+    private static SparseLayer only(SparseLayer painted, Occupancy texels) {
+        int[] argb = new int[painted.width() * painted.height()];
+        for (int i = 0; i < painted.size(); i++) {
+            int texel = painted.index(i);
+            argb[texel] = texels.contains(texel) ? painted.argb(i) : 0;
+        }
+        return SparseLayer.of(argb, painted.width(), painted.height());
     }
 
     /** The painted texels of the eyes of the drawn model; none when they do not fit the skin. */

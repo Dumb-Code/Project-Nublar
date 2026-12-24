@@ -42,8 +42,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>An animal keeps its growth fraction when the growth days of its species change: it knows the
  * growth time that its age belongs to, and the next pass moves its birth ({@link
- * #followGrowthTime}). Only its pace from then on is new. In the same way it keeps its size ratio,
- * and so its body, when the base height of its species changes ({@link #followBaseHeight}).
+ * #followGrowthTime}). Only its pace from then on is new. A fully grown animal stays so and keeps
+ * the days that it has been an adult ({@link #ageForGrowthTime}): {@link VitiligoWatch} counts
+ * them. In the same way an animal keeps its size ratio, and so its body, when the base height of
+ * its species changes ({@link #followBaseHeight}).
  *
  * <p>The size, the stage and vanilla's age follow the real fraction. The stats rise in 1,000 steps
  * ({@link GrowthCurve#statFraction}), because each new value is a packet to every player in range.
@@ -215,15 +217,37 @@ public final class GrowthPass {
 
     /**
      * Server: when the growth days of the species changed since the last pass, moves the birth so
-     * that the animal keeps its growth fraction. An animal that was not loaded has grown at the old
-     * pace until now.
+     * that the animal has the age of {@link #ageForGrowthTime}. An animal that was not loaded has
+     * grown at the old pace until now.
      */
     static void followGrowthTime(Dinosaur animal) {
         State state = animal.growth();
-        if (state.growthTicks != speciesGrowthTicks(animal)) {
-            // The age still belongs to the old growth time here.
-            setAge(animal, GrowthCurve.fractionOfAge(ageTicks(animal), state.growthTicks));
+        long growthTicks = speciesGrowthTicks(animal);
+        if (state.growthTicks != growthTicks) {
+            long ageTicks = ageForGrowthTime(ageTicks(animal), state.growthTicks, growthTicks);
+            state.birth = GrowthClock.growingTime(animal.level()) - ageTicks;
+            state.growthTicks = growthTicks;
+            state.stampFromRule = false;
+            syncAge(animal);
         }
+    }
+
+    /**
+     * Returns the age of an animal after the growth time of its species changed. A growing animal
+     * keeps its growth fraction. A fully grown one is fully grown in the new time too, and keeps
+     * every tick that it has lived since: the fraction stops at 1, so by the fraction alone its
+     * days as an adult would start again.
+     *
+     * @param ageTicks the age before the change, in ticks
+     * @param oldGrowthTicks the ticks from birth to adult before the change
+     * @param newGrowthTicks the ticks from birth to adult after it
+     * @return the new age, in ticks
+     */
+    public static long ageForGrowthTime(long ageTicks, long oldGrowthTicks, long newGrowthTicks) {
+        long adultTicks = ageTicks - oldGrowthTicks;
+        return adultTicks >= 0
+                ? newGrowthTicks + adultTicks
+                : Math.round(GrowthCurve.fractionOfAge(ageTicks, oldGrowthTicks) * newGrowthTicks);
     }
 
     /**
@@ -263,7 +287,8 @@ public final class GrowthPass {
         }
     }
 
-    private static long ageTicks(Dinosaur animal) {
+    /** Server: the age of the animal in ticks; a frozen age stands still. */
+    static long ageTicks(Dinosaur animal) {
         return GrowthClock.growingTime(animal.level()) - animal.growth().birth;
     }
 
@@ -575,6 +600,8 @@ public final class GrowthPass {
 
         private @Nullable GeneFactors adultHeightFactors;
 
+        private final VitiligoWatch vitiligoWatch = new VitiligoWatch();
+
         private int placeTests;
         private int placeSearches;
 
@@ -588,6 +615,10 @@ public final class GrowthPass {
 
         long growthTicks() {
             return this.growthTicks;
+        }
+
+        VitiligoWatch vitiligoWatch() {
+            return this.vitiligoWatch;
         }
 
         /** {@link GenomeEffects}: a stat got a new value outside of a pass. */

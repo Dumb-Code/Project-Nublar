@@ -1023,6 +1023,14 @@ public final class CarcassGameTests {
         return tag;
     }
 
+    /** Saves the one carcass of the arena, takes it out of the level and loads it again. */
+    static CarcassEntity reload(GameTestHelper helper) {
+        CarcassEntity carcass = onlyCarcass(helper);
+        CompoundTag saved = save(helper, carcass);
+        carcass.discard();
+        return load(helper, saved);
+    }
+
     private static CarcassEntity load(GameTestHelper helper, CompoundTag saved) {
         Entity loaded =
                 EntityType.loadEntityRecursive(

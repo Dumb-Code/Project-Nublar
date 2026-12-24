@@ -207,6 +207,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("abackwardtimesetaddsnothing"),
                     environment("thenetherreadstheoverworldclock"),
                     environment("anightssleepgrowsababyvelociraptor"),
+                    environment("theclientcomputesthesamestepastheserver"),
                     environment("adinosaurthatdrinkseachdaylivespastdaythree"),
                     environment("ahatchlingeatsanddrinksatonceafterthehatch"),
                     environment("aspeedgeneofthirtypercentmovesthirtypercentfaster"),
@@ -458,6 +459,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     Map.entry(environment("growsonfromitwhengrowthgoesonagain"),
                             new ServerConfigTestEnvironment("growth.enabled", "false")),
                     Map.entry(environment("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles"),
+                            new ServerConfigTestEnvironment("growth.enabled", "false")),
+                    Map.entry(environment("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges"),
                             new ServerConfigTestEnvironment("growth.enabled", "false")),
                     Map.entry(environment("withaminimumgrowthofzeroanewborncarcassleavesbones"),
                             new ServerConfigTestEnvironment("body.remains_min_growth", "0")),
@@ -1352,6 +1355,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("aclonekeepsitscopiesanditslookoversaveandload"),
             configuredMachineTest("beginwritesthepullofthedriveintotheegg", 200),
             speciesTest("twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth"),
+            // Vitiligo and chimeras (F2.4). The client test skips a night. The carcass test waits
+            // for a death clip and 300 ticks more.
+            growthTest("anadultwithastartedvitiligokeepsitoversaveandload", 40),
+            growthTest("anadultthatmissedtodaydoesnotrollagainaftersaveandload", 40),
+            speciesTest("achimerakeepsitssecondhalfanditseyeoversaveandload"),
+            clockTest("theclientcomputesthesamestepastheserver", 40),
+            growthTest("acarcasskeepsthevitiligostepofthedeath", 800),
+            growthTest("aheldanimalcountsitsadultdaysbyitsage", 20),
             // Placed eggs run alone. A blocked or refused hatch retries after 100 ticks.
             speciesTest("usinganeggonatopfaceplacesoneeggandtakesoneitem"),
             speciesTest("aneggwithnogenomeisnotplacedandstaysinthehand"),
@@ -1852,6 +1863,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
             ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimehalves", 40),
             ownGrowthTest("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("afullygrownanimalkeepsitsadultdayswhenitsgrowthtimechanges", 40),
             ownGrowthTest("asavewiththeoldgrowthtimeloadswiththesamefraction", 40),
             ownGrowthTest("anoldsavewithnogrowthtimetakesthetimeoftoday", 40),
             ownGrowthTest("anewbaseheightchangestheratioofananimalwhoseheightstays", 40),
@@ -2422,6 +2434,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             trackTest("asetwithitsownrunspeedrunsatit", 300),
             ownGrowthTest("asetwithitsownturnrateturnsatitonbothsides", 20),
             ownGrowthTest("aoneshotontheserverlastsaslongastheclipofthemodel", 100),
+            ownGrowthTest("eachbetasetislistedwithitsrowsforbothsexes", 20),
+            ownGrowthTest("asornavelociraptorhasitsownmodelfiles", 20),
+            ownGrowthTest("themalesornasethasthequillrowandthefemalehasnot", 20),
+            ownGrowthTest("eachoftheeightmaleraptorlookspassesthelayercheck", 20),
+            configuredMachineTest("apigmentpickandatippickhatchaspickedandsurvivesaveandload", 200),
             ownGrowthTest("asetwithitsownmodelplaysonlytheclipsofitsfile", 120));
 
     private static TestEntry caveTest(String id) {

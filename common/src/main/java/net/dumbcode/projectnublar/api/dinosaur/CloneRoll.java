@@ -51,7 +51,8 @@ import org.jetbrains.annotations.Nullable;
  *       and yellow tips on them at {@code look.yellow_tip_chance}, in a lab egg only (D954);
  *   <li>the pigment genes of a lab egg's clone, which make it an albino, a piebald animal and so on
  *       ({@link PigmentRoll}), and for every animal how strong such a condition is and where its
- *       patches lie.
+ *       patches lie;
+ *   <li>the second half of a chimera, for 1 egg in 500 of the lab or a nest ({@link ChimeraRoll}).
  * </ul>
  *
  * <p>A young that two animals breed ({@link #bredYoung}) rolls no new pigment gene: it has one copy
@@ -123,7 +124,8 @@ public final class CloneRoll {
         return roll(genome, species, input, new Rules(null, numbers, randomGeneDonor), random);
     }
 
-    private static DinoData roll(
+    /** {@link #roll(DinoData, SpeciesData, HatchInput, RandomSource)} with the rules given. */
+    static DinoData roll(
             DinoData genome,
             SpeciesData species,
             HatchInput input,
@@ -163,6 +165,8 @@ public final class CloneRoll {
         boolean yellowTips = rollYellowTips(species, input.origin(), numbers, random);
         PigmentGenes pigment = rollPigment(genome, input.origin(), numbers, random);
         PigmentLook.HalfLook pigmentLook = PigmentRoll.look(pigment, numbers.pigment(), random);
+        Optional<PigmentLook.Chimera> chimera =
+                ChimeraRoll.roll(genome, species, input, gender, rules, random);
 
         return withNudged(genome, hatched.nudgedFixed())
                 .withPigment(pigment)
@@ -177,7 +181,7 @@ public final class CloneRoll {
                                 hatchHorns(species, input.babyId()),
                                 yellowTips,
                                 hasEditedColours(genome, input.origin()),
-                                new PigmentLook(pigmentLook, Optional.empty(), Optional.empty())));
+                                new PigmentLook(pigmentLook, Optional.empty(), chimera)));
     }
 
     /**

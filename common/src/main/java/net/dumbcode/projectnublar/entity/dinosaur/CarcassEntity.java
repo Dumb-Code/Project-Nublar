@@ -65,7 +65,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Only {@link #takeShare} changes the pool: no blow, arrow, fire or blast does. A carcass that
  * burns gives cooked meat from then on. The ages come from the game time, so nothing counts per
- * tick and nothing is sent while the carcass lies there.
+ * tick and nothing is sent while the carcass lies there. The vitiligo of the animal spreads no
+ * more: the carcass keeps the step of the death.
  *
  * <p>Game-thread only. The server owns the values; a client reads the synced ones to draw it.
  */
@@ -197,7 +198,7 @@ public final class CarcassEntity extends Entity {
         float pool = CarcassRules.startPool(dead.getSpeciesData().stats().hunger(), fraction);
         this.entityData.set(SPECIES, EntityType.getKey(dead.getType()).toString());
         // The stored genome must never change in place (DataSerializerInit).
-        this.entityData.set(GENOME, dead.getDinoData().copy());
+        this.entityData.set(GENOME, VitiligoWatch.genomeOfBody(dead));
         this.entityData.set(ANIMAL_ID, Optional.of(dead.getUUID()));
         this.entityData.set(GROWTH_FRACTION, (float) fraction);
         this.entityData.set(SIZE_RATIO, (float) BodyMass.sizeRatio(dead));
@@ -500,16 +501,6 @@ public final class CarcassEntity extends Entity {
     /** Returns how far this carcass has darkened, 0 (fresh) to 3. Both sides; no allocation. */
     public int tintStep() {
         return CarcassRules.tintStep(this.ageTicks(), NublarConfig.species().carcassTicks());
-    }
-
-    /**
-     * Returns what a tint step multiplies the painted colour of a layer with no saved colour by.
-     *
-     * @param step the tint step, 0 to 3
-     * @return the brightness, 1 for a fresh carcass
-     */
-    public static float brightness(int step) {
-        return CarcassRules.brightness(step);
     }
 
     /**

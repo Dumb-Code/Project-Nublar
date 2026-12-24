@@ -35,6 +35,7 @@ import static net.dumbcode.projectnublar.client.model.PigmentRig.SIDE;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.SKY;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.TIP;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.TRICERATOPS;
+import static net.dumbcode.projectnublar.client.model.PigmentRig.VITILIGO_IRIS;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.albino;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.animal;
 import static net.dumbcode.projectnublar.client.model.PigmentRig.assertColour;
@@ -65,12 +66,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.ChimeraSplit;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EyeSide;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
@@ -80,12 +85,16 @@ import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGene;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Chimera;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.HalfLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Piebald;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentLook.Vitiligo;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.dinosaur.VitiligoPattern;
+import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
@@ -96,6 +105,7 @@ import net.dumbcode.projectnublar.client.renderer.bake.LayerCompositor;
 import net.dumbcode.projectnublar.client.renderer.bake.LookPart;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
+import net.dumbcode.projectnublar.client.renderer.mask.PatchMask;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -109,6 +119,9 @@ import org.junit.jupiter.api.Test;
  * its files, its model and its pigment table are those of {@link PigmentRig}.
  */
 class PigmentLooksTest {
+    /** The eye colour of the second half of a chimera. */
+    private static final int PALE_BLUE = 0x8EDBEE;
+
     private final PigmentRig rig = new PigmentRig();
 
     @BeforeAll
@@ -285,6 +298,22 @@ class PigmentLooksTest {
         DinoData small =
                 showing(genome, PigmentCondition.ABUNDANT, new HalfLook(1, 3, Optional.empty(), 0));
         assertNull(this.rig.keyOf(small).look().main().growth());
+    }
+
+    /**
+     * Half the growth is a quarter of the area, in the places that the seed of the animal gives.
+     */
+    @Test
+    void anAbundantPatternGrowsByTheGrowthAndTheSeedOfTheAnimal() {
+        int[] half = this.rig.baked(abundant(9, 0.5));
+
+        assertEquals(SIDE + SIDE / 4, count(half, DARK));
+        assertFalse(Arrays.equals(half, this.rig.baked(abundant(3, 0.5))));
+    }
+
+    private static DinoData abundant(long seed, double growth) {
+        HalfLook look = new HalfLook(1, seed, Optional.empty(), growth);
+        return showing(animal(Gender.FEMALE, ""), PigmentCondition.ABUNDANT, look);
     }
 
     private static int count(int[] skin, int rgb) {
@@ -665,6 +694,219 @@ class PigmentLooksTest {
         assertEquals(SIDE * SIDE / 2, white);
     }
 
+    // Vitiligo
+
+    /** An animal whose vitiligo covers half of its body in the end. */
+    private static DinoData withVitiligo(DinoData genome) {
+        return VitiligoRoll.with(
+                genome, new Vitiligo(VitiligoPattern.FACE_FIRST, 0, 5, 0.5, 1_600, 1));
+    }
+
+    private DrawnSkin.Request spread(DinoData genome, int step) {
+        return this.rig.lookOf(of(RAPTOR, genome, 0).vitiligoStep(step)).own();
+    }
+
+    /** Each step makes one new skin, and a frame at the same step makes nothing. */
+    @Test
+    void eachStepOfAVitiligoIsANewSkin() {
+        DinoData animal = withVitiligo(animal(Gender.FEMALE, ""));
+        SkinLooks.Source source = this.rig.source();
+        DrawnSkin state = new DrawnSkin();
+        Set<BakeKey> keys = new HashSet<>();
+        for (int step = 0; step <= 16; step++) {
+            Look look = SkinLooks.lookOf(state, of(RAPTOR, animal, 0).vitiligoStep(step), source);
+            assertSame(
+                    look,
+                    SkinLooks.lookOf(state, of(RAPTOR, animal, 0).vitiligoStep(step), source));
+            LookPart.Patch patch = look.own().key().look().main().patch();
+            assertEquals(step, patch == null ? 0 : patch.step());
+            assertEquals(step == 0 ? Room.WHOLE_SET : Room.PRIORITY, look.own().room());
+            keys.add(look.own().key());
+        }
+        assertEquals(17, keys.size());
+        // The renderer fills one object for every animal, so a step must not stay in it.
+        SkinLooks.Animal again = of(RAPTOR, animal, 0).vitiligoStep(9);
+        SkinSet set = SkinSets.of(projection(RAPTOR).skins()).getFirst();
+        again.set(RAPTOR, animal, ANIMAL, set, RAPTOR, projection(RAPTOR), 0);
+        assertNull(SkinLooks.lookOf(state, again, source).own().key().look().main().patch());
+    }
+
+    /** At step 0 nothing shows, so the animal shares the skin of a normal one until it dies. */
+    @Test
+    void aVitiligoThatDoesNotShowYetHasThePlainKey() {
+        DinoData normal = animal(Gender.MALE, "jw");
+        DinoData started = withVitiligo(normal);
+
+        assertEquals(this.rig.keyOf(normal), this.rig.keyOf(started));
+        assertNotEquals(this.rig.keyOf(normal), spread(started, 1).key());
+        assertFalse(spread(started, 1).key().look().darkensWhole());
+        assertTrue(this.rig.lookOf(of(RAPTOR, started, 1)).own().key().look().darkensWhole());
+        assertFalse(this.rig.lookOf(of(RAPTOR, normal, 1)).own().key().look().darkensWhole());
+    }
+
+    /** 0, 8 and 128 of the 256 texels at the steps 0, 1 and 16, and none goes back. */
+    @Test
+    void theWhiteOfAVitiligoSpreadsFromStepToStep() {
+        DinoData animal = withVitiligo(animal(Gender.FEMALE, ""));
+        int[] before = new int[SIDE * SIDE];
+        for (int step = 0; step <= 16; step++) {
+            PatchMask patch = spread(animal, step).sources().get().getFirst().main().patch();
+            assertEquals(step == 0, patch == null);
+            int white = 0;
+            for (int texel = 0; texel < before.length; texel++) {
+                int strength = patch == null ? 0 : patch.strengthAt(texel);
+                assertTrue(strength >= before[texel], "texel " + texel + " at step " + step);
+                before[texel] = strength;
+                white += strength > 0 ? 1 : 0;
+            }
+            assertEquals(8 * step, white, "the white texels at step " + step);
+        }
+        int[] skin = this.rig.baked(spread(animal, 16));
+        int[] normal = this.rig.baked(animal(Gender.FEMALE, ""));
+        for (int texel = SIDE; texel < 2 * SIDE; texel++) {
+            boolean isWhite = Math.min(skin[texel] >> 16, skin[texel] & 0xFF) > 0xD0;
+            assertEquals(before[texel] > 0, isWhite, "the back at " + texel);
+            assertEquals(before[texel] == 0, skin[texel] == normal[texel], "" + texel);
+        }
+    }
+
+    @Test
+    void anAnimalWithVitiligoHasTheIrisOfThatLook() {
+        int[] skin = this.rig.baked(spread(withVitiligo(animal(Gender.FEMALE, "")), 1));
+
+        // Its strength is 0, so the iris is that of the artist; at the full one it has moved.
+        assertColour(AMBER, skin[at(EYES_ROW, IRIS)], "the iris at strength 0");
+        PigmentLook strong =
+                new PigmentLook(
+                        new HalfLook(1, 3, Optional.empty(), 0),
+                        Optional.empty(),
+                        Optional.empty());
+        DinoData full =
+                withVitiligo(rolled(animal(Gender.FEMALE, ""), Gender.FEMALE, strong, false));
+        assertColour(
+                AMBER, this.rig.baked(spread(full, 0))[at(EYES_ROW, IRIS)], "the iris at step 0");
+        int[] moved = this.rig.baked(spread(full, 1));
+        assertColour(VITILIGO_IRIS, moved[at(EYES_ROW, IRIS)], "the iris at strength 1");
+        assertColour(0, moved[at(EYES_ROW, PUPIL)], "the pupil");
+        assertNotNull(spread(full, 1).key().look().table(), "the key names the table entry");
+        assertEquals(32, spread(full, 1).key().look().main().strengthStep());
+    }
+
+    // Chimeras
+
+    private static DinoData chimera(
+            DinoData genome,
+            ChimeraSplit split,
+            Map<VariantLayer, LayerColour> colours,
+            DinoData secondHalf) {
+        PigmentLook own = genome.variation().pigmentLook();
+        Chimera second =
+                new Chimera(
+                        colours,
+                        secondHalf.pigment(),
+                        secondHalf.variation().pigmentLook().main(),
+                        split,
+                        0,
+                        PALE_BLUE,
+                        EyeSide.LEFT);
+        PigmentLook both = new PigmentLook(own.main(), own.vitiligo(), Optional.of(second));
+        return rolled(genome, genome.gender(), both, false).withPigment(genome.pigment());
+    }
+
+    /**
+     * The whole test body is a left side, so from nose to tail the second half of a left eye has
+     * all of it. An albino second half is white with a red eye, whatever eye colour it had; a
+     * normal one keeps the pale blue.
+     */
+    @Test
+    void theConditionsOfTheSecondHalfActOnItAndOnItsEye() {
+        DinoData normal = animal(Gender.FEMALE, "");
+        ChimeraSplit split = ChimeraSplit.NOSE_TO_TAIL;
+
+        int[] white = this.rig.baked(chimera(normal, split, Map.of(), albino(normal)));
+        assertColour(ALBINO_SKIN, white[at(BASE_ROW, 0)], "the base");
+        assertColour(ALBINO_BACK, white[at(BACK_ROW, 0)], "the back");
+        assertColour(ALBINO_IRIS, white[at(EYES_ROW, IRIS)], "the iris");
+        assertColour(ALBINO_PUPIL, white[at(EYES_ROW, PUPIL)], "the pupil");
+
+        int[] brown = this.rig.baked(chimera(albino(normal), split, Map.of(), normal));
+        assertColour(BROWN, brown[at(BASE_ROW, 0)], "the base of a normal second half");
+        assertColour(PALE_BLUE, brown[at(EYES_ROW, IRIS)], "its iris");
+        assertColour(0, brown[at(EYES_ROW, PUPIL)], "its pupil");
+        assertColour(0xFFFFFF, brown[at(EYES_ROW, HIGHLIGHT)], "its highlight");
+    }
+
+    /** Across the body the front half and the back half have 8 columns of the test skin each. */
+    @Test
+    void eachHalfOfAChimeraHasItsOwnColours() {
+        Map<VariantLayer, LayerColour> green = Map.of(layer("", "back"), LayerColour.of(0x30A040));
+        DinoData normal = animal(Gender.FEMALE, "");
+        DinoData chimera = chimera(normal, ChimeraSplit.ACROSS, green, normal);
+
+        Look look = this.rig.lookOf(chimera);
+        assertEquals(Room.PRIORITY, look.own().room());
+        assertNotEquals(this.rig.keyOf(normal), look.own().key());
+        assertEquals(this.rig.keyOf(normal), look.standIns().getFirst().key());
+
+        int[] skin = this.rig.baked(look.own());
+        int dark = 0;
+        for (int column = 0; column < SIDE; column++) {
+            boolean isDark = skin[at(BACK_ROW, column)] == DARK;
+            assertEquals(isDark, skin[at(BACK_ROW, column / 8 * 8)] == DARK, "" + column);
+            dark += isDark ? 1 : 0;
+        }
+        assertEquals(8, dark, "the columns of the main half");
+    }
+
+    @Test
+    void twoPiebaldHalvesLayTwoMasks() {
+        DinoData normal = animal(Gender.FEMALE, "");
+        DinoData chimera =
+                chimera(
+                        piebald(normal, 1, 6, 0.5),
+                        ChimeraSplit.ACROSS,
+                        Map.of(),
+                        piebald(normal, 2, 9, 0.25));
+
+        LayerCompositor.Source base = this.rig.lookOf(chimera).own().sources().get().getFirst();
+
+        assertEquals(128, whiteOf(base.main().patch()));
+        assertEquals(64, whiteOf(base.second().patch()));
+        // 7 of the 16 columns: the one on the cut is of the main half.
+        assertEquals(112, whiteOf(base.split()), "the texels of the second half");
+    }
+
+    private static long whiteOf(PatchMask mask) {
+        return IntStream.range(0, SIDE * SIDE).filter(at -> mask.strengthAt(at) > 0).count();
+    }
+
+    /** Both halves get white flecks, from one mask that runs over the split. */
+    @Test
+    void theVitiligoOfAChimeraRunsOverBothHalves() {
+        DinoData normal = animal(Gender.FEMALE, "");
+        DinoData chimera = withVitiligo(chimera(normal, ChimeraSplit.ACROSS, Map.of(), normal));
+
+        LayerCompositor.Source base = spread(chimera, 8).sources().get().getFirst();
+
+        assertSame(base.main().patch(), base.second().patch());
+        assertEquals(64, whiteOf(base.main().patch()));
+    }
+
+    /** Its lids are in its skin then, because the pass of the normal lids is off. */
+    @Test
+    void aRestingChimeraWithAConditionOnItsSecondHalfHasItsClosedEyesInItsSkin() {
+        DinoData normal = animal(Gender.FEMALE, "");
+        DinoData rare = chimera(normal, ChimeraSplit.NOSE_TO_TAIL, Map.of(), albino(normal));
+        DinoData plain = chimera(normal, ChimeraSplit.NOSE_TO_TAIL, Map.of(), normal);
+
+        DrawnSkin.Request resting = this.rig.lookOf(of(RAPTOR, rare, 0).rests(true)).own();
+
+        assertTrue(resting.key().look().eyesClosed());
+        assertColour(ALBINO_LID, this.rig.baked(resting)[at(EYES_ROW, IRIS)], "the lid");
+        assertFalse(
+                this.rig.lookOf(of(RAPTOR, plain, 0).rests(true)).own().key().look().eyesClosed());
+    }
+
     // The carcass
 
     /**
@@ -687,6 +929,16 @@ class PigmentLooksTest {
                 this.rig.baked(
                         this.rig.lookOf(of(RAPTOR, albino(animal(Gender.MALE, "jw")), 2)).own());
         assertColour(0x8F8986, male[at(BASE_ROW, 0)], "a male at 65 %");
+    }
+
+    @Test
+    void theStandInsOfARareCarcassAreAsDarkAsTheCarcass() {
+        Look look = this.rig.lookOf(of(RAPTOR, albino(animal(Gender.MALE, "jw")), 2));
+
+        assertFalse(look.standIns().isEmpty());
+        for (DrawnSkin.Request standIn : look.standIns()) {
+            assertEquals(2, standIn.key().carcassStep());
+        }
     }
 
     @Test

@@ -116,6 +116,7 @@ final class PigmentRig {
     static final int ALBINO_TIP = 0xF0E0A0;
     static final int PALE_SKIN = 0xA0B098;
     static final int WHITE_SKIN = 0xF4F4F0;
+    static final int VITILIGO_IRIS = 0xB08040;
 
     /** The baker with its frames and its other thread. */
     final BakerRig bakes = new BakerRig();
@@ -318,7 +319,8 @@ final class PigmentRig {
                                                 "horns", ALBINO_HORN,
                                                 "horn_tips", ALBINO_TIP)),
                         "hypomelanistic", look(Map.of("base", PALE_SKIN)),
-                        "leucistic", look(Map.of("base", WHITE_SKIN))),
+                        "leucistic", look(Map.of("base", WHITE_SKIN)),
+                        "vitiligo", look(Map.of("eyes", VITILIGO_IRIS))),
                 List.of("back"),
                 List.of("eyes"),
                 new PigmentTable.Limits(PigmentTable.Gamut.CHROMA, Map.of(), List.of()));

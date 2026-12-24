@@ -156,8 +156,8 @@ class DinosaurFieldsTest {
                     notSaved(
                             "Dinosaur.IS_RESTING_STATE",
                             "an animal under 40 % stamina or in its sleep window lies down again;"
-                                    + " any other stands up at the load, though it would have rested"
-                                    + " until its stamina was full, and a hunter can hunt then"),
+                                + " any other stands up at the load, though it would have rested"
+                                + " until its stamina was full, and a hunter can hunt then"),
                     notSaved("Dinosaur.IS_RISING_STATE", BEHAVIOUR_FLAG),
                     notSaved("Dinosaur.IS_ATTACKING_STATE", BEHAVIOUR_FLAG),
                     notSaved(
@@ -280,6 +280,10 @@ class DinosaurFieldsTest {
                     notSaved("GrowthPass.State.adultHeight", "computed from the species and genes"),
                     notSaved("GrowthPass.State.adultHeightProfile", "what adultHeight is from"),
                     notSaved("GrowthPass.State.adultHeightFactors", "what adultHeight is from"),
+                    notSaved(
+                            "GrowthPass.State.vitiligoWatch",
+                            "it remembers its last answer, which follows from the id and the age:"
+                                    + " the first pass after a load gets the same one"),
                     notSaved("GrowthPass.State.placeTests", TEST_COUNT),
                     notSaved("GrowthPass.State.placeSearches", TEST_COUNT),
                     // The water.

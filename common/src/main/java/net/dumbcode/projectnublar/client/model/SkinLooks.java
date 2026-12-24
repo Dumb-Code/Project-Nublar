@@ -6,10 +6,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.EyeSide;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
@@ -17,6 +20,7 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.LookRows;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentCondition;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentGenes;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentLook;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
 import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
@@ -25,6 +29,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.client.model.LookSources.Row;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
@@ -51,6 +56,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>An animal that shows a pigment condition, such as an albino, wears the same layers in the
  * colours of that look, with its own white patches when it is piebald ({@link LookSources}). It
  * always gets a skin of its own, also in a crowd. While it rests, its closed eyes are in its skin.
+ *
+ * <p>So does an animal with vitiligo, whose white spreads in {@link PigmentLook#VITILIGO_STEPS}
+ * steps, each with a new skin, and a chimera: a second half of its body wears the same layers in
+ * other colours, with other conditions, and one eye has another colour.
  *
  * <p>While its skin is not ready, an animal wears the skin that it had before; else its look with
  * no colours; else the whole skin set of its body with no colours; and only before the first of
@@ -114,8 +123,15 @@ public final class SkinLooks {
                         animal.modelOfSpecies(),
                         Dinosaur.speciesProjection(animal.getType()),
                         animal.displayTintStep())
-                .rests(animal.isResting());
+                .rests(animal.isResting())
+                .vitiligoStep(vitiligoStepOf(animal));
         return lookOf(animal.drawnSkin(), ASKING, GAME);
+    }
+
+    /** How far the vitiligo of an animal has spread, by the clock that the server has too. */
+    private static int vitiligoStepOf(Dinosaur animal) {
+        PigmentLook look = animal.getDinoData().variation().pigmentLook();
+        return look.vitiligoStep(GrowthClock.now(animal.level()));
     }
 
     /**
@@ -279,7 +295,7 @@ public final class SkinLooks {
 
     /** The values of one animal that its look is made from. The renderer fills one object again. */
     static final class Animal {
-        private static final int STAMPS = 11;
+        private static final int STAMPS = 12;
 
         private final @Nullable Object[] stamps = new Object[STAMPS];
         private Identifier species;
@@ -290,9 +306,10 @@ public final class SkinLooks {
         private @Nullable SpeciesProjection projection;
         private int carcassStep;
         private boolean rests;
+        private int vitiligoStep;
 
         /**
-         * Takes the values of an animal that is awake.
+         * Takes the values of an animal that is awake and whose vitiligo has not spread yet.
          *
          * @param species the species' entity type id
          * @param genome its genome
@@ -319,6 +336,7 @@ public final class SkinLooks {
             this.projection = projection;
             this.carcassStep = carcassStep;
             this.rests = false;
+            this.vitiligoStep = 0;
             return this;
         }
 
@@ -332,9 +350,44 @@ public final class SkinLooks {
             return this;
         }
 
-        /** Whether the animal shows a pigment condition, such as albino. A carrier does not. */
+        /**
+         * Takes how far the vitiligo of the animal has spread now. Call it after {@link #set}.
+         *
+         * @param step a step of {@link PigmentLook#vitiligoStep}
+         * @return this object
+         */
+        Animal vitiligoStep(int step) {
+            this.vitiligoStep = step;
+            return this;
+        }
+
+        /**
+         * Whether the animal shows a pigment condition, such as albino, on its body or on the
+         * second half of a chimera. A carrier does not.
+         */
         private boolean showsCondition() {
-            return !this.genome.pigment().shown().isEmpty();
+            return VitiligoRoll.showsCondition(this.genome);
+        }
+
+        /**
+         * Whether the colours of the animal come from the pigment table of its species. At step 0 a
+         * vitiligo does not show yet: the eyes change with the first flecks.
+         */
+        private boolean hasPigmentLook() {
+            return showsCondition() || this.vitiligoStep > 0;
+        }
+
+        /**
+         * Whether the skin darkens every layer of its carcass. A living animal with no condition
+         * has the key of any other one, also with a vitiligo that does not show yet.
+         */
+        private boolean darkensInSkin() {
+            return showsCondition()
+                    || this.carcassStep > 0 && CarcassEntity.darkensInSkin(this.genome);
+        }
+
+        private PigmentLook rolled() {
+            return this.genome.variation().pigmentLook();
         }
 
         /** Whether the skin has closed eyes. Those of a normal animal are a pass of their own. */
@@ -357,6 +410,7 @@ public final class SkinLooks {
             this.stamps[8] = loads;
             this.stamps[9] = this.genome.pigment();
             this.stamps[10] = hasClosedEyes();
+            this.stamps[11] = this.vitiligoStep;
             return this.stamps;
         }
     }
@@ -485,18 +539,19 @@ public final class SkinLooks {
             List<Row> own = new ArrayList<>(layers);
             boolean hasClosedEyes =
                     this.animal.hasClosedEyes() && addPainted(own, EYELIDS, detailSetsOf(picks));
-            if (this.animal.showsCondition()) {
+            if (this.animal.hasPigmentLook()) {
                 own.replaceAll(Body::inColoursOfItsEntry);
             }
+            PigmentLook rolled = this.animal.rolled();
             return skin(
                     own,
                     new LookPart(
                             chromaFactor(),
                             tableEntry(own),
                             hasClosedEyes,
-                            pigmentLook(own),
-                            null,
-                            CarcassEntity.darkensInSkin(this.animal.genome)));
+                            pigmentLook(own, this.animal.genome.pigment(), rolled.main()),
+                            rolled.chimera().map(of -> secondHalf(own, of)).orElse(null),
+                            this.animal.darkensInSkin()));
         }
 
         /** The same row with the table entry of its colours in the key, if it has one. */
@@ -533,16 +588,36 @@ public final class SkinLooks {
                             this.animal.species, worn.set(), this.sex == Gender.MALE);
         }
 
+        /** The second half of a chimera, with the colour of each layer on it. */
+        private LookPart.SecondPart secondHalf(List<Row> layers, PigmentLook.Chimera chimera) {
+            PatchKind kind =
+                    switch (chimera.split()) {
+                        case NOSE_TO_TAIL -> PatchKind.SPLIT_LENGTH;
+                        case ACROSS -> PatchKind.SPLIT_ACROSS;
+                        case SLANTED -> PatchKind.SPLIT_SLANTED;
+                        case PATCHWORK -> PatchKind.PATCHWORK;
+                    };
+            double angle = kind == PatchKind.SPLIT_SLANTED ? chimera.angleDegrees() : 0;
+            return new LookPart.SecondPart(
+                    pigmentLook(layers, chimera.genes(), chimera.look()),
+                    layers.stream().map(Row::second).toList(),
+                    new LookPart.Split(kind, chimera.look().patchSeed(), angle),
+                    chimera.eyeColour(),
+                    chimera.eye() == EyeSide.LEFT);
+        }
+
         /**
-         * The pigment look as the key has it. The conditions are always in it. A value that changes
-         * no texel is left out, so two albinos of one strength share a skin.
+         * The pigment look of the body, or of one half of a chimera, as the key has it. The
+         * conditions are always in it. A value that changes no texel is left out, so two albinos of
+         * one strength share a skin.
          */
-        private LookPart.HalfPart pigmentLook(List<Row> layers) {
-            List<PigmentCondition> shown = this.animal.genome.pigment().shown();
-            if (shown.isEmpty()) {
+        private LookPart.HalfPart pigmentLook(
+                List<Row> layers, PigmentGenes genes, PigmentLook.HalfLook rolled) {
+            List<PigmentCondition> shown = genes.shown();
+            LookPart.Patch spread = vitiligo(layers);
+            if (shown.isEmpty() && spread == null) {
                 return LookPart.HalfPart.NONE;
             }
-            PigmentLook.HalfLook rolled = this.animal.genome.variation().pigmentLook().main();
             boolean hasEntry = layers.stream().anyMatch(row -> row.skin() != null);
             LookPart.Growth growth = null;
             if (shown.contains(PigmentCondition.ABUNDANT)
@@ -550,7 +625,7 @@ public final class SkinLooks {
                     && layers.stream().anyMatch(Row::isAbundant)) {
                 growth = new LookPart.Growth(rolled.abundantGrowth(), rolled.patchSeed());
             }
-            LookPart.Patch patch = null;
+            LookPart.Patch patch = spread;
             if (shown.contains(PigmentCondition.PIEBALD)
                     && layers.stream().anyMatch(Row::takesPatches)) {
                 patch = rolled.piebald().map(of -> patchOf(of, rolled.patchSeed())).orElse(null);
@@ -560,6 +635,31 @@ public final class SkinLooks {
                     hasEntry ? LookPart.strengthStep(rolled.strength()) : 0,
                     patch,
                     growth);
+        }
+
+        /**
+         * The white flecks of a vitiligo at the step of now, or null for none. No animal has them
+         * beside a condition. One seed places them on the whole body, also on that of a chimera.
+         */
+        private LookPart.@Nullable Patch vitiligo(List<Row> layers) {
+            PigmentLook.Vitiligo vitiligo = this.animal.rolled().vitiligo().orElse(null);
+            if (vitiligo == null
+                    || this.animal.vitiligoStep == 0
+                    || vitiligo.seeds() == 0
+                    || layers.stream().noneMatch(Row::takesPatches)) {
+                return null;
+            }
+            PatchKind kind =
+                    switch (vitiligo.pattern()) {
+                        case FROSTING -> PatchKind.FROSTING;
+                        case FACE_FIRST -> PatchKind.FACE_FIRST;
+                    };
+            return new LookPart.Patch(
+                    kind,
+                    this.animal.rolled().main().patchSeed(),
+                    vitiligo.seeds(),
+                    vitiligo.coverage(),
+                    this.animal.vitiligoStep);
         }
 
         /** The white patches of a piebald animal, or null for a saved look that draws none. */
@@ -585,7 +685,7 @@ public final class SkinLooks {
         private PigmentTable.@Nullable Skin skinOf(SkinSet of) {
             PigmentTable.Skin skin =
                     this.table == null ? null : this.table.skin(of.id(), this.sex).orElse(null);
-            if (skin == null && this.animal.showsCondition()) {
+            if (skin == null && this.animal.hasPigmentLook()) {
                 Identifier species = this.animal.species;
                 RenderNotices.once(
                         RenderNotices.Reason.MISSING_PIGMENT_TABLE,
@@ -683,21 +783,39 @@ public final class SkinLooks {
 
         private Row base(SkinSet of) {
             VariantLayer saved = new VariantLayer(of.id(), BaseSpecies.BASE_LAYER);
-            return colourLayer(saved, of, 1, List.of());
+            // Nothing lies under it, so one pass covers all.
+            return colourLayer(saved, of, _ -> 1, List.of());
         }
 
         private Row colourLayer(VariantLayer saved, SkinSet of, SpeciesLayers.Layer row) {
-            return colourLayer(saved, of, passes(false, packedColourOf(saved, of)), row.hides());
+            return colourLayer(saved, of, colour -> passes(false, colour), row.hides());
         }
 
-        private Row colourLayer(VariantLayer saved, SkinSet of, int passes, List<String> hides) {
+        private Row colourLayer(
+                VariantLayer saved, SkinSet of, IntUnaryOperator passes, List<String> hides) {
+            int colour = packed(savedColourOf(saved), saved.layer(), of);
+            PigmentLook.Chimera chimera = this.animal.rolled().chimera().orElse(null);
+            int onSecond =
+                    chimera == null
+                            ? colour
+                            : packed(
+                                    chimera.colours().getOrDefault(saved, LayerColour.UNSET),
+                                    saved.layer(),
+                                    of);
             BakeLayer layer =
                     new BakeLayer(
                             fileOf(of, saved.layer()),
-                            packedColourOf(saved, of),
-                            passes,
+                            colour,
+                            passes.applyAsInt(colour),
                             BakeLayer.NO_MOVE);
-            return new Row(layer, saved.layer(), false, skinOf(of), null, hides);
+            return new Row(
+                    layer,
+                    saved.layer(),
+                    false,
+                    skinOf(of),
+                    null,
+                    hides,
+                    new LookPart.SecondLayer(onSecond, passes.applyAsInt(onSecond)));
         }
 
         /**
@@ -756,7 +874,7 @@ public final class SkinLooks {
             BakeLayer layer = painted(file, passes(true, LayerTint.NONE));
             PigmentTable.Skin skin = skinOf(this.set);
             if (movesTo == BakeLayer.NO_MOVE) {
-                layers.add(new Row(layer, name, true, skin, null, List.of()));
+                layers.add(detail(layer, name, skin, null));
                 return true;
             }
             PigmentTable.Skin colours = skin == null ? null : skinOf(named);
@@ -767,8 +885,19 @@ public final class SkinLooks {
                             layer.passes(),
                             movesTo,
                             colours == null ? null : colours.set());
-            layers.add(new Row(moved, name, true, skin, colours, List.of()));
+            layers.add(detail(moved, name, skin, colours));
             return true;
+        }
+
+        /** A detail has the colour of the artist on both halves of a chimera. */
+        private static Row detail(
+                BakeLayer layer,
+                String name,
+                PigmentTable.@Nullable Skin skin,
+                PigmentTable.@Nullable Skin named) {
+            LookPart.SecondLayer second =
+                    new LookPart.SecondLayer(layer.packedColour(), layer.passes());
+            return new Row(layer, name, true, skin, named, List.of(), second);
         }
 
         /**
@@ -782,27 +911,29 @@ public final class SkinLooks {
             return painted == null ? BakeLayer.NO_MOVE : LookSources.middleOf(painted);
         }
 
+        /** The colour of a layer: the one of the player, else that of the hatch, else none. */
+        private LayerColour savedColourOf(VariantLayer saved) {
+            Map<VariantLayer, LayerColour> rolled = this.animal.genome.variation().layerColours();
+            return this.animal
+                    .genome
+                    .layerColours()
+                    .getOrDefault(saved, rolled.getOrDefault(saved, LayerColour.UNSET));
+        }
+
         /**
-         * The colour of a layer as the recolour reads it: the one of the player, else the one that
-         * the hatch rolled, else none.
+         * A saved colour as the recolour reads it.
          *
-         * @param saved the layer as the genome names it
+         * @param colour the colour, or {@link LayerColour#UNSET}
+         * @param layer the name of the layer
          * @param of the set whose file is drawn: its median is the one that the colour moves from
          */
-        private int packedColourOf(VariantLayer saved, SkinSet of) {
-            Map<VariantLayer, LayerColour> rolled = this.animal.genome.variation().layerColours();
-            LayerColour colour =
-                    this.animal
-                            .genome
-                            .layerColours()
-                            .getOrDefault(saved, rolled.getOrDefault(saved, LayerColour.UNSET));
+        private int packed(LayerColour colour, String layer, SkinSet of) {
             SpeciesProjection projection = this.animal.projection;
             Palette.Median median =
                     projection == null
                             ? null
-                            : projection.medianOf(
-                                    new VariantLayer(of.id(), saved.layer()), this.sex);
-            boolean isBase = BaseSpecies.BASE_LAYER.equals(saved.layer());
+                            : projection.medianOf(new VariantLayer(of.id(), layer), this.sex);
+            boolean isBase = BaseSpecies.BASE_LAYER.equals(layer);
             return LayerTint.pack(colour, median, isBase);
         }
     }
