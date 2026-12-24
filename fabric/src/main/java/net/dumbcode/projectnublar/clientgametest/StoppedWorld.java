@@ -69,14 +69,22 @@ final class StoppedWorld implements AutoCloseable {
     private final ClientGameTestContext context;
     private final TestSingleplayerContext world;
 
-    /** Stops the ticks and waits until the client's game time is the server's. */
+    /**
+     * Stops the ticks and waits until the client's game time is the server's. When that fails, the
+     * world runs again, so the next part of the scene does not start in a stopped one.
+     */
     StoppedWorld(ClientGameTestContext context, TestSingleplayerContext world) {
         this.context = context;
         this.world = world;
-        context.runOnClient(_ -> isStopped = true);
-        world.getServer().runCommand("tick freeze");
-        awaitStill(context);
-        awaitClock();
+        try {
+            context.runOnClient(_ -> isStopped = true);
+            world.getServer().runCommand("tick freeze");
+            awaitStill(context);
+            awaitClock();
+        } catch (RuntimeException | AssertionError failure) {
+            run();
+            throw failure;
+        }
     }
 
     /**
@@ -167,8 +175,8 @@ final class StoppedWorld implements AutoCloseable {
         });
         pause.run();
         this.context.runOnClient(client -> {
-            // The frames of the pause set the clock of the clips back to the whole tick, so the
-            // nine tenths that are left count from there.
+            // The frames of the pause set the clock of the clips to the whole tick, so the nine
+            // tenths that are left count from 0 again and end at 0.9, not at the last part.
             var frames = frames(client, animal);
             frames.read(STILL);
             for (int part = 0; part < PARTS.length - 1; part++) {
@@ -261,10 +269,15 @@ final class StoppedWorld implements AutoCloseable {
         this.context.waitFor(client -> client.level.getGameTime() == now);
     }
 
-    @Override
-    public void close() {
+    /** Lets the ticks run again, without a wait for the client. */
+    private void run() {
         this.context.runOnClient(_ -> isStopped = false);
         this.world.getServer().runCommand("tick unfreeze");
+    }
+
+    @Override
+    public void close() {
+        run();
         this.context.waitFor(client -> !client.level.tickRateManager().isFrozen());
     }
 
