@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Job;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Room;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache.Slot;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices.Reason;
+import net.dumbcode.projectnublar.client.renderer.mask.PatchKind;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,15 @@ class BakeCacheTest {
                 List.of(new BakeLayer(model.withSuffix("/base.png"), colour, 1, BakeLayer.NO_MOVE)),
                 LookPart.PLAIN,
                 0);
+    }
+
+    /** The key of a look that draws a patch. */
+    private static BakeKey piebald(String species, int colour) {
+        BakeKey plain = key(species, colour);
+        var patch = new LookPart.Patch(PatchKind.SPLASHES, colour, 6, 0.4, LookPart.Patch.FULL);
+        var half = new LookPart.HalfPart(List.of("piebald"), 32, patch, null);
+        return BakeKey.of(
+                plain.model(), plain.layers(), new LookPart(1, null, false, half, null), 0);
     }
 
     private static List<BakeKey> keys(String species, int count) {
@@ -500,5 +510,177 @@ class BakeCacheTest {
         assertEquals(key("other", 2), this.cache.nextJob(this.frame).key());
         this.frame++;
         assertNull(this.cache.nextJob(this.frame));
+    }
+
+    @Test
+    void aLookWithAMaskTakesItsSlotOnlyWhenItIsLaid() {
+        Slot before = bake(Room.PREVIEW, key("a", 1));
+        BakeKey slow = piebald("a", 2);
+
+        Job start = frame(Room.PREVIEW, List.of(slow));
+        assertEquals(new Job(slow, Room.PREVIEW, null), start);
+        assertNull(frame(Room.PREVIEW, List.of(slow)), "it starts one time");
+        assertTrue(this.cache.holds(before, key("a", 1)), "the slot keeps what it has");
+        assertNull(this.cache.slotOf(slow, Room.PREVIEW, this.frame));
+
+        assertTrue(this.cache.laid(slow, Room.PREVIEW));
+        Job upload = frame(Room.PREVIEW, List.of(slow));
+        assertEquals(slow, upload.key());
+        assertEquals(before.index(), upload.slot().index());
+        assertFalse(this.cache.holds(before, key("a", 1)));
+        assertTrue(this.cache.holds(upload.slot(), slow));
+        assertFalse(this.cache.laid(slow, Room.PREVIEW), "nobody waits for it now");
+    }
+
+    @Test
+    void grownLayersAndAChimeraNeedAMaskAndAnAlbinoDoesNot() {
+        LookPart.HalfPart albino = new LookPart.HalfPart(List.of("albino"), 32, null, null);
+        LookPart.HalfPart abundant =
+                new LookPart.HalfPart(List.of("abundant"), 32, null, new LookPart.Growth(0.5, 1));
+        var split = new LookPart.Split(PatchKind.SPLIT_ACROSS, 1, 0);
+        var second = new LookPart.SecondPart(albino, List.of(), split, 0x8EDBEE, true);
+
+        assertFalse(BakeCache.isSlow(withLook(albino, null)));
+        assertTrue(BakeCache.isSlow(withLook(abundant, null)));
+        assertTrue(BakeCache.isSlow(withLook(albino, second)));
+    }
+
+    private static BakeKey withLook(LookPart.HalfPart main, LookPart.SecondPart second) {
+        BakeKey plain = key("a", 1);
+        return BakeKey.of(
+                plain.model(), plain.layers(), new LookPart(1, null, false, main, second), 0);
+    }
+
+    @Test
+    void whileNoLookMayStartTheOtherKeysGoOn() {
+        this.cache.slotOf(piebald("a", 1), Room.PRIORITY, 1);
+        this.cache.slotOf(key("a", 2), Room.PRIORITY, 1);
+        this.cache.slotOf(key("a", 3), Room.PLAIN, 1);
+
+        assertEquals(key("a", 2), this.cache.nextJob(1, false).key());
+        assertEquals(key("a", 3), this.cache.nextJob(2, false).key());
+        assertNull(this.cache.nextJob(3, false));
+        assertEquals(new Job(piebald("a", 1), Room.PRIORITY, null), this.cache.nextJob(4, true));
+    }
+
+    @Test
+    void aStartedLookThatNobodyWaitsForIsNotTaken() {
+        BakeKey slow = piebald("a", 1);
+        BakeKey other = key("a", 2);
+
+        frame(Room.PREVIEW, List.of(slow));
+        this.cache.slotOf(other, Room.PREVIEW, this.frame);
+        assertFalse(this.cache.laid(slow, Room.PREVIEW), "another preview replaced it");
+
+        frame(Room.PRIORITY, List.of(slow));
+        this.cache.forget(slow::equals);
+        this.cache.slotOf(slow, Room.PRIORITY, this.frame);
+        assertFalse(this.cache.laid(slow, Room.PRIORITY), "forgotten, then asked for again");
+        assertFalse(this.cache.laid(other, Room.PLAIN), "never started");
+    }
+
+    @Test
+    void aLookWithAMaskDoesNotStartWhileThereIsNoPlaceForIt() {
+        BakeCache full = new BakeCache(1, 2, 1, this.notices::add);
+        BakeKey slow = piebald("a", 9);
+        for (long now = 1; now <= 5; now++) {
+            full.slotOf(key("a", 1), Room.PRIORITY, now);
+            full.slotOf(key("a", 2), Room.PRIORITY, now);
+            full.slotOf(slow, Room.PRIORITY, now);
+            Job job = full.nextJob(now);
+            assertEquals(now <= 2, job != null, "frame " + now);
+        }
+        assertEquals(List.of(Reason.BAKE_CEILING), this.notices);
+
+        full.slotOf(slow, Room.PRIORITY, 25);
+        assertEquals(new Job(slow, Room.PRIORITY, null), full.nextJob(25), "both out of view");
+        assertEquals(0, full.evictions(), "a start evicts nothing");
+
+        // Both animals come back into view before the look is laid.
+        full.slotOf(key("a", 1), Room.PRIORITY, 26);
+        full.slotOf(key("a", 2), Room.PRIORITY, 26);
+        full.slotOf(slow, Room.PRIORITY, 26);
+        assertTrue(full.laid(slow, Room.PRIORITY));
+        assertNull(full.nextJob(26));
+        assertFalse(full.laid(slow, Room.PRIORITY), "its pixels go, and it starts again later");
+        full.slotOf(slow, Room.PRIORITY, 60);
+        assertEquals(new Job(slow, Room.PRIORITY, null), full.nextJob(60));
+    }
+
+    @Test
+    void aReplacedPreviewThatIsBeingLaidStillGetsTheSlotUntilTheNewestOneIsThere() {
+        BakeKey older = piebald("a", 1);
+        BakeKey newest = piebald("a", 3);
+        assertEquals(new Job(older, Room.PREVIEW, null), frame(Room.PREVIEW, List.of(older)));
+        for (int i = 0; i < 30; i++) {
+            this.frame++;
+            this.cache.slotOf(piebald("a", 2), Room.PREVIEW, this.frame);
+            this.cache.slotOf(newest, Room.PREVIEW, this.frame);
+            assertNull(this.cache.nextJob(this.frame, false));
+        }
+
+        assertTrue(this.cache.laid(older, Room.PREVIEW), "it may take longer than 20 frames");
+        this.cache.slotOf(newest, Room.PREVIEW, this.frame + 1);
+        Job shown = this.cache.nextJob(++this.frame, false);
+        assertEquals(older, shown.key());
+        assertTrue(this.cache.holds(shown.slot(), older));
+        assertFalse(this.cache.holds(shown.slot(), newest), "the slot tells the key that it has");
+
+        assertEquals(new Job(newest, Room.PREVIEW, null), frame(Room.PREVIEW, List.of(newest)));
+        assertTrue(this.cache.laid(newest, Room.PREVIEW));
+        assertEquals(newest, frame(Room.PREVIEW, List.of(newest)).key());
+        assertNull(frame(Room.PREVIEW, List.of(newest)), "the one between them never starts");
+    }
+
+    @Test
+    void aPreviewThatIsReadyAtOnceDropsTheLookThatIsBeingLaid() {
+        BakeKey slow = piebald("a", 1);
+        frame(Room.PREVIEW, List.of(slow));
+
+        assertEquals(key("a", 2), frame(Room.PREVIEW, List.of(key("a", 2))).key());
+
+        assertFalse(this.cache.laid(slow, Room.PREVIEW), "a newer one is there");
+    }
+
+    @Test
+    void aPreviewThatGoesBackToTheLookThatIsBeingLaidDropsTheNewerOne() {
+        BakeKey slow = piebald("a", 1);
+        frame(Room.PREVIEW, List.of(slow));
+        this.frame++;
+        this.cache.slotOf(piebald("a", 2), Room.PREVIEW, this.frame);
+        this.cache.slotOf(slow, Room.PREVIEW, this.frame);
+
+        assertFalse(this.cache.waits(piebald("a", 2)));
+        assertTrue(this.cache.laid(slow, Room.PREVIEW));
+        assertEquals(slow, frame(Room.PREVIEW, List.of(slow)).key());
+    }
+
+    @Test
+    void aLookThatIsBeingLaidForAPreviewThatClosedIsNotTaken() {
+        BakeKey slow = piebald("a", 1);
+        frame(Room.PREVIEW, List.of(slow));
+        frames(20, Room.PLAIN, List.of());
+
+        assertFalse(this.cache.laid(slow, Room.PREVIEW));
+    }
+
+    @Test
+    void aCacheOfAnotherSizeHoldsNoSlotOfTheOldOne() {
+        BakeCache one = new BakeCache(1, 1, 1, this.notices::add);
+        one.slotOf(key("a", 1), Room.PLAIN, 1);
+        Slot old = one.nextJob(1).slot();
+        one.slotOf(key("a", 2), Room.PLAIN, 30);
+        one.nextJob(30);
+
+        BakeCache two = one.resized(2, 2);
+        for (int number = 1; number <= 2; number++) {
+            two.slotOf(key("a", number), Room.PLAIN, 30 + number);
+            Slot now = two.nextJob(30 + number).slot();
+            assertTrue(two.holds(now, key("a", number)));
+        }
+
+        assertFalse(two.holds(old, key("a", 1)), "the same number, key and room");
+        assertEquals(1, two.evictions(), "the count goes on");
+        assertEquals(2, two.bakedIn(Room.PLAIN), "with the new size");
     }
 }

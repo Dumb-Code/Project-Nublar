@@ -22,8 +22,8 @@ import org.spongepowered.asm.mixin.Mixins;
  *
  * <p>The GameTest run is a server, so the test covers only the {@code mixins} list ({@code
  * EntityTypeTrackingMixin}, {@code ItemEntityMixin}), not the {@code client} list ({@code
- * ClientLanguageMixin}, {@code ClientPacketListenerMixin}, {@code HudMixin}). A wrong client hook
- * shows at the first start of a client.
+ * ClientLanguageMixin}, {@code ClientPacketListenerMixin}, {@code HudMixin}, {@code
+ * MinecraftMixin}). A wrong client hook shows at the first start of a client.
  */
 final class FabricMixinAuditGameTest {
     /** The mixin config of this loader, at the root of the mod's own files. */

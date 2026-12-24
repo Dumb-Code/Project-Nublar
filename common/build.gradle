@@ -50,6 +50,13 @@ test {
             rootProject.file('docs/samples/species/example_species.json'))
             .withPropertyName('referencePages')
             .withPathSensitivity(PathSensitivity.RELATIVE)
+    // SkinBakerTest reads the hook that makes the skins, and its line in the mixin list, of both loaders.
+    inputs.files(rootProject.file('fabric/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftMixin.java'),
+            rootProject.file('fabric/src/main/resources/projectnublar.fabric.mixins.json'),
+            rootProject.file('neoforge/src/main/java/net/dumbcode/projectnublar/mixin/MinecraftMixin.java'),
+            rootProject.file('neoforge/src/main/resources/projectnublar.neoforge.mixins.json'))
+            .withPropertyName('skinHooks')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     // ArchitectureTest's frozen violations: the ones in the code when a rule was added, which do not
     // fail. A new one fails. A normal run removes the entries the code no longer has; commit the
     // smaller store. -PrefreezeArchitecture rewrites the store from the current code and so accepts

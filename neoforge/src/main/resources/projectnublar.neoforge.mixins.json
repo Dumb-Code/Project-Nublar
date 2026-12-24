@@ -3,7 +3,7 @@
     "package": "net.dumbcode.projectnublar.mixin",
     "compatibilityLevel": "JAVA_25",
     "mixins": ["EntityTypeTrackingMixin"],
-    "client": ["ClientLanguageMixin", "ClientPacketListenerMixin", "HudMixin"],
+    "client": ["ClientLanguageMixin", "ClientPacketListenerMixin", "HudMixin", "MinecraftMixin"],
     "injectors": {
         "defaultRequire": 1
     }

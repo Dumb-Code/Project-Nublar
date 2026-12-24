@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
+import net.dumbcode.projectnublar.client.model.SkinReload;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
@@ -39,6 +40,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -55,7 +57,8 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 /**
  * NeoForge client registrations on the <b>mod bus</b>. FML loads this class only on the physical
  * client. It registers renderers, particle providers, menu screens, block tints, item model
- * properties, GUI layers, key mappings and clientbound payload handlers.
+ * properties, GUI layers, key mappings, clientbound payload handlers and the reload listener of
+ * the dinosaur skins.
  *
  * <p>Client game-bus events belong in {@link NeoForgeClientGameEvents}.
  */
@@ -235,6 +238,17 @@ public final class NeoForgeClientEvents {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.registerCategory(MachineKeys.CATEGORY);
         event.register(MachineKeys.TOGGLE_STATUS_DISPLAY);
+    }
+
+    /**
+     * Registers the listener that reads the dinosaur skins again when the resource packs load
+     * ({@link SkinReload}).
+     *
+     * @param event the client reload listener registration event
+     */
+    @SubscribeEvent
+    public static void registerReloadListeners(AddClientReloadListenersEvent event) {
+        event.addListener(SkinReload.ID, SkinReload.listener());
     }
 
     private NeoForgeClientEvents() {

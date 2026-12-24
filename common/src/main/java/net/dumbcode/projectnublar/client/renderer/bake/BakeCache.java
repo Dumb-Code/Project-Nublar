@@ -21,6 +21,12 @@ import org.jetbrains.annotations.Nullable;
  * Room#PLAIN} and {@link Room#PRIORITY} together, those of {@link Room#UNCOLOURED}, the one of
  * {@link Room#PREVIEW}, and then those of {@link Room#WHOLE_SET}, which grow on need.
  *
+ * <p>A look with a patch or a grown layer takes too long for one frame, so its job has two parts:
+ * the first one tells the caller to lay the look on another thread, and a job of a later frame
+ * gives the finished skin its slot. Until then the slots keep what they have. An Edit preview that
+ * is being laid still gets the slot when a newer one waits that must be laid too, so a dragged
+ * colour is seen on its way.
+ *
  * <p>Not thread-safe: only the render thread uses an instance.
  */
 public final class BakeCache {
@@ -89,6 +95,21 @@ public final class BakeCache {
         this.wholeSets = new Part(this.preview.end, Integer.MAX_VALUE);
     }
 
+    /**
+     * Returns an empty cache with other sizes in place of this one. The generations and the count
+     * of evictions go on, so {@link #holds} of the new cache is false for each slot of this one.
+     *
+     * @param size as in the constructor
+     * @param priorityCeiling as in the constructor
+     */
+    BakeCache resized(int size, int priorityCeiling) {
+        int uncolouredSlots = this.uncoloured.end - this.uncoloured.start;
+        BakeCache other = new BakeCache(size, priorityCeiling, uncolouredSlots, this.notices);
+        other.lastGeneration = this.lastGeneration;
+        other.evictions = this.evictions;
+        return other;
+    }
+
     /** What kind of skin a key asks for. A key in two rooms has a skin in each. */
     public enum Room {
         /** The skin of an animal with rolled colours: it waits when the cache is full. */
@@ -112,14 +133,30 @@ public final class BakeCache {
     public record Slot(int index, long generation) {}
 
     /**
-     * A skin to bake now. The cache counts it as baked, so a caller that cannot bake it calls
-     * {@link #forget} for its key.
+     * What to do in this frame. With a slot, a skin to bake now: the cache counts it as baked, so a
+     * caller that cannot bake it calls {@link #forget} for its key. With no slot, a look to lay on
+     * another thread: the caller calls {@link #laid} when its pixels are there.
      *
      * @param key what to bake
      * @param room the room that asked for it
-     * @param slot where the skin goes
+     * @param slot where the skin goes, or null for a look to lay on another thread
      */
-    public record Job(BakeKey key, Room room, Slot slot) {}
+    public record Job(BakeKey key, Room room, @Nullable Slot slot) {}
+
+    /**
+     * Returns whether a skin takes too long for one frame: its look draws a patch or a grown layer,
+     * and to place those can take a quarter of a second.
+     *
+     * @param key the skin
+     */
+    static boolean isSlow(BakeKey key) {
+        LookPart look = key.look();
+        return look.second() != null || drawsMask(look.main());
+    }
+
+    private static boolean drawsMask(LookPart.HalfPart half) {
+        return half.patch() != null || half.growth() != null;
+    }
 
     /**
      * Returns the slot of a baked skin and notes it as drawn in this frame. For a skin that is not
@@ -131,26 +168,65 @@ public final class BakeCache {
      * @return the slot, or null while the key waits
      */
     public @Nullable Slot slotOf(BakeKey key, Room room, long frame) {
+        Slot slot = bakedSlotOf(key, room, frame);
+        if (slot != null) {
+            return slot;
+        }
         Part part = partOf(room);
-        boolean priority = room == Room.PRIORITY;
-        Skin skin = part.baked.get(key);
-        if (part == this.preview && (skin != null || !part.waiting.containsKey(key))) {
-            part.waiting.clear();
-        }
-        if (skin != null) {
-            skin.lastDrawn = frame;
-            skin.priority |= priority;
-            return skin.slot;
-        }
         Request request = part.waiting.get(key);
+        if (part == this.preview) {
+            this.preview.replaceRequests(key, frame);
+        }
         if (request == null) {
-            request = new Request(room);
+            request = new Request(room, isSlow(key));
             part.waiting.put(key, request);
-        } else if (priority) {
+        } else if (room == Room.PRIORITY) {
             request.room = room;
         }
         request.lastAsked = frame;
         return null;
+    }
+
+    /** Does what {@link #slotOf} does for a baked skin, and notes nothing for any other. */
+    @Nullable
+    Slot bakedSlotOf(BakeKey key, Room room, long frame) {
+        Part part = partOf(room);
+        Skin skin = part.baked.get(key);
+        if (skin == null) {
+            return null;
+        }
+        if (part == this.preview) {
+            part.waiting.clear();
+        }
+        skin.lastDrawn = frame;
+        skin.priority |= room == Room.PRIORITY;
+        return skin.slot;
+    }
+
+    /** Returns whether a key waits for its skin in any room. */
+    boolean waits(BakeKey key) {
+        return this.coloured.waiting.containsKey(key)
+                || this.uncoloured.waiting.containsKey(key)
+                || this.preview.waiting.containsKey(key)
+                || this.wholeSets.waiting.containsKey(key);
+    }
+
+    /**
+     * Notes that the pixels of a look that was laid on another thread are there: a next job gives
+     * the skin its slot.
+     *
+     * @param key the key of the job with no slot
+     * @param room the room of that job
+     * @return false when nobody waits for these pixels any more: the key was forgotten, cleared or
+     *     not asked for, or a newer Edit preview is there; the caller drops the pixels
+     */
+    boolean laid(BakeKey key, Room room) {
+        Request request = partOf(room).waiting.get(key);
+        if (request == null || request.progress == Progress.WAITS) {
+            return false;
+        }
+        request.progress = Progress.LAID;
+        return true;
     }
 
     /**
@@ -199,6 +275,17 @@ public final class BakeCache {
      * @return the job, or null when there is nothing to do, and for each further call in one frame
      */
     public @Nullable Job nextJob(long frame) {
+        return nextJob(frame, true);
+    }
+
+    /**
+     * Returns the skin to bake in this frame, as {@link #nextJob(long)}.
+     *
+     * @param mayStart whether a look may start on another thread now; while false, a key that needs
+     *     that waits, and the others go on
+     */
+    @Nullable
+    Job nextJob(long frame, boolean mayStart) {
         if (frame == this.lastJobFrame) {
             return null;
         }
@@ -208,25 +295,30 @@ public final class BakeCache {
         this.uncoloured.dropOldRequests(frame);
         this.coloured.dropOldRequests(frame);
 
-        Job job = nextIn(Room.PREVIEW, frame);
+        Job job = nextIn(Room.PREVIEW, frame, mayStart);
         if (job == null) {
-            job = nextIn(Room.WHOLE_SET, frame);
+            job = nextIn(Room.WHOLE_SET, frame, mayStart);
         }
         if (job == null) {
-            job = nextIn(Room.UNCOLOURED, frame);
+            job = nextIn(Room.UNCOLOURED, frame, mayStart);
         }
         if (job == null) {
-            job = nextIn(Room.PRIORITY, frame);
+            job = nextIn(Room.PRIORITY, frame, mayStart);
         }
-        return job == null ? nextIn(Room.PLAIN, frame) : job;
+        return job == null ? nextIn(Room.PLAIN, frame, mayStart) : job;
     }
 
-    /** Gives a slot to the key of a room that waits longest, or null when none waits or fits. */
-    private @Nullable Job nextIn(Room room, long frame) {
+    /** The job of the key of a room that waits longest, or null when none waits or fits. */
+    private @Nullable Job nextIn(Room room, long frame, boolean mayStart) {
         Part part = partOf(room);
-        BakeKey key = part.firstWaiting(room);
+        BakeKey key = part.firstWaiting(room, mayStart);
         if (key == null) {
             return null;
+        }
+        Request request = part.waiting.get(key);
+        if (request.slow && request.progress == Progress.WAITS && hasPlace(room, frame)) {
+            request.progress = Progress.STARTED;
+            return new Job(key, room, null);
         }
         int index =
                 switch (room) {
@@ -237,9 +329,11 @@ public final class BakeCache {
                     case PLAIN -> plainIndex(frame);
                 };
         if (index == NO_SLOT) {
+            // Another skin took the place meanwhile: let the pixels go, so other looks can start.
+            request.progress = Progress.WAITS;
             return null;
         }
-        Request request = part.waiting.remove(key);
+        part.waiting.remove(key);
         drop(skinAt(index));
         this.lastGeneration++;
         Skin skin = new Skin(key, new Slot(index, this.lastGeneration), part);
@@ -251,6 +345,20 @@ public final class BakeCache {
         }
         this.slots.set(index, skin);
         return new Job(key, room, skin.slot);
+    }
+
+    /** Whether a room has a slot for one more skin now. It evicts nothing. */
+    private boolean hasPlace(Room room, long frame) {
+        return switch (room) {
+            case PREVIEW, WHOLE_SET -> true;
+            case UNCOLOURED ->
+                    freeIndex(this.uncoloured) != NO_SLOT
+                            || idle(this.uncoloured, frame, true) != null;
+            case PRIORITY ->
+                    this.coloured.baked.size() < this.priorityCeiling
+                            || idle(this.coloured, frame, true) != null;
+            case PLAIN -> this.coloured.inView(frame) < this.size;
+        };
     }
 
     /** A free slot of a part, else one of the skin that is out of view longest, else none. */
@@ -447,10 +555,11 @@ public final class BakeCache {
             this.end = end;
         }
 
-        /** The key of a room that waits longest, or null. */
-        private @Nullable BakeKey firstWaiting(Room room) {
+        /** The key of a room that waits longest and can go on now, or null. */
+        private @Nullable BakeKey firstWaiting(Room room, boolean mayStart) {
             for (Map.Entry<BakeKey, Request> entry : this.waiting.entrySet()) {
-                if (entry.getValue().room == room) {
+                Request request = entry.getValue();
+                if (request.room == room && request.canGoOn(mayStart)) {
                     return entry.getKey();
                 }
             }
@@ -466,6 +575,26 @@ public final class BakeCache {
                 }
             }
             return count;
+        }
+
+        /**
+         * Lets a newer key take the place of the ones that wait. A look that is being laid stays
+         * when the newer one is for the same model and must be laid too, as long as somebody asks
+         * for the newer one. On another model it could never show.
+         */
+        private void replaceRequests(BakeKey newest, long frame) {
+            boolean isSlow = isSlow(newest);
+            Iterator<Map.Entry<BakeKey, Request>> entries = this.waiting.entrySet().iterator();
+            while (entries.hasNext()) {
+                Map.Entry<BakeKey, Request> entry = entries.next();
+                if (isSlow
+                        && entry.getValue().progress != Progress.WAITS
+                        && entry.getKey().model().equals(newest.model())) {
+                    entry.getValue().lastAsked = frame;
+                } else if (!entry.getKey().equals(newest)) {
+                    entries.remove();
+                }
+            }
         }
 
         private void dropOldRequests(long frame) {
@@ -493,13 +622,33 @@ public final class BakeCache {
         }
     }
 
+    /** How far the bake of a waiting key is. Only a slow one leaves {@link #WAITS}. */
+    private enum Progress {
+        WAITS,
+        /** It is being laid on another thread. */
+        STARTED,
+        /** Its pixels are there. */
+        LAID
+    }
+
     /** A key that waits for its bake. */
     private static final class Request {
+        private final boolean slow;
         private Room room;
+        private Progress progress = Progress.WAITS;
         private long lastAsked;
 
-        private Request(Room room) {
+        private Request(Room room, boolean slow) {
             this.room = room;
+            this.slow = slow;
+        }
+
+        private boolean canGoOn(boolean mayStart) {
+            return switch (this.progress) {
+                case WAITS -> !this.slow || mayStart;
+                case STARTED -> false;
+                case LAID -> true;
+            };
         }
     }
 }

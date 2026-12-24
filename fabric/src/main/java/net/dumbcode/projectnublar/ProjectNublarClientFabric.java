@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
+import net.dumbcode.projectnublar.client.model.SkinReload;
 import net.dumbcode.projectnublar.client.model.SyringeDonorProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.particle.DustPuffParticle;
@@ -45,6 +46,7 @@ import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.ParticleInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -56,12 +58,14 @@ import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegis
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -74,8 +78,9 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
  * Architectury at client startup, alongside the entity and block entity renderers.
  *
  * <p>It also registers screens, colour layers, gene widgets, block tints, item model properties,
- * HUD and key bindings, recipe and payload receivers, and the disconnect hook that clears
- * server data, the growth clock and cached dye colours.
+ * HUD and key bindings, recipe and payload receivers, the reload listener of the dinosaur skins,
+ * and the disconnect hook that clears server data, the growth clock, cached dye colours and the
+ * dinosaur skins.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -108,6 +113,10 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         NublarPayloads.setColourTrialListener(SequencerScreen::acceptColourTrial);
         NublarPayloads.setEditListeners(EditView::answer, EditView::accept);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
+        ResourceLoader.get(PackType.CLIENT_RESOURCES)
+                .registerReloadListener(SkinReload.ID, SkinReload.listener());
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(
+                (client, level) -> SkinReload.levelLeft());
         MachineClientHooks.register();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
@@ -159,7 +168,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
      * species projection, the animal cards, the gene data and the growth clock's skipped ticks, so
      * the next world loads with its own values.
-     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}).
+     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}) and the dinosaur
+     * skins ({@link SkinReload#serverLeft}). Fabric API can call it on a network thread.
      */
     private static void forgetServerData() {
         ClientRecipeStore.clear();
@@ -169,6 +179,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         GeneTable.clearSynced();
         GrowthClock.clearSynced();
         MachineDyeCache.client().clear();
+        SkinReload.serverLeft();
     }
 
     /**

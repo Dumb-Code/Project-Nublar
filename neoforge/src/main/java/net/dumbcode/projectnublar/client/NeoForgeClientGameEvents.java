@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
+import net.dumbcode.projectnublar.client.model.SkinReload;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -22,13 +23,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
 /**
  * NeoForge client events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}): the recipes that the
  * server sends fill {@link ClientRecipeStore}, and the logout clears that store and forgets the
- * server's breeding switch, species projection, animal cards, gene data and growth clock. FML loads
- * this class on the physical client only ({@code value = Dist.CLIENT}). The annotation has no bus
- * element: FML picks the bus from the event type, and every event here is a game-bus event.
+ * server's breeding switch, species projection, animal cards, gene data and growth clock, and
+ * frees the dinosaur skins, as a change of the level does. FML loads this class on the physical
+ * client only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML picks the bus
+ * from the event type, and every event here is a game-bus event.
  *
  * <p>Only client game-bus events go here; client mod-bus events go in {@code NeoForgeClientEvents}.
  */
@@ -61,7 +64,8 @@ public final class NeoForgeClientGameEvents {
      * Forgets the breeding switch, the species projection, the animal cards, the gene data and the
      * growth clock's skipped ticks that the server sent when the client leaves the world or server,
      * so the next world loads its data with its own values.
-     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}).
+     * It also clears the machines' dye colours ({@link MachineDyeCache#clear}) and the dinosaur
+     * skins ({@link SkinReload#serverLeft}).
      *
      * @param event the logging-out event of the client player
      */
@@ -73,6 +77,20 @@ public final class NeoForgeClientGameEvents {
         GeneTable.clearSynced();
         GrowthClock.clearSynced();
         MachineDyeCache.client().clear();
+        SkinReload.serverLeft();
+    }
+
+    /**
+     * Frees the dinosaur skins when the client leaves a level, also for another dimension. NeoForge
+     * fires this for the levels of a single-player server too, on the server thread.
+     *
+     * @param event the unload event of a level
+     */
+    @SubscribeEvent
+    public static void freeSkins(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            SkinReload.levelLeft();
+        }
     }
 
     /**

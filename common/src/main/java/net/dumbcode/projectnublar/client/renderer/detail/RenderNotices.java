@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 /**
  * Log lines about drawing, each written once. A broken file is met in every frame by every animal
@@ -38,7 +39,7 @@ public final class RenderNotices {
      */
     public static void once(Reason reason, String asset) {
         if (reported.get(reason).add(asset)) {
-            LOG.warn("{}: {}", reason.text, asset);
+            LOG.atLevel(reason.level).log("{}: {}", reason.text, asset);
         }
     }
 
@@ -65,17 +66,23 @@ public final class RenderNotices {
         BAKE_CEILING("The skin cache is at its ceiling"),
         /** The places for skins with no colours are taken. */
         UNCOLOURED_SLOTS("All places for skins with no colours are taken"),
-        /** A skin set of a species cannot be used. */
-        BROKEN_SKIN_SET("Broken skin set"),
+        /** A skin set of a species cannot be used. An error: its animals wear another set. */
+        BROKEN_SKIN_SET("Broken skin set", Level.ERROR),
         /** A species has no pigment table. */
         MISSING_PIGMENT_TABLE("Missing pigment table"),
         /** A skin set has no file of a layer for the model that the animal draws. */
         MISSING_LAYER("Missing skin layer for the drawn model");
 
         private final String text;
+        private final Level level;
 
         Reason(String text) {
+            this(text, Level.WARN);
+        }
+
+        Reason(String text, Level level) {
             this.text = text;
+            this.level = level;
         }
     }
 }
