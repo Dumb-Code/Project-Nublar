@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:largegeneratoracrossachunkborderdropsoneitemandthefuelonce",
-  "max_ticks": 20,
-  "structure": "projectnublar:herd_arena"
-}
