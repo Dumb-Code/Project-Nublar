@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -33,6 +34,10 @@ import net.minecraft.world.phys.Vec3;
  *       1280 x 720 pixels with the graphics of the client tests.
  * </ul>
  *
+ * <p>Each herd first stands in view once with no line, in both versions. Else the first line, that
+ * of the Fast graphics, would be the one of code that Java has not compiled yet. A line in the log
+ * names what the two versions do not draw alike.
+ *
  * <p>Both have V-Sync off, no frame limit, and 12 chunks of render and simulation distance. The
  * page names the time 1000 and clear weather too, and so does this world.
  *
@@ -48,10 +53,18 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     private static final Vec3 HERD_EYE = HERD_GROUND.add(0, 12, 0);
     private static final Vec3 HERD_MIDDLE = HERD_GROUND.add(0, 1.5, 9.5);
 
+    /** What the reader of two logs must know. The line is the same in both. */
+    private static final String DIFFERENCES =
+            "the version with baked skins and the one before it do not draw the same picture. Of"
+                + " the 100 unedited animals 32 have colours of their own with baked skins, and the"
+                + " others share those of their species; before, all 100 have their own. The male"
+                + " Dilophosaurus has new art with baked skins, with three layers fewer:"
+                + " frillsgreen, frillswhite and whiteoutline";
+
     private static final int UNEDITED = 100;
     private static final int EDITED = 140;
 
-    private static final int WARM_UP_FRAMES = 60;
+    private static final int WARM_UP_FRAMES = 200;
     private static final int TIMED_FRAMES = 300;
 
     /** After this the first skin of a new herd is there, and one more comes in each frame. */
@@ -72,8 +85,10 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             scene.eggs.input.command("time set 1000");
             scene.eggs.input.command("weather clear");
             Run run = new Run(scene);
+            Constants.LOG.info("Performance: {}", DIFFERENCES);
             try (Restore _ = scene.noHud()) {
                 try (Restore _ = scene.eggs.processor.window(HERD_WINDOW)) {
+                    run.warmUp();
                     run.herds(GraphicsPreset.FAST);
                     run.herds(GraphicsPreset.FANCY);
                 }
@@ -108,6 +123,25 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         private Run(StillAnimalScene scene) {
             this.scene = scene;
             this.context = scene.eggs.context;
+        }
+
+        /** Draws each herd and each crowd until Java has compiled the drawing. */
+        void warmUp() {
+            try (Restore _ = FramePerformance.graphics(this.context, GraphicsPreset.FAST);
+                    FramePerformance frames = timer()) {
+                standAt(HERD_EYE, HERD_MIDDLE);
+                HerdCostCases.place(this.context, this.scene.eggs.world, HERD_GROUND);
+                this.context.waitTicks(SKIN_TICKS);
+                frames.warmUp("the herds", WARM_UP_FRAMES);
+                this.scene.eggs.clear();
+                standAt(Crowd.EYE, Crowd.MIDDLE);
+                add(Crowd.rows(0, UNEDITED, false));
+                frames.warmUp("the unedited crowd", WARM_UP_FRAMES);
+                this.scene.eggs.clear();
+                add(Crowd.rows(0, EDITED, true));
+                frames.warmUp("the edited crowd", WARM_UP_FRAMES);
+                this.scene.eggs.clear();
+            }
         }
 
         void herds(GraphicsPreset preset) {

@@ -63,8 +63,12 @@ final class LookPreviews {
     private static final int SETTLE_FRAMES = 20;
     private static final int MOVING_FRAMES = 60;
 
-    /** The head of a Tyrannosaurus moves about 0.1 blocks in its idle clip. */
-    private static final double MOVES_BLOCKS = 0.02;
+    /** The breathing sway of the code turns neither of these bones, and the idle clip does. */
+    private static final Map<String, String> ARMS =
+            Map.of("forearmLeft", "shoulders", "forearmRight", "shoulders");
+
+    /** In the slowest second of the clip a lower arm goes 0.008 blocks from the shoulders. */
+    private static final double ARM_BLOCKS = 0.002;
 
     private static final double RUNS_SECONDS = 1;
 
@@ -263,7 +267,7 @@ final class LookPreviews {
         }
     }
 
-    /** Waits for the idle clip of a file, and checks that the drawn animal moves with it. */
+    /** Waits for the idle clip of a file, and checks that both arms move with it. */
     private void requireIdle(String model, int vertices) {
         PresentedFrames.until(
                 this.context,
@@ -277,13 +281,30 @@ final class LookPreviews {
                             && drawnPreview(client).vertices(0) == vertices;
                 });
         List<DrawnAnimal> poses = new ArrayList<>();
-        PresentedFrames.each(
-                this.context, MOVING_FRAMES, (client, _) -> poses.add(drawnPreview(client)));
-        double farthest =
-                poses.stream().mapToDouble(poses.getFirst()::farthest).max().orElseThrow();
-        this.scene.check(
-                farthest > MOVES_BLOCKS,
-                "The preview of " + model + " moves only " + farthest + " blocks");
+        double[] played = {0, Double.NaN};
+        PresentedFrames.until(
+                this.context,
+                PREVIEW_FRAMES,
+                "a second of the idle clip of " + model,
+                (client, _) -> {
+                    PlayedClip clip = previewClip(client);
+                    require(clip != null, "The preview stopped its idle clip");
+                    // At the end of a round the time of the clip goes back.
+                    double step = clip.seconds() - played[1];
+                    played[0] += step > 0 ? step : 0;
+                    played[1] = clip.seconds();
+                    poses.add(drawnPreview(client));
+                    return poses.size() >= MOVING_FRAMES && played[0] >= RUNS_SECONDS;
+                });
+        ARMS.forEach((arm, body) -> {
+            double bend =
+                    this.context.computeOnClient(
+                            _ -> ModelBones.of(Constants.modLoc(model)).bend(poses, arm, body));
+            Constants.LOG.info("Playtest: {} of {} moves {} blocks", arm, model, bend);
+            this.scene.check(
+                    bend > ARM_BLOCKS,
+                    "In the preview of " + model + " the " + arm + " moves only " + bend);
+        });
     }
 
     private static @Nullable PlayedClip previewClip(Minecraft client) {

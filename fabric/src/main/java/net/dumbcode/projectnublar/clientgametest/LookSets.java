@@ -58,6 +58,16 @@ final class LookSets {
     private static final String CREST = "crest";
     private static final String QUILLS = "quills";
 
+    /** Every set of the species files, in their order. One that did not load would be missing. */
+    private static final Map<Body, List<String>> SETS =
+            Map.of(
+                    Body.TYRANNOSAURUS, List.of(SkinSets.BASE),
+                    Body.VELOCIRAPTOR, List.of(SkinSets.BASE, SORNA),
+                    Body.DILOPHOSAURUS, List.of(SkinSets.BASE, JPTG),
+                    Body.GALLIMIMUS, List.of(SkinSets.BASE, "jw"),
+                    Body.TRICERATOPS, List.of(SkinSets.BASE, SORNA),
+                    Body.BRACHIOSAURUS, List.of(SkinSets.BASE, SORNA));
+
     /** The male of the JPTG set has 65 % of the colour strength of the female. */
     private static final double PALE = 0.8;
 
@@ -100,7 +110,9 @@ final class LookSets {
     void eachSetDrawsItsOwnFiles() {
         Distinct skins = this.studio.new Distinct();
         List<BufferedImage> tiles = new ArrayList<>();
+        Map<Body, List<String>> seen = new EnumMap<>(Body.class);
         for (Body body : Body.values()) {
+            seen.put(body, sets(body).stream().map(SkinSet::id).toList());
             for (SkinSet set : sets(body)) {
                 Map<Gender, Portrait> pair = new EnumMap<>(Gender.class);
                 for (Gender sex : List.of(Gender.FEMALE, Gender.MALE)) {
@@ -125,9 +137,9 @@ final class LookSets {
                 }
             }
         }
-        int sets = tiles.size() / SHEET_COLUMNS;
-        Constants.LOG.info("Playtest: {} skin sets, {} skins", sets, skins.size());
-        require(sets > Body.values().length, "No species has a second set");
+        Constants.LOG.info("Playtest: the sets {}, {} skins", seen, skins.size());
+        this.scene.check(
+                seen.equals(SETS), "The species have the sets " + seen + ", and not " + SETS);
         this.studio.sheet("f24_looks_sets", SHEET_COLUMNS, tiles);
     }
 

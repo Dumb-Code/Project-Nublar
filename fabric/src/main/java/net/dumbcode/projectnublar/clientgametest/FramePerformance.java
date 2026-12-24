@@ -50,14 +50,18 @@ import org.jetbrains.annotations.Nullable;
  * the one that 99 % of the frames do not pass, and the longest.
  *
  * <ul>
- *   <li><b>frame</b>: from one picture to the next one, so the frames per second are 1000 divided
- *       by it. It is the whole loop of the client thread: a client tick when one is due, the
- *       extraction, the drawing and the hand-over to the screen. Two things are taken out of it:
- *       the work of the test itself, and the <b>wait</b>. A client test runs at most one tick in a
- *       frame, and in a frame with a tick the client waits for the server's tick and for the test.
- *       This wait is a number of its own in the line. A frame limit would be a wait too: {@link
- *       #fixedSettings} switches it off, with V-Sync and the lower limit of an idle player, and the
- *       line has a warning when a frame had a limit.
+ *   <li><b>frame</b>: from one picture to the next one. It is the whole loop of the client thread:
+ *       a client tick when one is due, the extraction, the drawing and the hand-over to the screen.
+ *       Two things are taken out of it: the work of the test itself, and the <b>wait</b>. A client
+ *       test runs at most one tick in a frame, and in a frame with a tick the client waits for the
+ *       server's tick and for the test. This wait is a number of its own in the line, and the step
+ *       of the animated block textures is in it. The frames per second are 1000 divided by the
+ *       frame, but only from 20 on, and only then the line has them: below that the game runs more
+ *       than one tick in a frame and a test does not, so the game is slower than the frame says. A
+ *       frame limit would be a wait too: {@link #fixedSettings} switches it off, with V-Sync and
+ *       the lower limit of an idle player, and the line has a warning when a frame had a limit.
+ *   <li><b>client tick</b>: the part of the frame that a client tick takes, over the frames that
+ *       had one, and how many those are.
  *   <li><b>dinosaurs</b>: the part of the frame that the render thread spends in the renderer of
  *       the animals: to ask whether each is in view, to extract its state, to submit it and to
  *       write its vertices. What the graphics card or its driver does with them is not in it.
@@ -91,6 +95,7 @@ final class FramePerformance implements AutoCloseable {
     private long resumedNanos;
     private long tasksNanos;
     private long tickNanos;
+    private long tickedNanos;
     private long extractNanos;
     private long submitNanos;
     private long drawNanos;
@@ -160,6 +165,7 @@ final class FramePerformance implements AutoCloseable {
                 isRegistered = true;
                 LevelRenderEvents.END_MAIN.register(_ -> onFrame(Minecraft.getInstance()));
                 ClientTickEvents.START_CLIENT_TICK.register(_ -> onTick());
+                ClientTickEvents.END_CLIENT_TICK.register(_ -> onTicked());
                 LevelExtractionEvents.END_EXTRACTION.register(_ -> onExtracted());
             }
             running = new FramePerformance(context, client, animals);
@@ -253,7 +259,9 @@ final class FramePerformance implements AutoCloseable {
                         + " heap up to {} MB; V-Sync {}, frame limit {} (260 is none), limit when"
                         + " idle: {}; render distance {}, simulation distance {}, entity distance"
                         + " {}; clouds {}, smooth light {}, entity shadows {}, mipmaps {}, texture"
-                        + " filter {}; no shader pack, no optimization mod",
+                        + " filter {}; the mipmaps are those of the option, and the block textures"
+                        + " do not follow it: they keep the mipmaps that they loaded with; no"
+                        + " shader pack, no optimization mod",
                     what,
                     window.getWidth(),
                     window.getHeight(),
@@ -356,10 +364,7 @@ final class FramePerformance implements AutoCloseable {
      * @param more what the caller knows of the stage, or an empty text; asked on the client thread
      */
     void settled(String name, int warmUp, int frames, int animals, Supplier<String> more) {
-        begin(name);
-        this.context.runOnClient(_ -> this.sameFrames = 0);
-        until((_, _) -> this.sameFrames >= warmUp);
-        drop();
+        warmUp(name, warmUp);
         begin(name);
         until((_, count) -> count >= frames);
         this.context.runOnClient(_ ->
@@ -372,6 +377,19 @@ final class FramePerformance implements AutoCloseable {
                                         this.stage.mostAnimals,
                                         animals)));
         end(more);
+    }
+
+    /**
+     * Waits for some frames in a row that draw the same passes with the same textures, and logs
+     * nothing. Java compiles the code of the drawing in the first of them, so they are slower.
+     *
+     * @param frames how many frames
+     */
+    void warmUp(String name, int frames) {
+        begin(name);
+        this.context.runOnClient(_ -> this.sameFrames = 0);
+        until((_, _) -> this.sameFrames >= frames);
+        drop();
     }
 
     /** Counts the vertices of every dinosaur of the level: each stage has all in view. */
@@ -401,6 +419,7 @@ final class FramePerformance implements AutoCloseable {
             return;
         }
         long wait = this.tickNanos > this.tasksNanos ? this.tickNanos - this.tasksNanos : 0;
+        this.stage.addTick(this.tickedNanos);
         this.stage.add(
                 now - this.resumedNanos - wait,
                 wait,
@@ -431,6 +450,7 @@ final class FramePerformance implements AutoCloseable {
         this.drawnAnimals = 0;
         this.kinds = 0;
         this.tickNanos = 0;
+        this.tickedNanos = 0;
         this.tasksNanos = Long.MAX_VALUE;
         // The client runs its tasks, then waits for the server and the test, then ticks.
         Minecraft.getInstance().schedule(() -> this.tasksNanos = System.nanoTime());
@@ -440,6 +460,13 @@ final class FramePerformance implements AutoCloseable {
     private static void onTick() {
         if (running != null) {
             running.tickNanos = System.nanoTime();
+        }
+    }
+
+    private static void onTicked() {
+        // The timer can start in the middle of a tick.
+        if (running != null && running.tickNanos > 0) {
+            running.tickedNanos = System.nanoTime() - running.tickNanos;
         }
     }
 
@@ -453,20 +480,38 @@ final class FramePerformance implements AutoCloseable {
     private static final class Stage {
         private static final int FIRST_ROOM = 1024;
 
+        /** In milliseconds: the game ticks 20 times in a second. */
+        private static final double LONGEST_FRAME = 50;
+
         private final String name;
         private long[] whole = new long[FIRST_ROOM];
         private long[] waits = new long[FIRST_ROOM];
+        private long[] ticks = new long[FIRST_ROOM];
         private long[] animals = new long[FIRST_ROOM];
         private long[] jobs = new long[FIRST_ROOM];
         private long[] passes = new long[FIRST_ROOM];
         private final long[] parts = new long[3];
         private int frames;
+
+        /** How many frames had a client tick: so many values has {@link #ticks}. */
+        private int ticked;
+
         private int fewestAnimals = Integer.MAX_VALUE;
         private int mostAnimals;
         private int lowestLimit = Integer.MAX_VALUE;
 
         Stage(String name) {
             this.name = name;
+        }
+
+        /** Adds the time of the client tick of a frame, or nothing for 0. */
+        void addTick(long nanos) {
+            if (nanos > 0) {
+                if (this.ticked == this.ticks.length) {
+                    this.ticks = Arrays.copyOf(this.ticks, 2 * this.ticked);
+                }
+                this.ticks[this.ticked++] = nanos;
+            }
         }
 
         void add(
@@ -502,11 +547,20 @@ final class FramePerformance implements AutoCloseable {
         void log(long vertices, long heap, String more) {
             var line = new StringBuilder(this.name);
             line.append(": ").append(this.frames).append(" frames; ms as median / 95 % / 99 % /");
-            line.append(" longest: frame ").append(times(this.whole));
-            line.append(", with no wait of ").append(times(this.waits));
-            long drawn = sorted(this.passes)[this.frames / 2];
+            line.append(" longest: frame ").append(times(this.whole, this.frames));
+            double median = milliseconds(sorted(this.whole, this.frames)[this.frames / 2]);
+            line.append(
+                    median <= LONGEST_FRAME
+                            ? String.format(Locale.ROOT, " (%.0f fps)", 1000 / median)
+                            : " (below 20 fps, where the game would also run more ticks)");
+            line.append(", with no wait of ").append(times(this.waits, this.frames));
+            line.append("; a client tick in ").append(this.ticked).append(" frames");
+            if (this.ticked > 0) {
+                line.append(" of ").append(times(this.ticks, this.ticked));
+            }
+            long drawn = sorted(this.passes, this.frames)[this.frames / 2];
             if (drawn > 0) {
-                line.append("; dinosaurs ").append(times(this.animals));
+                line.append("; dinosaurs ").append(times(this.animals, this.frames));
                 line.append(
                         String.format(
                                 Locale.ROOT,
@@ -516,7 +570,7 @@ final class FramePerformance implements AutoCloseable {
                                 mean(2)));
             }
             if (Arrays.stream(this.jobs).anyMatch(time -> time > 0)) {
-                line.append("; skin job ").append(times(this.jobs));
+                line.append("; skin job ").append(times(this.jobs, this.frames));
             }
             line.append("; ").append(this.mostAnimals).append(" animals, ");
             line.append(drawn).append(" passes and ");
@@ -537,24 +591,24 @@ final class FramePerformance implements AutoCloseable {
             return milliseconds(this.parts[part]) / this.frames;
         }
 
-        private String times(long[] nanos) {
-            long[] sorted = sorted(nanos);
+        private static String times(long[] nanos, int count) {
+            long[] sorted = sorted(nanos, count);
             return String.format(
                     Locale.ROOT,
                     "%.3f / %.3f / %.3f / %.3f",
-                    milliseconds(sorted[this.frames / 2]),
-                    milliseconds(sorted[place(95)]),
-                    milliseconds(sorted[place(99)]),
-                    milliseconds(sorted[this.frames - 1]));
+                    milliseconds(sorted[count / 2]),
+                    milliseconds(sorted[place(95, count)]),
+                    milliseconds(sorted[place(99, count)]),
+                    milliseconds(sorted[count - 1]));
         }
 
-        /** The place of the value that a percent of the frames do not pass. */
-        private int place(int percent) {
-            return Math.max(0, (int) Math.ceil(this.frames * percent / 100.0) - 1);
+        /** The place of the value that a percent of the values do not pass. */
+        private static int place(int percent, int count) {
+            return Math.max(0, (int) Math.ceil(count * percent / 100.0) - 1);
         }
 
-        private long[] sorted(long[] values) {
-            long[] sorted = Arrays.copyOf(values, this.frames);
+        private static long[] sorted(long[] values, int count) {
+            long[] sorted = Arrays.copyOf(values, count);
             Arrays.sort(sorted);
             return sorted;
         }

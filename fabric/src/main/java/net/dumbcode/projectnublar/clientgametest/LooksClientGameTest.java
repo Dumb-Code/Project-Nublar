@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -29,7 +30,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       end, an abundant one and a chimera; the first place of the Gallimimus sheet is empty. The
  *       colours are those of the approved sheet, the light differs. The eye of each is easy to
  *       find. The pale animals are white, cream or pink and never blue. The patches of the piebald,
- *       the vitiligo and the chimera need not lie where the older sheet has them.
+ *       the vitiligo and the chimera need not lie where the older sheet has them. The chimera has
+ *       another eye at each side: the one that the picture shows is its right one, and it is light
+ *       blue.
  *   <li>{@code f24_looks_patterns}: a male Tyrannosaurus from the side, and its head under each.
  *       First two rows: unchanged, extremities, splashes, rounded spots. Last two rows: mottled,
  *       frosting at a quarter of its spread, frosting at its end, face first. The shapes are those
@@ -53,6 +56,8 @@ public final class LooksClientGameTest implements FabricClientGameTest {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
             return;
         }
+        // Each fault is in the log once. One of an earlier test would hide it from this one.
+        context.runOnClient(_ -> RenderNotices.clear());
         try (LogLines log = LogLines.start();
                 TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
             StillAnimalScene scene = new StillAnimalScene(context, world);

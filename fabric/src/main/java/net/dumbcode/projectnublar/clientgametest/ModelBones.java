@@ -126,6 +126,44 @@ final class ModelBones {
         return found;
     }
 
+    /**
+     * Returns how much a bone turns against another one in some drawings, in blocks: the largest
+     * change of the distance between a corner of the one and a corner of the other. Two bones that
+     * only move together give 0, wherever the animal stands and turns.
+     *
+     * @param drawings drawings of one animal
+     * @param moving a bone with a cube
+     * @param fixed another bone with a cube
+     */
+    double bend(List<DrawnAnimal> drawings, String moving, String fixed) {
+        double[] least = null;
+        double[] most = null;
+        for (DrawnAnimal drawing : drawings) {
+            List<Vec3> body = drawing.corners(0);
+            List<Vec3> ends = cornersOf(body, Set.of(moving));
+            List<Vec3> starts = cornersOf(body, Set.of(fixed));
+            double[] ways = new double[ends.size() * starts.size()];
+            for (int i = 0; i < ways.length; i++) {
+                Vec3 end = ends.get(i / starts.size());
+                ways[i] = end.distanceTo(starts.get(i % starts.size()));
+            }
+            if (least == null) {
+                least = ways.clone();
+                most = ways.clone();
+            }
+            for (int i = 0; i < ways.length; i++) {
+                least[i] = Math.min(least[i], ways[i]);
+                most[i] = Math.max(most[i], ways[i]);
+            }
+        }
+        require(least != null, "There is no drawing");
+        double bend = 0;
+        for (int i = 0; i < least.length; i++) {
+            bend = Math.max(bend, most[i] - least[i]);
+        }
+        return bend;
+    }
+
     /** Returns the texture rectangles of the faces of a bone, in texels. */
     List<Rectangle> facesOf(String bone) {
         require(this.faces.containsKey(bone), "The model has no bone " + bone);

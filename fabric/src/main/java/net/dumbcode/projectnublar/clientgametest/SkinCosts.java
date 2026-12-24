@@ -44,7 +44,7 @@ final class SkinCosts {
 
     private static final int CEILING = 128;
 
-    private static final int WARM_UP_FRAMES = 60;
+    private static final int WARM_UP_FRAMES = 200;
     private static final int TIMED_FRAMES = 300;
     private static final int SKIN_FRAMES = 600;
 
