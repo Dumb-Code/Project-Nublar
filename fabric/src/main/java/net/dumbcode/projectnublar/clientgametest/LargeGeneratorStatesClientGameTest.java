@@ -258,6 +258,7 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
         Path there = site.still("f111b_s1_far");
         site.act(level -> level.removeBlock(HALF, false));
         site.context.waitFor(client -> client.level.getBlockState(HALF).isAir());
+        site.awaitRedraw();
         Path gone = site.still("f111b_s1_far_removed");
         Site.requireDrawn(there, gone, FAR_PICTURE_SHARE, FAR_CHANGED_PIXELS);
     }
@@ -268,6 +269,9 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
      */
     static final class Site {
         static final WindowSize WINDOW = new WindowSize(1920, 1080, 2);
+
+        /** One second for the client to draw a changed section again. */
+        private static final int REDRAW_TICKS = 20;
 
         /** The age at which the power-on show is over and the load has reached the client. */
         static final int RUNNING_AGE = 170;
@@ -453,6 +457,15 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
         /** Fits a box into the picture, seen from this direction. */
         void look(AABB box, Vec3 direction) {
             this.scene.look(box, direction);
+        }
+
+        /**
+         * Gives the client time to draw a removed block's section again. Beside Sodium the old
+         * section, with the block entity in it, stays in view for some frames.
+         */
+        void awaitRedraw() {
+            this.world.getConnection().waitForChunksRender();
+            this.context.waitTicks(REDRAW_TICKS);
         }
 
         /** Saves a picture with no HUD and no smoke. */

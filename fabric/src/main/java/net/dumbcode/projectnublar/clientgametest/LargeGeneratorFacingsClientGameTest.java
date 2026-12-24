@@ -194,6 +194,7 @@ public final class LargeGeneratorFacingsClientGameTest implements FabricClientGa
         Path there = site.still("f111b_s2_core_away");
         site.act(level -> level.removeBlock(CORE_AWAY, false));
         site.context.waitFor(client -> client.level.getBlockState(CORE_AWAY).isAir());
+        site.awaitRedraw();
         Path gone = site.still("f111b_s2_core_away_removed");
         Site.requireDrawn(there, gone, AWAY_PICTURE_SHARE, AWAY_CHANGED_PIXELS);
         site.thaw();
