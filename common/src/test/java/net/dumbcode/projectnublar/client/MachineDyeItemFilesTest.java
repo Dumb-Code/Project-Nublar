@@ -41,7 +41,7 @@ final class MachineDyeItemFilesTest {
                     "egg_printer_body",
                     "processor_base",
                     "basic_generator",
-                    "large_generator");
+                    "advanced_generator_chassis");
     private static final Set<String> GLASS = Set.of("incubator_lid", "egg_printer_body");
     private static final Map<String, String> SPRITES =
             Map.of(
@@ -53,7 +53,7 @@ final class MachineDyeItemFilesTest {
                     "egg_printer_base", "egg_printer_dye_mask",
                     "egg_printer_body", "egg_printer_glass_item_mask",
                     "processor_base", "processor_dye_mask",
-                    "large_generator", "large_generator_dye_mask");
+                    "advanced_generator_chassis", "large_generator_dye_mask");
 
     private static JsonObject read(Path root, String path) throws IOException {
         return JsonParser.parseString(Files.readString(root.resolve(path + ".json")))
@@ -183,6 +183,24 @@ final class MachineDyeItemFilesTest {
     }
 
     @Test
+    void eachPartItemHasItsModelAndTheChassisTakesTheDye() throws IOException {
+        assertPlain(definition("large_generator"), "item/large_generator");
+        assertFalse(Files.exists(ASSETS.resolve("models/item/large_generator_dye.json")));
+        for (String part : List.of("housing", "power_rack", "breaker_unit", "control_console")) {
+            String item = "advanced_generator_" + part;
+            assertPlain(definition(item), plain(item));
+            assertTrue(Files.isRegularFile(ASSETS.resolve("models/" + plain(item) + ".json")));
+        }
+        String chassis = "advanced_generator_chassis";
+        JsonObject select = definition(chassis);
+        assertEquals("projectnublar:body_dye", select.get("component").getAsString());
+        assertPlain(select.getAsJsonObject("fallback"), "item/advanced_generator_chassis");
+        for (var entry : select.getAsJsonArray("cases")) {
+            tints(chassis, entry.getAsJsonObject());
+        }
+    }
+
+    @Test
     void theAssembledAndMaxUpgradedDefinitionsHaveNoSelect() throws IOException {
         for (String machine : List.of("sequencer", "processor", "incubator", "egg_printer")) {
             JsonObject base = definition(machine + "_base");
@@ -217,8 +235,10 @@ final class MachineDyeItemFilesTest {
                         "basic_generator",
                         "2b6ef6da236efdfd33c56d371cf96bcf271417fa759863a991df55dc3f75dca2");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        for (String item : ITEMS) {
-            JsonObject fallback = definition(item).getAsJsonObject("fallback");
+        for (String item : hashes.keySet()) {
+            JsonObject fallback = item.equals("large_generator")
+                    ? definition(item)
+                    : definition(item).getAsJsonObject("fallback");
             assertNotNull(fallback, item);
             String path = fallback.get("model").getAsString();
             assertEquals(MOD + plain(item), path, item);

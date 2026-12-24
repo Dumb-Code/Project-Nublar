@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Map;
 import java.util.Objects;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
@@ -21,6 +22,7 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
@@ -42,6 +44,9 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -74,13 +79,15 @@ public class GeneratorBlock extends BaseEntityBlock {
     /** The light level of a burning Basic Generator, as a lit furnace's (spec F1.11). */
     public static final int LIT_LIGHT = 13;
 
+    private static final Map<Direction, VoxelShape> basicShapes =
+            Shapes.rotateHorizontal(Block.box(1, 0, 3.5, 15, 10.7, 12.5));
+
     private final Kind kind;
 
     /**
      * Makes a generator block of one kind. A Basic Generator gets {@link #LIT}, {@link #DYED}
      * and {@link #FACING}. It starts plain, unlit and facing north. Its model fills less than its
-     * cell, so it hides no neighbour's face and lets light through; its collision shape stays one
-     * full block.
+     * cell, so it hides no neighbour's face and lets light through.
      *
      * @param properties the block properties
      * @param kind which generator this is
@@ -99,6 +106,17 @@ public class GeneratorBlock extends BaseEntityBlock {
                     .setValue(LIT, false)
                     .setValue(DYED, false));
         }
+    }
+
+    @Override
+    protected VoxelShape getShape(
+            BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        // Vanilla uses this same shape for collision. The Creative Generator fills its block.
+        return kind == Kind.BASIC ? basicShape(state.getValue(FACING)) : Shapes.block();
+    }
+
+    static VoxelShape basicShape(Direction facing) {
+        return basicShapes.get(facing);
     }
 
     @Override

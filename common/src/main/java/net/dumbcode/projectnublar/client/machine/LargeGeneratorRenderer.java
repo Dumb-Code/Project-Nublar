@@ -11,6 +11,7 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,6 +19,7 @@ import java.util.WeakHashMap;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
+import net.dumbcode.projectnublar.block.LargeGeneratorParts;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.platform.Services;
@@ -138,9 +140,10 @@ public final class LargeGeneratorRenderer
             BlockEntityRenderState state,
             float partialTick) {
         View view = view(generator);
+        view.parts = generator.getBlockState().getValue(LargeGeneratorBlock.PARTS);
         generator.read(view.reading, partialTick);
         state.addGeckolibData(DYE, generator.dye());
-        state.addGeckolibData(TEXTURE, LargeGeneratorDisplay.powered(view.reading) ? LIT : DARK);
+        state.addGeckolibData(TEXTURE, lit(view.parts, view.reading) ? LIT : DARK);
         Level level = generator.getLevel();
         if (level instanceof ClientLevel client) {
             int stage =
@@ -191,7 +194,27 @@ public final class LargeGeneratorRenderer
             view.draws.lighting.keepLightWhileTurned(
                     pose.pump == null ? null : pose.pump.getBone());
         }
-        pose.update(view.reading, view.seconds);
+        pose.update(view.reading, view.seconds, view.parts);
+    }
+
+    static boolean lit(int parts, Reading reading) {
+        return parts == LargeGeneratorParts.FULL_MASK && LargeGeneratorDisplay.powered(reading);
+    }
+
+    // A named door or fitting can belong to a different item from its parent.
+    static int partOf(GeoBone bone) {
+        return switch (bone.name()) {
+            case "chassis" -> LargeGeneratorParts.CHASSIS;
+            case "body", "housing_skirt", "power_port_left", "power_port_right",
+                    "light_marker_left", "light_marker_right" -> LargeGeneratorParts.HOUSING;
+            case "door_left_front", "door_right_front" -> LargeGeneratorParts.POWER_RACK;
+            case "door_left_rear", "door_right_rear" -> LargeGeneratorParts.BREAKER_UNIT;
+            case "door_rear" -> LargeGeneratorParts.CONTROL_CONSOLE;
+            default -> {
+                GeoBone parent = bone.parent();
+                yield parent == null ? LargeGeneratorParts.CHASSIS : partOf(parent);
+            }
+        };
     }
 
     Pose newPose(BakedGeoModel model) {
@@ -254,6 +277,7 @@ public final class LargeGeneratorRenderer
         private final PosedDraw.Pool draws =
                 new PosedDraw.Pool(new BlockFaceLighting(Services.PLATFORM::blendsSlopedFaceShade));
         private Direction facing;
+        private int parts;
         private AABB box;
         private double seconds;
         private @Nullable Pose pose;
@@ -267,23 +291,20 @@ public final class LargeGeneratorRenderer
     /** Resolves a view's bones at setup. Only present bones take part in a deferred draw. */
     private static final class Binding {
         private static final int SEGMENTS = 7;
-        private final Map<String, GeoBone> byName;
-        private final List<BoneSnapshot> present = new ArrayList<>();
+        private final Map<String, BoneSnapshot> byName = new HashMap<>();
         private final List<String> missing = new ArrayList<>();
 
         Binding(BakedGeoModel model) {
-            byName = model.boneLookup().get();
+            model.boneLookup().get().forEach((name, bone) ->
+                    byName.put(name, BoneSnapshot.create(bone)));
         }
 
         private @Nullable BoneSnapshot bone(String name) {
-            GeoBone found = byName.get(name);
+            BoneSnapshot found = byName.get(name);
             if (found == null) {
                 missing.add(name);
-                return null;
             }
-            BoneSnapshot snapshot = BoneSnapshot.create(found);
-            present.add(snapshot);
-            return snapshot;
+            return found;
         }
 
         private @Nullable BoneSnapshot raised(String name, float z) {
@@ -305,6 +326,8 @@ public final class LargeGeneratorRenderer
         private static final int DRAWERS = 7;
         private final BakedGeoModel model;
         final List<BoneSnapshot> snapshots;
+        private final int[] requiredParts;
+        private int lastParts = LargeGeneratorParts.FULL_MASK;
         private final @Nullable BoneSnapshot screen;
         private final Display stored;
         private final Display output;
@@ -372,7 +395,25 @@ public final class LargeGeneratorRenderer
                         binding.bone("door_right_front"),
                         binding.bone("door_right_rear")
                     };
-            snapshots = List.copyOf(binding.present);
+            snapshots = List.copyOf(binding.byName.values());
+            requiredParts = new int[snapshots.size()];
+            for (int i = 0; i < snapshots.size(); i++) {
+                GeoBone bone = snapshots.get(i).getBone();
+                requiredParts[i] = needsAllParts(bone)
+                        ? LargeGeneratorParts.FULL_MASK : 1 << partOf(bone);
+            }
+        }
+
+        // The rear door and the drawer fronts stay in place when the readouts go dark.
+        private static boolean needsAllParts(GeoBone bone) {
+            for (GeoBone node = bone; node != null; node = node.parent()) {
+                String name = node.name();
+                if (name.equals("screen_content") || name.startsWith("light_")
+                        || name.startsWith("sector_") || name.startsWith("flag_")) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static BoneSnapshot[] headAndStatusLights(Binding binding) {
@@ -388,7 +429,14 @@ public final class LargeGeneratorRenderer
             };
         }
 
-        void update(Reading reading, double seconds) {
+        void update(Reading reading, double seconds, int parts) {
+            if (parts != lastParts) {
+                // Release the previous filter before the normal display rules set this pose.
+                for (int i = 0; i < snapshots.size(); i++) {
+                    show(snapshots.get(i), true);
+                }
+                lastParts = parts;
+            }
             show(screen, LargeGeneratorDisplay.screenShown(reading));
             stored.set(
                     LargeGeneratorDisplay.storedShown(reading),
@@ -419,6 +467,14 @@ public final class LargeGeneratorRenderer
             showAll(ports, LargeGeneratorDisplay.portLampsShown(reading));
             show(harness, LargeGeneratorDisplay.harnessShown(reading));
             moveParts(reading, seconds);
+            if (parts != LargeGeneratorParts.FULL_MASK) {
+                // Filter last. A lamp or a drawer update can otherwise show a missing part.
+                for (int i = 0; i < requiredParts.length; i++) {
+                    if ((parts & requiredParts[i]) != requiredParts[i]) {
+                        snapshots.get(i).skipRender(true);
+                    }
+                }
+            }
         }
 
         private void moveParts(Reading reading, double seconds) {

@@ -12,6 +12,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -189,14 +190,68 @@ class LargeGeneratorAssetsTest {
     }
 
     @Test
+    void onlyTheFlatBaseStaysOnTheChassis() throws IOException {
+        var byName = new JsonObject();
+        for (var entry : bones()) {
+            var bone = entry.getAsJsonObject();
+            byName.add(bone.get("name").getAsString(), bone);
+        }
+        var chassis = byName.getAsJsonObject("chassis");
+        var skirt = byName.getAsJsonObject("housing_skirt");
+        assertEquals("chassis", skirt.get("parent").getAsString());
+        assertEquals(chassis.get("pivot"), skirt.get("pivot"));
+        assertEquals(6, skirt.getAsJsonArray("cubes").size());
+        assertEquals(4, chassis.getAsJsonArray("cubes").size());
+        for (var element : chassis.getAsJsonArray("cubes")) {
+            var cube = element.getAsJsonObject();
+            assertEquals(0, cube.getAsJsonArray("origin").get(1).getAsDouble(), 0.0001);
+            assertEquals(4, cube.getAsJsonArray("size").get(1).getAsDouble(), 0.0001);
+        }
+    }
+
+    @Test
+    void theFiveItemPicturesUseTheUnpoweredCubesAndTheSameDisplay() throws IOException {
+        var assembled = json("models/item/large_generator.json");
+        var names = List.of("chassis", "housing", "power_rack", "breaker_unit", "control_console");
+        var counts = List.of(4, 24, 39, 61, 24);
+        var glow = texture("_glow");
+        List<JsonObject> remaining = new ArrayList<>();
+        for (var cube : assembled.getAsJsonArray("elements")) {
+            remaining.add(cube.getAsJsonObject().getAsJsonObject("faces"));
+        }
+        for (int part = 0; part < names.size(); part++) {
+            String name = names.get(part);
+            var item = json("models/item/advanced_generator_" + name + ".json");
+            assertEquals(assembled.get("parent"), item.get("parent"), name);
+            assertEquals(assembled.get("display"), item.get("display"), name);
+            assertEquals(assembled.get("textures"), item.get("textures"), name);
+            assertEquals(assembled.get("ambientocclusion"), item.get("ambientocclusion"), name);
+            checkUnlitItem(item, counts.get(part), glow);
+            for (var cube : item.getAsJsonArray("elements")) {
+                var element = cube.getAsJsonObject();
+                assertTrue(remaining.remove(element.getAsJsonObject("faces")), name);
+                if (name.equals("control_console")) {
+                    var turn = element.getAsJsonObject("rotation");
+                    assertEquals("y", turn.get("axis").getAsString());
+                    assertEquals(180, turn.get("angle").getAsInt());
+                }
+            }
+        }
+        assertTrue(remaining.isEmpty());
+    }
+
+    @Test
     void theItemModelHasNoLitBoneAndFitsOneBlock() throws IOException {
         JsonObject item = json("models/item/large_generator.json");
         JsonObject textures = item.getAsJsonObject("textures");
         assertEquals(DARK, textures.get("texture").getAsString());
         assertEquals(DARK, textures.get("particle").getAsString());
+        checkUnlitItem(item, 152, texture("_glow"));
+    }
+
+    private static void checkUnlitItem(JsonObject item, int count, BufferedImage glow) {
         JsonArray elements = item.getAsJsonArray("elements");
-        assertEquals(152, elements.size());
-        BufferedImage glow = texture("_glow");
+        assertEquals(count, elements.size());
         for (JsonElement element : elements) {
             JsonObject cube = element.getAsJsonObject();
             for (int axis = 0; axis < 3; axis++) {
@@ -228,7 +283,7 @@ class LargeGeneratorAssetsTest {
         return Math.round(uv.get(index).getAsFloat() * SIZE / BLOCK);
     }
 
-    private static JsonArray bones() throws IOException {
+    static JsonArray bones() throws IOException {
         return json("geckolib/models/block/large_generator.geo.json")
                 .getAsJsonArray("minecraft:geometry")
                 .get(0)

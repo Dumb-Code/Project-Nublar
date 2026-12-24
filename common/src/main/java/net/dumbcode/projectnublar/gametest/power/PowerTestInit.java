@@ -955,6 +955,10 @@ public final class PowerTestInit {
                 () -> GeneratorAssemblyGameTests::aSparePartOpensTheFinishedGenerator);
         TEST_FUNCTIONS.register("dyeandspongenamethemissinggeneratorpart",
                 () -> LargeGeneratorDyeGameTests::dyeAndSpongeNameTheMissingGeneratorPart);
+        TEST_FUNCTIONS.register("aplayerwalksonabarechassisandcannotwalkintoahousing",
+                () -> GeneratorShapeGameTests::aPlayerWalksOnABareChassisAndCannotWalkIntoAHousing);
+        TEST_FUNCTIONS.register("aplayerplacesachassiswithnoerror",
+                () -> GeneratorShapeGameTests::aPlayerPlacesAChassisWithNoError);
     }
 
     private PowerTestInit() {

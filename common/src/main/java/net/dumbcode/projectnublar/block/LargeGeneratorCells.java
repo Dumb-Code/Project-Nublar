@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.block;
 
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay.Vent;
@@ -8,8 +7,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The Large Generator's fixed footprint. Model coordinates start at the bottom centre, with
@@ -46,7 +47,6 @@ public final class LargeGeneratorCells {
     private static final double UNITS_PER_BLOCK = 16;
     private static final double RIGHT_CENTER = (WIDTH - 1) / 2.0;
     private static final double FORWARD_CENTER = (LENGTH - 1) / 2.0;
-    private static final double END_DEPTH = 11 / UNITS_PER_BLOCK;
     private static final double HIT_MARGIN = UNITS_PER_BLOCK / 64;
     private static final AABB PUMP_BOX = new AABB(14.5, 18.5, 4.5, 16, 26.5, 9);
     private static final AABB PUMP_TARGET = PUMP_BOX.inflate(HIT_MARGIN);
@@ -55,7 +55,8 @@ public final class LargeGeneratorCells {
             new SmokeVent(new Vec3(0, 32.1, 18.5), new Vec3(9, 0, 3.5), new Vec3(0, 1, 0));
     private static final SmokeVent LEFT = sideVent(-1);
     private static final SmokeVent RIGHT = sideVent(1);
-    private static final Cell[] cells = buildCells();
+    private static final BlockPos[] offsets = buildOffsets();
+    private static final CellShape[][] shapes = buildShapes();
 
     private LargeGeneratorCells() {
         throw new AssertionError("No instances");
@@ -103,27 +104,28 @@ public final class LargeGeneratorCells {
         return up * LAYER + forward * WIDTH + right;
     }
 
-    private record Cell(BlockPos offset, VoxelShape shape) {}
+    private record CellShape(VoxelShape outline, VoxelShape collision) {}
 
     /** Returns the cell on the other side of the same two-cell row. */
     public static int mirroredCell(int cell) {
         return Objects.checkIndex(cell, CELLS) ^ 1;
     }
 
-    private static Cell[] buildCells() {
-        Cell[] result = new Cell[FACINGS * CELLS];
-        // The end at the core keeps the front 11 pixels. The far end keeps the back 11.
-        Map<Direction, VoxelShape> ends =
-                Shapes.rotateHorizontal(Shapes.box(0, 0, 0, 1, 1, END_DEPTH));
+    /** Returns the outer face of a cable socket, or null for a cell without a socket. */
+    public static @Nullable Direction socketFace(Direction facing, int cell) {
+        checkFacing(facing);
+        return switch (Objects.checkIndex(cell, CELLS)) {
+            case PORT_LEFT_CELL -> facing.getCounterClockWise();
+            case PORT_RIGHT_CELL -> facing.getClockWise();
+            default -> null;
+        };
+    }
+
+    private static BlockPos[] buildOffsets() {
+        BlockPos[] result = new BlockPos[FACINGS * CELLS];
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             Direction side = facing.getClockWise();
             for (int forward = 0; forward < LENGTH; forward++) {
-                VoxelShape shape =
-                        switch (forward) {
-                            case 0 -> ends.get(facing);
-                            case LENGTH - 1 -> ends.get(facing.getOpposite());
-                            default -> Shapes.block();
-                        };
                 for (int up = 0; up < HEIGHT; up++) {
                     for (int right = 0; right < WIDTH; right++) {
                         BlockPos offset =
@@ -131,8 +133,66 @@ public final class LargeGeneratorCells {
                                         .relative(facing, forward)
                                         .relative(side, right)
                                         .above(up);
-                        result[index(facing, cell(right, forward, up))] = new Cell(offset, shape);
+                        result[index(facing, cell(right, forward, up))] = offset;
                     }
+                }
+            }
+        }
+        return result;
+    }
+
+    // Model pixels at rest. The small fittings share planes to keep the outline grid small.
+    private static VoxelShape[] partShapes() {
+        VoxelShape[] parts = new VoxelShape[LargeGeneratorParts.COUNT];
+        parts[LargeGeneratorParts.CHASSIS] = Shapes.or(
+                box(-14, 0, -27.25, 14, 4, 24),
+                box(-15, 0, 24, 15, 4, 27));
+        parts[LargeGeneratorParts.HOUSING] = Shapes.or(
+                box(-12.5, 4, -26, 12.5, 8, 16),
+                box(-13.5, 4, 16, 13.5, 8, 24),
+                box(-14.25, 8, -27.25, 14.25, 32.25, 25),
+                box(-11, 32.25, -24, 11, 33.125, -8),
+                box(-13.5, 10, 25, -9.5, 17, 26.25),
+                box(9.5, 10, 25, 13.5, 17, 26.25),
+                box(-16, 4, 4, -12.5, 12, 12),
+                box(12.5, 4, 4, 16, 12, 12));
+        parts[LargeGeneratorParts.POWER_RACK] = Shapes.or(
+                box(-15.75, 13, -19, -14.25, 30.5, -2),
+                box(14.25, 10, -19, 15.75, 30.5, -2));
+        parts[LargeGeneratorParts.BREAKER_UNIT] = Shapes.or(
+                box(-15.75, 13, 3, -14.25, 30.5, 20),
+                box(14.25, 13, 3, 16, 30.5, 20));
+        parts[LargeGeneratorParts.CONTROL_CONSOLE] = box(-9.5, 10, 25, 9.5, 30.5, 27);
+        return parts;
+    }
+
+    private static VoxelShape box(
+            double x1, double y1, double z1, double x2, double y2, double z2) {
+        return Shapes.create(new AABB(
+                toWorld(BlockPos.ZERO, Direction.NORTH, x1, y1, z1),
+                toWorld(BlockPos.ZERO, Direction.NORTH, x2, y2, z2)));
+    }
+
+    private static CellShape[][] buildShapes() {
+        VoxelShape[] parts = partShapes();
+        // Vanilla also queries states that cannot be built by hand.
+        CellShape[][] result = new CellShape[LargeGeneratorParts.FULL_MASK + 1][offsets.length];
+        for (int mask = 0; mask < result.length; mask++) {
+            VoxelShape whole = Shapes.empty();
+            for (int part = 0; part < parts.length; part++) {
+                if ((mask & (1 << part)) != 0) {
+                    whole = Shapes.or(whole, parts[part]);
+                }
+            }
+            var turned = Shapes.rotateHorizontal(whole);
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                for (int cell = 0; cell < CELLS; cell++) {
+                    int index = index(facing, cell);
+                    BlockPos offset = offsets[index];
+                    VoxelShape outline = turned.get(facing)
+                            .move(-offset.getX(), -offset.getY(), -offset.getZ());
+                    VoxelShape collision = Shapes.join(outline, Shapes.block(), BooleanOp.AND);
+                    result[mask][index] = new CellShape(outline, collision);
                 }
             }
         }
@@ -152,17 +212,22 @@ public final class LargeGeneratorCells {
 
     /** Returns the position of a cell for placement, use or setup. */
     public static BlockPos cellPos(BlockPos core, Direction facing, int cell) {
-        return core.offset(cells[index(facing, cell)].offset());
+        return core.offset(offsets[index(facing, cell)]);
     }
 
     /** Returns the core position from any cell for use or setup. */
     public static BlockPos corePos(BlockPos pos, Direction facing, int cell) {
-        return pos.subtract(cells[index(facing, cell)].offset());
+        return pos.subtract(offsets[index(facing, cell)]);
     }
 
-    /** Returns the cached collision and outline shape relative to the cell's block. */
-    public static VoxelShape shape(Direction facing, int cell) {
-        return cells[index(facing, cell)].shape();
+    /** Returns the whole fitted model relative to the cell under the crosshair. */
+    public static VoxelShape outline(int parts, Direction facing, int cell) {
+        return shapes[parts][index(facing, cell)].outline();
+    }
+
+    /** Returns only the part of the model inside this cell. A bare upper cell is empty. */
+    public static VoxelShape collision(int parts, Direction facing, int cell) {
+        return shapes[parts][index(facing, cell)].collision();
     }
 
     /** Returns the full bounds of all sixteen blocks for setup, including the inset ends. */

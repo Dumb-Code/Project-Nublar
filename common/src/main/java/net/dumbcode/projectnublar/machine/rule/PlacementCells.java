@@ -85,14 +85,19 @@ public final class PlacementCells {
         if (!level.getWorldBorder().isWithinBounds(pos) || !isFree(level, pos, loaded)) {
             return false;
         }
-        VoxelShape shape = state.getCollisionShape(level, pos, collision).move(pos);
+        VoxelShape local = state.getCollisionShape(level, pos, collision);
+        if (local.isEmpty()) {
+            return true;
+        }
+        VoxelShape shape = local.move(pos);
         return level.isUnobstructed(null, shape)
                 && (player == null || clearOfPlayer(shape, player.getBoundingBox()));
     }
 
-    // Each cell of the one-piece generator has one collision box.
+    // Intersect the occupied boxes only. A player in a gap does not block the cell.
     static boolean clearOfPlayer(VoxelShape shape, AABB player) {
-        return !shape.bounds().intersects(player);
+        return shape.isEmpty()
+                || !Shapes.joinIsNotEmpty(shape, Shapes.create(player), BooleanOp.AND);
     }
 
     /** Returns whether all cells can be placed when each cell has its own entity check. */

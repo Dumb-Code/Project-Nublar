@@ -96,7 +96,15 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     @Override
     protected VoxelShape getShape(
             BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return LargeGeneratorCells.shape(state.getValue(FACING), state.getValue(CELL));
+        return LargeGeneratorCells.outline(
+                state.getValue(PARTS), state.getValue(FACING), state.getValue(CELL));
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(
+            BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return LargeGeneratorCells.collision(
+                state.getValue(PARTS), state.getValue(FACING), state.getValue(CELL));
     }
 
     @Override

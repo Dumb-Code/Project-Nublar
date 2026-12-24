@@ -147,12 +147,13 @@ public class ModModelProvider extends ModelProvider {
         creativeGenerator(blockModels);
         basicGenerator(blockModels, itemModels);
         particleOnlyBlock(blockModels, BlockInit.LARGE_GENERATOR.get(), MACHINE_PARTICLE);
-        dyedCuboidItem(itemModels, BlockInit.LARGE_GENERATOR.get().asItem(),
-                DataComponentInit.BODY_DYE.get());
-        var assembled =
-                ModelLocationUtils.getModelLocation(BlockInit.LARGE_GENERATOR.get().asItem());
+        existingItemModel(itemModels, BlockInit.LARGE_GENERATOR.get().asItem());
         for (var part : ItemInit.ADVANCED_GENERATOR_PARTS) {
-            itemModels.itemModelOutput.accept(part.get(), ItemModelUtils.plainModel(assembled));
+            if (part.get() == ItemInit.ADVANCED_GENERATOR_CHASSIS.get()) {
+                dyedCuboidItem(itemModels, part.get(), DataComponentInit.BODY_DYE.get());
+            } else {
+                existingItemModel(itemModels, part.get());
+            }
         }
         powerConduit(blockModels, itemModels, BlockInit.POWER_CONDUIT.get(),
                 COPPER_CONDUIT_TEXTURE);

@@ -31,6 +31,31 @@ class PlacementCellsTest {
     }
 
     @Test
+    void aCellWithAnEmptyShapeIsFree() {
+        assertTrue(PlacementCells.clearOfPlayer(Shapes.empty(), new AABB(CORE)));
+    }
+
+    @Test
+    void aGapBetweenTwoBoxesOfAShapeIsFree() {
+        VoxelShape sides = Shapes.or(
+                Shapes.box(0, 0, 0, 0.125, 1, 1), Shapes.box(0.875, 0, 0, 1, 1, 1));
+        AABB player = new AABB(0.2, 0, 0.2, 0.8, 1.8, 0.8);
+        assertTrue(PlacementCells.clearOfPlayer(sides, player));
+        assertFalse(PlacementCells.clearOfPlayer(sides, player.move(-0.1, 0, 0)));
+        assertFalse(PlacementCells.clearOfPlayer(sides, player.move(0.1, 0, 0)));
+    }
+
+    @Test
+    void theCellsOfAHeldChassisAreAllFreeOnFreeGround() {
+        AABB player = new AABB(10.2, 64.25, -19.8, 10.8, 66.05, -19.2);
+        List<Cell> clear = generatorBeside(player, 1);
+        assertEquals(16, clear.size());
+        assertTrue(PlacementCells.canPlace(clear));
+        assertEquals(List.of(CORE), blocked(generatorBeside(player.move(0, -0.1, 0), 1)));
+        assertFalse(PlacementCells.canPlace(generatorBeside(player, 3)));
+    }
+
+    @Test
     void aFreeGroundGives16FreeCells() {
         List<Cell> cells = generator(Direction.NORTH, Set.of());
         assertEquals(16, cells.size());
@@ -86,10 +111,10 @@ class PlacementCellsTest {
 
         // A body just behind the inset end can share its cell, but cannot enter the block.
         AABB atCore = new AABB(CORE);
-        List<Cell> behind = generatorBeside(atCore.move(0, 0, 0.75));
+        List<Cell> behind = generatorBeside(atCore.move(0, 0, 0.75), 31);
         assertTrue(blocked(behind).isEmpty());
         assertTrue(PlacementCells.canPlace(behind));
-        List<Cell> inside = generatorBeside(atCore);
+        List<Cell> inside = generatorBeside(atCore, 31);
         assertEquals(List.of(CORE), blocked(inside));
         assertFalse(PlacementCells.canPlace(inside));
 
@@ -139,13 +164,14 @@ class PlacementCellsTest {
                 (cell, pos) -> free(pos, stone));
     }
 
-    private static List<Cell> generatorBeside(AABB player) {
+    private static List<Cell> generatorBeside(AABB player, int parts) {
         return PlacementCells.check(
                 LargeGeneratorCells.CELLS,
                 cell -> LargeGeneratorCells.cellPos(CORE, Direction.NORTH, cell),
                 (cell, pos) ->
                         PlacementCells.clearOfPlayer(
-                                LargeGeneratorCells.shape(Direction.NORTH, cell).move(pos),
+                                LargeGeneratorCells.collision(parts, Direction.NORTH, cell)
+                                        .move(pos),
                                 player));
     }
 

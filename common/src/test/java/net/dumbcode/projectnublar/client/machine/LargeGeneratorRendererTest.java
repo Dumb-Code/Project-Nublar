@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.machine;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -167,7 +168,7 @@ class LargeGeneratorRendererTest {
         var renderer = renderer();
         var model = bake();
         var pose = renderer.newPose(model);
-        pose.update(ride(), 0.01);
+        pose.update(ride(), 0.01, 31);
         var pool = new PosedDraw.Pool(new BlockFaceLighting(() -> false));
         pool.bind(pose.snapshots);
         var pass =
@@ -244,28 +245,87 @@ class LargeGeneratorRendererTest {
     void everyBoneNameOfThePoseIsInTheGeoFile() throws IOException {
         var model = bake();
         Set<String> expected = new HashSet<>(model.boneLookup().get().keySet());
-        // The chassis and these other parts never need their own transform or visibility.
-        expected.removeAll(
-                Set.of(
-                        "root",
-                        "chassis",
-                        "button_charge",
-                        "power_port_left",
-                        "power_port_right",
-                        "door_rear",
-                        "digits_stored",
-                        "digits_fuel",
-                        "roof_hatch",
-                        "logo_roof"));
         var pose = renderer().newPose(model);
         Set<String> names = new HashSet<>();
         for (BoneSnapshot snapshot : pose.snapshots) {
             String name = snapshot.getBone().name();
             assertTrue(names.add(name), name);
         }
-        // 42 segments, seven drawers, 17 lamps and 23 other moving or hidden bones.
-        assertEquals(89, names.size());
         assertEquals(expected, names);
+    }
+
+    @Test
+    void everyBoneBelongsToOnePart() throws IOException {
+        int[] count = new int[5];
+        for (var bone : bake().boneLookup().get().values()) {
+            count[LargeGeneratorRenderer.partOf(bone)]++;
+        }
+        assertArrayEquals(new int[] {4, 20, 9, 9, 58}, count);
+    }
+
+    @Test
+    void aBoneOfTheListKeepsItsPartUnderAParentOfAnotherPart() throws IOException {
+        var bones = bake().boneLookup().get();
+        var groups = List.of(
+                List.of("root", "chassis", "light_head_left", "light_head_right"),
+                List.of("body", "housing_skirt", "power_port_left", "power_port_right",
+                        "light_marker_left", "light_marker_right", "light_port_left", "roof_hatch"),
+                List.of("door_left_front", "door_right_front", "sector_7"),
+                List.of("door_left_rear", "door_right_rear", "breaker_pump", "button_charge",
+                        "light_harness"),
+                List.of("door_rear", "display_stored", "digit_output_tens_a", "screen_bolt_off"));
+        for (int part = 0; part < groups.size(); part++) {
+            for (String name : groups.get(part)) {
+                assertEquals(part, LargeGeneratorRenderer.partOf(bones.get(name)), name);
+            }
+        }
+    }
+
+    @Test
+    void theRendererHidesTheBonesOfEachMissingPartInAllNineSets() throws IOException {
+        var pose = renderer().newPose(bake());
+        var bones = byName(pose);
+        for (int mask : List.of(31, 1, 3, 7, 11, 15, 19, 23, 27, 31)) {
+            pose.update(ride(), 0.01, mask);
+            for (var snapshot : pose.snapshots) {
+                int part = LargeGeneratorRenderer.partOf(snapshot.getBone());
+                if ((mask & (1 << part)) == 0) {
+                    assertTrue(snapshot.isHidden(), mask + " " + snapshot.getBone().name());
+                }
+            }
+            assertFalse(bones.get("chassis").isHidden());
+            assertEquals((mask & 2) == 0, bones.get("body").isHidden());
+            assertEquals((mask & 2) == 0, bones.get("housing_skirt").isHidden());
+            assertEquals((mask & 2) == 0, bones.get("power_port_left").isHidden());
+            assertEquals((mask & 4) == 0, bones.get("door_right_front").isHidden());
+            assertEquals((mask & 8) == 0, bones.get("breaker_pump").isHidden());
+            assertEquals((mask & 16) == 0, bones.get("door_rear").isHidden());
+        }
+        assertFalse(bones.get("sector_7").isHidden());
+        assertFalse(bones.get("screen_bolt_overload").isHidden());
+    }
+
+    @Test
+    void anUnfinishedGeneratorShowsNoLightAndNoDisplay() throws IOException {
+        var pose = renderer().newPose(bake());
+        var bones = byName(pose);
+        var powered = ride();
+        pose.update(powered, 0.01, 31);
+        assertTrue(LargeGeneratorRenderer.lit(31, powered));
+        assertFalse(bones.get("screen_content").isHidden());
+        assertFalse(bones.get("light_head_left").isHidden());
+        for (int mask : List.of(1, 3, 7, 11, 15, 19, 23, 27)) {
+            pose.update(powered, 0.01, mask);
+            assertFalse(LargeGeneratorRenderer.lit(mask, powered));
+            assertFalse(LargeGeneratorRenderer.lit(mask, afterPowerLoss(3)));
+            bones.forEach((name, bone) -> {
+                if (name.startsWith("light_") || name.startsWith("sector_")
+                        || name.startsWith("display_") || name.startsWith("screen_")
+                        || name.startsWith("digit") || name.startsWith("meter_")) {
+                    assertTrue(bone.isHidden(), mask + " " + name);
+                }
+            });
+        }
     }
 
     @Test
@@ -280,9 +340,9 @@ class LargeGeneratorRendererTest {
                         "button_close",
                         "breaker_pump");
         var pose = renderer().newPose(model);
-        pose.update(ride(), 0.01);
+        pose.update(ride(), 0.01, 31);
         var parts = byName(pose);
-        assertEquals(82, parts.size());
+        assertEquals(model.boneLookup().get().keySet(), parts.keySet());
         assertFalse(parts.containsKey("door_left_front"));
         assertFalse(parts.containsKey("meter_output"));
         assertFalse(parts.get("light_port_right").isHidden());
@@ -296,7 +356,7 @@ class LargeGeneratorRendererTest {
         var model = bake();
         var riding = renderer.newPose(model);
         var tripped = renderer.newPose(model);
-        riding.update(ride(), 0.01);
+        riding.update(ride(), 0.01, 31);
         Reading trip =
                 new Reading()
                         .set(
@@ -313,7 +373,7 @@ class LargeGeneratorRendererTest {
                                 500,
                                 40,
                                 100);
-        tripped.update(trip, 0.01);
+        tripped.update(trip, 0.01, 31);
 
         var first = byName(riding);
         var second = byName(tripped);
@@ -350,19 +410,19 @@ class LargeGeneratorRendererTest {
     void theThreeDisplaysGoDarkInOrderOnTheSamePose() throws IOException {
         var pose = renderer().newPose(bake());
         var parts = byName(pose);
-        pose.update(ride(), 0);
+        pose.update(ride(), 0, 31);
         assertFalse(parts.get("display_stored").isHidden());
         assertFalse(parts.get("meter_stored").isHidden());
-        pose.update(afterPowerLoss(3), 0);
+        pose.update(afterPowerLoss(3), 0, 31);
         assertTrue(parts.get("display_stored").isHidden());
         assertFalse(parts.get("display_output").isHidden());
         assertFalse(parts.get("display_fuel").isHidden());
         assertTrue(parts.get("meter_stored").isHidden());
         assertEquals(1, parts.get("meter_stored").getScaleY(), EPSILON);
-        pose.update(afterPowerLoss(7), 0);
+        pose.update(afterPowerLoss(7), 0, 31);
         assertTrue(parts.get("display_output").isHidden());
         assertFalse(parts.get("display_fuel").isHidden());
-        pose.update(afterPowerLoss(12), 0);
+        pose.update(afterPowerLoss(12), 0, 31);
         assertTrue(parts.get("display_fuel").isHidden());
     }
 
@@ -376,9 +436,9 @@ class LargeGeneratorRendererTest {
         var pose = renderer().newPose(bake());
         var pump = byName(pose).get("breaker_pump");
         assertEquals("door_right_rear", pump.getBone().parent().name());
-        pose.update(pumpStroke(0), 0);
+        pose.update(pumpStroke(0), 0, 31);
         assertEquals(0, pump.getRotZ(), EPSILON);
-        pose.update(pumpStroke(3.4F), .17);
+        pose.update(pumpStroke(3.4F), .17, 31);
         assertEquals(Math.toRadians(29), pump.getRotZ(), EPSILON);
         assertEquals(0, pump.getRotX(), EPSILON);
         assertEquals(0, pump.getRotY(), EPSILON);
@@ -409,10 +469,10 @@ class LargeGeneratorRendererTest {
                                 500,
                                 60,
                                 100);
-        pose.update(starting, 0);
+        pose.update(starting, 0, 31);
         assertEquals(0.24, parts.get("button_close").getTranslateX(), EPSILON);
         assertEquals(0, parts.get("button_open").getTranslateX(), EPSILON);
-        pose.update(ride(), 0);
+        pose.update(ride(), 0, 31);
         assertEquals(0, parts.get("button_close").getTranslateX(), EPSILON);
     }
 
