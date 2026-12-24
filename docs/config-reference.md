@@ -161,7 +161,6 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `editing.starting_edit_slots` | `2` | int, 0..100 (starting edit slots per species on each drive) | 11.6 | F1.5 |
 | `editing.special_slot_thresholds` | `[50, 75, 100]` | list of 3 ints, 0..100, not falling (base DNA % per special slot) | 11.6 | F1.5 |
 | `editing.variation_percent` | `8.0` | double, 0.0..50.0 (± % of each clone stat; tuned in playtest) | 11.6 | F1.5 |
-| `editing.morph_chance` | `0.05` | double, 0.0..1.0 (albino or melanistic chance) | 11.6 | F1.5 |
 | `editing.slider_range.at_edit_threshold` | `10` | int, 0..100 (gene slider ± % at the edit threshold) | 11.6 | F1.5 |
 | `editing.slider_range.at_full` | `30` | int, 0..100 (gene slider ± % at 100 % DNA) | 11.6 | F1.5 |
 | `editing.preview_censor_below` | `30` | int, 0..100 (base DNA % below which the preview is black) | 11.6 | F1.5 |

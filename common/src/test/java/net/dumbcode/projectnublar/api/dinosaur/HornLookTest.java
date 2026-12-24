@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@link HornLook}: the horn set and the horn colour that a Triceratops shows (D571, D921). A pick
- * of the player wins, and a part with no pick comes from the animal's UUID by the rule that every
- * animal of an older save has its horns from.
+ * of the player wins, and a part with no pick and no saved roll comes from the animal's UUID by the
+ * rule that every animal of an older save has its horns from.
  */
 class HornLookTest {
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000d001");
@@ -99,9 +99,11 @@ class HornLookTest {
         assertEquals(EditVerdict.LOOK_CLOSED, check(horns(null, "pink")));
     }
 
+    /** Checks the horns of an animal with these picks and with no horns saved at its hatch. */
     private static void assertHorns(int set, int colour, LookChoices look, UUID animal) {
-        assertEquals(set, HornLook.set(look, animal), () -> "the horn set of " + animal);
-        assertEquals(colour, HornLook.colour(look, animal), () -> "the horn colour of " + animal);
+        DinoData genome = new DinoData().withLookChoices(look);
+        assertEquals(set, HornLook.set(genome, animal), () -> "the horn set of " + animal);
+        assertEquals(colour, HornLook.colour(genome, animal), () -> "the horn colour of " + animal);
     }
 
     /** The look with these picks; null for a part with none. */

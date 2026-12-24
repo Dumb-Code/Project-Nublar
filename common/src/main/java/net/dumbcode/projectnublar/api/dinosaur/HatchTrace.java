@@ -93,8 +93,6 @@ public record HatchTrace(
                 + roll.sizeFactor()
                 + " gender="
                 + animal.gender()
-                + " morph="
-                + roll.morph()
                 + " colours="
                 + colourLine()
                 + " riskBehaviour="

@@ -1908,7 +1908,6 @@ public final class GrowthGameTests {
                         new CloneVariation(
                                 Map.of(GeneInit.SPEED.get(), factor),
                                 none.sizeFactor(),
-                                none.morph(),
                                 none.gender(),
                                 none.riskBehaviour(),
                                 none.randomGenePercents(),
@@ -1923,7 +1922,6 @@ public final class GrowthGameTests {
                         new CloneVariation(
                                 none.statFactors(),
                                 factor,
-                                none.morph(),
                                 none.gender(),
                                 none.riskBehaviour(),
                                 none.randomGenePercents(),

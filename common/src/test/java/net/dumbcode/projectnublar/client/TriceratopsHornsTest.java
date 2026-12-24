@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
@@ -43,8 +44,9 @@ class TriceratopsHornsTest {
      * {@code Dinosaur.hornSet} and {@code hornColour} give the renderer.
      */
     private static TriceratopsHorns shownOn(LookChoices look, UUID animal) {
-        int hornSet = HornLook.set(look, animal);
-        int hornColour = HornLook.colour(look, animal);
+        DinoData genome = new DinoData().withLookChoices(look);
+        int hornSet = HornLook.set(genome, animal);
+        int hornColour = HornLook.colour(genome, animal);
         TriceratopsHorns shown = null;
         for (int set = 1; set <= TriceratopsHorns.SETS; set++) {
             for (int colour = 0; colour < TriceratopsHorns.COLOURS.size(); colour++) {

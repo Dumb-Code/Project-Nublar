@@ -51,7 +51,6 @@ class EditingConfigTest {
                                 "editing.starting_edit_slots",
                                 SPECIAL_SLOTS,
                                 "editing.variation_percent",
-                                "editing.morph_chance",
                                 "editing.slider_range.at_edit_threshold",
                                 "editing.slider_range.at_full",
                                 "editing.preview_censor_below",
@@ -91,7 +90,6 @@ class EditingConfigTest {
         assertInt("starting_edit_slots", 2, 0, 100);
         assertEquals(DEFAULT_SLOTS, defaultOf(SPECIAL_SLOTS));
         assertDouble("variation_percent", 8.0, 0.0, 50.0);
-        assertDouble("morph_chance", 0.05, 0.0, 1.0);
         assertInt("slider_range.at_edit_threshold", 10, 0, 100);
         assertInt("slider_range.at_full", 30, 0, 100);
         assertInt("preview_censor_below", 30, 0, 100);
@@ -226,7 +224,6 @@ class EditingConfigTest {
                 d.startingEditSlots(),
                 d.specialSlotThresholds(),
                 d.variationPercent(),
-                d.morphChance(),
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),
@@ -250,7 +247,6 @@ class EditingConfigTest {
                 d.startingEditSlots(),
                 d.specialSlotThresholds(),
                 d.variationPercent(),
-                d.morphChance(),
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),

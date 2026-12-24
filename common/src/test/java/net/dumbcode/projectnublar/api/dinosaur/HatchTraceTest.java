@@ -55,7 +55,6 @@ class HatchTraceTest {
             CloneVariation roll = hatch.rolled().variation();
             assertTrue(line.contains("sizeFactor=" + roll.sizeFactor()));
             assertTrue(line.contains("gender=" + hatch.rolled().gender()));
-            assertTrue(line.contains("morph=" + roll.morph()));
             assertTrue(line.contains("riskBehaviour=" + roll.riskBehaviour()));
         }
     }
@@ -86,7 +85,6 @@ class HatchTraceTest {
                 new CloneVariation(
                         Map.of(Genes.byName("speed"), 1.03),
                         0.97,
-                        Morph.NONE,
                         Optional.of(Gender.MALE),
                         RiskBehaviour.LONER,
                         Map.of(Genes.byName("strength"), -2.5),
@@ -110,7 +108,7 @@ class HatchTraceTest {
                         + " egg=00000000-0000-0000-0000-000000000001"
                         + " baby=d9e44f0e-fb79-31f3-8162-373ffbc277c0"
                         + " variation={speed=1.03} randomGenePercents={strength=-2.5}"
-                        + " sizeFactor=0.97 gender=MALE morph=NONE"
+                        + " sizeFactor=0.97 gender=MALE"
                         + " colours={plain/body=#012ABC saturation=80 opacity=90 tint=70"
                         + " FROM_DRIVE,"
                         + " sorna/body=#503020 saturation=100 opacity=100 tint=100 ROLLED}"

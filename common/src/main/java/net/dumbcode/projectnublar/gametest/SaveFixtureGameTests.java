@@ -27,7 +27,6 @@ import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
@@ -692,7 +691,6 @@ public final class SaveFixtureGameTests {
                         GeneInit.STRENGTH.get(),
                         stats.get("strength").getAsDouble()),
                 data.get("sizeFactor").getAsDouble(),
-                Morph.valueOf(data.get("morph").getAsString().toUpperCase(Locale.ROOT)),
                 Optional.of(
                         Gender.valueOf(data.get("gender").getAsString().toUpperCase(Locale.ROOT))),
                 RiskBehaviour.valueOf(

@@ -16,32 +16,33 @@ import net.dumbcode.projectnublar.api.gene.Genes;
  *
  * @param statFactors the factor of each stat gene, near 1; a gene with no factor has 1
  * @param sizeFactor the factor of the animal's size
- * @param morph the colour morph
  * @param gender the rolled gender; empty before the hatch
  * @param riskBehaviour the odd behaviour of a risky genome, or {@link RiskBehaviour#NONE}
  * @param randomGenePercents the percent that a random-gene donor gave each number gene (D578)
  * @param layerColours the natural colour that the palette roll gave each layer that the player did
  *     not colour, by its variant and name (D811); the player's colours lie over them, and they use
  *     no edit slot
+ * @param horns the horns of a species that has them; empty for every other one, and for an animal
+ *     that shows the horns of its UUID ({@link HornLook})
+ * @param yellowTips whether the horns have yellow tips
+ * @param coloursEdited whether the animal is a clone of a lab egg that a player coloured
+ * @param pigmentLook how strong the pigment conditions are and where the patches lie
  */
 public record CloneVariation(
         Map<Genes.Gene, Double> statFactors,
         double sizeFactor,
-        Morph morph,
         Optional<Gender> gender,
         RiskBehaviour riskBehaviour,
         Map<Genes.Gene, Double> randomGenePercents,
-        Map<VariantLayer, LayerColour> layerColours) {
+        Map<VariantLayer, LayerColour> layerColours,
+        Optional<RolledHorns> horns,
+        boolean yellowTips,
+        boolean coloursEdited,
+        PigmentLook pigmentLook) {
     /** Nothing rolled: the value of an egg's genome, and of an animal saved before F1.5. */
     public static final CloneVariation EMPTY =
             new CloneVariation(
-                    Map.of(),
-                    1,
-                    Morph.NONE,
-                    Optional.empty(),
-                    RiskBehaviour.NONE,
-                    Map.of(),
-                    Map.of());
+                    Map.of(), 1, Optional.empty(), RiskBehaviour.NONE, Map.of(), Map.of());
 
     /**
      * Gene name to value. A name passes through {@link IdRedirects#gene}, then resolves through
@@ -54,8 +55,9 @@ public record CloneVariation(
 
     /**
      * The saved form; every key is optional and a missing key reads as the value of {@link #EMPTY}.
-     * An unknown morph, gender or risk behaviour name reads as its default. More than {@link
-     * DinoData#MAX_LAYER_COLOURS} layer colours, or a layer twice, fails the decode.
+     * An unknown gender or risk behaviour name reads as its default, and horns that do not decode
+     * read as none. More than {@link DinoData#MAX_LAYER_COLOURS} layer colours, a layer twice, or a
+     * pigment look with a number outside its bound fails the decode.
      */
     public static final Codec<CloneVariation> CODEC =
             RecordCodecBuilder.create(instance ->
@@ -66,9 +68,6 @@ public record CloneVariation(
                                     Codec.DOUBLE
                                             .optionalFieldOf("sizeFactor", 1.0)
                                             .forGetter(CloneVariation::sizeFactor),
-                                    Morph.CODEC
-                                            .lenientOptionalFieldOf("morph", Morph.NONE)
-                                            .forGetter(CloneVariation::morph),
                                     Gender.CODEC
                                             .lenientOptionalFieldOf("gender")
                                             .forGetter(CloneVariation::gender),
@@ -81,7 +80,19 @@ public record CloneVariation(
                                             .forGetter(CloneVariation::randomGenePercents),
                                     LayerColours.CODEC
                                             .optionalFieldOf("layerColours", Map.of())
-                                            .forGetter(CloneVariation::layerColours))
+                                            .forGetter(CloneVariation::layerColours),
+                                    RolledHorns.CODEC
+                                            .lenientOptionalFieldOf("horns")
+                                            .forGetter(CloneVariation::horns),
+                                    Codec.BOOL
+                                            .optionalFieldOf("yellowTips", false)
+                                            .forGetter(CloneVariation::yellowTips),
+                                    Codec.BOOL
+                                            .optionalFieldOf("coloursEdited", false)
+                                            .forGetter(CloneVariation::coloursEdited),
+                                    PigmentLook.CODEC
+                                            .optionalFieldOf("pigmentLook", PigmentLook.NONE)
+                                            .forGetter(CloneVariation::pigmentLook))
                             .apply(instance, CloneVariation::new));
 
     /**
@@ -93,11 +104,39 @@ public record CloneVariation(
      */
     public CloneVariation {
         statFactors = Map.copyOf(statFactors);
-        Objects.requireNonNull(morph, "morph");
         Objects.requireNonNull(gender, "gender");
         Objects.requireNonNull(riskBehaviour, "riskBehaviour");
         randomGenePercents = Map.copyOf(randomGenePercents);
         layerColours = LayerColours.checked(layerColours);
+        Objects.requireNonNull(horns, "horns");
+        Objects.requireNonNull(pigmentLook, "pigmentLook");
+    }
+
+    /**
+     * Makes the values of an animal with no rolled horns, no yellow tips, no colour of a player and
+     * no pigment look. The record names the components.
+     *
+     * @throws IllegalArgumentException if the canonical constructor refuses a value
+     * @throws NullPointerException if a component, a map key or a map value is null
+     */
+    public CloneVariation(
+            Map<Genes.Gene, Double> statFactors,
+            double sizeFactor,
+            Optional<Gender> gender,
+            RiskBehaviour riskBehaviour,
+            Map<Genes.Gene, Double> randomGenePercents,
+            Map<VariantLayer, LayerColour> layerColours) {
+        this(
+                statFactors,
+                sizeFactor,
+                gender,
+                riskBehaviour,
+                randomGenePercents,
+                layerColours,
+                Optional.empty(),
+                false,
+                false,
+                PigmentLook.NONE);
     }
 
     /** Returns true when nothing was rolled: the genome has not hatched. */
@@ -120,5 +159,36 @@ public record CloneVariation(
         Map<String, Double> names = new HashMap<>();
         genes.forEach((gene, value) -> names.put(gene.name(), value));
         return names;
+    }
+
+    /**
+     * The horns that a hatch gave an animal. An id that {@link HornLook} does not list, such as one
+     * of another version, gives the animal the horns of its UUID. Immutable.
+     *
+     * @param set the horn set, one of {@link HornLook#SETS}
+     * @param colour the horn colour, one of {@link HornLook#COLOURS}
+     */
+    public record RolledHorns(String set, String colour) {
+        /** The saved form; both keys must be there. */
+        static final Codec<RolledHorns> CODEC =
+                RecordCodecBuilder.create(instance ->
+                        instance.group(
+                                        VariantLayer.ID.fieldOf("set").forGetter(RolledHorns::set),
+                                        VariantLayer.ID
+                                                .fieldOf("colour")
+                                                .forGetter(RolledHorns::colour))
+                                .apply(instance, RolledHorns::new));
+
+        /**
+         * Checks the ids.
+         *
+         * @throws NullPointerException if an id is null
+         * @throws IllegalArgumentException if an id is empty or longer than {@link
+         *     VariantLayer#MAX_ID_LENGTH}
+         */
+        public RolledHorns {
+            VariantLayer.checkId("set", set);
+            VariantLayer.checkId("colour", colour);
+        }
     }
 }

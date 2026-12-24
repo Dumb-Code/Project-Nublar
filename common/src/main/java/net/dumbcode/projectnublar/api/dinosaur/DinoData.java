@@ -48,7 +48,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>Items carry it as the {@link DataComponentInit#DINO_DATA} component, saved through
  * {@link #CODEC}; every key name below is a frozen save contract. F1.5 adds the layer colours, the
  * gender choice, the look choices, the rolled variation and the source drive under keys of their
- * own, each optional (it replaces ruling P128: the colours are saved and synced now). The
+ * own, each optional (it replaces ruling P128: the colours are saved and synced now). The pigment
+ * genes and the DNA shares of the fossil biomes that favour a condition have such keys too. The
  * final-gene cache is not saved, so it takes no part in {@link #equals}; the {@code version} read
  * from a save takes no part either, so a stack saved before a version change still stacks with the
  * same data saved now (ruling P122).
@@ -70,6 +71,8 @@ public class DinoData {
     private static final String LOOK_KEY = "look";
     private static final String VARIATION_KEY = "variation";
     private static final String SOURCE_DRIVE_KEY = "sourceDrive";
+    private static final String PIGMENT_KEY = "pigment";
+    private static final String PIGMENT_PULL_KEY = "pigmentPull";
 
     /**
      * The most layer colours a genome holds, each under its {@link VariantLayer} (D811). Today's
@@ -369,7 +372,8 @@ public class DinoData {
     public void setLayerColours(Map<VariantLayer, LayerColour> colours) {
         EditFields fields = editFields;
         setEditFields(new EditFields(colours, fields.genderChoice(), fields.genderSure(),
-                fields.look(), fields.variation(), fields.sourceDrive()));
+                fields.look(), fields.variation(), fields.sourceDrive(), fields.pigment(),
+                fields.pigmentPull()));
     }
 
     /** Sets the F1.5 fields and works out again what the renderer reads from them each frame. */
@@ -429,7 +433,8 @@ public class DinoData {
     public DinoData withGenderChoice(GenderChoice choice, boolean sure) {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), choice, sure, fields.look(),
-                fields.variation(), fields.sourceDrive()));
+                fields.variation(), fields.sourceDrive(), fields.pigment(),
+                fields.pigmentPull()));
     }
 
     /** Returns the looks that the player picked; {@link LookChoices#NONE} when none. */
@@ -446,7 +451,8 @@ public class DinoData {
     public DinoData withLookChoices(LookChoices look) {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
-                fields.genderSure(), look, fields.variation(), fields.sourceDrive()));
+                fields.genderSure(), look, fields.variation(), fields.sourceDrive(),
+                fields.pigment(), fields.pigmentPull()));
     }
 
     /** Returns what the hatch rolled; {@link CloneVariation#EMPTY} before the hatch. */
@@ -463,7 +469,59 @@ public class DinoData {
     public DinoData withVariation(CloneVariation variation) {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
-                fields.genderSure(), fields.look(), variation, fields.sourceDrive()));
+                fields.genderSure(), fields.look(), variation, fields.sourceDrive(),
+                fields.pigment(), fields.pigmentPull()));
+    }
+
+    /**
+     * Returns whether the animal is a clone that a player coloured: the lab egg that it hatched
+     * from held a colour of the player. False before the hatch and for a bred young.
+     */
+    public boolean coloursEdited() {
+        return editFields.variation().coloursEdited();
+    }
+
+    /**
+     * Returns the pigment genes, which decide whether the animal is an albino or has another
+     * pigment condition; {@link PigmentGenes#NORMAL} for a genome with none. A young gets one copy
+     * of each gene from each parent.
+     */
+    public PigmentGenes pigment() {
+        return editFields.pigment();
+    }
+
+    /**
+     * Returns a copy of this genome with {@code genes} as its pigment genes.
+     *
+     * @param genes the pigment genes
+     * @return the new genome; this one does not change
+     */
+    public DinoData withPigment(PigmentGenes genes) {
+        EditFields fields = editFields;
+        return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
+                fields.genderSure(), fields.look(), fields.variation(), fields.sourceDrive(),
+                genes, fields.pigmentPull()));
+    }
+
+    /**
+     * Returns how much of the DNA comes from biomes that raise the chance of a pigment condition
+     * at the hatch; {@link PigmentPull#NONE} for a genome that no run of a Sequencer wrote it in.
+     */
+    public PigmentPull pigmentPull() {
+        return editFields.pigmentPull();
+    }
+
+    /**
+     * Returns a copy of this genome with {@code pull} as the pull of its fossil biomes.
+     *
+     * @param pull the DNA shares of the favouring biomes
+     * @return the new genome; this one does not change
+     */
+    public DinoData withPigmentPull(PigmentPull pull) {
+        EditFields fields = editFields;
+        return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
+                fields.genderSure(), fields.look(), fields.variation(), fields.sourceDrive(),
+                fields.pigment(), pull));
     }
 
     /**
@@ -483,22 +541,25 @@ public class DinoData {
     public DinoData withSourceDrive(UUID drive) {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
-                fields.genderSure(), fields.look(), fields.variation(), Optional.of(drive)));
+                fields.genderSure(), fields.look(), fields.variation(), Optional.of(drive),
+                fields.pigment(), fields.pigmentPull()));
     }
 
     /**
      * Returns the genome that a bred young of this animal hatches from: a copy with no rolled
      * values, the gender choice Random (not sure), no old gender gene and no named variant: its
-     * name and genes are this animal's alone, and the skin stays (D800). The young's own hatch
-     * roll ({@link CloneRoll}) then gives it a gender at even odds, as for an unedited egg,
-     * whatever gender this genome picked, held or rolled.
+     * name and genes are this animal's alone, and the skin stays (D800). The pigment genes stay
+     * too, but not the pull of the fossil biomes, which acts on a clone from a drive only. The
+     * young's own hatch roll ({@link CloneRoll}) then gives it a gender at even odds, as for an
+     * unedited egg, whatever gender this genome picked, held or rolled.
      *
      * @return the new genome; this one does not change
      */
     public DinoData toBredYoung() {
         EditFields fields = editFields;
         DinoData young = withEditFields(new EditFields(fields.layerColours(), GenderChoice.RANDOM,
-                false, fields.look(), CloneVariation.EMPTY, fields.sourceDrive()));
+                false, fields.look(), CloneVariation.EMPTY, fields.sourceDrive(),
+                fields.pigment(), PigmentPull.NONE));
         // The roll keeps an old gene's gender (a creative-tab egg); with no gene it flips a coin.
         young.advancedGenes.remove(GENDER_GENE);
         return NamedVariants.withoutName(young);
@@ -926,7 +987,7 @@ public class DinoData {
 
     /**
      * The fields that F1.5 adds: what the Edit tab picks, the drive that the server's check names
-     * and what the hatch rolls. Immutable.
+     * and what the hatch rolls; and the pigment genes. Immutable.
      *
      * @param layerColours the colour of each coloured layer by its variant and name, at most
      *     {@link #MAX_LAYER_COLOURS}; never an unset colour
@@ -935,17 +996,22 @@ public class DinoData {
      * @param look the look choices
      * @param variation what the hatch rolled
      * @param sourceDrive the drive of the last checked edit
+     * @param pigment the pigment genes
+     * @param pigmentPull the DNA shares of the biomes that favour a pigment condition
      */
     private record EditFields(Map<VariantLayer, LayerColour> layerColours,
                               GenderChoice genderChoice, boolean genderSure, LookChoices look,
-                              CloneVariation variation, Optional<UUID> sourceDrive) {
+                              CloneVariation variation, Optional<UUID> sourceDrive,
+                              PigmentGenes pigment, PigmentPull pigmentPull) {
         /** Nothing picked, rolled or named: the value of a genome saved before F1.5. */
         static final EditFields NONE = new EditFields(Map.of(), GenderChoice.RANDOM, false,
-                LookChoices.NONE, CloneVariation.EMPTY, Optional.empty());
+                LookChoices.NONE, CloneVariation.EMPTY, Optional.empty(), PigmentGenes.NORMAL,
+                PigmentPull.NONE);
 
         /**
-         * The F1.5 keys, each optional. Too many layer colours, a key twice or a percent outside 0
-         * to 100 fails the decode; an unknown gender choice reads as Random.
+         * The keys, each optional. Too many layer colours, a key twice, a percent outside 0 to 100
+         * or a share of the pull outside 0 to 1 fails the decode; an unknown gender choice reads
+         * as Random.
          */
         static final MapCodec<EditFields> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -961,7 +1027,11 @@ public class DinoData {
                         CloneVariation.CODEC.optionalFieldOf(VARIATION_KEY, CloneVariation.EMPTY)
                                 .forGetter(EditFields::variation),
                         UUIDUtil.CODEC.optionalFieldOf(SOURCE_DRIVE_KEY)
-                                .forGetter(EditFields::sourceDrive)
+                                .forGetter(EditFields::sourceDrive),
+                        PigmentGenes.CODEC.optionalFieldOf(PIGMENT_KEY, PigmentGenes.NORMAL)
+                                .forGetter(EditFields::pigment),
+                        PigmentPull.CODEC.optionalFieldOf(PIGMENT_PULL_KEY, PigmentPull.NONE)
+                                .forGetter(EditFields::pigmentPull)
                 ).apply(instance, EditFields::new));
 
         /**
@@ -974,6 +1044,8 @@ public class DinoData {
             Objects.requireNonNull(look, "look");
             Objects.requireNonNull(variation, "variation");
             Objects.requireNonNull(sourceDrive, "sourceDrive");
+            Objects.requireNonNull(pigment, "pigment");
+            Objects.requireNonNull(pigmentPull, "pigmentPull");
         }
     }
 }

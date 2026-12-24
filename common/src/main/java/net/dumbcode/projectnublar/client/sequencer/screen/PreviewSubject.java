@@ -6,9 +6,11 @@ import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DonorTint;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.NamedVariants;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.world.entity.EntityDimensions;
@@ -101,10 +103,10 @@ final class PreviewSubject<A> {
      * Returns the genome that the preview's animal shows for a candidate: the one of {@link
      * #shownGenome(DinoData)}, in a copy that holds the tints of its donors ({@link
      * DonorTint#preview}, D878) as rolled layer colours. So each layer with no colour of the
-     * player's shows its donors at once, and the player's colours lie over the tints. Below 100 %
-     * DNA the copy has the variant of the Variant row ({@link VariantPicks#shownVariant}), which
-     * the biome decides. The candidate does not change, so the genome that the page sends holds no
-     * rolled value and no such variant.
+     * player's shows its donors at once, and the player's colours lie over the tints. The copy has
+     * the variant that the clone gets, which the biome can decide, and the layer picks of the
+     * candidate. The candidate does not change, so the genome that the page sends holds no rolled
+     * value and no such variant.
      *
      * @param candidate the candidate genome
      * @param sources what the page knows besides the candidate
@@ -126,12 +128,15 @@ final class PreviewSubject<A> {
         return withRolled(shown, shown.variation().gender().orElse(null), tints);
     }
 
-    /** The candidate, or a copy with the variant of the Variant row when that is another one. */
+    /**
+     * The candidate, or a copy with the variant that the biome of the drive's DNA gives: the rule
+     * by which the server prints the egg ({@link NamedVariants#withBiomeVariant}). It changes the
+     * variant only, so the preview keeps the layers that the player picked.
+     */
     private static DinoData withShownVariant(DinoData candidate, EditModel.Sources sources) {
-        String variant = VariantPicks.shownVariant(candidate, sources);
-        return variant.equals(candidate.lookChoices().phenotype().modelVariant())
-                ? candidate
-                : ChoiceList.phenotype(candidate, VariantPicks.whole(variant));
+        EditContext context =
+                new EditContext(sources.drive(), sources.table(), sources.gates(), sources.base());
+        return NamedVariants.withBiomeVariant(candidate, context);
     }
 
     /**
@@ -173,11 +178,14 @@ final class PreviewSubject<A> {
                 new CloneVariation(
                         rolled.statFactors(),
                         rolled.sizeFactor(),
-                        rolled.morph(),
                         Optional.ofNullable(gender),
                         rolled.riskBehaviour(),
                         rolled.randomGenePercents(),
-                        colours));
+                        colours,
+                        rolled.horns(),
+                        rolled.yellowTips(),
+                        rolled.coloursEdited(),
+                        rolled.pigmentLook()));
     }
 
     /**

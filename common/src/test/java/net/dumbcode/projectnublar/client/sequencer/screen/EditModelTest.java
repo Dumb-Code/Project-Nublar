@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -31,6 +33,9 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -88,17 +93,26 @@ class EditModelTest {
                     List.of(VariantLayer.OWN_SET),
                     List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
 
-    /** The one-set stand-in with male Stripes too, for a mixed look's layer picks (D811). */
+    /**
+     * A stand-in with a second skin set, which no fossil of these tests gives, and male Stripes in
+     * both sets, for a mixed look's layer picks (D811).
+     */
     private static final BaseSpecies STRIPED =
             new BaseSpecies(
                     true,
                     false,
                     false,
-                    List.of(VariantLayer.OWN_SET),
+                    List.of(VariantLayer.OWN_SET, "sorna"),
                     List.of(
                             new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null),
                             new BaseSpecies.ColourLayer(
-                                    VariantLayer.ownSet("stripes"), Gender.MALE)));
+                                    VariantLayer.ownSet("stripes"), Gender.MALE)),
+                    BaseSpecies.LookLists.NONE,
+                    List.of(),
+                    Map.of(),
+                    List.of(),
+                    List.of(set(VariantLayer.OWN_SET), set("sorna")),
+                    (set, model, sex) -> sex == Gender.MALE ? List.of(stripes()) : List.of());
 
     private static Genes.Gene immunity;
     private static Genes.Gene speed;
@@ -666,7 +680,8 @@ class EditModelTest {
                         .withLayerColours(Map.of(BASE_LAYER, LayerColour.of(TURTLE_RGB)))
                         .withLookChoices(look);
         genome.setGeneValue(immunity, 5);
-        EditModel model = model(genome, colouredDrive(100).withHatch(base), STRIPED);
+        DriveData drive = colouredDrive(100).withHatch(base).withHatch(base, "sorna");
+        EditModel model = model(genome, drive, STRIPED);
 
         assertFalse(model.isGenderSure());
         assertEquals(EditVerdict.OK, model.verdictAgainst(genome));
@@ -801,6 +816,48 @@ class EditModelTest {
                 ColourRules.donorColours(null, colourless, null, DIM));
     }
 
+    // The animal of the preview.
+
+    /**
+     * The preview has the skin set that the clone gets and the layers that the player picked. Below
+     * 100 % DNA the set is the one of the fossils, here the base set; at 100 % it is the pick.
+     */
+    @Test
+    void thePreviewKeepsThePickedLayers() {
+        LayerPicks layers =
+                new LayerPicks(
+                        Map.of("base", "sorna"), List.of(new VariantLayer("sorna", "stripes")));
+        Phenotype mixed =
+                new Phenotype(Optional.of("sorna"), Optional.empty(), Optional.of(layers));
+        DinoData candidate = ChoiceList.phenotype(baseOnly(), mixed);
+        for (double percent : List.of(90.0, 100.0)) {
+            EditModel.Sources sources = model(candidate, drive(percent), STRIPED).sources();
+            Phenotype shown =
+                    PreviewSubject.shownGenome(candidate, sources).lookChoices().phenotype();
+            assertEquals(percent < 100 ? "" : "sorna", shown.modelVariant(), "the skin set");
+            assertEquals(Optional.of(layers), shown.layers(), "the layers at " + percent);
+        }
+    }
+
+    /** The animal of the card shows the other sex and keeps the rest of what its hatch rolled. */
+    @Test
+    void theOtherSexKeepsTheRolledLook() {
+        DinoData male = baseOnly().withVariation(rolledLook("male"));
+        DinoData shown = PreviewSubject.withShownGender(male, Gender.FEMALE);
+        assertEquals(rolledLook("female"), shown.variation());
+    }
+
+    private static CloneVariation rolledLook(String gender) {
+        String saved =
+                """
+                {"gender": "%s", "riskBehaviour": "loner", "yellowTips": true,
+                 "horns": {"set": "horn2", "colour": "grey"}, "coloursEdited": true,
+                 "pigmentLook": {"main": {"strength": 0.8}}}\
+                """;
+        JsonObject json = JsonParser.parseString(saved.formatted(gender)).getAsJsonObject();
+        return CloneVariation.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+    }
+
     // Fixtures.
 
     private static EditModel model(DinoData candidate, DriveData drive) {
@@ -866,7 +923,6 @@ class EditModelTest {
                 GATES.startingEditSlots(),
                 GATES.specialSlotThresholds(),
                 GATES.variationPercent(),
-                GATES.morphChance(),
                 GATES.sliderRangeAtEditThreshold(),
                 GATES.sliderRangeAtFull(),
                 GATES.previewCensorBelow(),
@@ -895,6 +951,15 @@ class EditModelTest {
         genome.setBaseDino(base);
         genome.setBasePercentage(100);
         return genome;
+    }
+
+    private static SpeciesLayers.Layer stripes() {
+        return new SpeciesLayers.Layer(
+                "stripes", SpeciesLayers.Kind.PATTERN, 2, null, false, null, List.of());
+    }
+
+    private static SkinSet set(String id) {
+        return new SkinSet(id, id, List.of(), Optional.empty(), new SkinNumbers(2, 1, 2, 8, 16), 1);
     }
 
     /** A drive with an id, {@code basePercent} of the base, and all of the turtle and wolf. */

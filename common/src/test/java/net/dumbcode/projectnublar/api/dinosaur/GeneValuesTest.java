@@ -376,7 +376,7 @@ class GeneValuesTest {
 
     private static CloneVariation randomGenes(Map<Genes.Gene, Double> percents) {
         return new CloneVariation(
-                Map.of(), 1, Morph.NONE, Optional.empty(), RiskBehaviour.NONE, percents, Map.of());
+                Map.of(), 1, Optional.empty(), RiskBehaviour.NONE, percents, Map.of());
     }
 
     private static GeneTable tableOf(Map<EntityType<?>, GeneData> animals) {

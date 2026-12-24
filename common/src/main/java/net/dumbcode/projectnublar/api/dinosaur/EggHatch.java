@@ -45,14 +45,21 @@ public final class EggHatch {
         return random(eggId).nextDouble() < rate;
     }
 
-    /** Rolls success first, then rolls a successful clone from the same random source. */
+    /**
+     * Rolls success first, then rolls a successful clone from the same random source. The roll
+     * knows the id of the baby, which gives a Triceratops its horns.
+     */
     public static Result roll(
             DinoData eggGenome, SpeciesData species, UUID eggId, EggOrigin origin) {
         Objects.requireNonNull(eggGenome, "eggGenome");
         RandomSource random = random(eggId);
         boolean hatched = random.nextDouble() < rate(species, origin);
-        DinoData rolled = hatched ? CloneRoll.roll(eggGenome, species, origin, random) : eggGenome;
-        return new Result(hatched, rolled, babyId(eggId));
+        UUID babyId = babyId(eggId);
+        DinoData rolled =
+                hatched
+                        ? CloneRoll.roll(eggGenome, species, HatchInput.of(babyId, origin), random)
+                        : eggGenome;
+        return new Result(hatched, rolled, babyId);
     }
 
     /** Returns the egg's read-only component if its base is a registered dinosaur. */

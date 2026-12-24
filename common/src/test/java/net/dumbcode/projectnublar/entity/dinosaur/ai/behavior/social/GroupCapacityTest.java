@@ -9,7 +9,6 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -83,7 +82,7 @@ class GroupCapacityTest {
 
     private static CloneVariation statFactors(Map<Genes.Gene, Double> factors) {
         return new CloneVariation(
-                factors, 1, Morph.NONE, Optional.empty(), RiskBehaviour.NONE, Map.of(), Map.of());
+                factors, 1, Optional.empty(), RiskBehaviour.NONE, Map.of(), Map.of());
     }
 
     private static GeneFactors factorsOf(DinoData genome) {

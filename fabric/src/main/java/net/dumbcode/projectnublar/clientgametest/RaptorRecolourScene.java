@@ -18,7 +18,6 @@ import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -230,7 +229,6 @@ final class RaptorRecolourScene {
                 new CloneVariation(
                         Map.of(),
                         1,
-                        Morph.NONE,
                         Optional.empty(),
                         RiskBehaviour.NONE,
                         Map.of(),

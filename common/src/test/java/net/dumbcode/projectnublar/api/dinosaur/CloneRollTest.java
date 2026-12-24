@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.GeneData;
@@ -35,8 +36,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@link CloneRoll}: the hatch roll that makes each clone of one genome differ: the stat and size
- * factors, the gender, the morph, the layer colours, the risk behaviour and a random-gene donor's
- * percents. The roll never changes the egg's genome.
+ * factors, the gender, the layer colours, the risk behaviour and a random-gene donor's percents.
+ * The roll never changes the egg's genome. {@link RolledLookTest} has the horns.
  */
 class CloneRollTest {
     private static final int ROLLS = 1000;
@@ -79,6 +80,12 @@ class CloneRollTest {
 
     /** {@link #WIDE} on the other side of the hue circle. */
     private static final Palette COLD = palette(200, 220, 40, 60, 40, 60, 10);
+
+    /** The default numbers of the server file; the species of this test have no horns. */
+    private static final CloneRoll.Numbers DEFAULTS =
+            numbers(EditGates.DEFAULTS, RiskCoefficients.DEFAULTS, ColourGates.DEFAULTS);
+
+    private static final UUID BABY = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
 
     private static final Genes.Gene SIZE = gene("size");
     private static final Genes.Gene GENDER = gene("gender");
@@ -194,7 +201,7 @@ class CloneRollTest {
             assertHsl(naturalBody(centred, seed), 30, 50, 50);
         }
 
-        DinoData hatched = rollWithoutMorph(egg(), centred, 9);
+        DinoData hatched = roll(egg(), centred, 9);
         assertHsl(hatched.variation().layerColours().get(BODY), 30, 50, 50);
     }
 
@@ -211,28 +218,11 @@ class CloneRollTest {
         RandomSource random = RandomSource.create(7);
 
         for (int i = 0; i < ROLLS; i++) {
-            DinoData hatched = rollWithoutMorph(egg(), species, random);
+            DinoData hatched = roll(egg(), species, random);
             Palette expected =
                     hatched.variation().gender().orElseThrow() == Gender.MALE ? male : female;
             double[] hsl = hslOf(hatched.variation().layerColours().get(BODY).rgb());
             assertTrue(isInside(hsl, expected), "roll " + i + " gave hue " + hsl[0]);
-        }
-    }
-
-    @Test
-    void aMorphReplacesThePaletteResult() {
-        SpeciesData species = species(layer(BODY, WIDE), layer(BELLY, WIDE));
-        LayerColour picked = LayerColour.of(0x336699);
-        DinoData egg = egg().withLayerColours(Map.of(BELLY, picked));
-        EditGates alwaysMorph = gates(EditGates.DEFAULTS.variationPercent(), 1.0);
-        RandomSource random = RandomSource.create(3);
-
-        for (int i = 0; i < ROLLS; i++) {
-            DinoData hatched = roll(egg, species, alwaysMorph, RiskCoefficients.DEFAULTS, random);
-            assertNotEquals(Morph.NONE, hatched.variation().morph());
-            assertEquals(Map.of(), hatched.variation().layerColours(), "a morph rolled colours");
-            assertTrue(hatched.colourOf("body").isUnset(), "a morph rolled a palette colour");
-            assertEquals(picked, hatched.colourOf("belly"), "a morph lost the player's colour");
         }
     }
 
@@ -271,8 +261,7 @@ class CloneRollTest {
 
         // A source that the player coloured: the outline follows the player's colour.
         LayerColour picked = LayerColour.of(rgbOf(300, 60, 50));
-        DinoData hatched =
-                rollWithoutMorph(egg().withLayerColours(Map.of(BODY, picked)), species, 6);
+        DinoData hatched = roll(egg().withLayerColours(Map.of(BODY, picked)), species, 6);
         assertEquals(picked, hatched.colourOf("body"));
         assertHsl(hatched.colourOf("outline"), 320, 50, 42);
     }
@@ -285,7 +274,7 @@ class CloneRollTest {
         RandomSource random = RandomSource.create(7);
 
         for (int i = 0; i < ROLLS; i++) {
-            DinoData hatched = rollWithoutMorph(egg, species, random);
+            DinoData hatched = roll(egg, species, random);
             assertEquals(Map.of(BELLY, picked), hatched.layerColours(), "the player's colours");
             assertEquals(Set.of(BODY), hatched.variation().layerColours().keySet());
             assertEquals(picked, hatched.colourOf("belly"));
@@ -297,7 +286,7 @@ class CloneRollTest {
     void aLayerWithNoPaletteStaysUnset() {
         SpeciesData species = species(layer(BODY, WIDE));
 
-        DinoData hatched = rollWithoutMorph(egg(), species, 8);
+        DinoData hatched = roll(egg(), species, 8);
 
         assertFalse(hatched.colourOf("body").isUnset());
         assertTrue(hatched.colourOf("belly").isUnset(), "a layer with no palette got a colour");
@@ -351,7 +340,7 @@ class CloneRollTest {
         }
     }
 
-    /** One seed with no morph, risk behaviour or family, so the mix changes no random draw. */
+    /** One seed with no risk behaviour or family, so the mix changes no random draw. */
     private static DinoData rollWithNoRisk(DinoData genome, SpeciesData species) {
         ColourGates d = ColourGates.DEFAULTS;
         ColourGates noFamily =
@@ -362,21 +351,18 @@ class CloneRollTest {
                         d.minDifference(),
                         d.maxDraws(),
                         d.donorTintStrength());
-        return CloneRoll.roll(
+        return rollWith(
                 genome,
                 species,
                 EggOrigin.LAB,
-                gates(EditGates.DEFAULTS.variationPercent(), 0),
-                abnormal(0, 0),
-                noFamily,
+                numbers(EditGates.DEFAULTS, abnormal(0, 0), noFamily),
                 RandomSource.create(22));
     }
 
     /**
      * The player gave the body nearly the colour of the base. A clone of a lab egg holds the moved
      * body among its player's colours, and the egg's genome keeps its own. A bred young keeps both
-     * colours that it inherited, and so does a morph, whose roll stops before the colours. The
-     * origin changes no draw before them.
+     * colours that it inherited. The origin changes no draw before them.
      */
     @Test
     void aNudgedColourOfThePlayerIsInTheCloneOnly() {
@@ -386,16 +372,9 @@ class CloneRollTest {
                 Map.of(BASE, LayerColour.of(0x806040), BODY, LayerColour.of(0x886440));
         DinoData egg = egg().withLayerColours(picked);
         DinoData before = egg.copy();
-        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
 
-        DinoData clone = rollFrom(EggOrigin.LAB, egg, species, noMorph);
-        DinoData young = rollFrom(EggOrigin.NEST, egg, species, noMorph);
-        DinoData morph =
-                rollFrom(
-                        EggOrigin.LAB,
-                        egg,
-                        species,
-                        gates(EditGates.DEFAULTS.variationPercent(), 1.0));
+        DinoData clone = rollFrom(EggOrigin.LAB, egg, species);
+        DinoData young = rollFrom(EggOrigin.NEST, egg, species);
 
         assertEquals(before, egg, "the egg's genome changed");
         assertEquals(Set.of(BASE, BODY), clone.layerColours().keySet());
@@ -404,22 +383,13 @@ class CloneRollTest {
         assertEquals(clone.layerColours().get(BODY), clone.colourOf("body"));
         assertEquals(Set.of(BELLY), clone.variation().layerColours().keySet());
         assertEquals(picked, young.layerColours());
-        assertEquals(picked, morph.layerColours());
         assertEquals(clone.variation().statFactors(), young.variation().statFactors());
         assertEquals(clone.variation().sizeFactor(), young.variation().sizeFactor());
         assertEquals(clone.variation().gender(), young.variation().gender());
     }
 
-    private static DinoData rollFrom(
-            EggOrigin origin, DinoData genome, SpeciesData species, EditGates gates) {
-        return CloneRoll.roll(
-                genome,
-                species,
-                origin,
-                gates,
-                RiskCoefficients.DEFAULTS,
-                ColourGates.DEFAULTS,
-                RandomSource.create(32));
+    private static DinoData rollFrom(EggOrigin origin, DinoData genome, SpeciesData species) {
+        return rollWith(genome, species, origin, DEFAULTS, RandomSource.create(32));
     }
 
     /**
@@ -462,7 +432,7 @@ class CloneRollTest {
         egg.setGeneValue(SPEED, 20);
         egg.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), 25);
 
-        DinoData hatched = rollWithoutMorph(egg, species, 21);
+        DinoData hatched = roll(egg, species, 21);
 
         assertFalse(hatched.colourOf("body").isUnset(), "the body got no natural colour");
         assertEquals(egg.editCount(), hatched.editCount(), "the edit count");
@@ -478,7 +448,7 @@ class CloneRollTest {
     @Test
     void everyStatFactorStaysInsideTheVariationPercent() {
         assertFactorsInside(EditGates.DEFAULTS, 0.08);
-        assertFactorsInside(gates(20, EditGates.DEFAULTS.morphChance()), 0.20);
+        assertFactorsInside(gates(20), 0.20);
     }
 
     private static void assertFactorsInside(EditGates gates, double variation) {
@@ -581,7 +551,6 @@ class CloneRollTest {
                 new CloneVariation(
                         Map.of(),
                         0.90,
-                        Morph.NONE,
                         Optional.of(Gender.MALE),
                         RiskBehaviour.NONE,
                         Map.of(),
@@ -724,19 +693,11 @@ class CloneRollTest {
         Palette female = palette(30, 35, 27, 28, 38, 40, 10);
         SpeciesData species =
                 species(sexLayer(BODY, Gender.MALE, male), sexLayer(BODY, Gender.FEMALE, female));
-        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
         int males = 0;
 
         for (int i = 0; i < MANY_ROLLS; i++) {
             DinoData young =
-                    CloneRoll.roll(
-                            mother.toBredYoung(),
-                            species,
-                            EggOrigin.NEST,
-                            noMorph,
-                            RiskCoefficients.DEFAULTS,
-                            ColourGates.DEFAULTS,
-                            random);
+                    rollWith(mother.toBredYoung(), species, EggOrigin.NEST, DEFAULTS, random);
             boolean isMale = young.gender() == Gender.MALE;
             double[] hsl = hslOf(young.variation().layerColours().get(BODY).rgb());
             assertTrue(isInside(hsl, isMale ? male : female), "young " + i + " hue " + hsl[0]);
@@ -829,15 +790,7 @@ class CloneRollTest {
 
         for (int i = 0; i < ROLLS; i++) {
             Map<Genes.Gene, Double> percents =
-                    CloneRoll.roll(
-                                    egg,
-                                    species(),
-                                    EggOrigin.LAB,
-                                    EditGates.DEFAULTS,
-                                    RiskCoefficients.DEFAULTS,
-                                    ColourGates.DEFAULTS,
-                                    villager,
-                                    random)
+                    CloneRoll.roll(egg, species(), hatch(EggOrigin.LAB), DEFAULTS, villager, random)
                             .variation()
                             .randomGenePercents();
             assertEquals(Set.copyOf(numberGenes()), percents.keySet());
@@ -851,15 +804,7 @@ class CloneRollTest {
         DinoData cow = egg();
         cow.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), 25);
         CloneVariation plain =
-                CloneRoll.roll(
-                                cow,
-                                species(),
-                                EggOrigin.LAB,
-                                EditGates.DEFAULTS,
-                                RiskCoefficients.DEFAULTS,
-                                ColourGates.DEFAULTS,
-                                villager,
-                                random)
+                CloneRoll.roll(cow, species(), hatch(EggOrigin.LAB), DEFAULTS, villager, random)
                         .variation();
         assertEquals(Map.of(), plain.randomGenePercents(), "a donor outside the tag");
     }
@@ -880,15 +825,7 @@ class CloneRollTest {
 
         for (int i = 0; i < ROLLS; i++) {
             Map<Genes.Gene, Double> percents =
-                    CloneRoll.roll(
-                                    egg,
-                                    species(),
-                                    EggOrigin.LAB,
-                                    EditGates.DEFAULTS,
-                                    RiskCoefficients.DEFAULTS,
-                                    ColourGates.DEFAULTS,
-                                    villager,
-                                    random)
+                    CloneRoll.roll(egg, species(), hatch(EggOrigin.LAB), DEFAULTS, villager, random)
                             .variation()
                             .randomGenePercents();
             for (double percent : percents.values()) {
@@ -897,38 +834,6 @@ class CloneRollTest {
             }
         }
         assertTrue(furthest > 14, "the rolls never came near ±15: " + furthest);
-    }
-
-    /**
-     * Rabbit DNA at the most share adds {@code editing.rabbit_albino_chance}, here 0.2, and only
-     * albino (D579).
-     */
-    @Test
-    void fullRabbitDnaAddsTheConfiguredAlbinoChance() {
-        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0, 0.2);
-        DinoData rabbit = egg();
-        rabbit.addEntity(new DinoData.EntityInfo(EntityTypes.RABBIT, null), 50);
-        RandomSource random = RandomSource.create(20);
-        int albino = 0;
-
-        for (int i = 0; i < MANY_ROLLS; i++) {
-            Morph morph =
-                    roll(rabbit, species(), noMorph, RiskCoefficients.DEFAULTS, random)
-                            .variation()
-                            .morph();
-            assertNotEquals(Morph.MELANISTIC, morph, "rabbit DNA gave a melanistic morph");
-            if (morph == Morph.ALBINO) {
-                albino++;
-            }
-            assertEquals(
-                    Morph.NONE,
-                    roll(egg(), species(), noMorph, RiskCoefficients.DEFAULTS, random)
-                            .variation()
-                            .morph(),
-                    "a morph with a morph chance of 0 and no rabbit");
-        }
-        // 20 % of 10,000 is 2,000; ±200 is five standard deviations.
-        assertTrue(albino >= 1800 && albino <= 2200, "albino " + albino + " in " + MANY_ROLLS);
     }
 
     // Helpers
@@ -960,17 +865,6 @@ class CloneRollTest {
         return roll(genome, species, RandomSource.create(seed));
     }
 
-    /** A roll with a morph chance of 0: a morph would replace the palette roll. */
-    private static DinoData rollWithoutMorph(DinoData genome, SpeciesData species, long seed) {
-        return rollWithoutMorph(genome, species, RandomSource.create(seed));
-    }
-
-    private static DinoData rollWithoutMorph(
-            DinoData genome, SpeciesData species, RandomSource random) {
-        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
-        return roll(genome, species, noMorph, RiskCoefficients.DEFAULTS, random);
-    }
-
     private static DinoData roll(DinoData genome, SpeciesData species, RandomSource random) {
         return roll(genome, species, EditGates.DEFAULTS, RiskCoefficients.DEFAULTS, random);
     }
@@ -981,8 +875,28 @@ class CloneRollTest {
             EditGates gates,
             RiskCoefficients coefficients,
             RandomSource random) {
-        return CloneRoll.roll(
-                genome, species, EggOrigin.LAB, gates, coefficients, ColourGates.DEFAULTS, random);
+        CloneRoll.Numbers numbers = numbers(gates, coefficients, ColourGates.DEFAULTS);
+        return rollWith(genome, species, EggOrigin.LAB, numbers, random);
+    }
+
+    /** A roll with no random-gene donor: a unit test has no bound entity tags. */
+    private static DinoData rollWith(
+            DinoData genome,
+            SpeciesData species,
+            EggOrigin origin,
+            CloneRoll.Numbers numbers,
+            RandomSource random) {
+        return CloneRoll.roll(genome, species, hatch(origin), numbers, type -> false, random);
+    }
+
+    /** The hatch of an egg; the id of the baby changes nothing for a species with no horns. */
+    private static HatchInput hatch(EggOrigin origin) {
+        return HatchInput.of(BABY, origin);
+    }
+
+    private static CloneRoll.Numbers numbers(
+            EditGates gates, RiskCoefficients risk, ColourGates colours) {
+        return new CloneRoll.Numbers(gates, risk, colours, 0);
     }
 
     /**
@@ -1081,17 +995,8 @@ class CloneRollTest {
                 weight);
     }
 
-    /** {@link EditGates#DEFAULTS} with another variation percent and morph chance. */
-    private static EditGates gates(double variationPercent, double morphChance) {
-        return gates(variationPercent, morphChance, EditGates.DEFAULTS.rabbitAlbinoChance());
-    }
-
-    /**
-     * {@link EditGates#DEFAULTS} with another variation percent, morph chance and rabbit albino
-     * chance.
-     */
-    private static EditGates gates(
-            double variationPercent, double morphChance, double rabbitAlbinoChance) {
+    /** {@link EditGates#DEFAULTS} with another variation percent. */
+    private static EditGates gates(double variationPercent) {
         EditGates d = EditGates.DEFAULTS;
         return new EditGates(
                 d.cloneThreshold(),
@@ -1105,13 +1010,12 @@ class CloneRollTest {
                 d.startingEditSlots(),
                 d.specialSlotThresholds(),
                 variationPercent,
-                morphChance,
                 d.sliderRangeAtEditThreshold(),
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),
                 d.hornListThreshold(),
                 d.randomGeneRange(),
-                rabbitAlbinoChance);
+                d.rabbitAlbinoChance());
     }
 
     /** {@link RiskCoefficients#DEFAULTS} with other abnormal behaviour numbers. */

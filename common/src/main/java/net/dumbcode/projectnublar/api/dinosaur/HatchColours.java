@@ -212,9 +212,6 @@ public final class HatchColours {
      */
     public record Result(
             Map<VariantLayer, LayerColour> rolled, Map<VariantLayer, LayerColour> nudgedFixed) {
-        /** No colour rolled and none moved: a morph. */
-        static final Result NONE = new Result(Map.of(), Map.of());
-
         /** Copies the maps. */
         public Result {
             rolled = Map.copyOf(rolled);

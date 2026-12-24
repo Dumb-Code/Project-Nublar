@@ -4,14 +4,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.EggOrigin;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
-import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -128,8 +126,7 @@ public final class DonorTintGameTests {
 
     /**
      * Hatches one egg with no donor, with 10 % and with 50 % wolf, in that order. It takes the
-     * first egg that hatches all three with no morph, which has no rolled colour, and with no risk
-     * behaviour, which takes one random draw more.
+     * first egg that hatches all three with no risk behaviour, which takes one random draw more.
      */
     private static List<EggHatch.Result> hatchesOfOneEgg(GameTestHelper helper) {
         SpeciesData species = SpeciesRegistry.get(EntityInit.TYRANNOSAURUS_REX.get());
@@ -145,14 +142,11 @@ public final class DonorTintGameTests {
             }
         }
         throw helper.assertionException(
-                Component.literal("no egg of " + MAX_EGGS + " hatches with no morph and no risk"));
+                Component.literal("no egg of " + MAX_EGGS + " hatches with no risk"));
     }
 
     private static boolean isPlainHatch(EggHatch.Result baby) {
-        CloneVariation variation = baby.rolled().variation();
-        return baby.hatched()
-                && variation.morph() == Morph.NONE
-                && variation.riskBehaviour() == RiskBehaviour.NONE;
+        return baby.hatched() && baby.rolled().variation().riskBehaviour() == RiskBehaviour.NONE;
     }
 
     /** A Tyrannosaurus genome with a wolf share, and the player's colour on its belly. */
