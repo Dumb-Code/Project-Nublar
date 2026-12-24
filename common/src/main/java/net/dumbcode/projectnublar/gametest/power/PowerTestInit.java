@@ -758,6 +758,10 @@ public final class PowerTestInit {
                 () -> LargeGeneratorBlockGameTests::largeGeneratorDropQueryAloneChangesNothing);
         TEST_FUNCTIONS.register("largegeneratoracrossachunkborderdropsoneitemandthefuelonce",
                 () -> LargeGeneratorBlockGameTests::largeGeneratorAcrossAChunkBorderDropsOneItemAndTheFuelOnce);
+        TEST_FUNCTIONS.register("alargegeneratorkeepsitsdyeanditsnamefromanycell",
+                () -> LargeGeneratorDyeGameTests::aLargeGeneratorKeepsItsDyeAndItsNameFromAnyCell);
+        TEST_FUNCTIONS.register("adyedlargegeneratorinanexplosionstilldropsexactlyoneitemwithitsdye",
+                () -> LargeGeneratorDyeGameTests::aDyedLargeGeneratorInAnExplosionStillDropsExactlyOneItemWithItsDye);
     }
 
     private PowerTestInit() {

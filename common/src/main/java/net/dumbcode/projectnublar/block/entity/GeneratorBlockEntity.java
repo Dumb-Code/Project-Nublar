@@ -22,12 +22,15 @@ import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.FuelBurn;
 import net.dumbcode.projectnublar.power.rule.LargeGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -43,6 +46,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -386,6 +390,23 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * @implSpec The base does nothing. Called after loadAdded, also for saves without sync data.
      */
     protected void readShown(ValueInput input) {
+    }
+
+    /** Restores the container name and applies the paint from a placed generator item. */
+    @Override
+    protected void applyImplicitComponents(DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        DyeColor body = components.get(DataComponentInit.BODY_DYE.get());
+        if (body != null && !isCreative()) {
+            setDye(dye().with(MachineDye.Zone.BODY, body));
+        }
+    }
+
+    /** Supplies the paint alongside the container components for the block loot table. */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        components.set(DataComponentInit.BODY_DYE.get(), dye().body());
     }
 
     /** Returns the body colour, or the last colour received on the client. */

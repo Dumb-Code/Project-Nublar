@@ -32,6 +32,7 @@ import net.minecraft.world.item.Item;
  * @param columns          the footprint width in blocks
  * @param depth            the footprint depth in blocks
  * @param parts            the parts in placing order; part 0 places the machine
+ * @param glassPart        the part that carries the glass colour, or {@link #NO_GLASS_PART}
  * @param layout           the slot layout
  * @param upgrades         the upgrade slots
  * @param energyCapacityFe the energy buffer size in FE; above 0 for a machine with tasks, which
@@ -58,13 +59,15 @@ import net.minecraft.world.item.Item;
  *                         slots; for example it fills a tank
  */
 public record MachineDefinition(String name, int rows, int columns, int depth,
-        List<MachinePart> parts, MachineLayout layout, List<UpgradeSlot> upgrades,
+        List<MachinePart> parts, int glassPart, MachineLayout layout, List<UpgradeSlot> upgrades,
         int energyCapacityFe, int raisedIssues, MachineSounds sounds, int taskCount,
         Identifier tabActive, Identifier tabInactive, Consumer<MachineBlockEntity> rig,
         List<Supplier<Item>> bestUpgrades,
         BiConsumer<MachineBlockEntity, AssembledMachineItem.Variant> onCreativePlace) {
     /** The most parts a machine can have; the master block state holds one bit per part. */
     public static final int MAX_PARTS = 5;
+    /** A machine with no separately coloured glass. */
+    public static final int NO_GLASS_PART = -1;
     /** The most cells a footprint can have; a part block state holds the cell index. */
     public static final int MAX_CELLS = 12;
     /** The most upgrade slots a machine can have. */
@@ -75,7 +78,8 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
      *
      * @throws IllegalArgumentException that names the machine, when it does not have 1 to 5
      *                                  parts, part 0 needs a part, a part needs a part that is
-     *                                  not before it, the footprint is not 1 to 12 cells, it has
+     *                                  not before it, the glass part is the base or out of range,
+     *                                  the footprint is not 1 to 12 cells, it has
      *                                  more than 3 upgrade slots, an upgrade slot is not an
      *                                  {@code ENVIRONMENT} entry of the layout or its entry has
      *                                  {@code outsideInsert} (only the menu slot holds an
@@ -97,6 +101,10 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         bestUpgrades = List.copyOf(bestUpgrades);
         checkFootprint(name, rows, columns, depth);
         checkParts(name, parts);
+        if (glassPart != NO_GLASS_PART && (glassPart <= 0 || glassPart >= parts.size())) {
+            throw new IllegalArgumentException("machine " + name + ": glass part " + glassPart
+                    + " must be a part after the base or " + NO_GLASS_PART);
+        }
         checkUpgrades(name, upgrades, layout);
         if (energyCapacityFe < 0) {
             throw new IllegalArgumentException(
@@ -211,6 +219,7 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         private final String name;
         private final List<MachinePart> parts = new ArrayList<>();
         private final List<UpgradeSlot> upgrades = new ArrayList<>();
+        private int glassPart = NO_GLASS_PART;
         private int rows = 1;
         private int columns = 1;
         private int depth = 1;
@@ -276,6 +285,17 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
          */
         public Builder part(MachinePart part) {
             this.parts.add(Objects.requireNonNull(part, "part"));
+            return this;
+        }
+
+        /**
+         * Sets the part that carries the glass colour when the machine moves.
+         *
+         * @param glassPart a part index after the base, or {@link #NO_GLASS_PART} for none
+         * @return this builder
+         */
+        public Builder glassPart(int glassPart) {
+            this.glassPart = glassPart;
             return this;
         }
 
@@ -402,7 +422,7 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
          */
         public MachineDefinition build() {
             return new MachineDefinition(this.name, this.rows, this.columns, this.depth,
-                    this.parts, this.layout, this.upgrades, this.energyCapacityFe,
+                    this.parts, this.glassPart, this.layout, this.upgrades, this.energyCapacityFe,
                     this.raisedIssues, this.sounds, this.taskCount, this.tabActive,
                     this.tabInactive, this.rig, this.bestUpgrades, this.onCreativePlace);
         }

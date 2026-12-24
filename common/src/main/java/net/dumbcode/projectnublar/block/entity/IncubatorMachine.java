@@ -97,6 +97,7 @@ public final class IncubatorMachine {
                     .part(new MachinePart("lid", "cover", 1 << NEST, shape(LID)))
                     .part(new MachinePart("arm_base", "arm_base", 1 << LID, shape(ARM_BASE)))
                     .part(new MachinePart("arm", "RoboticHand1", 1 << ARM_BASE, shape(ARM)))
+                    .glassPart(LID)
                     .layout(LAYOUT)
                     .upgrade(BULB)
                     .upgrade(CONTAINER)

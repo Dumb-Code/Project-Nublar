@@ -4,11 +4,14 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
@@ -18,6 +21,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The item of one machine part. Part 0 places the machine: a use on the top face of a block puts
@@ -29,6 +33,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * count.
  */
 public class MachinePartItem extends Item {
+    /** The paint on a machine base or a generator item. */
+    public static final DataComponentType<DyeColor> BODY_DYE = dyeComponent();
+    /** The colour of an Egg Printer Body window or an Incubator Lid. */
+    public static final DataComponentType<DyeColor> GLASS_DYE = dyeComponent();
+
     /** The {@code PARTS} value of a machine that only its base part (part 0) placed. */
     private static final int BASE_ONLY = 1;
 
@@ -52,6 +61,11 @@ public class MachinePartItem extends Item {
         this.part = part;
     }
 
+    private static DataComponentType<DyeColor> dyeComponent() {
+        return DataComponentType.<DyeColor>builder().persistent(DyeColor.CODEC)
+                .networkSynchronized(DyeColor.STREAM_CODEC).build();
+    }
+
     /** Returns the master block of this part's machine. */
     public MachineBlock machine() {
         return this.machine.get();
@@ -68,7 +82,24 @@ public class MachinePartItem extends Item {
             return addPart(context);
         }
         return placeMachine(context, machine(), BASE_ONLY,
-                masterPos -> context.getItemInHand().consume(1, context.getPlayer()));
+                masterPos -> finishBase(context, masterPos));
+    }
+
+    private static void finishBase(UseOnContext context, BlockPos masterPos) {
+        if (context.getLevel().getBlockEntity(masterPos) instanceof MachineBlockEntity owner) {
+            applyDye(owner, MachineDye.Zone.BODY, context.getItemInHand().get(BODY_DYE));
+        }
+        context.getItemInHand().consume(1, context.getPlayer());
+    }
+
+    private static void applyDye(MachineBlockEntity owner, MachineDye.Zone zone,
+            @Nullable DyeColor colour) {
+        if (colour == null) {
+            return;
+        }
+        owner.setDye(owner.dye().with(zone, colour));
+        owner.markSyncDirty();
+        owner.setChanged();
     }
 
     /**
@@ -180,6 +211,10 @@ public class MachinePartItem extends Item {
             level.setBlock(masterPos, masterState.setValue(MachineBlock.PARTS, withPart),
                     Block.UPDATE_ALL);
             if (level.getBlockEntity(masterPos) instanceof MachineBlockEntity machineEntity) {
+                if (this.part == master.definition().glassPart()) {
+                    applyDye(machineEntity, MachineDye.Zone.GLASS,
+                            context.getItemInHand().get(GLASS_DYE));
+                }
                 machineEntity.playPlaceSound();
             }
             context.getItemInHand().consume(1, context.getPlayer());

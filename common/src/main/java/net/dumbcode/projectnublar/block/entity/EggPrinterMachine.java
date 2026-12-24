@@ -94,6 +94,7 @@ public final class EggPrinterMachine {
                     .part(new MachinePart("needle", "rail", 1 << BASE, shape(NEEDLE)))
                     .part(new MachinePart("platform", "Panel", 1 << BASE, shape(PLATFORM)))
                     .part(new MachinePart("body", "Body", 1 << BASE, shape(BODY)))
+                    .glassPart(BODY)
                     .layout(LAYOUT)
                     .upgrade(CHIP)
                     .upgrade(SENSOR)

@@ -7,9 +7,11 @@ import net.dumbcode.projectnublar.api.loot.functions.FossilItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.loot.BlockLootSubProvider;
@@ -20,6 +22,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
 import net.minecraft.world.level.storage.loot.functions.CopyBlockState;
+import net.minecraft.world.level.storage.loot.functions.CopyComponentsFunction;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 
 import java.util.Set;
 import java.util.stream.Stream;
@@ -43,14 +47,14 @@ public class ModBlockLootTables extends BlockLootSubProvider {
                         BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST,
                         BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST,
                 BlockInit.CARNIVORE_FEEDER_ONE,
-                BlockInit.BASIC_GENERATOR,
                 BlockInit.CREATIVE_GENERATOR,
-                BlockInit.LARGE_GENERATOR,
                 BlockInit.POWER_CONDUIT,
                 BlockInit.GOLD_POWER_CONDUIT
                 )
                 .map(DeferredSupplier::get)
                 .forEach(this::dropSelf);
+        generatorDrops(BlockInit.BASIC_GENERATOR.get());
+        generatorDrops(BlockInit.LARGE_GENERATOR.get());
         FossilBlocks.amberOres().forEach(this::amberDrops);
         FossilBlocks.fossilOres().forEach(this::fossilDrops);
     }
@@ -63,6 +67,14 @@ public class ModBlockLootTables extends BlockLootSubProvider {
 
     protected Stream<Block> getBlockStream() {
         return BuiltInRegistries.BLOCK.stream().filter(block -> BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(Constants.MODID));
+    }
+
+    private void generatorDrops(Block block) {
+        // The single-item pool checks explosion resistance. The fuel drops from the container.
+        add(block, createSingleItemTable(block).apply(
+                CopyComponentsFunction.copyComponentsFromBlockEntity(LootContextParams.BLOCK_ENTITY)
+                        .include(DataComponents.CUSTOM_NAME)
+                        .include(DataComponentInit.BODY_DYE.get())));
     }
 
     private void fossilDrops(FossilBlock block) {

@@ -349,8 +349,14 @@ public final class SequencerDyeGameTests {
      * cell of the Sequencer at {@link #MASTER}; the use must succeed.
      */
     private static void dye(GameTestHelper helper, Player player, DyeColor colour, int count) {
+        dye(helper, player, PART_CELL, colour, count);
+    }
+
+    /** Uses a dye on the given machine cell and checks that the use ends there. */
+    static void dye(
+            GameTestHelper helper, Player player, BlockPos cell, DyeColor colour, int count) {
         player.setItemInHand(InteractionHand.MAIN_HAND, dyes(colour, count));
-        InteractionResult result = useOn(helper, player, PART_CELL);
+        InteractionResult result = useOn(helper, player, cell);
         helper.assertTrue(
                 result.consumesAction(),
                 "a " + colour.getName() + " dye gave " + result + ", not a success");

@@ -228,16 +228,16 @@ public class ProjectNublarFabric implements ModInitializer {
     }
 
     /**
-     * Counts a load or a reload of the server config file as a reload of the Sequencer's rules
-     * ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab. Before
-     * that it logs the wrong values of the file ({@code SpeciesCoreConfig.logWrongValues}), once
-     * per load.
+     * Wakes machines once per load or reload of the server or common file. Only the server
+     * file holds species settings. Log invalid values there before the listeners run.
      */
     private static void countRules(ModConfig config) {
         if (config.getSpec() == NublarConfig.SERVER_SPEC) {
             NublarConfig.species().logWrongValues();
-            RuleReloads.changed();
+        } else if (config.getSpec() != NublarConfig.COMMON_SPEC) {
+            return;
         }
+        RuleReloads.changed();
     }
 
     /**

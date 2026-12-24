@@ -6,10 +6,13 @@ import static net.dumbcode.projectnublar.gametest.power.LargeGeneratorFixtures.p
 
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.LargeGeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,6 +22,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -28,6 +32,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -189,6 +195,66 @@ public final class LargeGeneratorDyeGameTests {
         GridMemoryFixtures.load(helper, receiver, plain);
         helper.assertTrue(receiver.dye().isNone(), "receiver kept stale paint");
         helper.succeed();
+    }
+
+    /** Each of the sixteen cells gives the same named, painted item for the next placement. */
+    public static void aLargeGeneratorKeepsItsDyeAndItsNameFromAnyCell(GameTestHelper helper) {
+        var player = makeMenuPlayer(helper, CORE);
+        player.setYRot(Direction.NORTH.toYRot());
+        var name = Component.literal("South Fence");
+        var named = new ItemStack(BlockInit.LARGE_GENERATOR.get());
+        named.set(DataComponents.CUSTOM_NAME, name);
+        var machine = placeItem(helper, player, named);
+        helper.assertTrue(name.equals(machine.core().getCustomName()), "name before mining");
+        dye(machine, PUMP, DyeColor.BLUE, 1);
+        for (int cell = 0; cell < 16; cell++) {
+            var target =
+                    LargeGeneratorCells.cellPos(
+                            machine.core().getBlockPos(), Direction.NORTH, cell);
+            helper.assertTrue(player.gameMode.destroyBlock(target), "break at cell " + cell);
+            var drop = takeGenerator(helper, DyeColor.BLUE);
+            helper.assertTrue(
+                    name.equals(drop.get(DataComponents.CUSTOM_NAME)), "name at cell " + cell);
+            machine = placeItem(helper, player, drop);
+            assertColour(machine, DyeColor.BLUE);
+            helper.assertTrue(
+                    name.equals(machine.core().getCustomName()), "name after cell " + cell);
+        }
+        helper.succeed();
+    }
+
+    /** Block drop decay must leave one painted item when a blast breaks a part cell. */
+    public static void aDyedLargeGeneratorInAnExplosionStillDropsExactlyOneItemWithItsDye(
+            GameTestHelper helper) {
+        var machine = place(helper);
+        dye(machine, PUMP, DyeColor.RED, 1);
+        var level = helper.getLevel();
+        var rules = level.getGameRules();
+        boolean previous = rules.get(GameRules.BLOCK_EXPLOSION_DROP_DECAY);
+        try {
+            rules.set(GameRules.BLOCK_EXPLOSION_DROP_DECAY, true, level.getServer());
+            DyedItemGameTests.explodeCell(
+                    helper, LargeGeneratorCells.cellPos(CORE, Direction.NORTH, PUMP));
+            var drop = takeGenerator(helper, DyeColor.RED);
+            assertColour(placeItem(helper, machine.player(), drop), DyeColor.RED);
+        } finally {
+            rules.set(GameRules.BLOCK_EXPLOSION_DROP_DECAY, previous, level.getServer());
+        }
+        helper.succeed();
+    }
+
+    private static LargeGeneratorFixtures placeItem(
+            GameTestHelper helper, ServerPlayer player, ItemStack stack) {
+        DyedItemGameTests.useItem(helper, player, CORE.below(), stack);
+        return new LargeGeneratorFixtures(
+                helper, player, helper.getBlockEntity(CORE, LargeGeneratorBlockEntity.class));
+    }
+
+    private static ItemStack takeGenerator(GameTestHelper helper, DyeColor colour) {
+        helper.assertBlockPresent(Blocks.AIR, CORE);
+        var drop = DyedItemGameTests.takeDrop(helper, BlockInit.LARGE_GENERATOR.get().asItem());
+        helper.assertTrue(drop.get(DataComponentInit.BODY_DYE.get()) == colour, "generator paint");
+        return drop;
     }
 
     /** A Creative Generator keeps its ordinary menu use and takes no dye. */

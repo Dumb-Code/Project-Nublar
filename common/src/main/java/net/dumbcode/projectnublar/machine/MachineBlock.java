@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.effect.BlockBreakBurst;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -37,6 +38,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -394,18 +396,27 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
-     * Returns one part item per placed part. Bits of {@link #PARTS} beyond the definition's parts
-     * drop nothing.
+     * Returns one item per placed part. The base carries the paint and the glass part carries
+     * the window colour. A loot query without the master gives plain parts.
      */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<Supplier<MachinePartItem>> items = registration().partItems();
+        MachineDye dye = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
+                instanceof MachineBlockEntity owner ? owner.dye() : MachineDye.NONE;
         int placed = state.getValue(PARTS);
         List<ItemStack> drops = new ArrayList<>(items.size());
         for (int part = 0; part < items.size(); part++) {
-            if ((placed & (1 << part)) != 0) {
-                drops.add(new ItemStack(items.get(part).get()));
+            if ((placed & (1 << part)) == 0) {
+                continue;
             }
+            ItemStack stack = new ItemStack(items.get(part).get());
+            if (part == 0 && dye.body() != null) {
+                stack.set(MachinePartItem.BODY_DYE, dye.body());
+            } else if (part == this.definition.glassPart() && dye.glass() != null) {
+                stack.set(MachinePartItem.GLASS_DYE, dye.glass());
+            }
+            drops.add(stack);
         }
         return drops;
     }

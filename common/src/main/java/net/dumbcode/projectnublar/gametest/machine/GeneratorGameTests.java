@@ -15,10 +15,12 @@ import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests.Pipe;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -488,6 +490,58 @@ public final class GeneratorGameTests {
                             "the comparator signal from a generator");
                 })
                 .thenSucceed();
+    }
+
+    /** A named item takes red paint back from the block and restores both on placement. */
+    public static void aBasicGeneratorNamedNorthFenceKeepsItsDyeAndItsName(GameTestHelper helper) {
+        var player = dyePlayer(helper, GameType.SURVIVAL);
+        var name = Component.literal("North Fence");
+        var named = new ItemStack(BlockInit.BASIC_GENERATOR.get());
+        named.set(DataComponents.CUSTOM_NAME, name);
+        var generator = placeBasicItem(helper, player, named);
+        helper.assertTrue(name.equals(generator.getCustomName()), "missing name before mining");
+        dyeRed(helper, generator, player);
+
+        var drop = mineBasic(helper);
+        helper.assertTrue(name.equals(drop.get(DataComponents.CUSTOM_NAME)), "name on item");
+        helper.assertTrue(drop.get(DataComponentInit.BODY_DYE.get()) == DyeColor.RED,
+                "red dye on item");
+        var rebuilt = placeBasicItem(helper, player, drop);
+        helper.assertTrue(name.equals(rebuilt.getCustomName()), "name after placement");
+        helper.assertValueEqual(rebuilt.dye(), RED_FRAME, "colour after placement");
+        helper.succeed();
+    }
+
+    /** A new generator and one washed after a move both give an ordinary unnamed item. */
+    public static void aPlainBasicGeneratorGivesAPlainItem(GameTestHelper helper) {
+        var player = dyePlayer(helper, GameType.SURVIVAL);
+        var plain = new ItemStack(BlockInit.BASIC_GENERATOR.get());
+        placeBasicItem(helper, player, plain.copy());
+        var drop = mineBasic(helper);
+        helper.assertTrue(ItemStack.matches(drop, plain), "plain generator drop");
+
+        var generator = placeBasicItem(helper, player, drop);
+        dyeRed(helper, generator, player);
+        var painted = mineBasic(helper);
+        var moved = placeBasicItem(helper, player, painted);
+        helper.assertValueEqual(moved.dye(), RED_FRAME, "colour before washing");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WET_SPONGE));
+        useDyeTool(helper, player);
+        helper.assertTrue(moved.dye().isNone(), "paint after washing");
+        helper.assertTrue(ItemStack.matches(mineBasic(helper), plain), "washed generator drop");
+        helper.succeed();
+    }
+
+    private static GeneratorBlockEntity placeBasicItem(GameTestHelper helper, ServerPlayer player,
+            ItemStack stack) {
+        DyedItemGameTests.useItem(helper, player, GENERATOR.below(), stack);
+        return helper.getBlockEntity(GENERATOR, GeneratorBlockEntity.class);
+    }
+
+    private static ItemStack mineBasic(GameTestHelper helper) {
+        MachineFrameworkGameTests.breakAs(helper, GameType.SURVIVAL, GENERATOR);
+        helper.assertBlockPresent(Blocks.AIR, GENERATOR);
+        return DyedItemGameTests.takeDrop(helper, BlockInit.BASIC_GENERATOR.get().asItem());
     }
 
     /** A broken generator drops the fuel in its slot. */

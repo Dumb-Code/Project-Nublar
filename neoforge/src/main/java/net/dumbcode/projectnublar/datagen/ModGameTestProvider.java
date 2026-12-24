@@ -2465,7 +2465,20 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aneggat25percentneeds75percentofthenewtime", 240),
             machineTest("ahundredbulbswapsandasavekeeponlypaidwork", 20),
             machineTest("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone", 400),
-            growthTest("aclientcopyrecoverstheheadturncompletedwhileculled", 20));
+            growthTest("aclientcopyrecoverstheheadturncompletedwhileculled", 20),
+            machineTest("aredbodycomesbackafterabreakandarebuild", 20),
+            machineTest("ablueglasscomesbackwithitsglasspart", 20),
+            machineTest("abasewitharedbodyandalidfromablueglassmachinegiveredandblue", 20),
+            machineTest("aplainmachinegivesabasewithnocomponent", 20),
+            machineTest("adyedbasedoesnotstackwithaplainone", 20),
+            machineTest("aglasspartwithonlyaglasscolourhasglassdyeandthebasehasnone", 20),
+            machineTest("abreakatapartcellandanexplosionkeepthecolours", 20),
+            machineTest("acreativemachineitemandpickblockareplain", 20),
+            machineTest("thecontentsstilldroponce", 20),
+            machineTest("abasicgeneratornamednorthfencekeepsitsdyeanditsname", 20),
+            machineTest("aplainbasicgeneratorgivesaplainitem", 20),
+            machineTest("alargegeneratorkeepsitsdyeanditsnamefromanycell", 20),
+            configuredMachineTest("adyedlargegeneratorinanexplosionstilldropsexactlyoneitemwithitsdye", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

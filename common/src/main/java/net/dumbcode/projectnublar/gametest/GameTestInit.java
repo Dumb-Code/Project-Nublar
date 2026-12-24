@@ -27,6 +27,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineClickGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SolidBlockGameTests;
@@ -2999,6 +3000,28 @@ public final class GameTestInit {
                 () -> IncubatorRunGameTests::manySwapsWithASaveAndALoadAtHalfATickGiveNoProgressAndLoseNone);
         TEST_FUNCTIONS.register("aclientcopyrecoverstheheadturncompletedwhileculled",
                 () -> BodyRuleGameTests::aClientCopyRecoversTheHeadTurnCompletedWhileCulled);
+        TEST_FUNCTIONS.register("aredbodycomesbackafterabreakandarebuild",
+                () -> DyedItemGameTests::aRedBodyComesBackAfterABreakAndARebuild);
+        TEST_FUNCTIONS.register("ablueglasscomesbackwithitsglasspart",
+                () -> DyedItemGameTests::aBlueGlassComesBackWithItsGlassPart);
+        TEST_FUNCTIONS.register("abasewitharedbodyandalidfromablueglassmachinegiveredandblue",
+                () -> DyedItemGameTests::aBaseWithARedBodyAndALidFromABlueGlassMachineGiveRedAndBlue);
+        TEST_FUNCTIONS.register("aplainmachinegivesabasewithnocomponent",
+                () -> DyedItemGameTests::aPlainMachineGivesABaseWithNoComponent);
+        TEST_FUNCTIONS.register("adyedbasedoesnotstackwithaplainone",
+                () -> DyedItemGameTests::aDyedBaseDoesNotStackWithAPlainOne);
+        TEST_FUNCTIONS.register("aglasspartwithonlyaglasscolourhasglassdyeandthebasehasnone",
+                () -> DyedItemGameTests::aGlassPartWithOnlyAGlassColourHasGlassDyeAndTheBaseHasNone);
+        TEST_FUNCTIONS.register("abreakatapartcellandanexplosionkeepthecolours",
+                () -> DyedItemGameTests::aBreakAtAPartCellAndAnExplosionKeepTheColours);
+        TEST_FUNCTIONS.register("acreativemachineitemandpickblockareplain",
+                () -> DyedItemGameTests::aCreativeMachineItemAndPickBlockArePlain);
+        TEST_FUNCTIONS.register("thecontentsstilldroponce",
+                () -> DyedItemGameTests::theContentsStillDropOnce);
+        TEST_FUNCTIONS.register("abasicgeneratornamednorthfencekeepsitsdyeanditsname",
+                () -> GeneratorGameTests::aBasicGeneratorNamedNorthFenceKeepsItsDyeAndItsName);
+        TEST_FUNCTIONS.register("aplainbasicgeneratorgivesaplainitem",
+                () -> GeneratorGameTests::aPlainBasicGeneratorGivesAPlainItem);
     }
 
     private GameTestInit() {
