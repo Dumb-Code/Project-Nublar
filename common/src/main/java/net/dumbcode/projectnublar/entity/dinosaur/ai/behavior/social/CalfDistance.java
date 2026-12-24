@@ -5,7 +5,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * How near a young animal walks to its parent (F2.1). The distances come from the widths of the two
- * bodies ({@link ClearanceBox#width}), so that the bodies do not stand in each other. All values
+ * bodies ({@code Dinosaur.spacingWidth}), so that the bodies do not stand in each other. All values
  * are start values. Pure.
  */
 public final class CalfDistance {

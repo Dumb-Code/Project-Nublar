@@ -3,7 +3,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LeaderTrailTest {
@@ -83,15 +85,77 @@ class LeaderTrailTest {
     }
 
     @Test
-    void ringBufferKeepsTheNewest128() {
+    void theTrailKeepsTheColumnLengthPlusSixteenAndAtLeast128() {
         LeaderTrail trail = new LeaderTrail();
+        // 12 Gallimimus in single file: 11 x 2.8 + 16 is less than 128.
+        trail.holdColumn(30.8D);
         for (int x = 0; x < 200; x++) {
-            trail.record(x, 64D, 0D);
+            trail.setRoom(trail.record(x, 64D, 0D), x, 0F);
         }
-        assertEquals(LeaderTrail.CAPACITY, trail.size());
+        assertEquals(128, trail.size());
         assertEquals(199D, trail.headArc(), EPSILON);
         assertEquals(72D, trail.tailArc(), EPSILON);
         assertEquals(72D, trail.pointAt(0D).x(), EPSILON);
+        // 100 of them: 99 x 2.8 = 277.2 blocks, and 16 more.
+        trail.holdColumn(277.2D);
+        assertEquals(294, trail.capacity());
+        assertEquals(72D, trail.tailArc(), EPSILON, "the points of before stay");
+        assertEquals(199D, trail.newest().x(), EPSILON);
+        assertEquals(100F, trail.minRoom(100D, 199D, true), 0F, "each point keeps its own room");
+        for (int x = 200; x < 400; x++) {
+            trail.record(x, 64D, 0D);
+        }
+        assertEquals(294, trail.size());
+        assertEquals(106D, trail.tailArc(), EPSILON);
+        trail.holdColumn(30.8D);
+        assertEquals(294, trail.capacity(), "a herd that gets smaller keeps its trail");
+    }
+
+    @Test
+    void aMarkBetweenTwoPointsGoesToTheNextPoint() {
+        LeaderTrail trail = new LeaderTrail();
+        trail.record(0D, 64D, 0D);
+        trail.record(1D, 64D, 0D);
+        // A jump of 1.5 that ends before the next point is recorded.
+        assertEquals(-1, trail.record(1.6D, 65D, 0D, LeaderTrail.Mark.JUMP, 1.5D));
+        trail.record(2.1D, 65D, 0D);
+        trail.record(3.2D, 64D, 0D, LeaderTrail.Mark.SWIM, 0D);
+        trail.record(4.2D, 64D, 0D);
+        assertSame(LeaderTrail.Mark.NONE, trail.markAt(1D));
+        assertSame(LeaderTrail.Mark.JUMP, trail.markAt(1.5D), "on the way to the point behind the jump");
+        assertSame(LeaderTrail.Mark.JUMP, trail.markAt(2.1D));
+        assertEquals(1.5D, trail.jumpRiseAt(2D), EPSILON);
+        assertSame(LeaderTrail.Mark.SWIM, trail.markAt(3D));
+        assertSame(LeaderTrail.Mark.NONE, trail.markAt(4D));
+        assertEquals(1.5D, trail.highestJump(0D, 4.2D), EPSILON);
+        assertEquals(0D, trail.highestJump(2.5D, 4.2D), EPSILON);
+        assertTrue(trail.hasSwim(0D, 4.2D));
+        assertFalse(trail.hasSwim(0D, 2.1D));
+        trail.clear();
+        trail.record(0D, 64D, 0D);
+        assertSame(LeaderTrail.Mark.NONE, trail.markAt(0D), "a new journey knows nothing of the old one");
+    }
+
+    @Test
+    void thePointBeforeTheFirstPlaceOfTheRingIsItsLastPlace() {
+        LeaderTrail trail = new LeaderTrail();
+        for (int x = 0; x < 128; x++) {
+            trail.record(x, 64D, 0D);
+        }
+        int index = trail.record(128D, 64D, 0D);
+        trail.setRoom(trail.before(index), 3F, 3F);
+        trail.setRoom(index, 5F, 5F);
+        assertEquals(3F, trail.pointAt(127.5D).roomPos(), 0F);
+    }
+
+    @Test
+    void aPlaceBehindTheTrailLiesBelowItsTail() {
+        LeaderTrail trail = new LeaderTrail();
+        trail.record(10D, 64D, 0D);
+        trail.record(20D, 64D, 0D);
+        assertEquals(-4D, trail.placeOf(6D, 3D, Double.NaN, 12D), EPSILON);
+        assertEquals(0D, trail.placeOf(10D, 7D, Double.NaN, 12D), EPSILON, "beside the first point");
+        assertEquals(5D, trail.placeOf(15D, 3D, Double.NaN, 12D), EPSILON);
     }
 
     @Test

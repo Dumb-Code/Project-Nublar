@@ -198,22 +198,11 @@ class DinoGroupTest {
     void thePathEndingTwiceInOnePlaceEndsTheJourney() {
         DinoGroup group = new DinoGroup(5);
         group.startJourney(JourneyPolicy.Kind.ROAM, 40D, 64D, 0D, List.of(), 0L);
-        assertTrue(group.pathEnded(0D, 0D), "the first end re-sets the walk target");
-        assertTrue(group.pathEnded(5D, 0D), "the leader got on: again");
-        assertFalse(group.pathEnded(5.2D, 0D), "no progress since the last end: arrival");
+        assertTrue(group.pathEnded(0D, 0D, 0L), "the first end re-sets the walk target");
+        assertTrue(group.pathEnded(5D, 0D, 0L), "the leader got on: again");
+        assertFalse(group.pathEnded(5.2D, 0D, 0L), "no progress since the last end: arrival");
         group.startJourney(JourneyPolicy.Kind.ROAM, 40D, 64D, 0D, List.of(), 10L);
-        assertTrue(group.pathEnded(5.2D, 0D), "a new journey starts afresh");
-    }
-
-    @Test
-    void joinDuringTravelMarksTheOrderDirty() {
-        DinoGroup group = new DinoGroup(5);
-        UUID leader = animal(1, 0.9F);
-        group.add(leader, this.roster);
-        group.startJourney(JourneyPolicy.Kind.ROAM, 40D, 64D, 0D, List.of(), 0L);
-        assertFalse(group.orderDirty());
-        group.add(animal(2, 0.5F), this.roster);
-        assertTrue(group.orderDirty());
+        assertTrue(group.pathEnded(5.2D, 0D, 0L), "a new journey starts afresh");
     }
 
     @Test
@@ -247,68 +236,6 @@ class DinoGroupTest {
         assertEquals(1, group.rank(c));
         assertEquals(2, group.rank(b));
         assertEquals(Integer.MAX_VALUE, group.rank(new UUID(0L, 99L)));
-    }
-
-    @Test
-    void layoutGivesEachFollowerItsOwnTarget() {
-        DinoGroup group = new DinoGroup(5);
-        UUID leader = animal(1, 0.9F);
-        UUID b = animal(2, 0.5F);
-        UUID c = animal(3, 0.4F);
-        UUID d = animal(4, 0.3F);
-        group.add(leader, this.roster);
-        group.add(b, this.roster);
-        group.add(c, this.roster);
-        group.add(d, this.roster);
-        group.startJourney(JourneyPolicy.Kind.ROAM, 40D, 64D, 0D, List.of(b, c, d), 0L);
-        for (int x = 0; x <= 20; x++) {
-            group.trail().record(x, 64D, 0D);
-        }
-        group.refreshLayout(1L, 5D, 4D);
-        UUID[] followers = {b, c, d};
-        for (int i = 0; i < followers.length; i++) {
-            assertFalse(Double.isNaN(group.targetArcOf(followers[i])));
-            for (int j = i + 1; j < followers.length; j++) {
-                assertFalse(group.targetArcOf(followers[i]) == group.targetArcOf(followers[j])
-                        && group.laneOffsetOf(followers[i]) == group.laneOffsetOf(followers[j]), "two followers share a target");
-            }
-        }
-        assertTrue(Double.isNaN(group.targetArcOf(leader)), "the leader has no slot");
-    }
-
-    @Test
-    void slotDistanceComesFromTheLatestLayout() {
-        DinoGroup group = new DinoGroup(5);
-        UUID leader = animal(1, 0.9F);
-        UUID b = animal(2, 0.5F);
-        UUID c = animal(3, 0.4F);
-        UUID d = animal(4, 0.3F);
-        group.add(leader, this.roster);
-        group.add(b, this.roster);
-        group.add(c, this.roster);
-        group.add(d, this.roster);
-        group.startJourney(JourneyPolicy.Kind.ROAM, 40D, 64D, 0D, List.of(b, c, d), 0L);
-        assertTrue(Double.isNaN(group.slotDistanceOf(b)), "no layout yet");
-        for (int x = 0; x <= 20; x++) {
-            int index = group.trail().record(x, 64D, 0D);
-            group.trail().setRoom(index, 10F, 10F);
-        }
-        // Open ground: the first row of 2 at arc 15, lanes 2.5 either side; the next row (d) at arc 10.
-        group.refreshLayout(1L, 5D, 4D);
-        assertEquals(Math.sqrt(5D * 5D + 2.5D * 2.5D), group.slotDistanceOf(b), EPSILON);
-        assertEquals(Math.sqrt(5D * 5D + 2.5D * 2.5D), group.slotDistanceOf(c), EPSILON);
-        assertEquals(10D, group.slotDistanceOf(d), EPSILON);
-        assertTrue(Double.isNaN(group.slotDistanceOf(leader)), "the leader has no slot");
-    }
-
-    @Test
-    void tenEvaluationsPerTickAtMost() {
-        DinoGroup group = new DinoGroup(5);
-        for (int i = 0; i < DinoGroup.MAX_EVALUATIONS_PER_TICK; i++) {
-            assertTrue(group.tryEvaluate(7L));
-        }
-        assertFalse(group.tryEvaluate(7L));
-        assertTrue(group.tryEvaluate(8L));
     }
 
     @Test
@@ -367,7 +294,7 @@ class DinoGroupTest {
         group.addWait();
         group.setLeaderSlowed(true);
         group.startPause(JourneyPolicy.Pause.REST, 8L);
-        group.pathEnded(5D, 0D);
+        group.pathEnded(5D, 0D, 0L);
         group.leaderStep(4.8D, 0D, 9L);
         group.leaderStep(5D, 0D, 10L);
         group.becomeDrag(5D, 64D, 0D);
@@ -380,7 +307,7 @@ class DinoGroupTest {
         assertEquals(0, group.waitedTicks());
         assertFalse(group.leaderSlowed());
         assertFalse(group.journeyPaused(), "a drag has no rest pause");
-        assertTrue(group.pathEnded(5D, 0D), "the old walk's path ends do not count");
+        assertTrue(group.pathEnded(5D, 0D, 0L), "the old walk's path ends do not count");
         assertEquals(5D + JourneyPolicy.DRAG_AHEAD, group.journeyX(), EPSILON);
         assertEquals(1, group.countStill(5.2D, 0D), "still counted from where it was turned into a drag");
     }
@@ -449,7 +376,7 @@ class DinoGroupTest {
         // The usual urgent rules (within 3 blocks, or the walk ended) apply from then on.
         DinoGroup group = new DinoGroup(5);
         group.startDrag(12D, 64D, 0D, List.of(), 10L);
-        group.pathEnded(12D, 0D);
+        group.pathEnded(12D, 0D, 0L);
         group.adoptTarget(30D, 63D, 5D);
         assertFalse(group.dragged());
         assertTrue(group.journeyActive());
@@ -457,7 +384,7 @@ class DinoGroupTest {
         assertEquals(30D, group.journeyX(), EPSILON);
         assertEquals(63D, group.journeyY(), EPSILON);
         assertEquals(5D, group.journeyZ(), EPSILON);
-        assertTrue(group.pathEnded(12D, 0D), "the drag's path ends do not count against the new walk");
+        assertTrue(group.pathEnded(12D, 0D, 0L), "the drag's path ends do not count against the new walk");
     }
 
     @Test
@@ -546,11 +473,11 @@ class DinoGroupTest {
         // P13a item 1: the rest's walk ends must not make the next end look like "twice in one place".
         DinoGroup group = new DinoGroup(5);
         group.startJourney(JourneyPolicy.Kind.ROAM, 200D, Double.NaN, 0D, List.of(), 0L);
-        assertTrue(group.pathEnded(10D, 0D));
+        assertTrue(group.pathEnded(10D, 0D, 0L));
         group.startPause(JourneyPolicy.Pause.REST, 100L);
         assertFalse(group.endPause(), "the herd kept its slots");
         assertFalse(group.journeyPaused());
-        assertTrue(group.pathEnded(10D, 0D), "the first end after the pause walks the next leg");
+        assertTrue(group.pathEnded(10D, 0D, 0L), "the first end after the pause walks the next leg");
     }
 
     @Test

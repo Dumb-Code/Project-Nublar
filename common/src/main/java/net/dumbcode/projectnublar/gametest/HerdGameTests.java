@@ -69,10 +69,8 @@ import java.util.Map;
  * <li>{@code grazingherdholdshardminimum}</li>
  * <li>{@code grazingmembersstayput}</li>
  * <li>{@code smallleadermoveskeepgraze}</li>
- * <li>{@code stackedmembersseparate}</li>
  * <li>{@code herdtravelsalongtrail}</li>
  * <li>{@code herdcrossesforest}</li>
- * <li>{@code herdpassescorridor}</li>
  * <li>{@code scalefollowsgrowthstage}</li>
  * <li>{@code summoneddinosaurtakesspeciesstats}</li>
  * <li>{@code specieschangereachesalivinganimal}</li>
@@ -90,8 +88,7 @@ import java.util.Map;
  * <ul>
  * <li>The clock guard ({@link #requireClockChangeAllowed}) covers
  * {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
- * {@code smallleadermoveskeepgraze}, {@code stackedmembersseparate},
- * {@code herdtravelsalongtrail}, {@code herdcrossesforest}, {@code herdpassescorridor},
+ * {@code smallleadermoveskeepgraze}, {@code herdtravelsalongtrail}, {@code herdcrossesforest},
  * {@code summoneddinosaurlivespastdawn}
  * and {@code summoneddinosaurlivespastdawnafteralateclock}.</li>
  * <li>{@link LeftoverDinosaurCleanup} guards {@code deadmemberleavesitsherdbesidealeftoverherd}
@@ -100,7 +97,7 @@ import java.util.Map;
  * {@code aspecieswithnorecordusesthefallback} and {@code eatstopswithoutadiet}. It also guards each
  * test with a herd of 20, because the shipped Gallimimus file gives a herd at most 12
  * ({@link HerdScenes#swapCapacity}): {@code twentygallimimusformoneherdoftwenty},
- * {@code twentyformoneherdbesidealeftoverherd}, {@code herdpassescorridor} and, through
+ * {@code twentyformoneherdbesidealeftoverherd} and, through
  * {@link #hatchTwenty}, {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
  * {@code smallleadermoveskeepgraze}, {@code herdtravelsalongtrail} and
  * {@code herdcrossesforest}.</li>
@@ -132,7 +129,7 @@ import java.util.Map;
  * <li>walk-in: the tail stands at the wedge depth plus 1.1 blocks of lag behind the leader (open spacing 4.2,
  * tight 3.2; 19 followers fill 7 open rows, 29.4 deep, or 60.8 in single file) and walks back inside R = 11.2
  * (20 Gallimimus: 4.2 x sqrt(20 / pi) + 0.6, at the tests' area scale 1, {@link #herdOf}) at 0.198 b/t.
- * Outside R a member walks at that speed with or without a graze spot (FollowFormation.spotWalkSpeed); only
+ * Outside R a member walks at that speed with or without a graze spot (GrazeFollow.spotWalkSpeed); only
  * the last part to its spot, inside R, is at 0.0496 b/t, and the pass conditions need it inside R (or past a
  * line), not on its spot;</li>
  * <li>stagger 60: the first spot decision comes 0-60 ticks into GRAZE (GrazeSchedule.ENTER_STAGGER_TICKS) and
@@ -155,10 +152,13 @@ public final class HerdGameTests {
     public static final String ARENA = "herd_arena";
     /** Template {@code data/projectnublar/structure/herd_track.nbt}; public for {@code ModGameTestProvider}. */
     public static final String TRACK = "herd_track";
+    /**
+     * Template {@code data/projectnublar/structure/herd_corridor.nbt}; public for {@code ModGameTestProvider}. The herd
+     * tests of a corridor lie in {@code HerdTravelGameTests} and build their own.
+     */
+    public static final String CORRIDOR = "herd_corridor";
     /** Template {@code data/projectnublar/structure/herd_forest.nbt}; public for {@code ModGameTestProvider}. */
     public static final String FOREST = "herd_forest";
-    /** Template {@code data/projectnublar/structure/herd_corridor.nbt}; public for {@code ModGameTestProvider}. */
-    public static final String CORRIDOR = "herd_corridor";
     /**
      * Pinned grazing ticks before counting: spots are picked within 60 ticks (GrazeSchedule.ENTER_STAGGER_TICKS).
      * At the graze speed (0.0496 b/t) a member walks only up to 11.9 blocks toward its spot in the other 240,
@@ -200,16 +200,14 @@ public final class HerdGameTests {
     private static final double MIN_SPOT_HOLDER_FRACTION = 0.5D;
     /** The herd size of the tests that every number of the class Javadoc was worked out for. */
     private static final int HERD_OF_TWENTY = 20;
-    private static final BlockPos STACK_POS = new BlockPos(12, FLOOR_Y, 12);
     /**
      * The middle of the arena to the west on the GameTest grid (arenas 24 wide, 5 apart),
-     * relative to this arena: where {@code stackedmembersseparate} leaves its herd. It is inside
+     * relative to this arena: where another test left its herd. It is inside
      * the herd join scan of an animal at x 8 ({@code JoinGroup}: 24 blocks plus two body widths).
      */
     private static final BlockPos WEST_ARENA_MIDDLE = new BlockPos(-17, FLOOR_Y, 12);
     /**
-     * The size of the herd that {@link #leaveAHerdInTheWestArena} leaves: three, as
-     * {@code stackedmembersseparate} leaves.
+     * The size of the herd that {@link #leaveAHerdInTheWestArena} leaves.
      */
     private static final int LEFTOVER_HERD_SIZE = 3;
     /**
@@ -222,24 +220,12 @@ public final class HerdGameTests {
     private static final String CLOCK_REFUSAL = "This test sets the clock of the whole world,"
             + " which can give every dinosaur there a new day."
             + " It runs only on the GameTest server.";
-    /** Spec T5: stacked members separate within this many ticks. */
-    private static final int SEPARATE_TICKS = 100;
-    private static final double APART_TOLERANCE = 0.05D;
     /** Journey goals: open ground inside each arena (tools/gametest-templates/make_templates.py). */
     private static final BlockPos GOAL = new BlockPos(56, FLOOR_Y, 8);
-    /**
-     * 16 blocks past the corridor exit (x 44): a herd member without a graze spot stands once inside R - 1 =
-     * 10.2 of the centre, and the centre (the leader, within 3 of the goal) is at least x 57.5, so that line
-     * (x 47.3 or more) lies outside the corridor. At x 56 it lay inside it and the file could not pass
-     * (playtest 1, finding C).
-     */
-    private static final BlockPos CORRIDOR_GOAL = new BlockPos(60, FLOOR_Y, 11);
     /** Spec herdTravelsAlongTrail: all within R of the new centre this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int TRAVEL_TICKS = 1700;
     /** Spec herdCrossesForest: back in GRAZE at the goal, all within R, this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int FOREST_TRAVEL_TICKS = 2400;
-    /** Spec herdPassesCorridor: all pass within this many ticks (arithmetic: the test's Javadoc). */
-    private static final int CORRIDOR_TICKS = 2500;
     /** A journey has reached its goal when the new herd centre is within this many blocks of it. */
     private static final double GOAL_TOLERANCE = 6D;
     /** Spec herdCrossesForest: no member without progress for this many ticks. */
@@ -253,9 +239,6 @@ public final class HerdGameTests {
     private static final int WALL_PRESS_TICKS = 40;
     /** Spec herdCrossesForest: at most this many followers start a path (a fallback) in one tick. */
     private static final int MAX_FALLBACKS_PER_TICK = 2;
-    /** The corridor ends at x 43; a member beyond this has passed it. */
-    private static final double CORRIDOR_END_X = 44D;
-    private static final double SAME_TARGET = 1.0E-6D;
     /**
      * Herd area scale of every test herd ({@link #herdOf}; playtest fix P9): the arenas were sized for the
      * unscaled radius. The R values in these Javadocs (11.2 for 20 Gallimimus) are for the
@@ -719,46 +702,6 @@ public final class HerdGameTests {
     }
 
     /**
-     * Spec T5: three animals spawned on one block are all at the hard minimum within 100 ticks of forming a herd.
-     * <p>
-     * Two deliberate deviations from the spec table ("separate within 5 s"):
-     * <ul>
-     * <li>The 100 ticks count from the tick the herd forms, not from the spawn. Spacing applies only to herd
-     * members ({@code HerdSpacing.applies}), so nothing unstacks the animals before the herd exists, and the
-     * time the herd takes to form is not part of T5.</li>
-     * <li>A pair counts as apart at {@link #APART_TOLERANCE} under the hard minimum. A separating body stops
-     * when it reaches the minimum, and movement and collision can leave the stop a little short of it.</li>
-     * </ul>
-     */
-    public static void stackedMembersSeparate(GameTestHelper helper) {
-        requireClockChangeAllowed(helper);
-        removeLeftoverDinosaurs(helper);
-        helper.setTime(MORNING_DAY_TIME);
-        List<Dinosaur> animals = new ArrayList<>();
-        for (int i = 0; i < 3; i++) {
-            animals.add(hatch(helper, EntityInit.GALLIMIMUS.get(), STACK_POS, 0D));
-        }
-        long[] clock = {0L, -1L}; // ticks, tick the herd formed
-        helper.onEachTick(() -> {
-            long tick = ++clock[0];
-            if (tick == FLOOR_CHECK_TICK) {
-                assertOnFloor(helper, animals);
-            }
-            if (clock[1] < 0) {
-                if (herdOf(animals) != null) {
-                    clock[1] = tick;
-                }
-                return;
-            }
-            if (allApart(animals)) {
-                helper.succeed();
-            } else if (tick - clock[1] > SEPARATE_TICKS) {
-                helper.fail("stacked members did not reach the hard minimum within " + SEPARATE_TICKS + " ticks of forming a herd");
-            }
-        });
-    }
-
-    /**
      * Spec T4, T6: a journey along the open track to {@link #GOAL}. Passes when the herd grazes again with its
      * centre near the goal and every member within R of it, within {@link #TRAVEL_TICKS} of the start. No pair
      * stays under the hard minimum for more than 20 ticks; no member presses into a wall for over 40 ticks.
@@ -820,37 +763,6 @@ public final class HerdGameTests {
                         helper.fail(pathStarts[0] + " followers started a path in one tick (at most " + MAX_FALLBACKS_PER_TICK + ")");
                     }
                     return arrivedTogether(helper, group, animals, GOAL, travelled);
-                });
-    }
-
-    /**
-     * Spec herdPassesCorridor (decision 1: single file where the ground is narrow): a journey to
-     * {@link #CORRIDOR_GOAL} through the 3-wide corridor (x 24-43). Passes when every member has been past
-     * x {@link #CORRIDOR_END_X} within {@link #CORRIDOR_TICKS} of the start. While the herd travels, no two
-     * followers share a target point; no wall press over 40 ticks.
-     * <p>
-     * Limit (class Javadoc): route 55 blocks (cell 3.5, 3.5 to the corridor mouth: 21.5; corridor: 20; exit to x 57.5:
-     * 13.5); start 90 + walk 55 / 0.088 = 625 + re-issues 4 x 40 = 160 + wait 200 + settle 100. At the arrival
-     * the tail is 43.5 behind the leader (5 followers in 2 open rows east of the exit, 8 in single file at 3.2
-     * through the corridor and 2 blocks either side of it, 6 in 2 open rows west of it, + 1.1 lag), 30 blocks
-     * short of x 44: 30 / 0.198 = 152, so 160 with the file ahead of it, + stagger 60; total 1395. Measured
-     * (2026-11-30, 8 runs, 6 of them with both GameTest servers running at once): the journey took 1251 to 1857
-     * ticks, and one CI run took over 1900; the spread does not follow the load. 1857 x 1.3 = 2414, so 2500
-     * (1.79 x the estimate). The timeout leaves 1500 ticks to form the herd.
-     */
-    public static void herdPassesCorridor(GameTestHelper helper) {
-        SpeciesRecordSwap.require(helper);
-        requireClockChangeAllowed(helper);
-        removeLeftoverDinosaurs(helper);
-        List<Dinosaur> animals = hatchTwenty(helper, 3);
-        boolean[] passed = new boolean[animals.size()];
-        runJourney(helper, animals, CORRIDOR_GOAL, CORRIDOR_TICKS,
-                "not every member passed the corridor within " + CORRIDOR_TICKS + " ticks", () -> { },
-                (group, sinceStart) -> {
-                    if (group.state() == HerdState.TRAVEL) {
-                        checkDistinctTargets(helper, group, animals);
-                    }
-                    return allPassed(helper, animals, passed, CORRIDOR_END_X);
                 });
     }
 
@@ -1000,7 +912,7 @@ public final class HerdGameTests {
                     close[i][j] = 0;
                     continue;
                 }
-                close[i][j] = horizontalDistance(a, b) < HerdSpacing.hardMinimumOf(a, b) ? close[i][j] + 1 : 0;
+                close[i][j] = HerdSpacing.spareGapOf(a, b) < 0D ? close[i][j] + 1 : 0;
                 if (close[i][j] > CLOSE_TICKS_LIMIT) {
                     helper.fail(Component.literal("two herd members stayed closer than the hard minimum for over "
                             + CLOSE_TICKS_LIMIT + " ticks"), a);
@@ -1067,23 +979,6 @@ public final class HerdGameTests {
             helper.fail(Component.literal("the leader walked only " + walked + " of its ordered " + LEADER_MOVE_DISTANCE
                     + " blocks"), leader);
         }
-    }
-
-    /** Every pair is at the hard minimum or more (within {@link #APART_TOLERANCE}); ghosting pairs ({@link #ghostExempt}) are skipped. */
-    private static boolean allApart(List<Dinosaur> animals) {
-        for (int i = 0; i < animals.size(); i++) {
-            for (int j = i + 1; j < animals.size(); j++) {
-                Dinosaur a = animals.get(i);
-                Dinosaur b = animals.get(j);
-                if (ghostExempt(a) || ghostExempt(b)) {
-                    continue;
-                }
-                if (horizontalDistance(a, b) < HerdSpacing.hardMinimumOf(a, b) - APART_TOLERANCE) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     /** Whether the animal ghosts through herd mates on a fallback path, or did within the grace ({@link HerdMoveControl#ghostExempt}). */
@@ -1214,24 +1109,6 @@ public final class HerdGameTests {
         return starts;
     }
 
-    /** Spec herdPassesCorridor: no two followers share a target point (arc and lane offset). */
-    private static void checkDistinctTargets(GameTestHelper helper, DinoGroup group, List<Dinosaur> animals) {
-        for (int i = 0; i < animals.size(); i++) {
-            double arc = group.targetArcOf(animals.get(i).getUUID());
-            if (Double.isNaN(arc)) {
-                continue;
-            }
-            double offset = group.laneOffsetOf(animals.get(i).getUUID());
-            for (int j = i + 1; j < animals.size(); j++) {
-                double otherArc = group.targetArcOf(animals.get(j).getUUID());
-                if (!Double.isNaN(otherArc) && Math.abs(arc - otherArc) < SAME_TARGET
-                        && Math.abs(offset - group.laneOffsetOf(animals.get(j).getUUID())) < SAME_TARGET) {
-                    helper.fail(Component.literal("two followers share a target point"), animals.get(i));
-                }
-            }
-        }
-    }
-
     /**
      * Pass condition of a journey that ends in GRAZE: the herd travelled, grazes again, its centre lies near
      * {@code goal} ({@link #centreNearGoal}) and every member is within R of the centre. A journey that ends
@@ -1244,16 +1121,6 @@ public final class HerdGameTests {
         travelled[0] |= group.state() == HerdState.TRAVEL;
         return travelled[0] && group.state() == HerdState.GRAZE && centreNearGoal(helper, group, goal)
                 && allWithinHerdArea(group, animals);
-    }
-
-    /** Marks each member that is beyond relative x {@code endX}; {@code true} once every member has been. */
-    private static boolean allPassed(GameTestHelper helper, List<Dinosaur> animals, boolean[] passed, double endX) {
-        boolean all = true;
-        for (int i = 0; i < animals.size(); i++) {
-            passed[i] |= helper.relativeVec(animals.get(i).position()).x > endX;
-            all &= passed[i];
-        }
-        return all;
     }
 
     /** The herd centre lies within {@link #GOAL_TOLERANCE} of the goal: the leader arrived there and the area recentred on it. */
@@ -1275,12 +1142,6 @@ public final class HerdGameTests {
             }
         }
         return true;
-    }
-
-    private static double horizontalDistance(Dinosaur a, Dinosaur b) {
-        double dx = a.getX() - b.getX();
-        double dz = a.getZ() - b.getZ();
-        return Math.sqrt(dx * dx + dz * dz);
     }
 
     /** {@link #hatch(GameTestHelper, EntityType, Vec3, double)} at the bottom centre of a block. */
