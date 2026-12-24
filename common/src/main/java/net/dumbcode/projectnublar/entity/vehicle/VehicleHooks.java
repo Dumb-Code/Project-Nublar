@@ -53,12 +53,10 @@ public final class VehicleHooks {
                 VehicleDot.playerLeaves(player, before);
             }
         });
-        // After his death a player is a new entity, often in another level.
-        PlayerEvent.PLAYER_CLONE.register((before, now, wonGame) -> {
-            if (before.level() != now.level()) {
-                VehicleDot.playerLeaves(before, before.level());
-            }
-        });
+        // After his death a player is a new entity, often in another level. In the same level the
+        // vehicle shows him the dot again in its next tick.
+        PlayerEvent.PLAYER_CLONE.register(
+                (before, now, wonGame) -> VehicleDot.playerLeaves(before, before.level()));
     }
 
     /**
