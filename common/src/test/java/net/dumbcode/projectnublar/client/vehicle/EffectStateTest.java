@@ -15,9 +15,14 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.vehicle.SmokeRuleTest.TestPuff;
+import net.dumbcode.projectnublar.client.vehicle.TestDrive.Mark;
+import net.dumbcode.projectnublar.client.vehicle.TestDrive.Puff;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
@@ -35,6 +40,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
@@ -60,56 +66,81 @@ class EffectStateTest {
 
     @Test
     void atTopSpeedEachSquareOfAMarkShowsWhenTheDrawnWheelHasLeftIt() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.flags = CarModel.HARD_BRAKE | CarModel.BRAKING;
         drive.go(TOP_WAY, 20);
         assertTrue(drive.marks.size() > 4 * 58, "4 wheels, 28 blocks: " + drive.marks.size());
         for (Mark mark : drive.marks) {
             // The car goes to +x. The wheels are 1.69 ahead of its middle and behind it.
-            double end = mark.x + 0.4595 / 2.0;
-            double middle = mark.tick * TOP_WAY + mark.born * TOP_WAY;
-            double wheel = mark.x - middle > 0.0 ? 1.69 : -1.69;
+            double end = mark.x() + 0.4595 / 2.0;
+            double middle = mark.tick() * TOP_WAY + mark.born() * TOP_WAY;
+            double wheel = mark.x() - middle > 0.0 ? 1.69 : -1.69;
             assertEquals(middle + wheel, end, CLOSE, "born at the wheel");
-            assertEquals(1.08, Math.abs(mark.z), CLOSE);
-            assertEquals(0.013, mark.y, 1.0E-6);
-            assertEquals(-90.0F, mark.yaw, CLOSE);
+            assertEquals(1.08, Math.abs(mark.z()), CLOSE);
+            assertEquals(0.013, mark.y(), 1.0E-6);
+            assertEquals(-90.0F, mark.yaw(), CLOSE);
         }
     }
 
     @Test
     void aMarkHasNoGapFromTickToTick() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.flags = CarModel.DRIFT_LEFT;
         drive.go(TOP_WAY, 20);
-        List<Mark> left = drive.marks.stream().filter(mark -> mark.z < 0.0).toList();
+        List<Mark> left = drive.marks.stream().filter(mark -> mark.z() < 0.0).toList();
         assertEquals(60, left.size(), 1);
         assertEquals(2 * left.size(), drive.marks.size(), "the rear wheels only");
         for (int i = 1; i < left.size(); i++) {
-            assertEquals(0.4595, left.get(i).x - left.get(i - 1).x, CLOSE);
-            assertEquals(i % 2 == 0 ? 0.0F : 0.5F, left.get(i).print);
+            assertEquals(0.4595, left.get(i).x() - left.get(i - 1).x(), CLOSE);
+            assertEquals(i % 2 == 0 ? 0.0F : 0.5F, left.get(i).print());
         }
     }
 
     @Test
     void smokeAndSparksAreBornAtTheDrawnWheel() {
         for (VehicleKind kind : VehicleKind.values()) {
-            Drive drive = new Drive(kind, -90.0F);
+            TestDrive drive = new TestDrive(kind, -90.0F);
             drive.tick.flags = CarModel.DRIFT_RIGHT | CarModel.CHARGE_SMALL;
             drive.tick.speed = 28.0;
             drive.go(TOP_WAY, 30);
             assertFalse(drive.puffs.isEmpty());
             for (Puff puff : drive.puffs) {
                 assertTrue(offTheRearWheels(kind, puff) <= 0.35, puff::toString);
-                assertTrue(puff.y >= 0.1 && puff.y <= 0.23, puff::toString);
+                assertTrue(puff.y() >= 0.1 && puff.y() <= 0.23, puff::toString);
             }
             assertEquals(30 * 2 * 2, drive.sparks.size(), "2 sparks from the last left and right");
             for (Puff spark : drive.sparks) {
                 assertEquals(0.0, offTheRearWheels(kind, spark), CLOSE);
-                double axle = spark.x - (spark.tick + spark.born) * TOP_WAY;
+                double axle = spark.x() - (spark.tick() + spark.born()) * TOP_WAY;
                 assertEquals(kind == VehicleKind.TRUCK ? -7.82 : -1.69, axle, CLOSE);
-                assertEquals(0x66FAFF, spark.argb);
+                assertEquals(0x66FAFF, spark.argb());
             }
         }
+    }
+
+    /** The rear left wheel of the Jeep stands on a step of 0.3 blocks. */
+    @Test
+    void smokeIsBornAtTheHeightOfItsOwnWheel() {
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
+        drive.terrain =
+                pose -> VehicleBonesTest.onHeights(VehicleKind.JEEP, pose, 0.0, 0.3, 0.0, 0.0);
+        drive.tick.flags = CarModel.DRIFT_LEFT;
+        // The drawn car comes up to the step within some ticks.
+        drive.go(TOP_WAY, 20);
+        drive.puffs.clear();
+        drive.go(TOP_WAY, 20);
+        assertEquals(160, drive.puffs.size(), 2);
+        // It is born 0.1 to 0.23 above the lowest point of the wheel.
+        assertEquals(0.465, meanHeight(drive, puff -> puff.z() < 0.0), 0.02);
+        assertEquals(0.165, meanHeight(drive, puff -> puff.z() > 0.0), 0.02);
+    }
+
+    private static double meanHeight(TestDrive drive, Predicate<Puff> side) {
+        return drive.puffs.stream()
+                .filter(side)
+                .mapToDouble(puff -> puff.y())
+                .average()
+                .orElseThrow();
     }
 
     /** Returns the way in x or z from a birth to the nearest rear wheel as it is drawn then. */
@@ -118,12 +149,12 @@ class EffectStateTest {
         double nearest = Double.POSITIVE_INFINITY;
         for (int wheel = 0; wheel < spec.wheelCount(); wheel++) {
             if (!spec.steers(wheel)) {
-                double wheelX = (puff.tick + puff.born) * TOP_WAY + spec.wheelForward()[wheel];
+                double wheelX = (puff.tick() + puff.born()) * TOP_WAY + spec.wheelForward()[wheel];
                 double wheelZ = -spec.wheelLeft()[wheel];
                 nearest =
                         Math.min(
                                 nearest,
-                                Math.max(Math.abs(puff.x - wheelX), Math.abs(puff.z - wheelZ)));
+                                Math.max(Math.abs(puff.x() - wheelX), Math.abs(puff.z() - wheelZ)));
             }
         }
         return nearest;
@@ -137,30 +168,30 @@ class EffectStateTest {
     }
 
     private static double meanSideSpeed(int flags) {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.flags = flags;
         drive.go(TOP_WAY, 60);
-        assertTrue(drive.puffs.stream().allMatch(puff -> puff.speedX < 0.0), "to the rear");
-        assertTrue(drive.puffs.stream().allMatch(puff -> puff.speedY > 0.0), "upward");
-        return drive.puffs.stream().mapToDouble(puff -> puff.speedZ).average().orElseThrow();
+        assertTrue(drive.puffs.stream().allMatch(puff -> puff.speedX() < 0.0), "to the rear");
+        assertTrue(drive.puffs.stream().allMatch(puff -> puff.speedY() > 0.0), "upward");
+        return drive.puffs.stream().mapToDouble(puff -> puff.speedZ()).average().orElseThrow();
     }
 
     @Test
     void linesOfWindAreBornBesideTheDrawnCarAndFlyToItsRear() {
-        Drive drive = new Drive(VehicleKind.TRUCK, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.TRUCK, -90.0F);
         drive.tick.flags = CarModel.SLIPSTREAM;
         drive.go(1.0, 40);
         assertEquals(80, drive.lines.size());
         for (Puff line : drive.lines) {
-            assertEquals(2.2, Math.abs(line.z), CLOSE);
-            double ahead = line.x - (line.tick + line.born);
+            assertEquals(2.2, Math.abs(line.z()), CLOSE);
+            double ahead = line.x() - (line.tick() + line.born());
             assertTrue(ahead >= -1.0 && ahead <= 2.0, line::toString);
-            assertTrue(line.y >= 0.4 && line.y <= 1.5, line::toString);
-            assertTrue(line.speedX <= -0.2 && line.speedX >= -0.5, line::toString);
-            assertEquals(0.0, line.speedZ, 1.0E-6);
+            assertTrue(line.y() >= 0.4 && line.y() <= 1.5, line::toString);
+            assertTrue(line.speedX() <= -0.2 && line.speedX() >= -0.5, line::toString);
+            assertEquals(0.0, line.speedZ(), 1.0E-6);
         }
 
-        Drive switchedOff = new Drive(VehicleKind.TRUCK, -90.0F);
+        TestDrive switchedOff = new TestDrive(VehicleKind.TRUCK, -90.0F);
         switchedOff.tick.flags = CarModel.SLIPSTREAM;
         switchedOff.tick.windLines = false;
         switchedOff.go(1.0, 10);
@@ -173,15 +204,15 @@ class EffectStateTest {
      */
     @Test
     void inACurveSparksFlyFromTheSwingingRearWheels() {
-        Drive drive = new Drive(VehicleKind.TRUCK, 0.0F);
+        TestDrive drive = new TestDrive(VehicleKind.TRUCK, 0.0F);
         drive.tick.flags = CarModel.DRIFT_LEFT | CarModel.CHARGE_FULL;
         drive.turn = 5.0F;
         drive.go(1.0, 40);
         assertEquals(40 * 2 * 2, drive.sparks.size());
         for (Puff spark : drive.sparks) {
-            Vec3 left = drive.wheelAt(spark.tick, spark.born, 1.37);
-            Vec3 right = drive.wheelAt(spark.tick, spark.born, -1.37);
-            Vec3 place = new Vec3(spark.x, 0.0, spark.z);
+            Vec3 left = drive.wheelAt(spark.tick(), spark.born(), 1.37);
+            Vec3 right = drive.wheelAt(spark.tick(), spark.born(), -1.37);
+            Vec3 place = new Vec3(spark.x(), 0.0, spark.z());
             double off = Math.min(place.distanceTo(left), place.distanceTo(right));
             assertEquals(0.0, off, 0.02, spark::toString);
         }
@@ -191,7 +222,7 @@ class EffectStateTest {
 
     @Test
     void aTeleportLeavesNothingOnTheWay() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.flags = CarModel.DRIFT_LEFT | CarModel.GAS;
         drive.tick.engineOn = true;
         drive.go(TOP_WAY, 5);
@@ -208,13 +239,33 @@ class EffectStateTest {
         assertEquals(puffs, drive.puffs.size() + drive.exhaust.size());
 
         drive.go(TOP_WAY, 1);
-        double begin = drive.marks.get(marks).x;
+        double begin = drive.marks.get(marks).x();
         assertEquals(5 * TOP_WAY + 30.0 - 1.69 + 0.4595 / 2.0, begin, CLOSE, "at the new place");
+    }
+
+    /** The driver's car has no way in the tick in which it is set to another place. */
+    @Test
+    void aBurnoutThatIsSetToAnotherPlaceLeavesNoMarkOnTheWay() {
+        for (double away : new double[] {8.0, 500.0}) {
+            TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
+            drive.tick.flags = CarModel.BURNOUT | CarModel.GAS | CarModel.BRAKING;
+            drive.tick.engineOn = true;
+            drive.go(0.3, 5);
+            int marks = drive.marks.size();
+            assertEquals(2 * 3, marks, "it creeps for 1.5 blocks");
+            drive.tick.x += away;
+            drive.go(0.0, 3);
+            assertEquals(marks, drive.marks.size(), "blocks " + away);
+
+            drive.go(0.5, 1);
+            assertEquals(marks + 2, drive.marks.size());
+            assertEquals(1.5 + away - 1.69 + 0.4595 / 2.0, drive.marks.getLast().x(), CLOSE);
+        }
     }
 
     @Test
     void aCarThatStandsLeavesNothingAndABurnoutSmokes() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.flags = CarModel.DRIFT_LEFT | CarModel.HARD_BRAKE;
         drive.go(0.0, 20);
         assertTrue(drive.puffs.isEmpty());
@@ -229,75 +280,183 @@ class EffectStateTest {
 
     @Test
     void aCarInTheAirOrInWaterLeavesNothingOnTheGround() {
-        Drive flying = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive flying = new TestDrive(VehicleKind.JEEP, -90.0F);
         flying.tick.flags = CarModel.DRIFT_LEFT | CarModel.CHARGE_FULL | CarModel.AIR;
         flying.go(TOP_WAY, 10);
         assertNoTraces(flying);
 
-        Drive hanging = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive hanging = new TestDrive(VehicleKind.JEEP, -90.0F);
         hanging.floor.height = -2.0;
         hanging.tick.flags = CarModel.HARD_BRAKE | CarModel.DRIFT_LEFT;
         hanging.go(TOP_WAY, 10);
         assertNoTraces(hanging);
 
-        Drive wading = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive wading = new TestDrive(VehicleKind.JEEP, -90.0F);
         wading.tick.flags = CarModel.HARD_BRAKE | CarModel.DRIFT_LEFT;
-        wading.tick.inWater = true;
+        wading.floor.waterBelowX = Double.POSITIVE_INFINITY;
         wading.go(TOP_WAY, 10);
+        wading.tick.landing = VehicleStatePayload.BAD_LANDING;
+        wading.go(0.0, 1);
         assertNoTraces(wading);
+        assertTrue(wading.rings.isEmpty());
     }
 
-    private static void assertNoTraces(Drive drive) {
+    /** The front of a truck is up to 10 blocks away from its last wheels. */
+    @Test
+    void onlyTheWheelsInWaterLeaveNothing() {
+        TestDrive truck = new TestDrive(VehicleKind.TRUCK, -90.0F);
+        truck.tick.flags = CarModel.HARD_BRAKE | CarModel.DRIFT_LEFT;
+        // The truck looks to +x. Its front wheels are at −0.5 and its rear wheels at −6 and −7.82.
+        truck.floor.waterBelowX = -3.1;
+        truck.go(0.5, 5);
+        assertTrue(truck.puffs.isEmpty());
+        assertEquals(2 * 4, truck.marks.size(), "2.5 blocks of the front wheels");
+        assertTrue(truck.marks.stream().allMatch(mark -> mark.x() > -0.5));
+
+        // The marks of the next wheels begin where the water ends.
+        truck.go(0.5, 10);
+        double first = truck.marks.stream().mapToDouble(Mark::x).min().orElseThrow();
+        assertTrue(first > -3.1 && first < -2.5, "x " + first);
+        assertFalse(truck.puffs.isEmpty());
+    }
+
+    private static void assertNoTraces(TestDrive drive) {
         assertTrue(drive.puffs.isEmpty());
         assertTrue(drive.sparks.isEmpty());
         assertTrue(drive.marks.isEmpty());
     }
 
+    /** Its tyres, its exhaust, the dark puffs of a boost, grass and the dust of a landing. */
     @Test
     void theSettingsStopTheSmokeAndTheMarks() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.engineOn = true;
-        drive.tick.flags = CarModel.DRIFT_LEFT;
+        drive.go(0.0, 1);
+        drive.exhaust.clear();
+        drive.floor.ground = GroundKind.GRASS;
+        drive.tick.flags = CarModel.DRIFT_LEFT | CarModel.BOOST | CarModel.GAS;
+        drive.tick.speed = 28.0;
+        drive.tick.landing = VehicleStatePayload.GOOD_LANDING;
         drive.tick.smoke = 0.0;
         drive.tick.marks = false;
-        drive.go(TOP_WAY, 20);
+        double before = drive.wanted;
+        assertTrue(drive.go(TOP_WAY, 7).backfire(0.0F) >= 0.0F, "the flames stay");
         assertTrue(drive.puffs.isEmpty());
+        assertTrue(drive.rings.isEmpty());
         assertTrue(drive.exhaust.isEmpty());
         assertTrue(drive.marks.isEmpty());
+        assertEquals(before, drive.wanted, "it takes no part of the limit");
+
+        // Half of the smoke is half of each ring too.
+        drive.tick.smoke = 0.5;
+        drive.go(0.0, 1);
+        assertEquals(4 * 6, drive.rings.size());
+        assertEquals(before + 4 * 6, drive.wanted, 0.5);
+    }
+
+    // ---- The limit that all vehicles share ----
+
+    @Test
+    void aVehicleWantsAllOfItsSmokeAndMakesItsShare() {
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
+        drive.share = 0.25;
+        drive.tick.engineOn = true;
+        drive.tick.speed = 20.0;
+        drive.tick.flags = CarModel.DRIFT_LEFT | CarModel.GAS;
+        drive.go(1.05, 100);
+        // 2 wheels with 3 puffs and an exhaust with 2 in each tick.
+        assertEquals(800.0, drive.wanted, 0.1);
+        assertEquals(150, drive.puffs.size(), 2);
+        assertEquals(50, drive.exhaust.size(), 1);
+    }
+
+    @Test
+    void twoWheelsThrowUpGrassAndShareThatToo() {
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
+        drive.floor.ground = GroundKind.GRASS;
+        drive.tick.speed = 28.0;
+        drive.go(TOP_WAY, 500);
+        // The chance of each wheel is 28 / 45 in each tick.
+        assertEquals(622, drive.puffs.size(), 80);
+        assertEquals(622.2, drive.wanted, 0.1);
+        for (Puff puff : drive.puffs) {
+            assertEquals(0xCC9B9B9B, puff.argb());
+            assertTrue(puff.size() >= 0.22 && puff.size() <= 0.45, puff::toString);
+            assertTrue(puff.life() >= 7 && puff.life() <= 12, puff::toString);
+        }
+
+        TestDrive crowded = new TestDrive(VehicleKind.JEEP, -90.0F);
+        crowded.floor.ground = GroundKind.GRASS;
+        crowded.tick.speed = 28.0;
+        crowded.share = 0.25;
+        crowded.go(TOP_WAY, 500);
+        assertEquals(156, crowded.puffs.size(), 50);
+    }
+
+    /** They count and share with the code of the game. */
+    @Test
+    void tenDriftingCarsStayBelowTheLimitTogether() {
+        VehicleEffectsTest.Game game = new VehicleEffectsTest.Game();
+        List<TestDrive> cars = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
+            drive.tick.flags = CarModel.DRIFT_LEFT;
+            drive.turn = 20.0F;
+            drive.effects = game;
+            cars.add(drive);
+        }
+        int before = 0;
+        for (int tick = 0; tick < 130; tick++) {
+            before = tick == 30 ? game.puffs.size() : before;
+            cars.forEach(car -> car.go(TOP_WAY, 1));
+        }
+        // 270 puffs that live for 25 ticks are 10.8 in a tick. The cars want 80.
+        assertEquals(1080, game.puffs.size() - before, 60);
     }
 
     // ---- The ground ----
 
     @Test
     void onSandThereIsDustAndNoMark() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.floor.ground = GroundKind.SAND;
         drive.tick.flags = CarModel.DRIFT_LEFT;
         drive.go(TOP_WAY, 10);
         assertTrue(drive.marks.isEmpty());
         assertEquals(80, drive.puffs.size(), 2, "2 wheels, 14 blocks, 0.35 apart");
-        assertEquals(0x9B9B9B, drive.puffs.getFirst().argb & 0xFFFFFF);
+        assertEquals(0x9B9B9B, drive.puffs.getFirst().argb() & 0xFFFFFF);
     }
 
     @Test
     void aMarkDoesNotHangOverAnEdge() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
-        drive.floor.edge = 5.0;
-        drive.tick.flags = CarModel.HARD_BRAKE;
-        drive.go(TOP_WAY, 10);
-        assertFalse(drive.marks.isEmpty());
-        for (Mark mark : drive.marks) {
-            // Below the edge the step hides the end of a square; above it nothing may hang out.
-            assertTrue(mark.x < 4.84 || mark.x > 5.0, "x " + mark.x);
-            assertEquals(mark.x < 5.0 ? 0.013 : -0.487, mark.y, 1.0E-6);
+        // A square of the Jeep is 0.467 wide, and one of the truck 0.5625.
+        assertNoSquareHangsOver(VehicleKind.JEEP, 4.767);
+        assertNoSquareHangsOver(VehicleKind.TRUCK, 4.719);
+    }
+
+    private static void assertNoSquareHangsOver(VehicleKind kind, double last) {
+        double nearest = 0.0;
+        for (int start = 0; start < 30; start++) {
+            TestDrive drive = new TestDrive(kind, -90.0F);
+            drive.floor.edge = 5.0;
+            drive.tick.x = 0.02 * start;
+            drive.tick.flags = CarModel.HARD_BRAKE;
+            drive.go(1.0, 14);
+            for (Mark mark : drive.marks) {
+                // Below the edge the step hides the end of a square; above it nothing may hang out.
+                assertTrue(mark.x() < last || mark.x() > 5.0, "x " + mark.x());
+                assertEquals(mark.x() < 5.0 ? 0.013 : -0.487, mark.y(), 1.0E-6);
+                nearest = mark.x() < 5.0 ? Math.max(nearest, mark.x()) : nearest;
+            }
         }
+        assertEquals(last, nearest, 0.03, "a square goes up to the edge");
     }
 
     // ---- The exhaust and the backfire ----
 
     @Test
     void anIdleEngineSmokesAndNoneSmokesWithNoDriver() {
-        Drive jeep = new Drive(VehicleKind.JEEP, 0.0F);
+        TestDrive jeep = new TestDrive(VehicleKind.JEEP, 0.0F);
         jeep.go(0.0, 30);
         assertTrue(jeep.exhaust.isEmpty(), "nobody drives");
         jeep.tick.engineOn = true;
@@ -309,35 +468,178 @@ class EffectStateTest {
         jeep.go(0.0, 30);
         assertEquals(9 + 10, jeep.exhaust.size());
 
-        Drive truck = new Drive(VehicleKind.TRUCK, 0.0F);
+        TestDrive truck = new TestDrive(VehicleKind.TRUCK, 0.0F);
         truck.tick.engineOn = true;
         truck.go(0.0, 20);
         assertEquals(10, truck.exhaust.size(), "it came into view with its engine on");
         for (Puff puff : truck.exhaust) {
-            assertEquals(1.435, puff.x, CLOSE);
-            assertEquals(3.575, puff.y, CLOSE);
-            assertEquals(-1.41, puff.z, CLOSE);
-            assertEquals(0.06, puff.speedX, CLOSE, "to the left");
-            assertEquals(0.0, puff.speedY, CLOSE);
+            assertEquals(1.435, puff.x(), CLOSE);
+            assertEquals(3.575, puff.y(), CLOSE);
+            assertEquals(-1.41, puff.z(), CLOSE);
+            assertEquals(0.06, puff.speedX(), CLOSE, "to the left");
+            assertEquals(0.0, puff.speedY(), CLOSE);
+        }
+    }
+
+    /**
+     * The truck goes 1 block in a tick and turns by 6 degrees. The numbers are the places 0.06 to
+     * the left of its black opening at the begin and at the end of its second tick.
+     */
+    @Test
+    void thePuffsOfAMovingTruckComeOutOfTheBlackOpening() {
+        TestDrive truck = new TestDrive(VehicleKind.TRUCK, 0.0F);
+        truck.turn = 6.0F;
+        work(truck, 1.0, 2);
+        List<TestPuff> puffs = truck.bornInTheLastTick();
+        assertEquals(2, puffs.size());
+        for (int i = 0; i < puffs.size(); i++) {
+            TestPuff puff = puffs.get(i);
+            Vec3 before = new Vec3(1.4700, 3.575, -0.2578);
+            Vec3 now = new Vec3(1.3844, 3.575, 0.8918);
+            assertComesOut(before, now, 0.12, 0.5F * i, puff);
+            assertEquals(0x2E2C2A, puff.draw(1.0F).rgb());
+            assertEquals(0.8, puff.draw(0.5F * i).opacity(), 0.005);
+
+            // Then it leaves the opening to the left with 2.4 blocks per second.
+            double kept = i == 0 ? 0.82 : 0.9055;
+            puff.tick();
+            Vec3 way = now.subtract(before).scale(kept).add(0.1174, 0.0, 0.0249);
+            assertEquals(now.x + way.x, puff.draw(1.0F).x(), CLOSE);
+            assertEquals(now.z + way.z, puff.draw(1.0F).z(), CLOSE);
+            assertTrue(puff.draw(1.0F).y() > 3.575 && puff.draw(1.0F).y() < 3.59, "it rises");
+        }
+    }
+
+    /** The Jeep goes 1.4 blocks in a tick and turns by 5 degrees to the left. */
+    @Test
+    void thePuffsOfAMovingJeepComeOutOfTheEndOfItsFrame() {
+        TestDrive jeep = new TestDrive(VehicleKind.JEEP, -90.0F);
+        jeep.turn = -5.0F;
+        work(jeep, TOP_WAY, 2);
+        List<TestPuff> puffs = jeep.bornInTheLastTick();
+        assertEquals(2, puffs.size());
+        for (int i = 0; i < puffs.size(); i++) {
+            TestPuff puff = puffs.get(i);
+            Vec3 before = new Vec3(-1.6272, 0.59, -0.4700);
+            Vec3 now = new Vec3(-0.2672, 0.59, -0.4484);
+            assertComesOut(before, now, 0.15, 0.5F * i, puff);
+            assertEquals(0xD2D2D0, puff.draw(1.0F).rgb());
+            assertEquals(0.8, puff.draw(0.5F * i).opacity(), 0.005);
+        }
+    }
+
+    private static void work(TestDrive drive, double way, int ticks) {
+        drive.tick.engineOn = true;
+        drive.tick.flags = CarModel.GAS;
+        drive.tick.speed = 20.0;
+        drive.go(way, ticks);
+    }
+
+    /** From its birth to the end of that tick a puff is drawn in the opening. */
+    private static void assertComesOut(
+            Vec3 before, Vec3 now, double width, float born, TestPuff puff) {
+        assertEquals(born == 0.0F ? 1 : 0, puff.count(Math.max(0.0F, born - 0.01F)));
+        assertPlace(before.lerp(now, born), puff.draw(born));
+        assertPlace(before.lerp(now, 0.75), puff.draw(0.75F));
+        assertPlace(now, puff.draw(1.0F));
+        assertEquals(width, puff.draw(born).width(), CLOSE);
+    }
+
+    private static void assertPlace(Vec3 place, SmokeRuleTest.Quad drawn) {
+        assertEquals(place.x, drawn.x(), CLOSE);
+        assertEquals(place.y, drawn.y(), CLOSE);
+        assertEquals(place.z, drawn.z(), CLOSE);
+    }
+
+    /** The springs swing and the ground tilts, and the opening moves with both. */
+    @Test
+    void aPuffBeginsWhereTheOpeningWasAtTheEndOfTheTickBefore() {
+        for (VehicleKind kind : VehicleKind.values()) {
+            TestDrive drive = new TestDrive(kind, -90.0F);
+            drive.bodyTick.setting = BodySprings.Setting.STRONG;
+            drive.bodyTick.engineOn = true;
+            drive.turn = 4.0F;
+            double[] pitch = {0.0};
+            drive.terrain = pose -> VehicleBonesTest.tilted(kind, pose, pitch[0], 0.5 * pitch[0]);
+            work(drive, 1.0, 1);
+            double highest = 0.0;
+            for (int tick = 0; tick < 6; tick++) {
+                SmokeRuleTest.Quad last = drive.bornInTheLastTick().getFirst().draw(1.0F);
+                pitch[0] += 3.0;
+                drive.go(1.0, 1);
+                TestPuff puff = drive.bornInTheLastTick().getFirst();
+                assertPlace(new Vec3(last.x(), last.y(), last.z()), puff.draw(0.0F));
+                highest = Math.max(highest, Math.abs(puff.draw(1.0F).y() - last.y()));
+            }
+            assertTrue(highest > 0.05, "the opening moves up and down: " + highest);
+        }
+    }
+
+    @Test
+    void thePuffsOfAnExhaustRiseAndLiveAsLongAsOnThePage() {
+        // At work; 1.1 to 1.9 blocks per second are 0.055 to 0.095 in a tick.
+        VehicleKind truck = VehicleKind.TRUCK;
+        VehicleKind jeep = VehicleKind.JEEP;
+        assertLife(truck, true, new Smoke(0x2E2C2A, 0.8, 0.12, 0.572, 0.91, 0.055, 0.095));
+        assertLife(truck, false, new Smoke(0x5C5A57, 0.72, 0.12, 0.44, 0.7, 0.055, 0.095));
+        assertLife(jeep, true, new Smoke(0xD2D2D0, 0.8, 0.15, 0.416, 0.65, 0.0125, 0.0325));
+        assertLife(jeep, false, new Smoke(0xF0F0EE, 0.72, 0.15, 0.32, 0.5, 0.0125, 0.0325));
+    }
+
+    /** What the puffs of an exhaust look like. The rise is in blocks per tick. */
+    private record Smoke(
+            int rgb,
+            double opacity,
+            double opening,
+            double smallest,
+            double largest,
+            double slowest,
+            double fastest) {}
+
+    private static void assertLife(VehicleKind kind, boolean works, Smoke smoke) {
+        TestDrive drive = new TestDrive(kind, 0.0F);
+        drive.tick.engineOn = true;
+        drive.tick.flags = works ? CarModel.GAS : 0;
+        drive.go(0.0, 300);
+        List<TestPuff> puffs = drive.game.puffs;
+        assertTrue(puffs.size() >= 100, "puffs: " + puffs.size());
+        IntSummaryStatistics lives =
+                puffs.stream().mapToInt(TestPuff::getLifetime).summaryStatistics();
+        assertTrue(lives.getMin() >= 16 && lives.getMin() <= 18, lives::toString);
+        assertTrue(lives.getMax() >= 24 && lives.getMax() <= 26, lives::toString);
+        for (TestPuff puff : puffs) {
+            assertEquals(smoke.rgb, puff.draw(0.0F).rgb());
+            assertEquals(smoke.opacity, puff.draw(0.0F).opacity(), 0.005);
+            assertEquals(smoke.opening, puff.draw(0.0F).width(), CLOSE);
+            for (int tick = 0; tick < 10; tick++) {
+                puff.tick();
+            }
+            double width = puff.draw(1.0F).width();
+            assertTrue(
+                    width > smoke.smallest - CLOSE && width < smoke.largest + CLOSE,
+                    "width " + width);
+            double rise = puff.draw(1.0F).y() - puff.draw(0.0F).y();
+            assertTrue(
+                    rise > smoke.slowest - CLOSE && rise < smoke.fastest + CLOSE, "rise " + rise);
         }
     }
 
     @Test
     void threePuffsOfAFastCarAreBornInOneTick() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.engineOn = true;
         drive.tick.flags = CarModel.GAS;
         drive.tick.speed = 20.0;
         drive.go(TOP_WAY, 10);
         assertEquals(27, drive.exhaust.size(), 3);
-        assertEquals(0.0, drive.exhaust.get(0).born, CLOSE);
-        assertEquals(0.3333, drive.exhaust.get(1).born, CLOSE);
-        assertEquals(0.6667, drive.exhaust.get(2).born, CLOSE);
+        assertEquals(0.0, drive.exhaust.get(0).born(), CLOSE);
+        assertEquals(0.3333, drive.exhaust.get(1).born(), CLOSE);
+        assertEquals(0.6667, drive.exhaust.get(2).born(), CLOSE);
     }
 
     @Test
     void eachBoostPopsFourTimesWithADarkPuff() {
-        Drive drive = new Drive(VehicleKind.TRUCK, 0.0F);
+        TestDrive drive = new TestDrive(VehicleKind.TRUCK, 0.0F);
         drive.tick.engineOn = true;
         drive.go(0.0, 12);
         drive.exhaust.clear();
@@ -361,7 +663,7 @@ class EffectStateTest {
 
     @Test
     void aCarThatComesIntoViewInABoostDoesNotPop() {
-        Drive drive = new Drive(VehicleKind.JEEP, 0.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, 0.0F);
         drive.tick.engineOn = true;
         drive.tick.flags = CarModel.BOOST;
         assertTrue(drive.go(0.0, 1).backfire(0.0F) < 0.0F);
@@ -397,35 +699,35 @@ class EffectStateTest {
 
     @Test
     void aLandingThrowsARingFromEachWheelAndShakesTheRidersView() {
-        Drive drive = new Drive(VehicleKind.JEEP, 0.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, 0.0F);
         drive.tick.localRider = true;
         drive.tick.landing = VehicleStatePayload.GOOD_LANDING;
         drive.go(0.0, 1);
-        assertEquals(4 * 12, drive.puffs.size());
-        for (Puff puff : drive.puffs) {
-            assertEquals(3.0 / 20.0, Math.hypot(puff.speedX, puff.speedZ), CLOSE);
-            assertEquals(1.0, puff.born, "the wheel is down at the end of the tick");
+        assertEquals(4 * 12, drive.rings.size());
+        for (Puff puff : drive.rings) {
+            assertEquals(3.0 / 20.0, Math.hypot(puff.speedX(), puff.speedZ()), CLOSE);
+            assertEquals(1.0, puff.born(), "the wheel is down at the end of the tick");
         }
         assertEquals(1, drive.shakes);
         assertTrue(drive.sparks.isEmpty());
 
         drive.tick.landing = VehicleStatePayload.NO_LANDING;
         drive.go(0.0, 5);
-        assertEquals(48, drive.puffs.size(), "once");
+        assertEquals(48, drive.rings.size(), "once");
         assertEquals(1, drive.shakes);
     }
 
     @Test
     void aBadLandingAlsoThrowsSparksAndShakesNobodyOutside() {
-        Drive drive = new Drive(VehicleKind.TRUCK, 0.0F);
+        TestDrive drive = new TestDrive(VehicleKind.TRUCK, 0.0F);
         drive.tick.landing = VehicleStatePayload.BAD_LANDING;
         drive.go(0.0, 1);
-        assertEquals(6 * 12, drive.puffs.size());
+        assertEquals(6 * 12, drive.rings.size());
         assertEquals(45, drive.sparks.size());
         for (Puff spark : drive.sparks) {
-            assertEquals(0xFFAC37, spark.argb);
-            assertTrue(spark.z >= -7.82 && spark.z <= -0.5, "under the truck");
-            assertEquals(0.13, spark.y, CLOSE);
+            assertEquals(0xFFAC37, spark.argb());
+            assertTrue(spark.z() >= -7.82 && spark.z() <= -0.5, "under the truck");
+            assertEquals(0.13, spark.y(), CLOSE);
         }
         assertEquals(0, drive.shakes);
     }
@@ -433,16 +735,16 @@ class EffectStateTest {
     /** The server tells of it before the car of another player is drawn on the ground. */
     @Test
     void theDustOfALandingWaitsForTheDrawnCar() {
-        Drive drive = new Drive(VehicleKind.JEEP, 0.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, 0.0F);
         drive.floor.height = -1.5;
         drive.tick.landing = VehicleStatePayload.GOOD_LANDING;
         drive.go(0.0, 1);
         drive.tick.landing = VehicleStatePayload.NO_LANDING;
         drive.go(0.0, 2);
-        assertTrue(drive.puffs.isEmpty());
+        assertTrue(drive.rings.isEmpty());
         drive.floor.height = 0.0;
         drive.go(0.0, 1);
-        assertEquals(48, drive.puffs.size());
+        assertEquals(48, drive.rings.size());
 
         drive.floor.height = -1.5;
         drive.tick.landing = VehicleStatePayload.GOOD_LANDING;
@@ -451,26 +753,26 @@ class EffectStateTest {
         drive.go(0.0, 11);
         drive.floor.height = 0.0;
         drive.go(0.0, 5);
-        assertEquals(48, drive.puffs.size(), "too late for dust");
+        assertEquals(48, drive.rings.size(), "too late for dust");
     }
 
     @Test
     void eachWheelThrowsItsRingWhenItComesDown() {
-        Drive drive = new Drive(VehicleKind.JEEP, -90.0F);
+        TestDrive drive = new TestDrive(VehicleKind.JEEP, -90.0F);
         drive.tick.localRider = true;
         // The car looks to +x. Its front wheels hang over a hole of 1.5 blocks.
         drive.floor.edge = 0.0;
         drive.floor.drop = 1.5;
         drive.tick.landing = VehicleStatePayload.BAD_LANDING;
         drive.go(0.0, 1);
-        assertEquals(24, drive.puffs.size());
-        assertTrue(drive.puffs.stream().allMatch(puff -> puff.x < 0.0), "the rear wheels");
+        assertEquals(24, drive.rings.size());
+        assertTrue(drive.rings.stream().allMatch(puff -> puff.x() < 0.0), "the rear wheels");
         drive.tick.landing = VehicleStatePayload.NO_LANDING;
         drive.go(0.0, 3);
-        assertEquals(24, drive.puffs.size());
+        assertEquals(24, drive.rings.size());
         drive.floor.edge = Double.POSITIVE_INFINITY;
         drive.go(0.0, 3);
-        assertEquals(48, drive.puffs.size());
+        assertEquals(48, drive.rings.size());
         assertEquals(1, drive.shakes, "one landing");
         assertEquals(45, drive.sparks.size());
     }
@@ -509,6 +811,33 @@ class EffectStateTest {
     }
 
     @Test
+    void theGroundIsWetWhenWaterStandsOnIt() {
+        Columns columns = new Columns();
+        columns.put(0, 63, 0, Blocks.STONE.defaultBlockState());
+        columns.put(0, 64, 0, Blocks.WATER.defaultBlockState());
+        columns.put(1, 63, 0, Blocks.WATER.defaultBlockState());
+        columns.put(1, 64, 0, slab(SlabType.BOTTOM));
+        columns.put(2, 63, 0, Blocks.WATER.defaultBlockState());
+        columns.put(2, 64, 0, slab(SlabType.TOP));
+        EffectState.Ground ground = columns.ground();
+        assertTrue(ground.find(0.5, 64.0, 0.5));
+        assertTrue(ground.wet, "the bed of a river");
+        assertEquals(64.0, ground.top);
+        assertEquals(0x9B9B9B, ground.tint);
+        assertTrue(ground.find(1.5, 64.5, 0.5));
+        assertTrue(ground.wet, "the water of a low slab is higher than the slab");
+        assertTrue(ground.find(2.5, 65.0, 0.5));
+        assertFalse(ground.wet, "a bridge of slabs with water in them");
+    }
+
+    private static BlockState slab(SlabType type) {
+        return Blocks.STONE_SLAB
+                .defaultBlockState()
+                .setValue(BlockStateProperties.SLAB_TYPE, type)
+                .setValue(BlockStateProperties.WATERLOGGED, true);
+    }
+
+    @Test
     void onStairsEachHalfHasItsOwnHeight() {
         Columns columns = new Columns();
         columns.put(
@@ -527,7 +856,7 @@ class EffectStateTest {
     }
 
     /** A few blocks in empty air. */
-    private static final class Columns implements BlockGetter {
+    static final class Columns implements BlockGetter {
         private final Map<BlockPos, BlockState> blocks = new HashMap<>();
 
         void put(int x, int y, int z, BlockState block) {
@@ -603,177 +932,5 @@ class EffectStateTest {
                 EffectStateTest.class.getResourceAsStream("/assets/projectnublar/" + path);
         assertNotNull(file, path);
         return file;
-    }
-
-    // ---- A vehicle on its way ----
-
-    /** The birth of a puff, a spark or a line of wind, with the tick in which it was. */
-    private record Puff(
-            int tick,
-            double born,
-            double x,
-            double y,
-            double z,
-            double speedX,
-            double speedY,
-            double speedZ,
-            int argb,
-            double size) {}
-
-    private record Mark(
-            int tick, double born, double x, double y, double z, float yaw, float print) {}
-
-    /** Flat ground at a height, and lower from an edge on. */
-    private static final class Floor extends EffectState.Ground {
-        private GroundKind ground = GroundKind.ROAD;
-        private double height;
-        private double edge = Double.POSITIVE_INFINITY;
-        private double drop = 0.5;
-
-        @Override
-        boolean find(double x, double y, double z) {
-            kind = ground;
-            tint = 0x9B9B9B;
-            top = x > edge ? height - drop : height;
-            return Math.abs(top - y) <= 0.6;
-        }
-    }
-
-    /** Drives a vehicle straight on and notes what it leaves behind. */
-    private static final class Drive extends VehicleEffects {
-        private final EffectState state = new EffectState();
-        private final EffectState.Drive tick = new EffectState.Drive();
-        private final BodyMotion body = new BodyMotion();
-        private final BodyMotion.Tick bodyTick = VehicleBonesTest.standing();
-        private final Floor floor = new Floor();
-        private final List<Puff> puffs = new ArrayList<>();
-        private final List<Puff> exhaust = new ArrayList<>();
-        private final List<Puff> sparks = new ArrayList<>();
-        private final List<Puff> lines = new ArrayList<>();
-        private final List<Mark> marks = new ArrayList<>();
-        private final List<Vec3> places = new ArrayList<>();
-        private final List<Float> yaws = new ArrayList<>();
-        private int ticks;
-        private int shakes;
-
-        /** By how much the vehicle turns in each tick, in degrees of yaw. */
-        private float turn;
-
-        Drive(VehicleKind kind, float yaw) {
-            boolean truck = kind == VehicleKind.TRUCK;
-            tick.kind = kind;
-            tick.yaw = yaw;
-            tick.oldYaw = yaw;
-            tick.topSpeed = 28.0;
-            tick.opening = truck ? SmokeRuleTest.TRUCK_OPENING : SmokeRuleTest.JEEP_OPENING;
-            tick.direction = truck ? SmokeRuleTest.TRUCK_WAY : SmokeRuleTest.JEEP_WAY;
-            bodyTick.setting = BodySprings.Setting.OFF;
-        }
-
-        EffectState go(double way, int count) {
-            for (int i = 0; i < count; i++) {
-                places.add(new Vec3(tick.x, 0.0, tick.z));
-                yaws.add(tick.yaw);
-                tick.oldX = tick.x;
-                tick.oldZ = tick.z;
-                tick.oldYaw = tick.yaw;
-                tick.yaw += turn;
-                tick.x += VehicleSpec.offsetX(way, 0.0, tick.yaw);
-                tick.z += VehicleSpec.offsetZ(way, 0.0, tick.yaw);
-                bodyTick.count = ticks;
-                bodyTick.way = way;
-                body.step(
-                        tick.kind,
-                        bodyTick,
-                        pose -> VehicleBonesTest.tilted(tick.kind, pose, 0.0, 0.0));
-                tick.gameTime = 100 + ticks;
-                state.step(tick, body, floor, this);
-                ticks++;
-            }
-            return state;
-        }
-
-        /** Returns where a wheel of the last axle of a truck is drawn at a moment. */
-        private Vec3 wheelAt(int tick, double partOfTick, double left) {
-            boolean last = tick + 1 == places.size();
-            Vec3 from = places.get(tick);
-            Vec3 to = last ? new Vec3(this.tick.x, 0.0, this.tick.z) : places.get(tick + 1);
-            float yaw = yaws.get(tick) + (float) partOfTick * turn;
-            return from.lerp(to, partOfTick)
-                    .add(
-                            VehicleSpec.offsetX(-7.82, left, yaw),
-                            0.0,
-                            VehicleSpec.offsetZ(-7.82, left, yaw));
-        }
-
-        /** Returns how many dark puffs a backfire has made. */
-        int dark() {
-            return (int) exhaust.stream().filter(puff -> puff.size == 0.26).count();
-        }
-
-        @Override
-        double smokeShare(long gameTime) {
-            return 1.0;
-        }
-
-        private Puff note(Birth birth, int argb, double size) {
-            return new Puff(
-                    ticks,
-                    birth.partOfTick,
-                    birth.x,
-                    birth.y,
-                    birth.z,
-                    birth.speedX,
-                    birth.speedY,
-                    birth.speedZ,
-                    argb,
-                    size);
-        }
-
-        @Override
-        void puff(Birth birth, int argb, double size, int lifeTicks) {
-            puffs.add(note(birth, argb, size));
-        }
-
-        @Override
-        void exhaustPuff(
-                SmokeRule.Outlet before,
-                Birth birth,
-                SmokeRule.Outlet now,
-                double rise,
-                int argb,
-                double size,
-                int lifeTicks,
-                double birthShare) {
-            exhaust.add(note(birth, argb, size));
-        }
-
-        @Override
-        void spark(Birth birth, int rgb, double size, int lifeTicks) {
-            sparks.add(note(birth, rgb, size));
-        }
-
-        @Override
-        void windLine(Birth birth, int argb, double size, int lifeTicks) {
-            lines.add(note(birth, argb, size));
-        }
-
-        @Override
-        void mark(Birth birth, Tread tread, TyreMarkRule.Trail trail, long gameTime) {
-            marks.add(
-                    new Mark(
-                            ticks,
-                            birth.partOfTick,
-                            birth.x,
-                            birth.y,
-                            birth.z,
-                            trail.yaw(),
-                            trail.printStart()));
-        }
-
-        @Override
-        void shakeView() {
-            shakes++;
-        }
     }
 }

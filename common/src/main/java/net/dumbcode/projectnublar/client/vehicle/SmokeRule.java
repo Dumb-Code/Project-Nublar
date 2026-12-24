@@ -74,11 +74,6 @@ final class SmokeRule {
     /** The part of its speed that a puff from an exhaust keeps in each tick. */
     static final double KEPT_SPEED = 0.82;
 
-    /** The puff of a tyre spreads from the first to the second of these shares of its size. */
-    private static final double SPREAD_START = 0.85;
-
-    private static final double SPREAD_END = 1.71;
-
     private SmokeRule() {
         throw new AssertionError("No instances");
     }
@@ -324,22 +319,44 @@ final class SmokeRule {
 
     // ---- The life of a puff ----
 
+    /** How a puff that is not born in an exhaust spreads as it thins out. */
+    enum Spread {
+        /** The smoke and the dust of a tyre. */
+        TYRE(0.85, 1.71),
+        /** The dust that a landing throws up: from small to large. */
+        LANDING(0.55, 1.85);
+
+        private final double start;
+        private final double end;
+
+        Spread(double start, double end) {
+            this.start = start;
+            this.end = end;
+        }
+
+        /** Returns the width as a share of the size, at a part of the life from 0 to 1. */
+        private double at(double life) {
+            return start + (end - start) * life;
+        }
+    }
+
     /**
      * Returns the width of a puff at a moment of its life, in blocks. A puff that is born small, in
-     * the opening of an exhaust, grows in a straight line to its size and keeps it. The puff of a
-     * tyre spreads as it thins out.
+     * the opening of an exhaust, grows in a straight line to its size and keeps it. Any other one
+     * spreads until it is gone.
      *
      * @param size its size
-     * @param birthShare its width at birth as a share of its size; 1 = the puff of a tyre
+     * @param birthShare its width at birth as a share of its size; 1 = not from an exhaust
+     * @param spread how it spreads when it is not from an exhaust
      * @param ticks its age
      * @param lifeTicks its whole life
      */
-    static double width(double size, double birthShare, double ticks, double lifeTicks) {
+    static double width(
+            double size, double birthShare, Spread spread, double ticks, double lifeTicks) {
         if (birthShare < 1.0) {
             return size * (birthShare + (1.0 - birthShare) * grown(ticks));
         }
-        double life = Math.clamp(ticks / lifeTicks, 0.0, 1.0);
-        return size * (SPREAD_START + (SPREAD_END - SPREAD_START) * life);
+        return size * spread.at(Math.clamp(ticks / lifeTicks, 0.0, 1.0));
     }
 
     /**

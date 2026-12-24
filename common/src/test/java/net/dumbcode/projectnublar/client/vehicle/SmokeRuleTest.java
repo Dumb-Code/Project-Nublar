@@ -385,7 +385,7 @@ class SmokeRuleTest {
 
     // ---- What the tests draw with ----
 
-    private static final ParticleType<VehicleParticleOptions> TYPE =
+    static final ParticleType<VehicleParticleOptions> TYPE =
             new ParticleType<>(false) {
                 @Override
                 public MapCodec<VehicleParticleOptions> codec() {
@@ -419,7 +419,7 @@ class SmokeRuleTest {
             };
 
     /** What the game draws of a particle in one frame, with the camera at the origin. */
-    record Quad(double x, double y, double z, double width, double opacity) {}
+    record Quad(double x, double y, double z, double width, double opacity, int rgb) {}
 
     /** Notes what a particle draws. */
     static final class Frame extends QuadParticleRenderState {
@@ -442,12 +442,12 @@ class SmokeRuleTest {
                 float v1,
                 int color,
                 int light) {
-            quads.add(new Quad(x, y, z, 2.0 * scale, ARGB.alphaFloat(color)));
+            quads.add(new Quad(x, y, z, 2.0 * scale, ARGB.alphaFloat(color), color & 0xFFFFFF));
         }
     }
 
     /** A puff in open air: no block stops it, and it needs no level and no picture. */
-    private static final class TestPuff extends SmokeParticle {
+    static final class TestPuff extends SmokeParticle {
         TestPuff(VehicleParticleOptions options) {
             this(options, 0.0, 0.0, 0.0);
         }

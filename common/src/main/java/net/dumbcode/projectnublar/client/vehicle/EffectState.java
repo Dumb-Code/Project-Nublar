@@ -15,8 +15,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.valueproviders.UniformFloat;
+import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -46,10 +49,55 @@ public final class EffectState {
 
     private static final int NO_BOOST = -1;
 
+    // Below, speeds are in blocks per second and seen from the car, sizes and places in blocks, and
+    // lives in ticks.
+
+    // A puff of the exhaust, and the dark one of a backfire.
+    private static final UniformInt EXHAUST_TICKS = UniformInt.of(16, 26);
     private static final int POP_SMOKE = 0x383434;
     private static final double POP_SMOKE_SIZE = 0.26;
     private static final double POP_SMOKE_OPACITY = 0.64;
     private static final int POP_SMOKE_TICKS = 6;
+
+    // A puff of a tyre. It is born up to so far beside the point where the drawn wheel stands.
+    private static final double TYRE_ASIDE = 0.34;
+    private static final UniformFloat TYRE_ABOVE = UniformFloat.of(0.1F, 0.23F);
+    private static final UniformFloat TYRE_BACKWARD = UniformFloat.of(0.33F, 1.55F);
+    private static final UniformFloat TYRE_OUTWARD = UniformFloat.of(0.3F, 1.7F);
+    private static final UniformFloat TYRE_SIDEWAYS = UniformFloat.of(-1.5F, 1.5F);
+    private static final UniformFloat TYRE_UPWARD = UniformFloat.of(0.08F, 0.85F);
+    private static final UniformInt TYRE_TICKS = UniformInt.of(20, 30);
+
+    // Grass that a wheel throws up.
+    private static final double GRASS_ASIDE = 0.2;
+    private static final double GRASS_ABOVE = 0.1;
+    private static final UniformFloat GRASS_BACKWARD = UniformFloat.of(0.5F, 2.0F);
+    private static final UniformFloat GRASS_SIDEWAYS = UniformFloat.of(-0.9F, 0.9F);
+    private static final UniformFloat GRASS_UPWARD = UniformFloat.of(0.7F, 1.7F);
+    private static final UniformFloat GRASS_SIZE = UniformFloat.of(0.22F, 0.44F);
+    private static final double GRASS_OPACITY = 0.8;
+    private static final UniformInt GRASS_TICKS = UniformInt.of(7, 12);
+
+    // A spark of a tyre or of a bad landing.
+    private static final double SPARK_ABOVE = 0.12;
+    private static final UniformFloat SPARK_BACKWARD = UniformFloat.of(1.0F, 4.0F);
+    private static final UniformFloat SPARK_SIDEWAYS = UniformFloat.of(-1.7F, 1.7F);
+    private static final UniformFloat SPARK_UPWARD = UniformFloat.of(1.0F, 2.2F);
+    private static final UniformFloat SPARK_SIZE = UniformFloat.of(0.18F, 0.33F);
+    private static final UniformInt SPARK_TICKS = UniformInt.of(4, 10);
+
+    // A line of wind, one on each side of the car. The places along the car are those of a car of
+    // the scale 1.
+    /** White with 86 % opacity. */
+    private static final int WIND = 0xDBF6FCFF;
+
+    private static final double JEEP_WIND_ASIDE = 1.9;
+    private static final double TRUCK_WIND_ASIDE = 2.2;
+    private static final UniformFloat WIND_ALONG = UniformFloat.of(-1.0F, 2.0F);
+    private static final UniformFloat WIND_ABOVE = UniformFloat.of(0.4F, 1.5F);
+    private static final UniformFloat WIND_BACKWARD = UniformFloat.of(4.0F, 10.0F);
+    private static final UniformFloat WIND_LENGTH = UniformFloat.of(0.55F, 1.17F);
+    private static final UniformInt WIND_TICKS = UniformInt.of(3, 6);
 
     /**
      * A car that lands on its nose sets its rear wheels down some ticks later, and the server tells
@@ -58,21 +106,22 @@ public final class EffectState {
      */
     private static final int LANDING_WAIT = 10;
 
+    // The ring of dust that a wheel throws up as it lands.
     private static final int RING_PUFFS = 12;
+    private static final double RING_ABOVE = 0.08;
+    private static final double RING_OUTWARD = 3.0;
+    private static final UniformFloat RING_UPWARD = UniformFloat.of(0.3F, 1.1F);
+    private static final UniformFloat RING_SIZE = UniformFloat.of(0.38F, 0.76F);
+    private static final double RING_OPACITY = 0.9;
+    private static final UniformInt RING_TICKS = UniformInt.of(10, 21);
+
+    // The sparks under the body of a car that lands badly.
     private static final int LANDING_SPARKS = 45;
     private static final int LANDING_SPARK = 0xFFAC37;
+    private static final double LANDING_SPARK_ABOVE = 0.13;
 
-    /** White with 86 % opacity. */
-    private static final int WIND = 0xDBF6FCFF;
-
-    /** A mark lies this far above the ground, in blocks. */
-    private static final double MARK_HEIGHT = 0.013;
-
-    /**
-     * A square of a mark may not hang over an edge: the ground is as high under the points that lie
-     * this part of its side away from its middle.
-     */
-    private static final double MARK_REACH = 0.35;
+    /** A square of a mark reaches from its middle to each side by this part of its width. */
+    private static final double MARK_REACH = 0.5;
 
     /** An edge that is lower than this is none, in blocks: a path beside grass. */
     private static final double MARK_EDGE = 0.1;
@@ -139,7 +188,6 @@ public final class EffectState {
         double topSpeed;
         boolean engineOn;
         boolean hasAllWheels = true;
-        boolean inWater;
 
         /** The landing of this tick, as {@link VehicleStatePayload} names it. */
         byte landing;
@@ -171,6 +219,9 @@ public final class EffectState {
 
     /** Where one wheel touches the ground, and what it leaves there. */
     private static final class Wheel {
+        /** Its number in the order of the spec. */
+        private final int index;
+
         private final double forward;
         private final double left;
         private final boolean rear;
@@ -192,6 +243,7 @@ public final class EffectState {
 
         private Wheel(VehicleSpec spec, int wheel) {
             int perSide = spec.wheelCount() / 2;
+            index = wheel;
             forward = spec.wheelForward()[wheel];
             left = spec.wheelLeft()[wheel];
             rear = !spec.steers(wheel);
@@ -200,6 +252,13 @@ public final class EffectState {
 
         private double way() {
             return Math.hypot(x - oldX, z - oldZ);
+        }
+
+        /** Keeps the place that was found last as that at the begin of the tick. */
+        private void keepAsOld() {
+            oldX = x;
+            oldY = y;
+            oldZ = z;
         }
 
         /** Forgets what is due: the wheel leaves nothing now. */
@@ -262,11 +321,10 @@ public final class EffectState {
         drive.topSpeed = vehicle.topSpeedBlocksPerSecond();
         drive.engineOn = vehicle.isEngineOn();
         drive.hasAllWheels = spec.hasAllWheels(vehicle.parts());
-        drive.inWater = vehicle.isInWater();
         drive.opening = spec.exhaust();
         drive.direction = spec.exhaustDirection();
         drive.localRider = VehicleClientHooks.localRides.test(vehicle);
-        drive.view = VehicleEffects.viewOf(drive.x, drive.y, drive.z);
+        drive.view = VehicleEffects.CLIENT.viewOf(drive.x, drive.y, drive.z);
 
         if (vehicle.isLocalInstanceAuthoritative()) {
             CarInput input = CarInput.ofBits(VehicleClientHooks.localHeld.getAsInt());
@@ -315,7 +373,7 @@ public final class EffectState {
             exhaust(tick, effects);
             wind(tick, body, effects);
         }
-        double share = tick.smoke * effects.smokeShare(tick.gameTime);
+        double share = effects.smokeShare(tick.gameTime);
         for (Wheel wheel : wheels) {
             roll(tick, wheel, floor, effects, share);
         }
@@ -385,25 +443,26 @@ public final class EffectState {
     /** Finds the wheels and the exhaust of the drawn vehicle at both ends of the running tick. */
     private void find(Drive tick, BodyMotion body) {
         BodyMotion.Pose pose = body.pose(0.0F);
-        for (int i = 0; i < wheels.length; i++) {
-            Wheel wheel = wheels[i];
-            pose.moveWithGround(wheel.forward, wheel.left, 0.0, point);
-            wheel.oldX = tick.oldX + VehicleSpec.offsetX(-point.z, -point.x, tick.oldYaw);
-            wheel.oldY = tick.oldY + point.y + pose.wheel(i);
-            wheel.oldZ = tick.oldZ + VehicleSpec.offsetZ(-point.z, -point.x, tick.oldYaw);
+        for (Wheel wheel : wheels) {
+            place(wheel, pose, tick.oldX, tick.oldY, tick.oldZ, tick.oldYaw);
+            wheel.keepAsOld();
         }
         oldOutlet.find(
                 pose, tick.opening, tick.direction, tick.oldX, tick.oldY, tick.oldZ, tick.oldYaw);
 
         pose = body.pose(1.0F);
-        for (int i = 0; i < wheels.length; i++) {
-            Wheel wheel = wheels[i];
-            pose.moveWithGround(wheel.forward, wheel.left, 0.0, point);
-            wheel.x = tick.x + VehicleSpec.offsetX(-point.z, -point.x, tick.yaw);
-            wheel.y = tick.y + point.y + pose.wheel(i);
-            wheel.z = tick.z + VehicleSpec.offsetZ(-point.z, -point.x, tick.yaw);
+        for (Wheel wheel : wheels) {
+            place(wheel, pose, tick.x, tick.y, tick.z, tick.yaw);
         }
         outlet.find(pose, tick.opening, tick.direction, tick.x, tick.y, tick.z, tick.yaw);
+    }
+
+    /** Finds the lowest point of a wheel of the vehicle that is drawn at a place. */
+    private void place(Wheel wheel, BodyMotion.Pose pose, double x, double y, double z, float yaw) {
+        pose.moveWithGround(wheel.forward, wheel.left, 0.0, point);
+        wheel.x = x + VehicleSpec.offsetX(-point.z, -point.x, yaw);
+        wheel.y = y + point.y + pose.wheel(wheel.index);
+        wheel.z = z + VehicleSpec.offsetZ(-point.z, -point.x, yaw);
     }
 
     // ---- The exhaust ----
@@ -417,15 +476,16 @@ public final class EffectState {
             return;
         }
 
-        double wanted = pipe.puffs(engine, outlet.distanceTo(oldOutlet));
-        exhaustDue += wanted * tick.smoke * effects.smokeShare(tick.gameTime);
-        effects.wantSmoke(wanted);
+        double wanted = tick.smoke * pipe.puffs(engine, outlet.distanceTo(oldOutlet));
+        exhaustDue += wanted * effects.smokeShare(tick.gameTime);
+        effects.wantSmoke(wanted, outlet.x, outlet.y, outlet.z);
         int puffs = (int) (exhaustDue + ROUNDING);
         exhaustDue = Math.max(0.0, exhaustDue - puffs);
         for (int i = 0; i < puffs; i++) {
             double size = pipe.size(engine, random.nextDouble());
             int colour = SmokeRule.argb(engine.opacity(), pipe.colour(engine));
-            puffOut(pipe, engine, (double) i / puffs, colour, size, ticks(16, 26), effects);
+            int life = EXHAUST_TICKS.sample(random);
+            puffOut(pipe, engine, (double) i / puffs, colour, size, life, effects);
         }
         if (BackfireLayer.Pop.beginsIn(boostTicks) && tick.smoke > 0.0) {
             int dark = SmokeRule.argb(POP_SMOKE_OPACITY, POP_SMOKE);
@@ -469,11 +529,12 @@ public final class EffectState {
     private void roll(Drive tick, Wheel wheel, Ground floor, VehicleEffects effects, double share) {
         boolean marks = tick.marks && TyreMarkRule.marks(tick.flags, wheel.rear);
         boolean moves = wheel.way() > STANDS || tick.flag(CarModel.BURNOUT);
-        boolean leavesTraces = tick.hasAllWheels && !tick.inWater && !tick.flag(CarModel.AIR);
+        boolean leavesTraces = tick.hasAllWheels && !tick.flag(CarModel.AIR);
         if (!moves
                 || !leavesTraces
                 || !(marks || wheel.rear)
-                || !floor.find(wheel.x, wheel.y, wheel.z)) {
+                || !floor.find(wheel.x, wheel.y, wheel.z)
+                || floor.wet) {
             wheel.rest();
             return;
         }
@@ -492,44 +553,50 @@ public final class EffectState {
 
     private void smoke(
             Drive tick, Wheel wheel, Ground floor, VehicleEffects effects, double share) {
-        double wanted = SmokeRule.tyrePuffs(tick.flags, floor.kind, wheel.way());
-        effects.wantSmoke(wanted);
+        double wanted = tick.smoke * SmokeRule.tyrePuffs(tick.flags, floor.kind, wheel.way());
+        effects.wantSmoke(wanted, wheel.x, wheel.y, wheel.z);
         int puffs = wheel.smoke.take(wanted * share);
         int side = SmokeRule.driftSide(tick.flags);
         for (int i = 0; i < puffs; i++) {
-            atWheel(wheel, wheel.smoke.partOfTick(i), 0.34, between(0.1, 0.23))
+            atWheel(wheel, wheel.smoke.partOfTick(i), TYRE_ASIDE, TYRE_ABOVE.sample(random))
                     .flying(
-                            -between(0.33, 1.55),
-                            -side * between(0.3, 1.7) + between(-1.5, 1.5),
-                            between(0.08, 0.85),
+                            -TYRE_BACKWARD.sample(random),
+                            -side * TYRE_OUTWARD.sample(random) + TYRE_SIDEWAYS.sample(random),
+                            TYRE_UPWARD.sample(random),
                             tick.yaw);
             double opacity = SmokeRule.tyreOpacity(tick.flags, random.nextDouble());
             effects.puff(
                     birth,
                     SmokeRule.argb(opacity, floor.tint),
                     SmokeRule.tyreSize(tick.flags, random.nextDouble(), random.nextDouble()),
-                    ticks(20, 30));
+                    TYRE_TICKS.sample(random));
         }
     }
 
     private void sparks(Drive tick, Wheel wheel, VehicleEffects effects) {
         int sparks = wheel.lastAxle ? SmokeRule.sparks(tick.flags) : 0;
         for (int i = 0; i < sparks; i++) {
-            atWheel(wheel, (i + random.nextDouble()) / sparks, 0.0, 0.12);
-            flyAsSpark(tick.yaw);
-            effects.spark(
-                    birth, SmokeRule.sparkColour(tick.flags), between(0.18, 0.33), ticks(4, 10));
+            atWheel(wheel, (i + random.nextDouble()) / sparks, 0.0, SPARK_ABOVE);
+            throwSpark(SmokeRule.sparkColour(tick.flags), tick.yaw, effects);
         }
     }
 
     private void grass(
             Drive tick, Wheel wheel, Ground floor, VehicleEffects effects, double share) {
-        double chance = SmokeRule.grassChance(floor.kind, tick.speed);
-        effects.wantSmoke(chance);
+        double chance = tick.smoke * SmokeRule.grassChance(floor.kind, tick.speed);
+        effects.wantSmoke(chance, wheel.x, wheel.y, wheel.z);
         if (random.nextDouble() < chance * share) {
-            atWheel(wheel, random.nextDouble(), 0.2, 0.1)
-                    .flying(-between(0.5, 2.0), between(-0.9, 0.9), between(0.7, 1.7), tick.yaw);
-            effects.puff(birth, SmokeRule.argb(0.8, floor.tint), between(0.22, 0.44), ticks(7, 12));
+            atWheel(wheel, random.nextDouble(), GRASS_ASIDE, GRASS_ABOVE)
+                    .flying(
+                            -GRASS_BACKWARD.sample(random),
+                            GRASS_SIDEWAYS.sample(random),
+                            GRASS_UPWARD.sample(random),
+                            tick.yaw);
+            effects.puff(
+                    birth,
+                    SmokeRule.argb(GRASS_OPACITY, floor.tint),
+                    GRASS_SIZE.sample(random),
+                    GRASS_TICKS.sample(random));
         }
     }
 
@@ -537,13 +604,14 @@ public final class EffectState {
         Tread tread = TyreMarkRule.tread(tick.kind);
         TyreMarkRule.Trail trail = wheel.trail;
         double way = wheel.way();
-        trail.start(wheel.oldX, wheel.oldZ);
+        trail.start(tread, wheel.oldX, wheel.oldZ);
         while (trail.next(tread, wheel.x, wheel.z)) {
             // The square shows when the drawn wheel has left it, and never ahead of the wheel.
             double partOfTick = Math.clamp(1.0 - trail.left() / way, 0.0, 1.0);
             double y = Mth.lerp(partOfTick, wheel.oldY, wheel.y);
             if (liesFlat(trail, tread, y, floor)) {
-                birth.at(partOfTick, trail.middleX(), floor.top + MARK_HEIGHT, trail.middleZ())
+                double height = floor.top + TyreMarkRule.HEIGHT;
+                birth.at(partOfTick, trail.middleX(), height, trail.middleZ())
                         .flying(0.0, 0.0, 0.0, 0.0F);
                 effects.mark(birth, tread, trail, tick.gameTime);
             }
@@ -557,7 +625,7 @@ public final class EffectState {
     private static boolean liesFlat(TyreMarkRule.Trail trail, Tread tread, double y, Ground floor) {
         double x = trail.middleX();
         double z = trail.middleZ();
-        if (!floor.find(x, y, z) || !TyreMarkRule.takesMarks(floor.kind)) {
+        if (!floor.find(x, y, z) || floor.wet || !TyreMarkRule.takesMarks(floor.kind)) {
             return false;
         }
         double top = floor.top;
@@ -587,8 +655,14 @@ public final class EffectState {
                 Mth.lerp(partOfTick, wheel.oldZ, wheel.z) + between(-aside, aside));
     }
 
-    private void flyAsSpark(float yaw) {
-        birth.flying(-between(1.0, 4.0), between(-1.7, 1.7), between(1.0, 2.2), yaw);
+    /** Throws a spark from the place and at the moment that {@link #birth} has. */
+    private void throwSpark(int colour, float yaw, VehicleEffects effects) {
+        birth.flying(
+                -SPARK_BACKWARD.sample(random),
+                SPARK_SIDEWAYS.sample(random),
+                SPARK_UPWARD.sample(random),
+                yaw);
+        effects.spark(birth, colour, SPARK_SIZE.sample(random), SPARK_TICKS.sample(random));
     }
 
     // ---- The slipstream ----
@@ -598,12 +672,12 @@ public final class EffectState {
             return;
         }
         BodyMotion.Pose pose = body.pose(1.0F);
-        double aside = tick.kind == VehicleKind.TRUCK ? 2.2 : 1.9;
+        double aside = tick.kind == VehicleKind.TRUCK ? TRUCK_WIND_ASIDE : JEEP_WIND_ASIDE;
         for (int side = -1; side <= 1; side += 2) {
             double partOfTick = random.nextDouble();
             float yaw = Mth.rotLerp((float) partOfTick, tick.oldYaw, tick.yaw);
-            double forward = between(-1.0, 2.0) * tick.kind.spec().scale();
-            pose.moveWithGround(forward, side * aside, between(0.4, 1.5), point);
+            double forward = WIND_ALONG.sample(random) * tick.kind.spec().scale();
+            pose.moveWithGround(forward, side * aside, WIND_ABOVE.sample(random), point);
             birth.at(
                     partOfTick,
                     Mth.lerp(partOfTick, tick.oldX, tick.x)
@@ -611,10 +685,10 @@ public final class EffectState {
                     Mth.lerp(partOfTick, tick.oldY, tick.y) + point.y,
                     Mth.lerp(partOfTick, tick.oldZ, tick.z)
                             + VehicleSpec.offsetZ(-point.z, -point.x, yaw));
-            double speed = between(4.0, 10.0);
+            double speed = WIND_BACKWARD.sample(random);
             double pitch = pose.groundPitch();
             birth.flying(-speed * Math.cos(pitch), 0.0, -speed * Math.sin(pitch), yaw);
-            effects.windLine(birth, WIND, between(0.55, 1.17), ticks(3, 6));
+            effects.windLine(birth, WIND, WIND_LENGTH.sample(random), WIND_TICKS.sample(random));
         }
     }
 
@@ -625,8 +699,8 @@ public final class EffectState {
         for (Wheel wheel : wheels) {
             if (wheel.lands && floor.find(wheel.x, wheel.y, wheel.z)) {
                 wheel.lands = false;
-                hit(tick, floor.top, effects);
-                if (tick.view == VehicleEffects.View.ALL && !tick.inWater) {
+                hit(tick, floor, effects);
+                if (tick.view == VehicleEffects.View.ALL && !floor.wet) {
                     ring(tick, wheel, floor, effects);
                 }
             }
@@ -634,12 +708,14 @@ public final class EffectState {
     }
 
     /** The first wheel that comes down shakes the view, and throws the sparks of a bad landing. */
-    private void hit(Drive tick, double top, VehicleEffects effects) {
+    private void hit(Drive tick, Ground floor, VehicleEffects effects) {
         if (landing == VehicleStatePayload.NO_LANDING) {
             return;
         }
-        if (landing == VehicleStatePayload.BAD_LANDING && tick.view == VehicleEffects.View.ALL) {
-            sparksUnderTheBody(tick, top, effects);
+        if (landing == VehicleStatePayload.BAD_LANDING
+                && tick.view == VehicleEffects.View.ALL
+                && !floor.wet) {
+            sparksUnderTheBody(tick, floor.top, effects);
         }
         if (tick.localRider) {
             effects.shakeView();
@@ -649,18 +725,21 @@ public final class EffectState {
 
     private void ring(Drive tick, Wheel wheel, Ground floor, VehicleEffects effects) {
         int puffs = (int) Math.round(RING_PUFFS * tick.smoke);
-        effects.wantSmoke(puffs);
+        effects.wantSmoke(puffs, wheel.x, wheel.y, wheel.z);
         for (int i = 0; i < puffs; i++) {
             double angle = 2.0 * Math.PI * i / puffs;
             // The wheel is on the ground at the end of the running tick.
-            birth.at(1.0, wheel.x, floor.top + 0.08, wheel.z)
+            birth.at(1.0, wheel.x, floor.top + RING_ABOVE, wheel.z)
                     .flying(
-                            3.0 * Math.cos(angle),
-                            3.0 * Math.sin(angle),
-                            between(0.3, 1.1),
+                            RING_OUTWARD * Math.cos(angle),
+                            RING_OUTWARD * Math.sin(angle),
+                            RING_UPWARD.sample(random),
                             tick.yaw);
-            effects.puff(
-                    birth, SmokeRule.argb(0.9, floor.tint), between(0.38, 0.76), ticks(10, 21));
+            effects.landingPuff(
+                    birth,
+                    SmokeRule.argb(RING_OPACITY, floor.tint),
+                    RING_SIZE.sample(random),
+                    RING_TICKS.sample(random));
         }
     }
 
@@ -674,19 +753,14 @@ public final class EffectState {
             birth.at(
                     1.0,
                     tick.x + VehicleSpec.offsetX(forward, left, tick.yaw),
-                    top + 0.13,
+                    top + LANDING_SPARK_ABOVE,
                     tick.z + VehicleSpec.offsetZ(forward, left, tick.yaw));
-            flyAsSpark(tick.yaw);
-            effects.spark(birth, LANDING_SPARK, between(0.18, 0.33), ticks(4, 10));
+            throwSpark(LANDING_SPARK, tick.yaw, effects);
         }
     }
 
     private double between(double least, double most) {
         return least + (most - least) * random.nextDouble();
-    }
-
-    private int ticks(int least, int most) {
-        return random.nextIntBetweenInclusive(least, most);
     }
 
     /**
@@ -714,6 +788,9 @@ public final class EffectState {
         /** The colour of its dust. */
         int tint;
 
+        /** Whether it lies under water or another fluid. */
+        boolean wet;
+
         /**
          * Looks for the ground at a place.
          *
@@ -726,6 +803,7 @@ public final class EffectState {
             int column = Mth.floor(x);
             int row = Mth.floor(z);
             top = Double.NaN;
+            wet = false;
             boolean known = false;
             int lowest = Mth.floor(y - REACH) - 1;
             for (int layer = Mth.floor(y + REACH); layer >= lowest; layer--) {
@@ -739,6 +817,10 @@ public final class EffectState {
                     if (Double.isFinite(height)) {
                         top = height;
                     }
+                    FluidState fluid = state.getFluidState();
+                    // The water in a slab can be lower than the top of the slab.
+                    boolean covers = Double.isNaN(top) || layer + fluid.getOwnHeight() > top;
+                    wet |= covers && !fluid.isEmpty();
                 }
                 if (!known) {
                     // A plant or a carpet does not count, a thin layer of snow does.

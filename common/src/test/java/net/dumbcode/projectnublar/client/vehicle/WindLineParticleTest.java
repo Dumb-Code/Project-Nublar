@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.vehicle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class WindLineParticleTest {
     }
 
     private static Quaternionf turnTo(Vector3f along, Vector3f toCamera) {
-        return WindLineParticle.turnTo(along, toCamera, new Quaternionf());
+        return WindLineParticle.turnTo(along, toCamera, new Matrix3f(), new Quaternionf());
     }
 
     private static void assertUnit(Quaternionf turn) {

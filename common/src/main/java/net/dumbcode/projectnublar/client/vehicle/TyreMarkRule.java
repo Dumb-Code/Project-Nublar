@@ -15,6 +15,9 @@ final class TyreMarkRule {
     private static final int REAR_WHEELS_MARK =
             CarModel.DRIFT_LEFT | CarModel.DRIFT_RIGHT | CarModel.BURNOUT | CarModel.WHEELS_LOCKED;
 
+    /** A mark lies this far above the ground, in blocks. */
+    static final double HEIGHT = 0.013;
+
     private TyreMarkRule() {
         throw new AssertionError("No instances");
     }
@@ -80,6 +83,12 @@ final class TyreMarkRule {
      * from mark to mark.
      */
     static final class Trail {
+        /**
+         * A mark that runs ends at most one square behind its wheel. When the end is farther away
+         * than so many squares, the car was set to another place.
+         */
+        private static final double MOST_SQUARES_BEHIND = 2.0;
+
         /** Whether the wheel marks the ground now. */
         private boolean runs;
 
@@ -99,9 +108,16 @@ final class TyreMarkRule {
         private float printEnd;
         private double left;
 
-        /** Begins a mark at a place of the wheel. A mark that runs goes on. */
-        void start(double x, double z) {
-            if (!runs) {
+        /**
+         * Begins a mark. A mark that runs goes on, but not when the car was set to another place
+         * since the last tick: then a new mark begins there.
+         *
+         * @param tread the tread of the tyre
+         * @param x the place of the wheel at the begin of the tick
+         * @param z the place of the wheel at the begin of the tick
+         */
+        void start(Tread tread, double x, double z) {
+            if (!runs || Math.hypot(x - endX, z - endZ) > MOST_SQUARES_BEHIND * step(tread)) {
                 runs = true;
                 endX = x;
                 endZ = z;

@@ -25,6 +25,7 @@ final class WindLineParticle extends VehicleParticle {
     // Reused in each frame.
     private final Vector3f along = new Vector3f();
     private final Vector3f toCamera = new Vector3f();
+    private final Matrix3f axes = new Matrix3f();
     private final Quaternionf turn = new Quaternionf();
 
     private WindLineParticle(
@@ -45,7 +46,7 @@ final class WindLineParticle extends VehicleParticle {
                 eye.x - Mth.lerp(partialTick, xo, x),
                 eye.y - Mth.lerp(partialTick, yo, y),
                 eye.z - Mth.lerp(partialTick, zo, z));
-        turnTo(along.set(xd, yd, zd), toCamera, turn);
+        turnTo(along.set(xd, yd, zd), toCamera, axes, turn);
         extractRotatedQuad(state, camera, turn, partialTick);
     }
 
@@ -55,10 +56,11 @@ final class WindLineParticle extends VehicleParticle {
      *
      * @param along the way of the line, of any length; it changes
      * @param toCamera the way from the line to the camera; it changes
+     * @param axes takes the sides of the picture and its face
      * @param out takes the turn
      * @return {@code out}
      */
-    static Quaternionf turnTo(Vector3f along, Vector3f toCamera, Quaternionf out) {
+    static Quaternionf turnTo(Vector3f along, Vector3f toCamera, Matrix3f axes, Quaternionf out) {
         if (along.lengthSquared() < SHORTEST * SHORTEST) {
             along.set(1.0F, 0.0F, 0.0F);
         }
@@ -68,9 +70,9 @@ final class WindLineParticle extends VehicleParticle {
             // The camera looks along the line, which is then a point.
             along.orthogonalizeUnit(along, toCamera);
         }
-        toCamera.normalize();
-        Vector3f up = toCamera.cross(along, new Vector3f());
-        return out.setFromNormalized(new Matrix3f(along, up, toCamera));
+        axes.setColumn(0, along).setColumn(2, toCamera.normalize());
+        axes.setColumn(1, toCamera.cross(along));
+        return out.setFromNormalized(axes);
     }
 
     /**

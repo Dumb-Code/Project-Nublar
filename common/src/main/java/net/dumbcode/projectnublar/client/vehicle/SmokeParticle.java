@@ -22,6 +22,7 @@ class SmokeParticle extends VehicleParticle {
     private final SpriteSet sprites;
     private final float sizeBlocks;
     private final float birthShare;
+    private SmokeRule.Spread spread = SmokeRule.Spread.TYRE;
 
     /** Whether it has come out of an exhaust. */
     private boolean fromExhaust;
@@ -53,6 +54,11 @@ class SmokeParticle extends VehicleParticle {
         birthShare = options.birthShare();
         roll = random.nextFloat() * 2.0F - 1.0F;
         oRoll = roll;
+    }
+
+    /** Sets how the puff spreads; it does as the smoke of a tyre until then. */
+    void spreadAs(SmokeRule.Spread spread) {
+        this.spread = spread;
     }
 
     /**
@@ -91,7 +97,9 @@ class SmokeParticle extends VehicleParticle {
 
     @Override
     public float getQuadSize(float partialTick) {
-        return (float) SmokeRule.width(sizeBlocks, birthShare, ageAt(partialTick), lifetime) / 2.0F;
+        double width =
+                SmokeRule.width(sizeBlocks, birthShare, spread, ageAt(partialTick), lifetime);
+        return (float) width / 2.0F;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleParticleOptions.Tread;
@@ -12,6 +13,7 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -47,7 +49,7 @@ class VehicleEffects {
     /** A mark of a crowd shows at least this long, in ticks. */
     private static final int SHORTEST_MARK_TICKS = 20;
 
-    /** At "Decreased" the game leaves out one of so many particles. */
+    /** At "Decreased" the game leaves out one in so many particles. */
     private static final int DECREASED_LOSS = 3;
 
     private static final float SHAKE_SECONDS = 0.24F;
@@ -113,20 +115,15 @@ class VehicleEffects {
     }
 
     /** Returns what the camera sees of a vehicle at a place. */
-    static View viewOf(double x, double y, double z) {
+    View viewOf(double x, double y, double z) {
         if (isWithin(MARK_RANGE + LONGEST_REACH, x, y, z)) {
             return isWithin(SMOKE_RANGE + LONGEST_REACH, x, y, z) ? View.ALL : View.MARKS;
         }
         return View.NONE;
     }
 
-    private static boolean isWithin(double range, double x, double y, double z) {
-        return Minecraft.getInstance().gameRenderer.mainCamera().position().distanceToSqr(x, y, z)
-                <= range * range;
-    }
-
-    private static ParticleStatus status() {
-        return Minecraft.getInstance().options.particles().get();
+    private boolean isWithin(double range, double x, double y, double z) {
+        return camera().distanceToSqr(x, y, z) <= range * range;
     }
 
     private boolean shows(Birth birth) {
@@ -138,14 +135,62 @@ class VehicleEffects {
         return left && isWithin(SMOKE_RANGE, birth.x, birth.y, birth.z);
     }
 
+    // ---- The running game: a test has a stand-in for each ----
+
+    /** Returns the place of the camera. */
+    Vec3 camera() {
+        return Minecraft.getInstance().gameRenderer.mainCamera().position();
+    }
+
+    /** Returns the option "Particles" of the player. */
+    ParticleStatus status() {
+        return Minecraft.getInstance().options.particles().get();
+    }
+
+    /** Returns a registered type of particle. */
+    ParticleType<VehicleParticleOptions> type(
+            Supplier<ParticleType<VehicleParticleOptions>> registered) {
+        return registered.get();
+    }
+
+    /** Makes a particle; null when nothing makes this type. The game may still refuse to add it. */
+    @Nullable
+    Particle make(Birth birth, ParticleOptions options) {
+        return Minecraft.getInstance()
+                .particleEngine
+                .createParticle(
+                        options,
+                        birth.x,
+                        birth.y,
+                        birth.z,
+                        birth.speedX,
+                        birth.speedY,
+                        birth.speedZ);
+    }
+
     // ---- Smoke ----
 
     /**
      * Counts puffs that a vehicle would like to make in this tick, so that {@link #smokeShare}
-     * shares the limit fairly.
+     * shares the limit fairly. Those that the player does not see take no part of it.
+     *
+     * @param puffs how many, with a part of one
+     * @param x where they would be born
+     * @param y where they would be born
+     * @param z where they would be born
      */
-    void wantSmoke(double puffs) {
-        smoke.want(puffs);
+    void wantSmoke(double puffs, double x, double y, double z) {
+        if (isWithin(SMOKE_RANGE, x, y, z)) {
+            smoke.want(puffs * shownPart(status()));
+        }
+    }
+
+    private static double shownPart(ParticleStatus status) {
+        return switch (status) {
+            case ALL -> 1.0;
+            case DECREASED -> 1.0 - 1.0 / DECREASED_LOSS;
+            case MINIMAL -> 0.0;
+        };
     }
 
     /** Returns the share of its puffs that each vehicle may make at a time of the level, 0 to 1. */
@@ -154,7 +199,7 @@ class VehicleEffects {
     }
 
     /**
-     * Makes a puff of a tyre or a landing.
+     * Makes a puff of a tyre.
      *
      * @param birth where, when and how fast
      * @param argb its colour, with the opacity in the high byte
@@ -163,7 +208,17 @@ class VehicleEffects {
      */
     void puff(Birth birth, int argb, double size, int lifeTicks) {
         if (shows(birth)) {
-            add(birth, options(VehicleInit.SMOKE.get(), argb, size, lifeTicks, 1.0));
+            add(birth, options(VehicleInit.SMOKE, argb, size, lifeTicks, 1.0));
+        }
+    }
+
+    /** Makes a puff of the dust that a landing throws up; as {@link #puff}. */
+    void landingPuff(Birth birth, int argb, double size, int lifeTicks) {
+        if (shows(birth)
+                && make(birth, options(VehicleInit.SMOKE, argb, size, lifeTicks, 1.0))
+                        instanceof SmokeParticle puff) {
+            puff.bornAt(birth.partOfTick);
+            puff.spreadAs(SmokeRule.Spread.LANDING);
         }
     }
 
@@ -190,7 +245,7 @@ class VehicleEffects {
             int lifeTicks,
             double birthShare) {
         if (shows(birth)
-                && make(birth, options(VehicleInit.SMOKE.get(), argb, size, lifeTicks, birthShare))
+                && make(birth, options(VehicleInit.SMOKE, argb, size, lifeTicks, birthShare))
                         instanceof SmokeParticle puff) {
             puff.leaveExhaust(before, now, SmokeRule.perTick(rise), birth.partOfTick);
         }
@@ -202,14 +257,14 @@ class VehicleEffects {
     void spark(Birth birth, int rgb, double size, int lifeTicks) {
         if (shows(birth)) {
             int argb = SmokeRule.argb(1.0, rgb);
-            add(birth, options(VehicleInit.SPARK.get(), argb, size, lifeTicks, 1.0));
+            add(birth, options(VehicleInit.SPARK, argb, size, lifeTicks, 1.0));
         }
     }
 
     /** Makes a line of wind that lies along its way; {@code size} is its length in blocks. */
     void windLine(Birth birth, int argb, double size, int lifeTicks) {
         if (shows(birth)) {
-            add(birth, options(VehicleInit.WIND_LINE.get(), argb, size, lifeTicks, 1.0));
+            add(birth, options(VehicleInit.WIND_LINE, argb, size, lifeTicks, 1.0));
         }
     }
 
@@ -246,36 +301,23 @@ class VehicleEffects {
         VehicleView.shake(SHAKE_SECONDS);
     }
 
-    private static VehicleParticleOptions options(
-            ParticleType<VehicleParticleOptions> type,
+    private VehicleParticleOptions options(
+            Supplier<ParticleType<VehicleParticleOptions>> type,
             int argb,
             double size,
             int lifeTicks,
             double birthShare) {
         return new VehicleParticleOptions(
-                type,
+                type(type),
                 argb,
                 (float) Math.clamp(size, SMALLEST_SIZE, VehicleParticleOptions.MAX_SIZE_BLOCKS),
                 Mth.clamp(lifeTicks, 1, VehicleParticleOptions.MAX_LIFE_TICKS),
                 (float) Math.clamp(birthShare, SMALLEST_SIZE, 1.0));
     }
 
-    private static void add(Birth birth, ParticleOptions options) {
+    private void add(Birth birth, ParticleOptions options) {
         if (make(birth, options) instanceof VehicleParticle particle) {
             particle.bornAt(birth.partOfTick);
         }
-    }
-
-    private static @Nullable Particle make(Birth birth, ParticleOptions options) {
-        return Minecraft.getInstance()
-                .particleEngine
-                .createParticle(
-                        options,
-                        birth.x,
-                        birth.y,
-                        birth.z,
-                        birth.speedX,
-                        birth.speedY,
-                        birth.speedZ);
     }
 }

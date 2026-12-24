@@ -11,13 +11,17 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleLimit;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Quaternionf;
 
 /**
  * One square of a tyre mark. It lies flat on the ground, shows its part of the print and fades in
- * 10 seconds.
+ * 10 seconds. When the block under it goes, it goes too.
  */
 class TyreMarkParticle extends VehicleParticle {
     /** The most squares of all vehicles that live at a time. */
@@ -32,6 +36,18 @@ class TyreMarkParticle extends VehicleParticle {
     private static final int COLOUR = 0xCCFFFFFF;
 
     /**
+     * The game does not draw a pixel with less than 10 % opacity. That is this share of the opacity
+     * at birth, so a mark that ended lower would be gone before its time.
+     */
+    private static final float LAST_SHARE = 0.125F;
+
+    /** A mark looks for its block once in so many ticks. */
+    private static final int LOOK_TICKS = 10;
+
+    /** The block ends where the mark lies when its top is as near as this, in blocks. */
+    private static final double SAME_HEIGHT = 0.02;
+
+    /**
      * The marks are drawn before the shadows, the light on the road and the smoke, and with no
      * depth of their own: so all of those show over a mark, and marks that cross do not flicker.
      * This is the game's only way to draw a see-through particle with no depth.
@@ -43,6 +59,14 @@ class TyreMarkParticle extends VehicleParticle {
     private final Quaternionf turn;
     private final float aheadOnPicture;
     private final float behindOnPicture;
+
+    /** The block that it lies on, and the height of the top of that block in the world. */
+    private final BlockPos ground;
+
+    private final double groundTop;
+
+    /** In which of the ticks it looks, so that not all marks look in the same one. */
+    private final int lookTick;
 
     TyreMarkParticle(
             ClientLevel level,
@@ -56,6 +80,9 @@ class TyreMarkParticle extends VehicleParticle {
         // The print goes up the picture: it begins at the lower side.
         aheadOnPicture = 1.0F - options.printEnd();
         behindOnPicture = 1.0F - options.printStart();
+        groundTop = y - TyreMarkRule.HEIGHT;
+        ground = BlockPos.containing(x, groundTop - SAME_HEIGHT, z);
+        lookTick = random.nextInt(LOOK_TICKS);
     }
 
     /**
@@ -72,15 +99,26 @@ class TyreMarkParticle extends VehicleParticle {
     /** A mark lies still. */
     @Override
     public void tick() {
-        if (age++ >= lifetime) {
+        if (age++ >= lifetime || (age % LOOK_TICKS == lookTick && !hasGround(level))) {
             remove();
         }
     }
 
-    /** A mark gets weaker by the same step in each tick. */
+    /**
+     * Returns whether the block under the mark still ends where the mark lies.
+     *
+     * @param blocks the blocks of the level
+     */
+    boolean hasGround(BlockGetter blocks) {
+        VoxelShape shape = blocks.getBlockState(ground).getCollisionShape(blocks, ground);
+        double top = shape.max(Direction.Axis.Y, z - ground.getZ(), x - ground.getX());
+        return Math.abs(ground.getY() + top - groundTop) <= SAME_HEIGHT;
+    }
+
+    /** A mark gets weaker by the same step in each tick, down to the last that still shows. */
     @Override
     protected float fade(float life) {
-        return 1.0F - life;
+        return 1.0F - (1.0F - LAST_SHARE) * life;
     }
 
     @Override
