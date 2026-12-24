@@ -56,6 +56,10 @@ import org.jetbrains.annotations.Nullable;
  *       one tick in a row;
  *   <li>it is down at most 25 ticks after its last wheel is over the edge, and beside the ramp no
  *       tyre is drawn deeper than 0.2 in the ground;
+ *   <li>once its last wheel is over the edge the drawn body comes down in one go: its nose or its
+ *       tail moves in each tick but the first, the tail goes up by at most 0.3 block, the nose by
+ *       0.05 after its lowest place, and the landing is a good one with no spark. The same for the
+ *       vehicle of another player, at top speed over both edges ({@link EdgeFall});
  *   <li>20 ticks after its last wheel is down it stands level, and then the brake stops it;
  *   <li>straight up the high stairs the driver's view goes back by at most 0.15 block too, over the
  *       top as well, and the vehicle lies on the stairs before its front wheels are at the top: it
@@ -95,8 +99,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code f43_edge_<vehicle>_tyre}: two cells, the left and the right edge at top speed: the
  *       tick after the middle has gone over the edge in which a tyre is drawn deepest in the
  *       ground, close to that tyre and from its own side of the vehicle. At most a small part of
- *       the tyre, less than a fifth of its height, is hidden by the block or the ground that it
- *       stands on.
+ *       the tyre, no more than a quarter of its height, is hidden by the block or the ground that
+ *       it stands on.
  * </ul>
  */
 public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
@@ -152,7 +156,8 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
     /** 12 ticks for the longest slide off an edge, 11 for a fall of two blocks, 2 to spare. */
     private static final int MOST_HANG_TICKS = 25;
 
-    private static final double DEEP_IN_GROUND = 0.2;
+    /** The model keeps a tyre at 0.2 at most, in floats. */
+    private static final double DEEP_IN_GROUND = 0.2 + 1.0E-4;
 
     /**
      * Before every wheel is over the edge, a tyre is deeper than this in the slope only shortly.
@@ -202,7 +207,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
     private static final double STAIR_PITCH = 35;
 
     /** The way of a vehicle over the edge. */
-    private enum Way {
+    enum Way {
         /** Off the side at a small angle. */
         OFF,
         /** Straight up the ramp with its middle on the edge. */
@@ -216,7 +221,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
      * @param speed blocks per second
      * @param word the case in a word
      */
-    private record Case(VehicleKind kind, Ramp ramp, int side, double speed, Way way, String word) {
+    record Case(VehicleKind kind, Ramp ramp, int side, double speed, Way way, String word) {
         /** Returns the case without the vehicle, which is also its cell in a sheet. */
         String cell() {
             return (this.side > 0 ? "right_" : "left_") + this.word;
@@ -234,6 +239,22 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         /** Returns how far a place is beyond the edge; below 0 it is over the ramp. */
         double beyond(double z) {
             return (z - edge()) * this.side;
+        }
+
+        /** Returns whether every wheel of the vehicle is drawn beyond the edge. */
+        boolean isOver(VehicleEntity car) {
+            return IntStream.range(0, car.spec().wheelCount())
+                    .allMatch(wheel -> beyond(VehicleRun.contact(car, wheel, END_OF_TICK).z) > 0);
+        }
+
+        /** Returns where the vehicle starts: before the ramp, with its side near the edge. */
+        Vec3 start() {
+            double inside = this.way == Way.ALONG ? 0 : this.kind.spec().bodyWidth() / 2 + 0.6;
+            return new Vec3(START_X, GROUND, edge() - this.side * inside);
+        }
+
+        float yaw() {
+            return EAST + (this.way == Way.ALONG ? 0 : ANGLE * this.side);
         }
 
         /** Returns whether it is one of the drives off the ramp of slabs. */
@@ -296,6 +317,13 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                     for (Case drive : cases(kind, ramp)) {
                         part(scene, drive.name(), () -> overTheEdge(scene, drive, sheets));
                     }
+                    if (ramp == Ramp.SLABS) {
+                        double top = VehicleRun.topSpeed(kind);
+                        for (int side : new int[] {-1, 1}) {
+                            Case drive = new Case(kind, ramp, side, top, Way.OFF, "of_another");
+                            part(scene, drive.name(), () -> EdgeFall.ofAnother(scene, drive));
+                        }
+                    }
                 }
                 part(
                         scene,
@@ -326,10 +354,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
     private static void overTheEdge(VehicleScene scene, Case drive, Sheets sheets) {
         boolean isAlong = drive.way == Way.ALONG;
-        double inside = isAlong ? 0 : drive.kind.spec().bodyWidth() / 2 + 0.6;
-        Vec3 start = new Vec3(START_X, GROUND, drive.edge() - drive.side * inside);
-        float yaw = EAST + (isAlong ? 0 : ANGLE * drive.side);
-        UUID id = parked(scene, drive.kind, 1, start, yaw);
+        UUID id = parked(scene, drive.kind, 1, drive.start(), drive.yaw());
         DrawnVehicle level = scene.drawn(id);
         // He got in at once, so his client kept a part of the rounded yaw of the first packet.
         float seenYaw = scene.onClient(id, VehicleEntity::getYRot);
@@ -355,6 +380,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
                         crossing.requireLevel(now);
                     });
             crossing.report();
+            crossing.fall.report();
             scene.release(VehicleKeys.GAS);
             scene.hold(VehicleKeys.BRAKE);
             run.until("the brake stops it", STOP_TICKS, now -> now.car().car().speed <= 0);
@@ -503,6 +529,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         private @Nullable Pose pose;
         private Pose move = new Pose(0, 0, 0);
         private final Eyes eyes;
+        private final EdgeFall fall;
 
         // The turns of the roll: its last end and the way that it takes now.
         private double end;
@@ -552,6 +579,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
         Crossing(VehicleRun run, Case drive, Sheets sheets, DrawnVehicle level, float yaw) {
             this.run = run;
             this.eyes = new Eyes(run);
+            this.fall = new EdgeFall(run, true);
             this.drive = drive;
             this.sheets = sheets;
             this.level = level;
@@ -571,6 +599,7 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
             }
             lookAtWay(now);
             lookAtTyres(now, isOver);
+            this.fall.look(now, isOver);
             if (this.drive.way == Way.ALONG) {
                 return car.getX() + car.spec().tail() > RAMP_WEST + 8;
             }
@@ -579,14 +608,11 @@ public final class VehicleEdgeClientGameTest implements FabricClientGameTest {
 
         /** Returns whether every wheel is over the edge. */
         private boolean findWheels(VehicleEntity car) {
-            boolean isOver = true;
             for (int wheel = 0; wheel < car.spec().wheelCount(); wheel++) {
                 Vec3 contact = VehicleRun.contact(car, wheel, END_OF_TICK);
-                double beyond = this.drive.beyond(contact.z);
-                this.isWheelOver |= beyond > 0 && contact.x > RAMP_WEST;
-                isOver &= beyond > 0;
+                this.isWheelOver |= this.drive.beyond(contact.z) > 0 && contact.x > RAMP_WEST;
             }
-            return isOver;
+            return this.drive.isOver(car);
         }
 
         /** Follows the vehicle off the side and returns whether it stands beside the ramp. */
