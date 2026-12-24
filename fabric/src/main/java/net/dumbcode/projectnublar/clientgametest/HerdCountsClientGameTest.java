@@ -540,6 +540,9 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
             float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             List<Dinosaur> animals = Run.dinosaurs(client);
             require(animals.size() == ANIMALS, "Only " + animals.size() + " animals are left");
+            // One for all, as the game has one for all animals of a frame: a new one grows its
+            // list.
+            PoseStack poses = new PoseStack();
             for (int round = 0; round < ROUNDS; round++) {
                 FrameCount.next();
                 for (Dinosaur animal : animals) {
@@ -549,7 +552,7 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
                     for (int again = 0; again < VIEWS; again++) {
                         this.fill = new byte[this.random.nextInt(MOST_FILL_BYTES)];
                         EntityRenderState state = dispatcher.extractEntity(animal, partialTick);
-                        dispatcher.submit(state, view, 0, 0, 0, new PoseStack(), this.nothing);
+                        dispatcher.submit(state, view, 0, 0, 0, poses, this.nothing);
                         this.drawings++;
                     }
                 }

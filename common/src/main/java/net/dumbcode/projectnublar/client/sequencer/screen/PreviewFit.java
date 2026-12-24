@@ -14,7 +14,7 @@ import net.minecraft.world.entity.EntityDimensions;
  * While a panel opens or closes, the box's width moves on a spring, and the fit follows the box's
  * whole-pixel width in each frame.
  */
-final class PreviewFit {
+public final class PreviewFit {
     /** The box while the colour window is open: moved right and down over the effect panel. */
     static final ScreenRectangle COLOUR_BOX = EditLayout.colourPreviewBox();
 
@@ -153,7 +153,7 @@ final class PreviewFit {
      * @param bounds the bounds of that model at scale 1 ({@code Dinosaur#modelBounds})
      * @param scale the scale of the dinosaur ({@code Dinosaur#scaleFactor})
      */
-    static EntityDimensions sizeOf(Identifier model, EntityDimensions bounds, float scale) {
+    public static EntityDimensions sizeOf(Identifier model, EntityDimensions bounds, float scale) {
         EntityDimensions idle = IDLE_REACH.getOrDefault(model, bounds);
         return EntityDimensions.scalable(
                         Math.max(bounds.width(), idle.width()),

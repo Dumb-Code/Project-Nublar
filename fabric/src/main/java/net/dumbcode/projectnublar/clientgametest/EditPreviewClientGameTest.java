@@ -8,6 +8,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
+import net.dumbcode.projectnublar.client.sequencer.screen.PreviewFit;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -105,7 +106,11 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                                             server.overworld(),
                                             new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
                             require(adult != null, "Could not create the adult for " + name);
-                            return adult.modelBounds().scale(adult.adultScaleOffset());
+                            // The room for its idle too: the head goes up while it breathes.
+                            return PreviewFit.sizeOf(
+                                    adult.drawnModel(),
+                                    adult.modelBounds(),
+                                    adult.adultScaleOffset());
                         });
         test.context.waitFor(client -> Playtest.syncedGenome(client).getBaseDino() == type);
         double angle =
