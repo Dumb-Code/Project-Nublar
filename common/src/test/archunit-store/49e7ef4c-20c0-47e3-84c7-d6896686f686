@@ -65,7 +65,6 @@ Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar
 Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar.block.api.fence is on a cycle
 Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar.block.entity is on a cycle
 Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar.client.model is on a cycle
-Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar.client.renderer.layer is on a cycle
 Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar.entity.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar.entity.dinosaur.animation is on a cycle
 Package net.dumbcode.projectnublar.client.renderer -> net.dumbcode.projectnublar.util is on a cycle

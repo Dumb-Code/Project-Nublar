@@ -2449,9 +2449,12 @@ fabric/src/main/java/net/dumbcode/projectnublar/FabricMixinAuditGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/FabricProcessorPipeGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/FabricSequencerPipeGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/AnimalScene.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/BakeCacheClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/BakedSkins.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CarcassClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ClientGameTestScreenshots.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ClientGameTestSelection.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ColourDrag.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ColourReferenceClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ColourWheelTextureClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitFarTabClientGameTest.java
@@ -2461,6 +2464,8 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitTiersClien
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CraftingTableScene.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeGeneratorLookClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeTabNamesClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/Crowd.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CrowdCostClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CullingClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DinosaurPasses.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DinosaurRecolourClientGameTest.java
@@ -2503,6 +2508,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilItemsTabCli
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilOreLookClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilPouchClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilWorldCountClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FramePerformance.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GallimimusHerdClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GameDraws.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/GeneratorHoverClientGameTest.java
@@ -2588,6 +2594,8 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerPowerMot
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerScreensClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerShiftClickClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerTankRoomClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SkinCosts.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SkinWatch.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/StarterLabClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/StillAnimalScene.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SwimEdgeClientGameTest.java
@@ -2598,6 +2606,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SyringeRecipeClie
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SyringeScene.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SyringeToSequencerClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/TestPack.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/TestSpecies.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/TooltipFamiliesClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/TubeIconsClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VelociraptorClientGameTest.java
