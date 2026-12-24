@@ -78,7 +78,7 @@ These packages are not done yet. The numbers are the build order: no package wai
 | F3.8 Hidden power cables | F3.2, M2 exit gate |
 | F4.1 Digsites and maps | M3 exit gate |
 | F4.2 Paleontologists and illagers | F4.1, M3 exit gate |
-| F4.3 Jeep and truck | M3 exit gate |
+| F4.3 Jeep and truck | F2.1, which is done. It runs beside F2.2 (D1150) |
 | F4.4 Explorer tours | F4.3, M3 exit gate |
 | F4.5 Cages and dart gun | F4.3, M3 exit gate |
 | F4.6 Flatbeds and towing | F4.3, F4.5, M3 exit gate |
