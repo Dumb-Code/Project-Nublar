@@ -536,7 +536,6 @@ class DonorRowsTest {
         });
     }
 
-    /** The widest names that fit are 78 px for the base and 70 px for a donor. */
     @Test
     void aFocusedDonorRowWithALongNameGivesItsFullName() {
         String name = EntityTypes.TURTLE.getDescription().getString();
@@ -550,6 +549,7 @@ class DonorRowsTest {
         assertNull(donor.focusTip());
     }
 
+    /** The widest names that fit are 78 px for the base and 70 px for a donor. */
     @Test
     void aNameThatIsTooLongIsCutAndShowsWholeInTheTooltip() {
         String baseName = base.getDescription().getString();

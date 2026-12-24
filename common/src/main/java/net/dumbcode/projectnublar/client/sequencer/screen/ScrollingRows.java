@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.client.machine.FocusTip;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -121,12 +122,12 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
         return this.artAlpha;
     }
 
-    /** Records the input that controls the focus of this frame. */
-    final void updateKeyboardFocus(boolean keyboard) {
-        this.keyboard = keyboard;
+    /** Mouse movement changes the tooltip but leaves the keyboard cursor lit. */
+    final void updateKeyboardFocus(InputType lastInput) {
+        this.keyboard = lastInput.isKeyboard();
     }
 
-    /** Returns true while the list has the keyboard focus and the last input was a key. */
+    /** Returns true while the list has focus from Tab or an arrow key. */
     protected final boolean showsKeyboardFocus() {
         return this.keyboard && isFocused();
     }
@@ -139,7 +140,7 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
         return null;
     }
 
-    /** Returns the full text at the focused row, using the same bounds as the pointer. */
+    /** Anchors the full text to the visible part of the focused row. */
     final @Nullable FocusTip focusTip() {
         if (!isActive() || !showsKeyboardFocus()) {
             return null;
@@ -153,8 +154,11 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
         if (index < 0) {
             return null;
         }
-        int top = getY() + Math.round(this.scroll.rowTop(index));
-        int bottom = getY() + Math.round(this.scroll.rowTop(index + 1));
+        int top = Math.max(getY(), getY() + Math.round(this.scroll.rowTop(index)));
+        int bottom = Math.min(getBottom(), getY() + Math.round(this.scroll.rowTop(index + 1)));
+        if (top >= bottom) {
+            return null;
+        }
         this.lastTip =
                 FocusTip.at(
                         this.lastTip,
@@ -210,6 +214,7 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
     protected void extractWidgetRenderState(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
+        updateKeyboardFocus(minecraft.getLastInputType());
         graphics.enableScissor(getX(), getY(), getRight(), getBottom());
         int end = this.scroll.endOfVisibleRows();
         for (int i = this.scroll.firstVisibleRow(); i < end; i++) {

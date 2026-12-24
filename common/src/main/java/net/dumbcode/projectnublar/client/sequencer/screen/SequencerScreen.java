@@ -344,9 +344,6 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         this.marker.step(stepSeconds);
         stepPageChange();
         stepTabHover(mouseX, mouseY, stepSeconds);
-        if (getFocused() instanceof ScrollingRows<?> list) {
-            list.updateKeyboardFocus(this.keyboardTips);
-        }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 

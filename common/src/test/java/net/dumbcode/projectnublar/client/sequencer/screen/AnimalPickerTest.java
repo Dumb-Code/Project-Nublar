@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.minecraft.client.InputType;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -641,7 +642,7 @@ class AnimalPickerTest {
     private static AnimalPicker focusedPicker() {
         AnimalPicker picker = pickerOnWolf().picker;
         picker.fitRows(text -> 100 * text.length());
-        picker.updateKeyboardFocus(true);
+        picker.updateKeyboardFocus(InputType.KEYBOARD_ARROW);
         return picker;
     }
 
@@ -665,7 +666,7 @@ class AnimalPickerTest {
     void withTheMouseAsLastInputThereIsNoFocusTip() {
         AnimalPicker picker = focusedPicker();
         assertNotNull(picker.focusTip());
-        picker.updateKeyboardFocus(false);
+        picker.updateKeyboardFocus(InputType.MOUSE);
         assertNull(picker.focusTip());
     }
 

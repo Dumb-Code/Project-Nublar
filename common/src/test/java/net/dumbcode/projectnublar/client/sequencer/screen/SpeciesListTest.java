@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.minecraft.client.InputType;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.locale.Language;
@@ -70,7 +71,7 @@ class SpeciesListTest {
         SpeciesList list = list(add(drive, EntityTypes.COW, null, 0.5));
         list.place(10, 20, false, ContrastLevel.STANDARD, text -> text.length() * 100);
         list.setFocused(true);
-        list.updateKeyboardFocus(true);
+        list.updateKeyboardFocus(InputType.KEYBOARD_ARROW);
         assertTrue(list.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
         list.prepareFrame(0, 0, 12, 23, 1);
         return list;
@@ -100,9 +101,47 @@ class SpeciesListTest {
     void withTheMouseAsLastInputThereIsNoFocusTip() {
         SpeciesList list = focusedSpecies();
         assertNotNull(list.focusTip());
-        list.updateKeyboardFocus(false);
-        assertNull(list.focusTip());
+        // Moving over Cow leaves the arrow key's light on Pig until a mouse button is used.
+        list.prepareFrame(0, 0, 18, 24, 1);
         assertEquals("Cow", list.tooltip().getString());
+        assertTrue(list.isLit(list.selected()));
+        list.updateKeyboardFocus(InputType.MOUSE);
+        assertFalse(list.isLit(list.selected()));
+        assertNull(list.focusTip());
+        assertFalse(list.keyPressed(new KeyEvent(GLFW.GLFW_KEY_LEFT_SHIFT, 0, 0)));
+        assertFalse(list.isLit(list.selected()));
+        list.updateKeyboardFocus(InputType.KEYBOARD_TAB);
+        assertTrue(list.isLit(list.selected()));
+    }
+
+    @Test
+    void aFocusedRowScrolledOutOfViewGivesNoTip() {
+        MotionSettings.setSource(new MotionSettings.Fixed(true, ContrastLevel.STANDARD));
+        DriveData drive = DriveData.EMPTY;
+        for (EntityType<?> type : List.of(
+                EntityTypes.CAT, EntityTypes.CHICKEN, EntityTypes.COW, EntityTypes.HORSE,
+                EntityTypes.PARROT, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.WOLF)) {
+            drive = add(drive, type, null, 0.5);
+        }
+        SpeciesList list = list(drive);
+        list.place(10, 20, false, ContrastLevel.STANDARD, text -> text.length() * 100);
+        list.setFocused(true);
+        list.updateKeyboardFocus(InputType.KEYBOARD_TAB);
+        assertEquals(new ScreenRectangle(11, 22, 140, 16), list.focusTip().row());
+
+        assertTrue(list.mouseScrolled(12, 23, 0, -1));
+        assertEquals(new ScreenRectangle(11, 20, 140, 2), list.focusTip().row());
+        assertTrue(list.mouseScrolled(12, 23, 0, -1));
+        assertSame(list.rows().getFirst(), list.keyboardRow());
+        assertTrue(list.showsKeyboardFocus());
+        assertNull(list.focusTip());
+
+        list.select(list.rows().getLast());
+        assertEquals(new ScreenRectangle(11, 102, 140, 16), list.focusTip().row());
+        assertTrue(list.mouseScrolled(12, 23, 0, 1));
+        assertEquals(new ScreenRectangle(11, 118, 140, 2), list.focusTip().row());
+        assertTrue(list.mouseScrolled(12, 23, 0, 1));
+        assertNull(list.focusTip());
     }
 
     private static ListScroll thirtyRows() {

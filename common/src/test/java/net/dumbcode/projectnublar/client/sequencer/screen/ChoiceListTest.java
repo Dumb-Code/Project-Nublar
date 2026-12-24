@@ -32,6 +32,7 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
+import net.minecraft.client.InputType;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -104,7 +105,7 @@ class ChoiceListTest {
     private ChoiceList.Layers focusedLayers() {
         ChoiceList.Layers layers = shownLayers(model(genome(), drive(100, Map.of()), VARIANTS));
         layers.setFocused(true);
-        layers.updateKeyboardFocus(true);
+        layers.updateKeyboardFocus(InputType.KEYBOARD_ARROW);
         layers.fitRows(text -> 100 * text.length());
         assertTrue(layers.keyPressed(new KeyEvent(GLFW.GLFW_KEY_DOWN, 0, 0)));
         return layers;
@@ -133,7 +134,7 @@ class ChoiceListTest {
     void withTheMouseAsLastInputThereIsNoFocusTip() {
         ChoiceList.Layers layers = focusedLayers();
         assertNotNull(layers.focusTip());
-        layers.updateKeyboardFocus(false);
+        layers.updateKeyboardFocus(InputType.MOUSE);
         assertNull(layers.focusTip());
     }
 
