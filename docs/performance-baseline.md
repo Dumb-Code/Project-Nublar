@@ -110,3 +110,54 @@ The line numbers are for `docs/plan/engineering-backlog.md` on 2026-10-25. Edits
 | 6012 | BH.1 | "The four lab machines at work meet the machine gate of F1.10" |
 | 6801 | D282 | The lab machines grow the server tick by "less than 2 ms", and the client keeps "at least 90 % of its frame rate" |
 | 1382 | F1.4 (D311) | "The fps with the Sequencer screen open stays at 95 % or more of the fps with a chest screen open." Playtests tune this start value. Measure the same view twice: once with the machine screen open, once with a chest screen open. This line number is from 2026-10-30. |
+
+## Baseline on a computer with no graphics card (F2.4, 2026-12-24)
+
+The lead asked for these numbers as a baseline for low-end computers. They pass or fail no gate.
+
+**The computer:** 4 cores of an Intel Xeon server processor, 15 GB of memory, no graphics card. Linux, Fabric. The processor draws every pixel itself (software drawing). The settings are those of "Fixed client settings", but the crowds ran in a window of 1280 × 720. Nothing else ran on the computer.
+
+**The test:** `CrowdCostClientGameTest`, 300 frames for each line, once in the version before F2.4 (`270ae678`, one pass for each colour layer) and twice in F2.4 (`b6eaf7aa`, one finished skin for each animal). Frame times are medians. fps is the pictures in a second of the game itself; the Javadoc of `FramePerformance` has the formula. "Dinosaurs" is the work of the game's own drawing thread for the animals, without the drawing of the pixels.
+
+| View | Frame before | Frame with F2.4 | fps before | fps with F2.4 | Dinosaurs before | Dinosaurs with F2.4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fast, no animal | 36.8 ms | 33.7 and 34.2 ms | 27.1 | 29.7 and 29.5 | | |
+| Fast, 20 Gallimimus and 10 Dilophosaurus | 283.7 ms | 56.0 and 54.9 ms | 3.5 | 17.7 and 18.0 | 24.2 ms | 1.8 and 1.9 ms |
+| Fancy, no animal | 69.5 ms | 70.2 and 70.2 ms | 14.2 | 14.1 and 14.1 | | |
+| Fancy, 20 Gallimimus and 10 Dilophosaurus | 326.5 ms | 89.4 and 92.0 ms | 3.0 | 10.9 and 10.7 | 25.2 ms | 1.8 and 1.9 ms |
+| 1280 × 720, no animal | 31.8 ms | 32.1 and 33.1 ms | 31.4 | 30.9 and 29.9 | | |
+| 1280 × 720, 100 Gallimimus | 457.1 ms | 58.4 and 58.6 ms | 2.1 | 17.0 and 16.9 | 65.9 ms | 4.5 and 4.8 ms |
+| 1280 × 720, 140 Gallimimus with edited colours | 588.1 ms | 83.3 and 80.1 ms | 1.7 | 11.8 and 12.3 | 92.2 ms | 6.3 and 6.7 ms |
+
+**The cost of new skins** (`BakeCacheClientGameTest` at `cfff7905`, one run, 1280 × 720, render distance 5 chunks):
+
+| Stage | Frame | Skin work in a frame | Skins kept | Memory of their textures |
+| --- | --- | --- | --- | --- |
+| No animal | 19.4 ms | none | 7 | 28 MB |
+| 100 Gallimimus appear | 62.3 ms, longest 99.1 ms | 10.3 ms, longest 20.2 ms | 37 | 148 MB |
+| The same 100, their skins made in 2.3 s | 49.5 ms | none | 37 | 148 MB |
+| 24 Triceratops in front of them | 66.7 ms | none | 58 | 232 MB |
+| 140 Gallimimus with edited colours appear | 69.9 ms, longest 100.9 ms | 9.8 ms, longest 13.3 ms | 154 | 616 MB |
+| The same 140, their skins made in 9.7 s | 73.1 ms | none | 154 | 616 MB |
+| A colour dragged in the Sequencer, 40 Gallimimus behind it | 57.8 ms, longest 82.4 ms | 12.8 ms, longest 26.2 ms | 26 | 104 MB |
+
+A frame makes at most one skin. A skin is 1024 × 1024 pixels at most and takes 4 MB. With the start values the game keeps up to 32 skins of natural colours and up to 128 with edited ones, so a very large crowd of edited animals can fill about 600 MB. The minimum PC has 2 GB of graphics memory. A player lowers the two limits with `render.bake_cache_size` and `render.bake_edited_ceiling`.
+
+**What the numbers show**
+
+- The work for the animals fell to between a thirteenth and a fourteenth. It is work of the processor, so a slow PC gains from it as well.
+- 30 dinosaurs take 1.8 ms of a frame. A frame at 30 fps has 33.3 ms.
+- To see whether a later change makes the game slower, run the same test on the same kind of computer and compare with this table.
+
+**What they do not show**
+
+- No fps of a player's PC. A graphics card draws the pixels much faster than this processor; here even the empty view stays just below 30 fps on Fast at 1920 × 1080. So the 30 and 60 fps gates stay open.
+- The two versions do not draw the same picture: before, each of the 100 animals had its own colours; now 32 have, and the others share the skin of their species. The male Dilophosaurus has new art with three layers fewer.
+- The line "mipmaps" in the log is the option only: the block textures did not follow it.
+
+**The check on a low-end PC** (open)
+
+1. Use a PC near the minimum tier, not a developer's PC. Close other programs.
+2. Install Java 25 and run in the repository folder: `gradlew.bat :fabric:runClientGameTest --no-daemon -PclientGameTests=CrowdCostClientGameTest`. On a PC that somebody works at, start it through `tools/client-gametest/run_on_hidden_desktop.py`, so that the game does not take the mouse.
+3. Read the lines that start with "Performance:". The gate asks for at least 30 fps in the Fast line, and on the recommended PC at least 60 fps in the Fancy line. The test has 10 Dilophosaurus more than the gate asks.
+4. Add the numbers here as a row of their own, with the PC's processor, memory and graphics card.
