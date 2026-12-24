@@ -3669,7 +3669,7 @@ F1.11b brings the Large Generator forward from F3.1 into M1, on the F1.11 power 
 F1.12 makes every lab item craftable in survival from vanilla materials, adds the advancements for the lab chain and orders the creative tabs.
 
 - **Size:** S
-- **Depends on:** F1.1 to F1.11, the approved recipe table
+- **Depends on:** F1.1 to F1.11, the approved recipe table. Only the recipes of the Advanced Generator wait for F1.14
 - **Spec sections:** 11.7, 11.8, 8.1
 - **Touches:** datagen `ModRecipeProvider` (shared rules only), a new advancement provider, creative tabs in `J/registry/CreativeTabInit`.
 
@@ -3713,6 +3713,7 @@ F1.12 makes every lab item craftable in survival from vanilla materials, adds th
   - `coal_generator` to `basic_generator`.
   - `carnivore_feeder_one` and `carnivore_feeder_two` to `small_carnivore_feeder` and `large_carnivore_feeder`.
 - [ ] New `*_base` part items start each machine in survival.
+- [ ] The five parts of the Advanced Generator each have a recipe (proposal, lead decides: see the recipe table). The recipe of the whole generator goes, and the assembled item becomes creative only. This step comes after F1.14, which makes the parts.
 - [ ] The whole-machine items `processor`, `sequencer`, `egg_printer` and `incubator` become creative only.
   - Each machine also has a max-upgraded creative item (F1.10). The creative tabs hold both items of each machine.
 - [ ] Each "Not crafted" item gets a creative-only mark or a source note.
@@ -3821,9 +3822,9 @@ Read from the GeckoLib source, commits 1e09655d3b (5.5.6) to 96e8d457a4 (5.5.8).
 
 ### F1.14: Fixes to the finished lab
 
-F1.14 repairs the faults that the audit of 2026-12-22 found in the finished M1 packages. A finished package stays as it is, and its repairs go here.
+F1.14 repairs the faults that the audit of 2026-12-22 and the playtests of 0.0.34 and F1.8 found in the finished M1 packages. A finished package stays as it is, and its repairs go here.
 
-- **Size:** L
+- **Size:** XL
 - **Depends on:** F1.8, F1.11b, F1.13
 - **Takes from them:** the machine framework with all four machines on it (F1.10, F1.8), the power network (F1.11), the Large Generator with its reserve and its trip (F1.11b), the shared dye code (F1.7), `RuleReloads` (F1.5).
 - **Runs beside:** F1.12. The M1 exit gate waits for F1.14.
@@ -3833,6 +3834,8 @@ F1.14 repairs the faults that the audit of 2026-12-22 found in the finished M1 p
   - Client: `J/client/machine/*` (loops, cracks, placement boxes), `J/client/sequencer/screen/SequencerScreen`, `ScrollingRows`, `J/item/EggTooltip`, `J/entity/dinosaur/EggShellEntity`.
   - Data and settings: `J/config/NublarConfig`, `NublarFeatures`, `docs/config-reference.md`, the reload listeners in `J/data`, `J/registry/BlockInit`, `J/worldgen` (cave group), `ModLangProvider`.
   - Items and packets: `J/item/pouch/FossilPouchItem`, `J/api/dinosaur/DNAData`, the client packets.
+  - Looks: `J/client/machine/MachineDyeTint`, `StatusDisplay`, `BlockFaceLighting`, `J/client/printer`, `J/printer/rule`, `J/client/incubator`, `J/incubator/rule`, the models of the lab machines, `tools/eggs`.
+  - Dinosaurs: `J/entity/dinosaur/DinoBodyRotationControl`, `J/entity/dinosaur/animation/DinoAnimator`, the species files of the Velociraptor and the Brachiosaurus.
 
 **In game:** the game starts on every computer, and no item, setting or machine gets lost. A machine takes time to break, keeps its colour in a move and stands in a turned building. In a blackout the whole lab goes dark. The player hears the machines and the Large Generator's overload.
 
@@ -3844,12 +3847,16 @@ F1.14 repairs the faults that the audit of 2026-12-22 found in the finished M1 p
 - **Dark means no power.** An idle machine goes dark with its power line. A waiting machine wakes on power, on an input and on a changed setting.
 - **Sound and motion.** Machine loops fade and come back after a sound reload. The Large Generator warns before it trips. Doors and eggs never jump back on a slow server.
 - **Clear screens.** Esc closes the top window first. Long names and long egg tooltips fit the screen.
+- **A real printer.** The Egg Printer sounds like one. Its platform starts at the needle and goes down as the egg grows.
+- **Advanced Generator.** The Large Generator has a new name, is built from five parts, and takes cables at its two sockets.
+- **Right beside other mods.** Machines keep their colours with Sodium and Iris, and Carry On cannot take a machine apart.
 
 #### Not in this package
 
 - The work of the lab while the player is away (F1.15).
 - Fence posts and wires. They break at once, as today (F32), and F3.2 builds their repairs.
 - Feeders (F3.5) and gates (F3.3). Their own packages follow the same rules.
+- The repair of the fence post that brings back an old save of its chunk. F2.2 has it. F1.14 only checks it.
 
 #### Scope
 
@@ -3895,13 +3902,90 @@ The crash, the start and the loss of items come first.
 - [ ] One bad colour number in a data pack leaves out only its own file. The gene files read coat colours with the checked whole-number codec of the species files. A number with a fraction, or one that is too large, is an error with one log line that names the file, and never another colour. (audit 616)
 - [ ] When an operator stops time (`/tick freeze`), the power stands still too. The power network does no work while the level does not run normally, so nothing drains and nothing fills (audit 703)
 
+#### Scope: from the playtests of 0.0.34 and F1.8
+
+**Machines and their looks**
+
+- [ ] Idle machines keep their colours beside Sodium and Iris. An Egg Printer, a Sequencer and a Basic Generator with no dye look as in plain Minecraft, and dyed Egg Printer glass stays see-through. No look depends on the transparency of a block tint. (playtest 2)
+- [ ] The glass and the ghost egg of the Egg Printer do not flash when the lid starts and ends its move, and its two rear handles keep their grey. (playtest 19)
+- [ ] The idle Egg Printer has no dark line across its glass, and the idle Sequencer no dashed line along its roof. (playtest 30, 32)
+- [ ] A partly built machine looks switched off, on all lab machines. (playtest 10)
+- [ ] A turning part changes its brightness smoothly: the Incubator's arm and the lever on the generator's rear door. (playtest 24)
+- [ ] A screen does not blink dark when the power returns within half a second. (playtest 28)
+- [ ] The stamp of an egg behind dyed glass takes the tint of the glass, and the glints of white and yellow glass are never darker than the glass. (playtest 29)
+- [ ] Past 48 blocks an Incubator still shows its eggs, and its blue screen does not show all rows lit. (playtest 27)
+- [ ] The status panel over a machine can be read from 2 to 10 blocks away in a window of 854 × 480, and the smoke does not hide its bar. (playtest 53)
+- [ ] The arrow of the Fossil Processor goes dark with "Done". The fault is not proved yet: check it first. (playtest 52)
+
+**Egg Printer**
+
+- [ ] The printing loop is the sound that the lead picked by ear, at its own low volume. One file replaces both old ones. (playtest 5)
+- [ ] The platform starts with its top at the needle's tip and goes down as the egg grows, so the needle always touches the newest layer. (playtest 6)
+- [ ] The needle moves as far as the egg is wide at the layer that it prints. (playtest 7)
+- [ ] The icon of the Needle is easy to see on a slot. (playtest 31)
+- [ ] No faint stripes run over a printer that loses power. They were seen only without a graphics card: check it first. (playtest 51)
+
+**Eggs**
+
+- [ ] The QR code on every artificial egg opens `https://www.youtube.com/watch?v=HuYUoLM8BNA`. (playtest 8)
+- [ ] The QR code sits in the middle of the egg's side, on one face. (playtest 9)
+- [ ] A Brachiosaurus egg in the world is 1.5 times as large, about 0.6 blocks high. The baby keeps its size. (playtest 15)
+- [ ] Cracks and flying shell bits have the colour of the species' egg. (playtest 47)
+- [ ] No horn of the baby Triceratops comes through the closed egg. (playtest 45)
+
+**Incubator**
+
+- [ ] The outline goes round the tilted blue screen. (playtest 22)
+- [ ] The arm never goes into the glass of an Incubator that touches it. (playtest 23)
+- [ ] The elbow of the arm does not flicker. (playtest 25)
+- [ ] An egg does not snap upright when the player moves it while the claw turns to it. (playtest 26)
+
+**Advanced Generator**
+
+- [ ] The Large Generator is called Advanced Generator everywhere. (playtest 12)
+- [ ] The player builds it from five parts, as a lab machine. The Chassis comes first: a low slab with a blank top. Then the Housing (shell, roof hatch, vents, lights, both sockets), the Power Rack (seven drawers, red warning panel), the Breaker Unit (pump, buttons, wiring) and the Control Console (displays and bolt). It works only when all five are in. (playtest 11)
+- [ ] Its outline follows the model and goes round the whole generator, as on a lab machine. (playtest 11)
+- [ ] A cable connects only at the two sockets on the long sides, where no gap shows. Power leaves the generator nowhere else, also to a cable of another mod. Fuel still goes in through any side. (playtest 17)
+- [ ] The rear status light can be seen, and no hull colour shows beside the bars of the displays. (playtest 41, 42)
+- [ ] The outline of the Basic Generator fits its model. (playtest 43)
+
+**Sequencer**
+
+- [ ] The helix goes dark when the player takes the sample out during a run. The progress stays saved for the same sample. (playtest 20)
+- [ ] The title of the Edit preview always shows the percent, and the header over the list of horns is whole. (playtest 35)
+- [ ] No short line sticks out at the top left of the Edit preview in a small window. (playtest 36)
+- [ ] The handle of a colour slider never covers a label. (playtest 37)
+- [ ] The name on an animal card never covers the animal, also not the mushroom on a Mooshroom. (playtest 38)
+- [ ] The rings of the synthesis do not make a number hard to read. (playtest 39)
+- [ ] The wolf coats "Black" and "Spotted" look different on the dinosaur, and so do "Pale" and "Snowy". (playtest 40)
+
+**Dinosaurs**
+
+- [ ] A dinosaur faces the right way beside Entity Culling when the player turns round to it. (playtest 3)
+- [ ] An attack, a call or any other action starts once, so no leg jumps when a dinosaur attacks out of a run. (playtest 4)
+- [ ] A dinosaur takes the same 5 ticks from run to walk as from walk to run. (playtest 16)
+- [ ] "Natural" gives the back of a male Velociraptor clearly different colours. (playtest 14)
+- [ ] No surfaces flicker on the Velociraptor's mouth and teeth, on the edge of the Triceratops' frill and on the hip of a running Gallimimus. (playtest 44, 45, 46)
+- [ ] Nothing in a chunk goes back to an older save when the player leaves a fence. F2.2 repairs it: check it here. (playtest 1)
+
+**Fossil Processor, items and other mods**
+
+- [ ] No loose spout hangs on a Fossil Processor without Diamond tanks. Its left screen has no tan strip, and its screens have no black lines at the edge. (playtest 33, 34)
+- [ ] `/projectnublar machine kit` also gives the bulbs, the containers, the filters and the Leveling Sensor. (playtest 13)
+- [ ] Amber Ore is twice as common, about 1 block per chunk. Fossils do not change. (playtest 18)
+- [ ] Carry On and other mods that move blocks leave Nublar's machines alone. (playtest 21)
+- [ ] The sort button of Inventory Profiles Next takes no upgrade out of a machine, and its buttons do not cover a status chip or a tab. (playtest 48)
+- [ ] An egg in the Incubator shows its time left also beside Iceberg. (playtest 49)
+- [ ] Veinminer takes fossil and amber ore as a vein. (playtest 50)
+
 #### Config (defaults)
 
-No new key. Each settings file gets a version number. The hardness and blast values, the fade times and the time of the red boxes are start values in code.
+`fossils.ore_rarity.amber` goes from 0.2625 to 0.525. No new key. Each settings file gets a version number. The hardness and blast values, the fade times and the time of the red boxes are start values in code.
 
 #### Art
 
-- No new model, texture or clip.
+- No new model or clip. The five parts of the Advanced Generator are cut from its model, and so are their item pictures.
+- A script makes the new QR code for the five egg models.
 - Two sounds are missing: the overload warning and the breaker trip of the Large Generator. They are in Art list → Power. Their events are silent until the artist delivers the files.
 
 #### Acceptance (both loaders)
@@ -3946,7 +4030,16 @@ No new key. Each settings file gets a version number. The hardness and blast val
 - Unit test: a gene file with the colour 45.5, one with 99999999999 and a good one. The good one loads, the two others are left out, and the log has one line for each. (audit 616)
 - GameTest: with time frozen for 200 ticks, the stored energy of a generator and a Sequencer does not change. One `/tick step` moves one tick of power. (audit 703)
 
-**Changed since last review:** New package, from the audit of 2026-12-22. The lead picked the trip countdown, the running loop that follows the load, the dye that stays, the boxes for blocked places, the overload sounds and the cave rule.
+- Client GameTest with Sodium: the undyed Egg Printer, Sequencer and Basic Generator, and an Egg Printer with orange glass, match their pictures without Sodium. (playtest 2)
+- Unit test: at every progress the platform's top is one egg height below the needle's tip, and the needle's reach equals half the width of the egg at that layer, for all five egg models. (playtest 6, 7)
+- The QR code of each egg model is read back by a decoder and gives the link. All its pixels lie on one face, and its middle is at most half a pixel from the middle of that face. (playtest 8, 9)
+- GameTest on both loaders: the five parts go on only in their order, no power is made before the last one, and a break gives each part and the fuel once. A cable connects at the two sockets and at no other of the 40 places. A hopper fills fuel at any side. (playtest 11, 17)
+- Client test: an action that starts between two client ticks starts one clip. Out of a run no bone turns by more than 25° in one frame. The blend from run to walk lasts 5 ticks. (playtest 4, 16)
+- Client test: a dinosaur whose client ticks were left out while it turned faces its real direction within 20 ticks. (playtest 3)
+- `FossilWorldCountClientGameTest` counts about 1 amber block per chunk, and the fossil count does not change. (playtest 18)
+- Each other line of "Scope: from the playtests" has a unit test, a GameTest or a picture. The task plan names it.
+
+**Changed since last review:** The fixes from the playtests of 0.0.34 and F1.8 are in, with the Advanced Generator. New package, from the audit of 2026-12-22. The lead picked the trip countdown, the running loop that follows the load, the dye that stays, the boxes for blocked places, the overload sounds and the cave rule.
 
 ### F1.15: The lab works while you are away
 
@@ -11783,7 +11876,12 @@ Each vehicle part except the body serves both vehicles.
 | Fence Remover | F3.2 | Iron | `I.I` / `.I.` / `K.K` | Approved |
 | Fence switch | F3.2 | Iron | `.E.` / `IRI`. E = lever | Approved |
 | Paddock Sign | F3.4 | Iron | Shapeless: any wooden sign (`#minecraft:signs`) + iron ingot (D885) | Approved |
-| Large Generator | F1.11b | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone | Approved |
+| Large Generator | F1.11b | Gold | `OOO` / `BXB` / `III`. B = Basic Generator, X = block of redstone. It goes when the five parts have their recipes | Approved |
+| Advanced Generator Chassis | F1.12 | Iron | `B.B` / `III`. B = Basic Generator | Proposal, lead decides |
+| Advanced Generator Housing | F1.12 | Iron | `III` / `I.I` | Proposal, lead decides |
+| Advanced Generator Power Rack | F1.12 | Gold (1 ingot) | `IOI` / `IXI`. X = block of redstone | Proposal, lead decides |
+| Advanced Generator Breaker Unit | F1.12 | Gold (1 ingot) | `.O.` / `ICI` | Proposal, lead decides |
+| Advanced Generator Control Console | F1.12 | Gold (1 ingot) | `.O.` / `IQI` | Proposal, lead decides |
 | Pylon head | F3.1 | Iron depth (copper) | `CAC` / `.I.`. A = lightning rod. It sits on a fence pole | Approved |
 | Small Carnivore Feeder (`small_carnivore_feeder`) | F3.5 | Iron | `ITI` / `IZI` / `IPI` | Approved |
 | Large Carnivore Feeder (`large_carnivore_feeder`) | F3.5 | Iron | `TIT` / `IXI`. X = Small Carnivore Feeder | Approved |

@@ -41,7 +41,7 @@ These packages are not done yet. The numbers are the build order: no package wai
 | Package | Waits for |
 | --- | --- |
 | F1.8 Incubator | Nothing. It is built and waits for the lead's in-game check |
-| F1.12 Lab recipes and advancements | F1.8 |
+| F1.12 Lab recipes and advancements | F1.8. Its Advanced Generator recipes wait for F1.14 |
 | F1.14 Fixes to the finished lab | F1.8 |
 | F1.15 The lab works while you are away | F1.8, F1.14 |
 | F2.1 Species core | Nothing. It is in work |
