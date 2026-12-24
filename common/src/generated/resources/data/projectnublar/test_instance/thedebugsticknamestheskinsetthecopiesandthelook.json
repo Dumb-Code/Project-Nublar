@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:thedebugsticknamestheskinsetthecopiesandthelook",
+  "function": "projectnublar:thedebugsticknamestheskinsetthecopiesandthelook",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

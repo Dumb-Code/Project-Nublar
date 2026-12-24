@@ -208,8 +208,8 @@ class ColourUnitsTest {
     }
 
     /**
-     * The female Dilophosaurus draws its pattern, red and white outline with the colour index 3. The
-     * male has no white outline.
+     * The female Dilophosaurus draws its pattern, red and white outline with the colour index 3.
+     * The male has no white outline.
      */
     @Test
     void threeLayersOfOneColourIndexAreThreeUnits() {

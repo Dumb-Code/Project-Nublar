@@ -138,8 +138,7 @@ public final class SkinSetGameTests {
                 helper,
                 EntityInit.TRICERATOPS.get(),
                 "sorna",
-                Set.of(
-                        BiomeGroup.BADLANDS, BiomeGroup.FOREST, BiomeGroup.TAIGA, BiomeGroup.HILLS),
+                Set.of(BiomeGroup.BADLANDS, BiomeGroup.FOREST, BiomeGroup.TAIGA, BiomeGroup.HILLS),
                 28,
                 27);
         assertSets(
@@ -189,7 +188,9 @@ public final class SkinSetGameTests {
             String what = id + " " + second + " " + sex;
             List<SpeciesLayers.Layer> rows = SpeciesLayers.of(id, second, sex);
             helper.assertValueEqual(
-                    rows.size(), sex == Gender.MALE ? maleRows : femaleRows, "the layers of " + what);
+                    rows.size(),
+                    sex == Gender.MALE ? maleRows : femaleRows,
+                    "the layers of " + what);
             for (SpeciesLayers.Layer row : rows) {
                 VariantLayer key = new VariantLayer(second, row.name());
                 boolean hasColours =
@@ -256,8 +257,7 @@ public final class SkinSetGameTests {
                         .withId(new UUID(27, 1))
                         .withHatch(type)
                         .withHatch(type, "sorna");
-        EditContext context =
-                EditContext.of(drive, BaseSpecies.of(type, SpeciesRegistry::get));
+        EditContext context = EditContext.of(drive, BaseSpecies.of(type, SpeciesRegistry::get));
         VariantLayer quills = new VariantLayer("sorna", "quills");
         for (String body : List.of(SkinSets.BASE, "sorna")) {
             String other = body.equals(SkinSets.BASE) ? "sorna" : SkinSets.BASE;
@@ -290,8 +290,7 @@ public final class SkinSetGameTests {
         helper.succeed();
     }
 
-    private static DinoData maleRaptor(
-            EntityType<?> type, String body, List<VariantLayer> order) {
+    private static DinoData maleRaptor(EntityType<?> type, String body, List<VariantLayer> order) {
         DinoData wish = new DinoData();
         wish.setBaseDino(type);
         wish.setBasePercentage(100);

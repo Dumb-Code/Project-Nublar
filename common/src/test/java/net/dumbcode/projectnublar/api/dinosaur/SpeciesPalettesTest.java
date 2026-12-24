@@ -41,11 +41,10 @@ import org.junit.jupiter.api.Test;
 /**
  * The natural colour palettes of the six shipped species files (F1.5 Task 8b, D572, D587), read
  * through the codec. Each colour layer of each skin set and sex has its own palettes, and every
- * range lies
- * inside the 10th to 90th percentile spread of the layer's own texture plus a small margin, as
- * {@code tools/palettes/draft_palettes.py} measures it: the texels that draw, alpha 0.1 and up and
- * on a face of the sex's model. A near-grey layer has its own rules (F1.5b Task 17): one hue, the
- * mean of its texels by chroma, and rolls that stay close to its median saturation.
+ * range lies inside the 10th to 90th percentile spread of the layer's own texture plus a small
+ * margin, as {@code tools/palettes/draft_palettes.py} measures it: the texels that draw, alpha 0.1
+ * and up and on a face of the sex's model. A near-grey layer has its own rules (F1.5b Task 17): one
+ * hue, the mean of its texels by chroma, and rolls that stay close to its median saturation.
  */
 class SpeciesPalettesTest {
     private static final List<String> SPECIES =
@@ -215,7 +214,8 @@ class SpeciesPalettesTest {
      */
     @Test
     void theMaleBrachiosaurusBlueIsAColourLayer() throws IOException {
-        assertTrue(colourLayers("brachiosaurus", "", Gender.MALE).contains("blue"), "the layer table");
+        assertTrue(
+                colourLayers("brachiosaurus", "", Gender.MALE).contains("blue"), "the layer table");
         assertFalse(
                 layer(look("brachiosaurus"), Gender.MALE, "blue").palettes().isEmpty(),
                 "the species file");
@@ -632,8 +632,7 @@ class SpeciesPalettesTest {
      * CloneRoll} draws them; the test fails if that run draws another colour. The sheet draws the
      * base set, so it gets the layers of that set only.
      */
-    private static JsonObject sheetRoll(
-            String species, SpeciesData data, Gender sex, long seed) {
+    private static JsonObject sheetRoll(String species, SpeciesData data, Gender sex, long seed) {
         Map<VariantLayer, LayerColour> rolled =
                 CloneRoll.rollNatural(data, sex, RandomSource.create(seed));
         RandomSource replay = RandomSource.create(seed);
@@ -770,9 +769,7 @@ class SpeciesPalettesTest {
         if (known == null) {
             known =
                     SkinSets.of(
-                            SpeciesData.CODEC
-                                    .parse(JsonOps.INSTANCE, file(species))
-                                    .getOrThrow());
+                            SpeciesData.CODEC.parse(JsonOps.INSTANCE, file(species)).getOrThrow());
             skinSets.put(species, known);
         }
         return known;
@@ -838,8 +835,7 @@ class SpeciesPalettesTest {
                 LayerTextures.onModel(species, model, sex, texture.width(), texture.height());
         if (layer.equals(BaseSpecies.BASE_LAYER)) {
             for (SpeciesLayers.Layer other : table(species, set.id(), sex)) {
-                boolean isLeftOut =
-                        set.id().isEmpty() || other.kind() != SpeciesLayers.Kind.DETAIL;
+                boolean isLeftOut = set.id().isEmpty() || other.kind() != SpeciesLayers.Kind.DETAIL;
                 if (!other.name().equals(layer) && isLeftOut) {
                     String file = LayerTextures.fileOf(species, set, model, sex, other.name());
                     int[] above = LayerTextures.read(file).argb();

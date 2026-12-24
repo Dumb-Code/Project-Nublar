@@ -103,11 +103,9 @@ class ModelHeightsTest {
     private static final Map<String, SkinModel> MODELS_OF_SETS =
             Map.of(
                     "velociraptor",
-                    new SkinModel(
-                            Constants.modLoc("velociraptor_sorna"), 3.515, 10.348, 3.515),
+                    new SkinModel(Constants.modLoc("velociraptor_sorna"), 3.515, 10.348, 3.515),
                     "brachiosaurus",
-                    new SkinModel(
-                            Constants.modLoc("brachiosaurus_sorna"), 7.768, 10.057, 7.768));
+                    new SkinModel(Constants.modLoc("brachiosaurus_sorna"), 7.768, 10.057, 7.768));
 
     /** GeckoLib and the species files need vanilla's registries. */
     @BeforeAll
@@ -249,8 +247,7 @@ class ModelHeightsTest {
         }
     }
 
-    private static double largest(
-            GeoBone bone, PoseStack poses, ToDoubleFunction<Vector3f> value) {
+    private static double largest(GeoBone bone, PoseStack poses, ToDoubleFunction<Vector3f> value) {
         double largest = Double.NEGATIVE_INFINITY;
         poses.pushPose();
         RenderUtil.prepMatrixForBone(poses, bone);
@@ -266,8 +263,7 @@ class ModelHeightsTest {
         return largest;
     }
 
-    private static double largest(
-            GeoCube cube, PoseStack poses, ToDoubleFunction<Vector3f> value) {
+    private static double largest(GeoCube cube, PoseStack poses, ToDoubleFunction<Vector3f> value) {
         double largest = Double.NEGATIVE_INFINITY;
         poses.pushPose();
         cube.translateToPivotPoint(poses);

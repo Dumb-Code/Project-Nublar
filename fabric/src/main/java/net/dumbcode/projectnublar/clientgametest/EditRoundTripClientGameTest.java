@@ -116,7 +116,8 @@ public final class EditRoundTripClientGameTest implements FabricClientGameTest {
         return genome.lookChoices()
                 .phenotype()
                 .layers()
-                .map(picks -> picks.order()
+                .map(picks ->
+                        picks.order()
                                 .equals(
                                         List.of(
                                                 VariantLayer.ownSet("belly"),

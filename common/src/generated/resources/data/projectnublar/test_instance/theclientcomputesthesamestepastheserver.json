@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:theclientcomputesthesamestepastheserver",
+  "function": "projectnublar:theclientcomputesthesamestepastheserver",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

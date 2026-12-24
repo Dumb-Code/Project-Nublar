@@ -6,29 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-
-import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.api.dinosaur.Gender;
-import net.dumbcode.projectnublar.api.dinosaur.LayerTextures;
-import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
-import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
-import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
-import net.dumbcode.projectnublar.client.model.GlowRig;
-import net.dumbcode.projectnublar.client.renderer.mask.CoverageAudit;
-import net.dumbcode.projectnublar.client.renderer.mask.EyeshineMask;
-import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
-import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
-import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
-
-import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -49,6 +26,26 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTextures;
+import net.dumbcode.projectnublar.api.dinosaur.SkinModel;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesLayers;
+import net.dumbcode.projectnublar.client.model.GlowRig;
+import net.dumbcode.projectnublar.client.renderer.mask.CoverageAudit;
+import net.dumbcode.projectnublar.client.renderer.mask.EyeshineMask;
+import net.dumbcode.projectnublar.client.renderer.mask.ModelSurface;
+import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
+import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 /**
  * Every skin set that a species file lists has all of its pictures, for each sex and for each model

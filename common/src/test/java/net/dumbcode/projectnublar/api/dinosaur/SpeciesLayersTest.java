@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
  * has no registered entity type, so the lists of that day are written out here. Before the table,
  * the male Tyrannosaurus layers {@code feet} and {@code yellow} and the male Brachiosaurus layer
  * {@code blue} stood in the shared list behind a gender test, so the female lists here do not hold
- * them. Some things are newer than that day: the male Brachiosaurus {@code blue} drew fixed and is a
- * colour layer at the same place; the Velociraptor had only its {@code base}; every species has
+ * them. Some things are newer than that day: the male Brachiosaurus {@code blue} drew fixed and is
+ * a colour layer at the same place; the Velociraptor had only its {@code base}; every species has
  * eyelids; a Triceratops has the yellow tips of its horns; and the male Dilophosaurus has a skin of
  * its own, with three layers fewer than the female.
  */
@@ -255,8 +255,7 @@ class SpeciesLayersTest {
                 "belly midtone darkgreen feet white osteoderms (toes)* (mouth) (nostrils)* (eyes)*"
                         + " (eyelids)"
                         + horns);
-        String brachiosaurus =
-                "red belly* stripes (eyes)* (mouth)* (nostrils)* (toes)* (eyelids)";
+        String brachiosaurus = "red belly* stripes (eyes)* (mouth)* (nostrils)* (toes)* (eyelids)";
         assertSet("brachiosaurus", "sorna", brachiosaurus, brachiosaurus);
         assertSet(
                 "gallimimus",

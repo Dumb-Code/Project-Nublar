@@ -76,8 +76,8 @@ public final class SpeciesLayers {
                     both("horn4_black", FIXED));
 
     /**
-     * The yellow tips of the horns, one layer per horn set. The one of the animal's horn set lies on
-     * its horn layer when the animal has yellow tips.
+     * The yellow tips of the horns, one layer per horn set. The one of the animal's horn set lies
+     * on its horn layer when the animal has yellow tips.
      */
     private static final List<Row> YELLOW_TIPS =
             List.of(
@@ -299,8 +299,7 @@ public final class SpeciesLayers {
                     new FittedRows(
                             "velociraptor_sorna",
                             bodyRowsOf(
-                                    ROWS.get(baseSetOf("velociraptor")),
-                                    crest(SORNA_CREST_BONES))),
+                                    ROWS.get(baseSetOf("velociraptor")), crest(SORNA_CREST_BONES))),
                     new SetKey("velociraptor", "sorna"),
                     new FittedRows(
                             "velociraptor",
@@ -440,7 +439,9 @@ public final class SpeciesLayers {
      */
     private static List<Row> withTriceratopsHorns(UnaryOperator<Row> horns, Row... rows) {
         return Stream.of(
-                        Stream.of(rows), TRICERATOPS_HORNS.stream().map(horns), YELLOW_TIPS.stream())
+                        Stream.of(rows),
+                        TRICERATOPS_HORNS.stream().map(horns),
+                        YELLOW_TIPS.stream())
                 .flatMap(all -> all)
                 .toList();
     }
