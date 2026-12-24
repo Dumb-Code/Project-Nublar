@@ -117,6 +117,9 @@ public final class VehicleView {
         float viewPitch;
         double eyeUp;
 
+        /** Under a ceiling, how high the camera may be above the vehicle's place. */
+        double highest = Double.POSITIVE_INFINITY;
+
         /** The part of the running tick, 0 to 1. */
         float partialTick;
     }
@@ -639,6 +642,7 @@ public final class VehicleView {
         ride.yaw = vehicle.getYRot(partialTick);
         ride.eyeUp = viewer.getEyeHeight() - viewer.getVehicleAttachmentPoint(vehicle).y;
         ride.partialTick = partialTick;
+        ride.highest = RiderSeats.highestForEyes(vehicle, viewer.getX(), viewer.getZ());
         return true;
     }
 
@@ -676,11 +680,9 @@ public final class VehicleView {
         yaw = (float) (ride.viewYaw + Mth.lerp(ride.partialTick, oldSlide, slide));
         // The game blends the yaw of a rider between two ticks, but not his pitch.
         pitch = ride.viewPitch - (1.0F - ride.partialTick) * pitchStep;
-        // A wall can stand right at the side of the car, and a ceiling at its top.
+        // A wall can stand right at the side of the car.
         double side = RiderSeats.sideForEyes(spec);
-        boolean closedRoof = spec.closedRoof(ride.variation, spec.allParts());
-        double top = RiderSeats.topForEyes(spec, ride.variation, closedRoof);
-        putAt(-point.z, Math.clamp(-point.x, -side, side), Math.min(point.y, top));
+        putAt(-point.z, Math.clamp(-point.x, -side, side), Math.min(point.y, ride.highest));
         return true;
     }
 

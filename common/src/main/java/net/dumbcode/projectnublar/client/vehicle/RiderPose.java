@@ -197,13 +197,21 @@ public final class RiderPose {
     }
 
     /**
+     * Returns whether a picture is that of a rider on a seat. He has no round shadow of his own:
+     * that of the vehicle stands for both. A player on the deck of a truck keeps his.
+     */
+    public static boolean sitsInVehicle(EntityRenderState state) {
+        return state instanceof AvatarRenderState && state.getGeckolibData(TURN) != null;
+    }
+
+    /**
      * Puts the figure of the player in his inventory upright into its frame, as if his vehicle
      * stood on level ground. The screen draws it with the same state as the world does.
      *
      * @param state the state of the figure; only a rider's changes
      */
     public static void leaveSlope(EntityRenderState state) {
-        if (state instanceof AvatarRenderState && state.getGeckolibData(TURN) != null) {
+        if (sitsInVehicle(state)) {
             state.passengerOffset = null;
             state.addGeckolibData(TURN, new Quaternionf());
         }

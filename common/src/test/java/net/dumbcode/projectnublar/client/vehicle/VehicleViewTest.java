@@ -343,6 +343,18 @@ class VehicleViewTest {
         assertPlace(X + 0.57, Y + 1.858, Z - 1.772, view);
     }
 
+    @Test
+    void theDriverCameraGoesWithTheBodyInTheOpenAndStaysUnderACeiling() {
+        // The nose is down by 30 degrees: the eye 2.35 up and 1.03 back goes up a little.
+        VehicleView view = at(VehicleKind.JEEP, 0.0F, -30.0, 0.0);
+        view.place(Mode.WHEEL);
+        assertEquals(Y + 2.55, view.y(), 0.02);
+
+        view.ride().highest = 2.45;
+        view.place(Mode.WHEEL);
+        assertEquals(Y + 2.45, view.y(), CLOSE);
+    }
+
     /** The right wheels are on a ledge, and a wall can stand 1.40 to the left of the middle. */
     @Test
     void theDriverCameraStaysInTheCarWhenItLeansTowardAWall() {

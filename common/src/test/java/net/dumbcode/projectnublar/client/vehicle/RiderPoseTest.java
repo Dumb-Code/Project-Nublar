@@ -256,6 +256,15 @@ class RiderPoseTest {
         assertEquals(new Vec3(0.0, 0.1, 0.0), other.passengerOffset);
     }
 
+    /** The shadow of the vehicle stands for that of its riders. */
+    @Test
+    void onlyARiderOnASeatCastsNoShadow() {
+        AvatarRenderState rider = RiderModels.sitting();
+        RiderPose.write(rider, onSlope(VehicleKind.JEEP, 0.0, 0.0), 0.6F, 0.57, false);
+        assertTrue(RiderPose.sitsInVehicle(rider));
+        assertFalse(RiderPose.sitsInVehicle(RiderModels.sitting()), "in a minecart or on a deck");
+    }
+
     @Test
     void aRiderTiltsWithTheCarAboutHisSeat() {
         AvatarRenderState state = RiderModels.sitting();
