@@ -19,6 +19,7 @@ import jdk.jfr.Recording;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeKey;
 import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
+import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
 import net.dumbcode.projectnublar.clientgametest.DrawnFrames.Frame;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -28,10 +29,12 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
@@ -106,6 +109,10 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
     private static final int WARM_UP_FRAMES = 60;
     private static final int RECORDED_FRAMES = 600;
     private static final int LEAST_SAMPLES = 100;
+
+    /** So often the recording must show the one box that each animal makes in each round. */
+    private static final int LEAST_ALLOWED = 4;
+
     private static final String RECORDING = "f24_herd_garbage.jfr";
     private static final int RESTING = 5;
 
@@ -383,6 +390,13 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
                     "The recording has only "
                             + garbage.drawing()
                             + " samples of the drawing: it shows nothing");
+            // This box is small and made once in each round, as a fault would be.
+            int boxes = garbage.allowed().values().stream().mapToInt(Integer::intValue).sum();
+            require(
+                    boxes >= LEAST_ALLOWED,
+                    "The recording shows the one box of each drawing only "
+                            + boxes
+                            + " times, so it can miss an object as small");
             this.scene.check(
                     garbage.faults().isEmpty(),
                     "The drawing makes garbage in each frame: " + garbage.faults());
@@ -445,10 +459,16 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
     /**
      * Draws the herds some times more in each frame, into nothing. The recorder sees one of some
      * ten thousand objects, so the frames of the game alone would show no object of one animal.
-     * Client thread only.
+     *
+     * <p>Each round is a frame of its own for the renderer, with the steps of the game for each
+     * animal: is it in view, extract it, draw it. With one number for all rounds the renderer would
+     * take each round after the first for another view of the same frame, and look up no skin and
+     * take no pose. The second drawing in a round is such another view: it holds the pose, as a far
+     * animal does. Client thread only.
      */
     private static final class HerdLoad {
         private static final int ROUNDS = 20;
+        private static final int VIEWS = 2;
         private static final int MOST_FILL_BYTES = 4096;
 
         private final Random random = new Random(1);
@@ -460,16 +480,25 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
 
         void draw(Minecraft client, long number) {
             var dispatcher = client.getEntityRenderDispatcher();
-            var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+            Camera camera = client.gameRenderer.mainCamera();
+            Frustum frustum = camera.getCullFrustum();
+            Vec3 eye = camera.position();
+            var view = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
             float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             List<Dinosaur> animals = Run.dinosaurs(client);
             require(animals.size() == ANIMALS, "Only " + animals.size() + " animals are left");
             for (int round = 0; round < ROUNDS; round++) {
+                FrameCount.next();
                 for (Dinosaur animal : animals) {
-                    this.fill = new byte[this.random.nextInt(MOST_FILL_BYTES)];
-                    EntityRenderState state = dispatcher.extractEntity(animal, partialTick);
-                    dispatcher.submit(state, camera, 0, 0, 0, new PoseStack(), this.nothing);
-                    this.drawings++;
+                    require(
+                            dispatcher.shouldRender(animal, frustum, eye.x, eye.y, eye.z),
+                            "An animal of the herd is out of view");
+                    for (int again = 0; again < VIEWS; again++) {
+                        this.fill = new byte[this.random.nextInt(MOST_FILL_BYTES)];
+                        EntityRenderState state = dispatcher.extractEntity(animal, partialTick);
+                        dispatcher.submit(state, view, 0, 0, 0, new PoseStack(), this.nothing);
+                        this.drawings++;
+                    }
                 }
             }
         }

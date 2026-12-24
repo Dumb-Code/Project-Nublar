@@ -53,9 +53,10 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code f24_light_glow_marks}: a Tyrannosaurus that lies at midnight with its eyes closed.
  *       The end of its tail and one part of its neck are light green and bright. Nothing else of it
  *       is bright, and no eye shines.
- *   <li>{@code f24_light_head_in_stone}: a whole Brachiosaurus at noon with a stone block above its
- *       back, at the height of its eyes. The animal is as bright as the open air round it, from the
- *       nose to the tail. It is not black.
+ *   <li>{@code f24_light_head_in_stone}: a whole Brachiosaurus at noon. One stone block hangs in
+ *       the air above its back, at the left of its neck: there the game measures the light of the
+ *       head. The drawn head is not in it; its eyes are about 1.5 blocks higher. The animal is as
+ *       bright as the open air round it, from the nose to the tail. It is not black.
  *   <li>{@code f24_light_outline}: a stone wall at noon. The white outline of a Velociraptor that
  *       stands behind it shows through the wall.
  * </ul>
@@ -92,6 +93,10 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
 
     /** The bones of the Tyrannosaurus that the test's glow mask is painted on. */
     private static final Set<String> GLOWING_BONES = Set.of("tail4", "neck2");
+
+    /** The closed eyes of a female Tyrannosaurus. */
+    private static final Identifier EYELIDS =
+            Constants.modLoc("textures/entity/tyrannosaurus_rex/female/eyelids.png");
 
     private static final int GLOW_COLOUR = 0xFF_80_FF_A0;
     private static final int OPAQUE_BLACK = 0xFF_00_00_00;
@@ -140,11 +145,16 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                 run.aTriceratopsHasNoShiningEyes();
                 run.glowMarksShowOnTheirBonesOnly();
             }
-            scene.check(
-                    log.with("Error while rendering GeckoLib model").isEmpty(),
-                    "GeckoLib could not draw a model; the log says why");
+            checkModels(scene, log);
             scene.report();
         }
+    }
+
+    /** GeckoLib catches the error of a model that it cannot draw, and writes a line. */
+    private static void checkModels(StillAnimalScene scene, LogLines log) {
+        scene.check(
+                log.with("Error while rendering GeckoLib model").isEmpty(),
+                "GeckoLib could not draw a model; the log says why");
     }
 
     /** The steps with their scene. GameTest thread only. */
@@ -241,6 +251,12 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
 
             hit(id);
             requireWallBefore(id, spot);
+            GameDraws.until(
+                    this.context,
+                    id,
+                    FRAME_LIMIT,
+                    "the outline of the Velociraptor behind the wall",
+                    drawn -> outlines(drawn) == 1);
             this.scene.picture("f24_light_outline");
             watchOutline(id, "a Velociraptor", 1);
 
@@ -571,6 +587,7 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                     this.log.with("glowmask").isEmpty(),
                     "A glow mask that no pack has is in the log: " + this.log.with("glowmask"));
 
+            checkModels(this.scene, this.log);
             this.log.clear();
             Identifier marks = glowFile("tyrannosaurus_rex");
             Identifier broken = glowFile("dilophosaurus");
@@ -594,6 +611,14 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                         drawn.vertices(pass) == TWO_CUBES,
                         "The glow marks have " + drawn.vertices(pass) + " vertices");
                 checkBones(id, drawn, pass, GLOWING_BONES);
+                RenderType lids =
+                        this.context.computeOnClient(client -> RenderTypes.entityCutout(EYELIDS));
+                GameDraws.until(
+                        this.context,
+                        id,
+                        FRAME_LIMIT,
+                        "the closed eyelids of the Tyrannosaurus",
+                        lying -> lying.types().contains(lids));
                 this.scene.picture("f24_light_glow_marks");
                 this.scene.discard(id);
                 aMaskWithABlackTexelCoversTheWholeModel(broken);
