@@ -133,6 +133,26 @@ class MovementGaitTest {
     }
 
     @Test
+    void aBodyThatSpeedsUpWalksFromItsFirstTickAndASteadyCreepIsAStand() {
+        // The first ticks of a Triceratops: 0.0035 blocks more in each tick.
+        MovementGait start = settled(0D);
+        for (int tick = 1; tick <= 20; tick++) {
+            start.tick(0.0035D * tick, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+            assertSame(MovementGait.Gait.WALK, start.gait(), "tick " + tick);
+        }
+        // Vanilla takes a motion under 0.003 for none.
+        MovementGait still = settled(0D);
+        still.tick(0.0029D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+        assertSame(MovementGait.Gait.IDLE, still.gait());
+        // A body that is moved on at one slow speed takes a step, and then it stands again.
+        MovementGait creeps = settled(0D);
+        for (int i = 0; i < 2 * MovementGait.HOLD_TICKS; i++) {
+            creeps.tick(0.0113D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+        }
+        assertSame(MovementGait.Gait.IDLE, creeps.gait());
+    }
+
+    @Test
     void oneStillTickDoesNotChangeTheGait() {
         // A late position packet or one guard tick gives one tick with no movement.
         MovementGait runner = settled(RUN);
@@ -219,20 +239,20 @@ class MovementGaitTest {
 
     @Test
     void theLegRateMovesToItsTargetByAtMostTheStepPerTick() {
-        // A walk at 0.3 of its pace that goes to 1.9 of it at once moves its target rate by 1.44 on the first tick (the
-        // smoothing of the leg rate, 0.9). The rate follows by 0.75 per tick, and it reaches the target in the end.
+        // A walk at 0.3 of its pace that goes to 1.9 of it at once moves its target rate by 1.6 on the first tick. The
+        // rate follows by 1.5 per tick, and it reaches the target in the end.
         MovementGait gait = settled(WALK * 0.3D);
         gait.tick(WALK * 1.9D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
-        assertEquals(1.05D, gait.animationSpeed(), 1.0E-6D, "the rate moved from 0.3 by one step");
+        assertEquals(1.8D, gait.animationSpeed(), 1.0E-6D, "the rate moved from 0.3 by one step");
         for (int i = 0; i < 100; i++) {
             double before = gait.animationSpeed();
             gait.tick(WALK * 1.9D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
-            assertTrue(gait.animationSpeed() - before <= 0.75D + 1.0E-9D, "limited on tick " + i);
+            assertTrue(gait.animationSpeed() - before <= 1.5D + 1.0E-9D, "limited on tick " + i);
         }
         assertEquals(1.9D, gait.animationSpeed(), 1.0E-6D, "at the target in the end");
         // Slowing down is limited the same way.
         gait.tick(WALK * 0.3D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
-        assertEquals(1.15D, gait.animationSpeed(), 1.0E-6D, "the rate fell by one step");
+        assertEquals(0.4D, gait.animationSpeed(), 1.0E-6D, "the rate fell by one step");
     }
 
     @Test
@@ -298,7 +318,7 @@ class MovementGaitTest {
         MovementGait gait = settled(0D);
         gait.tick(WALK * 1.5D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
         assertSame(MovementGait.Gait.WALK, gait.gait());
-        assertEquals(1.35D, gait.animationSpeed(), 1.0E-9D, "0.9 of the pace of its first tick");
+        assertEquals(1.5D, gait.animationSpeed(), 1.0E-9D, "the pace of its first tick");
     }
 
     @Test
@@ -388,9 +408,9 @@ class MovementGaitTest {
         // An urgent trip starts: over RAMP ticks the body speeds up from the walk to the trip's speed (modifier 1.2; the
         // client sees the acceleration), then it drops back to the walk at once. The run starts on the first tick over
         // the threshold and lasts the hold although the speed falls back. On each switch tick the legs keep the steps
-        // per tick of the gait before; on every other tick the rate moves toward the ground speed (an average with the
-        // weight 0.9 for the newest tick) over the authored speed of the gait they are in, by at most 0.75, and by at
-        // most 0.05, 0.1, 0.15 and so on after a switch.
+        // per tick of the gait before; on every other tick the rate moves toward the ground speed over the authored
+        // speed of the gait they are in, by at most 1.5, and after a switch by at most 0.05, 0.1, 0.15 and so on until
+        // it is there.
         int ramp = 10;
         double trip = at(1.2D);
         MovementGait gait = settled(WALK);
@@ -398,13 +418,11 @@ class MovementGaitTest {
         boolean overThreshold = false;
         int changes = 0;
         int runTicks = 0;
-        double legSpeed = WALK;
-        double step = 0.75D;
+        double step = 1.5D;
         for (int i = 0; i < ramp + 40; i++) {
             double speed = i < ramp ? WALK + (trip - WALK) * (i + 1) / ramp : WALK;
             double before = gait.animationSpeed();
             gait.tick(speed, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
-            legSpeed = 0.1D * legSpeed + 0.9D * speed;
             if (gait.gait() != previous) {
                 changes++;
                 if (changes == 1) {
@@ -420,10 +438,11 @@ class MovementGaitTest {
             }
             double wanted;
             if (gait.gait() == previous) {
-                step = Math.min(0.75D, step + 0.05D);
+                step = Math.min(1.5D, step + 0.05D);
                 double authored = gait.gait() == MovementGait.Gait.RUN ? RUN : WALK;
-                double change = Math.max(0.01D, Math.min(2D, legSpeed / authored)) - before;
+                double change = Math.max(0.01D, Math.min(2D, speed / authored)) - before;
                 wanted = before + Math.max(-step, Math.min(step, change));
+                step = Math.abs(change) <= step ? 1.5D : step;
             } else {
                 step = 0D;
                 wanted = gait.gait() == MovementGait.Gait.RUN
@@ -480,8 +499,8 @@ class MovementGaitTest {
         // A start to a walk, to the pace of a catch-up (1.44 x the walk) and to a run, and a stop from each. The ground
         // speed goes up and down in a straight line. A foot slides when the body covers more or less ground in one leg
         // cycle than the clip is made for. Judged from the third tick of the body on, on each tick on which the legs
-        // move: a body slower than 0.015 blocks per tick stands for the gait, so the legs of a heavy animal begin some
-        // ticks later, and it may slide no farther than 0.15 blocks before that.
+        // move: a body slower than 0.003 blocks per tick stands for the gait, so the legs of a Brachiosaurus begin one
+        // tick later, and it may slide no farther than 0.01 blocks before that.
         for (ClassAdult adult : ADULTS) {
             for (double pace : new double[]{adult.walkPace(), 1.44D * adult.walkPace(), adult.runPace()}) {
                 String name = adult.name() + " at " + pace;
@@ -500,7 +519,7 @@ class MovementGaitTest {
                     }
                 }
                 assertTrue(judgedInStart >= 30, name + ": only " + judgedInStart + " ticks judged");
-                assertTrue(blocksOnStillLegs < 0.15D, name + " slides " + blocksOnStillLegs + " on still legs");
+                assertTrue(blocksOnStillLegs < 0.01D, name + " slides " + blocksOnStillLegs + " on still legs");
                 assertSame(pace > adult.walkPace() ? MovementGait.Gait.RUN : MovementGait.Gait.WALK, gait.gait(), name);
                 for (int tick = 0; tick < 100; tick++) {
                     adult.tick(gait, pace);

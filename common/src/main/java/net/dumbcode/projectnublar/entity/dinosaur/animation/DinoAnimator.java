@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jetbrains.annotations.Nullable;
@@ -96,10 +97,15 @@ public final class DinoAnimator {
      */
     static final double STEP_TURN_PACE = 0.75D;
     /**
-     * After a turn on the spot the legs step on until the walk takes over, unless the animal is slower than this: then
-     * it stands. In blocks per tick, smoothed. A heavy animal needs some ticks after its turn to reach a walk.
+     * After a turn on the spot the walk clip stays on until the walk takes over, unless the animal is slower than this:
+     * then it stands. In blocks per tick, smoothed. A heavy animal needs some ticks after its turn to reach a walk.
      */
     private static final double STANDING_SPEED = 0.002D;
+    /**
+     * The legs step for a turn while the drawn body turns by this much in a tick, in degrees: as the server's {@code
+     * Dinosaur.TURN_STEP_DEGREES}. A body that turns less eases into its new direction.
+     */
+    private static final float TURNING_DEGREES = 0.5F;
     /** The turn poses: one held pose each, with no steps. */
     private static final RawAnimation TURN_LEFT_POSE = RawAnimation.begin().thenPlayAndHold("turn_left");
     private static final RawAnimation TURN_RIGHT_POSE = RawAnimation.begin().thenPlayAndHold("turn_right");
@@ -126,10 +132,12 @@ public final class DinoAnimator {
     /** The turn on the spot that the legs step for ({@link #followTurn}), and for how many ticks it has been so. */
     private TurnIntent turn = TurnIntent.NONE;
     private int turnTicks = MovementGait.HOLD_TICKS;
-    /** The legs step for a turn, or on from one until the walk takes over. */
+    /** The walk clip plays for a turn, or stays on from one until the walk takes over. */
     private boolean stepping;
     /** The rate of the walk clip in a turn on the spot. */
     private double stepRate = 1D;
+    /** How far the walk or run clip goes on each frame. */
+    private final LegClock legClock = new LegClock();
     /** The species' pose for {@link #turn}; {@code null} with none. */
     private @Nullable RawAnimation turnPose;
     private boolean wasAttacking;
@@ -185,6 +193,7 @@ public final class DinoAnimator {
             this.gait.tick(groundSpeed, attribute, this.walkClip, this.runClip);
         }
         followTurn();
+        this.legClock.tick(legRate());
 
         boolean attacking = this.dinosaur.isAttacking();
         if (attacking && !this.wasAttacking) {
@@ -232,6 +241,26 @@ public final class DinoAnimator {
         }
     }
 
+    private double legRate() {
+        double groundRate = this.gait.moving() ? this.gait.animationSpeed() : MovementGait.MIN_ANIMATION_SPEED;
+        float bodyTurn = Mth.degreesDifferenceAbs(this.dinosaur.yBodyRotO, this.dinosaur.yBodyRot);
+        return legRate(groundRate, this.stepRate, this.stepping, bodyTurn);
+    }
+
+    /**
+     * Returns the rate of the walk or run clip in one tick: that of the ground, and at least the pace of a turn while
+     * the body turns. When the body has its new direction, the legs are at once at the pace of the ground, also while
+     * the turn intent lasts on. Package-private for the test.
+     *
+     * @param groundRate the rate at which the clip keeps pace with the ground
+     * @param stepRate   the rate of a turn on the spot
+     * @param isStepping whether the animal is in a turn on the spot
+     * @param bodyTurn   how far the drawn body turns in this tick, in degrees, 0 or more
+     */
+    static double legRate(double groundRate, double stepRate, boolean isStepping, float bodyTurn) {
+        return isStepping && bodyTurn >= TURNING_DEGREES ? Math.max(groundRate, stepRate) : groundRate;
+    }
+
     /** The rate at which the walk clip keeps pace with {@link #STEP_TURN_PACE} of the animal's walk. */
     private double stepRate() {
         double authored = this.walkClip.authoredSpeed();
@@ -266,10 +295,10 @@ public final class DinoAnimator {
     /**
      * The movement controller: walk or run while the gait moves, or the walk at a slow pace while the animal turns where
      * it stands; never for a dead animal (replaces GeckoLib's generic walk controller). The leg cycle plays at
-     * {@link MovementGait#animationSpeed}, its ease-in at a speed of at least 1 ({@link #playGait}), and the clip
-     * runs on at its own rate under that ease-in ({@link RestartableAnimationController#runUnderBlend}), so the feet
-     * step from the first tick. An animal that creeps while it turns steps at least at the pace of the turn. The
-     * controller must be a {@link RestartableAnimationController}, so a stop can blend the legs to rest.
+     * {@link #legRate}, its ease-in at a speed of at least 1 ({@link #playGait}), and the clip runs on at its own rate
+     * under that ease-in, so the feet step from the first tick. On each frame the clip goes as far as the body is drawn
+     * to go ({@link RestartableAnimationController#followLegs}). The controller must be a
+     * {@link RestartableAnimationController}, so a stop can blend the legs to rest.
      */
     public PlayState movement(AnimationTest<Dinosaur> state) {
         this.movementController = (RestartableAnimationController<?>) state.controller();
@@ -285,12 +314,8 @@ public final class DinoAnimator {
         if (animation == null) {
             return blendToRest(state);
         }
-        double rate = this.gait.moving() ? this.gait.animationSpeed() : 0D;
-        if (this.stepping) {
-            rate = Math.max(rate, this.stepRate);
-        }
-        this.movementController.runUnderBlend(rate);
-        return playGait(state, animation, rate, this.mainController);
+        this.movementController.followLegs(this.legClock);
+        return playGait(state, animation, this.legClock.rate(), this.mainController);
     }
 
     /**

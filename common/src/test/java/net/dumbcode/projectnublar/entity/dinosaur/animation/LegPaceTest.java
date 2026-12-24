@@ -1,0 +1,263 @@
+package net.dumbcode.projectnublar.entity.dinosaur.animation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.geckolib.animatable.GeoAnimatable;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.EasingType;
+import com.geckolib.animation.object.LoopType;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.cache.animation.Animation;
+import com.geckolib.cache.animation.BoneAnimation;
+import com.geckolib.cache.animation.Keyframe;
+import com.geckolib.cache.animation.KeyframeStack;
+import com.geckolib.loading.math.value.Constant;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.base.GeoRenderState;
+
+import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait.LegClip;
+import net.minecraft.resources.Identifier;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.stream.DoubleStream;
+
+/**
+ * The legs beside the drawn body on each frame: the gait, the clock and a real GeckoLib controller,
+ * put together as {@link DinoAnimator} does. No foot slides when the clip goes as far between two
+ * frames as the body does.
+ */
+class LegPaceTest {
+    private static final RawAnimation WALK = RawAnimation.begin().thenLoop("move.walk");
+
+    /** A Gallimimus as a client saw it start and stop, in blocks per tick: pieces of 3 ticks. */
+    private static final Mover GALLIMIMUS =
+            new Mover(
+                    0.25,
+                    LegClip.of(2.7, 1, 38),
+                    new double[] {
+                        0, 0.0035, 0.0114, 0.0114, 0.0419, 0.0419, 0.0419, 0.1092, 0.1092, 0.1092,
+                        0.135, 0.135, 0.135
+                    },
+                    0.14,
+                    new double[] {
+                        0.1312, 0.1182, 0.1182, 0.1182, 0.0381, 0.0381, 0.0381, 0.0062, 0.0062,
+                        0.0062
+                    });
+
+    /** A Brachiosaurus as a client saw it. Its first ticks are slower than a walk begins. */
+    private static final Mover BRACHIOSAURUS =
+            new Mover(
+                    0.17,
+                    LegClip.of(3.703, 1, 81),
+                    new double[] {
+                        0, 0.0009, 0.0009, 0.0009, 0.0038, 0.0038, 0.0038, 0.0078, 0.0098, 0.0098,
+                        0.0152, 0.0152, 0.0152, 0.0234, 0.0234, 0.0234, 0.0313, 0.0329, 0.0329,
+                        0.0372, 0.0372, 0.0372, 0.0448, 0.0448, 0.0448, 0.0513, 0.0513, 0.0513,
+                        0.0578, 0.0578, 0.0578
+                    },
+                    0.065,
+                    new double[] {
+                        0.0618, 0.0618, 0.0618, 0.0526, 0.0526, 0.0526, 0.0431, 0.0431, 0.0431,
+                        0.0334, 0.0334, 0.0334, 0.0237, 0.0237, 0.0237, 0.0138, 0.0138, 0.0138
+                    });
+
+    @Test
+    void theLegsGoAsFarAsTheBodyOnEachFrameAtSixtyFramesPerSecond() {
+        new Walk(GALLIMIMUS).play(1 / 3.0);
+        new Walk(BRACHIOSAURUS).play(1 / 3.0);
+    }
+
+    /**
+     * Most frames then cross the start of a tick, some of them two, and the speed of the legs
+     * changes there.
+     */
+    @Test
+    void theLegsGoAsFarAsTheBodyOnEachFrameOfASlowGame() {
+        new Walk(GALLIMIMUS).play(1.23);
+        new Walk(BRACHIOSAURUS).play(1.23);
+    }
+
+    /** A late position packet gives one still tick in the start, here at each place of it. */
+    @Test
+    void aLatePacketInTheStartOfABrachiosaurusDoesNotStopItsLegs() {
+        for (int stillTick = 0; stillTick < BRACHIOSAURUS.start.length; stillTick++) {
+            MovementGait gait = new MovementGait();
+            boolean walks = false;
+            for (double step : withStillTick(BRACHIOSAURUS.start, stillTick)) {
+                gait.tick(step, BRACHIOSAURUS.attribute, BRACHIOSAURUS.clip, BRACHIOSAURUS.clip);
+                assertTrue(gait.moving() || !walks, "the legs stop after tick " + stillTick);
+                walks = gait.moving();
+            }
+            assertTrue(walks, "it never walks");
+        }
+    }
+
+    private static double[] withStillTick(double[] steps, int index) {
+        double[] late = new double[steps.length + 1];
+        System.arraycopy(steps, 0, late, 0, index);
+        System.arraycopy(steps, index, late, index + 1, steps.length - index);
+        return late;
+    }
+
+    @Test
+    void aTurnMakesTheLegsStepOnlyWhileTheBodyTurns() {
+        assertEquals(0.8, DinoAnimator.legRate(0.05, 0.8, true, 2), "in the turn");
+        assertEquals(1.4, DinoAnimator.legRate(1.4, 0.8, true, 2), "a faster walk in the turn");
+        assertEquals(0.05, DinoAnimator.legRate(0.05, 0.8, true, 0.1F), "the turn is over");
+        assertEquals(0.05, DinoAnimator.legRate(0.05, 0.8, false, 2), "a bend of a walk");
+    }
+
+    /**
+     * An animal that starts, walks and stops.
+     *
+     * @param attribute its movement speed
+     * @param clip its walk clip
+     * @param start its first steps, in blocks per tick
+     * @param pace its walk, in blocks per tick
+     * @param stop its last steps, in blocks per tick
+     */
+    private record Mover(
+            double attribute, LegClip clip, double[] start, double pace, double[] stop) {
+        double[] steps() {
+            DoubleStream walk = DoubleStream.generate(() -> this.pace).limit(60);
+            return DoubleStream.concat(
+                            DoubleStream.concat(DoubleStream.of(this.start), walk),
+                            DoubleStream.of(this.stop))
+                    .toArray();
+        }
+    }
+
+    /** One walk of an animal, tick by tick and frame by frame. */
+    private static final class Walk implements GeoAnimatable {
+        /** A body slower than this has no legs to judge: the slowest clip rate moves 0.0007. */
+        private static final double SAME_WAY_BLOCKS = 0.001;
+
+        private final Mover mover;
+        private final MovementGait gait = new MovementGait();
+        private final LegClock clock = new LegClock();
+        private final RestartableAnimationController<Walk> legs =
+                new RestartableAnimationController<>(
+                        "legs", DinoAnimator.MOVEMENT_TRANSITION_TICKS, this::handle);
+        private final GeoModel<Walk> model = new WalkModel();
+        private double time;
+
+        Walk(Mover mover) {
+            this.mover = mover;
+        }
+
+        void play(double frameTicks) {
+            double[] steps = this.mover.steps();
+            double place = 0;
+            double lastPlace = 0;
+            double lastSeconds = Double.NaN;
+            double blocksOnStillLegs = 0;
+            int judged = 0;
+            for (int tick = 0; tick < steps.length; tick++) {
+                this.gait.tick(steps[tick], this.mover.attribute, this.mover.clip, this.mover.clip);
+                this.clock.tick(this.gait.animationSpeed());
+                while (this.time < tick + 1) {
+                    double drawn = place + steps[tick] * (this.time - tick);
+                    this.legs.extractControllerState(
+                            this, new FrameState(this.time), null, null, this.model);
+                    double seconds =
+                            this.gait.moving() ? this.legs.getCurrentAnimationTime() : Double.NaN;
+                    if (Double.isNaN(lastSeconds)) {
+                        blocksOnStillLegs += drawn - lastPlace;
+                    } else {
+                        assertTrue(this.gait.moving(), "it stands in tick " + tick);
+                        assertEquals(
+                                drawn - lastPlace,
+                                blocksOfLegs(seconds - lastSeconds),
+                                SAME_WAY_BLOCKS,
+                                "the way of the legs on the frame at " + this.time);
+                        judged++;
+                    }
+                    lastPlace = drawn;
+                    lastSeconds = seconds;
+                    this.time += frameTicks;
+                }
+                place += steps[tick];
+            }
+            assertTrue(judged > 0.85 * steps.length / frameTicks, "only " + judged + " frames");
+            assertTrue(blocksOnStillLegs < 0.02, blocksOnStillLegs + " blocks on still legs");
+        }
+
+        /** The ground that the clip covers in a time, also over its loop. */
+        private double blocksOfLegs(double seconds) {
+            double ticks = seconds * 20;
+            double forward = ticks < 0 ? ticks + this.mover.clip.cycleTicks() : ticks;
+            return forward * this.mover.clip.authoredSpeed();
+        }
+
+        private PlayState handle(AnimationTest<Walk> test) {
+            if (!this.gait.moving()) {
+                return DinoAnimator.blendToRest(test);
+            }
+            this.legs.followLegs(this.clock);
+            return DinoAnimator.playGait(test, WALK, this.clock.rate(), null);
+        }
+
+        @Override
+        public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {}
+
+        @Override
+        public AnimatableInstanceCache getAnimatableInstanceCache() {
+            return null;
+        }
+    }
+
+    /** A frame at a time in ticks. */
+    private record FrameState(double time) implements GeoRenderState {
+        @Override
+        public float getPartialTick() {
+            // GeckoLib asks the game for its clock at 1, and there is no game here.
+            return Math.min(Math.nextDown(1F), (float) (this.time - Math.floor(this.time)));
+        }
+
+        @Override
+        public double getAnimatableAge() {
+            return this.time;
+        }
+    }
+
+    private static final class WalkModel extends GeoModel<Walk> {
+        @Override
+        public Identifier getModelResource(GeoRenderState renderState) {
+            return null;
+        }
+
+        @Override
+        public Identifier getTextureResource(GeoRenderState renderState) {
+            return null;
+        }
+
+        @Override
+        public Identifier getAnimationResource(Walk animatable) {
+            return null;
+        }
+
+        @Override
+        public Animation getBakedAnimation(Walk animatable, String name) {
+            Keyframe[] key = {
+                new Keyframe(0, 0, new Constant(0), new Constant(0.7), EasingType.LINEAR)
+            };
+            BoneAnimation leg =
+                    new BoneAnimation(
+                            "leg",
+                            new KeyframeStack(key, key, key),
+                            KeyframeStack.EMPTY,
+                            KeyframeStack.EMPTY);
+            return Animation.create(
+                    name,
+                    animatable.mover.clip.cycleTicks() / 20.0,
+                    LoopType.LOOP,
+                    new BoneAnimation[] {leg},
+                    Animation.KeyframeMarkers.EMPTY);
+        }
+    }
+}

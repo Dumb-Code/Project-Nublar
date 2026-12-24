@@ -77,6 +77,11 @@ import java.util.Objects;
  * first frame, at a rate of its own; the ease-in keeps its length. When it ends, the clip goes on from where it is.
  * A clip whose handler does not call it waits on its first frame, as before.
  * <p>
+ * Pace of the legs (F2.2): GeckoLib moves a clip on by the time since the last frame times the speed that the handler
+ * gave on that last frame. So a change of the speed came one frame late, and a frame across the start of a tick used
+ * the speed of the old tick for all of its time. A handler that calls {@link #followLegs} lets the clip go on each
+ * frame exactly as far as its {@link LegClock} went since the last one, also under the ease-in.
+ * <p>
  * A stop of this controller must go through {@code reset()} or {@link #blendToRest}: after a bare
  * {@code STOP} GeckoLib 5.5.8 takes the same clip again, and this class would not see that start.
  *
@@ -114,6 +119,10 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     private @Nullable AnimationPoint clipPoint;
     /** The rate that {@link #runUnderBlend} gave on this frame; 0 for none. */
     private double rateUnderBlend;
+    /** The clock that {@link #followLegs} gave on this frame; {@code null} for none. */
+    private @Nullable LegClock legClock;
+    /** Where the clock was on the last frame that moved the clip. */
+    private double legTicks;
     /** Set when a clip that runs under its ease-in starts, until GeckoLib loaded it. */
     private boolean startsUnderBlend;
     /** The clip that runs on under its ease-in now; {@code null} for none. */
@@ -200,6 +209,18 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     }
 
     /**
+     * Lets the leg clip of this frame go with a clock, from this frame to the next one that the game draws (class
+     * comment, pace of the legs). The state handler calls it as {@link #runUnderBlend}, which it includes. The speed
+     * that the handler gives the controller then counts only for the ease-in of a clip that does not run under it.
+     *
+     * @param clock how far the clip is meant to be
+     */
+    void followLegs(LegClock clock) {
+        this.legClock = clock;
+        runUnderBlend(clock.rate());
+    }
+
+    /**
      * Whether the clip that plays still eases in. GeckoLib's {@link #isTransitioning} is also true on the frame on
      * which a clip starts its loop again, which is no ease-in.
      */
@@ -252,15 +273,22 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         if (this.easeInPoint != null && this.animationPoint == this.easeInPoint) {
             this.animationPoint = this.clipPoint;
         }
-        double lastRate = this.rateUnderBlend;
+        LegClock clock = this.legClock;
+        double lastRate = clock == null ? this.rateUnderBlend : rateSinceLastFrame(clock, renderState);
+        this.legClock = null;
         this.rateUnderBlend = 0D;
         if (this.runningClip != null) {
             // The ease-in keeps its length, however fast the legs step under it.
             setAnimationSpeed(1D);
+        } else if (clock != null) {
+            setAnimationSpeed(lastRate);
         }
         double lastTime = this.timelineTime;
         double lastSpeed = this.animationSpeed;
         boolean animating = super.checkControllerState(animatable, renderState, manager, model);
+        if (clock == null && this.legClock != null) {
+            this.legTicks = this.legClock.at(renderState.getPartialTick());
+        }
         copyHandOverPoints();
         if (this.startsUnderBlend) {
             startRunningClip();
@@ -270,6 +298,21 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         }
         showEaseInPoint();
         return animating;
+    }
+
+    /**
+     * Returns the speed with which GeckoLib moves the clip as far on this frame as the clock went since the last frame.
+     * A frame on which GeckoLib counts no time moves nothing: the next frame makes up for it.
+     */
+    private double rateSinceLastFrame(LegClock clock, GeoRenderState renderState) {
+        double ageTicks = renderState.getAnimatableAge() - this.lastAnimatableAge;
+        if (ageTicks <= 0D || renderState.getPartialTick() == 1F) {
+            return 0D;
+        }
+        double now = clock.at(renderState.getPartialTick());
+        double rate = (now - this.legTicks) / ageTicks;
+        this.legTicks = now;
+        return rate;
     }
 
     /** On the frame a clip starts that runs under its ease-in: its ease-in point reads the running clip. */
