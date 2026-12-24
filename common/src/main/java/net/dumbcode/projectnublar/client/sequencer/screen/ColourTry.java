@@ -62,6 +62,9 @@ final class ColourTry {
     /** The drive that was in the slot last ({@link #followDrive}); empty before the first one. */
     private DriveData drive = DriveData.EMPTY;
 
+    /** True while the slot is empty: a drive with no id can then be another one after it. */
+    private boolean driveOut;
+
     /** The dinosaur that the try was made on ({@link #set}); null for none. */
     private @Nullable EntityType<?> base;
 
@@ -112,9 +115,9 @@ final class ColourTry {
     /**
      * Follows the drive in the slot: another drive drops the try, so Apply never stores the colours
      * of one drive on the next. An empty slot keeps it, because the same drive can come back; so
-     * does the same drive with more DNA or with its new id. With no drive yet since the screen
-     * opened, the try is of the stored edits, which name their drive. The page calls it in each
-     * refresh, also while another tab shows, and the same value is one reference compare.
+     * does the same drive with more DNA. With no drive yet since the screen opened, the try is of
+     * the stored edits, which name their drive. The page calls it in each refresh, also while
+     * another tab shows, and the same value is one reference compare.
      *
      * @param next the drive in the slot, {@link DriveData#EMPTY} for none
      * @param server the Sequencer's genome as the client has it, or null when the block is gone
@@ -122,14 +125,16 @@ final class ColourTry {
      */
     boolean followDrive(DriveData next, @Nullable DinoData server) {
         DriveData last = this.drive;
-        if (next == last || next.equals(DriveData.EMPTY)) {
+        boolean wasOut = this.driveOut;
+        this.driveOut = next.equals(DriveData.EMPTY);
+        if (next == last || this.driveOut) {
             return false;
         }
         this.drive = next;
         boolean isSame =
                 last.equals(DriveData.EMPTY)
                         ? server == null || !EditRules.isOfAnotherDrive(server, next)
-                        : isSameDrive(last, next);
+                        : isSameDrive(last, next, wasOut);
         if (!isSame) {
             drop();
         }
@@ -139,23 +144,46 @@ final class ColourTry {
     /**
      * Whether two values of the slot are of one drive. A drive that went in after the screen opened
      * has no id until the first edit on it, and that edit gives the id and changes nothing else on
-     * the drive.
+     * the drive. While it has none, only the same DNA in a slot that was never empty counts as the
+     * same drive, so a saved preset keeps the try. More DNA drops it: that can be a run, but also a
+     * better drive.
+     *
+     * @param wasOut true when the slot was empty between the two values
      */
-    private static boolean isSameDrive(DriveData last, DriveData next) {
+    private static boolean isSameDrive(DriveData last, DriveData next, boolean wasOut) {
         if (last.hasId()) {
             return last.id().equals(next.id());
         }
+        if (wasOut) {
+            return false;
+        }
         return next.id()
                 .map(id -> next.equals(last.withId(id)))
-                .orElseGet(() -> !SequenceTabRules.lostDna(last, next));
+                .orElseGet(() ->
+                        !SequenceTabRules.lostDna(last, next)
+                                && !SequenceTabRules.lostDna(next, last));
     }
 
     /**
      * Follows the dinosaur of the page: a try of another dinosaur goes. The page changes its
      * dinosaur with no pick on a drive that cannot make the one of the stored edits: with the row
-     * that the Sequence tab selects, or when that drive gets enough DNA.
+     * that the Sequence tab selects, or when that drive gets enough DNA. While a control holds the
+     * candidate the try stays: the picker holds a dinosaur with too little DNA that the player only
+     * looks at, and the page goes back to its own one after it.
      *
-     * @param genome the candidate genome
+     * @param candidate the page's candidate, with a model
+     */
+    void followBase(EditCandidate candidate) {
+        if (!candidate.isHeld()) {
+            followBase(candidate.model().candidate());
+        }
+    }
+
+    /**
+     * Drops a try of another dinosaur than the one of a genome ({@link
+     * #followBase(EditCandidate)}).
+     *
+     * @param genome the genome that the page shows and that no control holds
      */
     void followBase(DinoData genome) {
         if (this.base != genome.getBaseDino()) {

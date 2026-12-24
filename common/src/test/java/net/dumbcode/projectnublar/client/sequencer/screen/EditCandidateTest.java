@@ -601,6 +601,33 @@ class EditCandidateTest {
     }
 
     /**
+     * The player tries a colour and then only looks at a dinosaur with too little DNA in the base
+     * picker. The try is still there when the look ends, and it is again of the first dinosaur.
+     */
+    @Test
+    void aLookAtADinosaurWithTooLittleDnaKeepsTheColourTry() {
+        this.drive = freeColourDrive().withSample(dna(EntityTypes.DONKEY, 0.3));
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly().withSourceDrive(DRIVE_ID);
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        refresh(candidate, colourTry, server);
+        colourTry.set(Map.of(OWN_BASE, RED), candidate.model().candidate());
+
+        Object picker = new Object();
+        candidate.change(picker, EditModel.cleanGenome(EntityTypes.DONKEY));
+        refresh(candidate, colourTry, server);
+        assertSame(EntityTypes.DONKEY, candidate.model().candidate().getBaseDino());
+        assertTrue(colourTry.isActive(), "a tick of the look dropped the try");
+        candidate.discard(picker);
+        refresh(candidate, colourTry, server);
+
+        assertTrue(colourTry.isActive(), "the end of the look dropped the try");
+        assertEquals(
+                server.withLayerColours(Map.of(OWN_BASE, RED)),
+                colourTry.applyTo(candidate.model().candidate()));
+    }
+
+    /**
      * The colour window tells what the server knows of the dinosaur that the page shows. Here the
      * server's view is of the donkey, whose belly follows its base. The player selected the mule,
      * so its belly is linked to nothing and its tools take input.
@@ -1569,7 +1596,7 @@ class EditCandidateTest {
         if (!candidate.follow(client, GATES) && this.drive != candidate.model().sources().drive()) {
             candidate.rebuild(GATES);
         }
-        colourTry.followBase(candidate.model().candidate());
+        colourTry.followBase(candidate);
     }
 
     /** The genome that the server saved for the first send, with a nudged red. */

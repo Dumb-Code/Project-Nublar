@@ -266,7 +266,7 @@ final class EditPage implements SequencerPage {
     public void onShown() {
         this.shown = true;
         this.candidate.pageShown(gates());
-        this.colourTry.followBase(this.candidate.model().candidate());
+        this.colourTry.followBase(this.candidate);
         this.viewSwitch.setShown(true);
         this.preview.setShown(true);
         this.effects.visible = true;
@@ -343,7 +343,7 @@ final class EditPage implements SequencerPage {
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild(gates());
         }
-        this.colourTry.followBase(this.candidate.model().candidate());
+        this.colourTry.followBase(this.candidate);
         Component used = ColourRules.accepted(answer, this.candidate);
         if (used != null) {
             showEvent(used, SequencerSprites.MESSAGE_ACCENT);

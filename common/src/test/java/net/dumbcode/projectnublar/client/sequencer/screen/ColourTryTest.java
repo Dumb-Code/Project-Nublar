@@ -255,8 +255,7 @@ class ColourTryTest {
 
     /**
      * A drive that went in after the screen opened has no id until the first Apply. It keeps the
-     * try when it gets its id, a preset or more DNA; another drive drops the try, with an id or
-     * with none.
+     * try when it gets a preset or its id; another drive with an id drops the try.
      */
     @Test
     void aDriveThatGetsItsIdKeepsTheTry() {
@@ -266,9 +265,7 @@ class ColourTryTest {
 
         DriveData withPreset = unnamed.withColourPreset(EntityTypes.HORSE, Map.of(BASE, RED));
         followDrive(withPreset);
-        DriveData grown = withPreset.withSample(horse(0.1));
-        followDrive(grown);
-        followDrive(grown.withId(FIRST));
+        followDrive(withPreset.withId(FIRST));
         assertTrue(this.colourTry.isActive(), "a change of the same drive dropped the try");
 
         ColourTry named = new ColourTry();
@@ -276,12 +273,32 @@ class ColourTryTest {
         named.set(Map.of(BASE, GREEN), genome(Map.of()));
         named.followDrive(horseDrive(0.9).withId(SECOND), null);
         assertFalse(named.isActive(), "another drive with an id took the try");
+    }
 
-        ColourTry bare = new ColourTry();
-        bare.followDrive(unnamed, null);
-        bare.set(Map.of(BASE, GREEN), genome(Map.of()));
-        bare.followDrive(horseDrive(0.7), null);
-        assertFalse(bare.isActive(), "another drive with no id took the try");
+    /**
+     * Two drives with no id: nothing tells which one is in the slot, so the try goes when the DNA
+     * is not the same, or when the slot was empty in between.
+     */
+    @Test
+    void anotherDriveWithNoIdDropsTheTry() {
+        for (double share : new double[] {0.7, 0.9, 1.0}) {
+            assertFalse(isKeptOn(horseDrive(share), false), "swapped at once, " + share);
+        }
+        assertFalse(isKeptOn(horseDrive(0.8), true), "swapped through an empty slot");
+        assertFalse(isKeptOn(horseDrive(0.8).withId(SECOND), true), "with an id by then");
+        assertTrue(isKeptOn(horseDrive(0.8), false), "the same data synced again");
+    }
+
+    /** Whether a try on a drive with no id and 80 % DNA is still there on {@code next}. */
+    private static boolean isKeptOn(DriveData next, boolean throughEmptySlot) {
+        ColourTry fresh = new ColourTry();
+        fresh.followDrive(horseDrive(0.8), null);
+        fresh.set(Map.of(BASE, GREEN), genome(Map.of()));
+        if (throughEmptySlot) {
+            fresh.followDrive(DriveData.EMPTY, null);
+        }
+        fresh.followDrive(next, null);
+        return fresh.isActive();
     }
 
     /**
