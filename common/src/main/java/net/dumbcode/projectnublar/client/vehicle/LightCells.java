@@ -1,0 +1,190 @@
+package net.dumbcode.projectnublar.client.vehicle;
+
+import java.util.List;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+
+/**
+ * Which cells of air ahead of a vehicle hold the real light of its headlights, how bright each one
+ * is, and which vehicles get this light at all. {@link HeadlightField} lays the cells.
+ *
+ * <p>Pure: it reads no world.
+ */
+final class LightCells {
+    /** Each vehicle has this many cells, one behind the other. */
+    static final int PER_CAR = 3;
+
+    /**
+     * A cell can stand this many blocks above the lamps when the place at their height is taken.
+     */
+    static final int BLOCKS_ABOVE = 2;
+
+    /** The way from the lamps to each cell, in blocks. */
+    private static final double[] BLOCKS_AHEAD = {4.0, 10.0, 16.0};
+
+    private static final int[] LEVELS = {14, 13, 11};
+
+    /** Under the soft light the cells are weaker, so that their shape shows less through it. */
+    private static final int[] LEVELS_UNDER_SOFT_LIGHT = {10, 10, 9};
+
+    /** A cell moves on by this many blocks at once. */
+    private static final int STEP = 2;
+
+    /**
+     * A vehicle that has the light keeps it until another one is nearer by more than this, in
+     * blocks: two cars side by side would else take it from each other in every tick.
+     */
+    private static final double MARGIN = 2.0;
+
+    /** The air gets thick or clear within ten ticks. */
+    private static final float HAZE_STEP = 0.1F;
+
+    private LightCells() {
+        throw new AssertionError("No instances");
+    }
+
+    /** A vehicle with its lights on, as the client has it at the end of a tick. */
+    static final class Car {
+        final int id;
+
+        /** Whether the local player rides it. */
+        boolean own;
+
+        /** The way to the local player, in blocks. */
+        double distance;
+
+        private final VehicleSpec.Point lamp;
+        double x;
+        double y;
+        double z;
+        float yaw;
+
+        /** Whether the client has ticked it in this tick. */
+        boolean seen;
+
+        /** Whether it is one of the nearest vehicles, so that it lights the road. */
+        boolean ranked;
+
+        private boolean wasRanked;
+
+        /** How thick rain, snow or smoke is before its lamps, 0 to 1, now and one tick ago. */
+        private float haze;
+
+        private float oldHaze;
+        private boolean hazeKnown;
+
+        /**
+         * Makes a vehicle that is not ranked yet.
+         *
+         * @param id its entity id
+         * @param lamp the left headlight
+         */
+        Car(int id, VehicleSpec.Point lamp) {
+            this.id = id;
+            this.lamp = lamp;
+        }
+
+        private boolean comesBefore(Car other) {
+            if (own != other.own) {
+                return own;
+            }
+            int byDistance = Double.compare(rankDistance(), other.rankDistance());
+            return byDistance < 0 || byDistance == 0 && id < other.id;
+        }
+
+        private double rankDistance() {
+            return wasRanked ? distance - MARGIN : distance;
+        }
+
+        /**
+         * Lets the air before the lamps get thicker or clearer by one tick. The beam then swells
+         * and fades and does not jump. A vehicle that is new here has its haze at once.
+         *
+         * @param thick whether rain, snow or smoke is in the air
+         */
+        void thicken(boolean thick) {
+            float wanted = thick ? 1.0F : 0.0F;
+            oldHaze = hazeKnown ? haze : wanted;
+            haze = hazeKnown ? haze + Math.clamp(wanted - haze, -HAZE_STEP, HAZE_STEP) : wanted;
+            hazeKnown = true;
+        }
+
+        /** Returns the haze in a frame, 0 to 1. */
+        float haze(float partialTick) {
+            return Mth.lerp(partialTick, oldHaze, haze);
+        }
+    }
+
+    /**
+     * Finds the vehicles that light the road: the player's own one first, then the nearest ones.
+     *
+     * @param cars every vehicle with its lights on; {@link Car#ranked} of each one is set
+     * @param most how many get the light
+     */
+    static void rank(List<Car> cars, int most) {
+        for (int i = 0; i < cars.size(); i++) {
+            Car car = cars.get(i);
+            car.wasRanked = car.ranked;
+            car.ranked = false;
+        }
+        for (int place = 0; place < Math.min(most, cars.size()); place++) {
+            next(cars).ranked = true;
+        }
+    }
+
+    /** Returns the first vehicle in the ranking that has no place yet. */
+    private static Car next(List<Car> cars) {
+        Car first = null;
+        for (int i = 0; i < cars.size(); i++) {
+            Car car = cars.get(i);
+            if (!car.ranked && (first == null || car.comesBefore(first))) {
+                first = car;
+            }
+        }
+        return first;
+    }
+
+    /**
+     * Returns the block light level of a cell.
+     *
+     * @param cell the cell, 0 for the nearest one
+     * @param softLight whether the soft light lies on the road too
+     */
+    static int level(int cell, boolean softLight) {
+        return softLight ? LEVELS_UNDER_SOFT_LIGHT[cell] : LEVELS[cell];
+    }
+
+    /**
+     * Finds the lowest place of a cell, at the height of the lamps. The cell stands in the middle
+     * of the light and moves in steps of two blocks: along the axis of the world to which the
+     * vehicle points most it only takes every second block. So it stays where it is while the
+     * vehicle drives on by less than that.
+     *
+     * @param car the vehicle
+     * @param cell the cell, 0 for the nearest one
+     * @param out takes the block place
+     */
+    static void place(Car car, int cell, BlockPos.MutableBlockPos out) {
+        double yaw = Math.toRadians(car.yaw);
+        double east = -Math.sin(yaw);
+        double south = Math.cos(yaw);
+        double way = car.lamp.forward() + BLOCKS_AHEAD[cell];
+        double x = car.x + east * way;
+        double z = car.z + south * way;
+        if (Math.abs(south) >= Math.abs(east)) {
+            double middle = middleOfStep(z);
+            x += (middle - z) * east / south;
+            z = middle;
+        } else {
+            double middle = middleOfStep(x);
+            z += (middle - x) * south / east;
+            x = middle;
+        }
+        out.set(Mth.floor(x), Mth.floor(car.y + car.lamp.up()), Mth.floor(z));
+    }
+
+    private static double middleOfStep(double place) {
+        return STEP * Math.floor(place / STEP) + STEP / 2.0;
+    }
+}

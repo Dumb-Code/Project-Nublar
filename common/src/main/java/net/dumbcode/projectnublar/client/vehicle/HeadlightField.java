@@ -1,20 +1,495 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
+import org.jetbrains.annotations.Nullable;
 
-/** The light that the headlights throw on the road. Client thread only. */
+/**
+ * The real light of the headlights: it falls on the road, the walls and the animals ahead, for
+ * every player who sees the vehicle. It comes from a few invisible light blocks in the air ahead of
+ * the lamps ({@link LightCells}), and only this client has them. The server and the other players
+ * never know them.
+ *
+ * <p>The field owns each cell that it has laid. In each tick it compares what the vehicles want
+ * with what it owns, and a cell that no vehicle wants goes back to air, whatever the reason: the
+ * vehicle has moved on or is gone, its lights or the setting are off. The field never writes to a
+ * block that is not air, and never to a cell that is not its own.
+ *
+ * <p>The game can take a cell away: the server sends a block, a chunk or a section of light, or the
+ * chunk goes out of view. What the cell has lit around that place would then stay lit for good. So
+ * the field clears the light of such a cell itself ({@link #clearLight}).
+ *
+ * <p>Client thread only.
+ */
 public final class HeadlightField {
-    private HeadlightField() {
-        throw new AssertionError("No instances");
+    private static final HeadlightField FIELD = new HeadlightField();
+    private static final LevelWorld LEVEL = new LevelWorld();
+
+    /** The light around each cell is looked at once in this many ticks. */
+    private static final int LOOK_TICKS = 5;
+
+    /**
+     * How long a lost cell is watched. When the server refuses a block that the player has put into
+     * a cell, its answer brings the light block back. After 30 seconds with no answer the game ends
+     * the connection.
+     */
+    private static final int WATCH_TICKS = 600;
+
+    private static final Direction[] DIRECTIONS = Direction.values();
+
+    /** Every vehicle with its lights on that this client has ticked. */
+    private final List<LightCells.Car> cars = new ArrayList<>();
+
+    private final List<Cell> cells = new ArrayList<>();
+    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+    /** The level of the cells. The weak link keeps no level that the player has left. */
+    private WeakReference<Object> home = new WeakReference<>(null);
+
+    private int ticks;
+
+    /** Whether a cell has changed since the light engine ran. */
+    private boolean changed;
+
+    HeadlightField() {}
+
+    /** The blocks and the block light of the client's level. */
+    interface World {
+        /** Returns the block of a cell: {@code VOID_AIR} where no chunk is loaded. */
+        BlockState block(BlockPos pos);
+
+        /** Changes the block of a cell on this client only, and tells no block beside it. */
+        void put(BlockPos pos, BlockState block);
+
+        /** Returns the block light of a cell, as the last {@link #spreadLight} has left it. */
+        int light(BlockPos pos);
+
+        /** Notes that the block light of a cell can be wrong. */
+        void checkLight(BlockPos pos);
+
+        /** Lets the light follow all changes now. */
+        void spreadLight();
     }
+
+    /** The client's level. It is only held while a tick uses it. */
+    private static final class LevelWorld implements World {
+        private @Nullable ClientLevel level;
+
+        private LayerLightEventListener blockLight() {
+            return level.getLightEngine().getLayerListener(LightLayer.BLOCK);
+        }
+
+        @Override
+        public BlockState block(BlockPos pos) {
+            return level.getBlockState(pos);
+        }
+
+        @Override
+        public void put(BlockPos pos, BlockState block) {
+            level.setBlock(pos, block, Block.UPDATE_KNOWN_SHAPE);
+        }
+
+        @Override
+        public int light(BlockPos pos) {
+            return blockLight().getLightValue(pos);
+        }
+
+        @Override
+        public void checkLight(BlockPos pos) {
+            blockLight().checkBlock(pos);
+        }
+
+        @Override
+        public void spreadLight() {
+            level.getLightEngine().runLightUpdates();
+        }
+    }
+
+    /** One place in the air that has a light block of the field, or had one a moment ago. */
+    private static final class Cell {
+        private final BlockPos pos;
+
+        /** The air that was there; it comes back when the light goes. */
+        private BlockState air;
+
+        /** The level of the light block that the field has there; 0 = it has none there now. */
+        private int laid;
+
+        /** Every level that the field has laid there, one bit each. */
+        private int everLaid;
+
+        /** The level that the vehicles want in this tick, the highest one of all; 0 = none. */
+        private int wanted;
+
+        /** The ticks for which a lost cell is still watched. */
+        private int watched;
+
+        private Cell(BlockPos pos, BlockState air) {
+            this.pos = pos;
+            this.air = air;
+        }
+
+        /** Returns the level of a light block that the field has laid there, or 0. */
+        private int ownLevel(BlockState block) {
+            if (!block.is(Blocks.LIGHT) || block.getValue(LightBlock.WATERLOGGED)) {
+                return 0;
+            }
+            int level = block.getValue(LightBlock.LEVEL);
+            return (everLaid & 1 << level) != 0 ? level : 0;
+        }
+    }
+
+    // ---- The game ----
 
     /**
      * Notes a vehicle that this client has ticked, so that its lights count in {@link #tick}.
      *
      * @param vehicle the vehicle
      */
-    public static void seen(VehicleEntity vehicle) {}
+    public static void seen(VehicleEntity vehicle) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !vehicle.flag(VehicleEntity.LIGHTS)) {
+            return;
+        }
+        LightCells.Car car = FIELD.car(vehicle.getId(), vehicle.spec().headlight());
+        car.own = player.getVehicle() == vehicle;
+        car.distance = player.distanceTo(vehicle);
+        car.x = vehicle.getX();
+        car.y = vehicle.getY();
+        car.z = vehicle.getZ();
+        car.yaw = vehicle.getYRot();
+        car.thicken(FIELD.hasHaze(vehicle));
+    }
+
+    /** Returns whether rain, snow or the smoke of a drift is in the air before the lamps. */
+    private boolean hasHaze(VehicleEntity vehicle) {
+        boolean drifts =
+                vehicle.isLocalInstanceAuthoritative()
+                        ? vehicle.car().drift != 0
+                        : vehicle.flag(CarModel.DRIFT_LEFT | CarModel.DRIFT_RIGHT);
+        if (drifts && VehicleConfig.looks().driftSmoke() > 0.0) {
+            return true;
+        }
+        VehicleSpec.Point lamp = vehicle.spec().headlight();
+        cursor.set(
+                vehicle.getX() + VehicleSpec.offsetX(lamp.forward(), 0.0, vehicle.getYRot()),
+                vehicle.getY() + lamp.up(),
+                vehicle.getZ() + VehicleSpec.offsetZ(lamp.forward(), 0.0, vehicle.getYRot()));
+        return vehicle.level().precipitationAt(cursor) != Biome.Precipitation.NONE;
+    }
+
+    /**
+     * Returns how thick the air before the lamps of a vehicle is: 0 clear, 1 with rain, snow or the
+     * smoke of a drift in it. It changes softly.
+     *
+     * @param vehicle the vehicle
+     * @param partialTick the part of the running tick, 0 to 1
+     */
+    static float haze(VehicleEntity vehicle, float partialTick) {
+        LightCells.Car car = FIELD.find(vehicle.getId());
+        return car == null ? 0.0F : car.haze(partialTick);
+    }
+
+    /**
+     * Returns whether a vehicle is one of the nearest vehicles with their lights on that get light
+     * ({@code headlight_cars}), the player's own first. It holds also while the real light is off.
+     *
+     * @param vehicle the vehicle
+     */
+    public static boolean ranked(VehicleEntity vehicle) {
+        return FIELD.isRanked(vehicle.getId());
+    }
 
     /** Runs at the end of each client tick, after every vehicle was {@link #seen}. */
-    public static void tick() {}
+    public static void tick() {
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientLevel level = minecraft.level;
+        if (level == null) {
+            FIELD.leave();
+            return;
+        }
+        if (minecraft.isPaused()) {
+            // No vehicle has ticked, and the picture behind the pause screen stays as it is.
+            return;
+        }
+        VehicleConfig.Looks looks = VehicleConfig.looks();
+        LEVEL.level = level;
+        FIELD.step(
+                level,
+                LEVEL,
+                looks.headlightCars(),
+                looks.headlightRealLight(),
+                looks.headlightSoftLight());
+        LEVEL.level = null;
+    }
+
+    // ---- The vehicles ----
+
+    /**
+     * Returns the entry of a vehicle, for its values of this tick. The first call makes it.
+     *
+     * @param id the entity id
+     * @param lamp the left headlight
+     */
+    LightCells.Car car(int id, VehicleSpec.Point lamp) {
+        LightCells.Car car = find(id);
+        if (car == null) {
+            car = new LightCells.Car(id, lamp);
+            cars.add(car);
+        }
+        car.seen = true;
+        return car;
+    }
+
+    private LightCells.@Nullable Car find(int id) {
+        for (int i = 0; i < cars.size(); i++) {
+            if (cars.get(i).id == id) {
+                return cars.get(i);
+            }
+        }
+        return null;
+    }
+
+    boolean isRanked(int id) {
+        LightCells.Car car = find(id);
+        return car != null && car.ranked;
+    }
+
+    /** Forgets the vehicles that this client has not ticked in this tick. */
+    private void dropUnseen() {
+        for (int i = cars.size() - 1; i >= 0; i--) {
+            if (cars.get(i).seen) {
+                cars.get(i).seen = false;
+            } else {
+                cars.remove(i);
+            }
+        }
+    }
+
+    // ---- The cells ----
+
+    /** Forgets everything with no write: the level is gone, and its light with it. */
+    void leave() {
+        cars.clear();
+        cells.clear();
+        home.clear();
+    }
+
+    /**
+     * Brings the cells in line with the vehicles.
+     *
+     * @param level the client's level; for another object than before the field starts anew
+     * @param world its blocks and its light
+     * @param most how many vehicles get light
+     * @param realLight whether the player wants this light
+     * @param softLight whether the soft light lies on the road too
+     */
+    void step(Object level, World world, int most, boolean realLight, boolean softLight) {
+        if (!home.refersTo(level)) {
+            cells.clear();
+            home = new WeakReference<>(level);
+        }
+        dropUnseen();
+        LightCells.rank(cars, most);
+
+        ticks++;
+        boolean looks = ticks % LOOK_TICKS == 0;
+        for (int i = 0; i < cells.size(); i++) {
+            Cell cell = cells.get(i);
+            cell.wanted = 0;
+            check(world, cell);
+            if (looks && cell.laid > 0 && !shines(world, cell)) {
+                // It is laid again below, and then its light spreads anew.
+                takeOut(world, cell);
+            }
+        }
+        if (changed) {
+            spread(world);
+        }
+
+        if (realLight) {
+            ask(world, softLight);
+        }
+        // The new cells come first: a section that never runs empty costs less light work.
+        for (int i = 0; i < cells.size(); i++) {
+            lay(world, cells.get(i));
+        }
+        for (int i = cells.size() - 1; i >= 0; i--) {
+            Cell cell = cells.get(i);
+            if (cell.laid > 0 && cell.wanted == 0) {
+                takeOut(world, cell);
+            }
+            if (cell.laid == 0 && cell.watched == 0) {
+                cells.remove(i);
+            }
+        }
+        if (changed) {
+            spread(world);
+        }
+    }
+
+    private void spread(World world) {
+        world.spreadLight();
+        changed = false;
+    }
+
+    /** Looks whether the light block of a cell is still there, or is there again. */
+    private void check(World world, Cell cell) {
+        int level = cell.ownLevel(world.block(cell.pos));
+        if (cell.laid > 0 && level == 0) {
+            clearLight(world, cell);
+            cell.laid = 0;
+            cell.watched = WATCH_TICKS;
+        } else {
+            cell.laid = level;
+            cell.watched = Math.max(cell.watched - 1, 0);
+        }
+    }
+
+    /** Notes which cells the vehicles want, and how bright. */
+    private void ask(World world, boolean softLight) {
+        for (int i = 0; i < cars.size(); i++) {
+            LightCells.Car car = cars.get(i);
+            for (int number = 0; car.ranked && number < LightCells.PER_CAR; number++) {
+                LightCells.place(car, number, cursor);
+                Cell cell = free(world, cursor);
+                if (cell != null) {
+                    cell.wanted = Math.max(cell.wanted, LightCells.level(number, softLight));
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the first cell of air from a place upward, or null. A cell that the field has lit
+     * counts as air.
+     *
+     * @param place the lowest place; it is moved
+     */
+    private @Nullable Cell free(World world, BlockPos.MutableBlockPos place) {
+        for (int above = 0; above <= LightCells.BLOCKS_ABOVE; above++) {
+            Cell cell = cellAt(place);
+            if (cell != null && cell.laid > 0) {
+                return cell;
+            }
+            BlockState block = world.block(place);
+            if (isAir(block)) {
+                if (cell == null) {
+                    cell = new Cell(place.immutable(), block);
+                    cells.add(cell);
+                }
+                cell.air = block;
+                return cell;
+            }
+            place.move(Direction.UP);
+        }
+        return null;
+    }
+
+    private @Nullable Cell cellAt(BlockPos pos) {
+        for (int i = 0; i < cells.size(); i++) {
+            if (cells.get(i).pos.equals(pos)) {
+                return cells.get(i);
+            }
+        }
+        return null;
+    }
+
+    /** Where no chunk is loaded, and above and below the world, there is no real air. */
+    private static boolean isAir(BlockState block) {
+        return block.isAir() && !block.is(Blocks.VOID_AIR);
+    }
+
+    private void lay(World world, Cell cell) {
+        if (cell.wanted > 0 && cell.wanted != cell.laid) {
+            if (cell.laid > 0 && !shines(world, cell)) {
+                clearLight(world, cell);
+            }
+            world.put(
+                    cell.pos,
+                    Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, cell.wanted));
+            cell.laid = cell.wanted;
+            cell.everLaid |= 1 << cell.wanted;
+            changed = true;
+        }
+    }
+
+    /** Puts the air back. */
+    private void takeOut(World world, Cell cell) {
+        if (!shines(world, cell)) {
+            clearLight(world, cell);
+        }
+        world.put(cell.pos, cell.air);
+        cell.laid = 0;
+        changed = true;
+    }
+
+    /**
+     * Returns whether the light around a cell is in order: straight through the air it loses one
+     * level per block. It is not after the server has sent the light of a section, because the
+     * server does not know the cell. The look goes on in each direction to the first block of the
+     * next section.
+     */
+    private boolean shines(World world, Cell cell) {
+        for (Direction direction : DIRECTIONS) {
+            cursor.set(cell.pos);
+            boolean sameSection = true;
+            for (int level = cell.laid - 1; level > 0 && sameSection; level--) {
+                cursor.move(direction);
+                if (!isAir(world.block(cursor))) {
+                    break;
+                }
+                if (world.light(cursor) < level) {
+                    return false;
+                }
+                sameSection = isInSection(cursor, cell.pos);
+            }
+        }
+        return true;
+    }
+
+    private static boolean isInSection(BlockPos pos, BlockPos other) {
+        return pos.getX() >> 4 == other.getX() >> 4
+                && pos.getY() >> 4 == other.getY() >> 4
+                && pos.getZ() >> 4 == other.getZ() >> 4;
+    }
+
+    /**
+     * Clears what a cell has lit, also where the way of the light from the cell is broken: the
+     * light engine follows a light only from its source. Each place that is no brighter than the
+     * cell could make it is worked out anew. A torch near it keeps its light.
+     */
+    private void clearLight(World world, Cell cell) {
+        int reach = cell.laid - 1;
+        for (int x = -reach; x <= reach; x++) {
+            int left = reach - Math.abs(x);
+            for (int y = -left; y <= left; y++) {
+                int rest = left - Math.abs(y);
+                for (int z = -rest; z <= rest; z++) {
+                    int light = world.light(cursor.setWithOffset(cell.pos, x, y, z));
+                    if (light > 0 && light <= 1 + rest - Math.abs(z)) {
+                        world.checkLight(cursor);
+                    }
+                }
+            }
+        }
+        changed = true;
+    }
 }

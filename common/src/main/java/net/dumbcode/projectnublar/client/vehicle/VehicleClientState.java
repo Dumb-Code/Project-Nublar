@@ -23,6 +23,9 @@ public final class VehicleClientState {
     /** The wipers and the doors. */
     public final WiperAndDoorBones wipers = new WiperAndDoorBones();
 
+    /** The light of the lamps on the road and the halo of the rear lamps. */
+    public final GroundLight ground = new GroundLight();
+
     private VehicleClientState() {}
 
     /**
@@ -36,6 +39,8 @@ public final class VehicleClientState {
         }
         VehicleClientState created = new VehicleClientState();
         vehicle.clientState = created;
+        // Drawn before its first tick, a vehicle on a slope would else be level for a moment.
+        created.body.tick(vehicle);
         return created;
     }
 
@@ -46,6 +51,8 @@ public final class VehicleClientState {
         loops.tick(vehicle);
         effects.tick(vehicle);
         wipers.tick(vehicle);
+        // The light lies on the plane of the drawn vehicle, so the body has to have its tick first.
+        ground.tick(vehicle);
     }
 
     /** Passes a door or a landing event on to every part. */
