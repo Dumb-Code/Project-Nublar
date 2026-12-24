@@ -97,7 +97,7 @@ class EditsOfADriveTest {
         assertEquals(before, edited, "the stored edits");
         assertSame(edited, EditRules.genomeToPrint(edited, first));
         var start = SequencerEditState.runStart(edited, base, hidden(), first);
-        assertEquals(edited, start.genome());
+        assertEquals(edited.withPigmentPull(new PigmentPull(0, 1, 0, 0, 0)), start.genome());
         assertEquals(hidden(), start.hidden());
     }
 
@@ -146,7 +146,11 @@ class EditsOfADriveTest {
 
         var start = SequencerEditState.runStart(editedOn(FIRST), base, hidden(), second);
 
-        assertEquals(ofSet("sorna").withSourceDrive(SECOND), start.genome());
+        assertEquals(
+                ofSet("sorna")
+                        .withSourceDrive(SECOND)
+                        .withPigmentPull(new PigmentPull(0, 1, 0, 0, 0)),
+                start.genome());
         assertSame(HiddenColours.NONE, start.hidden());
     }
 

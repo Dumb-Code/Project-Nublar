@@ -27,6 +27,7 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.NamedVariant;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.PigmentPull;
 import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
@@ -481,7 +482,8 @@ public final class NamedVariantGameTests {
                                 EditCheckGameTests.rexWish(),
                                 new Phenotype(
                                         Optional.of(SORNA), Optional.empty(), Optional.empty()))
-                        .withSourceDrive(second.id().orElseThrow());
+                        .withSourceDrive(second.id().orElseThrow())
+                        .withPigmentPull(new PigmentPull(0, 1, 0, 0, 0));
         List<DinoData> printed = new ArrayList<>();
         helper.startSequence()
                 .thenWaitUntil(() -> begin(helper, sequencer, rex))

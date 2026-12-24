@@ -1344,6 +1344,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The rolled horns and the mark of an edited colour in the save (F2.4).
             speciesTest("ahatchedtriceratopskeepsitshornsoversaveandload"),
             speciesTest("colourseditedsurvivessaveandload"),
+            // The pigment genes and the look of a bred young (F2.4). The second one prints two eggs
+            // and hatches one; the third one replaces a species record.
+            speciesTest("aclonekeepsitscopiesanditslookoversaveandload"),
+            configuredMachineTest("beginwritesthepullofthedriveintotheegg", 200),
+            speciesTest("twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth"),
             // Placed eggs run alone. A blocked or refused hatch retries after 100 ticks.
             speciesTest("usinganeggonatopfaceplacesoneeggandtakesoneitem"),
             speciesTest("aneggwithnogenomeisnotplacedandstaysinthehand"),
@@ -1431,6 +1436,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // GeneTestInit. The reload test replaces the species records, so it runs alone.
             machineTest("awishofanoldversionisrefusedandgetstheview", 20),
             machineTest("astalerefusalsyncsthegenomeandtheretryisstored", 20),
+            machineTest("awishofanotherdriveisrefusedalsoonthenewview", 20),
             machineTest("apresetofanoldversionisrefused", 20),
             machineTest("twoeditsinarowbothpass", 20),
             machineTest("otherdrivedataraisetheversion", 60),
@@ -1744,6 +1750,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("adrivewithoutthebaseprintsitsowndinosaur", 200),
             machineTest("arollonanotherdriveisforacleananimal", 20),
             machineTest("apresetonanotherdriveisunderitsowndinosaur", 20),
+            machineTest("arollisforthedinosaurthatthepageshows", 20),
+            machineTest("apresetisunderthedinosaurthatthepageshows", 20),
+            machineTest("onitsowndrivethestoreddinosaurdecides", 20),
             machineTest("adriveat99percentdropsthekeptpickandstoresthehealthedit", 20),
             // The named-variant log line and the debug preset command (F1.5b Task 26). Both
             // change the species records, so each runs alone.

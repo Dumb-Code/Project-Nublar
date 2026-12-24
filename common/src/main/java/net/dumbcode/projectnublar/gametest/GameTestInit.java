@@ -1181,6 +1181,13 @@ public final class GameTestInit {
                 () -> GenomeHatchGameTests::aHatchedTriceratopsKeepsItsHornsOverSaveAndLoad);
         TEST_FUNCTIONS.register("colourseditedsurvivessaveandload",
                 () -> GenomeHatchGameTests::coloursEditedSurvivesSaveAndLoad);
+        // The pigment genes and the look of a bred young (F2.4).
+        TEST_FUNCTIONS.register("aclonekeepsitscopiesanditslookoversaveandload",
+                () -> PigmentGameTests::aCloneKeepsItsCopiesAndItsLookOverSaveAndLoad);
+        TEST_FUNCTIONS.register("beginwritesthepullofthedriveintotheegg",
+                () -> PigmentGameTests::beginWritesThePullOfTheDriveIntoTheEgg);
+        TEST_FUNCTIONS.register("twobreedinganimalsoftwosetsgetayoungwithcopiesandlayersofboth",
+                () -> PigmentGameTests::twoBreedingAnimalsOfTwoSetsGetAYoungWithCopiesAndLayersOfBoth);
         // Placed eggs (F1.9).
         TEST_FUNCTIONS.register("usinganeggonatopfaceplacesoneeggandtakesoneitem",
                 () -> PlacedEggGameTests::usingAnEggOnATopFacePlacesOneEggAndTakesOneItem);

@@ -404,7 +404,8 @@ public final class GenomeHatchGameTests {
     /**
      * A test record of the Velociraptor has a family whose chance is 1: a lab egg always gives the
      * belly a colour near the base's. 50 young that two animals breed never do. Each has the values
-     * that a roll of its seed gives for the same record with a family chance of 0.
+     * that a breeding of the same pair from its seed gives for the same record with a family chance
+     * of 0.
      */
     public static void aBredYoungNeverRunsTheFamilyDraw(GameTestHelper helper) {
         SpeciesRecordSwap.require(helper);
@@ -424,10 +425,20 @@ public final class GenomeHatchGameTests {
             int matches = 0;
             for (int i = 0; i < FAMILY_YOUNG; i++) {
                 long seed = HashCommon.mix((long) i);
-                CloneVariation plain = labRoll(genome, never, random, seed);
-                if (!labRoll(genome, always, random, seed).equals(plain)) {
+                if (!labRoll(genome, always, random, seed)
+                        .layerColours()
+                        .equals(labRoll(genome, never, random, seed).layerColours())) {
                     matches++;
                 }
+                random.setSeed(seed);
+                CloneVariation plain =
+                        CloneRoll.bredYoung(
+                                        mother.getDinoData(),
+                                        father.getDinoData(),
+                                        never,
+                                        BABY,
+                                        random)
+                                .variation();
                 random.setSeed(seed);
                 Dinosaur young = breed(helper, type, mother, father);
                 helper.assertValueEqual(
@@ -572,7 +583,7 @@ public final class GenomeHatchGameTests {
     }
 
     /** Saves an animal, takes it out of the level and loads its save as an animal with this id. */
-    private static Dinosaur reloadedAs(
+    static Dinosaur reloadedAs(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, Dinosaur animal, UUID id) {
         CompoundTag saved = DinosaurSaveGameTests.save(helper, animal);
         // The level refuses a second entity with a UUID that it knows.
@@ -614,7 +625,7 @@ public final class GenomeHatchGameTests {
     }
 
     /** An adult with a rolled gender and the player's colours, as one half of a breeding pair. */
-    private static Dinosaur parent(
+    static Dinosaur parent(
             GameTestHelper helper,
             EntityType<? extends Dinosaur> type,
             Gender gender,
@@ -628,7 +639,7 @@ public final class GenomeHatchGameTests {
     }
 
     /** Breeds a pair one time and returns the young. */
-    private static Dinosaur breed(
+    static Dinosaur breed(
             GameTestHelper helper,
             EntityType<? extends Dinosaur> type,
             Dinosaur mother,

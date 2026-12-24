@@ -45,6 +45,7 @@ class RolledLookTest {
 
     private static final UUID DRIVE = UUID.fromString("00000000-0000-0000-0000-00000000d001");
 
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final VariantLayer BODY = VariantLayer.ownSet("body");
     private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
 
@@ -258,7 +259,7 @@ class RolledLookTest {
                                 new SpeciesData.Look(
                                         Optional.empty(),
                                         List.of(),
-                                        List.of(layer(BODY, palette), layer(BELLY, palette))));
+                                        List.of(layer(BASE, palette), layer(BELLY, palette))));
         LayerColour picked = LayerColour.of(0x336699);
         DinoData egg = egg().withLayerColours(Map.of(BELLY, picked));
         egg.setBasePercentage(50);
@@ -269,9 +270,69 @@ class RolledLookTest {
         for (int i = 0; i < 2_000; i++) {
             DinoData clone = CloneRoll.roll(egg, species, input, random);
             assertEquals(
-                    Set.of(BODY), clone.variation().layerColours().keySet(), "the rolled colours");
-            assertFalse(clone.colourOf("body").isUnset(), "a clone with no natural colour");
+                    Set.of(BASE), clone.variation().layerColours().keySet(), "the rolled colours");
+            assertFalse(clone.colourOf("base").isUnset(), "a clone with no natural colour");
             assertEquals(picked, clone.colourOf("belly"), "the player's colour");
+        }
+    }
+
+    /** A file can list a layer that only another model draws, as a raptor's second crest. */
+    @Test
+    void aLayerThatTheAnimalDoesNotDrawGetsNoColour() {
+        VariantLayer crest = VariantLayer.ownSet("crest");
+        Palette palette =
+                new Palette(
+                        new InclusiveRange<>(20, 40),
+                        new InclusiveRange<>(40, 60),
+                        new InclusiveRange<>(40, 60),
+                        10);
+        SpeciesData species =
+                SpeciesDataCodecTest.full()
+                        .withLook(
+                                new SpeciesData.Look(
+                                        Optional.empty(),
+                                        List.of(),
+                                        List.of(layer(BASE, palette), layer(crest, palette))));
+        for (EggOrigin origin : EggOrigin.values()) {
+            DinoData animal = clone(egg(), species, origin);
+            assertEquals(Set.of(BASE), animal.variation().layerColours().keySet(), "" + origin);
+        }
+    }
+
+    /**
+     * The hatch reads which layers an animal of its skin set draws. Each of the six species draws
+     * every layer that its file lists, so the clones are those of a roll that takes the file alone.
+     */
+    @Test
+    void theLayerTableChangesNoCloneOfAShippedSpecies() {
+        for (String name :
+                List.of(
+                        "tyrannosaurus_rex",
+                        "velociraptor",
+                        "dilophosaurus",
+                        "gallimimus",
+                        "triceratops",
+                        "brachiosaurus")) {
+            SpeciesData species = SpeciesDataCodecTest.shipped(name);
+            for (GenderChoice sex : List.of(GenderChoice.MALE, GenderChoice.FEMALE)) {
+                DinoData egg = egg().withGenderChoice(sex, true);
+                Set<Map<VariantLayer, LayerColour>> seen = new HashSet<>();
+                for (int seed = 0; seed < 200; seed++) {
+                    HatchInput input = HatchInput.of(new UUID(4, seed), EggOrigin.LAB);
+                    DinoData clone = CloneRoll.roll(egg, species, input, RandomSource.create(seed));
+                    DinoData ofTheFile =
+                            CloneRoll.roll(
+                                    egg,
+                                    species,
+                                    input,
+                                    CloneRoll.Numbers.loaded(),
+                                    type -> false,
+                                    RandomSource.create(seed));
+                    assertEquals(ofTheFile, clone, name + " " + sex + ", seed " + seed);
+                    seen.add(clone.variation().layerColours());
+                }
+                assertTrue(seen.size() > 100, name + " " + sex + ": " + seen.size() + " colours");
+            }
         }
     }
 

@@ -19,11 +19,13 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.PigmentRates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The hatch roll (F1.5): what makes each clone of one genome differ. An egg carries no rolled
@@ -46,8 +48,14 @@ import net.minecraft.world.entity.EntityType;
  *       player's colours that look the same shade are parted in a lab egg's clone, and its genome
  *       then holds the moved one (D796);
  *   <li>the horns of a Triceratops ({@link HornLook#roll}), which follow from the id of the baby,
- *       and yellow tips on them at {@code look.yellow_tip_chance}, in a lab egg only (D954).
+ *       and yellow tips on them at {@code look.yellow_tip_chance}, in a lab egg only (D954);
+ *   <li>the pigment genes of a lab egg's clone, which make it an albino, a piebald animal and so on
+ *       ({@link PigmentRoll}), and for every animal how strong such a condition is and where its
+ *       patches lie.
  * </ul>
+ *
+ * <p>A young that two animals breed ({@link #bredYoung}) rolls no new pigment gene: it has one copy
+ * of each gene from each parent, and a mix of the looks of both.
  *
  * <p>A clone also remembers whether its egg came from the lab with a colour of the player ({@link
  * CloneVariation#coloursEdited()}).
@@ -97,12 +105,13 @@ public final class CloneRoll {
      */
     public static DinoData roll(
             DinoData genome, SpeciesData species, HatchInput input, RandomSource random) {
-        return roll(genome, species, input, Numbers.loaded(), CloneRoll::isRandomGeneDonor, random);
+        return roll(genome, species, input, Rules.loaded(species), random);
     }
 
     /**
      * {@link #roll(DinoData, SpeciesData, HatchInput, RandomSource)} with the numbers and the test
-     * of a random-gene donor given: a unit test has no server file and no bound entity tags.
+     * of a random-gene donor given, and with no layer table: the animal gets a colour for each
+     * layer that the species file lists for its variant.
      */
     static DinoData roll(
             DinoData genome,
@@ -111,13 +120,21 @@ public final class CloneRoll {
             Numbers numbers,
             Predicate<EntityType<?>> randomGeneDonor,
             RandomSource random) {
+        return roll(genome, species, input, new Rules(null, numbers, randomGeneDonor), random);
+    }
+
+    private static DinoData roll(
+            DinoData genome,
+            SpeciesData species,
+            HatchInput input,
+            Rules rules,
+            RandomSource random) {
         Objects.requireNonNull(genome, "genome");
         Objects.requireNonNull(species, "species");
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(numbers, "numbers");
-        Objects.requireNonNull(randomGeneDonor, "randomGeneDonor");
         Objects.requireNonNull(random, "random");
 
+        Numbers numbers = rules.numbers();
         EditGates gates = numbers.gates();
         Gender gender = input.sex() != null ? input.sex() : rollGender(genome, gates, random);
         double sizeFactor =
@@ -128,10 +145,11 @@ public final class CloneRoll {
         Map<Genes.Gene, Double> statFactors = rollStatFactors(gates.variationPercent(), random);
         RiskBehaviour riskBehaviour = rollRiskBehaviour(genome, numbers.risk(), random);
         Map<Genes.Gene, Double> randomGenes =
-                rollRandomGenes(genome, gates, randomGeneDonor, random);
+                rollRandomGenes(genome, gates, rules.randomGeneDonor(), random);
         HatchColours.Result hatched =
                 HatchColours.roll(
-                        species.look(),
+                        species,
+                        rules.rows(),
                         gender,
                         genome,
                         input.origin(),
@@ -139,11 +157,15 @@ public final class CloneRoll {
                         gates,
                         numbers.colours(),
                         random);
-        // This draw depends on the origin. It comes after the others, so that a lab egg and a nest
-        // egg of one seed get the same stats, size and gender.
+        // The draws from here on depend on the origin. They come after the others, so that a lab
+        // egg and a nest egg of one seed get the same stats, size and gender. A new draw goes to
+        // the end: then an egg still hatches the animal that its id gave before.
         boolean yellowTips = rollYellowTips(species, input.origin(), numbers, random);
+        PigmentGenes pigment = rollPigment(genome, input.origin(), numbers, random);
+        PigmentLook.HalfLook pigmentLook = PigmentRoll.look(pigment, numbers.pigment(), random);
 
         return withNudged(genome, hatched.nudgedFixed())
+                .withPigment(pigment)
                 .withVariation(
                         new CloneVariation(
                                 statFactors,
@@ -155,7 +177,76 @@ public final class CloneRoll {
                                 hatchHorns(species, input.babyId()),
                                 yellowTips,
                                 hasEditedColours(genome, input.origin()),
-                                PigmentLook.NONE));
+                                new PigmentLook(pigmentLook, Optional.empty(), Optional.empty())));
+    }
+
+    /**
+     * Rolls the genome of a young that two animals breed, with the values of the loaded server
+     * file. The young shows a mix of the looks of its parents ({@link MixedLook}), gets one copy of
+     * each pigment gene from each of them, and rolls its own sex, size, natural colours and
+     * patches. Its gene values, its donors and the colours that a player chose are the mother's.
+     *
+     * @param mother the genome of the mother; it does not change
+     * @param father the genome of the father; it does not change
+     * @param species the species record of the young
+     * @param babyId the UUID that the young gets
+     * @param random the level's random
+     * @return the genome of the young with its rolled values: a new object
+     * @throws NullPointerException if an argument is null
+     */
+    public static DinoData bredYoung(
+            DinoData mother,
+            DinoData father,
+            SpeciesData species,
+            UUID babyId,
+            RandomSource random) {
+        return bredYoung(mother, father, species, babyId, Rules.loaded(species), random);
+    }
+
+    /**
+     * {@link #bredYoung(DinoData, DinoData, SpeciesData, UUID, RandomSource)} with the layers, the
+     * numbers and the test of a random-gene donor given.
+     *
+     * @throws NullPointerException if an argument or the rows of the rules are null
+     */
+    static DinoData bredYoung(
+            DinoData mother,
+            DinoData father,
+            SpeciesData species,
+            UUID babyId,
+            Rules rules,
+            RandomSource random) {
+        Objects.requireNonNull(father, "father");
+        DinoData young = mother.toBredYoung();
+        // The sex comes first, because it picks the layers that the young can have.
+        Gender sex = rollGender(young, rules.numbers().gates(), random);
+        LookRows.Fitted rows = Objects.requireNonNull(rules.rows(), "rows");
+        Phenotype look =
+                MixedLook.ofParents(rows, SkinSets.of(species), mother, father, sex, random);
+        PigmentGenes pigment = PigmentGenes.ofParents(mother.pigment(), father.pigment(), random);
+
+        LookChoices picks = young.lookChoices();
+        DinoData genome =
+                young.withLookChoices(
+                                new LookChoices(
+                                        look,
+                                        picks.hornSet(),
+                                        picks.hornColour(),
+                                        picks.specialGenes()))
+                        .withPigment(pigment);
+        HatchInput input = new HatchInput(babyId, EggOrigin.NEST, mother, father, sex);
+        return roll(genome, species, input, rules, random);
+    }
+
+    /**
+     * The pigment genes of an animal. Only a lab egg rolls them: a nest egg has those of its
+     * parents. An egg that has a pigment gene already keeps its genes; the Sequencer makes none.
+     */
+    private static PigmentGenes rollPigment(
+            DinoData genome, EggOrigin origin, Numbers numbers, RandomSource random) {
+        return origin == EggOrigin.LAB && genome.pigment().equals(PigmentGenes.NORMAL)
+                ? PigmentRoll.genes(genome, numbers.gates(), numbers.pigment(), random)
+                : genome.pigment();
     }
 
     /**
@@ -401,8 +492,40 @@ public final class CloneRoll {
     }
 
     /** min(1, share ÷ the most share that one donor can have), not below 0. */
-    private static double shareFactor(double sharePercent, EditGates gates) {
+    static double shareFactor(double sharePercent, EditGates gates) {
         return Math.clamp(sharePercent / gates.donorMaxShare(), 0.0, 1.0);
+    }
+
+    /**
+     * What a hatch reads beside the genome and the species record. A unit test gives its own: it
+     * has no server file and no bound entity tags.
+     *
+     * @param rows the layers with a file for a model; null for none, and then a whole animal gets a
+     *     colour for each layer that the species file lists
+     * @param numbers the numbers of the server file
+     * @param randomGeneDonor whether an animal is a random-gene donor
+     */
+    record Rules(
+            LookRows.@Nullable Fitted rows,
+            Numbers numbers,
+            Predicate<EntityType<?>> randomGeneDonor) {
+        /**
+         * Checks the components.
+         *
+         * @throws NullPointerException if the numbers or the test are null
+         */
+        Rules {
+            Objects.requireNonNull(numbers, "numbers");
+            Objects.requireNonNull(randomGeneDonor, "randomGeneDonor");
+        }
+
+        /** Returns the rules of the game for a species, with the numbers of {@link Numbers}. */
+        private static Rules loaded(SpeciesData species) {
+            return new Rules(
+                    new SpeciesLayers.OfSpecies(species.entityType()),
+                    Numbers.loaded(),
+                    CloneRoll::isRandomGeneDonor);
+        }
     }
 
     /**
@@ -413,9 +536,14 @@ public final class CloneRoll {
      * @param risk the risk numbers, for the abnormal behaviour chance
      * @param colours the strength of the donor tint and the values of the colour rules
      * @param yellowTipChance the chance, 0 to 1, that a lab clone with horns has yellow tips
+     * @param pigment the chances and the ranges of the pigment conditions
      */
     record Numbers(
-            EditGates gates, RiskCoefficients risk, ColourGates colours, double yellowTipChance) {
+            EditGates gates,
+            RiskCoefficients risk,
+            ColourGates colours,
+            double yellowTipChance,
+            PigmentRates pigment) {
         /**
          * Checks the components.
          *
@@ -425,6 +553,20 @@ public final class CloneRoll {
             Objects.requireNonNull(gates, "gates");
             Objects.requireNonNull(risk, "risk");
             Objects.requireNonNull(colours, "colours");
+            Objects.requireNonNull(pigment, "pigment");
+        }
+
+        /**
+         * Makes the numbers with {@link PigmentRates#DEFAULTS}. The record names the components.
+         *
+         * @throws NullPointerException if a component is null
+         */
+        Numbers(
+                EditGates gates,
+                RiskCoefficients risk,
+                ColourGates colours,
+                double yellowTipChance) {
+            this(gates, risk, colours, yellowTipChance, PigmentRates.DEFAULTS);
         }
 
         /** Returns the values of the loaded server file, or the defaults while none is loaded. */
@@ -434,7 +576,8 @@ public final class CloneRoll {
                     loaded ? NublarConfig.editing().gates() : EditGates.DEFAULTS,
                     loaded ? NublarConfig.editing().risk() : RiskCoefficients.DEFAULTS,
                     NublarConfig.colours().gates(),
-                    NublarConfig.appearance().yellowTipChance());
+                    NublarConfig.appearance().yellowTipChance(),
+                    NublarConfig.appearance().pigmentRates());
         }
     }
 

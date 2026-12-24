@@ -13,6 +13,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.HatchTrace.ColourSource;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -61,19 +62,40 @@ class HatchTraceTest {
 
     @Test
     void aLayerSetOnTheDriveIsFromDriveAndAnUnsetOneIsRolled() {
-        SpeciesData species = SpeciesDataCodecTest.full();
-        VariantLayer body = VariantLayer.ownSet("body");
-        VariantLayer outline = VariantLayer.ownSet("outline");
-        DinoData egg = genome().withLayerColours(Map.of(body, LayerColour.of(0x806040)));
+        VariantLayer base = VariantLayer.ownSet("base");
+        VariantLayer back = VariantLayer.ownSet("back");
+        SpeciesData species = withBaseAndBack(base, back);
+        DinoData egg = genome().withLayerColours(Map.of(base, LayerColour.of(0x806040)));
         EggHatch.Result hatch = EggHatch.roll(egg, species, FIRST, EggOrigin.LAB);
         assertTrue(hatch.hatched());
-        assertTrue(hatch.rolled().variation().layerColours().containsKey(outline));
+        assertTrue(hatch.rolled().variation().layerColours().containsKey(back));
         HatchTrace trace =
                 HatchTrace.from(species.entityType(), FIRST, egg, hatch.babyId(), hatch.rolled());
         assertEquals(
-                Map.of(body, ColourSource.FROM_DRIVE, outline, ColourSource.ROLLED),
-                trace.colours());
+                Map.of(base, ColourSource.FROM_DRIVE, back, ColourSource.ROLLED), trace.colours());
         assertThrows(UnsupportedOperationException.class, () -> trace.colours().clear());
+    }
+
+    /** A Tyrannosaurus whose back takes its colour from its base. */
+    private static SpeciesData withBaseAndBack(VariantLayer base, VariantLayer back) {
+        Palette palette =
+                new Palette(
+                        new InclusiveRange<>(20, 40),
+                        new InclusiveRange<>(20, 30),
+                        new InclusiveRange<>(26, 34),
+                        7);
+        return SpeciesDataCodecTest.full()
+                .withLook(
+                        new SpeciesData.Look(
+                                Optional.empty(),
+                                List.of(),
+                                List.of(
+                                        new Palette.Layer(base, List.of(palette), Optional.empty()),
+                                        new Palette.Layer(
+                                                back,
+                                                List.of(),
+                                                Optional.of(
+                                                        new Palette.Offset("base", -10, 0, -8))))));
     }
 
     @Test
