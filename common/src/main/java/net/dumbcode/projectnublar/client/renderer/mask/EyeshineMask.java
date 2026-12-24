@@ -15,8 +15,11 @@ public final class EyeshineMask {
     /** An eye bone starts with this word, in a model that has bones of their own for the eyes. */
     private static final String EYE_BONE = "eye";
 
-    /** A painted texel is pupil when its brightest channel is no higher than this. */
-    private static final int PUPIL_MAX = 24;
+    /**
+     * A painted texel is pupil when its brightest channel is no higher than this, as in the pigment
+     * tables. A pupil need not be black: that of the male Dilophosaurus is a dark violet.
+     */
+    private static final int PUPIL_MAX = 44;
 
     /** A painted texel is highlight when its darkest channel is no lower than this. */
     private static final int HIGHLIGHT_MIN = 220;

@@ -44,12 +44,35 @@ class EyeshineMaskTest {
 
     @Test
     void aNearBlackPupilOfTheVelociraptorTakesFiftyFivePercentOfTheColour() {
-        SparseLayer shine = shineOf(0xFF000004, 0xFF070202, 0xFF181818, 0xFF190000).texels();
+        SparseLayer shine = shineOf(0xFF000004, 0xFF070202, 0xFF24162C, 0xFF2D0000).texels();
 
         assertEquals(0xFF8C6621, shine.argb(0));
         assertEquals(0xFF8C6621, shine.argb(1));
         assertEquals(0xFF8C6621, shine.argb(2));
-        assertEquals(0xFFFFB93C, shine.argb(3), "a channel of 25 is iris");
+        assertEquals(0xFFFFB93C, shine.argb(3), "a channel of 45 is iris");
+    }
+
+    /** An eye whose painted pupil is not quite black must not shine as one patch. */
+    @Test
+    void everyEyeThatShinesHasADarkerPupil() throws IOException {
+        assertPupils(12, shipped("tyrannosaurus_rex", "tyrannosaurus_rex", "female"));
+        assertPupils(12, shipped("tyrannosaurus_rex_male", "tyrannosaurus_rex", "male"));
+        assertPupils(6, shipped("velociraptor", "velociraptor", "female"));
+        assertPupils(6, shipped("velociraptor", "velociraptor", "male"));
+        assertPupils(16, shipped("velociraptor_sorna", "velociraptor", "sorna/female"));
+        assertPupils(16, shipped("velociraptor_sorna", "velociraptor", "sorna/male"));
+        assertPupils(8, shipped("dilophosaurus", "dilophosaurus", "female"));
+        assertPupils(16, shipped("dilophosaurus", "dilophosaurus", "male"));
+        assertPupils(16, shipped("dilophosaurus", "dilophosaurus", "jptg/shared"));
+    }
+
+    private static void assertPupils(int expected, EyeshineMask mask) {
+        SparseLayer shine = mask.texels();
+        int dark = 0;
+        for (int i = 0; i < shine.size(); i++) {
+            dark += shine.argb(i) == 0xFF8C6621 ? 1 : 0;
+        }
+        assertEquals(expected, dark);
     }
 
     @Test
