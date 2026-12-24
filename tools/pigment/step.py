@@ -84,6 +84,10 @@ def parts_of(entry, rgb):
             hit = rgb.max(1) <= part["darkest"]
         elif "lightest" in part:
             hit = rgb.min(1) >= part["lightest"]
+        elif "chroma" in part:
+            lab = oklab(rgb / 255.0)
+            chroma = np.sqrt(lab[:, 1] * lab[:, 1] + lab[:, 2] * lab[:, 2])
+            hit = (chroma >= part["chroma"][0]) & (chroma < part["chroma"][1])
         elif "lightness" in part:
             light = oklab(rgb / 255.0)[:, 0]
             hit = (light >= part["lightness"][0]) & (light <= part["lightness"][1])

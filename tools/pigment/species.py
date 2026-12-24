@@ -26,10 +26,22 @@ SKINS = {
     ("triceratops", "", "male"): TRIKE_M,
     ("triceratops", "sorna", "female"): "base belly midtone darkgreen purple feet toes mouth snout eyesockets nostrils eyes horn1".split(),
     ("triceratops", "sorna", "male"): "base belly midtone darkgreen feet white osteoderms mouth nostrils toes eyes horn1".split(),
+    ("velociraptor", "", "female"): "base belly back stripes head feet claws mouth nostrils eyes".split(),
+    ("velociraptor", "", "male"): "base belly yellow stripes head feet claws mouth nostrils eyes".split(),
+    ("velociraptor", "sorna", "female"): "base belly stripes eyesockets feet claws mouth nostrils eyes".split(),
+    ("velociraptor", "sorna", "male"): "base belly red stripes blue eyesockets claws mouth nostrils eyes quills".split(),
+    ("dilophosaurus", "", "female"): "base back belly pattern whiteoutline red mouth nostrils teeth eyes frills frillsgreen frillswhite frillsred claws".split(),
+    ("dilophosaurus", "", "male"): "base back belly pattern red mouth nostrils teeth eyes frills frillsred claws".split(),
+    ("dilophosaurus", "jptg", "female"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
+    ("dilophosaurus", "jptg", "male"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
 }
+# Cut from the artist's JWD skin; it waits here for the lead's yes, then it replaces the male's files in the mod.
+DRAFTS = {("dilophosaurus", "", "male"): ROOT / "docs/mockups/skins/dilophosaurus-jp-male"}
 
 
 def layer_file(species, texture_set, sex, layer):
+    if (species, texture_set, sex) in DRAFTS:
+        return DRAFTS[species, texture_set, sex] / f"{layer}.png"
     base = TX / species / texture_set if texture_set else TX / species
     own = base / sex / f"{layer}.png"
     return own if own.exists() else base / "shared" / f"{layer}.png"

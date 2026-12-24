@@ -27,7 +27,7 @@ CONDITIONS = {
 }  # fmt: skip
 EYES_ONLY = {"piebaldism": "piebald", "abundism": "abundant", "vitiligo": "vitiligo"}
 # The layers that a white patch leaves alone: everything that is not skin.
-NO_PATCH = ("eyes", "mouth", "teeth", "nostrils", "claws", "toes", "horn", "snout")
+NO_PATCH = ("eyes", "mouth", "teeth", "nostrils", "claws", "toes", "horn", "snout", "quills")
 RED_PUPIL = "55142b"
 # The layer of the mod -> the layer of the old sheet, where the names differ.
 SHEET_NAMES = {
@@ -41,6 +41,10 @@ ABUNDANT = {
     ("gallimimus", "", "female"): ["brown", "tail-stripes"], ("gallimimus", "", "male"): ["pattern"],
     ("gallimimus", "jw", "female"): ["stripes"], ("gallimimus", "jw", "male"): ["body-spots", "leg-spots"],
     ("brachiosaurus", "", "female"): ["back"], ("brachiosaurus", "", "male"): ["back"],
+    ("velociraptor", "", "female"): ["stripes"], ("velociraptor", "", "male"): ["stripes"],
+    ("velociraptor", "sorna", "female"): ["stripes"], ("velociraptor", "sorna", "male"): ["stripes"],
+    ("dilophosaurus", "", "female"): ["pattern"], ("dilophosaurus", "", "male"): ["pattern"],
+    ("dilophosaurus", "jptg", "female"): ["pattern"], ("dilophosaurus", "jptg", "male"): ["pattern"],
     ("brachiosaurus", "sorna", "female"): ["stripes"], ("brachiosaurus", "sorna", "male"): ["stripes"],
 }  # fmt: skip
 
@@ -182,7 +186,90 @@ def trike_colour(old, name, role, middle, shift):
     return np.array([middle[0] + shift, *centre[0, 1:]])
 
 
-SOURCES = {"tyrannosaurus_rex": rex, "brachiosaurus": brachio, "gallimimus": galli, "triceratops": trike}
+# The part of the approved Tyrannosaurus colours that each layer of these two species takes.
+LIKE = {
+    "velociraptor": dict(base="base", belly="belly", back="back", yellow="yellow", stripes="pattern", head="pattern", feet="feet",
+                         red="back", blue="yellow", eyesockets="back", quills="pattern", crest="back"),
+    "dilophosaurus": dict(base="base", belly="belly", back="back", pattern="pattern", whiteoutline="belly", red="yellow",
+                          frills="yellow", frillsgreen="back", frillswhite="belly", frillsred="base", frills_dark="pattern"),
+}  # fmt: skip
+# Layers with two or three paints: (part, how its texels are told from the rest). A part with no line in LIKE keeps its
+# lightness against its layer and takes the layer's colour, so no texel gets a tint that its own paint brings along.
+PAINTS = {
+    ("velociraptor", "sorna", "female"): {"feet": [("feet_grey", "chroma", [0, 0.05])]},
+    ("velociraptor", "sorna", "male"): {"red": [("red_dark", "chroma", [0, 0.045]), ("red_brown", "chroma", [0.045, 0.082])]},
+    ("dilophosaurus", "", "female"): {"frills": [("frills_dark", "lightness", [0, 0.45])], "red": [("red_brown", "chroma", [0, 0.115]), ("red_light", "lightness", [0.545, 1])]},
+    ("dilophosaurus", "", "male"): {"frills": [("frills_dark", "lightness", [0, 0.475])], "red": [("red_brown", "chroma", [0, 0.06]), ("red_orange", "hue", [60, 120])]},
+    ("dilophosaurus", "jptg", "female"): {"frills": [("frills_dark", "lightness", [0, 0.45]), ("frills_yellow", "chroma", [0.04, 1])]},
+}  # fmt: skip
+PAINTS["dilophosaurus", "jptg", "male"] = PAINTS["dilophosaurus", "jptg", "female"]
+
+
+def paints_of(key, layer, rgba, middle_now):
+    """The parts of a layer for the table, and the middle colour of what is left."""
+    texels = rgba[rgba[..., 3] >= 26][:, :3]
+    given = [{"role": part, "middle": [0, 0, 0], how: span} for part, how, span in PAINTS.get(key, {}).get(layer, [])]
+    if not given:
+        return [], middle_now
+    found = step.parts_of({"role": layer, "middle": [0, 0, 0], "parts": given}, texels)
+    for part, (_, _, at) in zip(given, found[1:]):
+        part["middle"] = rounded(middle(texels[at]))
+    return given, middle(texels[found[0][2]])
+
+
+def own_paint(key, layers):
+    """The middle colour of each layer over the texels that no solid layer covers: a base can hold the whole animal."""
+    above, out = np.zeros((1024, 1024), bool), {}
+    mask = uv_mask(load_faces(sp.model_file(*key)))
+    for name, rgba in reversed(layers.items()):
+        seen = (rgba[..., 3] >= 26) & mask
+        out[name] = middle(rgba[seen & ~above if (seen & ~above).any() else seen][:, :3])
+        above |= rgba[..., 3] >= 250
+    return out
+
+
+def like_rex(key):
+    """Every layer moves to the colour that the approved Tyrannosaurus has for the same part of the body. Hypomelanism
+    dilutes the animal's own colours by the Tyrannosaurus' share."""
+    rex_looks, _, _, eyes, _, _ = rex(("tyrannosaurus_rex", "", "male"))
+    his = {n: step.middle_of(rgba, 128) for n, rgba in sp.layers_of("tyrannosaurus_rex", "", "male").items()}
+    layers = with_fitted(key, sp.layers_of(*key))
+    own, looks, whole = own_paint(key, layers), {}, {}
+    for layer in PAINTS.get(key, {}):
+        parts, own[layer] = paints_of(key, layer, layers[layer], own[layer])
+        for part in parts:
+            own[part["role"]], whole[part["role"]] = np.array(part["middle"]), layer
+    like = dict(LIKE[key[0]])
+    if key == ("dilophosaurus", "jptg", "female") or key == ("dilophosaurus", "jptg", "male"):
+        like["frills"] = "belly"
+    for name in CONDITIONS:
+        looks[name] = {}
+        for layer in (*layers, *whole):
+            role = like.get(layer, like.get(whole.get(layer), layer))
+            if layer == "eyes" or role not in rex_looks[name]:
+                continue
+            goal = rex_looks[name][role]
+            if name == "hypomelanism":
+                light = own[layer][0] + (1 - own[layer][0]) * (goal[0] - his[role][0]) / (1 - his[role][0])
+                goal = np.array([light, *(min(1, np.hypot(*goal[1:]) / max(np.hypot(*his[role][1:]), 0.01)) * own[layer][1:])])
+            elif layer in whole and layer not in like:
+                light = goal[0] + own[layer][0] - own[whole[layer]][0]
+                goal = np.array([np.clip(light, 0.08, 0.965), *goal[1:]])
+            looks[name][layer] = goal
+    curves = {n: {"white": [0.084, 0.076], "black": [0.092, 0.039]} for n in CONDITIONS}
+    return looks, curves, "chroma", eyes, {}, {}
+
+
+def with_fitted(key, layers):
+    """The raptor's crest and quill layers that are fitted to the other model."""
+    species, texture_set, sex = key
+    if species != "velociraptor":
+        return layers
+    folder = sp.TX / "velociraptor" / (f"sorna/on_velociraptor/{sex}" if texture_set else f"on_velociraptor_sorna/{sex}")
+    return layers | {"crest": sp.read(folder / "crest.png")}
+
+
+SOURCES = {"velociraptor": like_rex, "dilophosaurus": like_rex, "tyrannosaurus_rex": rex, "brachiosaurus": brachio, "gallimimus": galli, "triceratops": trike}
 
 
 # ---- the table ----
@@ -238,6 +325,8 @@ def make_skin(key):
     mask = uv_mask(load_faces(sp.model_file(*key)))
     layers = dict(sp.layers_of(*key))
     lids = sp.layer_file(species, texture_set, sex, "eyelids")
+    if key[:2] == ("velociraptor", ""):  # the mod's own file lies on an old place of the UV map
+        lids = sp.ROOT / f"docs/mockups/skins/velociraptor-eyelids/{sex}/eyelids.png"
     if lids.exists():
         layers["eyelids"] = sp.read(lids)
     horn_looks = {}
@@ -250,9 +339,14 @@ def make_skin(key):
                 layers[f"horn{n}{colour}{end}"] = sp.read(sp.layer_file(species, texture_set, sex, f"horn{n}{colour}{end}"))
         for n in range(1, 5):
             layers[f"horn{n}_yellow"] = sp.read(sp.TX / f"triceratops/shared/horn{n}_yellow.png")
+    own = {}
+    if species in LIKE:
+        own, layers = own_paint(key, with_fitted(key, sp.layers_of(*key))), with_fitted(key, layers)
     table = {}
     for name, rgba in layers.items():
         texels = shown_texels(rgba, mask)
+        if name == "crest":  # its faces lie on the other model of the species
+            texels = rgba[rgba[..., 3] >= 26][:, :3]
         if name == "eyes":
             table[name] = eye_entry(texels, species == "tyrannosaurus_rex")
         elif name.startswith("horn"):
@@ -260,6 +354,11 @@ def make_skin(key):
         else:
             role = names.get(name, name)
             table[name] = entry(role, texels, splits.get(role, ()))
+            if name in own:
+                parts, rest = paints_of(key, name, rgba, own[name])
+                table[name]["middle"] = rounded(rest)
+                if parts:
+                    table[name]["parts"] = parts
     today = {p["role"]: np.array(p["middle"]) for e in table.values() for p in (e, *e.get("parts", []))}
     for roles in looks.values():
         for role in sheet.keys() & today.keys() & roles.keys():
@@ -271,18 +370,43 @@ def make_skin(key):
         roles |= horn_looks.get(name, {})
         used = {e["role"] for e in table.values()} | {p["role"] for e in table.values() for p in e.get("parts", [])}
         if "eyelids" in used and "eyelids" not in roles:
-            roles["eyelids"] = roles["base"]
+            roles["eyelids"] = roles["base"]  # until the end of make_skin
         targets[condition] = {k: rounded(v) for k, v in roles.items() if k in used} | eye_looks(name, eyes, used)
     for name, condition in EYES_ONLY.items():
         targets[condition] = eye_looks(name, eyes, used)
     skin = {"set": texture_set, "sex": sex, "gamut": gamut, "layers": table, "looks": targets}
     if curves:
-        if species != "triceratops":  # on these two sheets the curve bends the coat alone
+        if species in ("brachiosaurus", "gallimimus"):  # on these two sheets the curve bends the coat alone
             skin["straight"] = [r for r in ("mouth", "nostrils", "toes", "claws") if r in used]
         skin["curves"] = {CONDITIONS[n]: c for n, c in curves.items()}
+    if "eyelids" in table and "eyelids" not in looks["albinism"]:
+        # A lid has the colour of the paint beside the eye, so it follows the layer of that paint.
+        like, colour = lid_layer(layers)
+        table["eyelids"]["middle"] = rounded(hex_lab("%02x%02x%02x" % tuple(colour)))
+        for condition in CONDITIONS.values():
+            after = step.recolour(skin, like, colour[None], [condition])[0]
+            skin["looks"][condition]["eyelids"] = rounded(step.oklab(after / 255.0))
     skin["no_patch"] = [n for n in table if n.startswith(NO_PATCH)]
     skin["abundant_layers"] = ABUNDANT.get(key) or [{"": {"female": "osteoderms", "male": "pattern"}, "sorna": {"female": "darkgreen", "male": "darkgreen"}}[texture_set][sex]]
     return skin
+
+
+def lid_layer(layers):
+    """(the layer whose paint a lid has, its colour): the layer on top at the texels of that colour beside the lid."""
+    lid = layers["eyelids"]
+    colours, count = np.unique(lid[lid[..., 3] > 0][:, :3], axis=0, return_counts=True)
+    colour, near = colours[count.argmax()], np.zeros((1024, 1024), bool)
+    for y, x in np.argwhere(lid[..., 3] > 0):
+        near[max(0, y - 4) : y + 5, max(0, x - 4) : x + 5] = True
+    found, above = {}, np.zeros((1024, 1024), bool)
+    for name, rgba in reversed(layers.items()):
+        if name in ("eyelids", "eyes", "crest"):
+            continue
+        solid = rgba[..., 3] >= 250
+        found[name] = int((solid & near & ~above & (rgba[..., :3] == colour).all(-1)).sum())
+        above |= solid
+    best = max(found, key=found.get)
+    return (best if found[best] else "base"), colour
 
 
 def horn_entry(name, texels, looks, horn_looks, old):

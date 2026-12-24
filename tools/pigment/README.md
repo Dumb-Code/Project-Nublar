@@ -1,8 +1,44 @@
-# Pigment scripts (F2.4)
+# Pigment tools (F2.4)
 
-The scripts that drew the sheets in `docs/mockups/pigment/`. Their tables `COATS`, `LOOKS`, `SECOND` and `ROLE` hold the colours of each condition by layer role. Claude 1 turns them into the game's tables (`assets/projectnublar/pigment/<species>.json`); see "Left for Claude 1" in `docs/superpowers/plans/2026-12-23-f2.4-appearance.md`.
+They write the pigment tables of the game, `assets/projectnublar/pigment/<species>.json`, the test fixtures, and the sheets in `docs/mockups/pigment/`.
 
-- `make_pigment.py`: male Tyrannosaurus
-- `make_pigment_brachio.py`, `make_pigment_galli.py`, `make_pigment_trike.py`: these species, each set and sex
+| File | What it does |
+| --- | --- |
+| `make_tables.py [--only <species>]` | Writes the tables from the colours of the approved sheets |
+| `compare_sheets.py <species> <build/concept>` | Draws the old sheets' layers again from a table and prints the difference |
+| `step.py` | The colour step: the reference of `PigmentTint` |
+| `patterns.py` | The six patch patterns: the reference of `PatchMask` |
+| `surface.py` | The blocks of a model: the reference of `ModelSurface` |
+| `make_fixtures.py` | Writes the fixtures in `common/src/test/resources/pigment/` and `patterns/` |
+| `sheets.py looks\|patterns\|stacks` | Draws the picture sheets |
+| `species.py`, `draw.py` | Which files a set has; the picture drawer |
+| `make_pigment*.py` | The old scripts of the sheets of 2026-12-20 and 2026-12-21. `make_tables.py` reads their colours. A script writes its pictures beside itself: run a copy outside the repository |
 
-A script writes its pictures beside itself: run a copy outside the repository. The first lines of three scripts still name their old folders under `build/concept/`.
+`make_tables.py` for the Brachiosaurus, the Gallimimus and the Triceratops needs the folder `ProjectNublar-Assets` beside the repository.
+
+## The table
+
+As Task 7 of the F2.4 plan, with these additions. Without them the approved sheets do not come out.
+
+| Key | Where | Rule |
+| --- | --- | --- |
+| `parts` | layer | A list, in order. Each part has its own `role` and `middle`, and one test on the painted colour. A texel goes to the first part that it fits, else to the layer itself. Tests: `darkest` n (every channel ≤ n), `lightest` n (every channel ≥ n), `hue` [from, to) in degrees of OKLab, `chroma` [from, to), `lightness` [from, to] |
+| `gamut` | skin | `lightness`: a colour outside sRGB takes the nearest lightness that has its a and b (Tyrannosaurus). `chroma`: it keeps its lightness and its hue and loses chroma |
+| `curves` | skin | Per condition a soft bend of the lightness near `white` or `black`: `[knee, width]`. With over = max(0, knee − distance to the end), the lightness moves back by over − over ÷ √(1 + (over ÷ width)²) |
+| `straight` | skin | Roles that the curves do not bend |
+| `no_patch` | skin | Layers that a white patch leaves alone |
+
+An eye has the parts `pupil` (≤ 24) and `highlight` (≥ 220). As one paint, a pale iris would lift the pupil with it.
+
+## The step
+
+1. The first shown condition (gene order, the dark gene first) moves the middle colour to its look's colour by `strength`, then the curve, then the gamut rule.
+2. A later condition changes a and b alone, so the first one keeps the lightness. Axanthic: b × (1 − strength). Anerythristic: a × (1 − strength). Another one adds strength × (its colour − the painted middle colour). Leucistic moves the middle to its own colour instead. A stack always uses the `chroma` rule.
+3. Eyes, mouth and nostrils take only the first condition that has a colour for them.
+4. A patch goes `patch ÷ 255` of the way in OKLab from the coat to the patch white: the lightness of the texel's leucistic look, a = 0, b = min(0.0032, (1 − L) × 0.27).
+
+Compute a middle colour only from texels on a face of the model: the male Triceratops files hold 6,144 texels off the map.
+
+## The patterns
+
+`patch_mask(body, kind, seed, seeds, coverage)` gives a strength of 0 to 255 per block of 4 × 4 texels. `Body` needs the blocks of the eyes layer too. The hash is splitmix64 on 64-bit integers; the rest is + − × ÷ and square root on doubles. `coverage` is the share of touched blocks; for frosting it is the mean strength. A mask only grows with its coverage, so a vitiligo step is the same mask at coverage × step ÷ 16.

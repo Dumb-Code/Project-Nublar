@@ -22,7 +22,7 @@ NAMES = {"tyrannosaurus_rex": "Tyrannosaurus rex"}
 LOOKS = "albino amelanistic leucistic piebald hypomelanistic isabelline ino vitiligo melanistic erythristic xanthic axanthic anerythristic cyan".split()
 SETS = {"": "Nublar", "sorna": "Sorna", "jw": "Jurassic World", "jptg": "JPTG"}
 # The layers that a white patch leaves alone: everything that is not skin.
-NO_PATCH = ("eyes", "mouth", "teeth", "nostrils", "claws", "toes", "horn")
+NO_PATCH = ("eyes", "mouth", "teeth", "nostrils", "claws", "toes", "horn", "quills")
 
 
 class Animal:
@@ -77,13 +77,29 @@ def pattern(animal, kind, seed, seeds=None, coverage=None):
     return pt.patch_mask(animal.body, kind, seed, seeds, coverage or round((least + most) / 2, 3))
 
 
+def with_frill(animal, view):
+    """The Dilophosaurus shows its open frill only in a clip: the sheet has a picture of one half in the corner."""
+    faces = [f for f in animal.surface.faces if f["bone"].startswith("frill") and "Right" in f["bone"]]
+    if animal.key[0] != "dilophosaurus":
+        return view.draw
+    corner = View(faces, (190, 190), FRONT, animal.alpha)
+
+    def draw(skin):
+        image = view.draw(skin)
+        image.paste(corner.draw(skin), (4, 206))
+        return image
+
+    return draw
+
+
 def looks(species, texture_set, sex, out):
     animal = Animal(species, "" if texture_set == "-" else texture_set, sex)
     size = (760, 400)
-    side, tiles = animal.view(size), [("Unchanged", animal.view(size).draw(animal.draw()))]
+    draw = with_frill(animal, animal.view(size))
+    tiles = [("Unchanged", draw(animal.draw()))]
     for name in LOOKS:
         patch = pattern(animal, {"piebald": "extremities", "vitiligo": "face_first"}[name], 11) if name in ("piebald", "vitiligo") else None
-        tiles.append((name.capitalize(), side.draw(animal.draw([name], patch))))
+        tiles.append((name.capitalize(), draw(animal.draw([name], patch))))
     board(animal.title(), tiles, 3, size).save(out)
 
 
