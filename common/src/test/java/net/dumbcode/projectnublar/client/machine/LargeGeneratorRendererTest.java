@@ -372,6 +372,24 @@ class LargeGeneratorRendererTest {
     }
 
     @Test
+    void thePumpTurnsOnTheRearDoorAboutZ() throws IOException {
+        var pose = renderer().newPose(bake());
+        var pump = byName(pose).get("breaker_pump");
+        assertEquals("door_right_rear", pump.getBone().parent().name());
+        pose.update(pumpStroke(0), 0);
+        assertEquals(0, pump.getRotZ(), EPSILON);
+        pose.update(pumpStroke(3.4F), .17);
+        assertEquals(Math.toRadians(29), pump.getRotZ(), EPSILON);
+        assertEquals(0, pump.getRotX(), EPSILON);
+        assertEquals(0, pump.getRotY(), EPSILON);
+    }
+
+    private static Reading pumpStroke(float ticks) {
+        return new Reading()
+                .set(State.OFF, false, false, false, false, 0, 80_000, 0, 800, 0, 500, ticks, 100);
+    }
+
+    @Test
     void theCloseButtonMovesInwardAndReleasesOnTheSamePose() throws IOException {
         var pose = renderer().newPose(bake());
         var parts = byName(pose);

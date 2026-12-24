@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.EggModels;
@@ -230,6 +231,50 @@ final class EggsInNestTest {
     }
 
     @Test
+    void theDistantEggKeepsItsSpotAndStoredSpinWhileTheNearEggTurns() {
+        var egg = placedEgg(new ArrayList<>());
+        var items = new EggItems(List.of(new double[] {0, 0, 0}, new double[] {5, 10, 5}));
+        var event = turn(EGG, 0, 1, 180);
+        egg.show(WHOLE, EGG, null);
+        egg.pose(ArmEvent.AT_REST, 0, 180, false, SEED, 0, 0, true);
+        var resting = submit(egg, items).getFirst();
+        egg.pose(event, 0, 180, false, SEED, 120, 0, true);
+        assertNotEquals(resting, submit(egg, items).getFirst());
+        egg.pose(event, 0, 180, true, SEED, 120, 0, false);
+        assertEquals(resting, submit(egg, items).getFirst());
+        // The free egg rocks by four degrees at this tick.
+        egg.pose(ArmEvent.AT_REST, 0, 180, true, SEED, 7415, 0, true);
+        assertNotEquals(resting, submit(egg, items).getFirst());
+        egg.pose(ArmEvent.AT_REST, 0, 180, true, SEED, 7415, 0, false);
+        assertEquals(resting, submit(egg, items).getFirst());
+    }
+
+    @Test
+    void theStampShellAndCracksUseTheSolidItemPassBeforeGlass() throws IOException {
+        for (String model : MODELS) {
+            for (String layer : List.of("", "_stamp", "_crack_1", "_crack_2")) {
+                var file = BakedIncubator.read("/assets/projectnublar/models/egg/" + model
+                        + layer + ".json");
+                var sprite = file.getAsJsonObject("textures").get("texture");
+                // A plain sprite has no force_translucent flag. Any intermediate alpha
+                // sends the entire layer to translucentBlocksAndItems, after the glass.
+                assertTrue(sprite.isJsonPrimitive());
+                String path = "/assets/projectnublar/textures/"
+                        + sprite.getAsString().substring("projectnublar:".length()) + ".png";
+                try (var stream = EggsInNestTest.class.getResourceAsStream(path)) {
+                    var image = ImageIO.read(stream);
+                    for (int y = 0; y < image.getHeight(); y++) {
+                        for (int x = 0; x < image.getWidth(); x++) {
+                            int alpha = image.getRGB(x, y) >>> 24;
+                            assertTrue(alpha == 0 || alpha == 255, path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void theActiveEggTakesItsSpinFromTheTimeline() {
         ArmEvent event = turn(EggSpot.of(13.5F, 0, 80, 0, EggShapes.NORMAL), 3, 1, 180);
         // The turn of 180 degrees goes from tick 95 to tick 145.
@@ -432,8 +477,8 @@ final class EggsInNestTest {
             EggsInNest.Drawing drawing,
             EggSpot spot,
             @Nullable SpeciesProjection species) {
-        egg.lean.set(spot, ArmEvent.AT_REST, 0, 0, 0);
-        egg.show(drawing, spot, species, 0, 0);
+        egg.show(drawing, spot, species);
+        egg.pose(ArmEvent.AT_REST, 0, 0, false, SEED, 0, 0, false);
         return submit(egg, items);
     }
 
