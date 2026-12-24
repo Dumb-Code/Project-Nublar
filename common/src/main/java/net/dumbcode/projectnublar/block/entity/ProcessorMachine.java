@@ -100,13 +100,21 @@ public final class ProcessorMachine {
 
     private static MachineLayout layout() {
         var builder = MachineLayout.builder(NAME).size(176, 222).inventoryAt(8, 140);
-        builder.slot(slot(0, 22, 40, SlotRole.FLUID, stack -> stack.is(Items.WATER_BUCKET)));
         builder.slot(
-                slot(1, 80, 18, SlotRole.INPUT, stack -> ProcessorInput.matching(stack) != null));
-        builder.slot(slot(2, 136, 40, SlotRole.INPUT, ProcessorMachine::plainTube));
+                slot("water", 0, 22, 40, SlotRole.FLUID, stack -> stack.is(Items.WATER_BUCKET)));
+        builder.slot(
+                slot(
+                        "input",
+                        1,
+                        80,
+                        18,
+                        SlotRole.INPUT,
+                        stack -> ProcessorInput.matching(stack) != null));
+        builder.slot(slot("test_tube", 2, 136, 40, SlotRole.INPUT, ProcessorMachine::plainTube));
         for (int i = 0; i < ProcessorBlockEntity.OUTPUT_SLOT_COUNT; i++) {
             builder.slot(
                     slot(
+                            "output_" + (i + 1),
                             ProcessorBlockEntity.OUTPUT_SLOT_START + i,
                             59 + 21 * (i % 3),
                             66 + 21 * (i / 3),
@@ -115,6 +123,7 @@ public final class ProcessorMachine {
         }
         builder.slot(
                 slot(
+                        "filter",
                         12,
                         22,
                         19,
@@ -122,6 +131,7 @@ public final class ProcessorMachine {
                         stack -> stack.getItem() instanceof FilterItem));
         builder.slot(
                 slot(
+                        TANK_SLOT.name(),
                         13,
                         136,
                         87,
@@ -130,7 +140,8 @@ public final class ProcessorMachine {
                                 stack.getItem() instanceof TankItem tank
                                         && tank.tier() >= 1
                                         && tank.tier() <= 4));
-        builder.slot(slot(14, 136, 108, SlotRole.ENVIRONMENT, CHIP_SLOT::accepts));
+        builder.slot(
+                slot(CHIP_SLOT.name(), 14, 136, 108, SlotRole.ENVIRONMENT, CHIP_SLOT::accepts));
         return builder.build();
     }
 
@@ -168,13 +179,13 @@ public final class ProcessorMachine {
     }
 
     private static SlotEntry slot(
-            int index, int x, int y, SlotRole role, Predicate<ItemStack> accepts) {
+            String id, int index, int x, int y, SlotRole role, Predicate<ItemStack> accepts) {
         boolean insert =
                 role == SlotRole.FLUID
                         || role == SlotRole.INPUT
                         || index == ProcessorBlockEntity.SLOT_FILTER;
         boolean extract = role == SlotRole.FLUID || role == SlotRole.OUTPUT;
-        return new SlotEntry(index, x, y, role, accepts, insert, extract, SlotEntry.ALL_SIDES);
+        return new SlotEntry(id, index, x, y, role, accepts, insert, extract, SlotEntry.ALL_SIDES);
     }
 
     private static VoxelShape base() {

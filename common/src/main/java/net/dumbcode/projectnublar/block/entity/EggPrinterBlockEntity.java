@@ -15,7 +15,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
-import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.printer.rule.Blend;
@@ -35,7 +34,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -67,7 +65,6 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     private static final float[] NO_ROLLS = new float[0];
 
     private final PrintTask task = new PrintTask(this);
-    private CompoundTag added = new CompoundTag();
     private int gauge;
     private PrintFacts checked = new PrintFacts(false, 0, 0, 1, EggOutput.EMPTY, true);
     private ItemStack runSyringe = ItemStack.EMPTY;
@@ -515,16 +512,14 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void saveMachine(ValueOutput output) {
-        added.putInt(GAUGE, gauge);
-        dye().save(added);
-        AddedSave.save(output, added);
+        added().putInt(GAUGE, gauge);
+        dye().save(added());
     }
 
     @Override
     protected void loadMachine(ValueInput input) {
-        added = AddedSave.load(input);
-        gauge = Math.clamp(added.getIntOr(GAUGE, 0), 0, PrintRules.GAUGE_UNITS);
-        setDye(MachineDye.load(added));
+        gauge = Math.clamp(added().getIntOr(GAUGE, 0), 0, PrintRules.GAUGE_UNITS);
+        setDye(MachineDye.load(added()));
         runSyringe = getItem(SLOT_SYRINGE).copy();
         outputOccupied = !getItem(SLOT_EGG_OUTPUT).isEmpty();
         platformBeforePickup = null;

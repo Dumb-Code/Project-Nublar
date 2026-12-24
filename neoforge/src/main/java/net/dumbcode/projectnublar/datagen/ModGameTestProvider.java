@@ -2407,7 +2407,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("foreveryvanillabiomethenewrulegivesthegroupoftheoldrule", 20),
             fossilTest("lushcavesstillgivethecavegroup", 20),
             fossilTest("thedeepdarkgivesnogroup", 20),
-            fossilTest("anamberblockinamodcavestoresthegroupofthelandabove", 20));
+            fossilTest("anamberblockinamodcavestoresthegroupofthelandabove", 20),
+            machineTest("aprocessorsavewithoneslotmoredropsthatitematitsfirsttick", 20),
+            machineTest("asecondsaveandloaddropsnothingmore", 20),
+            machineTest("aloadandsavewithnotickkeepsthelostitem", 20),
+            machineTest("amachinebrokenbeforeitsfirsttickdropsthelostitem", 20),
+            machineTest("asaveoftodayloadsandsaveswitheverykey", 20),
+            machineTest("anunknownaddedkeysurvivesaloadandasave", 20));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

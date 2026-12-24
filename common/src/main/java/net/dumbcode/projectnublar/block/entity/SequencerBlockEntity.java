@@ -198,7 +198,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /** The value of {@link #DATA_SYNTHESIS_DONE}; never saved. */
     private int synthesisDoneCount;
     private DinoData dinoData = new DinoData();
-    /** The hidden colours of the Edit data and of the run, with the saved keys of a newer build. */
+    /** The hidden colours of the Edit data and of the run. */
     private HiddenColours.SavedCompound addedSave = HiddenColours.SavedCompound.EMPTY;
     private boolean synthesizing;
     /** True when this block entity loaded the save of an old Sequencer's core cell. */
@@ -857,7 +857,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
         output.storeNullable(MachineDye.BODY_KEY, DyeColor.CODEC, dye().body());
         this.sequence.save(output);
-        this.addedSave.save(output);
+        this.addedSave.saveInto(added());
         if (this.oldSequencer) {
             output.putBoolean(OLD_SEQUENCER_TAG, true);
         }
@@ -876,7 +876,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         DyeColor body = input.read(MachineDye.BODY_KEY, DyeColor.CODEC).orElse(null);
         setDye(new MachineDye(body, null));
         this.sequence.load(input);
-        this.addedSave = HiddenColours.SavedCompound.load(input);
+        this.addedSave = HiddenColours.SavedCompound.load(added());
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
         this.editState.ownDrive(driveInSlot());
     }

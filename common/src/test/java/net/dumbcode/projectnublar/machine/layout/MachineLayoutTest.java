@@ -36,7 +36,11 @@ class MachineLayoutTest {
     }
 
     private static SlotEntry input(int index) {
-        return new SlotEntry(index, 10 + index * 18, 20, SlotRole.INPUT, ANY, true, false,
+        return input("input_" + index, index);
+    }
+
+    private static SlotEntry input(String id, int index) {
+        return new SlotEntry(id, index, 10 + index * 18, 20, SlotRole.INPUT, ANY, true, false,
                 SlotEntry.ALL_SIDES);
     }
 
@@ -58,12 +62,27 @@ class MachineLayoutTest {
     }
 
     @Test
+    void twoSlotsWithOneIdAreRefused() {
+        var builder = MachineLayout.builder("pair").slot(input("left", 0));
+        assertDoesNotThrow(() -> builder.slot(input("right", 1)).build());
+
+        assertThrows(IllegalArgumentException.class, () -> MachineLayout.builder("pair")
+                .slot(input("left", 0)).slot(input("left", 1)).build());
+    }
+
+    @Test
+    void aSlotIdCannotBeBlank() {
+        assertDoesNotThrow(() -> input("input", 0));
+        assertThrows(IllegalArgumentException.class, () -> input("  ", 0));
+    }
+
+    @Test
     void outputSlotRefusesOutsideInsert() {
-        assertThrows(IllegalArgumentException.class, () -> new SlotEntry(0, 0, 0, SlotRole.OUTPUT,
-                ANY, true, true, SlotEntry.ALL_SIDES));
-        assertThrows(IllegalArgumentException.class, () -> new SlotEntry(0, 0, 0, SlotRole.RESULT,
-                ANY, true, false, SlotEntry.ALL_SIDES));
-        assertDoesNotThrow(() -> new SlotEntry(0, 0, 0, SlotRole.OUTPUT, ANY, false, true,
+        assertThrows(IllegalArgumentException.class, () -> new SlotEntry("output", 0, 0, 0,
+                SlotRole.OUTPUT, ANY, true, true, SlotEntry.ALL_SIDES));
+        assertThrows(IllegalArgumentException.class, () -> new SlotEntry("result", 0, 0, 0,
+                SlotRole.RESULT, ANY, true, false, SlotEntry.ALL_SIDES));
+        assertDoesNotThrow(() -> new SlotEntry("output", 0, 0, 0, SlotRole.OUTPUT, ANY, false, true,
                 SlotEntry.ALL_SIDES));
     }
 
@@ -134,12 +153,35 @@ class MachineLayoutTest {
     }
 
     @Test
+    void beyondGivesTheStacksPastTheLastSlot() {
+        MachineLayout layout = layoutOf(2);
+        NonNullList<ItemStack> saved = NonNullList.withSize(5, ItemStack.EMPTY);
+        saved.set(1, stack(Items.STONE, 1));
+        ItemStack first = stack(Items.COBBLESTONE, 5);
+        ItemStack last = stack(Items.STONE, 2);
+        saved.set(2, first);
+        saved.set(4, last);
+
+        List<ItemStack> beyond = layout.beyond(saved);
+
+        assertEquals(List.of(first, last), beyond);
+        assertThrows(UnsupportedOperationException.class, beyond::clear);
+    }
+
+    @Test
+    void beyondOfAShorterSaveIsEmpty() {
+        NonNullList<ItemStack> saved = NonNullList.withSize(1, stack(Items.STONE, 3));
+        assertTrue(layoutOf(2).beyond(saved).isEmpty());
+        assertTrue(layoutOf(1).beyond(saved).isEmpty());
+    }
+
+    @Test
     void describeNamesEverySlot() {
         MachineLayout layout = MachineLayout.builder("described")
-                .slot(new SlotEntry(0, 56, 35, SlotRole.INPUT, ANY, true, false,
+                .slot(new SlotEntry("input", 0, 56, 35, SlotRole.INPUT, ANY, true, false,
                         SlotEntry.ALL_SIDES))
-                .slot(new SlotEntry(1, 116, 35, SlotRole.OUTPUT, ANY, false, true, 0b000001))
-                .slot(new SlotEntry(2, 8, 8, SlotRole.ENVIRONMENT, ANY, false, false, 0))
+                .slot(new SlotEntry("output", 1, 116, 35, SlotRole.OUTPUT, ANY, false, true, 1))
+                .slot(new SlotEntry("chip", 2, 8, 8, SlotRole.ENVIRONMENT, ANY, false, false, 0))
                 .build();
 
         String[] lines = layout.describe().split("\n");

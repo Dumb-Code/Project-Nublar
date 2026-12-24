@@ -82,13 +82,13 @@ public final class TestMachine {
      * only its own kind of upgrade.
      */
     public static final MachineLayout LAYOUT = MachineLayout.builder(NAME)
-            .slot(new SlotEntry(SLOT_INPUT, 56, 17, SlotRole.INPUT,
+            .slot(new SlotEntry("input", SLOT_INPUT, 56, 17, SlotRole.INPUT,
                     stack -> stack.is(Items.COBBLESTONE), true, false, SlotEntry.ALL_SIDES))
-            .slot(new SlotEntry(SLOT_OUTPUT, 116, 35, SlotRole.OUTPUT,
+            .slot(new SlotEntry("output", SLOT_OUTPUT, 116, 35, SlotRole.OUTPUT,
                     stack -> true, false, true, SlotEntry.ALL_SIDES))
-            .slot(new SlotEntry(SLOT_CHIP, 56, 53, SlotRole.ENVIRONMENT,
+            .slot(new SlotEntry("chip", SLOT_CHIP, 56, 53, SlotRole.ENVIRONMENT,
                     CHIP_SLOT::accepts, false, false, SlotEntry.ALL_SIDES))
-            .slot(new SlotEntry(SLOT_TANK, 8, 53, SlotRole.ENVIRONMENT,
+            .slot(new SlotEntry("tank", SLOT_TANK, 8, 53, SlotRole.ENVIRONMENT,
                     TANK_SLOT::accepts, false, false, SlotEntry.ALL_SIDES))
             .build();
 

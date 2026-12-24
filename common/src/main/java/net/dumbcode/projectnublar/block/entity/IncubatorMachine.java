@@ -137,6 +137,7 @@ public final class IncubatorMachine {
             // An egg goes on the bed by a click on the bed, never through its slot.
             builder.slot(
                     new SlotEntry(
+                            "egg_" + (place + 1),
                             SLOT_FIRST_EGG + place,
                             BED_CORNER,
                             BED_CORNER,
@@ -148,6 +149,7 @@ public final class IncubatorMachine {
         }
         return builder.slot(
                         new SlotEntry(
+                                "plant_matter",
                                 SLOT_PLANT_MATTER,
                                 7,
                                 110,
@@ -163,6 +165,7 @@ public final class IncubatorMachine {
 
     private static SlotEntry upgradeSlot(UpgradeSlot upgrade, int x) {
         return new SlotEntry(
+                upgrade.name(),
                 upgrade.slot(),
                 x,
                 109,

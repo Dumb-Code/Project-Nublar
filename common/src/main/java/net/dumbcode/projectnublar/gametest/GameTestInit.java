@@ -2933,6 +2933,18 @@ public final class GameTestInit {
                 () -> FossilGameTests::theDeepDarkGivesNoGroup);
         TEST_FUNCTIONS.register("anamberblockinamodcavestoresthegroupofthelandabove",
                 () -> FossilGameTests::anAmberBlockInAModCaveStoresTheGroupOfTheLandAbove);
+        TEST_FUNCTIONS.register("aprocessorsavewithoneslotmoredropsthatitematitsfirsttick",
+                () -> MachineFrameworkGameTests::aProcessorSaveWithOneSlotMoreDropsThatItemAtItsFirstTick);
+        TEST_FUNCTIONS.register("asecondsaveandloaddropsnothingmore",
+                () -> MachineFrameworkGameTests::aSecondSaveAndLoadDropsNothingMore);
+        TEST_FUNCTIONS.register("aloadandsavewithnotickkeepsthelostitem",
+                () -> MachineFrameworkGameTests::aLoadAndSaveWithNoTickKeepsTheLostItem);
+        TEST_FUNCTIONS.register("amachinebrokenbeforeitsfirsttickdropsthelostitem",
+                () -> MachineFrameworkGameTests::aMachineBrokenBeforeItsFirstTickDropsTheLostItem);
+        TEST_FUNCTIONS.register("asaveoftodayloadsandsaveswitheverykey",
+                () -> MachineFrameworkGameTests::aSaveOfTodayLoadsAndSavesWithEveryKey);
+        TEST_FUNCTIONS.register("anunknownaddedkeysurvivesaloadandasave",
+                () -> MachineFrameworkGameTests::anUnknownAddedKeySurvivesALoadAndASave);
     }
 
     private GameTestInit() {

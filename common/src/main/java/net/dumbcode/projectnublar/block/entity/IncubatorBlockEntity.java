@@ -25,7 +25,6 @@ import net.dumbcode.projectnublar.incubator.rule.IncubatorState;
 import net.dumbcode.projectnublar.incubator.rule.LidLift;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
-import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -105,7 +104,6 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     /** False until the first check after a load, which shows the lid with no motion. */
     private boolean lidReady;
 
-    private CompoundTag added = new CompoundTag();
     private int gauge;
     private boolean bedded;
     private int drain;
@@ -893,6 +891,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     @Override
     protected void saveMachine(ValueOutput output) {
         SaveVersion.write(output);
+        CompoundTag added = added();
         added.putInt(GAUGE, gauge);
         added.putInt(DRAIN, drain);
         added.putInt(RUN_TICKS, runTicks);
@@ -906,7 +905,6 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         added.store(ARM, ArmEvent.CODEC, arm.event());
         added.putBoolean(LID_UP, lid.up());
         dye().save(added);
-        AddedSave.save(output, added);
     }
 
     private CompoundTag saveEgg(int place) {
@@ -923,7 +921,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void loadMachine(ValueInput input) {
-        added = AddedSave.load(input);
+        CompoundTag added = added();
         gauge = Math.max(0, added.getIntOr(GAUGE, 0));
         bedded = gauge > 0;
         drain = Math.clamp(added.getIntOr(DRAIN, 0), 0, DRAIN_PER_UNIT - 1);

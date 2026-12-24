@@ -42,10 +42,11 @@ class MachineDefinitionTest {
     /** A builder with one base part and a layout of one input slot and four environment slots. */
     private static MachineDefinition.Builder baseBuilder() {
         MachineLayout.Builder layout = MachineLayout.builder(NAME)
-                .slot(new SlotEntry(0, 56, 35, SlotRole.INPUT, ANY, true, false,
+                .slot(new SlotEntry("input", 0, 56, 35, SlotRole.INPUT, ANY, true, false,
                         SlotEntry.ALL_SIDES));
         for (int i = 1; i <= 4; i++) {
-            layout.slot(new SlotEntry(i, 8, i * 18, SlotRole.ENVIRONMENT, ANY, false, false, 0));
+            layout.slot(new SlotEntry("upgrade_" + i, i, 8, i * 18, SlotRole.ENVIRONMENT,
+                    ANY, false, false, 0));
         }
         return MachineDefinition.builder(NAME).part(part("base", 0)).layout(layout.build());
     }
@@ -119,7 +120,7 @@ class MachineDefinitionTest {
     @Test
     void anUpgradeSlotTakesNoOutsideInsert() {
         MachineLayout hopperFedEnvironment = MachineLayout.builder(NAME)
-                .slot(new SlotEntry(0, 8, 18, SlotRole.ENVIRONMENT, ANY, true, false,
+                .slot(new SlotEntry("chip", 0, 8, 18, SlotRole.ENVIRONMENT, ANY, true, false,
                         SlotEntry.ALL_SIDES))
                 .build();
 

@@ -4,7 +4,10 @@ import com.geckolib.animatable.GeoBlockEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DynamicOps;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -21,6 +24,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
+import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
 import net.dumbcode.projectnublar.machine.rule.DyeUse;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
@@ -39,6 +43,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -47,6 +53,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -72,8 +79,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The inventory has one slot per entry of the definition's layout. The save holds the slot count,
  * so a save made with another layout loads, fits the layout ({@code MachineLayout.fit}) and logs
- * one warning. When the master cell is removed, vanilla's {@code preRemoveSideEffects} of a
- * container block entity drops the slots, once.
+ * one warning. Items from slots that no longer exist drop after the first part cell check.
+ * If the master is removed first, they drop with the contents of the remaining slots.
  * <p>
  * <b>Outside access.</b> A hopper, a pipe or a cable of another mod reaches the machine at any of
  * its cells: at the master directly, at a part cell through {@link MachinePartBlockEntity}, which
@@ -223,6 +230,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /** The save key of the slot count, a frozen save contract. */
     private static final String SLOT_COUNT_TAG = "slot_count";
+    /** Items that still need to drop if the chunk saves before the first tick. */
+    private static final String LOST_ITEMS_TAG = "lost_items";
+    private static final Codec<List<ItemStack>> LOST_ITEMS_CODEC = ItemStack.CODEC.listOf();
     /** The save key of the stored energy in FE, a frozen save contract. */
     private static final String ENERGY_TAG = "energy";
     /** The save key of the tasks' progress ticks, in task order, a frozen save contract. */
@@ -321,6 +331,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** The tank that outside code gets ({@link #getFluidTank}); null until the first call. */
     private @Nullable FluidTank outsideTank;
     private NonNullList<ItemStack> items;
+    /** The machine's added keys, including keys that only a newer build knows. */
+    private CompoundTag added = new CompoundTag();
+    private List<ItemStack> lostStacks = List.of();
+    /** Stack components can need the load registries on a save before the level is set. */
+    private DynamicOps<Tag> lostStackOps = NbtOps.INSTANCE;
     /** The tasks, made at the first {@link #tasks()} call; null until then. */
     private @Nullable List<MachineTask> tasks;
     /** True when the rules must be checked at the next tick; a new or loaded machine checks. */
@@ -438,6 +453,29 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     @Override
     protected void setItems(NonNullList<ItemStack> items) {
         this.items = this.definition.layout().fit(items, this::warnResized);
+    }
+
+    /** Drops the slots as usual and any items still waiting for the first tick. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (this.level instanceof ServerLevel server) {
+            dropLostStacks(server);
+        }
+    }
+
+    private void dropLostStacks(ServerLevel level) {
+        if (this.lostStacks.isEmpty()) {
+            return;
+        }
+        BlockPos pos = this.worldPosition;
+        for (ItemStack stack : this.lostStacks) {
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+        }
+        this.lostStacks = List.of();
+        this.lostStackOps = NbtOps.INSTANCE;
+        this.added.remove(LOST_ITEMS_TAG);
+        level.blockEntityChanged(pos);
     }
 
     @Override
@@ -1457,6 +1495,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             if (isRemoved()) {
                 return;
             }
+            if (this.cellsChecked && level instanceof ServerLevel server) {
+                dropLostStacks(server);
+            }
         }
         int loads = countRuleLoads();
         if (loads != this.ruleLoads) {
@@ -2096,7 +2137,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putBoolean(NO_POWER_TAG, isDark());
         output.putBoolean(POWERED_TAG, isPowered());
         output.putInt(UNFED_TICKS_TAG, this.unfedTicks);
+        if (this.lostStacks.isEmpty()) {
+            this.added.remove(LOST_ITEMS_TAG);
+        } else {
+            this.added.store(LOST_ITEMS_TAG, LOST_ITEMS_CODEC, this.lostStackOps, this.lostStacks);
+        }
         saveMachine(output);
+        AddedSave.save(output, this.added);
     }
 
     /**
@@ -2125,11 +2172,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             return;
         }
         super.loadAdditional(input);
+        this.added = AddedSave.load(input);
         int savedCount = Math.clamp(input.getIntOr(SLOT_COUNT_TAG, this.items.size()), 0,
                 MAX_SAVED_SLOTS);
         NonNullList<ItemStack> saved = NonNullList.withSize(savedCount, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, saved);
-        this.items = this.definition.layout().fit(saved, this::warnResized);
+        MachineLayout layout = this.definition.layout();
+        loadLostStacks(input, layout.beyond(saved));
+        this.items = layout.fit(saved, this::warnResized);
         this.energy.setEnergy(
                 Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, this.energy.getCapacity()));
         int[] progress = input.getIntArray(PROGRESS_TAG).orElse(NO_PROGRESS);
@@ -2158,14 +2208,43 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.rulesDirty = true;
     }
 
+    /** A second resize can add items before the first set has dropped. */
+    private void loadLostStacks(ValueInput input, List<ItemStack> beyond) {
+        this.lostStacks = beyond;
+        if (beyond.isEmpty() && !this.added.contains(LOST_ITEMS_TAG)) {
+            this.lostStackOps = NbtOps.INSTANCE;
+            return;
+        }
+        this.cellsChecked = false;
+        this.lostStackOps = input.lookup().createSerializationContext(NbtOps.INSTANCE);
+        List<ItemStack> pending = this.added.read(LOST_ITEMS_TAG, LOST_ITEMS_CODEC,
+                this.lostStackOps).orElse(List.of());
+        if (beyond.isEmpty()) {
+            this.lostStacks = pending;
+        } else if (!pending.isEmpty()) {
+            List<ItemStack> combined = new ArrayList<>(beyond.size() + pending.size());
+            combined.addAll(beyond);
+            combined.addAll(pending);
+            this.lostStacks = List.copyOf(combined);
+        }
+    }
+
     private void warnResized(String message) {
         Constants.LOG.warn("Machine {} at {}: {}", this.definition.name(), this.worldPosition,
                 message);
     }
 
+    /** Returns the shared save compound. A subclass may change only its own keys. */
+    protected final CompoundTag added() {
+        return this.added;
+    }
+
     /**
-     * Writes the subclass's own data; the base has written the slots already. The base writes
-     * nothing here. The base keys are reserved, so a subclass must not write them:
+     * Writes the subclass's data after the slots. The base owns the {@code projectnublar}
+     * compound and saves it after this call. Use {@link #added()} for new keys and remove a key
+     * when its value is empty. Keep existing root keys in {@code output}.
+     * <p>
+     * The base reserves {@code lost_items} in the compound and these keys at the root:
      * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working},
      * {@code no_power}, {@code powered} and {@code unfed_ticks} in the save, and the top-level
      * {@code sync}, which marks an update tag ({@link #loadAdditional}). The vanilla container keys
@@ -2177,8 +2256,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Reads the subclass's own data; the base has read the slots already. The base reads nothing
-     * here.
+     * Reads the subclass's data after the slots. The base owns the {@code projectnublar}
+     * compound and has loaded it into {@link #added()}. Read only the subclass's keys there
+     * and read its existing root keys from {@code input}.
      *
      * @param input the saved block entity
      */

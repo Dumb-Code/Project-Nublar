@@ -10,18 +10,14 @@ import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -149,47 +145,49 @@ class HiddenColoursTest {
 
     @Test
     void anAbsentKeyIsNone() {
-        assertEquals(HiddenColours.NONE, load(new CompoundTag()).colours());
-
-        CompoundTag other = new CompoundTag();
-        other.put("projectnublar", new CompoundTag());
-        assertEquals(HiddenColours.NONE, load(other).colours());
-
-        assertEquals(new CompoundTag(), save(HiddenColours.SavedCompound.EMPTY));
+        CompoundTag added = new CompoundTag();
+        var read = HiddenColours.SavedCompound.load(added);
+        assertEquals(HiddenColours.NONE, read.colours());
+        assertEquals(HiddenColours.NONE, read.runColours());
+        read.saveInto(added);
+        assertTrue(added.isEmpty());
     }
 
     /** Begin gives the run its own hidden colours, beside those of the Edit data. */
     @Test
     void aRunKeepsItsOwnHiddenColoursInTheSave() {
         HiddenColours ofRun = hidden(BELLY, BLUE);
-        CompoundTag saved =
-                save(HiddenColours.SavedCompound.EMPTY.with(hidden(BASE, RED)).withRun(ofRun));
+        CompoundTag saved = new CompoundTag();
+        HiddenColours.SavedCompound.EMPTY.with(hidden(BASE, RED)).withRun(ofRun).saveInto(saved);
 
-        HiddenColours.SavedCompound read = load(saved);
+        HiddenColours.SavedCompound read = HiddenColours.SavedCompound.load(saved);
         assertEquals(hidden(BASE, RED), read.colours());
         assertEquals(ofRun, read.runColours());
         assertEquals(ofRun, read.with(HiddenColours.NONE).runColours(), "after an edit");
 
-        CompoundTag ended = save(read.withRun(HiddenColours.NONE));
-        assertEquals(Set.of("hidden_colours"), keysAdded(ended));
-        assertEquals(HiddenColours.NONE, load(ended).runColours(), "of a save without the key");
+        read.withRun(HiddenColours.NONE).saveInto(saved);
+        assertEquals(Set.of("hidden_colours"), saved.keySet());
+        assertEquals(HiddenColours.NONE, HiddenColours.SavedCompound.load(saved).runColours());
+        read.with(HiddenColours.NONE).saveInto(saved);
+        assertEquals(Set.of("run_hidden_colours"), saved.keySet());
     }
 
-    /** The owner of the compound {@code projectnublar} keeps what a newer build wrote in it. */
+    /** Only the owner can copy a key of a newer build to another compound. */
     @Test
     void aKeyOfANewerBuildStaysInTheCompound() {
         CompoundTag added = new CompoundTag();
         added.putString("from_the_future", "kept");
-        CompoundTag root = new CompoundTag();
-        root.put("projectnublar", added);
+        var edited = HiddenColours.SavedCompound.load(added).with(hidden(BASE, RED));
 
-        CompoundTag saved = save(load(root).with(hidden(BASE, RED)));
+        edited.saveInto(added);
+        assertEquals("kept", added.getStringOr("from_the_future", ""));
+        assertEquals(hidden(BASE, RED), HiddenColours.SavedCompound.load(added).colours());
+        CompoundTag other = new CompoundTag();
+        edited.saveInto(other);
+        assertEquals(Set.of("hidden_colours"), other.keySet());
 
-        CompoundTag compound = saved.getCompoundOrEmpty("projectnublar");
-        assertEquals("kept", compound.getStringOr("from_the_future", ""));
-        assertEquals(1, compound.getListOrEmpty("hidden_colours").size());
-        assertEquals(hidden(BASE, RED), load(saved).colours());
-        assertEquals(root, save(load(saved).with(HiddenColours.NONE)));
+        HiddenColours.SavedCompound.EMPTY.saveInto(added);
+        assertEquals(Set.of("from_the_future"), added.keySet());
     }
 
     @Test
@@ -234,21 +232,5 @@ class HiddenColoursTest {
 
     private static ListTag saved(HiddenColours colours) {
         return (ListTag) HiddenColours.CODEC.encodeStart(NbtOps.INSTANCE, colours).getOrThrow();
-    }
-
-    private static Set<String> keysAdded(CompoundTag root) {
-        return root.getCompoundOrEmpty("projectnublar").keySet();
-    }
-
-    private static HiddenColours.SavedCompound load(CompoundTag root) {
-        return HiddenColours.SavedCompound.load(
-                TagValueInput.create(ProblemReporter.DISCARDING, RegistryAccess.EMPTY, root));
-    }
-
-    private static CompoundTag save(HiddenColours.SavedCompound compound) {
-        TagValueOutput output =
-                TagValueOutput.createWithContext(ProblemReporter.DISCARDING, RegistryAccess.EMPTY);
-        compound.save(output);
-        return output.buildResult();
     }
 }
