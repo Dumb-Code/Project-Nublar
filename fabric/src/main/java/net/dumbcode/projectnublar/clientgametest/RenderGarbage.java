@@ -30,13 +30,17 @@ import org.jetbrains.annotations.Nullable;
  * @param faults the forbidden objects of the render path, with the number of samples of each
  * @param allowed the objects that {@link #ALLOWED} names, with the number of samples of each
  * @param elsewhere forbidden objects that the render path makes through the mod's other packages
+ * @param poseList how often the list in the pose stack of the game grew: once in a frame it must,
+ *     for the game makes a new stack for all animals of a frame
  */
 record RenderGarbage(
         int samples,
         int drawing,
         Map<String, Integer> faults,
         Map<String, Integer> allowed,
-        Map<String, Integer> elsewhere) {
+        Map<String, Integer> elsewhere,
+        int poseList) {
+    private static final String POSE_STACK = "com.mojang.blaze3d.vertex.PoseStack";
     private static final String SAMPLE = "jdk.ObjectAllocationSample";
     private static final String MOD = "net.dumbcode.projectnublar.";
     private static final String TESTS = MOD + "clientgametest.";
@@ -78,6 +82,7 @@ record RenderGarbage(
     static RenderGarbage of(Path file) {
         int samples = 0;
         int drawing = 0;
+        int poseList = 0;
         Map<String, Integer> faults = new TreeMap<>();
         Map<String, Integer> allowed = new TreeMap<>();
         Map<String, Integer> elsewhere = new TreeMap<>();
@@ -96,6 +101,11 @@ record RenderGarbage(
                 if (owner == null) {
                     continue;
                 }
+                if (stack.subList(0, stack.indexOf(owner)).stream()
+                        .anyMatch(frame -> isIn(frame, POSE_STACK))) {
+                    poseList++;
+                    continue;
+                }
                 String what = kind + " in " + nameOf(owner);
                 if (ALLOWED.containsKey(what)) {
                     allowed.merge(what, 1, Integer::sum);
@@ -108,7 +118,7 @@ record RenderGarbage(
         } catch (IOException exception) {
             throw new UncheckedIOException("Cannot read " + file, exception);
         }
-        return new RenderGarbage(samples, drawing, faults, allowed, elsewhere);
+        return new RenderGarbage(samples, drawing, faults, allowed, elsewhere, poseList);
     }
 
     /** The kind of a forbidden object, or null for one that a frame may make. */

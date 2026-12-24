@@ -431,13 +431,15 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
                     "With nothing changing the baker went from " + before + " to " + after);
             Constants.LOG.info(
                     "Playtest: {} allocation samples, {} of them in {} drawings of an animal."
-                            + " Allowed: {}, because: {}. In other packages: {}",
+                            + " Allowed: {}, because: {}. In other packages: {}. The pose list of"
+                            + " the game grew in {}",
                     garbage.samples(),
                     garbage.drawing(),
                     load.drawings,
                     garbage.allowed(),
                     RenderGarbage.reasons(),
-                    garbage.elsewhere());
+                    garbage.elsewhere(),
+                    garbage.poseList());
             require(
                     garbage.drawing() >= LEAST_SAMPLES,
                     "The recording has only "
@@ -450,6 +452,10 @@ public final class HerdCountsClientGameTest implements FabricClientGameTest {
                     "The recording shows the one box of each drawing only "
                             + boxes
                             + " times, so it can miss an object as small");
+            // For each animal it would show as often as the box, and more.
+            this.scene.check(
+                    garbage.poseList() < LEAST_ALLOWED,
+                    "The pose list grows for each animal: " + garbage.poseList() + " samples");
             this.scene.check(
                     garbage.faults().isEmpty(),
                     "The drawing makes garbage in each frame: " + garbage.faults());
