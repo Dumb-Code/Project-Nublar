@@ -48,7 +48,7 @@ public final class EditViews {
      *     edits ({@link EditRules#ownEdits})
      */
     public static EditViewPayload of(int containerId, SequencerBlockEntity sequencer) {
-        DinoData edits = sequencer.editsInSlot();
+        DinoData edits = sequencer.editsInSlot(null);
         BaseSpecies base = BaseSpecies.of(edits.getBaseDino(), SpeciesRegistry::get);
         DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
         DinoData genome = NamedVariants.withBiomeVariant(edits, EditContext.of(drive, base));

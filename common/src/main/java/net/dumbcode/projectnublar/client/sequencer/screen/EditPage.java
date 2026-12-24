@@ -60,7 +60,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The colour gene opens the {@link ColourControl} window. A colour try ({@link ColourTry}) lives
  * beside the candidate until Apply: the preview shows the candidate with the try, every other
- * control sends the candidate without it, and closing the screen drops it (F1.5 Task 20).
+ * control sends the candidate without it. Closing the screen drops it (F1.5 Task 20), and so does
+ * another drive in the slot.
  *
  * <p>The page holds the candidate genome ({@link EditCandidate}): a copy of the Sequencer's genome
  * in the form that the page writes ({@link EditForm}), which the controls change. It builds a new
@@ -265,6 +266,7 @@ final class EditPage implements SequencerPage {
     public void onShown() {
         this.shown = true;
         this.candidate.pageShown(gates());
+        this.colourTry.followBase(this.candidate.model().candidate());
         this.viewSwitch.setShown(true);
         this.preview.setShown(true);
         this.effects.visible = true;
@@ -316,7 +318,8 @@ final class EditPage implements SequencerPage {
     /**
      * Takes the Sequencer's genome as the candidate when the server synced a new one and the player
      * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive, the
-     * gene table or the species' variants changed. An accepted Apply shows the new edit slot count.
+     * gene table or the species' variants changed. Another drive drops the colour try and the
+     * dinosaur that the player only looked at. An accepted Apply shows the new edit slot count.
      * Last, the page has shown the last view of the Sequencer ({@link EditView#show}).
      */
     private void refresh() {
@@ -330,13 +333,17 @@ final class EditPage implements SequencerPage {
         this.shownSpecies = species;
         this.shownDrive = drive;
         this.shownTable = table;
-        this.candidate.followView(EditView.current(), gates());
         DinoData server = serverGenome();
+        if (this.colourTry.followDrive(drive, server)) {
+            discardLook();
+        }
+        this.candidate.followView(EditView.current(), gates());
         var answer = server != null ? this.colourTry.follow(server) : ColourTry.Answer.NONE;
         boolean followed = server != null && this.candidate.follow(server, gates());
         if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
             this.candidate.rebuild(gates());
         }
+        this.colourTry.followBase(this.candidate.model().candidate());
         Component used = ColourRules.accepted(answer, this.candidate);
         if (used != null) {
             showEvent(used, SequencerSprites.MESSAGE_ACCENT);

@@ -638,10 +638,21 @@ final class EditCandidate {
     }
 
     /**
-     * Returns the last view when its species is the base of a genome, else null. A view is of the
+     * Returns the last view when its species is the base of a model, else null. A view is of the
      * Sequencer's genome, so it says nothing of another base that the player picks or looks at. For
      * edits of another drive it is of the base that the server gives a clean genome with no pick
      * ({@code SequencerBlockEntity#editsInSlot}).
+     *
+     * @param shown a model of the page
+     */
+    @Nullable
+    EditViewPayload viewOf(EditModel shown) {
+        return viewOf(shown.candidate(), shown.sources().drive());
+    }
+
+    /**
+     * Returns the last view when it is of the base of a genome ({@link #viewOf(EditModel)}), for a
+     * genome that has no model yet.
      *
      * @param genome a genome of the page
      * @param drive the drive in the slot

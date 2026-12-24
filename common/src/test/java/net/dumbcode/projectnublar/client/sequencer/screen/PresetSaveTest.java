@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -65,6 +66,7 @@ class PresetSaveTest {
 
         assertFalse(this.save.isWaiting());
         assertEquals(MENU_ID, packet.containerId());
+        assertSame(EntityTypes.HORSE, packet.base(), "the dinosaur that the page shows");
         assertEquals(EditView.NO_VERSION, packet.viewVersion(), "a save with no view");
     }
 

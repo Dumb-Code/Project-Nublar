@@ -762,9 +762,11 @@ class ColourControlTest {
         colourTry.set(colours, genome);
 
         SaveColourPresetPacket packet =
-                ColourRules.presetPacket(7, model(colourTry.applyTo(genome), SPECIES), 12, 3);
+                ColourRules.presetPacket(
+                        7, EntityTypes.HORSE, model(colourTry.applyTo(genome), SPECIES), 12, 3);
 
         assertEquals(7, packet.containerId());
+        assertSame(EntityTypes.HORSE, packet.base());
         assertEquals(colours, packet.colours());
         assertEquals(12, packet.viewVersion());
         assertEquals(3, packet.request());
@@ -806,7 +808,8 @@ class ColourControlTest {
         DinoData unseen = genome().withLayerColours(Map.of(sornaBase, olive));
 
         SaveColourPresetPacket packet =
-                ColourRules.presetPacket(7, onThePlains(random, DriveData.EMPTY), 12, 3);
+                ColourRules.presetPacket(
+                        7, EntityTypes.HORSE, onThePlains(random, DriveData.EMPTY), 12, 3);
 
         assertEquals(Map.of(nublarBase, red, nublarBelly, olive), packet.colours());
         assertTrue(PresetSave.isEmpty(onThePlains(unseen, DriveData.EMPTY)));

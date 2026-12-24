@@ -98,6 +98,35 @@ public final class DefaultBase {
         return hasBase && (own == null || !makes(drive, own, gates)) ? base : own;
     }
 
+    /**
+     * Returns whether the server takes a request of the Edit tab that names the dinosaur which the
+     * tab shows, such as a press of Random. The named dinosaur counts only where the drive's own
+     * dinosaur is the base ({@link #forEdits}): there it must be a dinosaur that the drive can
+     * make. Where the stored edits give the base, the request passes whatever it names, and the
+     * server answers for the stored base.
+     *
+     * @param stored the Sequencer's stored Edit data
+     * @param drive the drive in the slot
+     * @param isDinosaur true for a dinosaur of the mod ({@link #isDinosaur})
+     * @param gates the editing values
+     * @param shown the dinosaur that the request names
+     * @return {@link EditVerdict#OK}, or the reason of the refusal
+     */
+    public static EditVerdict checkShown(
+            DinoData stored,
+            DriveData drive,
+            Predicate<EntityType<?>> isDinosaur,
+            EditGates gates,
+            EntityType<?> shown) {
+        EntityType<?> base = forEdits(stored, drive, isDinosaur, gates, shown);
+        if (base == shown || base == stored.getBaseDino()) {
+            return EditVerdict.OK;
+        }
+        return isDinosaur.test(shown)
+                ? EditVerdict.BASE_BELOW_CLONE_THRESHOLD
+                : EditVerdict.BASE_NOT_DINOSAUR;
+    }
+
     /** Whether Begin makes the species: it asks for some DNA also with a clone threshold of 0. */
     private static boolean makes(DriveData drive, EntityType<?> type, EditGates gates) {
         return drive.speciesHundredths(type) > 0 && clonable(drive, type, gates);

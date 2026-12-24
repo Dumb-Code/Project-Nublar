@@ -543,6 +543,99 @@ class EditCandidateTest {
     }
 
     /**
+     * The player changes a colour of an edited animal, does not press Apply, and swaps the drive.
+     * The page shows the second drive's clean animal with no colour of the first drive, neither the
+     * stored one nor the tried one, and Apply has nothing to send. The first drive put back shows
+     * the stored colour.
+     */
+    @Test
+    void aColourTryDoesNotGoOverToTheNextDrive() {
+        DriveData first = freeColourDrive();
+        this.drive = first;
+        ColourTry colourTry = new ColourTry();
+        DinoData server =
+                baseOnly().withLayerColours(Map.of(OWN_BASE, NUDGED)).withSourceDrive(DRIVE_ID);
+        EditCandidate candidate = following(server, colourTry.sending(this::recordSend));
+        refresh(candidate, colourTry, server);
+        colourTry.set(Map.of(OWN_BASE, RED), candidate.model().candidate());
+        assertEquals(server, candidate.model().candidate());
+        assertTrue(colourTry.isActive());
+
+        this.drive = first.withId(OTHER_DRIVE_ID);
+        refresh(candidate, colourTry, server);
+
+        assertFalse(colourTry.isActive(), "Apply can send the colours of the first drive");
+        DinoData shown = colourTry.applyTo(candidate.model().candidate());
+        assertEquals(baseOnly(), shown);
+        this.drive = first;
+        refresh(candidate, colourTry, server);
+        assertEquals(server, colourTry.applyTo(candidate.model().candidate()));
+        assertEquals(List.of(), this.sent);
+    }
+
+    /**
+     * Before the first edit on a drive that cannot make the stored dinosaur, the row of the
+     * Sequence tab gives the page its dinosaur. A try of one goes when the player selects another.
+     */
+    @Test
+    void aColourTryDoesNotGoOverToTheNextSelectedDinosaur() {
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.DONKEY, 1.0))
+                        .withSample(dna(EntityTypes.MULE, 1.0))
+                        .withId(OTHER_DRIVE_ID);
+        ColourTry colourTry = new ColourTry();
+        DinoData server = baseOnly().withSourceDrive(DRIVE_ID);
+        EditCandidate candidate = following(server);
+        refresh(candidate, colourTry, server);
+        colourTry.set(Map.of(OWN_BASE, RED), candidate.model().candidate());
+        refresh(candidate, colourTry, server);
+        assertTrue(colourTry.isActive(), "the try of the donkey");
+
+        this.selected = EntityTypes.MULE;
+        candidate.pageShown(GATES);
+        refresh(candidate, colourTry, server);
+
+        assertSame(EntityTypes.MULE, candidate.model().candidate().getBaseDino());
+        assertFalse(colourTry.isActive(), "the mule has the donkey's colours");
+    }
+
+    /**
+     * The colour window tells what the server knows of the dinosaur that the page shows. Here the
+     * server's view is of the donkey, whose belly follows its base. The player selected the mule,
+     * so its belly is linked to nothing and its tools take input.
+     */
+    @Test
+    void theColourWindowTakesNoLinkOfAnotherDinosaur() {
+        VariantLayer belly = VariantLayer.ownSet("belly");
+        EditView.open(MENU, answer -> {});
+        EditView.accept(
+                new EditViewPayload(
+                        MENU,
+                        3,
+                        HiddenColours.NONE,
+                        Optional.empty(),
+                        Map.of(belly, OWN_BASE),
+                        List.of()));
+        this.drive =
+                DriveData.EMPTY
+                        .withSample(dna(EntityTypes.DONKEY, 1.0))
+                        .withSample(dna(EntityTypes.MULE, 1.0))
+                        .withId(OTHER_DRIVE_ID);
+        EditCandidate candidate = following(baseOnly().withSourceDrive(DRIVE_ID));
+        candidate.pageShown(GATES);
+        assertEquals(
+                ColourNotes.linkedTo(OWN_BASE),
+                ColourNotes.linkedLine(candidate.viewOf(candidate.model()), belly));
+
+        this.selected = EntityTypes.MULE;
+        candidate.pageShown(GATES);
+
+        assertSame(EntityTypes.MULE, candidate.model().candidate().getBaseDino());
+        assertNull(ColourNotes.linkedLine(candidate.viewOf(candidate.model()), belly));
+    }
+
+    /**
      * The server's view names no species. For edits of another drive it is of the dinosaur that the
      * server gives with no selection, so a dinosaur that the player selected has no view: its
      * Variant row must not show the named variants of another one.
@@ -1466,10 +1559,17 @@ class EditCandidateTest {
         return candidate;
     }
 
-    /** One refresh of the page: the try sees the client's genome first, then the candidate. */
-    private static void refresh(EditCandidate candidate, ColourTry colourTry, DinoData client) {
+    /**
+     * One refresh of the page: the try sees the drive in the slot and the client's genome first,
+     * then the candidate, whose dinosaur the try sees last.
+     */
+    private void refresh(EditCandidate candidate, ColourTry colourTry, DinoData client) {
+        colourTry.followDrive(this.drive, client);
         colourTry.follow(client);
-        candidate.follow(client, GATES);
+        if (!candidate.follow(client, GATES) && this.drive != candidate.model().sources().drive()) {
+            candidate.rebuild(GATES);
+        }
+        colourTry.followBase(candidate.model().candidate());
     }
 
     /** The genome that the server saved for the first send, with a nudged red. */

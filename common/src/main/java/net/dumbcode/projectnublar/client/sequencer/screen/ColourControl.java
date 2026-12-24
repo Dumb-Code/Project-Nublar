@@ -9,10 +9,11 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
-import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu.ColourButton;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
+import net.dumbcode.projectnublar.network.c2s.ColourButtonPayload;
 import net.dumbcode.projectnublar.network.c2s.SaveColourPresetPacket;
 import net.dumbcode.projectnublar.network.s2c.EditAnswerPayload;
 import net.dumbcode.projectnublar.network.s2c.EditViewPayload;
@@ -32,6 +33,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -140,6 +142,10 @@ final class ColourControl {
     private final List<ChipButton> chips;
     private @Nullable EditModel model;
     private @Nullable EditModel candidateModel;
+
+    /** The server's last view when the window took it ({@link #follow}), of any dinosaur. */
+    private @Nullable EditViewPayload latestView;
+
     private Map<VariantLayer, LayerColour> colours = Map.of();
     private List<VariantLayer> keys = List.of();
     private boolean locked;
@@ -219,9 +225,10 @@ final class ColourControl {
                 screen.addPageWidget(
                         new ColourRows.LayerList(contrast.dimText(), this::selectLayer));
         this.presets = screen.addPageWidget(new ColourRows.PresetList(this::loadPreset));
-        this.natural = screen.addPageWidget(button("natural", 43, () -> press(Roll.NATURAL)));
-        this.random = screen.addPageWidget(button("random", 43, () -> press(Roll.RANDOM)));
-        this.reset = screen.addPageWidget(button("reset", 35, () -> press(Roll.RESET)));
+        this.natural =
+                screen.addPageWidget(button("natural", 43, () -> press(ColourButton.NATURAL)));
+        this.random = screen.addPageWidget(button("random", 43, () -> press(ColourButton.RANDOM)));
+        this.reset = screen.addPageWidget(button("reset", 35, () -> press(ColourButton.RESET)));
         this.apply = screen.addPageWidget(button("apply", APPLY_WIDTH, page::applyColours));
         this.save = screen.addPageWidget(button("save", 68, this::savePreset));
         this.chips = List.of(this.natural, this.random, this.reset, this.save);
@@ -385,10 +392,11 @@ final class ColourControl {
         if (isBusy() != this.busyShown) {
             updateVisibility();
         }
-        EditViewPayload view = EditView.current();
-        if (shown == this.model && candidate == this.candidateModel && view == this.notes.view()) {
+        EditViewPayload latest = EditView.current();
+        if (shown == this.model && candidate == this.candidateModel && latest == this.latestView) {
             return;
         }
+        this.latestView = latest;
         this.model = shown;
         this.candidateModel = candidate;
         this.colours = shown.candidate().layerColours();
@@ -403,7 +411,8 @@ final class ColourControl {
         this.morePips = extra > 0 ? Component.literal("+" + extra) : Component.empty();
         this.usage = GeneGrid.usage(shown);
         VariantLayer layer = this.state.selected();
-        this.notes.follow(view, layer, this.locked);
+        // The notes are of the shown dinosaur alone: the server's view can be of another one.
+        this.notes.follow(this.page.candidate().viewOf(candidate), layer, this.locked);
         showRows(shown);
         int startRgb = ColourRules.startRgb(shown, layer);
         this.layerTools.follow(layer, selectedColour(), startRgb, this.notes.lock());
@@ -463,7 +472,7 @@ final class ColourControl {
         // The next frame shows the whole window again.
         this.candidateModel = null;
         // A click on the wheel can come before it, so the tools take the new layer now.
-        this.notes.follow(EditView.current(), key, this.locked);
+        this.notes.follow(this.notes.view(), key, this.locked);
         EditModel shown = this.model;
         if (shown != null) {
             int startRgb = ColourRules.startRgb(shown, key);
@@ -481,10 +490,13 @@ final class ColourControl {
         }
     }
 
-    private void press(Roll roll) {
-        var gameMode = Minecraft.getInstance().gameMode;
-        if (gameMode != null) {
-            gameMode.handleInventoryButtonClick(this.containerId, roll.button.getId());
+    /**
+     * Asks the server for a colour try of the shown dinosaur; with none there is nothing to ask.
+     */
+    private void press(ColourButton button) {
+        EntityType<?> base = this.model == null ? null : this.model.candidate().getBaseDino();
+        if (base != null) {
+            Services.NETWORK.sendToServer(new ColourButtonPayload(this.containerId, button, base));
         }
     }
 
@@ -847,19 +859,6 @@ final class ColourControl {
     }
 
     // ---- Parts ---------------------------------------------------------------------------------
-
-    /** The three colour buttons and their menu buttons (F1.5 Task 11). */
-    private enum Roll {
-        NATURAL(SequencerMenu.MenuButton.COLOUR_NATURAL),
-        RANDOM(SequencerMenu.MenuButton.COLOUR_RANDOM),
-        RESET(SequencerMenu.MenuButton.COLOUR_RESET);
-
-        private final SequencerMenu.MenuButton button;
-
-        Roll(SequencerMenu.MenuButton button) {
-            this.button = button;
-        }
-    }
 
     /** A button in the cut-corner chip that plays the vanilla click, as each colour button does. */
     static class ChipButton extends TextButton {

@@ -180,6 +180,9 @@ public final class GeneTestInit {
                 "astalerefusalsyncsthegenomeandtheretryisstored",
                 () -> EditViewGameTests::aStaleRefusalSyncsTheGenomeAndTheRetryIsStored);
         TEST_FUNCTIONS.register(
+                "awishofanotherdriveisrefusedalsoonthenewview",
+                () -> EditViewGameTests::aWishOfAnotherDriveIsRefusedAlsoOnTheNewView);
+        TEST_FUNCTIONS.register(
                 "apresetofanoldversionisrefused",
                 () -> EditViewGameTests::aPresetOfAnOldVersionIsRefused);
         TEST_FUNCTIONS.register(
@@ -291,6 +294,15 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "apresetonanotherdriveisunderitsowndinosaur",
                 () -> ColourButtonGameTests::aPresetOnAnotherDriveIsUnderItsOwnDinosaur);
+        TEST_FUNCTIONS.register(
+                "arollisforthedinosaurthatthepageshows",
+                () -> ColourButtonGameTests::aRollIsForTheDinosaurThatThePageShows);
+        TEST_FUNCTIONS.register(
+                "apresetisunderthedinosaurthatthepageshows",
+                () -> ColourButtonGameTests::aPresetIsUnderTheDinosaurThatThePageShows);
+        TEST_FUNCTIONS.register(
+                "onitsowndrivethestoreddinosaurdecides",
+                () -> ColourButtonGameTests::onItsOwnDriveTheStoredDinosaurDecides);
         // The skin set of the fossil biome (F2.4).
         TEST_FUNCTIONS.register(
                 "avelociraptorfromdesertfossilsisnublarandonefrombadlandsfossilsissorna",

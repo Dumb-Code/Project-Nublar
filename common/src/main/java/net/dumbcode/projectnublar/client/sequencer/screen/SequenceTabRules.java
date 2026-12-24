@@ -85,6 +85,23 @@ final class SequenceTabRules {
     }
 
     /**
+     * Returns true when an entry shrank or went between two values of the drive slot. A run only
+     * adds DNA, so the slot then holds another drive.
+     *
+     * @param before the drive's data before the slot update
+     * @param after the drive's data after it
+     */
+    static boolean lostDna(DriveData before, DriveData after) {
+        for (String id : before.ids()) {
+            if (after.percentHundredths(id) < before.percentHundredths(id)
+                    || after.entry(id) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns what one run added between two values of the same drive, or null. A run adds one
      * sample, so the entries that grow are all of one animal and none shrinks or goes. When several
      * grow (a sample of every variant), the gain names the animal alone and has the largest gain of
@@ -100,11 +117,8 @@ final class SequenceTabRules {
         if (before.hasId() && !before.id().equals(after.id())) {
             return null;
         }
-        for (String id : before.ids()) {
-            if (after.percentHundredths(id) < before.percentHundredths(id)
-                    || after.entry(id) == null) {
-                return null;
-            }
+        if (lostDna(before, after)) {
+            return null;
         }
         DriveGain found = null;
         for (String id : after.ids()) {

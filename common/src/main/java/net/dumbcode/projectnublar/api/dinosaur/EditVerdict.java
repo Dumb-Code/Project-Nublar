@@ -10,7 +10,7 @@ public enum EditVerdict {
     OK,
     /**
      * The screen made the wish or the preset on an older view of the Sequencer: the drive data in
-     * the slot or the rules changed since (D927). The packet's handler refuses it before the check.
+     * the slot or the rules changed since (D927). The server refuses it before the check.
      */
     STALE_VIEW,
     /** A share or a gene value is not a number: NaN or infinite. */

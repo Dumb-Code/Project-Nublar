@@ -191,15 +191,66 @@ class DefaultBaseTest {
         assertSame(donkey, forEdits(new DinoData(), other.withId(SLOT), null), "no base at all");
     }
 
+    /**
+     * A request names the dinosaur that the Edit tab shows. While the drive's own dinosaur is the
+     * base, each dinosaur that the drive can make passes, the second by id too. One that is not on
+     * the drive or has too little DNA there, and an animal that is no dinosaur, are refused.
+     */
+    @Test
+    void aRequestForADinosaurThatTheDriveCannotMakeIsRefused() {
+        EntityType<?> horse = EntityTypes.HORSE;
+        EntityType<?> donkey = EntityTypes.DONKEY;
+        DinoData edits = edits(EntityTypes.CAMEL, true);
+        DriveData both = drive(donkey, 1.0, horse, 1.0);
+
+        assertSame(EditVerdict.OK, checkShown(edits, both, donkey));
+        assertSame(EditVerdict.OK, checkShown(edits, both, horse));
+        assertSame(
+                EditVerdict.BASE_BELOW_CLONE_THRESHOLD,
+                checkShown(edits, both, EntityTypes.CAMEL),
+                "the dinosaur of the stored edits is not on the drive");
+        assertSame(
+                EditVerdict.BASE_BELOW_CLONE_THRESHOLD,
+                checkShown(edits, drive(donkey, 1.0, horse, 0.49), horse));
+        assertSame(
+                EditVerdict.BASE_NOT_DINOSAUR,
+                checkShown(edits, drive(donkey, 1.0, EntityTypes.PIG, 1.0), EntityTypes.PIG));
+    }
+
+    /**
+     * Where the stored edits give the base, a request passes whatever dinosaur it names: on their
+     * own drive, and on another drive that can make their base or can make no dinosaur.
+     */
+    @Test
+    void theStoredBaseDecidesWhateverTheRequestNames() {
+        EntityType<?> horse = EntityTypes.HORSE;
+        EntityType<?> donkey = EntityTypes.DONKEY;
+        DriveData both = drive(donkey, 1.0, horse, 1.0);
+
+        assertSame(EditVerdict.OK, checkShown(edits(horse, false), both, donkey), "own drive");
+        assertSame(EditVerdict.OK, checkShown(edits(horse, true), both, donkey), "another drive");
+        assertSame(
+                EditVerdict.OK,
+                checkShown(edits(horse, true), drive(donkey, 0.4, horse, 0.4), donkey),
+                "a drive that makes none");
+    }
+
+    private static EditVerdict checkShown(DinoData edits, DriveData drive, EntityType<?> shown) {
+        return DefaultBase.checkShown(
+                edits, drive.withId(SLOT), DefaultBaseTest::isDinosaur, GATES, shown);
+    }
+
     /** Edits of the first drive, or of the drive in the slot, on a drive with an id. */
     private static @Nullable EntityType<?> forEdits(
             EntityType<?> base,
             boolean ofAnotherDrive,
             DriveData drive,
             @Nullable EntityType<?> selected) {
-        DinoData edits =
-                DefaultBase.cleanGenome(base).withSourceDrive(ofAnotherDrive ? FIRST : SLOT);
-        return forEdits(edits, drive.withId(SLOT), selected);
+        return forEdits(edits(base, ofAnotherDrive), drive.withId(SLOT), selected);
+    }
+
+    private static DinoData edits(EntityType<?> base, boolean ofAnotherDrive) {
+        return DefaultBase.cleanGenome(base).withSourceDrive(ofAnotherDrive ? FIRST : SLOT);
     }
 
     private static @Nullable EntityType<?> forEdits(

@@ -7,11 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +23,8 @@ import org.junit.jupiter.api.Test;
  * The colour try's wait for its Apply (F1.5b Task 16, D927): the wait ends at the server's answer
  * to that very send, and the next synced genome after an {@code OK} is the saved one, also when the
  * server stored another colour than the one sent. A sync before the answer, such as another
- * player's edit, never ends the wait.
+ * player's edit, never ends the wait. And the drive of the try: it goes with the drive that it was
+ * made on, and with its dinosaur.
  */
 class ColourTryTest {
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
@@ -31,6 +36,11 @@ class ColourTryTest {
 
     private static final LayerColour GREEN = LayerColour.of(0x3A5F2B);
     private static final int VIEW_VERSION = 4;
+
+    /** The ids of two drives. */
+    private static final UUID FIRST = new UUID(0L, 1L);
+
+    private static final UUID SECOND = new UUID(0L, 2L);
 
     private final ColourTry colourTry = new ColourTry();
 
@@ -212,6 +222,137 @@ class ColourTryTest {
 
         assertTrue(this.colourTry.isActive(), "the refusal lost the red");
         assertEquals(Map.of(BASE, RED), this.colourTry.colours(stored));
+    }
+
+    /**
+     * A try goes when another drive is in the slot, also after an empty slot. It stays for an empty
+     * slot, for the same drive put back, and while that drive gets more DNA.
+     */
+    @Test
+    void anotherDriveDropsTheTry() {
+        DriveData first = horseDrive(0.8).withId(FIRST);
+        DriveData second = horseDrive(0.8).withId(SECOND);
+        followDrive(first);
+        tryGreen();
+
+        assertFalse(followDrive(DriveData.EMPTY));
+        assertTrue(this.colourTry.isActive(), "an empty slot dropped the try");
+        assertFalse(followDrive(horseDrive(0.9).withId(FIRST)));
+        assertTrue(this.colourTry.isActive(), "the same drive with more DNA dropped the try");
+        int version = this.colourTry.version();
+        assertTrue(followDrive(second));
+        assertFalse(this.colourTry.isActive(), "the try went over to the second drive");
+        assertTrue(this.colourTry.version() != version, "the preview keeps the old colours");
+
+        tryGreen();
+        followDrive(DriveData.EMPTY);
+        assertTrue(followDrive(first));
+        assertFalse(this.colourTry.isActive(), "the try went over through an empty slot");
+        tryGreen();
+        assertTrue(followDrive(horseDrive(0.8)), "a drive with no id is another one");
+        assertFalse(this.colourTry.isActive());
+    }
+
+    /**
+     * A drive that went in after the screen opened has no id until the first Apply. It keeps the
+     * try when it gets its id, a preset or more DNA; another drive drops the try, with an id or
+     * with none.
+     */
+    @Test
+    void aDriveThatGetsItsIdKeepsTheTry() {
+        DriveData unnamed = horseDrive(0.8);
+        followDrive(unnamed);
+        tryGreen();
+
+        DriveData withPreset = unnamed.withColourPreset(EntityTypes.HORSE, Map.of(BASE, RED));
+        followDrive(withPreset);
+        DriveData grown = withPreset.withSample(horse(0.1));
+        followDrive(grown);
+        followDrive(grown.withId(FIRST));
+        assertTrue(this.colourTry.isActive(), "a change of the same drive dropped the try");
+
+        ColourTry named = new ColourTry();
+        named.followDrive(unnamed, null);
+        named.set(Map.of(BASE, GREEN), genome(Map.of()));
+        named.followDrive(horseDrive(0.9).withId(SECOND), null);
+        assertFalse(named.isActive(), "another drive with an id took the try");
+
+        ColourTry bare = new ColourTry();
+        bare.followDrive(unnamed, null);
+        bare.set(Map.of(BASE, GREEN), genome(Map.of()));
+        bare.followDrive(horseDrive(0.7), null);
+        assertFalse(bare.isActive(), "another drive with no id took the try");
+    }
+
+    /**
+     * The screen opens with an empty slot and shows the stored edits, on which a donor swatch can
+     * start a try. The drive of those edits keeps it and any other drops it. Edits of an old save
+     * name no drive, so each drive keeps it.
+     */
+    @Test
+    void aTryInAnEmptySlotIsOfTheDriveOfTheStoredEdits() {
+        DinoData edits = genome(Map.of()).withSourceDrive(FIRST);
+        for (boolean own : new boolean[] {true, false}) {
+            ColourTry fresh = new ColourTry();
+            fresh.followDrive(DriveData.EMPTY, edits);
+            fresh.set(Map.of(BASE, GREEN), edits);
+            fresh.followDrive(horseDrive(0.8).withId(own ? FIRST : SECOND), edits);
+            assertEquals(own, fresh.isActive(), "own drive: " + own);
+        }
+        ColourTry old = new ColourTry();
+        old.set(Map.of(BASE, GREEN), genome(Map.of()));
+        old.followDrive(horseDrive(0.8).withId(SECOND), genome(Map.of()));
+        assertTrue(old.isActive(), "edits of no drive");
+    }
+
+    /** Apply waits for its answer while the drive is swapped: the answer ends the wait. */
+    @Test
+    void aSwapWhileApplyWaitsLeavesNoTryAndTheAnswerEndsTheWait() {
+        DinoData stored = genome(Map.of());
+        followDrive(horseDrive(0.8).withId(FIRST));
+        int number = apply(Map.of(BASE, RED), stored);
+
+        followDrive(horseDrive(0.8).withId(SECOND));
+        assertTrue(this.colourTry.isAwaited(), "the send has no answer yet");
+        assertEquals(
+                ColourTry.Answer.REFUSED,
+                this.colourTry.answered(number, EditVerdict.STALE_VIEW, stored));
+
+        assertFalse(this.colourTry.isActive(), "the refusal brought the try back");
+        assertFalse(this.colourTry.isAwaited());
+    }
+
+    /** The page goes over to another dinosaur: a try is of the dinosaur that it was made on. */
+    @Test
+    void anotherDinosaurDropsTheTry() {
+        DinoData horse = EditModel.cleanGenome(EntityTypes.HORSE);
+        this.colourTry.set(Map.of(BASE, GREEN), horse);
+
+        this.colourTry.followBase(horse.copy());
+        assertTrue(this.colourTry.isActive());
+        this.colourTry.followBase(EditModel.cleanGenome(EntityTypes.DONKEY));
+        assertFalse(this.colourTry.isActive(), "the donkey got the colours of the horse");
+    }
+
+    private boolean followDrive(DriveData drive) {
+        return this.colourTry.followDrive(drive, null);
+    }
+
+    private void tryGreen() {
+        this.colourTry.set(Map.of(BASE, GREEN), genome(Map.of()));
+        assertTrue(this.colourTry.isActive());
+    }
+
+    /** A drive with no id and a share of the horse's DNA, from 0 to 1. */
+    private static DriveData horseDrive(double share) {
+        return DriveData.EMPTY.withSample(horse(share));
+    }
+
+    private static DNAData horse(double share) {
+        DNAData dna = new DNAData();
+        dna.setEntityType(EntityTypes.HORSE);
+        dna.setDnaPercentage(share);
+        return dna;
     }
 
     /** Sets a try of {@code colours} and applies it, as Apply does; returns the send's number. */

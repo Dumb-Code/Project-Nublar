@@ -6,20 +6,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The colour try of a page: the layer colours that the preview shows and that only Apply sends, the
  * selected layer and the swap of the donor swatches. The page keeps one for its screen, so closing
- * the window keeps it and closing the screen drops it. One Apply at a time: Apply notes the colours
- * and the number of the send that it waits for, and while they wait Apply is off ({@link
- * #isAwaited}) and the page sends nothing else: the server can store other colours than the sent
- * ones, so the page's candidate holds a later release until they come ({@link #sending}, {@link
- * EditCandidate}). That release goes out as soon as the saved genome is there, and the try follows
- * its colours, so a donor that left while Apply waited takes its applied swatch out of the try.
+ * the window keeps it and closing the screen drops it. A try goes with the drive and the dinosaur
+ * that it was made on, as the edits do: another drive in the slot drops it ({@link #followDrive}),
+ * and so does another dinosaur on the page ({@link #followBase}). One Apply at a time: Apply notes
+ * the colours and the number of the send that it waits for, and while they wait Apply is off
+ * ({@link #isAwaited}) and the page sends nothing else: the server can store other colours than the
+ * sent ones, so the page's candidate holds a later release until they come ({@link #sending},
+ * {@link EditCandidate}). That release goes out as soon as the saved genome is there, and the try
+ * follows its colours, so a donor that left while Apply waited takes its applied swatch out of the
+ * try.
  *
  * <p>The wait ends at the server's answer to that very send ({@link #answered}, F1.5b Task 16): a
  * refusal ends it and keeps the try; {@code OK} marks the try as saved, and the next genome that
@@ -52,6 +58,12 @@ final class ColourTry {
      * #followSend}).
      */
     private @Nullable Map<VariantLayer, LayerColour> justSaved;
+
+    /** The drive that was in the slot last ({@link #followDrive}); empty before the first one. */
+    private DriveData drive = DriveData.EMPTY;
+
+    /** The dinosaur that the try was made on ({@link #set}); null for none. */
+    private @Nullable EntityType<?> base;
 
     private @Nullable VariantLayer selected;
     private boolean swapped;
@@ -93,7 +105,62 @@ final class ColourTry {
         }
         boolean isHeld = this.sent == null && copy.equals(genome.layerColours());
         this.colours = isHeld ? null : Map.copyOf(copy);
+        this.base = genome.getBaseDino();
         this.version++;
+    }
+
+    /**
+     * Follows the drive in the slot: another drive drops the try, so Apply never stores the colours
+     * of one drive on the next. An empty slot keeps it, because the same drive can come back; so
+     * does the same drive with more DNA or with its new id. With no drive yet since the screen
+     * opened, the try is of the stored edits, which name their drive. The page calls it in each
+     * refresh, also while another tab shows, and the same value is one reference compare.
+     *
+     * @param next the drive in the slot, {@link DriveData#EMPTY} for none
+     * @param server the Sequencer's genome as the client has it, or null when the block is gone
+     * @return true when another drive came
+     */
+    boolean followDrive(DriveData next, @Nullable DinoData server) {
+        DriveData last = this.drive;
+        if (next == last || next.equals(DriveData.EMPTY)) {
+            return false;
+        }
+        this.drive = next;
+        boolean isSame =
+                last.equals(DriveData.EMPTY)
+                        ? server == null || !EditRules.isOfAnotherDrive(server, next)
+                        : isSameDrive(last, next);
+        if (!isSame) {
+            drop();
+        }
+        return !isSame;
+    }
+
+    /**
+     * Whether two values of the slot are of one drive. A drive that went in after the screen opened
+     * has no id until the first edit on it, and that edit gives the id and changes nothing else on
+     * the drive.
+     */
+    private static boolean isSameDrive(DriveData last, DriveData next) {
+        if (last.hasId()) {
+            return last.id().equals(next.id());
+        }
+        return next.id()
+                .map(id -> next.equals(last.withId(id)))
+                .orElseGet(() -> !SequenceTabRules.lostDna(last, next));
+    }
+
+    /**
+     * Follows the dinosaur of the page: a try of another dinosaur goes. The page changes its
+     * dinosaur with no pick on a drive that cannot make the one of the stored edits: with the row
+     * that the Sequence tab selects, or when that drive gets enough DNA.
+     *
+     * @param genome the candidate genome
+     */
+    void followBase(DinoData genome) {
+        if (this.base != genome.getBaseDino()) {
+            drop();
+        }
     }
 
     /** Drops the try; colours that Apply sent still wait for the server's answer. */

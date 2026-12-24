@@ -63,6 +63,7 @@ import net.minecraft.world.item.ItemStack;
  * <ul>
  *   <li>{@code awishofanoldversionisrefusedandgetstheview}
  *   <li>{@code astalerefusalsyncsthegenomeandtheretryisstored}
+ *   <li>{@code awishofanotherdriveisrefusedalsoonthenewview}
  *   <li>{@code apresetofanoldversionisrefused}
  *   <li>{@code twoeditsinarowbothpass}
  *   <li>{@code otherdrivedataraisetheversion}
@@ -172,6 +173,37 @@ public final class EditViewGameTests {
     }
 
     /**
+     * A wish that names its drive, as one made from stored edits does, is of that drive. With
+     * another drive in the slot it is refused with {@link EditVerdict#STALE_VIEW}, also when the
+     * screen sends it with the new view, and the stored edits stay. The same wish with no drive, or
+     * with the drive in the slot, is stored.
+     */
+    public static void aWishOfAnotherDriveIsRefusedAlsoOnTheNewView(GameTestHelper helper) {
+        DriveData first = speedDrive();
+        SequencerBlockEntity sequencer = place(helper, first);
+        ServerPlayer player = openScreen(helper, sequencer);
+        send(player, sequencer, speedEdit(SMALL_EDIT), sequencer.viewVersion(), 1);
+        DinoData stored = sequencer.getDinoData().copy();
+        DriveData second = speedDrive();
+        insertDrive(sequencer, second);
+        int from = sentTo(player).size();
+
+        DinoData late = speedEdit(SMALLER_EDIT).withSourceDrive(first.id().orElseThrow());
+        send(player, sequencer, late, sequencer.viewVersion(), 2);
+        assertAnswers(helper, player, from, answer(player, 2, EditVerdict.STALE_VIEW));
+        assertUnchanged(helper, sequencer, stored);
+
+        DinoData own = speedEdit(SMALLER_EDIT).withSourceDrive(second.id().orElseThrow());
+        for (DinoData wish : List.of(speedEdit(SMALL_EDIT), own)) {
+            from = sentTo(player).size();
+            send(player, sequencer, wish, sequencer.viewVersion(), 3);
+            assertAnswers(helper, player, from, answer(player, 3, EditVerdict.OK));
+            assertStored(helper, sequencer, second, wish);
+        }
+        helper.succeed();
+    }
+
+    /**
      * The drive is swapped between the send of "Save preset" and its handling, and both drives
      * allow the preset: it is refused, and neither drive holds it. The new drive reaches the player
      * before the new view, so a retry on that view is made on the new drive.
@@ -192,7 +224,8 @@ public final class EditViewGameTests {
         }
         int from = sentTo(player).size();
 
-        new SaveColourPresetPacket(menuId(player), GREEN_BASE, seen, 4)
+        new SaveColourPresetPacket(
+                        menuId(player), EntityInit.TYRANNOSAURUS_REX.get(), GREEN_BASE, seen, 4)
                 .handle(player, SpeciesRegistry::get);
 
         assertAnswers(
@@ -286,7 +319,8 @@ public final class EditViewGameTests {
         helper.assertValueEqual(sequencer.viewVersion(), version, "the version after the id");
 
         int from = sentTo(player).size();
-        new SaveColourPresetPacket(menuId(player), GREEN_BASE, version, 1)
+        new SaveColourPresetPacket(
+                        menuId(player), EntityInit.TYRANNOSAURUS_REX.get(), GREEN_BASE, version, 1)
                 .handle(player, SpeciesRegistry::get);
         helper.assertValueEqual(
                 payloads(player, from, EditAnswerPayload.class).getFirst().verdict(),

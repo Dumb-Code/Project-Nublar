@@ -685,7 +685,12 @@ public final class ApplyColourGameTests {
             Function<EntityType<?>, SpeciesData> species,
             int number) {
         int menuId = player.containerMenu.containerId;
-        new SaveColourPresetPacket(menuId, colours, sequencer.viewVersion(), number)
+        new SaveColourPresetPacket(
+                        menuId,
+                        sequencer.getDinoData().getBaseDino(),
+                        colours,
+                        sequencer.viewVersion(),
+                        number)
                 .handle(player, species);
     }
 
