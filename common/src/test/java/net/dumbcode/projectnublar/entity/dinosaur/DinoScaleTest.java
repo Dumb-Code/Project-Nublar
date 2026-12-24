@@ -1,48 +1,51 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import net.dumbcode.projectnublar.TestBootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 /**
- * The size of an animal ({@link Dinosaur#scaleFactor(double, int, float)}): the render scale, which the renderer
- * applies by hand with the scale switch off and the {@code SCALE} attribute holds with it on. An adult is the species
- * offset times the size factor ({@code 1 + SIZE gene / 100}, times the rolled size; F1.5); the growth stages 1 to 3
- * are a quarter, a half and three quarters of that. Before F1.5 an adult was the gene / 100 plus the offset.
+ * The drawn size of an animal ({@link Dinosaur#scaleFactor(float, double)}): the species' render
+ * offset times the size ratio, the height in use against the species' base height (F2.1). The size
+ * ratio holds the size factor of the genome and the growth, so there are no growth stage steps. And
+ * the click target of a small animal ({@link Dinosaur#pickRadius}).
  */
 class DinoScaleTest {
+    private static final float TOLERANCE = 1.0E-6F;
 
-    /** The static call loads {@link Dinosaur}, whose entity superclasses need vanilla's registries. */
+    /** The static calls load {@link Dinosaur}, whose superclasses need vanilla's registries. */
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
     }
 
     @Test
-    void adultIsTheOffsetTimesTheSizeFactor() {
+    void anAdultOfTheBaseHeightHasTheRenderOffset() {
+        assertEquals(2.5F, Dinosaur.scaleFactor(2.5F, 1.0), TOLERANCE);
+    }
+
+    @Test
+    void theDrawnSizeIsTheOffsetTimesTheSizeRatio() {
         // The additive form of 1.20.1 gave 2.5 here (0.5 + 2.0).
-        assertEquals(3.0F, Dinosaur.scaleFactor(1.5, 4, 2.0F));
+        assertEquals(3.0F, Dinosaur.scaleFactor(2.0F, 1.5), TOLERANCE);
     }
 
     @Test
-    void babyIsAQuarterOfAdult() {
-        assertEquals(0.375F, Dinosaur.scaleFactor(1.5, 1, 1.0F));
+    void theDrawnSizeOfAHalfHeightAnimalIsHalfTheAdults() {
+        assertEquals(0.8F, Dinosaur.scaleFactor(1.6F, 0.5), TOLERANCE);
     }
 
     @Test
-    void juvenileIsHalf() {
-        assertEquals(0.75F, Dinosaur.scaleFactor(1.5, 2, 1.0F));
+    void aVelociraptorHatchlingIsEightPercentOfTheAdult() {
+        assertEquals(0.048F, Dinosaur.scaleFactor(0.6F, 0.08), TOLERANCE);
     }
 
     @Test
-    void subAdultIsThreeQuarters() {
-        assertEquals(1.125F, Dinosaur.scaleFactor(1.5, 3, 1.0F));
-    }
-
-    @Test
-    void zeroGeneGivesTheSpeciesOffset() {
-        assertEquals(2.5F, Dinosaur.scaleFactor(1.0, 4, 2.5F));
+    void theClickTargetIsAtLeastAQuarterBlockWide() {
+        assertEquals(0.098F, Dinosaur.pickRadius(0.054F), TOLERANCE);
+        assertEquals(0F, Dinosaur.pickRadius(0.25F), TOLERANCE);
+        assertEquals(0F, Dinosaur.pickRadius(1.5F), TOLERANCE);
     }
 }

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anadultbrachiosaurusreachesafeederinaonewidealcove",
+  "function": "projectnublar:anadultbrachiosaurusreachesafeederinaonewidealcove",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

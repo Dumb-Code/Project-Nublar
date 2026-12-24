@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "movement.jump_gap_ticks",
+  "value": "60"
+}

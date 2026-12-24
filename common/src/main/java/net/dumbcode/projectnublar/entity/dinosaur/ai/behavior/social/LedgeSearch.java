@@ -1,0 +1,293 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The search of one swimmer for its way out of the water: a path onto the nearest dry ledge that it
+ * can kick itself onto (D384, {@link ClimbOut}).
+ *
+ * <p>One search looks for a path to the few ledges that are nearest. It remembers the ledges that
+ * did not work, so the next search goes on after them: an animal that finds none does not move. It
+ * also remembers where a way out failed, because the ledges behind that place have the same way. An
+ * exit where it only waited comes after the others. It forgets all this when the animal is at
+ * another place, or when all ledges were tried.
+ */
+final class LedgeSearch {
+    /** How far from the animal the search goes, in blocks. */
+    private static final int BLOCKS_OUT = 12;
+
+    private static final int BLOCKS_UP = 6;
+
+    /** The ledges of one search, and the most path searches that it costs. */
+    private static final int MAX_LEDGES = 6;
+
+    /** An animal that is nearer than this to a place is still there, in blocks (start value). */
+    private static final int SAME_PLACE_BLOCKS = 2;
+
+    /**
+     * An animal nearer than this to its exit can be waiting there, in blocks on each level axis.
+     */
+    private static final double AT_EXIT_BLOCKS = 3;
+
+    private final Dinosaur animal;
+
+    /** The ledges with no good path onto them. */
+    private final LongSet failedLedges = new LongOpenHashSet();
+
+    /** The exits ({@link #findExit}) where the animal did not get out of the water. */
+    private final Set<Vec3> failedExits = new HashSet<>();
+
+    /** The exits where the animal waited for others: good ones, but taken last. */
+    private final Set<Vec3> busyExits = new HashSet<>();
+
+    /** Where the animal was when it got the last path, or when the lists of failures began. */
+    private BlockPos place = BlockPos.ZERO;
+
+    /** The exit of the last path, until the animal climbs or searches again. */
+    private @Nullable Vec3 lastExit;
+
+    /** Whether a kick was refused since the last path. */
+    private boolean wasKickRefused;
+
+    LedgeSearch(Dinosaur animal) {
+        this.animal = animal;
+    }
+
+    /** Notes a try to climb: with one that starts, the last path was good. */
+    void noteKick(boolean hasStarted) {
+        if (hasStarted) {
+            this.lastExit = null;
+        } else {
+            this.wasKickRefused = true;
+        }
+    }
+
+    /**
+     * Looks for the shortest path to one of the nearest dry ledges. Loads no chunk. It costs one
+     * path search, and one more for each path over an exit that failed or was busy before: at most
+     * {@value #MAX_LEDGES}. A path over a busy exit is the answer when these ledges have no other.
+     *
+     * @return the path, or {@code null} for none
+     */
+    @Nullable
+    Path findPath() {
+        this.noteEndOfLastWay();
+        Set<BlockPos> ledges = this.findNextLedges();
+        boolean areLast = ledges.size() < MAX_LEDGES;
+        Path busyWay = null;
+        // The count ends the loop when the navigation gives an old path back, as it does in a kick.
+        for (int i = 0; i < MAX_LEDGES && !ledges.isEmpty(); i++) {
+            Path path = this.animal.getNavigation().createPath(ledges, 0);
+            if (path == null || !path.canReach()) {
+                break;
+            }
+            Vec3 exit = this.findExit(path);
+            if (exit != null && !this.failedExits.contains(exit)) {
+                if (!this.busyExits.contains(exit)) {
+                    return this.take(path);
+                }
+                if (busyWay == null) {
+                    busyWay = path;
+                }
+            }
+            ledges.remove(path.getTarget());
+            this.failedLedges.add(path.getTarget().asLong());
+        }
+        ledges.forEach(ledge -> this.failedLedges.add(ledge.asLong()));
+        if (areLast) {
+            // All were tried: the next search begins with the nearest again.
+            this.forget();
+        }
+        return busyWay == null ? null : this.take(busyWay);
+    }
+
+    /** Notes a path as the way that the animal takes now. */
+    private Path take(Path path) {
+        this.lastExit = this.findExit(path);
+        this.place = this.animal.blockPosition();
+        return path;
+    }
+
+    /** The nearest ledges that did not fail yet, at most {@value #MAX_LEDGES}. */
+    private Set<BlockPos> findNextLedges() {
+        Heights heights = Heights.ofBank(this.animal);
+        BlockPos middle = this.animal.blockPosition();
+        PathNavigationRegion region =
+                new PathNavigationRegion(
+                        this.animal.level(),
+                        middle.offset(-BLOCKS_OUT, -BLOCKS_UP, -BLOCKS_OUT),
+                        middle.offset(BLOCKS_OUT, BLOCKS_UP, BLOCKS_OUT));
+        Predicate<BlockState> readAsAir = ThinCover.readAsAir(this.animal);
+        Set<BlockPos> ledges = new HashSet<>();
+        for (BlockPos pos : BlockPos.withinManhattan(middle, BLOCKS_OUT, BLOCKS_UP, BLOCKS_OUT)) {
+            if (isLedge(region, pos, heights, readAsAir)
+                    && !this.failedLedges.contains(pos.asLong())
+                    && LabHatchling.mayGoTo(this.animal, pos.getX() + 0.5, pos.getZ() + 0.5)) {
+                ledges.add(pos.immutable());
+                if (ledges.size() == MAX_LEDGES) {
+                    break;
+                }
+            }
+        }
+        return ledges;
+    }
+
+    /**
+     * The exit of a path: where the body stands at the first place on a ledge, {@code null} for a
+     * path with no such place. A shelf under water counts too when it needs a kick: the way out
+     * fails there first, and others wait there.
+     */
+    private @Nullable Vec3 findExit(Path path) {
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            if (findLedgeAt(this.animal, path, i) != null) {
+                return path.getEntityPosAtNode(this.animal, i);
+            }
+        }
+        return null;
+    }
+
+    private void forget() {
+        this.failedLedges.clear();
+        this.failedExits.clear();
+        this.busyExits.clear();
+    }
+
+    /**
+     * Notes whether the last path failed. It did when a kick was refused on it, or when the animal
+     * did not come away from its place. But an animal beside the exit only waits: others can be
+     * climbing out there. Else the way was only too long for one walk: vanilla ends a walk that
+     * takes too much time.
+     */
+    private void noteEndOfLastWay() {
+        BlockPos here = this.animal.blockPosition();
+        boolean hasMoved = !here.closerThan(this.place, SAME_PLACE_BLOCKS);
+        if (this.lastExit != null) {
+            Vec3 wayToExit = this.lastExit.subtract(this.animal.position());
+            boolean isAtExit =
+                    Math.max(Math.abs(wayToExit.x), Math.abs(wayToExit.z)) < AT_EXIT_BLOCKS;
+            if (this.wasKickRefused || !hasMoved && !isAtExit) {
+                this.failedExits.add(this.lastExit);
+            } else if (!hasMoved) {
+                this.busyExits.add(this.lastExit);
+            }
+            // It came here on its way out, so the failures still count.
+            this.place = here;
+        } else if (hasMoved) {
+            this.forget();
+            this.place = here;
+        }
+        this.lastExit = null;
+        this.wasKickRefused = false;
+    }
+
+    /**
+     * Looks for a ledge at a place of a path: a column of blocks under the body there. A wide body
+     * stands at such a place with a part of its columns over the water. On a path a shelf under
+     * water is a ledge as well, when it is more than one step above the feet of the animal.
+     *
+     * @param animal a swimmer
+     * @param path the path
+     * @param index the number of the place on it
+     * @return the free block on top of a ledge, one in reach if there is one ({@link
+     *     ClimbOut#isInReach}); {@code null} when the place is water, or ground below the surface
+     *     that the animal reaches with one step
+     */
+    static @Nullable BlockPos findLedgeAt(Dinosaur animal, Path path, int index) {
+        Node node = path.getNode(index);
+        Heights bank = Heights.ofBank(animal);
+        Heights shelf = Heights.ofShelf(animal);
+        // A layer of snow or a carpet lies in the row of the place, so the body stands in the next.
+        int highestRow = node.y + 1;
+        if (node.type == PathType.WATER || highestRow < Math.min(bank.lowest, shelf.lowest)) {
+            return null;
+        }
+        Predicate<BlockState> readAsAir = ThinCover.readAsAir(animal);
+        // Vanilla's path search counts floor(width + 1) columns, from the place on.
+        int last = Mth.floor(animal.getBbWidth());
+        Vec3 aim = path.getEntityPosAtNode(animal, index);
+        BlockPos ledge = null;
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        node.x, node.y, node.z, node.x + last, highestRow, node.z + last)) {
+            if (isLedge(animal.level(), pos, bank, readAsAir)
+                    || isLedge(animal.level(), pos, shelf, readAsAir)) {
+                ledge = pos.immutable();
+                if (ClimbOut.isInReach(animal, ledge, aim)) {
+                    return ledge;
+                }
+            }
+        }
+        return ledge;
+    }
+
+    /**
+     * The heights of the ground that is a ledge for a swimmer: above the first, up to the second.
+     * With no water the second is NaN, and no height passes.
+     *
+     * @param mayBeWet whether ground under water counts
+     */
+    private record Heights(double lowest, double highest, boolean mayBeWet) {
+        /** Dry ground, for a way out of the water. */
+        static Heights ofBank(Dinosaur animal) {
+            // Ground below the highest water block is dry only behind a wall, such as in a cave.
+            double lowest = Math.max(animal.waterColumn().waterTopY() - 1, animal.getY());
+            return new Heights(lowest, highestGround(animal), false);
+        }
+
+        /** Ground, also under water, that one step does not reach. */
+        static Heights ofShelf(Dinosaur animal) {
+            double lowest = animal.getY() + animal.maxUpStep() + ClimbOut.TOUCH;
+            return new Heights(lowest, highestGround(animal), true);
+        }
+
+        private static double highestGround(Dinosaur animal) {
+            return Math.min(ClimbOut.highestFeet(animal), animal.getY() + ClimbOut.MAX_LIFT);
+        }
+    }
+
+    /**
+     * Whether a free block lies on ground at the height of a ledge, with no fence and no other
+     * hazard at it or under it. Water is a hazard too, unless the ground may be wet.
+     */
+    private static boolean isLedge(
+            BlockGetter level, BlockPos pos, Heights heights, Predicate<BlockState> readAsAir) {
+        // The ground lies in the block below, so most of the blocks need no read.
+        if (pos.getY() < heights.lowest || !(pos.getY() - 1 < heights.highest)) {
+            return false;
+        }
+        BlockPos below = pos.below();
+        VoxelShape ground = level.getBlockState(below).getCollisionShape(level, below);
+        if (ground.isEmpty() || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
+            return false;
+        }
+        double floor = below.getY() + ground.max(Direction.Axis.Y);
+        AABB stand =
+                new AABB(pos.getX(), floor, pos.getZ(), pos.getX() + 1, floor + 1, pos.getZ() + 1);
+        return floor > heights.lowest
+                && floor <= heights.highest
+                && !BodyFit.isBrokenCover(level, below, readAsAir)
+                && !(heights.mayBeWet
+                        ? BodyFit.touchesHazardInWater(level, stand)
+                        : BodyFit.touchesHazard(level, stand));
+    }
+}

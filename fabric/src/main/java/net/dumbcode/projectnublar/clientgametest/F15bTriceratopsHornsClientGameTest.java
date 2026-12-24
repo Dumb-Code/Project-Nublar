@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.geckolib.constant.dataticket.DataTicket;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
@@ -31,7 +32,8 @@ import net.minecraft.world.phys.AABB;
 /**
  * {@code f15b_horns_first} shows the first horn set on the female Triceratops in Advanced. {@code
  * f15b_horns_second} shows the second set at the same angle with its row checked. {@code
- * f15b_horns_hatched} shows the second set on the hatchling in the world.
+ * f15b_horns_hatched} shows the second set on the hatched animal in the world, half-grown, because
+ * the horns of a hatchling are too small to see.
  */
 public final class F15bTriceratopsHornsClientGameTest implements FabricClientGameTest {
     // Read the same per-layer visibility ticket as DinosaurPasses.
@@ -150,6 +152,7 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
                             require(animals.size() == 1, "Expected one hatched Triceratops");
                             var animal = animals.getFirst();
                             animal.setNoAi(true);
+                            animal.setGrowthFraction(0.5);
                             return animal.getUUID();
                         });
         test.context.waitFor(client -> client.level.getEntity(id) instanceof Dinosaur);
@@ -162,7 +165,14 @@ public final class F15bTriceratopsHornsClientGameTest implements FabricClientGam
                     "The hatchling lost the selected horn set");
         });
         test.fixture.hold(ItemStack.EMPTY);
-        test.fixture.command("tp @p 7.5 -60 -6 facing 7.5 -59 -2.5");
+        // The shell hides the hatchling until it goes.
+        test.context.waitTicks(EggOpening.LIFE_TICKS + 1);
+        test.fixture.command(
+                "execute at "
+                        + id
+                        + " anchored eyes run tp @p ~2 ~ ~-3 facing entity "
+                        + id
+                        + " eyes");
         test.fixture.sync();
         test.world.getConnection().waitForChunksRender();
         ClientGameTestScreenshots.requireEntityInView(test.context, id, "f15b_horns_hatched");

@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -55,12 +57,14 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
         this.target = BrainUtil.getMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        return this.target != null;
+        // An alone lab hatchling does not leave its home for food.
+        return this.target != null && LabHatchling.mayGoTo(entity, this.target.getX(), this.target.getZ());
     }
 
     @Override
     protected void start(E entity) {
         BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(this.target, this.speedMod.apply(entity, this.target.blockPosition()), this.closeEnoughDist.apply(entity, this.target.blockPosition())));
+        NeedWalkNavigation.name(entity, this.target.blockPosition());
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target.blockPosition()));
     }
 

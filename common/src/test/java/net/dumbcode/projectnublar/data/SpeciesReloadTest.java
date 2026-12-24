@@ -11,9 +11,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import java.io.StringReader;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -24,18 +24,21 @@ import java.util.Set;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
+import net.dumbcode.projectnublar.api.dinosaur.WeightClassSheet;
 import net.dumbcode.projectnublar.api.fossil.FossilSet;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
+import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.InMemoryConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.core.Logger;
-import org.apache.logging.log4j.core.appender.WriterAppender;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +56,8 @@ class SpeciesReloadTest {
     private static final Identifier SECOND_COW_FILE = Constants.modLoc("b_cow");
     /** The file id of the shipped velociraptor file. */
     private static final Identifier VELOCIRAPTOR_FILE = Constants.modLoc("velociraptor");
+    /** The file id of the shipped triceratops file, and the entity type that it names. */
+    private static final Identifier TRICERATOPS = Constants.modLoc("triceratops");
     /** The entity type that the shipped velociraptor file names. */
     private static final Identifier VELOCIRAPTOR_TYPE = Constants.modLoc("velociraptor");
     /** A condition type that NeoForge does not know, so the condition block does not decode. */
@@ -62,6 +67,10 @@ class SpeciesReloadTest {
     /** A condition block that decodes; the tests' loader found it not met. */
     private static final String FEATURE_CONDITION =
             "[{\"type\": \"projectnublar:feature_enabled\", \"feature\": \"breeding\"}]";
+
+    /** The weight classes of a data pack that has one class, with values unlike the mod's. */
+    private static final WeightClassSheet ONLY_LIGHT =
+            new WeightClassSheet(Map.of("light", new WeightClass(200, 7, 0.6, 0.4)));
 
     @BeforeAll
     static void bootstrap() {
@@ -83,30 +92,22 @@ class SpeciesReloadTest {
         var config = CommentedConfig.inMemory();
         NublarConfig.COMMON_SPEC.correct(config);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(config));
-        var output = new StringWriter();
-        var appender = WriterAppender.newBuilder().setName("rename-test").setTarget(output).build();
-        var logger = (Logger) LogManager.getLogger(Constants.LOG.getName());
         try {
             listener.apply(Map.of(id, json), null, null);
             SpeciesRegistry.replace(Map.of(EntityTypes.COW,
                     SpeciesData.CODEC.parse(JsonOps.INSTANCE, species).getOrThrow()));
             var previous = FossilTable.current();
             assertEquals(id, previous.species().getFirst().species());
-            appender.start();
-            logger.addAppender(appender);
             listener.apply(Map.of(renamed, json), null, null);
             var between = FossilTable.current();
             species.getAsJsonObject("fossil").addProperty("fossil_set", renamed.toString());
             SpeciesRegistry.replace(Map.of(EntityTypes.COW,
                     SpeciesData.CODEC.parse(JsonOps.INSTANCE, species).getOrThrow()));
-            assertFalse(output.toString().contains("unknown set"), output::toString);
             assertSame(previous, between, "The sets listener published a partial reload");
             var reloaded = FossilTable.current().species().getFirst();
             assertEquals(id, reloaded.species());
             assertSame(FossilSetReloadListener.sets().get(renamed), reloaded.set());
         } finally {
-            logger.removeAppender(appender);
-            appender.stop();
             listener.apply(oldSets, null, null);
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             SpeciesRegistry.replace(oldRecords);
@@ -505,6 +506,188 @@ class SpeciesReloadTest {
                 SpeciesReloadListener.builtInFile(Constants.modLoc("no_such_species")));
         assertEquals(Optional.empty(), SpeciesReloadListener.builtInFile(
                 Identifier.fromNamespaceAndPath("otherpack", "velociraptor")));
+    }
+
+    /** The pack file's other values go too: the built-in file replaces it whole (D436). */
+    @Test
+    void aSpeciesThatNamesAnUnknownClassTakesTheBuiltInFile() {
+        JsonObject velociraptor = shippedFile(VELOCIRAPTOR_FILE);
+        velociraptor.getAsJsonObject("stats").addProperty("max_health", 99);
+        velociraptor.getAsJsonObject("body").addProperty("weight_class", "huge");
+        BodyLines lines = new BodyLines();
+
+        SpeciesData loaded = decodeShipped(VELOCIRAPTOR_FILE, velociraptor,
+                WeightClassReloadListener.builtIn(), lines);
+
+        assertEquals(35, loaded.stats().maxHealth(), 1.0E-9, "the built-in file's health");
+        assertEquals(new BodyProfile(425, 6, 0.55, 0.61), loaded.bodyProfile());
+        assertEquals(1, lines.errors().size(), lines.toString());
+        String line = lines.errors().getFirst();
+        assertTrue(line.startsWith("Species file projectnublar:velociraptor is broken: "), line);
+        assertTrue(line.contains("1 bad reference(s)"), line);
+        assertEquals(List.of("projectnublar:velociraptor: 1 bad references:"
+                + " projectnublar:species/velociraptor.json body.weight_class huge (must be a class"
+                + " of the weight class file [heavy, light, medium, titanic])"), lines.report());
+        assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
+        assertEquals(List.of(), lines.infos());
+        assertEquals(List.of(), lines.warnings());
+    }
+
+    /** A pack file from before the {@code body} block still loads with its own values. */
+    @Test
+    void aPackFileWithNoBodyKeepsItsHealthAndTakesTheBuiltInBody() {
+        JsonObject velociraptor = shippedFile(VELOCIRAPTOR_FILE);
+        velociraptor.getAsJsonObject("stats").addProperty("max_health", 99);
+        velociraptor.remove("body");
+        BodyLines lines = new BodyLines();
+
+        SpeciesData loaded = decodeShipped(VELOCIRAPTOR_FILE, velociraptor,
+                WeightClassReloadListener.builtIn(), lines);
+
+        assertEquals(99, loaded.stats().maxHealth(), 1.0E-9, "the pack file's health");
+        assertEquals(new BodyProfile(425, 6, 0.55, 0.61), loaded.bodyProfile());
+        assertEquals(1, lines.infos().size(), lines.toString());
+        assertTrue(lines.infos().getFirst().contains("projectnublar:velociraptor"),
+                lines.toString());
+        assertEquals(List.of(), lines.errors());
+        assertEquals(List.of(), lines.warnings());
+    }
+
+    @Test
+    void aPackOnlySpeciesWithNoBodyGetsTheFallbackProfile() {
+        BodyLines lines = new BodyLines();
+
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesReloadListener.decodeAll(
+                Map.of(COW_FILE, cowFile("pack")), SpeciesReloadListener::builtInFile,
+                BuiltInRegistries.ENTITY_TYPE::getOptional, ColourGates.DEFAULTS,
+                lines.errors()::add, lines.warnings()::add,
+                lines.sheets(WeightClassReloadListener.builtIn()));
+
+        SpeciesData cow = loaded.get(EntityTypes.COW);
+        assertEquals(Optional.of("pack"), cow.clade());
+        assertEquals(new BodyProfile(400, 8, 0.55, 0.5), cow.bodyProfile());
+        assertEquals(1, lines.warnings().size(), lines.toString());
+        assertTrue(lines.warnings().getFirst().contains(COW_FILE.toString()), lines.toString());
+        assertEquals(List.of(), lines.errors());
+        assertEquals(List.of(), lines.infos());
+    }
+
+    /**
+     * A data pack replaces the weight classes with one class. The mod's own Triceratops file then
+     * names a class that is not there, so its built-in file loads, with the built-in class.
+     */
+    @Test
+    void withOnlyLightInThePackSheetTheTriceratopsResolvesHeavyFromTheBuiltInSheet() {
+        BodyLines lines = new BodyLines();
+
+        SpeciesData loaded = decodeShipped(TRICERATOPS, shippedFile(TRICERATOPS), ONLY_LIGHT,
+                lines);
+
+        assertEquals(new BodyProfile(6940, 20, 0.55, 0.45), loaded.bodyProfile());
+        assertEquals(1, lines.errors().size(), lines.toString());
+        assertTrue(lines.errors().getFirst().contains("1 bad reference(s)"), lines.toString());
+        assertEquals(List.of("projectnublar:triceratops: 1 bad references:"
+                + " projectnublar:species/triceratops.json body.weight_class heavy (must be a class"
+                + " of the weight class file [light])"), lines.report());
+    }
+
+    /** A class of the pack's sheet wins over the built-in one, also for a built-in body block. */
+    @Test
+    void aBodyFromTheBuiltInFileTakesTheClassOfThePackSheetFirst() {
+        JsonObject withNoBody = shippedFile(VELOCIRAPTOR_FILE);
+        withNoBody.remove("body");
+
+        for (JsonObject file : List.of(shippedFile(VELOCIRAPTOR_FILE), withNoBody)) {
+            SpeciesData loaded = decodeShipped(VELOCIRAPTOR_FILE, file, ONLY_LIGHT,
+                    new BodyLines());
+            assertEquals(new BodyProfile(425, 7, 0.6, 0.61), loaded.bodyProfile());
+        }
+    }
+
+    /** A data pack may give a species of the mod a file with an id of its own. */
+    @Test
+    void aPackFileWithAnotherIdAndNoBodyTakesTheBuiltInBodyOfItsEntityType() {
+        JsonObject velociraptor = shippedFile(VELOCIRAPTOR_FILE);
+        velociraptor.remove("body");
+        BodyLines lines = new BodyLines();
+
+        SpeciesData loaded = decodeShipped(Identifier.fromNamespaceAndPath("otherpack", "raptor"),
+                velociraptor, WeightClassReloadListener.builtIn(), lines);
+
+        assertEquals(new BodyProfile(425, 6, 0.55, 0.61), loaded.bodyProfile());
+        assertEquals(1, lines.infos().size(), lines.toString());
+        assertTrue(lines.infos().getFirst().contains("otherpack:raptor"), lines.toString());
+        assertEquals(List.of(), lines.errors());
+        assertEquals(List.of(), lines.warnings());
+    }
+
+    /**
+     * The load of the game itself reads the installed weight classes. The server config is there,
+     * so the load keeps no files for a second check, and the test leaves no state behind.
+     */
+    @Test
+    void aSpeciesLoadUsesTheInstalledWeightClasses() {
+        JsonObject cow = cowFile("pack");
+        cow.add("body", JsonParser.parseString(
+                "{\"weight_class\": \"light\", \"adult_mass_kg\": 425}"));
+        Map<EntityType<?>, SpeciesData> oldRecords = SpeciesRegistry.records();
+        CommentedConfig config = CommentedConfig.inMemory();
+        NublarConfig.SERVER_SPEC.correct(config);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(config));
+        try {
+            new WeightClassReloadListener().apply(DataResult.success(ONLY_LIGHT),
+                    ResourceManager.Empty.INSTANCE, InactiveProfiler.INSTANCE);
+
+            SpeciesReloadListener.load(Map.of(COW_FILE, cow));
+
+            assertEquals(new BodyProfile(425, 7, 0.6, 0.4),
+                    SpeciesRegistry.records().get(EntityTypes.COW).bodyProfile());
+        } finally {
+            WeightClassReloadListener.forget();
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+            SpeciesRegistry.replace(oldRecords);
+        }
+    }
+
+    private static JsonObject shippedFile(Identifier fileId) {
+        return SpeciesReloadListener.builtInFile(fileId).orElseThrow().getAsJsonObject();
+    }
+
+    /**
+     * The record of one file of a shipped species, loaded with the shipped built-in files. The unit
+     * tests have no dinosaur types, so the entity type of the file stands for the cow type.
+     */
+    private static SpeciesData decodeShipped(Identifier fileId, JsonObject file,
+                                             WeightClassSheet installed, BodyLines lines) {
+        Identifier species = Identifier.parse(file.get("entity_type").getAsString());
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesReloadListener.decodeAll(
+                Map.of(fileId, file), SpeciesReloadListener::builtInFile,
+                id -> id.equals(species) ? Optional.of(EntityTypes.COW) : Optional.empty(),
+                ColourGates.DEFAULTS, lines.errors()::add, lines.warnings()::add,
+                lines.sheets(installed), lines.references());
+        assertEquals(Set.of(EntityTypes.COW), loaded.keySet(), lines.toString());
+        return loaded.get(EntityTypes.COW);
+    }
+
+    /** The lines of one load, by log level, and its bad references. */
+    private record BodyLines(List<String> errors, List<String> warnings, List<String> infos,
+                             ReferenceReport.SpeciesCheck references) {
+        BodyLines() {
+            this(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
+                    new ReferenceReport.SpeciesCheck(Set.of(VELOCIRAPTOR_FILE, TRICERATOPS)));
+        }
+
+        /** The lines of the reference report of the load; the two species have good diets. */
+        List<String> report() {
+            return ReferenceReport.lines(references.faults(),
+                    Map.of(VELOCIRAPTOR_FILE, List.of(), TRICERATOPS, List.of()));
+        }
+
+        /** The weight classes of a load whose lines come here. */
+        SpeciesReloadListener.BodySheets sheets(WeightClassSheet installed) {
+            return new SpeciesReloadListener.BodySheets(installed,
+                    WeightClassReloadListener.builtIn(), infos::add, warnings::add);
+        }
     }
 
     @Test

@@ -150,23 +150,24 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 
 ## Claude 2, the second Claude account
 - The lead has two Claude Ultra accounts (2026-12-21). Claude 1 is the desktop app. Claude 2 is the CLI, started with `claude2`. A session is Claude 2 when the environment variable `CLAUDE_CONFIG_DIR` ends in `.claude-2`. Every other session is Claude 1, and only the bullets that name Claude 1 are for it.
-- Priority, not a fixed split (lead, 2026-12-17). Claude 2 takes the XL packages of lane 1 first. Claude 1 takes lane 2, the S, M and L packages and the playtest-fix packages first. When one account is busy, the other may take the next package that is ready.
+- Priority, not a fixed split (lead, 2026-12-17). Claude 2 takes the XL packages of lane 1 first. Claude 1 takes lane 2, the S, M and L packages and the playtest-fix packages first. F2.4 is for Claude 2 (lead, 2026-12-23). When one account is busy, the other may take the next package that is ready.
 - The lead starts each Claude 2 session by hand. No session starts, messages or steers a session of the other account. Only files in the repository pass between them: the task plan, the hand-back and the findings file.
 - Claude 2 never runs Codex: no launcher, no `codex exec`, no `codex review`. Where this file gives a step to Codex, Claude 2 does this:
   - Plan: Claude 1 has the task plan written and reviewed, and gets the lead's go. Claude 2 starts at "Build each task". With no approved task plan in `docs/superpowers/plans/`, stop and tell the lead.
   - Port tasks and tasks tagged medium: Opus builds them, by the Opus rule in "Models and efforts".
   - Task reviews: a fresh Opus `nublar-reviewer` that did not build the task.
-  - Verify: both loaders, unit tests, server GameTests and the dedicated server. No client GameTest.
+  - Verify: both loaders, unit tests, server GameTests and the dedicated server.
   - Final reviews: only the fresh Opus review of the whole branch.
-  - Client GameTest scenes, the shared in-game round, mock-ups, art renders, agent-made sprites and the look at agent-made art: not on Claude 2. Name each open one in the hand-back, and Claude 1 does it.
+  - Client GameTests: Claude 2 writes and runs the scenes of its own package (lead, 2026-12-23; first done on F2.1A). It runs them on its Linux machine through `tools/client-gametest/run_on_xvfb.sh <TestName,...>`, with `ALSOFT_DRIVERS=null` when there is no sound device. An Opus that did not build the task writes the scenes, and fresh Opus agents judge the pictures. On the lead's Windows PC the rule under "Agent playtest" stays: only Codex starts a client, only through `run_on_hidden_desktop.py`.
+  - Mock-ups, art renders, agent-made sprites and the look at agent-made art: not on Claude 2. Name each open one in the hand-back, and Claude 1 does it.
   - Opus out: Fable, effort high. Both out: stop and tell the lead.
 - Claude 2 has none of Claude 1's memories. The lead's rules reach it through `CLAUDE.md`, `AGENTS.md`, `.claude/rules/`, this file and the task plan. When Claude 1 plans a package for Claude 2, it puts every standing rule that the package needs into the plan's Global constraints.
-- After the hand-back of a Claude 2 package, the lead tells Claude 1. Claude 1 runs `codex review --base <base branch>` and one second review by Astra (effort high) of the tasks tagged xhigh, whose first review Opus did at their tag, and writes the client GameTest scenes through Codex. It puts the accepted findings into `docs/superpowers/handoffs/<date>-<package>-codex-findings.md` on the package branch. The lead then tells Claude 2, which fixes them in one pass. A fresh Opus on Claude 2 re-reviews that pass, effort high. The package merges after that, on the lead's go.
+- After the hand-back of a Claude 2 package, the lead tells Claude 1. Claude 1 runs `codex review --base <base branch>` and one second review by Astra (effort high) of the tasks tagged xhigh, whose first review Opus did at their tag. Client GameTest scenes that Claude 2 left open, Claude 1 writes through Codex. It puts the accepted findings into `docs/superpowers/handoffs/<date>-<package>-codex-findings.md` on the package branch. The lead then tells Claude 2, which fixes them in one pass. A fresh Opus on Claude 2 re-reviews that pass, effort high. The package merges after that, on the lead's go.
 - Game faults of the shared in-game round: when the package is not merged yet, they go into the same findings file. When it is merged, an Opus builder on Claude 1 fixes them.
 - First session on Claude 2: check that `superpowers:subagent-driven-development` is in the skill list. If it is not, stop and tell the lead to run `/plugin install superpowers@claude-plugins-official`.
 - Both accounts share one PC. Each package has its own worktree. Before a full build or a GameTest run, look for a Java process whose command line holds `runGameTest` or `runClientGameTest`, and wait for it to end (60 minutes at most, then tell the lead).
 - Plan status: Claude 2 commits the same plan files as Claude 1. A claude.ai plan page that it cannot edit goes into the hand-back by name, and Claude 1 updates it.
 
 ## Lanes
-- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1, F2.2, F2.3, F2.5, F2.6, F2.9, F2.10, F2.14 to F2.16, F2.19, F3.1 to F3.4, F4.3 to F4.6, BH.1
-- Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.4, F2.7, F2.8 and F2.11 to F2.13, F2.17, F2.18, F2.20, F2.21, F3.5 to F3.7, F4.1, F4.2, BH.3
+- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1, F2.2, F2.3, F2.4, F2.5, F2.6, F2.9, F2.10, F2.14 to F2.16, F2.19, F3.1 to F3.4, F4.3 to F4.6, BH.1
+- Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F1.14, F2.7, F2.8 and F2.11 to F2.13, F2.17, F2.18, F2.20, F2.21, F3.5 to F3.7, F4.1, F4.2, BH.3

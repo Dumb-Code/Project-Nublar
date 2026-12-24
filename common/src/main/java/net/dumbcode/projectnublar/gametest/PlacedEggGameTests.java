@@ -52,6 +52,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
@@ -377,31 +381,30 @@ public final class PlacedEggGameTests {
         }
     }
 
-    /** One block fits the egg but cannot hold even the legacy Brachiosaurus baby. */
+    /**
+     * A Brachiosaurus hatchling is 0.99 blocks high (8 % of 12.43), 0.91 to 1.07 with its rolled
+     * size. A closed trapdoor at the top of the egg's own block leaves 0.81: room for the egg (0.8)
+     * and not for the young. Under a roof of 1.5 blocks it hatches.
+     */
     public static void aBrachiosaurusEggNeedsItsRealHatchlingBox(GameTestHelper helper) {
         ItemStack stack = eggOf(DefaultBase.cleanGenome(EntityInit.BRACHIOSAURUS.get()));
         PlacedEggEntity egg = EggTestSupport.sureEgg(EggTestSupport.useEgg(helper, stack));
-        helper.setBlock(PAD.above(), Blocks.STONE);
+        helper.setBlock(
+                PAD,
+                Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP));
         helper.assertTrue(helper.getLevel().noCollision(egg), "roof touched the egg");
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, "low roof");
         helper.assertTrue(
                 !egg.isRemoved() && helper.getEntities(EntityInit.BRACHIOSAURUS.get()).isEmpty(),
                 "low roof lost the egg or let a baby through");
-        helper.setBlock(PAD.above(), Blocks.AIR);
-        // The legacy baby fits under two blocks. The scaled baby needs more than two.
-        helper.setBlock(PAD.above(2), Blocks.STONE);
-        if (NublarConfig.useScaleAttribute()) {
-            helper.assertValueEqual(egg.completeHatchNow(), HatchResult.NO_ROOM, "scaled roof");
-            helper.setBlock(PAD.above(2), Blocks.AIR);
-        }
+        helper.setBlock(PAD, Blocks.AIR);
+        helper.setBlock(
+                PAD.above(),
+                Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "baby-sized space");
         Dinosaur baby = helper.getEntities(EntityInit.BRACHIOSAURUS.get()).getFirst();
         float height = baby.getBbHeight();
-        helper.assertTrue(
-                NublarConfig.useScaleAttribute()
-                        ? height > 2 && height < 4
-                        : height > 1 && height < 2,
-                "wrong hatchling height " + baby.getBbHeight());
+        helper.assertTrue(height > 0.91F && height < 1.08F, "wrong hatchling height " + height);
         helper.assertValueEqual(
                 baby.getEntityData().get(Dinosaur.SCALE_MODE),
                 NublarConfig.useScaleAttribute(),
@@ -748,7 +751,11 @@ public final class PlacedEggGameTests {
                             List.of(),
                             species.look().eggModel(),
                             tint,
-                            species.breeding().labHatchSuccess());
+                            species.breeding().labHatchSuccess(),
+                            species.growth().growthDays(),
+                            (float) species.movement().turnRateDegPerTick(),
+                            (float) species.movement().hatchlingTurnRateDegPerTick(),
+                            (float) species.bodyProfile().adultMassKg());
             SpeciesRegistry.acceptProjections(List.of(projection));
             ItemStack stack = egg.lookStack();
             checkLook(helper, stack, new EggLook(EggModels.VELOCIRAPTOR, tint, true, 0, false));

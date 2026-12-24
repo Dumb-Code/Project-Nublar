@@ -3,11 +3,13 @@ package net.dumbcode.projectnublar.datagen;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
+import net.dumbcode.projectnublar.gametest.GrowthClockTestEnvironment;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
+import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.minecraft.core.Holder;
@@ -24,6 +26,9 @@ import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.gamerules.GameRuleMap;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 
 import java.util.LinkedHashSet;
@@ -51,13 +56,16 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The forty-seven species tests (two in the forest template, for a jump's headroom) each have an
+ * The forty-eight species tests (two in the forest template, for a jump's headroom) each have an
  * environment of their own too: four replace the static species records that every dinosaur
  * reads, one empties the static gene table, one sets a risk number of the server file, one
- * replaces the static fossil table, and the other forty check the loaded ones.
+ * replaces the static fossil table, and the other forty-one check the loaded ones.
  * Two power network tests have one too, because they count the rebuild passes of the level's
  * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
- * that every network reads.
+ * that every network reads. The seven tests that move or watch the world's day time have one each
+ * too ({@link #CLOCK_ENVIRONMENTS}). The growth and knockback tests share {@link #GROWTH}, except
+ * those that replace the species records or need a value of the server file
+ * ({@link #SERVER_CONFIG_ENVIRONMENTS}).
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -183,6 +191,289 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("largegeneratortripsdisabledduringridesharessupply"),
                     new CommonSwitchTestEnvironment("power.overload_trips", true));
 
+    /**
+     * The environments of the tests that move or watch the world's day time: the day time and the
+     * skipped ticks of the growth clock are put back at the end of their batch, also when a test
+     * fails, times out or is stopped ({@link GrowthClockTestEnvironment}). A new test that changes
+     * one of the two gets a key of its own here.
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> CLOCK_ENVIRONMENTS =
+            Set.of(environment("timeaddmovestheclockbyitsticksandsendsonepacket"),
+                    environment("arestendsexactlyatthemaximumofthestamina"),
+                    environment("acarcasshastheageandthetimeofthedeath"),
+                    environment("adeadanimalkeepsitsageuntilitlivesagain"),
+                    environment("ananimalthatisawayagesonlywhilegrowthison"),
+                    environment("withnojumpnopacketgoesoutin200ticks"),
+                    environment("abackwardtimesetaddsnothing"),
+                    environment("thenetherreadstheoverworldclock"),
+                    environment("anightssleepgrowsababyvelociraptor"),
+                    environment("adinosaurthatdrinkseachdaylivespastdaythree"),
+                    environment("ahatchlingeatsanddrinksatonceafterthehatch"),
+                    environment("aspeedgeneofthirtypercentmovesthirtypercentfaster"),
+                    environment("ahatchlingroarisafifthasloudasanadultroar"),
+                    environment("thestatusbyteschangeonlywhenthestatuschanges"),
+                    environment("arestingdinosaurisneverinvanillassleepingpose"),
+                    environment("ahungryvelociraptorignoresanarmourstandandtakesthepig"),
+                    environment("ahunterthatfallsbelowthepreysthreatgivesup"),
+                    environment("astarvingwoundedhunterhuntson"),
+                    environment("eachadulthunterrunstoitspreyatitsrunspeed"),
+                    environment("atyrannosaurusofeighttenthsgrownrunsslower"),
+                    environment("avelociraptorwithafastgenerunsfaster"),
+                    environment("aspecieswithnorunspeedrunswiththeoldmodifier"),
+                    environment("afightoftwotyrannosaurusalsorunsattherunmodifier"),
+                    environment("ahunterswalktoitsfeederkeepsthemodifierofitsbehaviour"),
+                    environment("thebitelandsonpreythatwalksaway"),
+                    environment("avelociraptorkilledfiveticksbeforeitsbitedoesnodamage"),
+                    environment("adyinganimalhasnopathandnorunningbehaviourinthenexttick"),
+                    environment("ahungrytyrannosaurushuntsatriceratopsandnotavelociraptor"),
+                    environment("anadulttyrannosaurusoffthelinewalkstothewateranddrinks"),
+                    environment("agallimimusstaysontheedgeabovedeepwater"),
+                    environment("athirstyanimalwithnowaytoitswatertriesonlynowandthen"),
+                    environment("ahungryvelociraptoreatsacarcassbeforeithuntsapig"),
+                    environment("avelociraptoreatsafreecarcasswhentheneareronesarefencedin"),
+                    environment("astarvingtiredvelociraptoreatsfirstandliesdownafter"),
+                    environment("ahuntergoesdownasixblockedge"),
+                    environment("ahunterstaysonasevenblockedge"),
+                    environment("ahunterrunsroundlava"),
+                    environment("ahunterrunsroundfire"),
+                    environment("ahunterturnsawayfromflowinglava"),
+                    environment("ahunterthrownoffitswayrunsroundthecornerofafire"),
+                    environment("ahunterdoesnotrunbackbeforepreyonastep"),
+                    environment("ahunterclimbsawindingstairtoitsprey"),
+                    environment("ananimalthatanotherholdsbackeatsinreach"),
+                    environment("anadultbrachiosaurusreachesafeederinaonewidealcove"),
+                    environment("avelociraptordoesnoteatthroughawallorafence"),
+                    environment("abrachiosaurusdoesnoteatthroughawallorafence"),
+                    environment("ahunterstaysontheedgewhileitspreyrunsalongit"),
+                    environment("ahuntercatchespreythatfleesataslant"),
+                    environment("acalmanimalstaysonafourblockedge"),
+                    environment("acalmanimalgoesdownthreeblocksunhurt"),
+                    environment("atyrannosauruseatsatanopenfeederontwosides"),
+                    environment("atriceratopseatsatanopenfeederontwosides"),
+                    environment("abrachiosauruseatsatanopenfeederontwosides"),
+                    environment("atriceratopseatsanitemafterastraightwalk"),
+                    environment("younganimalsdrinkafterastraightwalk"),
+                    environment("abiteshrinksthepoolbyoneshareandfeedsthebiter"),
+                    environment("ahungryvelociraptorwalkstoacarcassandeats"),
+                    environment("alonehatchlingeatsthecarcassinsideitshomeandnottheneareroneoutside"),
+                    environment("ahungrytriceratopsignoresit"),
+                    environment("astarvingtyrannosaurushuntsavelociraptor"),
+                    environment("ahungrytyrannosaurusdoesnothuntatyrannosaurus"),
+                    environment("atestpackcladeinneverattacksisneverhuntedalsobyastarvinghunter"),
+                    environment("achasethatcannotsucceedendswhenthestaminaisempty"),
+                    environment("ahunterthatgaveupstartsnohuntuntilitsrestends"),
+                    environment("astarvinghuntergivesupatthesametickandhuntsagainwhenitisnolongertired"),
+                    environment("astarvinganimalthatisnottiredstillgetsupatonce"),
+                    environment("thefightoftwotyrannosaurusdoesnotendatanemptybar"),
+                    environment("twoadulttyrannosaurusstillfightovertheirplace"),
+                    environment("atestpackcladekeepsahungrytyrannosaurusoffapigandanabsentmodentryloadswithnoerror"),
+                    environment("apigintwocladetagshasnocladeandlogsonewarning"),
+                    environment("apigthatentersanavoidedcladeduringahuntisdroppedwithin20ticks"),
+                    environment("ahungrytyrannosaurusstillhuntsacowandasurvivalplayer"),
+                    environment("afeederwithonlywheatdoesnotstopahunt"),
+                    environment("afeederwithmeatstillstopsahunt"),
+                    environment("ababyfollowsitsparentandstopsthreeblocksaway"),
+                    environment("ahatchlingdoesnotloseaparentthatwalksfaster"),
+                    environment("ahungrycalfleavesitsstandingparentforafeeder"),
+                    environment("ahungrycalfleavesitsstandingparentforacarcass"),
+                    environment("acalfintheherdofitsparentdoesnotfollowbyitself"),
+                    environment("acalfwithnowaytoitsparenttriesonlynowandthen"),
+                    environment("ababystopsfollowingbeyondsixteenblocks"),
+                    environment("ababydoesnotfollowaparenttenblocksabove"),
+                    environment("abrachiosauruscalfstopsbesideitsparent"),
+                    environment("thesamewithscalemodeoff"),
+                    environment("acalfbelowitsparentonastairstopsbesideit"),
+                    environment("acalfdoesnotwalkintoaparentthatwentupsixblocks"),
+                    environment("twocalvesofoneparentpart"),
+                    environment("ahungryherbivoredoesnotroamonahunt"),
+                    environment("ahatchlinggetshungryasfastasanadult"),
+                    environment("ahungryyoungcarnivorebesideapigdoesnotattackitandeatsfromameatfeeder"),
+                    environment("ahungryyoungcarnivoreeatsfromacarcass"),
+                    environment("alabhatchlingwithnoadultstayswithineightblocksofitshatchpoint"),
+                    environment("alabhatchlingeatsinsideitshomewhenanearerfeederisoutside"),
+                    environment("alabhatchlingdrinksinsideitshomewhennearerwaterisoutside"),
+                    environment("aroutethatleavestheeightblocksstopsattheedge"),
+                    environment("alabhatchlingbesideaherdofyoungjoinsnogroupanddoesnotfollowit"),
+                    environment("alabhatchlingcountsasalonefromitsfirsttickandafteraload"),
+                    environment("alabhatchlingwithanadultofitsspeciesnearwalkstothefeeder"),
+                    environment("alabhatchlingpasttheyoungbandisfreeandnotalone"),
+                    environment("alabhatchlingpushedtwelveblocksoutwalksbackinside"),
+                    environment("alabhatchlingbehindawallwalksroundittoitshome"),
+                    environment("athirstylabhatchlingbehindawallwalksroundittothewater"),
+                    environment("thefirstpassofalabhatchlingkeepsitsherd"),
+                    environment("agrazingbrachiosauruswalksatitsfloororstands"),
+                    environment("apathwalkofaslowanimalgetsitsfloor"),
+                    environment("aslowwaitingleadermovesatitsfloor"),
+                    environment("aslowfolloweronafallbackpathmovesatitsfloor"),
+                    environment("aherdofthreetriceratopskeepsitsformationonajourneyof40blocks"),
+                    environment("ahungryvelociraptorhuntsapig"),
+                    environment("ahungrydilophosaurushuntsapig"),
+                    environment("ahungryherbivorenexttoapiggetsnoattacktarget"),
+                    environment("ayoungofeachspecieshitbyasurvivalplayernevertargetstheplayer"),
+                    environment("ahungryyoungcarnivorenexttoaplayergetsnoattacktarget"),
+                    environment("aplayerinfulldiamondarmourwithadiamondswordishuntedbyastarvingone"),
+                    environment("ahungryvelociraptorhuntsacow"),
+                    environment("ahungryvelociraptorhuntsasheep"),
+                    environment("ahungryvelociraptorhuntsarabbit"),
+                    environment("ahungryvelociraptorhuntsavillager"),
+                    environment("ahungrydilophosaurushuntsachicken"),
+                    environment("ahungrydilophosaurushuntsagoat"),
+                    environment("ahungrydilophosaurushuntsavillager"),
+                    environment("ahungrytyrannosaurushuntsahorse"),
+                    environment("ahungryvelociraptornexttoazombieasnowgolemandanarmourstandgetsnoattacktarget"),
+                    environment("ahungryadultvelociraptordoesnothuntavelociraptoralsowhenitstarves"),
+                    environment("astarvingtyrannosaurushuntsanothertyrannosaurusandnotitsfamily"),
+                    environment("ahungrysummonedtyrannosaurushuntsasummonedtriceratops"),
+                    environment("ahungryhatchedvelociraptordoesnothuntasummonedvelociraptor"),
+                    environment("abitelandsonatargetthatmovesawayatsprintspeed"),
+                    environment("avelociraptorcatchesarunnerwithaleadofsixblocks"),
+                    environment("astartedbitelandsonatargethalfablockbeyonditsreach"),
+                    environment("astartedbitemissesatargettwoblocksbeyonditsreach"),
+                    environment("abitestilltakestwentyticks"),
+                    environment("ahunterjudgeseachscanonce"),
+                    environment("avelociraptorkeepsatarget1blockinsideitsrangeanddropsit1blockoutside"),
+                    environment("avelociraptordropsatargetthatdies"),
+                    environment("avelociraptordropsatargetthatleavestheworld"),
+                    environment("avelociraptordropsaplayerwhogoestocreative"),
+                    environment("preythatrunsoutoftherangeisletgo"),
+                    environment("therangeholdsforafighttoo"),
+                    environment("ahungryvelociraptorleavesacreativeplayeralone"),
+                    environment("ahuntstartsat34blocksandnotat36"),
+                    environment("aspeciesrulethatallowseverythingkeepsnolosttarget"),
+                    environment("athirstyanimalinwaterdrinkswhereitstands"),
+                    environment("anadulttyrannosaurusswimstoaplayerinastillboat"),
+                    environment("onehundredidleanimalsrebuildnopricesin1200ticksandatmostonehundredafterareload"),
+                    environment("ahungryanimalretriesonceandreachesthespotbesideitsfeeder"),
+                    environment("athirstyanimalretriesonthewaytoitswater"),
+                    environment("ahunterretriesonthewaytoitsprey"),
+                    environment("awanderwalkandaherdwalkdonotretry"),
+                    environment("ahuntertargetspreyintheshallowsandnotpreyunderwater"),
+                    environment("acalfthatfollowsitsparentpaysthewaterpriceandthetoll"),
+                    environment("afollowrunleavesthewaterpriceofacalfasitis"),
+                    environment("noswimmerpassesalowsecurityfenceatthebank"),
+                    environment("noswimmerpassesahighsecurityfenceatthebank"),
+                    environment("bothswimmersleavethroughagapinthefenceatthebank"),
+                    environment("anadulttyrannosaurusinathreedeeppondclimbsoutwithin600ticks"),
+                    environment("anadulttyrannosaurusinafourdeeppondclimbsoutwithalongrise"),
+                    environment("ahunterclimbsoutafterpreyonthebank"),
+                    environment("aherdmateontheledgedoesnotkeepaswimmerinthewater"),
+                    environment("fourtriceratopsclimboutatonelowplace"),
+                    environment("aswimmergetsnostaminabackanddoesnotstarttorest"),
+                    environment("ananimalthatrestswhenthewaterrisesstopsitsrestanddrains"),
+                    environment("atiredthirstyswimmergoestothebankbeforeitswater"),
+                    environment("atiredgallimimusswimstothenearestbanktenblocksawaynottothefarone"),
+                    environment("atiredswimmergetstoabanktwentyfiveblocksaway"),
+                    environment("itclimbsoutanddoesnotswimagainuntiltwothirds"),
+                    environment("abanksearchendsinthetickinwhichafightstarts"),
+                    environment("afterafailedsearchathirstyswimmermaywalktoitswater"),
+                    environment("thebanksearchendsonarrival"),
+                    environment("inalakewithnobankitkeepsitsgoalandsearchesonceper200ticks"),
+                    environment("twentytiredswimmerswiththesameidphasestartatmosttwosearchesinonetick"),
+                    environment("onanunevenbankatiredswimmergetsoutattheonlylowplace"),
+                    environment("fourtiredswimmersgetoutatthesameexit"),
+                    environment("atiredswimmergoestotheopenbanknottotheonebehindanelectricfence"),
+                    environment("atiredswimmergoesonwiththewayofitsclimbout"),
+                    environment("atiredcalfgoestothebanknottoitsparent"),
+                    environment("avelociraptorinachaseswimsoneandahalftimesasfastasacalmone"),
+                    environment("atyrannosaurusinachaseswimsoneandahalftimesasfastasacalmone"),
+                    environment("adilophosaurusinachaseswimsoneandahalftimesasfastasacalmone"),
+                    environment("ahungryhunterwithnopreygoestothebankwhenitsstaminaisempty"),
+                    environment("astarvinganimalthatistiredfromaswimrestsandthengoestoitsfood"),
+                    environment("ahungryanimalwithhalfitsstaminarestsonuntilitmayswim"),
+                    environment("afollowerthatistiredfromaswimrestswhileitsherdtravels"),
+                    environment("aherdleaderkeepswatchonlandandnotwhileitfloats"),
+                    environment("anadultvelociraptorreachesfoodonatwoblockledgewithnoramp"),
+                    environment("anadultvelociraptorandanadultgallimimusjumpanoakfencetoreachfood"),
+                    environment("agallimimusbesideaoneblockmoundstaysinapoweredlowsecuritypaddockforsixthousandticks"),
+                    environment("agallimimusjumpsoutfromthemoundwiththepoweroff"),
+                    environment("onlevelgrounditmakesnojumpatalowsecurityfence"),
+                    environment("aherdofgallimimusgoesoveranoakfence"),
+                    environment("aherdofvelociraptorsgoesoveranoakfence"),
+                    environment("atriceratopsleavingafeederinafourwidepenbacksuntilitisclearthenwalksoff"),
+                    environment("withawallbehindititdoesnotback"),
+                    environment("atriceratopsleavingitswaterbackstoo"),
+                    environment("ananimalthatleavesfoodonthegrounddoesnotgobacktoit"),
+                    environment("ananimalthatcannotbackwalksofffromfoodontheground"),
+                    environment("awadinganimaldoesnotbackfromthewateratitsfeet"),
+                    environment("ananimaldoesnotbackbetweentwobitesofastack"),
+                    environment("ahungryanimaldoesnotbackbetweentwoitems"),
+                    environment("ahungryanimaldoesnotstaywhereitsfoodwas"),
+                    environment("ananimaldoesnotbackbetweentwoslotsofafeeder"),
+                    environment("aherdatonefeederbacksintonobody"),
+                    environment("intheopenitbacksuntilitsfrontistwoblocksfromthefeeder"),
+                    environment("areversewithnootherendtakessixtyticks"),
+                    environment("aturnedbodybacksinitsownlineanddoesnotturn"),
+                    environment("areverseoneblockfromarimendswitheveryfootprintcolumnonground"),
+                    environment("itbacksdownaoneblockstepandstandsbelow"),
+                    environment("astairupbehinditstopsthereverse"),
+                    environment("afencebehinditstopsthereverse"),
+                    environment("anelectricfencebehinditstopsthereverse"),
+                    environment("firebehinditstopsthereverse"),
+                    environment("deepwaterbehindgivesnoreverse"),
+                    environment("awalkthatbeginsinthereversegoesonafterit"),
+                    environment("agallimimuswithitsthreatbehindneverbacks"),
+                    environment("athreatthatappearsbehindstopsthereversewithinonetick"),
+                    environment("acalfbehinditstopsthereverse"),
+                    environment("abodyattherearflankstopsaslantedreverse"),
+                    environment("aboatbehinditstopsthereverse"),
+                    environment("aneighbouroneachsidedoesnotstopthereverse"),
+                    environment("nosecondreversewithin100ticks"),
+                    environment("theflagiswrittentwiceperreverse"),
+                    environment("thereverseendswhentheanimaldies"),
+                    environment("alonelabhatchlingdoesnotbackoutofitshome"));
+
+    /**
+     * The environment of the test that needs the difficulty Peaceful. Vanilla sets the difficulty
+     * when its batch starts and puts it back at its end; the clock goes back too, as in the
+     * {@link #CLOCK_ENVIRONMENTS}.
+     */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> PEACEFUL =
+            environment("onpeacefulahuntergoesafteraplayerasonnormal");
+
+    /** The shared environment of the growth and knockback tests that change no shared state. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH = environment("growth");
+
+    /**
+     * The environments of the tests that need the game rule {@code mob_griefing} off. Vanilla sets
+     * the rule when their batch starts and puts it back at its end.
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> NO_GRIEFING_ENVIRONMENTS =
+            Set.of(
+                    environment("withmobgriefingoffeverylilypadstays"),
+                    environment("withmobgriefingoffthepathgoesoverthelilypads"));
+
+    /** The environment of the tests that only need {@code growth.enabled} off. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH_OFF =
+            environment("growth_off");
+
+    /**
+     * The environments of the tests that need a value of the server config: the value is set when
+     * their batch starts and put back at its end, also when a test fails, times out or is stopped
+     * ({@link ServerConfigTestEnvironment}).
+     */
+    private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
+            ServerConfigTestEnvironment> SERVER_CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(GROWTH_OFF,
+                            new ServerConfigTestEnvironment("growth.enabled", "false")),
+                    Map.entry(environment("growsonfromitwhengrowthgoesonagain"),
+                            new ServerConfigTestEnvironment("growth.enabled", "false")),
+                    Map.entry(environment("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles"),
+                            new ServerConfigTestEnvironment("growth.enabled", "false")),
+                    Map.entry(environment("withaminimumgrowthofzeroanewborncarcassleavesbones"),
+                            new ServerConfigTestEnvironment("body.remains_min_growth", "0")),
+                    Map.entry(environment("aswimmerbrakesinfourticksalsowhentheconfiggoestoonepointzero"),
+                            new ServerConfigTestEnvironment("water.swim_sprint_factor", "1.5")),
+                    Map.entry(environment("withashareofzeropointtwofiveacalmswimmerlosesaquarterin1200ticks"),
+                            new ServerConfigTestEnvironment("water.calm_swim_drain_share", "0.25")),
+                    Map.entry(environment("withasprintfactorofonepointzerothefactorstaysandthedrainisthesprintdrain"),
+                            new ServerConfigTestEnvironment("water.swim_sprint_factor", "1.0")),
+                    Map.entry(environment("abankinachunkthatdoesnottickisnotfoundandnochunkloads"),
+                            new ServerConfigTestEnvironment("water.bank_search_radius", "64")),
+                    Map.entry(environment("maxblockszeroturnsitoff"),
+                            new ServerConfigTestEnvironment("movement.reverse.max_blocks", "0")),
+                    Map.entry(environment("alongjumpgapintheconfigholdsthenextjump"),
+                            new ServerConfigTestEnvironment("movement.jump_gap_ticks", "60")));
+
     private static final int SETUP_TICKS = 0;
     /**
      * The time limit of each species test: its steps end within 10 ticks, those of
@@ -191,11 +482,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * is the scale test's 100.
      */
     private static final int SPECIES_TEST_TICKS = 100;
-
-    private static final TestEntry OPEN_SKY_CAVE_TEST =
-            caveTest("aveinignoresopenskystoneandtakesthecave");
-    private static final TestEntry OPEN_SKY_AMBER_TEST =
-            caveTest("anamberveinignoresopenskystone");
 
     private static final List<TestEntry> TESTS = List.of(
             herdTest("fivegallimimusformoneherdledbythestrongest", HerdGameTests.ARENA, 600),
@@ -1222,13 +1508,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("eachincubatorupgradeitemshowsitseffectline", 20),
             caveTest("aveinmovestoacaveatthefarsideofitschunk"),
             caveTest("aveinwithnocaveinitschunkstaysburied"),
-            OPEN_SKY_CAVE_TEST,
+            openSkyCaveTest("aveinignoresopenskystoneandtakesthecave"),
             caveTest("amovedveinkeepsitsblockcount"),
             caveTest("amovedveinnevertakesitsownrolledplaces"),
             caveTest("aplacethespeciescannotuseisnevertaken"),
             caveTest("anamberveinmovestoacaveinitschunk"),
             caveTest("anamberveinwithnocaveinitschunkstaysburied"),
-            OPEN_SKY_AMBER_TEST,
+            openSkyCaveTest("anamberveinignoresopenskystone"),
             caveTest("amovedamberveinnevertakesitsownplaces"),
             caveTest("anamberplacewithnobiomegroupisnevertaken"),
             caveTest("anamberveinatthechancezeronevermoves"),
@@ -1449,10 +1735,690 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The named-variant log line and the debug preset command (F1.5b Task 26). Both
             // change the species records, so each runs alone.
             speciesTest("arangechangelogsthecutgenesonetime"),
-            speciesTest("debugpresetchangesnothingandneedslevel2"));
+            speciesTest("debugpresetchangesnothingandneedslevel2"),
+            // The growth clock and the hook of each data load (F2.1), registered by GameTestInit.
+            // The quiet test counts 200 ticks; the others end within 10.
+            clockTest("timeaddmovestheclockbyitsticksandsendsonepacket", 40),
+            clockTest("withnojumpnopacketgoesoutin200ticks", 240),
+            clockTest("abackwardtimesetaddsnothing", 40),
+            clockTest("thenetherreadstheoverworldclock", 40),
+            machineTest("thedataloadhookranfortheserverstart", 20),
+            // The fresh bone item (F2.1), registered by GameTestInit.
+            fossilTest("afreshboneofatyrannosaurusskullhasitsnameandthesourceremains", 20),
+            fossilTest("afreshbonehasnoquality", 20),
+            fossilTest("thefreshbonemodelhasacaseforeverypieceofeveryshippedset", 20),
+            fossilTest("thefreshboneisinthecreativetab", 20),
+            // The smooth growth of the animals (F2.1), registered by GameTestInit. The tests share
+            // one environment under an open sky; a test that changes the records, the server file or
+            // the day time has one of its own. The limits are the ticks of the steps and some room.
+            growthTest("eachsummonedspecieshasthestatsofitsfile", 20),
+            growthTest("aspeedgenestillchangesthemovementattribute", 20),
+            growthTest("ahatchedvelociraptorstartsatfractionzero", 20),
+            growthTest("eachhatchlingboxiseightpercentofitsadultbox", 20),
+            growthTest("ahatchlingwithasizefactorofonehalfisstillright", 20),
+            growthTest("aninfantvelociraptoristhirtytwopercent", 20),
+            growthTest("atyrannosaurusisfullsizeafter45days", 20),
+            growthTest("thehitboxgrowswiththemodel", 20),
+            growthTest("thelaststepreachestheadultvalues", 20),
+            growthTest("anewbornshealthrisesinitsfirstpass", 20),
+            growthTest("agrowinganimalsendsnothinginsideonestep", 40),
+            growthTest("thesizechangesonlybysteps", 20),
+            growthTest("achangedsizegenechangesthebodyatthenextpass", 40),
+            growthTest("thegallimimusboxislowerthanitsheight", 20),
+            new TestEntry("aspeedgeneofthirtypercentmovesthirtypercentfaster",
+                    HerdGameTests.TRACK, 480, environment("aspeedgeneofthirtypercentmovesthirtypercentfaster"), true),
+            ownGrowthTest("aspecieswithnowalkspeedkeepsthebaseattribute", 40),
+            ownGrowthTest("anightssleepgrowsababyvelociraptor", 20),
+            ownGrowthTest("adinosaurthatdrinkseachdaylivespastdaythree", 60),
+            new TestEntry("withgrowthofftheanimalkeepsitssizeforatimeshift",
+                    HerdGameTests.ARENA, 20, GROWTH_OFF, true, true),
+            ownGrowthTest("growsonfromitwhengrowthgoesonagain", 20),
+            growthTest("vanillasageholdstheticksuntiladult", 140),
+            new TestEntry("withgrowthoffvanillasagestandsstill",
+                    HerdGameTests.ARENA, 140, GROWTH_OFF, true, true),
+            new TestEntry("afrozenageissavedandloaded",
+                    HerdGameTests.ARENA, 20, GROWTH_OFF, true, true),
+            new TestEntry("afrozenanimaltakesanewgrowthfraction",
+                    HerdGameTests.ARENA, 20, GROWTH_OFF, true, true),
+            growthTest("anadultkeepsitsbreedingcooldown", 80),
+            growthTest("dominanceriseswiththegrowthfraction", 20),
+            growthTest("agoldendandeliondoesnothing", 20),
+            ownGrowthTest("ahatchlingeatsanddrinksatonceafterthehatch", 600),
+            growthTest("afedyounganimalkeepsitsgrowth", 20),
+            growthTest("thefourstageflagsloadfromtheirownkeys", 20),
+            growthTest("anidleadultrunsnogrowthstepin1200ticks", 1300),
+            ownGrowthTest("areloadrunsonestepperanimalwithin8ticks", 80),
+            growthTest("agrowthstepraiseshealthbytheriseofthemaximum", 20),
+            ownGrowthTest("areloadthatchangesmaxhealthkeepsthewound", 80),
+            ownGrowthTest("neverkillsandneverheals", 20),
+            ownGrowthTest("ananimalsavedat30of35loadsat15whenitsrecordfellto20", 20),
+            ownGrowthTest("ananimalsavedat30of35loadsat45whenitsrecordroseto50", 20),
+            growthTest("asummonwithhealth30andnoattributeskeeps30", 20),
+            ownGrowthTest("anestedhealthwrappermovesthewoundonce", 20),
+            growthTest("atriceratopsunderalowrooffillstheroomandgrowsinstepswhentheroofgoes", 360),
+            growthTest("atriceratopsheldatinfantsizeisfullsizeafter34passes", 400),
+            growthTest("underaceilingoneblockhigheritstopsthere", 520),
+            growthTest("agallimimusunderathreeblockroofkeepsitsheadfree", 350),
+            growthTest("thestandingheightofeachadult", 20),
+            growthTest("abrachiosaurusbesideacliffmovesclearandgrows", 20),
+            growthTest("abrachiosaurusinapitfillsthepitandstops", 300),
+            growthTest("apassengerbesideawallnevergrowsintoit", 140),
+            growthTest("aheldsizesurvivessaveandload", 160),
+            growthTest("afreedanimalgrowsbackinsmallstepsafteraload", 400),
+            growthTest("adeadanimaldoesnotgrowataload", 40),
+            growthTest("ananimalthatgetssmallerneverwaits", 20),
+            growthTest("ananimalwhosesizemaynotchangekeepsitssizeinfreespace", 80),
+            growthTest("aheldanimalsearchesforaplaceonceper100ticks", 540),
+            growthTest("apreparedadultbrachiosaurushasitsrealboxbeforeitisintheworld", 20),
+            growthTest("abredyounghasitssizebeforeitjoins", 20),
+            growthTest("ahatchedyounghasitssizebeforeitjoins", 20),
+            growthTest("asummonedanimalandaspawnegghavetheirsizebeforethefirsttick", 20),
+            growthTest("aloadedhatchlinghasitssizebeforeitsfirsttick", 20),
+            growthTest("anadultbrachiosaurussummonedunderathreeblockroofhasafiniteheight", 20),
+            growthTest("growthsendsnogenome", 20),
+            growthTest("avelociraptorhatchlingisdrawnfrom48blocks", 20),
+            growthTest("alinebesideahatchlingpicksit", 20),
+            ownGrowthTest("ananimalthatisawayagesonlywhilegrowthison", 20),
+            ownGrowthTest("adeadanimalkeepsitsageuntilitlivesagain", 20),
+            growthTest("ayoungtriceratopsnevergrowsintoaboat", 20),
+            // What a new growth block of a species file does to a living animal (F2.1), registered
+            // by GameTestInit.
+            ownGrowthTest("anadultstaysadultwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("ahalfgrownanimalkeepsitsfractionwhenitsgrowthtimehalves", 40),
+            ownGrowthTest("afrozenanimalkeepsitsfractionwhenitsgrowthtimedoubles", 40),
+            ownGrowthTest("asavewiththeoldgrowthtimeloadswiththesamefraction", 40),
+            ownGrowthTest("anoldsavewithnogrowthtimetakesthetimeoftoday", 40),
+            ownGrowthTest("anewbaseheightchangestheratioofananimalwhoseheightstays", 40),
+            ownGrowthTest("alowerbaseheightnevergrowsaheldanimalintoitsroof", 240),
+            ownGrowthTest("aheldanimalloadsbelowitsroofafteralowerbaseheight", 240),
+            ownGrowthTest("anoldsavewithnobaseheightkeepsitsheight", 20),
+            // The body mass and the knockback (F2.1), registered by GameTestInit.
+            growthTest("anadultvelociraptormoveslessthan45percentofitshatchling", 40),
+            growthTest("ahatchlingmovesasfarasapig", 40),
+            growthTest("anadulttriceratopsbarelymoves", 40),
+            growthTest("ablastandawindchargepushbythesameshare", 20),
+            growthTest("themassisthesameinbothsizemodes", 20),
+            ownGrowthTest("anewclassmasschangesananimalwithnooverridewithin8ticks", 80),
+            growthTest("abrachiosaurushatchlinghasalittleresistance", 20),
+            // The entity types and the species tracking range (F2.1), registered by GameTestInit.
+            machineTest("everydinosaurtypeisacreatureandisallowedonpeaceful", 20),
+            machineTest("everydinosaurneedsnoplayerneartostay", 20),
+            speciesTest("everyspeciesistrackedfromtenchunks"),
+            speciesTest("apackcanchangethetrackedrange"),
+            // The mixin audit (F2.1): each loader registers its own function under this id.
+            machineTest("everymixinisapplied", 20),
+            // The meat of the animals (F2.1), registered by GameTestInit.
+            fossilTest("rawmeatsmeltstocookedmeatofthesamespecies", 20),
+            fossilTest("rawmeatfeedsthreeandcookedmeateight", 20),
+            fossilTest("themeatsareinthethreetagsandthecreativetab", 20),
+            // The body rules of a dinosaur (F2.1), registered by GameTestInit.
+            growthTest("avelociraptorhatchlingturnsat20andanadultat10", 20),
+            growthTest("ahalfturntakesahatchling13ticksandanadult22", 20),
+            growthTest("avelociraptorwithagilityplus30finishesa120degreeturninfewerticksthanonewithminus30", 20),
+            growthTest("awalkinganimalneverturnsfasterthanitstopturn", 150),
+            growthTest("aclientcopyeasesitsbodywiththeserverstopturn", 20),
+            new TestEntry("eachspeciesatfiveageswalksthroughberrybushesunhurtandatitsopengroundspeed",
+                    HerdGameTests.TRACK, 20, GROWTH, true, true),
+            new TestEntry("apigonthesamepathishurtandslower",
+                    HerdGameTests.TRACK, 20, GROWTH, true, true),
+            growthTest("cactusfireandlavastillhurteachspecies", 20),
+            growthTest("afallintoabushstillresetsthefalldistance", 20),
+            growthTest("ahatchlingvoicehasvolume0point2andanadult1point0", 20),
+            growthTest("ahalfgrownanimalhasavoicebetweenyoungandadult", 20),
+            ownGrowthTest("ahatchlingroarisafifthasloudasanadultroar", 200),
+            growthTest("ahatchlingstephaspitchtwoandanadultstepone", 20),
+            growthTest("isatenthasloud", 20),
+            growthTest("thetwelveneedaccessorsaregone", 20),
+            growthTest("theneedvaluessaveandloadundertheiroldkeys", 20),
+            ownGrowthTest("thestatusbyteschangeonlywhenthestatuschanges", 500),
+            ownGrowthTest("ahungryvelociraptorignoresanarmourstandandtakesthepig", 700),
+            ownGrowthTest("ahunterthatfallsbelowthepreysthreatgivesup", 400),
+            ownGrowthTest("astarvingwoundedhunterhuntson", 400),
+            new TestEntry("eachadulthunterrunstoitspreyatitsrunspeed",
+                    HerdGameTests.TRACK, 300, environment("eachadulthunterrunstoitspreyatitsrunspeed"), true, true),
+            new TestEntry("atyrannosaurusofeighttenthsgrownrunsslower",
+                    HerdGameTests.TRACK, 120, environment("atyrannosaurusofeighttenthsgrownrunsslower"), true, true),
+            new TestEntry("avelociraptorwithafastgenerunsfaster",
+                    HerdGameTests.TRACK, 120, environment("avelociraptorwithafastgenerunsfaster"), true, true),
+            ownGrowthTest("aspecieswithnorunspeedrunswiththeoldmodifier", 60),
+            ownGrowthTest("afightoftwotyrannosaurusalsorunsattherunmodifier", 60),
+            ownGrowthTest("ahunterswalktoitsfeederkeepsthemodifierofitsbehaviour", 300),
+            new TestEntry("thebitelandsonpreythatwalksaway",
+                    HerdGameTests.TRACK, 1000, environment("thebitelandsonpreythatwalksaway"), true, true),
+            growthTest("thebitestartsandstopsthechaseattodaysreach", 20),
+            growthTest("aplayerkillofeachadultgivesitsexperience", 20),
+            growthTest("akillbyfalldamagewithnoplayerhitgivesnone", 20),
+            growthTest("anewborngivesnone", 20),
+            ownGrowthTest("arestingdinosaurisneverinvanillassleepingpose", 500),
+            growthTest("adeadanimalbecomesacarcassattheendofitsdeathclip", 80),
+            dryGrowthTest("adinosaurthatdiedonfireismarkedcooked", 20),
+            growthTest("onekilledwithfireaspect", 20),
+            growthTest("onekilledwithaplainswordisnot", 20),
+            growthTest("asavebetweenafireaspectkillandthecarcasskeepstheflag", 120),
+            ownGrowthTest("avelociraptorkilledfiveticksbeforeitsbitedoesnodamage", 600),
+            ownGrowthTest("adyinganimalhasnopathandnorunningbehaviourinthenexttick", 300),
+            growthTest("adyinganimaldropsapaththatnobehaviourstarted", 60),
+            growthTest("adinosaurstickdoesnotpushasleepingvillager", 20),
+            ownGrowthTest("arestendsexactlyatthemaximumofthestamina", 700),
+            // The prey lists and the clade tags (F2.1), registered by GameTestInit.
+            ownGrowthTest("ahungrytyrannosaurushuntsatriceratopsandnotavelociraptor", 200),
+            ownGrowthTest("astarvingtyrannosaurushuntsavelociraptor", 300),
+            ownGrowthTest("ahungrytyrannosaurusdoesnothuntatyrannosaurus", 300),
+            ownGrowthTest("atestpackcladeinneverattacksisneverhuntedalsobyastarvinghunter", 300),
+            ownGrowthTest("twoadulttyrannosaurusstillfightovertheirplace", 140),
+            ownGrowthTest("atestpackcladekeepsahungrytyrannosaurusoffapigandanabsentmodentryloadswithnoerror", 200),
+            ownGrowthTest("apigintwocladetagshasnocladeandlogsonewarning", 200),
+            ownGrowthTest("apigthatentersanavoidedcladeduringahuntisdroppedwithin20ticks", 300),
+            ownGrowthTest("ahungrytyrannosaurusstillhuntsacowandasurvivalplayer", 300),
+            ownGrowthTest("afeederwithonlywheatdoesnotstopahunt", 300),
+            ownGrowthTest("afeederwithmeatstillstopsahunt", 300),
+            new TestEntry("achasethatcannotsucceedendswhenthestaminaisempty",
+                    HerdGameTests.TRACK, 200, environment("achasethatcannotsucceedendswhenthestaminaisempty"), true, true),
+            new TestEntry("ahunterthatgaveupstartsnohuntuntilitsrestends",
+                    HerdGameTests.TRACK, 500, environment("ahunterthatgaveupstartsnohuntuntilitsrestends"), true, true),
+            new TestEntry("astarvinghuntergivesupatthesametickandhuntsagainwhenitisnolongertired",
+                    HerdGameTests.TRACK, 600, environment("astarvinghuntergivesupatthesametickandhuntsagainwhenitisnolongertired"), true, true),
+            ownGrowthTest("astarvinganimalthatisnottiredstillgetsupatonce", 300),
+            ownGrowthTest("thefightoftwotyrannosaurusdoesnotendatanemptybar", 140),
+            ownGrowthTest("ahunterwithnowaytoitspreygivesuptensecondsafteritsfirstpath", 1100),
+            ownGrowthTest("ahunterthatgetsawaytoitspreyintimehuntson", 1300),
+            // Babies follow a parent (F2.1), registered by GameTestInit.
+            ownGrowthTest("ababyfollowsitsparentandstopsthreeblocksaway", 400),
+            new TestEntry("ahatchlingdoesnotloseaparentthatwalksfaster",
+                    HerdGameTests.TRACK, 600, environment("ahatchlingdoesnotloseaparentthatwalksfaster"), true, true),
+            ownGrowthTest("ahungrycalfleavesitsstandingparentforafeeder", 900),
+            ownGrowthTest("ahungrycalfleavesitsstandingparentforacarcass", 900),
+            new TestEntry("acalfintheherdofitsparentdoesnotfollowbyitself",
+                    HerdGameTests.TRACK, 240, environment("acalfintheherdofitsparentdoesnotfollowbyitself"), true, true),
+            ownGrowthTest("acalfwithnowaytoitsparenttriesonlynowandthen", 320),
+            new TestEntry("ababystopsfollowingbeyondsixteenblocks",
+                    HerdGameTests.TRACK, 240, environment("ababystopsfollowingbeyondsixteenblocks"), true, true),
+            ownGrowthTest("ababydoesnotfollowaparenttenblocksabove", 240),
+            new TestEntry("abrachiosauruscalfstopsbesideitsparent",
+                    HerdGameTests.TRACK, 1150, environment("abrachiosauruscalfstopsbesideitsparent"), true, true),
+            new TestEntry("thesamewithscalemodeoff",
+                    HerdGameTests.TRACK, 1150, environment("thesamewithscalemodeoff"), true, true),
+            ownGrowthTest("acalfbelowitsparentonastairstopsbesideit", 500),
+            ownGrowthTest("acalfdoesnotwalkintoaparentthatwentupsixblocks", 320),
+            ownGrowthTest("twocalvesofoneparentpart", 750),
+            growthTest("ayoungcarnivoregetsnohuntingmemory", 20),
+            ownGrowthTest("ahungryherbivoredoesnotroamonahunt", 500),
+            ownGrowthTest("ahatchlinggetshungryasfastasanadult", 660),
+            ownGrowthTest("ahungryyoungcarnivorebesideapigdoesnotattackitandeatsfromameatfeeder", 660),
+            ownGrowthTest("ahungryyoungcarnivoreeatsfromacarcass", 900),
+            ownGrowthTest("anadulttyrannosaurusoffthelinewalkstothewateranddrinks", 900),
+            ownGrowthTest("agallimimusstaysontheedgeabovedeepwater", 900),
+            ownGrowthTest("athirstyanimalwithnowaytoitswatertriesonlynowandthen", 900),
+            growthTest("arestingcarcasshasnospeedandfallswhenitsblockgoes", 60),
+            ownGrowthTest("ahungryvelociraptoreatsacarcassbeforeithuntsapig", 500),
+            ownGrowthTest("avelociraptoreatsafreecarcasswhentheneareronesarefencedin", 1200),
+            ownGrowthTest("astarvingtiredvelociraptoreatsfirstandliesdownafter", 700),
+            ownGrowthTest("avelociraptoreatsnocarcassthroughawallorafence", 500),
+            ownGrowthTest("avelociraptorwalksroundawalltoacarcass", 500),
+            ownGrowthTest("fortyvelociraptorsdonotlookforacarcassinonetick", 100),
+            ownGrowthTest("atiredhungryswimmergoestothebankbeforeacarcass", 800),
+            ownGrowthTest("amealendswhenthediethasnomeatanymore", 250),
+            ownGrowthTest("atyrannosauruseatsatanopenfeederontwosides", 900),
+            ownGrowthTest("atriceratopseatsatanopenfeederontwosides", 900),
+            ownGrowthTest("abrachiosauruseatsatanopenfeederontwosides", 900),
+            ownGrowthTest("atriceratopseatsanitemafterastraightwalk", 300),
+            growthTest("abrachiosaurusdoesnotgoupabankwithabeamcloseoveritsback", 600),
+            growthTest("atriceratopshatchlingdoesnotstepontoasunkfence", 500),
+            ownGrowthTest("younganimalsdrinkafterastraightwalk", 900),
+            growthTest("ayounganimalwithnofoodstarvesasanadultdoes", 20),
+            growthTest("aplacedeggisdrawnfrom48blocks", 20),
+            growthTest("asummonedparentgetsayoungofitsowntype", 20),
+            // A lab hatchling has a home (F2.1), registered by GameTestInit.
+            ownGrowthTest("alabhatchlingwithnoadultstayswithineightblocksofitshatchpoint", 660),
+            ownGrowthTest("alabhatchlingeatsinsideitshomewhenanearerfeederisoutside", 900),
+            ownGrowthTest("alabhatchlingdrinksinsideitshomewhennearerwaterisoutside", 900),
+            ownGrowthTest("aroutethatleavestheeightblocksstopsattheedge", 660),
+            new TestEntry("alabhatchlingbesideaherdofyoungjoinsnogroupanddoesnotfollowit",
+                    HerdGameTests.TRACK, 460, environment("alabhatchlingbesideaherdofyoungjoinsnogroupanddoesnotfollowit"), true, true),
+            ownGrowthTest("alabhatchlingcountsasalonefromitsfirsttickandafteraload", 20),
+            ownGrowthTest("alabhatchlingwithanadultofitsspeciesnearwalkstothefeeder", 900),
+            ownGrowthTest("alabhatchlingpasttheyoungbandisfreeandnotalone", 900),
+            ownGrowthTest("alabhatchlingpushedtwelveblocksoutwalksbackinside", 460),
+            ownGrowthTest("alabhatchlingbehindawallwalksroundittoitshome", 900),
+            ownGrowthTest("athirstylabhatchlingbehindawallwalksroundittothewater", 900),
+            ownGrowthTest("thefirstpassofalabhatchlingkeepsitsherd", 120),
+            growthTest("alabhatchlinginanotherdimensionisnotalone", 80),
+            growthTest("thehatchpointsurvivessaveandload", 20),
+            // The carcass of a dead dinosaur (F2.1), registered by GameTestInit.
+            growthTest("akilledtriceratopsleavesonecarcassafteritsdeathclip", 200),
+            growthTest("acarcassgoesafter24000ticks", 40),
+            growthTest("thecarcassispickable", 20),
+            growthTest("anewborncarcassisdrawnfrom48blocks", 20),
+            growthTest("ausetakesonestageandasecondusewithintentickstakesnone", 40),
+            growthTest("ausedropsoneortworawmeatofthespecies", 20),
+            growthTest("ausewithlootingthreedropsfourorfive", 20),
+            growthTest("anadventureplayergetsnothingandthecarcasskeepsitspool", 20),
+            growthTest("asurvivalplayerwithanemptyhandharvests", 20),
+            growthTest("anoffhandusedoesnothing", 20),
+            growthTest("apacktablecanaskforthetool", 20),
+            dryGrowthTest("thecarcassofananimalthatdiedonfiregivescookedmeat", 200),
+            growthTest("ofonekilledwithfireaspecttoo", 200),
+            dryGrowthTest("acarcasssetonfiregivescookedmeatfromthenon", 40),
+            growthTest(
+                    "thelaststageofatyrannosaurusdropsfreshbonesofitssetonestackpertickthengoes", 200),
+            growthTest("asaveafterthefirstboneloadswiththesamelistanddropstherest", 200),
+            growthTest("acarcassofahalfgrownanimalleavesmeatandnobones", 20),
+            growthTest("anewborncarcasshasonestageandthengoes", 20),
+            ownGrowthTest("withaminimumgrowthofzeroanewborncarcassleavesbones", 200),
+            growthTest("akilledvelociraptordropsnoteeth", 300),
+            ownGrowthTest("abiteshrinksthepoolbyoneshareandfeedsthebiter", 120),
+            ownGrowthTest("ahungryvelociraptorwalkstoacarcassandeats", 400),
+            ownGrowthTest(
+                    "alonehatchlingeatsthecarcassinsideitshomeandnottheneareroneoutside", 500),
+            ownGrowthTest("ahungrytriceratopsignoresit", 140),
+            dryGrowthTest("acarcasssurvivessaveandload", 200),
+            growthTest("adarkenedcarcasshasdarkerlayercolours", 20),
+            growthTest("nobloworblastusesupacarcass", 60),
+            dryGrowthTest("aburningcarcasslosesnomeat", 140),
+            growthTest("akilledcarcassgoeswithnodrops", 20),
+            ownGrowthTest("acarcasshastheageandthetimeofthedeath", 300),
+            // The Debug Stick and the operator commands spawn, watch and preset (F2.1), registered by GameTestInit.
+            growthTest("thestickshowsneedandactivitytoitsholderonly", 20),
+            growthTest("asurvivalplayerwithnopermissiongetsnothing", 20),
+            growthTest("athirstyrestinganimalshowsthirstandrest", 100),
+            growthTest("spawnmakesoneadultwiththegenesofthetag", 40),
+            new TestEntry("spawnwithgrowthoffisstillanadult",
+                    HerdGameTests.ARENA, 40, GROWTH_OFF, true, true),
+            growthTest("eachbadtaggivesnoentityandnamesitsfield", 20),
+            growthTest("spawnunderalowroofgivesanerrorandnoentity", 20),
+            growthTest("spawnunderaroofofthirteenblocksstands", 20),
+            growthTest("atyrannosauruswithasizegeneofplus20needsitsrealheight", 20),
+            ownGrowthTest("presetreadsthewatchedanimalfirst", 20),
+            ownGrowthTest("andtheanimalinsightwithnowatch", 20),
+            growthTest("watchclearandtheremovaloftheanimalendthewatch", 20),
+            // The attack target of the animals (F2.1), registered by GameTestInit.
+            ownGrowthTest("ahungryvelociraptorhuntsapig", 400),
+            ownGrowthTest("ahungrydilophosaurushuntsapig", 400),
+            ownGrowthTest("ahungryherbivorenexttoapiggetsnoattacktarget", 240),
+            ownGrowthTest("ayoungofeachspecieshitbyasurvivalplayernevertargetstheplayer", 240),
+            ownGrowthTest("ahungryyoungcarnivorenexttoaplayergetsnoattacktarget", 700),
+            growthTest("everyvanillalivingtypehasitspreykind", 20),
+            growthTest("novanillaanimalistoostrongforavelociraptor", 20),
+            ownGrowthTest("aplayerinfulldiamondarmourwithadiamondswordistoostrongforavelociraptorthatdoesnotstarve", 20),
+            ownGrowthTest("aplayerinfulldiamondarmourwithadiamondswordishuntedbyastarvingone", 200),
+            growthTest("anirongolemisneverhuntedbyatyrannosaurus", 20),
+            ownGrowthTest("ahungryvelociraptorhuntsacow", 400),
+            ownGrowthTest("ahungryvelociraptorhuntsasheep", 400),
+            ownGrowthTest("ahungryvelociraptorhuntsarabbit", 400),
+            ownGrowthTest("ahungryvelociraptorhuntsavillager", 400),
+            ownGrowthTest("ahungrydilophosaurushuntsachicken", 400),
+            ownGrowthTest("ahungrydilophosaurushuntsagoat", 400),
+            ownGrowthTest("ahungrydilophosaurushuntsavillager", 400),
+            ownGrowthTest("ahungrytyrannosaurushuntsahorse", 400),
+            clockTest("ahungryvelociraptornexttoazombieasnowgolemandanarmourstandgetsnoattacktarget", 400),
+            ownGrowthTest("ahungryadultvelociraptordoesnothuntavelociraptoralsowhenitstarves", 700),
+            ownGrowthTest("astarvingtyrannosaurushuntsanothertyrannosaurusandnotitsfamily", 200),
+            ownGrowthTest("ahungrysummonedtyrannosaurushuntsasummonedtriceratops", 200),
+            ownGrowthTest("ahungryhatchedvelociraptordoesnothuntasummonedvelociraptor", 400),
+            new TestEntry("abitelandsonatargetthatmovesawayatsprintspeed",
+                    HerdGameTests.TRACK, 450, environment("abitelandsonatargetthatmovesawayatsprintspeed"), true, true),
+            new TestEntry("avelociraptorcatchesarunnerwithaleadofsixblocks", HerdGameTests.TRACK, 200,
+                    environment("avelociraptorcatchesarunnerwithaleadofsixblocks"), true, true),
+            ownGrowthTest("astartedbitelandsonatargethalfablockbeyonditsreach", 200),
+            ownGrowthTest("astartedbitemissesatargettwoblocksbeyonditsreach", 200),
+            ownGrowthTest("abitestilltakestwentyticks", 200),
+            growthTest("ahunterasksforthefencelast", 20),
+            ownGrowthTest("ahunterjudgeseachscanonce", 200),
+            growthTest("apostbetweenhunterandpreyisseenateachdistance", 20),
+            ownGrowthTest("ahunterthatlosesitspreyatafenceendsitsattackpose", 900),
+            ownGrowthTest("ahuntthatdoesnotstartleavesnowishtobreakafence", 900),
+            // The one test for an attack target (F2.1), registered by GameTestInit.
+            growthTest("atargetcountsbelow35blocksfromfeettofeet", 20),
+            growthTest("atargetinanotherworlddoesnotcount", 20),
+            growthTest("adeadaremovedandacreativetargetdonotcount", 20),
+            trackTest("avelociraptorkeepsatarget1blockinsideitsrangeanddropsit1blockoutside", 200),
+            trackTest("avelociraptordropsatargetthatdies", 200),
+            trackTest("avelociraptordropsatargetthatleavestheworld", 200),
+            trackTest("avelociraptordropsaplayerwhogoestocreative", 200),
+            trackTest("preythatrunsoutoftherangeisletgo", 200),
+            trackTest("therangeholdsforafighttoo", 200),
+            trackTest("ahungryvelociraptorleavesacreativeplayeralone", 200),
+            trackTest("ahuntstartsat34blocksandnotat36", 200),
+            trackTest("aspeciesrulethatallowseverythingkeepsnolosttarget", 200),
+            trackTest("onpeacefulahuntergoesafteraplayerasonnormal", 450),
+            // The path search on land and the drop limits (F2.1), registered by GameTestInit.
+            growthTest("atriceratopshatchlingwalksontoabottomslabandupaoneblockrise", 400),
+            growthTest("atriceratopshatchlingfindsnopathupablockwithacarpetortwosnowlayers", 400),
+            growthTest("anadultbrachiosaurusreachesfoodonatwoandahalfblockbank", 400),
+            growthTest("ananimalwithastepoftwoandahalfreachesatwoandahalfblockbank", 400),
+            growthTest("ananimalwithastepoftwoandahalfdoesnotreachfoodonathreeblockbank", 400),
+            growthTest("acolumnunderanoverhanggivesnorise", 400),
+            growthTest("atyrannosaurusfindsnopathoveraoneblockrisetoppedbyanoakfence", 400),
+            growthTest("astepontoablockwithagapisnottaken", 400),
+            growthTest("anoakfenceastonewallaclosedgateandanelectricpostarefencelikeandstoneisnot", 20),
+            growthTest("anadulttyrannosaurusdoesnotpaththroughaonewidegap", 700),
+            ownGrowthTest("anadultbrachiosaurusreachesafeederinaonewidealcove", 600),
+            ownGrowthTest("avelociraptordoesnoteatthroughawallorafence", 900),
+            ownGrowthTest("abrachiosaurusdoesnoteatthroughawallorafence", 900),
+            growthTest("theeatingreachfollowsthecolumnsofthebody", 20),
+            ownGrowthTest("ahunterstaysontheedgewhileitspreyrunsalongit", 640),
+            new TestEntry("ahuntercatchespreythatfleesataslant", HerdGameTests.TRACK, 900,
+                    environment("ahuntercatchespreythatfleesataslant"), true, true),
+            ownGrowthTest("nospeciescirclesaplaceofitspathroundtheendofawall", 3300),
+            growthTest("avelociraptorhatchlingwalksthroughanopendoorwithnooverlapwiththepanel", 400),
+            growthTest("avelociraptordoesnotcatchonthedoorpanel", 400),
+            growthTest("adoorthatclosestwoblocksaheaddropstheaim", 400),
+            growthTest("acloseddoorgivesnopath", 400),
+            ownGrowthTest("ahuntergoesdownasixblockedge", 640),
+            ownGrowthTest("ahunterstaysonasevenblockedge", 640),
+            ownGrowthTest("ahunterrunsroundlava", 900),
+            ownGrowthTest("ahunterrunsroundfire", 900),
+            ownGrowthTest("ahunterturnsawayfromflowinglava", 900),
+            ownGrowthTest("ahunterthrownoffitswayrunsroundthecornerofafire", 900),
+            new TestEntry("ahunterdoesnotrunbackbeforepreyonastep", HerdGameTests.TRACK, 900,
+                    environment("ahunterdoesnotrunbackbeforepreyonastep"), true, true),
+            ownGrowthTest("ahunterclimbsawindingstairtoitsprey", 400),
+            growthTest("astraightrunendsbeforeeachblockthatapathgoesround", 20),
+            ownGrowthTest("ananimalthatanotherholdsbackeatsinreach", 400),
+            ownGrowthTest("acalmanimalstaysonafourblockedge", 240),
+            ownGrowthTest("acalmanimalgoesdownthreeblocksunhurt", 240),
+            growthTest("thedroplimitfollowsthehealthofthehunter", 20),
+            growthTest("awoundedhunterplansnopathoverafourblockedge", 20),
+            // The own ground speed of each species (F2.1), registered by GameTestInit.
+            new TestEntry("eachadultwalksatitsownspeed", HerdGameTests.TRACK, 760,
+                    environment("eachadultwalksatitsownspeed"), true, true),
+            new TestEntry("agrazingbrachiosauruswalksatitsfloororstands", HerdGameTests.TRACK, 440,
+                    environment("agrazingbrachiosauruswalksatitsfloororstands"), true, true),
+            new TestEntry("apathwalkofaslowanimalgetsitsfloor", HerdGameTests.TRACK, 80,
+                    environment("apathwalkofaslowanimalgetsitsfloor"), true, true),
+            growthTest("astoponapathisnotliftedtothefloor", 20),
+            new TestEntry("aslowwaitingleadermovesatitsfloor", HerdGameTests.TRACK, 800,
+                    environment("aslowwaitingleadermovesatitsfloor"), true, true),
+            new TestEntry("aslowfolloweronafallbackpathmovesatitsfloor", HerdGameTests.TRACK, 300,
+                    environment("aslowfolloweronafallbackpathmovesatitsfloor"), true, true),
+            new TestEntry("abrachiosaurusonalongwalkisnevercalledstuck", HerdGameTests.TRACK, 700,
+                    environment("abrachiosaurusonalongwalkisnevercalledstuck"), true, true),
+            new TestEntry("aherdofthreetriceratopskeepsitsformationonajourneyof40blocks", HerdGameTests.TRACK, 2300,
+                    environment("aherdofthreetriceratopskeepsitsformationonajourneyof40blocks"), true, true),
+            // The push by weight (F2.1), registered by GameTestInit.
+            growthTest("onepushgivesachicken0point05andthetriceratopsnothing", 20),
+            growthTest("onepushgivestwooverlappedgallimimusvanillasvalue", 20),
+            growthTest("azombiemovesanadultvelociraptorlessthanathirdasfarasitismoved", 20),
+            growthTest("tenchickensagainstanadulttriceratopsmoveitlessthan0point05blocksin100ticks", 120),
+            growthTest("twoadultgallimimusthatoverlappart", 120),
+            growthTest("ahatchlingamongadultsmovesanddoesnotmovethem", 60),
+            growthTest("ahatchlinginitseggisnotpushed", 80),
+            growthTest("aplacedeggisstillpushed", 20),
+            growthTest("aboatthathitsatriceratopsisstoppedasbyacow", 20),
+            // Water on the animal (F2.1), registered by GameTestInit.
+            growthTest(
+                    "anadulttriceratopswalksthroughaonedeepriveratninetenthsofitslandspeed", 200),
+            growthTest("atriceratopshatchlingswimsinitwithnobobbing", 250),
+            growthTest("fromrestthefeetneverriseabovetheline", 150),
+            growthTest("aswimmermovesonceatick", 200),
+            ownGrowthTest("agallimimuswithwaterline0point35settlesat0point35ofitsheight", 150),
+            growthTest("agallimimusonaraggedbankchangesmodeexactlytwice", 310),
+            growthTest("aswimmingvelociraptorstepsupaledgeunderthesurface", 400),
+            growthTest("asmallswimmerdoesnotstepoutontothebank", 150),
+            growthTest("aswimmerwithitsfeetonthegrounddoesnothopatthebank", 150),
+            growthTest("aswimmerfarunderthesurfacestepsupaledge", 60),
+            growthTest("thecurrentdoesnotpushawader", 100),
+            growthTest("thewadingspeedgoesattheendofthewade", 60),
+            growthTest("aswimmerwithajumpinputineachtickstaysatitsline", 160),
+            growthTest("aswimmerloadedbetweenitsdepthsstillswimsandagroundedonewades", 100),
+            growthTest("aloadedswimmerhasitsswimflagbeforeitsfirsttick", 60),
+            growthTest("aloadedswimmerwhosewaterisgonehasnoswimflagafteritsfirsttick", 60),
+            growthTest("ahatchlingwithnoheightrunsvanillawatermovementforonetickthenswims", 100),
+            growthTest("apushof0point4returnstothelinewithin60ticksandneverbelowit", 160),
+            growthTest("astoneblockabovetheswimmerstopsitwithnoupwardmotionafterthefirsttick", 160),
+            growthTest("ahatchlingtwentyblocksunderthesurfacerisestoitsline", 160),
+            growthTest("anadultbrachiosauruswadesinsixdeepwaterwithitseyesdry", 160),
+            growthTest("aswimmerwhosepondisdrainedfallsandwalks", 255),
+            ownGrowthTest("athirstyanimalinwaterdrinkswhereitstands", 600),
+            growthTest("theswimflagiswrittenoncepermodechange", 140),
+            growthTest("onehundredswimmersprobeatmostnineblockseachpertick", 100),
+            growthTest("aprobeofanunloadedcolumnloadsnochunk", 20),
+            growthTest("atriceratopswadesthroughapondfulloflilypads", 300),
+            growthTest("abrachiosaurusdoesnotclimbonlilypads", 160),
+            growthTest("atyrannosaurusswimsatitslineunderlilypads", 220),
+            growthTest("astoneslaboverthewaterisstillaroof", 160),
+            ownGrowthTest("withmobgriefingoffeverylilypadstays", 300),
+            growthTest("avelociraptorinaboatkeepsthemodeland", 100),
+            ownGrowthTest("anadulttyrannosaurusswimstoaplayerinastillboat", 300),
+            growthTest("aswimmingtyrannosauruspassesanemptyboat", 200),
+            growthTest("awadingtyrannosauruspassesanemptyboat", 200),
+            growthTest("achestboatandaraftdriftasidetoo", 200),
+            growthTest("aboatwithapigisswumthroughandstays", 250),
+            growthTest("aboatwithaplayerisswumthroughandstays", 250),
+            growthTest("aswimmingdilophosaurusisstoppedbyafullboat", 200),
+            growthTest("atyrannosaurusonlanddoesnotgothroughaboat", 200),
+            growthTest("aboatstillstopsavelociraptorandatyrannosaurusonland", 200),
+            growthTest("aboatatthebankdoesnotstoptheclimbout", 100),
+            growthTest("thesixadultsfloatwithdryeyesinbothsizemodes", 560),
+            growthTest("theeyesareatoneheightinbothsizemodes", 20),
+            growthTest("abrachiosaurusunderalakewalksasonland", 160),
+            growthTest("abrachiosaurusunderalavalakewalksasonland", 160),
+            // The climb-out (F2.1), registered by GameTestInit.
+            growthTest("ababytyrannosauruswalksroundathreedeeppond", 900),
+            growthTest("anadulttriceratopscrossesaonedeepriveranddoesnottakethethirtyblockdetour", 600),
+            ownGrowthTest("onecrossingbeatsthesandbarroutethatisfourcheaperwithnotoll", 600),
+            ownGrowthTest("withatollofzerotheislandroutewins", 600),
+            ownGrowthTest("areloadthatmakesdeepwatercostlymovestheroutetoland", 1600),
+            ownGrowthTest("onehundredidleanimalsrebuildnopricesin1200ticksandatmostonehundredafterareload", 1400),
+            ownGrowthTest("ahungryanimalretriesonceandreachesthespotbesideitsfeeder", 900),
+            ownGrowthTest("athirstyanimalretriesonthewaytoitswater", 900),
+            ownGrowthTest("ahunterretriesonthewaytoitsprey", 900),
+            growthTest("aretrythatdoesnotreachthegoalkeepsthefirstresult", 600),
+            ownGrowthTest("awanderwalkandaherdwalkdonotretry", 900),
+            growthTest("aswimmingtriceratopsgoesroundabridgeoneabovethewaterandunderonefiveabove", 2800),
+            new TestEntry("astreamhalfwaydoesnotshortenthewalk",
+                    HerdGameTests.TRACK, 858, environment("astreamhalfwaydoesnotshortenthewalk"), true, true),
+            growthTest("aswimmerfindsapaththroughapondfulloflilypads", 900),
+            ownGrowthTest("aherdmemberwadesthroughlilypadsandisnotstopped", 600),
+            ownGrowthTest("withmobgriefingoffthepathgoesoverthelilypads", 600),
+            ownGrowthTest("ahuntertargetspreyintheshallowsandnotpreyunderwater", 500),
+            ownGrowthTest("apathwaitswhileitsanimalclimbsoutofthewater", 600),
+            ownGrowthTest("agallimimusandatyrannosauruskeeptheirpathonalongswimatrunspeed", 900),
+            ownGrowthTest("avelociraptorkeepsitspathonalongswimatwalkspeed", 1200),
+            ownGrowthTest("aswimmerbeforeawallthatitspathdoesnotknowisstuck", 900),
+            ownGrowthTest("aherdmemberfindsitswayoutofdeepwater", 900),
+            ownGrowthTest("acalfthatfollowsitsparentpaysthewaterpriceandthetoll", 1200),
+            ownGrowthTest("afollowrunleavesthewaterpriceofacalfasitis", 300),
+            growthTest("awadeplaceandashorehavethetypeoftherule", 100),
+            ownGrowthTest("afterasecondsearchthatfailsthenextoneforthegoalwaits40ticks", 300),
+            ownGrowthTest("ablockchangeduringtheclimbdoesnottakethepathaway", 600),
+            growthTest("anadulttyrannosaurusswimsoverabottomofthreeandfourblocks", 1200),
+            growthTest("aherdwalktothegoalofaneedwalkthatendeddoesnotretry", 200),
+            growthTest("agallimimusgetsontoashelfonedeepfromwaterthreedeep", 900),
+            growthTest("adilophosaurusgetsontoashelfonedeepfromwaterthreedeep", 900),
+            growthTest("atyrannosaurusgetsontoashelfonedeepfromwaterthreedeep", 900),
+            growthTest("atyrannosaurusgetsontoashelftwodeepfromwaterfourdeep", 900),
+            growthTest("atyrannosaurusstepsontoashelftwodeepfromwaterthreedeep", 900),
+            growthTest("agallimimusgetsontoashelfunderalowbridge", 900),
+            ownGrowthTest("noswimmerleavesapenwithafencewithnopower", 700),
+            ownGrowthTest("noswimmerleavesapenwithafencewithpower", 700),
+            ownGrowthTest("aswimmergoesthroughanopengateinafenceandnotthroughaclosedone", 900),
+            ownGrowthTest("aswimmergoesthroughanopendoorinafenceandnotthroughaclosedone", 900),
+            ownGrowthTest("noswimmerpassesalowsecurityfenceatthebank", 700),
+            ownGrowthTest("noswimmerpassesahighsecurityfenceatthebank", 700),
+            ownGrowthTest("bothswimmersleavethroughagapinthefenceatthebank", 1200),
+            ownGrowthTest("aswimmerinthecellofthewireplansnowaythroughit", 400),
+            ownGrowthTest("anadulttyrannosaurusinathreedeeppondclimbsoutwithin600ticks", 600),
+            ownGrowthTest("anadulttyrannosaurusinafourdeeppondclimbsoutwithalongrise", 600),
+            ownGrowthTest("itstandsonthebankwithintenticksofthekickandneveroverlapsit", 400),
+            ownGrowthTest("abanktwoblocksabovethewaterblockisnotclimbed", 400),
+            ownGrowthTest("astoneblockovertheledgegivesnokickandnooperation", 700),
+            ownGrowthTest("apondwithnoledgestopsthesearchafter600ticks", 900),
+            ownGrowthTest("onesearchrunsatmostsixpathtests", 100),
+            ownGrowthTest("alilypadisnoledge", 100),
+            ownGrowthTest("asaveduringaclimbloadswithnooperation", 400),
+            ownGrowthTest("aherdmemberbrachiosaurusgoesupatwoblockbank", 400),
+            ownGrowthTest("ahunterclimbsoutafterpreyonthebank", 400),
+            ownGrowthTest("ananimalwithapathoverthebankclimbsoutwithoutthesearch", 500),
+            ownGrowthTest("atyrannosauruscrossesariverbetweenbanksononepath", 600),
+            ownGrowthTest("aherdmemberwithapathoverthebankclimbsout", 500),
+            ownGrowthTest("aswimmerbesideahighbankclimbsoutatthelowplace", 600),
+            ownGrowthTest("aswimmergoesroundawalltothenearestledge", 1000),
+            ownGrowthTest("sixbadledgesdonothideagoodone", 900),
+            ownGrowthTest("aledgethatrefusesthekickisnottakenagain", 1500),
+            ownGrowthTest("aherdmateontheledgedoesnotkeepaswimmerinthewater", 900),
+            ownGrowthTest("aherdtriceratopsonapathalongahighbankclimbsout", 900),
+            ownGrowthTest("awalkthatgetsnowhereleadstoanotherledge", 700),
+            ownGrowthTest("ledgesthatallfailedaretriedagain", 600),
+            ownGrowthTest("aswimmerthatwaitsbesidetheonlyexitgetsthatwayagain", 100),
+            ownGrowthTest("aheavyanimalonthenearexitleavestheotherexit", 4000),
+            ownGrowthTest("fourtriceratopsclimboutatonelowplace", 5000),
+            ownGrowthTest("atyrannosaurusclimbsoutoverarimunderwater", 600),
+            // The advancement "Raised to adult" (F2.1), registered by GameTestInit.
+            ownGrowthTest("theplayerwhoplacedtheegggetsitwhentheanimalisadult", 40),
+            ownGrowthTest("aplayerinanotherdimensiongetsittoo", 40),
+            ownGrowthTest("aplayerwhowasawaygetsitwhenheisback", 40),
+            ownGrowthTest("aplayerwhojustloggedingetsthetoast", 40),
+            ownGrowthTest("thenotegoesafterthegrant", 40),
+            ownGrowthTest("anotherplayerneargetsnothing", 40),
+            ownGrowthTest("ananimalwithnoplacerhasnonote", 40),
+            ownGrowthTest("theeggkeepsitsplacerinasave", 40),
+            ownGrowthTest("aneggplacedagainbelongstothelastplacer", 40),
+            ownGrowthTest("adeadanimalgivesnothing", 40),
+            // The save round trip (F2.1), registered by GameTestInit.
+            growthTest("everysavedfieldcomesbackasitwasset", 20),
+            growthTest("everyabsentformgivesthedefault", 20),
+            growthTest("nosavedkeypathismissingfromthelist", 20),
+            growthTest("thesavecontainerismadeonce", 20),
+            // The jump of two blocks (F2.1), registered by GameTestInit.
+            ownGrowthTest("anadultvelociraptorreachesfoodonatwoblockledgewithnoramp", 900),
+            ownGrowthTest("aledgeunderalowroofgivesnolaunch", 600),
+            growthTest("theflightfollowstheplanboxeswithinahundredthofablock", 300),
+            growthTest("agallimimushatchlingdoesnotjumpatwoblockrise", 400),
+            growthTest("atmostonejumppertenticks", 400),
+            ownGrowthTest("alongjumpgapintheconfigholdsthenextjump", 600),
+            ownGrowthTest("anadultvelociraptorandanadultgallimimusjumpanoakfencetoreachfood", 1800),
+            growthTest("agallimimusatsizeratiosevententhsdoesnotjumpanoakfence", 400),
+            ownGrowthTest("fouranimalsjumpatonenarrowplaceonunevenground", 900),
+            growthTest("areversingvelociraptormakesnojumpuntilthereverseends", 500),
+            ownGrowthTest("ajumpthatlandsinwaterendsitsoperationinthattick", 400),
+            ownGrowthTest("agallimimusbesideaoneblockmoundstaysinapoweredlowsecuritypaddockforsixthousandticks", 6200),
+            ownGrowthTest("agallimimusjumpsoutfromthemoundwiththepoweroff", 1800),
+            ownGrowthTest("onlevelgrounditmakesnojumpatalowsecurityfence", 1000),
+            ownGrowthTest("powerswitchedonbetweenplanningandlaunchstopsthelaunch", 500),
+            trackTest("aherdofgallimimusgoesoveranoakfence", 4000),
+            trackTest("aherdofvelociraptorsgoesoveranoakfence", 4000),
+            ownGrowthTest("onehundredgallimimusplantheirjumpsoverroughground", 100),
+            growthTest("avelociraptorthatstepsdowntoitstakeoffplacejumpsfromthere", 400),
+            growthTest("ajumpendswhenthebodyispushedoffitsplan", 400),
+            growthTest("ananimalwaitsahundredticksafterajumpthatfailed", 800),
+            growthTest("avelociraptormakesnojumpoutofacobweb", 500),
+            growthTest("ahuntermakesnojumpdownfourblocks", 400),
+            growthTest("ananimalplansapathinthetickafteritsjump", 200),
+            growthTest("avelociraptorjumpsontoawallandwalksalongittoitsgoal", 500),
+            growthTest("ajumpendsinthetickinwhichthebodyrisesintowater", 200),
+            growthTest("ajumpbesidewatergoeson", 200),
+            // The swim sprint and the tired swimmer (F2.1), registered by GameTestInit.
+            growthTest("ahuntingvelociraptorswimsatonepointfiveafterexactlysixticks", 400),
+            growthTest("whenthehuntendsitisbackatonepointzerowithinfourticks", 200),
+            ownGrowthTest("aswimmerbrakesinfourticksalsowhentheconfiggoestoonepointzero", 200),
+            growthTest("ahatchlingreachesonepointfiveintwoticks", 200),
+            growthTest("ahunterbelowathirdofitsstaminakeepsonepointzero", 200),
+            growthTest("acalmgallimimushashalfitsstaminaafter1200ticksandacalmvelociraptortoo", 1400),
+            growthTest("asprintingswimmerhashalfafter600ticks", 800),
+            ownGrowthTest("withashareofzeropointtwofiveacalmswimmerlosesaquarterin1200ticks", 1400),
+            ownGrowthTest("withasprintfactorofonepointzerothefactorstaysandthedrainisthesprintdrain", 300),
+            growthTest("atriceratopshatchlingthatfloatsstillfor200tickslosesatwelfthofitsstamina", 400),
+            growthTest("anadulttriceratopsinwateroneblocktooshallowtoswimlosesnone", 400),
+            ownGrowthTest("aswimmergetsnostaminabackanddoesnotstarttorest", 700),
+            ownGrowthTest("ananimalthatrestswhenthewaterrisesstopsitsrestanddrains", 600),
+            ownGrowthTest("ananimalthatfightsinplaceinthewaterdoesnotsprintanddoesnotseekthebank", 400),
+            ownGrowthTest("ahunterbetweentwopathsdoesnotseekthebank", 400),
+            ownGrowthTest("ahuntingswimmerbelowathirddoesnotseekthebank", 400),
+            ownGrowthTest("atiredthirstyswimmergoestothebankbeforeitswater", 1500),
+            trackTest("atiredgallimimusswimstothenearestbanktenblocksawaynottothefarone", 1500),
+            trackTest("atiredswimmergetstoabanktwentyfiveblocksaway", 3000),
+            ownGrowthTest("itclimbsoutanddoesnotswimagainuntiltwothirds", 2000),
+            growthTest("theflagclearsonlandattwothirds", 200),
+            ownGrowthTest("abanksearchendsinthetickinwhichafightstarts", 1500),
+            ownGrowthTest("afterafailedsearchathirstyswimmermaywalktoitswater", 600),
+            ownGrowthTest("thebanksearchendsonarrival", 1000),
+            ownGrowthTest("inalakewithnobankitkeepsitsgoalandsearchesonceper200ticks", 1400),
+            ownGrowthTest("twentytiredswimmerswiththesameidphasestartatmosttwosearchesinonetick", 400),
+            ownGrowthTest("thetiredflagsurvivessaveandload", 200),
+            ownGrowthTest("onanunevenbankatiredswimmergetsoutattheonlylowplace", 1500),
+            ownGrowthTest("fourtiredswimmersgetoutatthesameexit", 5000),
+            ownGrowthTest("atiredswimmergoestotheopenbanknottotheonebehindanelectricfence", 2000),
+            ownGrowthTest("atiredswimmergoesonwiththewayofitsclimbout", 1500),
+            ownGrowthTest("atiredcalfgoestothebanknottoitsparent", 1500),
+            growthTest("ashelfinthewaterisabankanddrygroundbehindthewallisnone", 200),
+            ownGrowthTest("abankinachunkthatdoesnottickisnotfoundandnochunkloads", 200),
+            trackTest("avelociraptorinachaseswimsoneandahalftimesasfastasacalmone", 500),
+            trackTest("atyrannosaurusinachaseswimsoneandahalftimesasfastasacalmone", 500),
+            trackTest("adilophosaurusinachaseswimsoneandahalftimesasfastasacalmone", 500),
+            ownGrowthTest("ahungryhunterwithnopreygoestothebankwhenitsstaminaisempty", 1000),
+            ownGrowthTest("astarvinganimalthatistiredfromaswimrestsandthengoestoitsfood", 2500),
+            ownGrowthTest("ahungryanimalwithhalfitsstaminarestsonuntilitmayswim", 2500),
+            trackTest("afollowerthatistiredfromaswimrestswhileitsherdtravels", 1500),
+            trackTest("aherdleaderkeepswatchonlandandnotwhileitfloats", 1000),
+            // The walk backward (F2.1), registered by GameTestInit.
+            ownGrowthTest("atriceratopsleavingafeederinafourwidepenbacksuntilitisclearthenwalksoff", 1200),
+            ownGrowthTest("withawallbehindititdoesnotback", 200),
+            ownGrowthTest("atriceratopsleavingitswaterbackstoo", 400),
+            ownGrowthTest("ananimalthatleavesfoodonthegrounddoesnotgobacktoit", 1600),
+            ownGrowthTest("ananimalthatcannotbackwalksofffromfoodontheground", 2400),
+            ownGrowthTest("awadinganimaldoesnotbackfromthewateratitsfeet", 400),
+            ownGrowthTest("ananimaldoesnotbackbetweentwobitesofastack", 1600),
+            ownGrowthTest("ahungryanimaldoesnotbackbetweentwoitems", 1000),
+            ownGrowthTest("ahungryanimaldoesnotstaywhereitsfoodwas", 400),
+            ownGrowthTest("ananimaldoesnotbackbetweentwoslotsofafeeder", 1600),
+            ownGrowthTest("aherdatonefeederbacksintonobody", 2400),
+            ownGrowthTest("intheopenitbacksuntilitsfrontistwoblocksfromthefeeder", 200),
+            ownGrowthTest("areversewithnootherendtakessixtyticks", 200),
+            ownGrowthTest("aturnedbodybacksinitsownlineanddoesnotturn", 200),
+            ownGrowthTest("areverseoneblockfromarimendswitheveryfootprintcolumnonground", 200),
+            ownGrowthTest("itbacksdownaoneblockstepandstandsbelow", 200),
+            ownGrowthTest("astairupbehinditstopsthereverse", 200),
+            ownGrowthTest("afencebehinditstopsthereverse", 200),
+            ownGrowthTest("anelectricfencebehinditstopsthereverse", 200),
+            ownGrowthTest("firebehinditstopsthereverse", 200),
+            ownGrowthTest("deepwaterbehindgivesnoreverse", 200),
+            ownGrowthTest("awalkthatbeginsinthereversegoesonafterit", 300),
+            ownGrowthTest("agallimimuswithitsthreatbehindneverbacks", 200),
+            ownGrowthTest("athreatthatappearsbehindstopsthereversewithinonetick", 200),
+            ownGrowthTest("acalfbehinditstopsthereverse", 200),
+            ownGrowthTest("abodyattherearflankstopsaslantedreverse", 200),
+            ownGrowthTest("aboatbehinditstopsthereverse", 200),
+            ownGrowthTest("aneighbouroneachsidedoesnotstopthereverse", 200),
+            ownGrowthTest("nosecondreversewithin100ticks", 400),
+            ownGrowthTest("maxblockszeroturnsitoff", 100),
+            ownGrowthTest("theflagiswrittentwiceperreverse", 200),
+            ownGrowthTest("thereverseendswhentheanimaldies", 100),
+            growthTest("ahatchlingatthefootofastepstopsthereverse", 200),
+            ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
+    }
+
+    /** A cave test with no barrier roof, which would turn its bare column into a roofed cave. */
+    private static TestEntry openSkyCaveTest(String id) {
+        return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true,
+                true);
+    }
+
+    /**
+     * A required growth test in the shared environment {@link #GROWTH}, under an open sky: a body
+     * that is higher than the arena may not grow under vanilla's barrier roof.
+     */
+    private static TestEntry growthTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GROWTH, true, true);
+    }
+
+    /** A growth test with a fire: vanilla's barrier roof keeps off the rain, which puts a fire out. */
+    private static TestEntry dryGrowthTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GROWTH, true);
+    }
+
+    /** A growth test in the track arena, in an environment of its own, named after the test. */
+    private static TestEntry trackTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.TRACK, maxTicks, environment(id), true, true);
+    }
+
+    /** A growth test in an environment of its own, named after the test. */
+    private static TestEntry ownGrowthTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true, true);
     }
 
     private static TestEntry fossilTest(String id, int maxTicks) {
@@ -1486,8 +2452,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * ({@code projectnublar:machine_turbo}), the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which get
      * the network lookup environment ({@code projectnublar:machine_network_lookup}), the
      * {@link #CONFIG_ENVIRONMENTS}, which get their config environment
-     * ({@code projectnublar:common_config}), and the {@link #CONFIG_SWITCH_ENVIRONMENTS}, which
-     * get their switch environment ({@code projectnublar:common_config_switch}).
+     * ({@code projectnublar:common_config}), the {@link #SERVER_CONFIG_ENVIRONMENTS}, which get
+     * their server config environment ({@code projectnublar:server_config}), the
+     * {@link #CONFIG_SWITCH_ENVIRONMENTS}, which get their switch environment
+     * ({@code projectnublar:common_config_switch}), the {@link #CLOCK_ENVIRONMENTS}, which get
+     * the growth clock environment ({@code projectnublar:growth_clock}), {@link #PEACEFUL}, which
+     * gets vanilla's {@code minecraft:difficulty} and the growth clock environment, and the
+     * {@link #NO_GRIEFING_ENVIRONMENTS}, which get vanilla's {@code minecraft:game_rules}.
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
@@ -1505,9 +2476,26 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         if (NETWORK_LOOKUP_ENVIRONMENTS.contains(key)) {
             return new NetworkLookupTestEnvironment();
         }
+        if (CLOCK_ENVIRONMENTS.contains(key)) {
+            return new GrowthClockTestEnvironment();
+        }
+        if (PEACEFUL.equals(key)) {
+            return new TestEnvironmentDefinition.AllOf(
+                    new TestEnvironmentDefinition.SetDifficulty(Difficulty.PEACEFUL),
+                    new GrowthClockTestEnvironment());
+        }
+        if (NO_GRIEFING_ENVIRONMENTS.contains(key)) {
+            GameRuleMap rules = GameRuleMap.of();
+            rules.set(GameRules.MOB_GRIEFING, false);
+            return new TestEnvironmentDefinition.SetGameRules(rules);
+        }
         CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
         if (config != null) {
             return config;
+        }
+        ServerConfigTestEnvironment serverConfig = SERVER_CONFIG_ENVIRONMENTS.get(key);
+        if (serverConfig != null) {
+            return serverConfig;
         }
         CommonSwitchTestEnvironment configSwitch = CONFIG_SWITCH_ENVIRONMENTS.get(key);
         if (configSwitch != null) {
@@ -1533,8 +2521,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(
                     environments.getOrThrow(test.environment()), Constants.modLoc(test.template()),
                     test.maxTicks(), SETUP_TICKS, test.required());
-            if (test.equals(OPEN_SKY_CAVE_TEST) || test.equals(OPEN_SKY_AMBER_TEST)) {
-                // Vanilla's barrier ceiling would turn the bare column into a roofed cave.
+            if (test.openSky()) {
                 data = new TestData<>(data.environment(), data.structure(), data.maxTicks(),
                         data.setupTicks(), data.required(), data.rotation(), data.manualOnly(),
                         data.maxAttempts(), data.requiredSuccesses(), true, data.padding());
@@ -1597,6 +2584,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true);
     }
 
+    /**
+     * A required test that moves or watches the world's day time, alone in a growth clock
+     * environment named after the test; add that name to {@link #CLOCK_ENVIRONMENTS} too.
+     */
+    private static TestEntry clockTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, environment(id), true);
+    }
+
     private static ResourceKey<TestEnvironmentDefinition<?>> environment(String name) {
         return ResourceKey.create(Registries.TEST_ENVIRONMENT, Constants.modLoc(name));
     }
@@ -1609,9 +2604,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * @param maxTicks    the time limit in ticks
      * @param environment the environment, which is also the batch the test runs in
      * @param required    whether a failure fails the GameTest run
+     * @param openSky     whether the test has no barrier roof, which vanilla puts on every other one
      */
     private record TestEntry(String id, String template, int maxTicks,
                              ResourceKey<TestEnvironmentDefinition<?>> environment,
-                             boolean required) {
+                             boolean required, boolean openSky) {
+        /** A test under vanilla's barrier roof. */
+        TestEntry(String id, String template, int maxTicks,
+                  ResourceKey<TestEnvironmentDefinition<?>> environment, boolean required) {
+            this(id, template, maxTicks, environment, required, false);
+        }
     }
 }

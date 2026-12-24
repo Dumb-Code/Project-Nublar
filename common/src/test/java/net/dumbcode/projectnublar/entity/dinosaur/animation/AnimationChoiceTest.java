@@ -197,10 +197,18 @@ class AnimationChoiceTest {
     @Test
     void theIdlePlaysOnlyTheMainIdleWhileTheHerdTravels() {
         // P13b item 1 (ruling 3b): no idle variants while the herd is on a journey, pauses included.
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, true));
-        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false), "grazing: the variants play as before");
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.EAT, true), "an eat that falls back to the idle, on a journey");
-        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.DRINK, false), "a drink fallback while grazing keeps the variants");
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, true, false));
+        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, false), "grazing: the variants play as before");
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.EAT, true, false), "an eat that falls back to the idle, on a journey");
+        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.DRINK, false, false), "a drink fallback while grazing keeps the variants");
+    }
+
+    @Test
+    void aFloatingAnimalPlaysOnlyTheMainIdle() {
+        // The variants are made for land: one that sniffs the ground puts its eyes under water.
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, true));
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.EAT, false, true), "an eat that falls back to the idle");
+        assertFalse(AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, false, false), "on land the variants play");
     }
 
     @Test
@@ -209,8 +217,8 @@ class AnimationChoiceTest {
         int[] getUp = AnimationChoice.GET_UP.availableIndices(GALLIMIMUS::contains);
         assertEquals(0, getUp.length);
         assertSame(AnimationChoice.IDLE, AnimationChoice.resolve(AnimationChoice.GET_UP, false));
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.GET_UP, false));
-        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.GET_UP, true));
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.GET_UP, false, false));
+        assertTrue(AnimationChoice.mainIdleOnly(AnimationChoice.GET_UP, true, false));
         // The main idle is the first idle candidate, and the Gallimimus has it.
         int[] idles = AnimationChoice.IDLE.availableIndices(GALLIMIMUS::contains);
         assertEquals("misc.idle", AnimationChoice.IDLE.name(idles[0]));

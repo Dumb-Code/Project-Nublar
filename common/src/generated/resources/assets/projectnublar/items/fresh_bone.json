@@ -1,0 +1,138 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/bipedal_leg_pristine"
+        },
+        "when": "bipedal_leg_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/bipedal_claw_leg_pristine"
+        },
+        "when": "bipedal_claw_leg_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/bipedal_arm_pristine"
+        },
+        "when": "bipedal_arm_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/quadruped_leg_pristine"
+        },
+        "when": "quadruped_leg_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/neck_pristine"
+        },
+        "when": "neck_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/ribcage_pristine"
+        },
+        "when": "ribcage_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/tail_pristine"
+        },
+        "when": "tail_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/sauropod_neck_pristine"
+        },
+        "when": "sauropod_neck_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/tyrannosaurus_foot_pristine"
+        },
+        "when": "tyrannosaurus_foot_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/tyrannosaurus_hand_pristine"
+        },
+        "when": "tyrannosaurus_hand_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/tyrannosaurus_pelvis_pristine"
+        },
+        "when": "tyrannosaurus_pelvis_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/tyrannosaurus_skull_pristine"
+        },
+        "when": "tyrannosaurus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/pelvis_pristine"
+        },
+        "when": "pelvis_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/velociraptor_skull_pristine"
+        },
+        "when": "velociraptor_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/dilophosaurus_skull_pristine"
+        },
+        "when": "dilophosaurus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/triceratops_skull_pristine"
+        },
+        "when": "triceratops_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/brachiosaurus_skull_pristine"
+        },
+        "when": "brachiosaurus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/gallimimus_skull_pristine"
+        },
+        "when": "gallimimus_skull_common"
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "projectnublar:item/fossil/tyrannosaurus_skull_pristine"
+    },
+    "property": "projectnublar:fossil_texture"
+  }
+}

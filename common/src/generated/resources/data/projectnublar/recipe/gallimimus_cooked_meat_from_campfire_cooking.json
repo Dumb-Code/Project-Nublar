@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "cookingtime": 600,
+  "experience": 0.35,
+  "ingredient": "projectnublar:gallimimus_raw_meat",
+  "result": {
+    "id": "projectnublar:gallimimus_cooked_meat"
+  }
+}

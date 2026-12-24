@@ -351,7 +351,17 @@ final class EggsInNestTest {
 
     private static SpeciesProjection species(Identifier eggModel, int tint) {
         return new SpeciesProjection(
-                Constants.modLoc("test"), 1, "", List.of(), Optional.of(eggModel), tint, 1);
+                Constants.modLoc("test"),
+                1,
+                "",
+                List.of(),
+                Optional.of(eggModel),
+                tint,
+                1,
+                1,
+                10,
+                10,
+                1);
     }
 
     private static List<Matrix4f> draw(

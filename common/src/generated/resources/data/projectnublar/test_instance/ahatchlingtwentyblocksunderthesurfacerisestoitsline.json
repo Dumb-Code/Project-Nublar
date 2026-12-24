@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:ahatchlingtwentyblocksunderthesurfacerisestoitsline",
+  "max_ticks": 160,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

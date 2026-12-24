@@ -5,7 +5,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import org.jetbrains.annotations.Nullable;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
@@ -22,7 +25,8 @@ import net.minecraft.util.profiling.ProfilerFiller;
  * reload. A diet's id is its file id ({@code projectnublar:velociraptor} for
  * {@code data/projectnublar/diet/velociraptor.json}); a species file names it in
  * {@code diet.diet}. A file holds {@code valid_food_items}: the description id of each item the
- * species eats, with the hunger it gives.
+ * species eats, with the hunger it gives. An id that no registered item has is left out of the
+ * diet, and {@link ReferenceReport} names it; the other items of the file stay.
  *
  * <p>Each load is published through one {@code volatile} write, so a reader on another thread (a
  * client thread in an integrated game) sees the whole old load or the whole new one.
@@ -30,6 +34,7 @@ import net.minecraft.util.profiling.ProfilerFiller;
 public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
 
     private static final String FOLDER_PATH = "diet";
+    private static final FileToIdConverter FILE_TO_ID = FileToIdConverter.json(FOLDER_PATH);
     private static final String VALID_FOOD_ITEMS_KEY = "valid_food_items";
 
     /**
@@ -40,7 +45,7 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
 
     /** Creates the listener of the {@code diet} folder. */
     public DietReloadListener() {
-        super(ExtraCodecs.JSON, FileToIdConverter.json(FOLDER_PATH));
+        super(ExtraCodecs.JSON, FILE_TO_ID);
     }
 
     @Override
@@ -48,7 +53,11 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
             Map<Identifier, JsonElement> elements,
             ResourceManager resourceManager,
             ProfilerFiller profilerFiller) {
+        // First, so that an apply that fails leaves no faults of the load before it.
+        ReferenceReport.clearDietFaults();
         Constants.LOG.info("Apply Diet Assignment Data(processing {} file)...", elements.size());
+        Set<String> itemIds = ReferenceReport.itemDescriptionIds();
+        Map<Identifier, List<ReferenceReport.Fault>> faults = new HashMap<>();
         Map<Identifier, DinoDietData> newMap = new HashMap<>();
         for (Map.Entry<Identifier, JsonElement> entry : elements.entrySet()) {
             Identifier fileId = entry.getKey();
@@ -58,13 +67,17 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
                     Constants.LOG.error("Skipping Diet Assignment File {}: Root Element is not a JSON object", fileId);
                     continue;
                 }
-                newMap.put(fileId, parseDietData(fileId, element.getAsJsonObject()));
+                DinoDietData diet = parseDietData(fileId, element.getAsJsonObject());
+                Set<String> unknown = unknownItems(diet, itemIds);
+                newMap.put(fileId, without(unknown, diet));
+                faults.put(fileId, faultsOf(fileId, unknown));
                 Constants.LOG.debug("Loaded diet {}", fileId);
             } catch (Exception e) {
                 Constants.LOG.error("Failed to parse diet type file: {} - Error: {}", fileId, e.getMessage());
             }
         }
         dietDataMap = newMap;
+        ReferenceReport.storeDietFaults(faults);
         Constants.LOG.info("Finished applying Diet Assignment Data. Loaded {} valid entries",
                 newMap.size());
     }
@@ -104,5 +117,29 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
             foodMap.put(food.getKey(), hunger);
         }
         return new DinoDietData(fileId.toString(), Map.copyOf(foodMap));
+    }
+
+    /** The keys of {@code diet} that are not in {@code itemIds}, sorted. */
+    private static Set<String> unknownItems(DinoDietData diet, Set<String> itemIds) {
+        Set<String> unknown = new TreeSet<>(diet.foodMap().keySet());
+        unknown.removeAll(itemIds);
+        return unknown;
+    }
+
+    private static DinoDietData without(Set<String> unknown, DinoDietData diet) {
+        if (unknown.isEmpty()) {
+            return diet;
+        }
+        Map<String, Double> known = new HashMap<>(diet.foodMap());
+        known.keySet().removeAll(unknown);
+        return new DinoDietData(diet.dietType(), Map.copyOf(known));
+    }
+
+    private static List<ReferenceReport.Fault> faultsOf(Identifier fileId, Set<String> unknown) {
+        Identifier file = FILE_TO_ID.idToFile(fileId);
+        return unknown.stream()
+                .map(item -> new ReferenceReport.Fault(file, VALID_FOOD_ITEMS_KEY, item,
+                        "must be the description id of a registered item"))
+                .toList();
     }
 }

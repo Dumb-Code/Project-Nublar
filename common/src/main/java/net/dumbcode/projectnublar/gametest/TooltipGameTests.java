@@ -107,7 +107,11 @@ public final class TooltipGameTests {
                         List.of(),
                         Optional.empty(),
                         0xFFFFFF,
-                        0.63);
+                        0.63,
+                        45,
+                        10F,
+                        10F,
+                        400F);
         try {
             SpeciesRegistry.clearProjections();
             helper.assertValueEqual(

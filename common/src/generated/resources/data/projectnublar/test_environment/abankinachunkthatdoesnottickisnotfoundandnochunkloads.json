@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "water.bank_search_radius",
+  "value": "64"
+}

@@ -82,7 +82,9 @@ import org.jetbrains.annotations.Nullable;
  * every edit of that dinosaur ({@link TesterDrive}). {@code <dinosaur>} is the entity id's path,
  * such as {@code gallimimus}, which the command suggests.
  * <p>
- * {@code /projectnublar debug preset <variant id>} is in {@link PresetCommand}.
+ * {@code /projectnublar debug} has {@code preset <variant id>} ({@link PresetCommand}),
+ * {@code spawn <species>} ({@link DebugSpawnCommand}) and {@code watch <entity>}
+ * ({@link DebugWatchCommand}).
  * <p>
  * Each loader calls {@link #register} from its command registration event.
  */
@@ -151,8 +153,11 @@ public final class MachineCommand {
                                 .executes(MachineCommand::finish)))
                 .then(Commands.literal("drive")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        .then(dinosaurArgument().executes(MachineCommand::giveDrive)))
-                .then(PresetCommand.node()));
+                        .then(dinosaurArgument(DINOSAUR_ARGUMENT)
+                                .executes(MachineCommand::giveDrive)))
+                .then(PresetCommand.node()
+                        .then(DebugSpawnCommand.node())
+                        .then(DebugWatchCommand.node())));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> machineArgument() {
@@ -382,8 +387,13 @@ public final class MachineCommand {
                 : pos;
     }
 
-    private static RequiredArgumentBuilder<CommandSourceStack, String> dinosaurArgument() {
-        return Commands.argument(DINOSAUR_ARGUMENT, StringArgumentType.word())
+    /**
+     * Returns an argument that takes and suggests the path of a dinosaur's entity id.
+     *
+     * @param name the argument's name, for {@link #dinosaur}
+     */
+    static RequiredArgumentBuilder<CommandSourceStack, String> dinosaurArgument(String name) {
+        return Commands.argument(name, StringArgumentType.word())
                 .suggests((context, builder) ->
                         SharedSuggestionProvider.suggest(dinosaurs().keySet(), builder));
     }
@@ -399,13 +409,27 @@ public final class MachineCommand {
         return byName;
     }
 
-    private static int giveDrive(CommandContext<CommandSourceStack> context)
+    /**
+     * Returns the dinosaur that a {@link #dinosaurArgument} names.
+     *
+     * @param context the command
+     * @param argument the argument's name
+     * @return the dinosaur's entity type
+     * @throws CommandSyntaxException if no dinosaur of the mod has the name
+     */
+    static EntityType<?> dinosaur(CommandContext<CommandSourceStack> context, String argument)
             throws CommandSyntaxException {
-        String name = StringArgumentType.getString(context, DINOSAUR_ARGUMENT);
+        String name = StringArgumentType.getString(context, argument);
         EntityType<?> dinosaur = dinosaurs().get(name);
         if (dinosaur == null) {
             throw UNKNOWN_DINOSAUR.create(name);
         }
+        return dinosaur;
+    }
+
+    private static int giveDrive(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        EntityType<?> dinosaur = dinosaur(context, DINOSAUR_ARGUMENT);
         ServerPlayer player = context.getSource().getPlayerOrException();
         player.getInventory().placeItemBackInInventory(
                 TesterDrive.of(dinosaur, GeneTable.current(), NublarConfig.editing().gates()));

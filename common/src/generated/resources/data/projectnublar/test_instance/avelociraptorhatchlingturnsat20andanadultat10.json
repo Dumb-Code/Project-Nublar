@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:avelociraptorhatchlingturnsat20andanadultat10",
+  "max_ticks": 20,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

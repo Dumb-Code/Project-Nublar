@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.sensor;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.minecraft.core.BlockPos;
@@ -44,7 +45,8 @@ protected SquareRadius radius = new SquareRadius(10, 3);
     /**
      * Remembers the nearest feeder in the radius that holds food, or forgets the feeder when none does. Each scan starts
      * afresh: before Task 41 the sensor kept the first feeder it ever saw, at any distance, also when it was broken or
-     * empty, so animals walked to it from up to 95 blocks away.
+     * empty, so animals walked to it from up to 95 blocks away. An alone lab hatchling finds only a feeder inside its
+     * home ({@link LabHatchling#mayGoTo}).
      */
     @Override
     protected void doTick(ServerLevel level, E entity) {
@@ -54,7 +56,8 @@ protected SquareRadius radius = new SquareRadius(10, 3);
             if (this.predicate().test(entity, level.getBlockState(pos))
                     && level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity feeder && !feeder.isEmpty()) {
                 double distance = entity.distanceToSqr(Vec3.atCenterOf(pos));
-                if (distance < nearestDistance) {
+                if (distance < nearestDistance
+                        && LabHatchling.mayGoTo(entity, pos.getX() + 0.5D, pos.getZ() + 0.5D)) {
                     nearestFeeder = pos.immutable();
                     nearestDistance = distance;
                 }

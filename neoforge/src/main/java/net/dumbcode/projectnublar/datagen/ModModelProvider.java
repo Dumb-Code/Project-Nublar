@@ -182,8 +182,11 @@ public class ModModelProvider extends ModelProvider {
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
+        meatItems(itemModels);
+
         // One item each, whose look comes from the data of the stack.
         fossilItem(itemModels);
+        freshBoneItem(itemModels);
         testTubeItem(itemModels);
         syringeItem(itemModels);
 
@@ -291,6 +294,21 @@ public class ModModelProvider extends ModelProvider {
         }
     }
 
+    /** The meat of each species: flat items with the textures {@code item/meat/<species>_<state>}. */
+    private static void meatItems(ItemModelGenerators itemModels) {
+        for (ItemInit.Meat meat : ItemInit.MEATS) {
+            String texture = "item/meat/" + meat.species().getPath();
+            meatItem(itemModels, meat.raw().get(), texture + "_raw");
+            meatItem(itemModels, meat.cooked().get(), texture + "_cooked");
+        }
+    }
+
+    private static void meatItem(ItemModelGenerators itemModels, Item item, String texture) {
+        Identifier model =
+                flatModel(itemModels, ModelLocationUtils.getModelLocation(item), texture);
+        itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+    }
+
     /**
      * The fossil item: a {@code select} on {@link FossilTextureProperty} with one case per piece and
      * quality ({@code <piece>_<quality>}), so a new piece or quality gets its case here. Each case
@@ -315,6 +333,31 @@ public class ModModelProvider extends ModelProvider {
         Identifier fallback = ModelLocationUtils.getModelLocation(fossil, "/" + fallbackValue);
         itemModels.itemModelOutput.accept(fossil,
                 ItemModelUtils.select(new FossilTextureProperty(), ItemModelUtils.plainModel(fallback), cases));
+    }
+
+    /**
+     * The fresh bone item: a {@code select} on {@link FossilTextureProperty} with one case per
+     * piece. A fresh bone has no quality, so the property gives {@code <piece>_common}. Each case
+     * is the pristine fossil model of {@link #fossilItem}, whose art folder is {@code fresh}. The
+     * fallback is the Tyrannosaurus skull, as for a fossil without a piece.
+     */
+    private static void freshBoneItem(ItemModelGenerators itemModels) {
+        List<SelectItemModel.SwitchCase<String>> cases = new ArrayList<>();
+        for (FossilPiece piece : FossilPiece.values()) {
+            cases.add(ItemModelUtils.when(
+                    piece.getSerializedName() + "_" + Quality.COMMON.getName(),
+                    ItemModelUtils.plainModel(pristineFossilModel(piece))));
+        }
+        itemModels.itemModelOutput.accept(ItemInit.FRESH_BONE.get(),
+                ItemModelUtils.select(new FossilTextureProperty(),
+                        ItemModelUtils.plainModel(
+                                pristineFossilModel(FossilPiece.TYRANNOSAURUS_SKULL)),
+                        cases));
+    }
+
+    private static Identifier pristineFossilModel(FossilPiece piece) {
+        return ModelLocationUtils.getModelLocation(ItemInit.FOSSIL_ITEM.get(),
+                "/" + piece.getSerializedName() + "_" + Quality.PRISTINE.getName());
     }
 
     /**

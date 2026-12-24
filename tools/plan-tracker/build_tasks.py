@@ -17,6 +17,7 @@ Status rules, in order:
 """
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -190,9 +191,21 @@ def parse_backlog():
     return packages, rows
 
 
-def parse_plan(pkg, ms, rel_path, label):
+def plan_text(rel_path, ref):
+    """Return the task plan, from this checkout or else from the git ref of its package branch.
+
+    A package in work keeps its plan on its own branch until the merge.
+    """
+    path = ROOT / rel_path
+    if path.exists() or not ref:
+        return path.read_text(encoding="utf-8")
+    return subprocess.run(["git", "show", f"{ref}:{rel_path}"], cwd=ROOT, check=True,
+                          stdout=subprocess.PIPE).stdout.decode("utf-8")
+
+
+def parse_plan(pkg, ms, rel_path, label, ref=None):
     out = []
-    for n, line in enumerate((ROOT / rel_path).read_text(encoding="utf-8").splitlines(), 1):
+    for n, line in enumerate(plan_text(rel_path, ref).splitlines(), 1):
         t = TASK_RE.match(line)
         if t:
             out.append({
@@ -245,7 +258,7 @@ def main(out_dir):
     ids = [p["id"] for p in packages]
     ms_of = {p["id"]: p["ms"] for p in packages}
     for plan in cfg["plans"]:
-        rows += parse_plan(plan["package"], ms_of[plan["package"]], plan["path"], plan["label"])
+        rows += parse_plan(plan["package"], ms_of[plan["package"]], plan["path"], plan["label"], plan.get("ref"))
 
     pk = cfg["packages"]
     for r in rows:

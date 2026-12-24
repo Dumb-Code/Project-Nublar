@@ -26,9 +26,12 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
+import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
+import net.dumbcode.projectnublar.api.dinosaur.WeightClassSheet;
 import net.dumbcode.projectnublar.config.ColourConfig;
 import net.dumbcode.projectnublar.config.ColourGates;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -53,10 +56,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>A broken file takes the mod's built-in file with the same file id (the file in the mod jar,
  * {@link #builtInFile}), and the other files load. Broken means: it is not valid JSON, fails the
  * decode, has a key that the codec does not know, breaks a value rule of
- * {@link SpeciesValidation}, names an {@code entity_type} that is not registered, or names the
- * same {@code entity_type} as a file that loaded before it. The built-in file goes through the
- * same checks, after every data pack file, so it never takes the entity type of a data pack file
- * that loads. Each broken file logs one error line, with its messages joined by {@code "; "}:
+ * {@link SpeciesValidation}, names a {@code body.weight_class} that the weight class file does not
+ * have, names an {@code entity_type} that is not registered, or names the same {@code entity_type}
+ * as a file that loaded before it. The built-in file goes through the same checks, after every data
+ * pack file, so it never takes the entity type of a data pack file that loads. Each broken file
+ * logs one error line, with its messages joined by {@code "; "}:
  * <ul>
  *   <li>{@code Species file <file id> is broken: <messages>; its species uses the mod's built-in
  *       file} when the built-in file loads;</li>
@@ -66,10 +70,20 @@ import org.jetbrains.annotations.Nullable;
  *       <its messages>} when the built-in file has problems too.</li>
  * </ul>
  * A decode message starts with the block or root key that failed ({@link SpeciesData#MAP_CODEC}),
- * such as {@code stats: Not a number: "35"}; an unknown key is named by its path. Vanilla logs a
+ * such as {@code stats: Not a number: "35"}; an unknown key is named by its path. A reference that
+ * names nothing, such as an unknown weight class, is not in the line: the line counts these, and
+ * {@link ReferenceReport} names them. Vanilla logs a
  * file that is not valid JSON and leaves it out of the map it hands to {@link #apply}; the
  * listener lists the folder again to find it ({@link #withUnreadableFiles}), so the log has
  * vanilla's line and one line from this listener.
+ *
+ * <p>Each record gets its body values here ({@link SpeciesData#bodyProfile()}): the values of its
+ * weight class, each replaced by the species' own one ({@link BodyProfile#of}). A file with no
+ * {@code body} block keeps its other values and takes the {@code body} block of the mod's built-in
+ * file for its entity type, with one info line. With no such block it gets
+ * {@link BodyProfile#FALLBACK}, with one warning. The class of a {@code body} block of a built-in
+ * file can also come from the mod's built-in weight classes, so a data pack that drops a class
+ * leaves no species of the mod without a body.
  *
  * <p>A palette that repeats in the list of one colour layer does not break a file: the first entry
  * stays, the others go, and the log gets one warning for the layer. The shade check of {@link
@@ -87,7 +101,8 @@ import org.jetbrains.annotations.Nullable;
  * treats it as a file that is not valid JSON
  * ({@link #wasSkippedByLoadConditions(Reader, Predicate)}).
  *
- * <p>Both loaders order this listener after fossil sets so the joined table uses one load.
+ * <p>Both loaders order this listener after fossil sets so the joined table uses one load, and
+ * after {@link WeightClassReloadListener} so the body values use the weight classes of that load.
  * Vanilla scans the files on a worker thread and calls {@link #apply}
  * on the thread that drives the load; {@link SpeciesRegistry#replace} is safe from any thread.
  */
@@ -100,6 +115,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             message -> Constants.LOG.error("{}", message);
     private static final Consumer<String> WARNING_LOG =
             message -> Constants.LOG.warn("{}", message);
+    private static final Consumer<String> INFO_LOG =
+            message -> Constants.LOG.info("{}", message);
     /** The last load when it ran before the server config and waits for it; else null. */
     private static final AtomicReference<@Nullable EarlyLoad> earlyLoad = new AtomicReference<>();
 
@@ -115,6 +132,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             Map<Identifier, JsonElement> files,
             ResourceManager resourceManager,
             ProfilerFiller profiler) {
+        // First, so that an apply that fails leaves no faults of the load before it.
+        ReferenceReport.storeSpeciesFaults(ReferenceReport.SpeciesFaults.NONE);
         Map<Identifier, Resource> listedFiles = new HashMap<>();
         for (Map.Entry<Identifier, Resource> entry
                 : FILE_TO_ID.listMatchingResources(resourceManager).entrySet()) {
@@ -142,7 +161,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     /**
      * Ends the wait of a load that ran before the server config, once that config is loaded: with
      * other shade values than the load used, it decodes the files again, also those that it left
-     * out, and publishes the records. Each load is judged again one time at most. After that the
+     * out, and publishes the records. The report of bad references is logged again only when it
+     * changed. Each load is judged again one time at most. After that the
      * files are gone, so a live change of the config judges no file before {@code /reload}: the
      * clients get the species only when they join and at {@code /reload}.
      */
@@ -156,15 +176,26 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             Constants.LOG.info("Checking the species files again with the colors values of the"
                     + " server config");
             publish(early.files(), colours, early.logged());
+            if (ReferenceReport.differsFromLastReport()) {
+                ReferenceReport.afterReload();
+            }
         }
     }
 
-    /** Decodes and publishes the files; a line that {@code logged} holds is not logged again. */
+    /**
+     * Decodes and publishes the files, and stores their bad references for {@link
+     * ReferenceReport}; a line that {@code logged} holds is not logged again.
+     */
     private static void publish(Map<Identifier, JsonElement> files, ColourGates colours,
                                 Set<String> logged) {
+        Consumer<String> warningLog = newLines(logged, WARNING_LOG);
+        ReferenceReport.SpeciesCheck references =
+                new ReferenceReport.SpeciesCheck(FossilSetReloadListener.sets().keySet());
         Map<EntityType<?>, SpeciesData> loaded = decodeAll(files,
                 SpeciesReloadListener::builtInFile, BuiltInRegistries.ENTITY_TYPE::getOptional,
-                colours, newLines(logged, ERROR_LOG), newLines(logged, WARNING_LOG));
+                colours, newLines(logged, ERROR_LOG), warningLog,
+                BodySheets.inUse(newLines(logged, INFO_LOG), warningLog), references);
+        ReferenceReport.storeSpeciesFaults(references.faults());
         SpeciesRegistry.replace(loaded);
         Constants.LOG.info("Loaded {} species records from {} species files", loaded.size(),
                 files.size());
@@ -283,21 +314,9 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     }
 
     /**
-     * Decodes the species files of one load (see the class Javadoc): each broken file takes its
-     * built-in file when that loads, else it is left out, with one line to {@code errorLog} per
-     * broken file. The files are read in sorted file id order, so when two files name one entity
-     * type, the first by file id loads whatever the iteration order of {@code files}; the line of
-     * the later file names both. The built-in files are read after all of {@code files}. Pure: it
-     * changes nothing outside the returned map and the lines it sends.
-     *
-     * @param files        the species files, by file id
-     * @param builtInFiles the built-in file of a file id, empty when there is none
-     * @param entityLookup the entity type of an id, empty when none is registered
-     * @param colours      the {@code colors} values of the shade check
-     * @param errorLog     receives one line per broken file
-     * @param warningLog   receives one line per colour layer of a loaded file that lists a palette
-     *                     more than one time
-     * @return the records that loaded, by entity type; unmodifiable
+     * {@link #decodeAll(Map, Function, Function, ColourGates, Consumer, Consumer, BodySheets)} with
+     * the weight classes in use, and the lines about a missing {@code body} block in the log of the
+     * mod.
      */
     static Map<EntityType<?>, SpeciesData> decodeAll(
             Map<Identifier, JsonElement> files,
@@ -306,12 +325,64 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             ColourGates colours,
             Consumer<String> errorLog,
             Consumer<String> warningLog) {
+        return decodeAll(files, builtInFiles, entityLookup, colours, errorLog, warningLog,
+                BodySheets.inUse(INFO_LOG, WARNING_LOG));
+    }
+
+    /**
+     * {@link #decodeAll(Map, Function, Function, ColourGates, Consumer, Consumer, BodySheets,
+     * ReferenceReport.SpeciesCheck)} with the loaded fossil sets, for a caller that needs no list
+     * of the bad references.
+     */
+    static Map<EntityType<?>, SpeciesData> decodeAll(
+            Map<Identifier, JsonElement> files,
+            Function<Identifier, Optional<JsonElement>> builtInFiles,
+            Function<Identifier, Optional<EntityType<?>>> entityLookup,
+            ColourGates colours,
+            Consumer<String> errorLog,
+            Consumer<String> warningLog,
+            BodySheets bodySheets) {
+        return decodeAll(files, builtInFiles, entityLookup, colours, errorLog, warningLog,
+                bodySheets,
+                new ReferenceReport.SpeciesCheck(FossilSetReloadListener.sets().keySet()));
+    }
+
+    /**
+     * Decodes the species files of one load (see the class Javadoc): each broken file takes its
+     * built-in file when that loads, else it is left out, with one line to {@code errorLog} per
+     * broken file. The files are read in sorted file id order, so when two files name one entity
+     * type, the first by file id loads whatever the iteration order of {@code files}; the line of
+     * the later file names both. The built-in files are read after all of {@code files}. Pure: it
+     * changes nothing outside the returned map, the lines it sends and {@code references}.
+     *
+     * @param files        the species files, by file id
+     * @param builtInFiles the built-in file of a file id, empty when there is none
+     * @param entityLookup the entity type of an id, empty when none is registered
+     * @param colours      the {@code colors} values of the shade check
+     * @param errorLog     receives one line per broken file
+     * @param warningLog   receives one line per colour layer of a loaded file that lists a palette
+     *                     more than one time
+     * @param bodySheets   the weight classes, and the logs of a loaded file with no {@code body}
+     *                     block
+     * @param references   receives the bad references of each file that decodes
+     * @return the records that loaded, by entity type; unmodifiable
+     */
+    static Map<EntityType<?>, SpeciesData> decodeAll(
+            Map<Identifier, JsonElement> files,
+            Function<Identifier, Optional<JsonElement>> builtInFiles,
+            Function<Identifier, Optional<EntityType<?>>> entityLookup,
+            ColourGates colours,
+            Consumer<String> errorLog,
+            Consumer<String> warningLog,
+            BodySheets bodySheets,
+            ReferenceReport.SpeciesCheck references) {
         List<Identifier> fileIds = new ArrayList<>(files.keySet());
         Collections.sort(fileIds);
-        Records records = new Records(entityLookup, colours, warningLog);
+        Records records = new Records(builtInFiles, entityLookup, colours, warningLog, bodySheets,
+                references);
         Map<Identifier, List<String>> brokenFiles = new LinkedHashMap<>();
         for (Identifier fileId : fileIds) {
-            List<String> problems = records.load(fileId, files.get(fileId));
+            List<String> problems = records.load(fileId, files.get(fileId), Origin.DATA_PACKS);
             if (!problems.isEmpty()) {
                 brokenFiles.put(fileId, problems);
             }
@@ -331,7 +402,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         if (builtIn == null) {
             return "Species file " + fileId + " left out: " + messages;
         }
-        List<String> builtInProblems = records.load(fileId, builtIn);
+        List<String> builtInProblems = records.load(fileId, builtIn, Origin.MOD_JAR);
         if (builtInProblems.isEmpty()) {
             return "Species file " + fileId + " is broken: " + messages
                     + "; its species uses the mod's built-in file";
@@ -342,8 +413,9 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
 
     /**
      * Returns the record of one file, or null when the decode fails, and adds each unknown key,
-     * the decode error and each rule break to {@code problems}. A decode error leaves the file
-     * out even when the codec offers a partial record.
+     * the decode error and each rule break to {@code problems}, but no unknown skin of a named
+     * variant: that is a bad reference. A decode error leaves the file out even when the codec
+     * offers a partial record.
      */
     @Nullable
     private static SpeciesData decode(JsonElement json, ColourGates colours,
@@ -362,7 +434,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             return null;
         }
         SpeciesData data = result.getOrThrow();
-        problems.addAll(SpeciesValidation.ruleBreaks(data, colours));
+        problems.addAll(SpeciesValidation.valueBreaks(data, colours));
         return data;
     }
 
@@ -409,39 +481,136 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
                              Set<String> logged) {
     }
 
-    /** The records of one {@link #decodeAll} call and the file each came from. Not thread-safe. */
-    private static final class Records {
-        private final Function<Identifier, Optional<EntityType<?>>> entityLookup;
-        private final ColourGates colours;
-        private final Consumer<String> warningLog;
-        private final Map<EntityType<?>, SpeciesData> byType = new HashMap<>();
-        private final Map<EntityType<?>, Identifier> fileOf = new HashMap<>();
+    /** Where a species file comes from. */
+    private enum Origin {
+        /** The files of the load, also the mod's own ones that no data pack replaces. */
+        DATA_PACKS,
+        /** The mod's built-in file, for a broken or missing part of a file of the load. */
+        MOD_JAR
+    }
 
-        Records(Function<Identifier, Optional<EntityType<?>>> entityLookup, ColourGates colours,
-                Consumer<String> warningLog) {
-            this.entityLookup = entityLookup;
-            this.colours = colours;
-            this.warningLog = warningLog;
+    /**
+     * What the {@code body} blocks of one load are resolved with.
+     *
+     * @param installed  the weight classes of the load
+     * @param builtIn    the weight classes of the mod's jar
+     * @param infoLog    receives one line per loaded file with no {@code body} block that takes the
+     *                   block of the mod's built-in file
+     * @param warningLog receives one line per loaded file with no {@code body} block whose species
+     *                   has no built-in one
+     */
+    record BodySheets(WeightClassSheet installed, WeightClassSheet builtIn,
+                      Consumer<String> infoLog, Consumer<String> warningLog) {
+        /** The weight classes in use now, with these logs. */
+        static BodySheets inUse(Consumer<String> infoLog, Consumer<String> warningLog) {
+            return new BodySheets(WeightClassReloadListener.installed(),
+                    WeightClassReloadListener.builtIn(), infoLog, warningLog);
         }
 
         /**
-         * Loads the record of {@code json}, from the file {@code fileId}, when it passes every
-         * check; returns the problems, empty when it loaded.
+         * Returns the body values of {@code body}, a block of a file from {@code origin}; empty
+         * when its weight class is not known.
          */
-        List<String> load(Identifier fileId, JsonElement json) {
+        private Optional<BodyProfile> resolve(SpeciesData.Body body, Origin origin) {
+            Optional<WeightClass> weightClass = installed.byName(body.weightClass());
+            if (weightClass.isEmpty() && origin == Origin.MOD_JAR) {
+                weightClass = builtIn.byName(body.weightClass());
+            }
+            return weightClass.map(found -> BodyProfile.of(found, body));
+        }
+    }
+
+    /** The records of one {@link #decodeAll} call and the file each came from. Not thread-safe. */
+    private static final class Records {
+        private final Function<Identifier, Optional<JsonElement>> builtInFiles;
+        private final Function<Identifier, Optional<EntityType<?>>> entityLookup;
+        private final ColourGates colours;
+        private final Consumer<String> warningLog;
+        private final BodySheets bodySheets;
+        private final ReferenceReport.SpeciesCheck references;
+        private final Map<EntityType<?>, SpeciesData> byType = new HashMap<>();
+        private final Map<EntityType<?>, Identifier> fileOf = new HashMap<>();
+
+        Records(Function<Identifier, Optional<JsonElement>> builtInFiles,
+                Function<Identifier, Optional<EntityType<?>>> entityLookup, ColourGates colours,
+                Consumer<String> warningLog, BodySheets bodySheets,
+                ReferenceReport.SpeciesCheck references) {
+            this.builtInFiles = builtInFiles;
+            this.entityLookup = entityLookup;
+            this.colours = colours;
+            this.warningLog = warningLog;
+            this.bodySheets = bodySheets;
+            this.references = references;
+        }
+
+        /**
+         * Loads the record of {@code json}, from the file {@code fileId} of {@code origin}, when it
+         * passes every check; returns the problems, empty when it loaded.
+         */
+        List<String> load(Identifier fileId, JsonElement json, Origin origin) {
             List<String> problems = new ArrayList<>();
             SpeciesData data = decode(json, colours, problems);
             EntityType<?> type = data == null ? null : lookUp(data, entityLookup, problems);
+            Optional<BodyProfile> own = data == null
+                    ? Optional.empty()
+                    : data.body().flatMap(body -> bodySheets.resolve(body, origin));
+            if (data != null) {
+                int stopping = badReferences(fileId, data, own);
+                if (stopping > 0) {
+                    problems.add(stopping + " bad reference(s), named in the report of bad"
+                            + " references of this data load");
+                }
+            }
             if (type != null && problems.isEmpty()) {
                 Identifier firstFile = fileOf.putIfAbsent(type, fileId);
                 if (firstFile != null) {
                     problems.add("entity_type " + data.entityType()
                             + " already loaded from species file " + firstFile);
                 } else {
-                    byType.put(type, withoutRepeatedPalettes(fileId, data, warningLog));
+                    BodyProfile body = own.orElseGet(() -> bodyOfTheMod(fileId, data));
+                    byType.put(type, withoutRepeatedPalettes(fileId, data, warningLog)
+                            .withBodyProfile(body));
                 }
             }
             return problems;
+        }
+
+        /**
+         * Gives {@link #references} each bad reference of a file, and returns how many of them stop
+         * the file: an unknown skin of a named variant, and a weight class that is not known, so
+         * that {@code own} is empty.
+         */
+        private int badReferences(Identifier fileId, SpeciesData data, Optional<BodyProfile> own) {
+            Identifier file = FILE_TO_ID.idToFile(fileId);
+            int stopping = references.check(file, data);
+            if (data.body().isPresent() && own.isEmpty()) {
+                references.addUnknownWeightClass(file, data.entityType(),
+                        data.body().orElseThrow().weightClass(),
+                        bodySheets.installed().classes().keySet());
+                stopping++;
+            }
+            return stopping;
+        }
+
+        /**
+         * Returns the body values of the mod's built-in file for the entity type of {@code data}, a
+         * file with no {@code body} block, or the fallback ones, after one line for either. A
+         * built-in file has the id of its entity type.
+         */
+        private BodyProfile bodyOfTheMod(Identifier fileId, SpeciesData data) {
+            Optional<BodyProfile> builtIn = builtInFiles.apply(data.entityType())
+                    .flatMap(file -> SpeciesData.CODEC.parse(JsonOps.INSTANCE, file).result())
+                    .flatMap(SpeciesData::body)
+                    .flatMap(body -> bodySheets.resolve(body, Origin.MOD_JAR));
+            if (builtIn.isPresent()) {
+                bodySheets.infoLog().accept("Species file " + fileId + " has no body block; its"
+                        + " species takes the block of the mod's built-in file");
+                return builtIn.orElseThrow();
+            }
+            bodySheets.warningLog().accept("Species file " + fileId + " has no body block, and the"
+                    + " mod has no built-in one for " + data.entityType() + "; its species gets "
+                    + BodyProfile.FALLBACK);
+            return BodyProfile.FALLBACK;
         }
     }
 }

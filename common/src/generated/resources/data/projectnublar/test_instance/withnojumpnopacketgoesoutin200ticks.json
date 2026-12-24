@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:withnojumpnopacketgoesoutin200ticks",
+  "function": "projectnublar:withnojumpnopacketgoesoutin200ticks",
+  "max_ticks": 240,
+  "structure": "projectnublar:herd_arena"
+}

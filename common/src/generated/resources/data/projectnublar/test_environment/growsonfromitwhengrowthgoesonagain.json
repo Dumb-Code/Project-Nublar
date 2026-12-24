@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "growth.enabled",
+  "value": "false"
+}

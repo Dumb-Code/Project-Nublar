@@ -858,7 +858,10 @@ public final class ApplyColourGameTests {
                                 SpeciesData.Look.DEFAULT_COLOUR_RANGE,
                                 List.of(),
                                 List.of(links)),
-                        record.carriedOver());
+                        record.carriedOver(),
+                        record.body(),
+                        record.mouth(),
+                        record.bodyProfile());
         return type -> type == rex ? changed : SpeciesRegistry.get(type);
     }
 

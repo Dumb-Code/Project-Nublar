@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrachiosaurusonalongwalkisnevercalledstuck",
+  "function": "projectnublar:abrachiosaurusonalongwalkisnevercalledstuck",
+  "max_ticks": 700,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

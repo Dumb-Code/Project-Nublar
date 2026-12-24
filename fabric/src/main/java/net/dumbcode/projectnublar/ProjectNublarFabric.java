@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
 import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
@@ -11,7 +12,9 @@ import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.ColourConfigCheck;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
+import net.dumbcode.projectnublar.data.ReloadHooks;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.data.WeightClassReloadListener;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.entity.dinosaur.NamedVariantLog;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
@@ -29,6 +32,8 @@ import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.colour.EditAnswers;
 import net.dumbcode.projectnublar.network.colour.EditViews;
 import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
+import net.dumbcode.projectnublar.network.s2c.GrowthClockPayload;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -38,6 +43,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -60,7 +66,9 @@ import net.neoforged.fml.config.ModConfig;
  * both sides and registers what NeoForge registers through its events: the config files, the
  * data-load condition type, entity attributes, the fossil veins, the payloads, the species,
  * animal card and gene data sync, the wire-spool repair and the power network tick, the
- * Sequencer's view and answer hooks and the count of the server file's loads, plus the Fabric-only
+ * Sequencer's view and answer hooks and the count of the server file's loads, the growth clock's
+ * tick and join sync, the hook of each server data load, the reset of the weight classes at each
+ * server stop, plus the Fabric-only
  * Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
  */
@@ -111,6 +119,8 @@ public class ProjectNublarFabric implements ModInitializer {
                 () -> FabricLargeGeneratorBridgeGameTest::largeGeneratorHidesFromADisabledBridgeLookup);
         GameTestInit.TEST_FUNCTIONS.register("sequencerpipewater",
                 () -> FabricSequencerPipeGameTest::checkPipeWater);
+        GameTestInit.TEST_FUNCTIONS.register("everymixinisapplied",
+                () -> FabricMixinAuditGameTest::everyMixinIsApplied);
         // Lab power's GameTest blocks and functions, the power network hooks and the machines' tab
         // lookup; only the loader entry points name these, so no common block or machine class
         // depends on them.
@@ -145,9 +155,21 @@ public class ProjectNublarFabric implements ModInitializer {
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarFabric::registerClientbound);
         // Fires on the server thread for a joining player and, after /reload, once per player.
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
-            Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload());
+            for (SpeciesSyncPayload payload : SpeciesRegistry.syncPayloads()) {
+                Services.NETWORK.sendToPlayer(player, payload);
+            }
             Services.NETWORK.sendToPlayer(player, AnimalCardReloadListener.syncPayload());
             Services.NETWORK.sendToPlayer(player, GeneDataReloadListener.syncPayload());
+            if (joined) {
+                Services.NETWORK.sendToPlayer(player, new GrowthClockPayload(
+                        GrowthClock.get(player.level().getServer()).skippedTicks()));
+            }
+        });
+        // Fires after the first data load of a server too, and once more for each /reload.
+        CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> {
+            if (!client) {
+                ReloadHooks.afterDataLoad(registries);
+            }
         });
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 WireSpoolRepair.tryRepair(level, player, hand, hit.getBlockPos(), hit.getDirection(), player.getItemInHand(hand))
@@ -156,6 +178,8 @@ public class ProjectNublarFabric implements ModInitializer {
                         : InteractionResult.PASS);
         ResourceLoader.get(PackType.SERVER_DATA).addListenerOrdering(
                 Constants.modLoc("fossil_sets"), Constants.modLoc("species"));
+        ResourceLoader.get(PackType.SERVER_DATA).addListenerOrdering(
+                Constants.modLoc("weight_classes"), Constants.modLoc("species"));
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 FossilPouchItem.tryEmptyInto(level, player, hand, hit.getBlockPos())
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
@@ -163,17 +187,25 @@ public class ProjectNublarFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 MachineCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
+        // At the stop, not at a start: the next world's data load runs before its server starts.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> WeightClassReloadListener.forget());
         // The power network manager of each server level runs at the end of the level's tick.
         ServerTickEvents.END_LEVEL_TICK.register(level -> PowerNetworkManager.get(level).tick(level));
+        // The growth clock looks at the overworld's day time only; it skips the other levels.
+        ServerTickEvents.END_LEVEL_TICK.register(
+                level -> GrowthClock.get(level.getServer()).tick(level));
         net.dumbcode.projectnublar.syringe.SyringeDrawRules.install();
     }
 
     /**
      * Counts a load or a reload of the server config file as a reload of the Sequencer's rules
-     * ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab.
+     * ({@link RuleReloads#changed}, D927); the other files change no rule of the Edit tab. Before
+     * that it logs the wrong values of the file ({@code SpeciesCoreConfig.logWrongValues}), once
+     * per load.
      */
     private static void countRules(ModConfig config) {
         if (config.getSpec() == NublarConfig.SERVER_SPEC) {
+            NublarConfig.species().logWrongValues();
             RuleReloads.changed();
         }
     }

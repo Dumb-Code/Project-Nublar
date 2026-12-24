@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atiredswimmergoesonwiththewayofitsclimbout",
+  "function": "projectnublar:atiredswimmergoesonwiththewayofitsclimbout",
+  "max_ticks": 1500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:tenchickensagainstanadulttriceratopsmoveitlessthan0point05blocksin100ticks",
+  "max_ticks": 120,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

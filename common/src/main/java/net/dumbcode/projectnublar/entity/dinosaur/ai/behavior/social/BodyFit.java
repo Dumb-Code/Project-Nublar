@@ -2,10 +2,11 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
+import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,15 +15,21 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * The only herd class that reads blocks (spec "Fitting"; the 26.2 port changes this one place). Every test
@@ -30,7 +37,8 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  *   <li><b>Fit</b>: the vanilla collision query ({@code noCollision}) on the whole box at feet height, or
  *       raised by {@link #STEP_HEIGHT}. Real collision shapes: leaves, slabs, carpets, glass and barrier
- *       blocks count as they are; nothing is special-cased.</li>
+ *       blocks count as they are. One exception: a thing on water that the animal breaks, such as a lily pad
+ *       ({@link ThinCover}), counts as air.</li>
  *   <li><b>Ground</b>: a collision shape within {@link #MAX_DROP} blocks under the column that holds the box
  *       centre (fix P12c, {@link GroundSupport#standTop}: under at least half the columns when the centre lies on
  *       a column boundary; before P12c any footprint column was enough, so a body 0.6 past a rim "stood"), with
@@ -49,9 +57,21 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class BodyFit {
 
-    /** Largest drop a herd member steps down, the vanilla safe fall for mobs. */
-    static final int MAX_DROP = 3;
-    /** The dinosaurs' step height: the {@code STEP_HEIGHT} attribute of 1.0 ({@code Dinosaur.createAttributes}). */
+    /**
+     * Largest drop of a calm animal, in blocks: the vanilla safe fall for mobs. The herd's own checks and the
+     * landing of a jump use it for each animal, also for a hunter.
+     */
+    public static final int MAX_DROP = 3;
+    /**
+     * Largest drop that the path of an animal with an attack target goes down, in blocks. A wounded animal gets
+     * less, by vanilla's rule ({@code Dinosaur.getMaxFallDistance}). A fall of 6 costs 3 health points. A start
+     * value for the playtest.
+     */
+    public static final int MAX_HUNT_DROP = 6;
+    /**
+     * The rise that each stand and fit test tries, in blocks. For a body with a higher step the
+     * guard of {@code HerdMoveControl} asks once more, at that height.
+     */
     static final double STEP_HEIGHT = 1.0D;
     static final double SIDE_ROOM_STEP = 0.5D;
     /** Side room is measured up to this far: 3 lanes 4.2 apart in open ground (Gallimimus) need 4.2 on each side, a wider species more (plan review decision 9). */
@@ -67,6 +87,8 @@ public final class BodyFit {
      */
     static final int NODE_GROUND_ROWS = 3;
     private static final double EPSILON = 1.0E-7D;
+    /** A body this little wider than a whole number of blocks counts as that number ({@link #cells}). */
+    private static final float CELL_TOLERANCE = 0.001F;
     /** {@link #standCache} value for a key not cached (stand results are a height or NaN, never this). */
     private static final double STAND_ABSENT = Double.NEGATIVE_INFINITY;
     /** {@link #fitCache} values: one lookup per probe, with 0 for a key not cached. */
@@ -92,13 +114,12 @@ public final class BodyFit {
     }
 
     /**
-     * The clearance box of a herd member, from its species, hitbox, growth stage and size: the
-     * percent of its size factor ({@link Dinosaur#geneFactors()}), which holds the rolled size.
+     * The clearance box of a herd member, from its species, its hitbox and its size ratio
+     * ({@link BodyMass#sizeRatio}), which holds the growth, the size gene and the rolled size.
      */
     static ClearanceBox boxOf(Dinosaur dinosaur) {
         return ClearanceBox.of(BuiltInRegistries.ENTITY_TYPE.getKey(dinosaur.getType()).getPath(),
-                dinosaur.getBbWidth(), dinosaur.getBbHeight(), dinosaur.getGrowthStage(),
-                GenomeEffects.percentOf(dinosaur.geneFactors().factor(GeneInit.SIZE.get())));
+                dinosaur.getBbWidth(), dinosaur.getBbHeight(), BodyMass.sizeRatio(dinosaur));
     }
 
     /**
@@ -159,14 +180,17 @@ public final class BodyFit {
         /** The body does not move while its path is computed, so one context serves every node. */
         private final CollisionContext context;
         private final double width;
+        private final Predicate<BlockState> readAsAir;
 
-        private PathProbe(BodyFit fit, ServerLevel level, Dinosaur dinosaur, ClearanceBox box) {
+        private PathProbe(BodyFit fit, ServerLevel level, Dinosaur dinosaur, ClearanceBox box,
+                          Predicate<BlockState> readAsAir) {
             this.fit = fit;
             this.level = level;
             this.dinosaur = dinosaur;
             this.box = box;
             this.context = CollisionContext.of(dinosaur);
             this.width = dinosaur.getBbWidth();
+            this.readAsAir = readAsAir;
         }
 
         /**
@@ -181,8 +205,8 @@ public final class BodyFit {
         public boolean fitsAt(BlockGetter region, int nodeX, int nodeY, int nodeZ) {
             double x = ClearanceBox.nodeCentre(nodeX, this.width);
             double z = ClearanceBox.nodeCentre(nodeZ, this.width);
-            double feetY = ClearanceBox.quantise(this.fit.feetAt(region, this.context, this.width, x, nodeY, z));
-            return this.fit.boxCellsEmpty(region, this.context, this.box, x, feetY, z)
+            double feetY = ClearanceBox.quantise(this.fit.feetAt(region, this, x, nodeY, z));
+            return this.fit.boxCellsEmpty(region, this, x, feetY, z)
                     || this.fit.fits(this.level, this.dinosaur, this.box, x, feetY, z);
         }
     }
@@ -192,8 +216,10 @@ public final class BodyFit {
      * run for it ({@link HerdSpacing#applies}: no group, or fighting), so vanilla pathing stays as it was: a
      * solo animal's box can be far taller than its hitbox (the model top sets it), and nothing stops its
      * body at a gap. Server thread only; paths are computed synchronously in the mob's tick.
+     *
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
      */
-    public static @Nullable PathProbe pathProbe(Dinosaur dinosaur) {
+    public static @Nullable PathProbe pathProbe(Dinosaur dinosaur, Predicate<BlockState> readAsAir) {
         if (!(dinosaur.level() instanceof ServerLevel level) || !HerdSpacing.applies(dinosaur)) {
             return null;
         }
@@ -202,7 +228,7 @@ public final class BodyFit {
             return null;
         }
         ClearanceBox box = dinosaur.getMoveControl() instanceof HerdMoveControl control ? control.box() : boxOf(dinosaur);
-        return new PathProbe(group.fit(), level, dinosaur, box);
+        return new PathProbe(group.fit(), level, dinosaur, box, readAsAir);
     }
 
     /**
@@ -238,7 +264,8 @@ public final class BodyFit {
          * The type of the node (x, y, z) given vanilla's {@code vanilla} type: {@code BLOCKED} on a hang,
          * {@code DAMAGING_IN_NEIGHBOR} on a rim (only when that costs more than vanilla's type), vanilla's
          * otherwise. An {@code OPEN} node (no ground under any column at the node's own floor) keeps its type: vanilla tests
-         * the fall from it itself, and planned drops of up to 3 blocks stay allowed (lead decision).
+         * the fall from it itself. Planned drops stay allowed (lead decision): up to {@link #MAX_DROP} blocks for a
+         * calm animal, up to {@link #MAX_HUNT_DROP} for one with an attack target.
          */
         public PathType typeAt(BlockGetter region, int x, int y, int z, PathType vanilla) {
             if (vanilla == PathType.OPEN) {
@@ -287,6 +314,113 @@ public final class BodyFit {
     public static @Nullable NodeSupport nodeSupport(Dinosaur dinosaur) {
         int footprint = Mth.floor(dinosaur.getBbWidth() + 1.0F);
         return footprint < 2 ? null : new NodeSupport(dinosaur, footprint);
+    }
+
+    /**
+     * Returns how many block columns a body covers on one axis when it stands in line with the blocks.
+     *
+     * @param width the hitbox width, in blocks
+     */
+    public static int cells(float width) {
+        return Mth.ceil(width - CELL_TOLERANCE);
+    }
+
+    /**
+     * Returns whether a box stands on ground with its whole footprint: under each block column that it covers
+     * lies a collision shape at most one step ({@link #STEP_HEIGHT}) below its bottom. A fluid is no ground here.
+     * It does not test whether the box itself is free.
+     *
+     * @param level the blocks to read, all in loaded chunks
+     * @param box   the box of the body, with its bottom at the feet
+     */
+    public static boolean fullSupport(BlockGetter level, AABB box) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        for (int bx = Mth.floor(box.minX + EPSILON); bx <= Mth.floor(box.maxX - EPSILON); bx++) {
+            for (int bz = Mth.floor(box.minZ + EPSILON); bz <= Mth.floor(box.maxZ - EPSILON); bz++) {
+                if (!hasGround(level, cell, bx, box.minY, bz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether a body in a box touches a block that the path search refuses or takes only at a price, or
+     * stands on one: a hazard of the herd, a lit campfire, a cauldron of lava, honey, or a rail. The box must be free
+     * of collisions and stand on ground ({@link #fullSupport}).
+     *
+     * @param level the blocks to read, all in loaded chunks
+     * @param box   the box of the body, with its bottom at the feet
+     */
+    public static boolean touchesHazard(BlockGetter level, AABB box) {
+        return touchesBlock(level, box, BodyFit::isAvoidedByPaths);
+    }
+
+    /**
+     * Returns whether a body that may stand in water touches a hazard: as {@link #touchesHazard}, but water is none.
+     * A block with water in it, such as a waterlogged fence, still counts by its own kind.
+     */
+    public static boolean touchesHazardInWater(BlockGetter level, AABB box) {
+        return touchesBlock(level, box,
+                state -> WaterSpots.isWater(state) ? isAvoidedBlock(state) : isAvoidedByPaths(state));
+    }
+
+    private static boolean touchesBlock(BlockGetter level, AABB box, Predicate<BlockState> isAvoided) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        int feet = Mth.floor(box.minY + EPSILON);
+        for (int bx = Mth.floor(box.minX + EPSILON); bx <= Mth.floor(box.maxX - EPSILON); bx++) {
+            for (int bz = Mth.floor(box.minZ + EPSILON); bz <= Mth.floor(box.maxZ - EPSILON); bz++) {
+                for (int by = Mth.floor(box.maxY - EPSILON); by > feet - NODE_GROUND_ROWS; by--) {
+                    BlockState state = level.getBlockState(cell.set(bx, by, bz));
+                    if (isAvoided.test(state)) {
+                        return true;
+                    }
+                    if (by <= feet && !state.getCollisionShape(level, cell).isEmpty()) {
+                        break;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isAvoidedByPaths(BlockState state) {
+        return !state.isAir() && (!state.getFluidState().isEmpty() || isAvoidedBlock(state));
+    }
+
+    /** The part of {@link #isAvoidedByPaths} that is no fluid. */
+    private static boolean isAvoidedBlock(BlockState state) {
+        return isHazardBlock(state) || NodeEvaluator.isBurningBlock(state)
+                || state.is(Blocks.HONEY_BLOCK) || state.is(BlockTags.RAILS);
+    }
+
+    /**
+     * Returns whether a block is a fence, a wall, a fence gate (open or closed), an electric fence post or a wire.
+     * {@code FenceAwareNodeEvaluator.isFenceLike} is the same test for code outside the herd.
+     *
+     * @param level the blocks to read
+     * @param pos   the place of the block
+     */
+    public static boolean isFenceLike(BlockGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.is(BlockTags.FENCES) || state.is(BlockTags.WALLS) || state.is(BlockTags.FENCE_GATES)
+                || state.getBlock() instanceof FenceGateBlock
+                || state.is(BlockInit.ELECTRIC_FENCE.get())
+                || state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())
+                || state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
+    }
+
+    /** Whether the first collision shape under the feet in one column tops at most one step below them. */
+    private static boolean hasGround(BlockGetter level, BlockPos.MutableBlockPos cell, int bx, double feetY, int bz) {
+        int start = Mth.floor(feetY - EPSILON);
+        for (int by = start; by > start - NODE_GROUND_ROWS; by--) {
+            VoxelShape shape = level.getBlockState(cell.set(bx, by, bz)).getCollisionShape(level, cell);
+            if (!shape.isEmpty()) {
+                return by + shape.max(Direction.Axis.Y) >= feetY - STEP_HEIGHT - EPSILON;
+            }
+        }
+        return false;
     }
 
     /** Collision only: does the box fit at feet height or one step up? The guard's test. Cached for this tick. */
@@ -377,12 +511,69 @@ public final class BodyFit {
         return Double.NaN;
     }
 
-    /** The vanilla collision query on the whole box, a hair smaller so touching faces do not count. */
+    /**
+     * The vanilla collision query on the whole box, a hair smaller so touching faces do not count. A thing on water
+     * that the animal breaks does not count either.
+     */
     private boolean boxClear(ServerLevel level, Entity walker, ClearanceBox box, double x, double feetY, double z) {
         double half = box.halfWidth();
         AABB aabb = new AABB(x - half + EPSILON, feetY + EPSILON, z - half + EPSILON,
                 x + half - EPSILON, feetY + box.height() - EPSILON, z + half - EPSILON);
-        return level.noCollision(walker, aabb);
+        return level.noCollision(walker, aabb) || (walker instanceof Dinosaur dinosaur
+                && hitsOnlyCovers(level, walker, aabb, ThinCover.readAsAir(dinosaur), state -> false));
+    }
+
+    /**
+     * Returns whether a box is free for a body: vanilla's collision query, but a thing on water that the body
+     * breaks does not count.
+     *
+     * @param level     the blocks and the entities to ask
+     * @param walker    the body that the box belongs to, or null for none
+     * @param box       the box
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
+     */
+    public static boolean isFree(CollisionGetter level, @Nullable Entity walker, AABB box,
+                                 Predicate<BlockState> readAsAir) {
+        return isFree(level, walker, box, readAsAir, state -> false);
+    }
+
+    /**
+     * Returns whether a box is free for a body, as {@link #isFree(CollisionGetter, Entity, AABB, Predicate)}, with
+     * more blocks that do not count.
+     *
+     * @param level     the blocks and the entities to ask
+     * @param walker    the body that the box belongs to, or null for none
+     * @param box       the box
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
+     * @param opened    the blocks that count as air at each place
+     */
+    public static boolean isFree(CollisionGetter level, @Nullable Entity walker, AABB box,
+                                 Predicate<BlockState> readAsAir, Predicate<BlockState> opened) {
+        return level.noCollision(walker, box) || hitsOnlyCovers(level, walker, box, readAsAir, opened);
+    }
+
+    /** The second look at a box that is not free: whether only things that the body breaks or opens are in it. */
+    private static boolean hitsOnlyCovers(CollisionGetter level, @Nullable Entity walker, AABB box,
+                                          Predicate<BlockState> readAsAir, Predicate<BlockState> opened) {
+        BlockCollisions<Boolean> covers = new BlockCollisions<>(level, walker, box, false,
+                (pos, shape) -> opened.test(level.getBlockState(pos)) || isBrokenCover(level, pos, readAsAir));
+        while (covers.hasNext()) {
+            if (!covers.next()) {
+                return false;
+            }
+        }
+        return level.noEntityCollision(walker, box) && level.noBorderCollision(walker, box);
+    }
+
+    /**
+     * Returns whether a block lies on water and counts as air there.
+     *
+     * @param level     the blocks to read
+     * @param pos       the place of the block
+     * @param readAsAir the blocks that count as air when they lie on water ({@link ThinCover#readAsAir})
+     */
+    public static boolean isBrokenCover(BlockGetter level, BlockPos pos, Predicate<BlockState> readAsAir) {
+        return readAsAir.test(level.getBlockState(pos)) && WaterSpots.isWater(level.getBlockState(pos.below()));
     }
 
     /** A hazard in the feet layer (water has no collision shape, so the fit test does not see it). */
@@ -444,12 +635,12 @@ public final class BodyFit {
      * triceratops) is not under the body and must not lift the feet; the fit test looks at it instead.
      * Reads through the path's region (no chunk loads).
      */
-    private double feetAt(BlockGetter region, CollisionContext context, double hitboxWidth, double x, int nodeY, double z) {
-        double half = hitboxWidth / 2D;
+    private double feetAt(BlockGetter region, PathProbe probe, double x, int nodeY, double z) {
+        double half = probe.width / 2D;
         double feet = Double.NaN;
         for (int bx = Mth.floor(x - half + EPSILON); bx <= Mth.floor(x + half - EPSILON); bx++) {
             for (int bz = Mth.floor(z - half + EPSILON); bz <= Mth.floor(z + half - EPSILON); bz++) {
-                double column = ClearanceBox.columnFeet(nodeY, shapeTop(region, context, bx, nodeY, bz), shapeTop(region, context, bx, nodeY - 1, bz));
+                double column = ClearanceBox.columnFeet(nodeY, shapeTop(region, probe, bx, nodeY, bz), shapeTop(region, probe, bx, nodeY - 1, bz));
                 if (!Double.isNaN(column) && !(column <= feet)) {
                     feet = column;
                 }
@@ -458,10 +649,10 @@ public final class BodyFit {
         return Double.isNaN(feet) ? nodeY : feet;
     }
 
-    /** The top of the collision shape in one cell, 0 when it has none. */
-    private double shapeTop(BlockGetter region, CollisionContext context, int bx, int by, int bz) {
-        VoxelShape shape = region.getBlockState(this.pos.set(bx, by, bz)).getCollisionShape(region, this.pos, context);
-        return shape.isEmpty() ? 0D : shape.max(Direction.Axis.Y);
+    /** The top of the collision shape in one cell, 0 when it has none or the body breaks the block. */
+    private double shapeTop(BlockGetter region, PathProbe probe, int bx, int by, int bz) {
+        VoxelShape shape = region.getBlockState(this.pos.set(bx, by, bz)).getCollisionShape(region, this.pos, probe.context);
+        return shape.isEmpty() || isBrokenCover(region, this.pos, probe.readAsAir) ? 0D : shape.max(Direction.Axis.Y);
     }
 
     /**
@@ -472,13 +663,14 @@ public final class BodyFit {
      * and it does not look at entities (boats) or the world border; vanilla's typing ignores them too, and
      * the guard still sees them. Reads through the path's region (no chunk loads).
      */
-    private boolean boxCellsEmpty(BlockGetter region, CollisionContext context, ClearanceBox box, double x, double feetY, double z) {
+    private boolean boxCellsEmpty(BlockGetter region, PathProbe probe, double x, double feetY, double z) {
+        ClearanceBox box = probe.box;
         double half = box.halfWidth();
         int top = Mth.floor(feetY + box.height() - EPSILON);
         for (int by = Mth.floor(feetY + EPSILON) - 1; by <= top; by++) {
             for (int bx = Mth.floor(x - half + EPSILON); bx <= Mth.floor(x + half - EPSILON); bx++) {
                 for (int bz = Mth.floor(z - half + EPSILON); bz <= Mth.floor(z + half - EPSILON); bz++) {
-                    double shapeTop = shapeTop(region, context, bx, by, bz);
+                    double shapeTop = shapeTop(region, probe, bx, by, bz);
                     if (shapeTop > 0D && by + shapeTop > feetY + EPSILON) {
                         return false;
                     }
@@ -489,8 +681,12 @@ public final class BodyFit {
     }
 
     private static boolean isHazard(BlockState state) {
-        return !state.getFluidState().isEmpty()
-                || state.is(BlockTags.FIRE) || state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK)
+        return !state.getFluidState().isEmpty() || isHazardBlock(state);
+    }
+
+    /** The hazards of {@link #isHazard} that are no fluid. */
+    private static boolean isHazardBlock(BlockState state) {
+        return state.is(BlockTags.FIRE) || state.is(Blocks.CACTUS) || state.is(Blocks.MAGMA_BLOCK)
                 || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW)
                 || state.is(BlockTags.FENCES) || state.is(BlockTags.WALLS) || state.is(BlockTags.FENCE_GATES)
                 || state.is(BlockInit.ELECTRIC_FENCE.get())

@@ -38,6 +38,8 @@ import org.junit.jupiter.api.Test;
  * Task 8c).
  */
 class SpeciesSyncPayloadTest {
+    /** The one chunk of a small snapshot. */
+    private static final SpeciesSyncPayload.Chunk WHOLE = new SpeciesSyncPayload.Chunk(1, 0, 1);
 
     @BeforeAll
     static void bootstrap() {
@@ -46,7 +48,7 @@ class SpeciesSyncPayloadTest {
 
     @Test
     void roundTripKeepsThePeriod() {
-        SpeciesSyncPayload payload = new SpeciesSyncPayload(false, List.of(
+        SpeciesSyncPayload payload = new SpeciesSyncPayload(false, WHOLE, List.of(
                 projection("tyrannosaurus_rex", 4.0F, "cretaceous"),
                 projection("dilophosaurus", 3.01F, "jurassic")));
         RegistryFriendlyByteBuf buf = newBuffer();
@@ -57,6 +59,50 @@ class SpeciesSyncPayloadTest {
         assertEquals("jurassic", decoded.species().get(1).period());
         assertEquals(0, buf.readableBytes(),
                 "the decoder must consume every byte the encoder wrote");
+    }
+
+    @Test
+    void theGenerationAndTheChunkNumbersReadBack() {
+        SpeciesSyncPayload payload = new SpeciesSyncPayload(true,
+                new SpeciesSyncPayload.Chunk(70_000, 14, 16),
+                List.of(projection("velociraptor", 2.1F, "cretaceous")));
+        RegistryFriendlyByteBuf buf = newBuffer();
+
+        SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
+        SpeciesSyncPayload decoded = SpeciesSyncPayload.STREAM_CODEC.decode(buf);
+
+        assertEquals(70_000, decoded.chunk().generation());
+        assertEquals(14, decoded.chunk().index());
+        assertEquals(16, decoded.chunk().count());
+        assertEquals(payload, decoded);
+        assertEquals(0, buf.readableBytes());
+
+        RegistryFriendlyByteBuf byHand = newBuffer();
+        byHand.writeBoolean(true).writeVarInt(70_000).writeVarInt(14).writeVarInt(16);
+        byHand.writeVarInt(0);
+        assertEquals(new SpeciesSyncPayload.Chunk(70_000, 14, 16),
+                SpeciesSyncPayload.STREAM_CODEC.decode(byHand).chunk());
+    }
+
+    @Test
+    void aChunkCountOf17AndAnIndexAtTheCountAreRefused() {
+        assertChunkRefused(0, 17);
+        assertChunkRefused(16, 16);
+        assertChunkRefused(3, 3);
+        assertChunkRefused(0, 0);
+        assertChunkRefused(-1, 3);
+        assertEquals(15, new SpeciesSyncPayload.Chunk(1, 15, 16).index());
+    }
+
+    /** Refused by the constructor, and by the decode before it reads the species count. */
+    private static void assertChunkRefused(int index, int count) {
+        assertThrows(IllegalArgumentException.class,
+                () -> new SpeciesSyncPayload.Chunk(1, index, count));
+        RegistryFriendlyByteBuf buf = newBuffer();
+        buf.writeBoolean(true).writeVarInt(1).writeVarInt(index).writeVarInt(count);
+        DecoderException refused = assertThrows(DecoderException.class,
+                () -> SpeciesSyncPayload.STREAM_CODEC.decode(buf));
+        assertTrue(refused.getMessage().contains("chunk"), refused.getMessage());
     }
 
     /**
@@ -73,12 +119,12 @@ class SpeciesSyncPayloadTest {
         RegistryFriendlyByteBuf tooMany = wireBytes(max + 1);
         assertThrows(DecoderException.class, () -> SpeciesSyncPayload.STREAM_CODEC.decode(tooMany));
         assertThrows(IllegalArgumentException.class,
-                () -> new SpeciesSyncPayload(true, projections(max + 1)));
+                () -> new SpeciesSyncPayload(true, WHOLE, projections(max + 1)));
     }
 
     @Test
     void sixSpeciesStayUnder1Kilobyte() {
-        SpeciesSyncPayload payload = new SpeciesSyncPayload(true, List.of(
+        SpeciesSyncPayload payload = new SpeciesSyncPayload(true, WHOLE, List.of(
                 projection("brachiosaurus", 12.43F, "jurassic"),
                 projection("dilophosaurus", 3.01F, "jurassic"),
                 projection("gallimimus", 3.3F, "cretaceous"),
@@ -97,7 +143,7 @@ class SpeciesSyncPayloadTest {
      */
     @Test
     void sixSpeciesWithTheirMediansStayUnder2Kilobytes() throws IOException {
-        SpeciesSyncPayload payload = new SpeciesSyncPayload(true, List.of(
+        SpeciesSyncPayload payload = new SpeciesSyncPayload(true, WHOLE, List.of(
                 withShippedMedians("brachiosaurus", 12.43F, "jurassic"),
                 withShippedMedians("dilophosaurus", 3.01F, "jurassic"),
                 withShippedMedians("gallimimus", 3.3F, "cretaceous"),
@@ -131,6 +177,7 @@ class SpeciesSyncPayloadTest {
         assertEquals(fit, SpeciesSyncPayload.STREAM_CODEC.decode(wireBytes(fit)).species());
         RegistryFriendlyByteBuf overLimit = newBuffer();
         overLimit.writeBoolean(true);
+        SpeciesSyncPayload.Chunk.STREAM_CODEC.encode(overLimit, WHOLE);
         overLimit.writeVarInt(SpeciesSyncPayload.MAX_SPECIES);
         for (SpeciesProjection projection : tooMany) {
             SpeciesProjection.STREAM_CODEC.encode(overLimit, projection);
@@ -139,10 +186,10 @@ class SpeciesSyncPayloadTest {
                 () -> SpeciesSyncPayload.STREAM_CODEC.decode(overLimit));
         assertTrue(refused.getMessage().contains("projection 11 of 256"), refused.getMessage());
         assertThrows(IllegalArgumentException.class,
-                () -> new SpeciesSyncPayload(true, tooMany));
+                () -> new SpeciesSyncPayload(true, WHOLE, tooMany));
     }
 
-    /** The wire format written by hand: the switch, the count, then {@code count} projections. */
+    /** The wire format by hand: the switch, the chunk, the count, then the projections. */
     private static RegistryFriendlyByteBuf wireBytes(int count) {
         return wireBytes(projections(count));
     }
@@ -151,6 +198,7 @@ class SpeciesSyncPayloadTest {
     private static RegistryFriendlyByteBuf wireBytes(List<SpeciesProjection> projections) {
         RegistryFriendlyByteBuf buf = newBuffer();
         buf.writeBoolean(true);
+        SpeciesSyncPayload.Chunk.STREAM_CODEC.encode(buf, WHOLE);
         buf.writeVarInt(projections.size());
         for (SpeciesProjection projection : projections) {
             SpeciesProjection.STREAM_CODEC.encode(buf, projection);

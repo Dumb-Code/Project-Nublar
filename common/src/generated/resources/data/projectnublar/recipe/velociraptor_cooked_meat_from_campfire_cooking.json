@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "cookingtime": 600,
+  "experience": 0.35,
+  "ingredient": "projectnublar:velociraptor_raw_meat",
+  "result": {
+    "id": "projectnublar:velociraptor_cooked_meat"
+  }
+}

@@ -38,8 +38,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except the Incubator, Processor and fossil yield getters, which
- * return their defaults. Worldgen workers also read the fossil generation settings.
+ * throws it while no server runs, except the Incubator, Processor, fossil yield and
+ * {@link #species()} getters, which return their defaults. Worldgen workers also read the fossil
+ * generation settings.
  *
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
  * the file; a value of the wrong type takes the default.
@@ -891,6 +892,15 @@ public final class NublarConfig {
         return server.colours;
     }
 
+    /**
+     * The keys of the server file for the body of a dinosaur: growth, mass, death, water, path
+     * prices, the reverse and the jump. The server sends the file to each client. Its getters
+     * return their defaults while no server file is loaded.
+     */
+    public static SpeciesCoreConfig species() {
+        return server.species;
+    }
+
     private record OreSettings(ModConfigSpec.DoubleValue rarity, ModConfigSpec.IntValue size) {
     }
 
@@ -1331,6 +1341,7 @@ public final class NublarConfig {
         private final List<ServerInt> byproductWeights;
         private final EditingConfig editing;
         private final ColourConfig colours;
+        private final SpeciesCoreConfig species;
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
@@ -1440,6 +1451,7 @@ public final class NublarConfig {
             builder.pop();
             editing = new EditingConfig(builder);
             colours = new ColourConfig(builder);
+            species = new SpeciesCoreConfig(builder);
         }
 
         private static ModConfigSpec.DoubleValue defineBulbScale(ModConfigSpec.Builder builder,

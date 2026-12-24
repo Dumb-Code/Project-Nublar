@@ -1,0 +1,285 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
+
+import java.util.HashSet;
+import java.util.Set;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
+import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * A tired swimmer goes to the nearest bank before anything else (F2.1, D755). This behaviour only
+ * chooses the bank and holds the walk target on it. The walk is that of every walk target, and the
+ * move control does the climb.
+ *
+ * <p>{@link ClimbOutOfWater} brings out an animal that has nothing else to do. This behaviour takes
+ * its way over when it has one, and asks the same search for the nearest dry ledge ({@link
+ * LedgeSwimmer#findPathToLedge}). Only with no ledge in reach it looks farther ({@link
+ * SwimEffort#findBanks}). {@link ClimbOutOfWater} has the animal again when this behaviour gave up.
+ *
+ * <p>It ends when the animal is out of the deep water, when it hunts or fights, and when there is
+ * no bank or the animal gets no nearer to it. In the last two cases the next search waits, so the
+ * animal can go to its food or water.
+ *
+ * <p>Cost: a search is at most 9 path searches and 8 x ceil(radius / 2) block columns, and at most
+ * {@value #MAX_SEARCHES_PER_TICK} of them begin in one tick on the whole server.
+ *
+ * @param <E> the animal
+ */
+public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
+    /** The ticks between two looks at one animal, spread over the animals by their entity id. */
+    private static final int CHECK_TICKS = 20;
+
+    /** Three times what 100 tired swimmers need. Five took up to 55 ms of one tick. */
+    private static final int MAX_SEARCHES_PER_TICK = 2;
+
+    /** The most path searches for places that are no ledge in reach. */
+    private static final int MAX_BANK_PATHS = 3;
+
+    /**
+     * One path search sees some 13 blocks of open water. A path that ends this far away, in blocks,
+     * ended for that and not at a wall, so its goal is still a good one.
+     */
+    private static final double PART_WAY_BLOCKS = 12;
+
+    /** A place this near to one with no way to it has none either, in blocks (start value). */
+    private static final int SAME_BANK_BLOCKS = 4;
+
+    /** An animal that is less than a block farther after this time does not get to its bank. */
+    private static final int STUCK_TICKS = 200;
+
+    private static final double STUCK_BLOCKS = 1;
+
+    /** The longest run, also for a swimmer that something pushes to and fro (start value). */
+    private static final int RUN_TICKS = 2_400;
+
+    private static final float SPEED = 1;
+
+    /** The tick of the last search on this server, and how many searches began in it. */
+    private static long searchTick;
+
+    private static int searchesInTick;
+
+    /**
+     * The places with no way to them. Empty again when the animal got out, or when all have none.
+     */
+    private final Set<BlockPos> closedBanks = new HashSet<>();
+
+    /** The way to the bank, {@code null} for none. */
+    private @Nullable Path way;
+
+    /** The last walk target that this behaviour set, {@code null} before the first. */
+    private @Nullable WalkTarget walk;
+
+    private long nextWalkTime;
+
+    /** Where the animal was when this behaviour last looked whether it gets on. */
+    private Vec3 lastPlace = Vec3.ZERO;
+
+    private long lastPlaceTime;
+
+    /** Creates the behaviour of one animal. */
+    public SeekBank() {
+        this.runFor(RUN_TICKS);
+        this.cooldownFor(animal -> stillNeedsBank(animal) ? SwimEffort.bankRetryTicks() : 0);
+    }
+
+    @Override
+    public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
+        return Set.of();
+    }
+
+    /** The search counts last: when it may begin, it begins. */
+    @Override
+    protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
+        boolean isCheckTick = (level.getGameTime() + animal.getId()) % CHECK_TICKS == 0;
+        return isCheckTick && SwimEffort.needsBank(animal) && countSearch(animal);
+    }
+
+    @Override
+    protected void start(E animal) {
+        animal.setWaterTired(true);
+        animal.setSeeksBank(true);
+        long now = animal.level().getGameTime();
+        this.notePlace(animal, now);
+        this.way = wayOfClimbOut(animal);
+        if (this.way == null) {
+            this.way = this.findWay(animal);
+        }
+        if (this.way != null) {
+            // The walk of before ends in this tick. The next one begins after it.
+            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
+            this.nextWalkTime = now + 1;
+        }
+    }
+
+    @Override
+    protected boolean shouldKeepRunning(E animal) {
+        return this.way != null && stillNeedsBank(animal);
+    }
+
+    /** A walk ends after some blocks of water. The animal then looks again, from where it is. */
+    @Override
+    protected void tick(E animal) {
+        long now = animal.level().getGameTime();
+        if (this.isStuck(animal, now)) {
+            this.closedBanks.add(this.way.getTarget());
+            this.way = null;
+            return;
+        }
+        // An animal does not walk while it drinks.
+        if (now < this.nextWalkTime || animal.isDrinking() || this.holdsWalk(animal)) {
+            return;
+        }
+        this.nextWalkTime = now + CHECK_TICKS;
+        if (this.walk != null) {
+            if (!countSearch(animal)) {
+                return;
+            }
+            this.way = this.findWay(animal);
+        }
+        if (this.way != null) {
+            this.walk = new WalkTarget(this.way.getTarget(), SPEED, 0);
+            animal.getNavigation().moveTo(this.way, SPEED);
+            BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
+        }
+    }
+
+    /** Out of the water the walk goes on, so that the animal does not stop on the edge. */
+    @Override
+    protected void stop(E animal) {
+        if (!SwimEffort.swims(animal)) {
+            this.closedBanks.clear();
+        } else if (this.holdsWalk(animal)) {
+            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
+        }
+        animal.setSeeksBank(false);
+        this.way = null;
+        this.walk = null;
+    }
+
+    private static boolean stillNeedsBank(Dinosaur animal) {
+        return SwimEffort.swims(animal) && !SwimEffort.isBusy(animal);
+    }
+
+    // The search.
+
+    /** Counts a search that begins now, or returns {@code false} when this tick has no more. */
+    private static boolean countSearch(Dinosaur animal) {
+        long now = animal.level().getGameTime();
+        if (now != searchTick) {
+            searchTick = now;
+            searchesInTick = 0;
+        }
+        if (searchesInTick >= MAX_SEARCHES_PER_TICK) {
+            return false;
+        }
+        searchesInTick++;
+        return true;
+    }
+
+    /**
+     * The way on which {@link ClimbOutOfWater} is now, {@code null} for none: its walk is the only
+     * one with no walk target. A new search would take the ledge of a way that just began for one
+     * that did not work.
+     */
+    private static @Nullable Path wayOfClimbOut(Dinosaur animal) {
+        PathNavigation navigation = animal.getNavigation();
+        return navigation.isInProgress()
+                        && !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)
+                ? navigation.getPath()
+                : null;
+    }
+
+    private @Nullable Path findWay(E animal) {
+        Path toLedge =
+                animal.getMoveControl() instanceof LedgeSwimmer swimmer
+                        ? swimmer.findPathToLedge()
+                        : null;
+        return toLedge == null ? this.findWayToFarBank(animal) : toLedge;
+    }
+
+    /**
+     * Looks for the shortest way to one of the banks round the animal. A bank with no way to it is
+     * not tried again before the animal got out of the water, or before all banks have no way.
+     */
+    private @Nullable Path findWayToFarBank(E animal) {
+        Set<BlockPos> banks = new HashSet<>(SwimEffort.findBanks(animal));
+        if (this.walk != null) {
+            // From another place the rays can miss a small bank.
+            banks.add(this.walk.getTarget().currentBlockPosition());
+        }
+        banks.removeIf(this::isClosed);
+        for (int i = 0; i < MAX_BANK_PATHS && !banks.isEmpty(); i++) {
+            Path path = animal.getNavigation().createPath(banks, 0);
+            // The navigation can give back the path in use, which goes to another place.
+            if (path == null || !banks.remove(path.getTarget())) {
+                return null;
+            }
+            if (leadsOut(path) || endsFarFrom(animal, path)) {
+                return path;
+            }
+            this.closedBanks.add(path.getTarget());
+            banks.removeIf(this::isClosed);
+        }
+        if (banks.isEmpty()) {
+            this.closedBanks.clear();
+        }
+        return null;
+    }
+
+    private boolean isClosed(BlockPos bank) {
+        for (BlockPos closed : this.closedBanks) {
+            if (closed.distChessboard(bank) <= SAME_BANK_BLOCKS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A wide body can reach its goal from a place where it still swims. */
+    private static boolean leadsOut(Path path) {
+        Node end = path.getEndNode();
+        return path.canReach() && end != null && end.type != PathType.WATER;
+    }
+
+    private static boolean endsFarFrom(Dinosaur animal, Path path) {
+        Node end = path.getEndNode();
+        return end != null
+                && Math.hypot(end.x - animal.getX(), end.z - animal.getZ()) >= PART_WAY_BLOCKS;
+    }
+
+    // The walk.
+
+    private boolean holdsWalk(E animal) {
+        return this.walk != null
+                && BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET) == this.walk;
+    }
+
+    private void notePlace(E animal, long now) {
+        this.lastPlace = animal.position();
+        this.lastPlaceTime = now;
+    }
+
+    private boolean isStuck(E animal, long now) {
+        if (now - this.lastPlaceTime < STUCK_TICKS) {
+            return false;
+        }
+        boolean isStuck =
+                animal.position().subtract(this.lastPlace).horizontalDistance() < STUCK_BLOCKS;
+        this.notePlace(animal, now);
+        return isStuck;
+    }
+}

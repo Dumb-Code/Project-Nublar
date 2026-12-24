@@ -38,7 +38,10 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
         bands = Map.copyOf(bands);
     }
 
-    /** Joins one load of species, sets and period settings, reporting each omitted species once. */
+    /**
+     * Joins one load of species, sets and period settings, reporting each omitted species once. A
+     * species with an unknown set is left out with no line: {@code ReferenceReport} names the set.
+     */
     public static FossilTable build(Collection<SpeciesData> records, Map<Identifier, FossilSet> sets,
                                    Map<String, Band> periodBands,
                                    ToDoubleFunction<String> periodRarity, Consumer<String> log) {
@@ -66,7 +69,8 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
             } else if (setName == null) {
                 log.accept("Species " + id + " left out of fossil table: missing fossil_set");
             } else if (set == null) {
-                log.accept("Species " + id + " left out of fossil table: unknown set " + setName);
+                // No line here: the report of bad references of the data load names an unknown set.
+                continue;
             } else if (SpeciesPieces.of(id).isEmpty()) {
                 log.accept("Species " + id + " left out of fossil table: no block pieces");
             } else {

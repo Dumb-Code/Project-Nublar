@@ -507,10 +507,12 @@ class NublarConfigTest {
         server.set("fossils.special_piece_yield_multiplier", 2.0);
         server.set("scan.fence_sensor_interval_ticks", 40);
         server.set("processor.base_run_time_ticks", 1200);
+        server.set("needs.carcass_ticks", 600);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
         NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(server));
         try {
             assertEquals(1200, NublarConfig.processorBaseRunTimeTicks());
+            assertEquals(600, NublarConfig.species().carcassTicks());
             assertFalse(NublarConfig.breedingEnabledInFile());
             assertFalse(NublarConfig.worldgenSwitch(NublarConfig.FOSSIL_ORE_SWITCH));
             assertEquals(-10, NublarConfig.fossilColumnBottomY());

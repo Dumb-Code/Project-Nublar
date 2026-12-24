@@ -292,7 +292,10 @@ public final class PresetCommandGameTests {
                         look.colourFamilies(),
                         look.colourLinks(),
                         variants),
-                record.carriedOver());
+                record.carriedOver(),
+                record.body(),
+                record.mouth(),
+                record.bodyProfile());
     }
 
     /** The effect text of the Velociraptor's social gene at a percent. */

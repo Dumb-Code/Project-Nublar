@@ -1,0 +1,261 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import java.util.OptionalDouble;
+
+/**
+ * The formulas of an animal's body: its height, scale and mass, and what follows from them (the
+ * knockback resistance, the push between two bodies, the step height, the speed-up ticks and the
+ * turn rate). No method allocates, so tick and render code may call them.
+ */
+public final class MassRules {
+    /**
+     * The blocks that a walking body moves per tick for each squared unit of its movement speed, on
+     * ground with vanilla's normal friction: each tick keeps 0.6 × 0.91 of the last tick's motion.
+     */
+    public static final double GROUND_BLOCKS_PER_SPEED_SQUARED = 1 / (1 - 0.6 * 0.91);
+
+    private static final double TICKS_PER_SECOND = 20.0;
+
+    /** The limits of vanilla's {@code SCALE} attribute. */
+    private static final double MIN_SCALE_ATTRIBUTE = 0.0625;
+
+    private static final double MAX_SCALE_ATTRIBUTE = 16.0;
+
+    /** The mass of one cubic block of a body that is not a dinosaur: a player gets 65 kg. */
+    private static final double BOX_KG_PER_CUBIC_BLOCK = 100.0;
+
+    /** A body this many times lighter than another does not push it. */
+    private static final double NO_PUSH_MASS_RATIO = 10.0;
+
+    private static final int MIN_SPEED_CHANGE_TICKS = 2;
+    private static final double BRAKING_SHARE = 2.0 / 3.0;
+
+    private static final double MIN_STEP_BLOCKS = 1.0;
+
+    private static final double MIN_TURN_DEGREES = 2.0;
+    private static final double MAX_TURN_DEGREES = 30.0;
+    private static final double PERCENT = 100.0;
+    private static final double MIN_BODY_STEP_DEGREES = 15.0;
+    private static final double BODY_STEP_PER_TURN = 1.5;
+
+    /** The speed-up per degree of top turn: 2 degrees per tick at a top turn of 10. */
+    private static final double SPEED_UP_PER_TURN = 0.2;
+
+    private MassRules() {
+        throw new AssertionError();
+    }
+
+    /**
+     * Returns the adult height: base height × size factor, held inside the species' height range.
+     *
+     * @param baseHeight the species' base height, in blocks
+     * @param sizeFactor the size factor of the gene and the rolled size
+     * @param rangeMin the smallest adult height, in blocks; empty for no lower limit
+     * @param rangeMax the largest adult height, in blocks; empty for no upper limit
+     * @return the adult height, in blocks
+     */
+    public static double adultHeight(
+            double baseHeight,
+            double sizeFactor,
+            OptionalDouble rangeMin,
+            OptionalDouble rangeMax) {
+        double atLeastMin = Math.max(baseHeight * sizeFactor, rangeMin.orElse(0));
+        return Math.min(atLeastMin, rangeMax.orElse(Double.POSITIVE_INFINITY));
+    }
+
+    /**
+     * Returns the size ratio: a height against the species' base height.
+     *
+     * @param heightBlocks the height in use, in blocks
+     * @param baseHeight the species' base height, in blocks, above 0
+     * @return the size ratio; NaN for a NaN height
+     */
+    public static double sizeRatio(double heightBlocks, double baseHeight) {
+        return heightBlocks / baseHeight;
+    }
+
+    /**
+     * Returns the value of the {@code SCALE} attribute: the size ratio inside vanilla's limits.
+     *
+     * @param sizeRatio the size ratio
+     * @return the attribute value, 0.0625 to 16
+     */
+    public static double scaleAttribute(double sizeRatio) {
+        return Math.clamp(sizeRatio, MIN_SCALE_ATTRIBUTE, MAX_SCALE_ATTRIBUTE);
+    }
+
+    /**
+     * Returns the part of the size ratio that the {@code SCALE} attribute cannot hold.
+     *
+     * @param sizeRatio the size ratio
+     * @return the factor, 1 unless the attribute is at a limit
+     */
+    public static double restFactor(double sizeRatio) {
+        return sizeRatio / scaleAttribute(sizeRatio);
+    }
+
+    /**
+     * Returns the mass of a dinosaur, which follows its volume: the cube of the size ratio.
+     *
+     * @param adultMassKg the species' adult mass, in kg
+     * @param sizeRatio the size ratio
+     * @return the mass, in kg
+     */
+    public static double massKg(double adultMassKg, double sizeRatio) {
+        return adultMassKg * sizeRatio * sizeRatio * sizeRatio;
+    }
+
+    /**
+     * Returns the knockback resistance: it rises with the logarithm of the mass, from 0 at the zero
+     * mass to the largest value at the full mass.
+     *
+     * @param massKg the animal's mass, in kg, 0 or more
+     * @param zeroKg the mass up to which the resistance is 0, in kg, above 0
+     * @param fullKg the mass from which the resistance is the largest, in kg, above {@code zeroKg}
+     * @param maxResistance the largest resistance, 0 to 1
+     * @return the resistance, 0 to {@code maxResistance}
+     */
+    public static double knockbackResistance(
+            double massKg, double zeroKg, double fullKg, double maxResistance) {
+        double share = Math.log10(massKg / zeroKg) / Math.log10(fullKg / zeroKg);
+        return maxResistance * Math.clamp(share, 0.0, 1.0);
+    }
+
+    /**
+     * Returns the mass of a living body that is not a dinosaur, from its box.
+     *
+     * @param boxWidth the width of the box, in blocks
+     * @param boxHeight the height of the box, in blocks
+     * @return the mass, in kg
+     */
+    public static double boxKg(double boxWidth, double boxHeight) {
+        return BOX_KG_PER_CUBIC_BLOCK * boxWidth * boxWidth * boxHeight;
+    }
+
+    /**
+     * Returns the share of vanilla's push that a body takes from a body that it touches. Two equal
+     * bodies take the whole push, as in vanilla.
+     *
+     * @param ownKg the mass of the body that is pushed, in kg, above 0
+     * @param otherKg the mass of the other body, in kg
+     * @return the share, 0 to 1; 0 when the other body is more than ten times lighter
+     */
+    public static double pushShare(double ownKg, double otherKg) {
+        if (otherKg < ownKg / NO_PUSH_MASS_RATIO) {
+            return 0.0;
+        }
+        return Math.min(1.0, 2 * otherKg / (ownKg + otherKg));
+    }
+
+    /**
+     * Returns the ticks that an animal needs to reach its speed; a smaller animal needs fewer.
+     *
+     * @param adultTicks the ticks of an adult
+     * @param sizeRatio the size ratio
+     * @return the ticks, 2 or more
+     */
+    public static int accelerationTicks(int adultTicks, double sizeRatio) {
+        return atLeastMinTicks(adultTicks * sizeRatio);
+    }
+
+    /**
+     * Returns the ticks that an animal needs to stop: two thirds of the ticks to reach its speed.
+     *
+     * @param accelerationTicks the ticks to reach the speed
+     * @return the ticks, 2 or more
+     */
+    public static int brakingTicks(int accelerationTicks) {
+        return atLeastMinTicks(accelerationTicks * BRAKING_SHARE);
+    }
+
+    private static int atLeastMinTicks(double ticks) {
+        return (int) Math.max(MIN_SPEED_CHANGE_TICKS, Math.round(ticks));
+    }
+
+    /**
+     * Returns the step height: a quarter of the box height, rounded up to a half block.
+     *
+     * @param boxHeight the height of the box, in blocks
+     * @return the step height, in blocks, 1 or more
+     */
+    public static double stepHeight(double boxHeight) {
+        return Math.max(MIN_STEP_BLOCKS, Math.ceil(boxHeight / 2) / 2);
+    }
+
+    /**
+     * Returns the factor on the movement speed attribute that gives a share of the ground speed.
+     * The ground speed rises with the square of the attribute, so the factor is the square root.
+     *
+     * @param groundSpeedShare the wanted share of the ground speed, 0 or more
+     * @return the factor on the attribute
+     */
+    public static double attributeFactor(double groundSpeedShare) {
+        return Math.sqrt(groundSpeedShare);
+    }
+
+    /**
+     * Returns the movement speed attribute that moves an animal at a pace on flat ground, at the
+     * speed modifier 1.
+     *
+     * @param walkBlocksPerSecond the pace, in blocks per second, 0 or more
+     * @return the attribute value
+     */
+    public static double speedAttribute(double walkBlocksPerSecond) {
+        return Math.sqrt(walkBlocksPerSecond / TICKS_PER_SECOND / GROUND_BLOCKS_PER_SPEED_SQUARED);
+    }
+
+    /**
+     * Returns the speed modifier that turns the walk of a species into its run. It works on the
+     * animal's own attribute, so it holds for each age and each speed gene.
+     *
+     * @param walkBlocksPerSecond the species' walk speed, in blocks per second, above 0
+     * @param runBlocksPerSecond the species' run speed, in blocks per second, 0 or more
+     * @return the speed modifier of the run
+     */
+    public static double runModifier(double walkBlocksPerSecond, double runBlocksPerSecond) {
+        return Math.sqrt(runBlocksPerSecond / walkBlocksPerSecond);
+    }
+
+    /**
+     * Returns the top turn: a straight line from the hatchling rate to the adult rate, changed by
+     * the agility gene.
+     *
+     * @param adultRate the adult's top turn, in degrees per tick
+     * @param hatchlingRate the hatchling's top turn, in degrees per tick
+     * @param fraction the growth fraction, 0 to 1
+     * @param agilityPercent the agility gene's percent, held in -100 to 100
+     * @param spread the share that the gene adds at 100 percent and takes at -100
+     * @return the top turn, in degrees per tick, held in 2 to 30
+     */
+    public static double maxTurn(
+            double adultRate,
+            double hatchlingRate,
+            double fraction,
+            double agilityPercent,
+            double spread) {
+        double ageRate = hatchlingRate + (adultRate - hatchlingRate) * fraction;
+        double geneFactor = 1 + spread * Math.clamp(agilityPercent / PERCENT, -1.0, 1.0);
+        return Math.clamp(ageRate * geneFactor, MIN_TURN_DEGREES, MAX_TURN_DEGREES);
+    }
+
+    /**
+     * Returns the most that the body turns after the head in one tick. It stays above the top turn,
+     * so the body does not fall behind in a long turn.
+     *
+     * @param maxTurn the top turn, in degrees per tick
+     * @return the body's largest step, in degrees per tick, 15 or more
+     */
+    public static float bodyMaxStep(double maxTurn) {
+        return (float) Math.max(MIN_BODY_STEP_DEGREES, BODY_STEP_PER_TURN * maxTurn);
+    }
+
+    /**
+     * Returns how much a turn speeds up and brakes in each tick: a fifth of the top turn.
+     *
+     * @param maxTurn the top turn, in degrees per tick
+     * @return the change of the turn rate, in degrees per tick, each tick
+     */
+    public static float turnSpeedUp(double maxTurn) {
+        return (float) (SPEED_UP_PER_TURN * maxTurn);
+    }
+}

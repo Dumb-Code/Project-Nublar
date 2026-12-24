@@ -1,0 +1,236 @@
+package net.dumbcode.projectnublar.gametest;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * GameTests of turns on a path (F2.1). An animal turns a few degrees per tick, so at the speed of a
+ * chase it walks a circle of up to 1.7 blocks: it must still reach each place of its path, and prey
+ * that it is faster than.
+ */
+public final class PathTurnGameTests {
+    private static final Vec3 SLANT_PLACE = new Vec3(4.5, LandPathGameTests.FLOOR_Y, 3);
+    private static final double SLANT_DEGREES = 22.5;
+    private static final double SLANT_GAP = 1;
+
+    /** The ticks in which the prey at a slant moves 40 blocks. */
+    private static final int SLANT_TICKS = (int) (40 / LandPathGameTests.PREY_STEP);
+
+    private PathTurnGameTests() {
+        throw new AssertionError("No PathTurnGameTests instances");
+    }
+
+    /**
+     * Prey that flees at 22.5 degrees to the block grid: the path to it bends by 45 degrees at most
+     * of its places. The slowest hunter runs 0.315 blocks per tick on a straight lane, and this
+     * prey 0.28, a ninth less. The hunter must hurt the prey before the prey has moved 40 blocks.
+     * The arena is the track of 64 x 24 blocks, so the prey does not come to a wall.
+     */
+    public static void aHunterCatchesPreyThatFleesAtASlant(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type : LandPathGameTests.hunters()) {
+            Chase chase =
+                    new Chase(helper, type, SLANT_PLACE, SLANT_DEGREES, SLANT_GAP, SLANT_TICKS);
+            sequence.thenExecute(chase::start)
+                    .thenExecute(chase::hunt)
+                    .thenIdle(LandPathGameTests.STAND_TICKS)
+                    .thenWaitUntil(chase::assertBitten)
+                    .thenExecute(chase::end);
+        }
+        sequence.thenSucceed();
+    }
+
+    /** One hunter behind one cow that flees from it in a straight line. */
+    static final class Chase {
+        private final GameTestHelper helper;
+        private final EntityType<? extends Dinosaur> type;
+        private final Vec3 firstPlace;
+        private final double degrees;
+        private final double gap;
+        private final int flightTicks;
+        private @Nullable Dinosaur hunter;
+        private @Nullable Cow prey;
+        private double lead;
+        private int fled;
+        private boolean isLate;
+
+        /**
+         * Makes the chase.
+         *
+         * @param firstPlace the place of the hunter in the arena
+         * @param degrees the way of the flight, from east to south
+         * @param gap how far beyond the bite the prey starts, in blocks
+         * @param flightTicks the ticks in which the hunter must hurt the prey
+         */
+        Chase(
+                GameTestHelper helper,
+                EntityType<? extends Dinosaur> type,
+                Vec3 firstPlace,
+                double degrees,
+                double gap,
+                int flightTicks) {
+            this.helper = helper;
+            this.type = type;
+            this.firstPlace = firstPlace;
+            this.degrees = degrees;
+            this.gap = gap;
+            this.flightTicks = flightTicks;
+        }
+
+        /** Puts the prey beyond the bite of the hunter. */
+        void start() {
+            this.hunter = GrowthGameTests.spawn(this.helper, this.type, LandPathGameTests.START, 1);
+            this.hunter.setPos(this.helper.absoluteVec(this.firstPlace));
+            this.hunter.setYRot((float) this.degrees - 90);
+            this.hunter.setNoAi(false);
+            DinoNeedsUtils.setCurrentStamina(
+                    this.hunter, DinoNeedsUtils.getMaxStamina(this.hunter));
+            this.prey = this.helper.spawn(EntityTypes.COW, LandPathGameTests.START);
+            this.prey.setNoAi(true);
+            while (this.hunter.isWithinMeleeAttackRange(this.prey) || this.lead == 0) {
+                this.lead += 0.1;
+                this.placePrey();
+            }
+            this.lead += this.gap;
+            this.placePrey();
+        }
+
+        void hunt() {
+            BrainUtil.setTargetOfEntity(this.hunter, this.prey);
+        }
+
+        private void placePrey() {
+            double radians = Math.toRadians(this.degrees);
+            Vec3 way = new Vec3(Math.cos(radians), 0, Math.sin(radians));
+            double distance = this.lead + this.fled * LandPathGameTests.PREY_STEP;
+            this.prey.setPos(this.helper.absoluteVec(this.firstPlace.add(way.scale(distance))));
+        }
+
+        /**
+         * The prey flees one step in each tick until it is hurt. After the last step it stands, and
+         * a bite then comes too late: the test fails with this message at its time limit.
+         */
+        void assertBitten() {
+            boolean isHurt = this.prey.getHealth() < this.prey.getMaxHealth();
+            if (!isHurt && this.fled == this.flightTicks) {
+                this.isLate = true;
+            } else if (!isHurt) {
+                this.fled++;
+                this.placePrey();
+            }
+            double gap = this.hunter.distanceTo(this.prey);
+            this.helper.assertTrue(
+                    isHurt && !this.isLate,
+                    this.type + " is " + gap + " behind its prey after " + this.fled + " ticks");
+        }
+
+        void end() {
+            this.hunter.discard();
+            this.prey.discard();
+        }
+    }
+
+    /**
+     * Each species at the speed of a chase round the end of a wall, from each of the four sides. A
+     * body that turns too wide circles the next place of its path and never gets there.
+     */
+    public static void noSpeciesCirclesAPlaceOfItsPathRoundTheEndOfAWall(GameTestHelper helper) {
+        List<EntityType<? extends Dinosaur>> species = new ArrayList<>(LandPathGameTests.hunters());
+        species.add(EntityInit.GALLIMIMUS.get());
+        species.add(EntityInit.TRICERATOPS.get());
+        species.add(EntityInit.BRACHIOSAURUS.get());
+        BlockPos middle =
+                new BlockPos(
+                        LandPathGameTests.MIDDLE_ROW,
+                        LandPathGameTests.FLOOR_Y,
+                        LandPathGameTests.MIDDLE_ROW);
+        GameTestSequence sequence = helper.startSequence();
+        for (Direction way : Direction.Plane.HORIZONTAL) {
+            Direction side = way.getClockWise();
+            sequence.thenExecute(() -> fillHalfWall(helper, middle, side, Blocks.STONE));
+            for (EntityType<? extends Dinosaur> type : species) {
+                Turn turn = new Turn(helper, type);
+                sequence.thenExecute(() -> turn.start(middle.relative(way, -4).relative(side, 2)))
+                        .thenExecuteAfter(
+                                LandPathGameTests.STAND_TICKS,
+                                () -> turn.walkTo(middle.relative(way, 5).relative(side, 3)))
+                        .thenWaitUntil(turn::assertArrives)
+                        .thenExecute(turn::end);
+            }
+            sequence.thenExecute(() -> fillHalfWall(helper, middle, side, Blocks.AIR));
+        }
+        sequence.thenSucceed();
+    }
+
+    /** A wall 4 blocks high from the middle of the arena to one side of it. */
+    private static void fillHalfWall(
+            GameTestHelper helper, BlockPos middle, Direction side, Block block) {
+        for (int out = 0; out <= 10; out++) {
+            for (int up = 0; up < 4; up++) {
+                helper.setBlock(middle.relative(side, out).above(up), block);
+            }
+        }
+    }
+
+    /** One animal with no behaviours on a path at the speed of a chase. */
+    private static final class Turn {
+        private static final int PLACE_TICKS = 60;
+        private static final double CHASE_SPEED = 1.5;
+
+        private final GameTestHelper helper;
+        private final EntityType<? extends Dinosaur> type;
+        private @Nullable Dinosaur animal;
+        private @Nullable Path path;
+        private int nextPlace;
+        private int ticksAtPlace;
+
+        Turn(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
+            this.helper = helper;
+            this.type = type;
+        }
+
+        void start(BlockPos place) {
+            this.animal = LandPathGameTests.walker(this.helper, this.type, place, 1);
+        }
+
+        void walkTo(BlockPos goal) {
+            this.path = LandPathGameTests.findPath(this.helper, this.animal, goal);
+            this.helper.assertTrue(this.path.canReach(), this.type + " finds no way to " + goal);
+            this.animal.getNavigation().moveTo(this.path, CHASE_SPEED);
+        }
+
+        void assertArrives() {
+            boolean isNext = this.path.getNextNodeIndex() == this.nextPlace;
+            this.nextPlace = this.path.getNextNodeIndex();
+            // Once above the limit it stays there, so that the test fails with this message.
+            if (this.ticksAtPlace <= PLACE_TICKS) {
+                this.ticksAtPlace = isNext ? this.ticksAtPlace + 1 : 0;
+            }
+            this.helper.assertTrue(
+                    this.ticksAtPlace <= PLACE_TICKS,
+                    this.type + " circles place " + this.nextPlace + " of its path");
+            this.helper.assertTrue(this.path.isDone(), this.type + " is still on its way");
+        }
+
+        void end() {
+            this.animal.discard();
+        }
+    }
+}

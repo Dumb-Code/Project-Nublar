@@ -320,24 +320,25 @@ public final class SaveFixtureGameTests {
             var tag = schedule.encodeStart(NbtOps.INSTANCE, times).getOrThrow();
             helper.assertTrue(tag.equals(saved.get(key)), "saved " + key);
         }
-        checkSyncedValues(adult, saved, expected);
+        checkNeedsAndFlags(adult, saved, expected);
         return saved;
     }
 
-    private void checkSyncedValues(Dinosaur adult, CompoundTag saved, JsonObject expected) {
+    private void checkNeedsAndFlags(Dinosaur adult, CompoundTag saved, JsonObject expected) {
+        var needs = adult.needs();
+        checkFloat(saved, expected, "hunger_bar", needs.getHunger());
+        checkFloat(saved, expected, "thirst_bar", needs.getThirst());
+        checkFloat(saved, expected, "stamina_bar", needs.getStamina());
+        checkFloat(saved, expected, "social_bar", needs.getSocial());
+        checkFloat(saved, expected, "trust_threshold", needs.getTamingScore());
+        checkFloat(saved, expected, "dino_vision", needs.getVision());
+        checkFloat(saved, expected, "dino_aggression", needs.getAggression());
+        checkFloat(saved, expected, "dino_fertility", needs.getFertility());
+        checkFloat(saved, expected, "dino_domesticity", needs.getDomesticity());
+        checkFloat(saved, expected, "dino_size", needs.getSize());
+        checkFloat(saved, expected, "dino_intelligence", needs.getIntelligence());
+        checkFloat(saved, expected, "dino_immunity", needs.getImmunity());
         var values = adult.getEntityData();
-        checkFloat(saved, expected, "hunger_bar", values.get(Dinosaur.HUNGER));
-        checkFloat(saved, expected, "thirst_bar", values.get(Dinosaur.THIRST));
-        checkFloat(saved, expected, "stamina_bar", values.get(Dinosaur.STAMINA));
-        checkFloat(saved, expected, "social_bar", values.get(Dinosaur.SOCIAL));
-        checkFloat(saved, expected, "trust_threshold", values.get(Dinosaur.TAMING_SCORE));
-        checkFloat(saved, expected, "dino_vision", values.get(Dinosaur.VISION));
-        checkFloat(saved, expected, "dino_aggression", values.get(Dinosaur.AGGRESSION));
-        checkFloat(saved, expected, "dino_fertility", values.get(Dinosaur.FERTILITY));
-        checkFloat(saved, expected, "dino_domesticity", values.get(Dinosaur.DOMESTICITY));
-        checkFloat(saved, expected, "dino_size", values.get(Dinosaur.SIZE));
-        checkFloat(saved, expected, "dino_intelligence", values.get(Dinosaur.INTELLIGENCE));
-        checkFloat(saved, expected, "dino_immunity", values.get(Dinosaur.IMMUNITY));
         checkFlag(saved, expected, "baby_age_boolean", values.get(Dinosaur.BABY_DATA_ID));
         checkFlag(saved, expected, "juvenile_age_boolean", values.get(Dinosaur.JUVENILE_DATA_ID));
         checkFlag(saved, expected, "sub_adult_age_boolean", values.get(Dinosaur.SUB_ADULT_DATA_ID));

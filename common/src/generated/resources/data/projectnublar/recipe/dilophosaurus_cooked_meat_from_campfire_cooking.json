@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "cookingtime": 600,
+  "experience": 0.35,
+  "ingredient": "projectnublar:dilophosaurus_raw_meat",
+  "result": {
+    "id": "projectnublar:dilophosaurus_cooked_meat"
+  }
+}

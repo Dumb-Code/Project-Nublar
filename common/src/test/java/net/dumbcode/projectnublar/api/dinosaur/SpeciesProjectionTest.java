@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityTypes;
@@ -42,10 +42,12 @@ class SpeciesProjectionTest {
     void theEggModelTintAndLabRateCrossTheWire() {
         var before = SpeciesRegistry.records();
         ByteBuf buf = Unpooled.buffer();
-        NublarFeatures.acceptServerValue(true);
+        // The sync sends the breeding switch too, and the unit tests load no file to read it from.
+        SpeciesRegistry.acceptSync(
+                new SpeciesSyncPayload(true, new SpeciesSyncPayload.Chunk(1, 0, 1), List.of()));
         try {
             SpeciesRegistry.replace(Map.of(EntityTypes.PIG, SpeciesDataCodecTest.full()));
-            var projection = SpeciesRegistry.syncPayload().species().getFirst();
+            var projection = SpeciesRegistry.syncPayloads().getFirst().species().getFirst();
             SpeciesProjection.STREAM_CODEC.encode(buf, projection);
             SpeciesProjection decoded = SpeciesProjection.STREAM_CODEC.decode(buf);
             assertEquals(Optional.of(EggModels.TYRANNOSAURUS), decoded.eggModel());
@@ -55,7 +57,7 @@ class SpeciesProjectionTest {
         } finally {
             buf.release();
             SpeciesRegistry.replace(before);
-            NublarFeatures.clearServerValue();
+            SpeciesRegistry.clearProjections();
         }
     }
 
@@ -248,6 +250,8 @@ class SpeciesProjectionTest {
             SpeciesProjection.LayerMedian.STREAM_CODEC.encode(buf, median);
         }
         buf.writeBoolean(false).writeInt(0xFFFFFF).writeDouble(0.75);
+        ByteBufCodecs.VAR_INT.encode(buf, 45);
+        buf.writeFloat(10F).writeFloat(15F).writeFloat(3_820F);
         return buf;
     }
 

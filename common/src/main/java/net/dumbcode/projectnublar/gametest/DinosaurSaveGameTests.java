@@ -66,6 +66,9 @@ public final class DinosaurSaveGameTests {
     private static final String HUNGER_BAR_KEY = "hunger_bar";
     /** The save key of a dinosaur's thirst bar ({@code Dinosaur.addAdditionalSaveData}). */
     private static final String THIRST_BAR_KEY = "thirst_bar";
+    private static final String STAMINA_BAR_KEY = "stamina_bar";
+    /** Below 0.4 of the 149 of a Velociraptor: tired. */
+    private static final float TIRED_STAMINA = 30F;
     /**
      * The save keys of a dinosaur's hunger and thirst times and days without food and water
      * ({@code Dinosaur.addAdditionalSaveData}).
@@ -509,9 +512,10 @@ public final class DinosaurSaveGameTests {
      * from copies of that save with today's day and no hunger or thirst time left today:
      * <ul>
      * <li>{@code thirsty}, the save as it is: it has the memory, and its thirst is the saved
-     * thirst;</li>
+     * thirst. Its stamina is low, so it is tired again too: {@code IS_TIRED} is not saved
+     * either;</li>
      * <li>{@code watered}, with a full thirst bar, as an animal that drank after its last thirst
-     * tick: it does not have the memory.</li>
+     * tick: it does not have the memory. Its stamina is full, so it is not tired.</li>
      * </ul>
      */
     public static void thirstyDinosaurStaysThirstyAfterSaveAndLoad(GameTestHelper helper) {
@@ -540,6 +544,10 @@ public final class DinosaurSaveGameTests {
                             + loaded.savedThirst());
                     helper.assertFalse(isThirsty(loaded.watered()),
                             "the copy with a full thirst bar is thirsty");
+                    helper.assertTrue(isTired(loaded.thirsty()),
+                            "the copy with little stamina is not tired");
+                    helper.assertFalse(isTired(loaded.watered()),
+                            "the copy with full stamina is tired");
                 })
                 .thenSucceed();
     }
@@ -554,10 +562,12 @@ public final class DinosaurSaveGameTests {
         float savedThirst = saved.getFloatOr(THIRST_BAR_KEY, maxThirst);
         helper.assertTrue(savedThirst < maxThirst, "the summoned Velociraptor saved thirst "
                 + savedThirst + ", not below its maximum " + maxThirst);
+        CompoundTag thirsty = saved.copy();
+        thirsty.putFloat(STAMINA_BAR_KEY, TIRED_STAMINA);
         CompoundTag watered = saved.copy();
         watered.putFloat(THIRST_BAR_KEY, maxThirst);
         return new ThirstCopies(
-                HerdGameTests.loadDinosaur(helper, type, saved.copy(), THIRSTY_POS), savedThirst,
+                HerdGameTests.loadDinosaur(helper, type, thirsty, THIRSTY_POS), savedThirst,
                 HerdGameTests.loadDinosaur(helper, type, watered, WATERED_POS));
     }
 
@@ -575,6 +585,11 @@ public final class DinosaurSaveGameTests {
     /** Whether {@code animal} has the {@code IS_THIRSTY} memory. */
     private static boolean isThirsty(Dinosaur animal) {
         return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get());
+    }
+
+    /** Whether {@code animal} has the {@code IS_TIRED} memory. */
+    private static boolean isTired(Dinosaur animal) {
+        return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_TIRED.get());
     }
 
     /** Saves {@code animal} as vanilla saves an entity in a chunk, without its type id. */

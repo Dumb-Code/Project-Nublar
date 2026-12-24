@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "projectnublar:tyrannosaurus_rex",
+    "projectnublar:velociraptor",
+    "projectnublar:dilophosaurus",
+    "projectnublar:gallimimus",
+    "projectnublar:triceratops",
+    "projectnublar:brachiosaurus"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahungryanimaldoesnotbackbetweentwoitems",
+  "function": "projectnublar:ahungryanimaldoesnotbackbetweentwoitems",
+  "max_ticks": 1000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -12,7 +12,8 @@ import org.jetbrains.annotations.Nullable;
  * decision 17: on a roaming journey a follower starts a rest only when its stamina is critical (below
  * {@link #CRITICAL_STAMINA_FACTOR} of the rage threshold; a normal rest starts at the rage threshold), except
  * while the leader rests (P13a ruling Q1: a tired member may lie down then); on an urgent trip it rests
- * whenever it is tired. The leader rests at normal tiredness (P13a ruling 2: no critical gate for the leader;
+ * whenever it is tired. A follower that is tired from a swim ({@link Dinosaur#isWaterTired}, F2.1) rests on any
+ * journey: it may not swim after its herd before that. The leader rests at normal tiredness (P13a ruling 2: no critical gate for the leader;
  * its rest pauses the journey, {@link #isDown}). The leader and every grazing or groupless animal follow
  * their needs as before. In every state, a member does not start a rest while it steps aside for a make-way
  * ask ({@link #mayStartRest}). In its sleep window an animal lies down tired or not, unless its herd travels
@@ -40,8 +41,8 @@ public final class HerdNeeds {
         return sitting || resting || rising || restingMemory || gettingUpMemory;
     }
 
-    /** {@link #isDown} for an animal. */
-    static boolean isDown(Dinosaur dinosaur) {
+    /** Returns whether an animal is down: it sits down, rests or gets up. */
+    public static boolean isDown(Dinosaur dinosaur) {
         return isDown(dinosaur.isSitting(), dinosaur.isResting(), dinosaur.isRising(),
                 BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get()),
                 BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get()));
@@ -56,8 +57,8 @@ public final class HerdNeeds {
      * Task 42 (backlog F2.0 "Sleep windows"): the animal lies down because its sleep window has begun, tired or
      * not. {@code Rest} starts on this or on tiredness, and keeps the sleeper down until the window ends. The rule
      * is the same for a solo animal, a leader and a member. No sleep starts while the animal gets up, off dry
-     * ground, with an empty hunger or thirst bar (it must eat or drink; {@code Rest} also gets it up then), or
-     * while its herd travels: a roaming leader lies down through the journey pause ({@link #lieDown}), and an
+     * ground, with an empty hunger or thirst bar (it must eat or drink; {@code Rest} also gets it up then,
+     * unless it is tired), or while its herd travels: a roaming leader lies down through the journey pause ({@link #lieDown}), and an
      * urgent trip ends before the herd sleeps.
      *
      * @param inSleepWindow        the day time is in the species' sleep window
@@ -141,9 +142,13 @@ public final class HerdNeeds {
     /**
      * The needs part of {@link #mayRest}: a travelling follower rests only when its stamina is critical, except
      * on an urgent trip and while the leader rests on a roaming journey (P13a ruling Q1: a tired member lies
-     * down in its slot, or at its rest spot once the herd spreads out).
+     * down in its slot, or at its rest spot once the herd spreads out). An animal that is tired from a swim may
+     * always rest: the water is closed to it until it has rested, so it cannot follow in any case.
      */
     private static boolean needsAllowRest(Dinosaur dinosaur) {
+        if (dinosaur.isWaterTired()) {
+            return true;
+        }
         DinoGroup group = GroupManager.groupOf(dinosaur);
         // A drag is urgent but has no need behind it: followers rest only when critical, as on a roaming journey.
         if (!isTravellingFollower(dinosaur, group) || group.journeyKind() == JourneyPolicy.Kind.URGENT && !group.dragged()

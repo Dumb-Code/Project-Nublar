@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import java.util.List;
 import java.util.UUID;
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -16,16 +17,19 @@ import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
- * Saves and reopens a day-three world with two Velociraptors that have empty hunger bars.
+ * Saves and reopens a day-three world with two Velociraptors that have empty hunger bars. One starves,
+ * and the log-out comes in the middle of its death: after the log-in it does not live again, but goes on
+ * to die and becomes a carcass. The other one lives, with the same needs as before.
  *
  * <ul>
- * <li>{@code m0fix_relog_before_dead.png} shows the starved raptor lying in its death pose.</li>
  * <li>{@code m0fix_relog_before_living.png} shows the hungry, thirsty raptor standing.</li>
- * <li>{@code m0fix_relog_after_dead.png} shows the same raptor lying in its death pose.</li>
+ * <li>{@code m0fix_relog_before_dead.png} shows the starved raptor as it falls.</li>
+ * <li>{@code m0fix_relog_after_dead.png} shows the carcass of the starved raptor.</li>
  * <li>{@code m0fix_relog_after_living.png} shows the same living raptor standing.</li>
  * </ul>
  */
@@ -37,7 +41,11 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
     private static final UUID LIVING_RAPTOR = new UUID(0, 2);
     private static final int DAYS_WITHOUT_FOOD = 2;
     private static final int DAYS_WITHOUT_WATER = 1;
-    /** Gives the 1.75-second death animation time to reach its held pose. */
+    /** The death of a raptor, its clip of 35 ticks and 8 more: after it the raptor is a carcass. */
+    private static final int DEATH_TICKS = 43;
+    /** From the death to its picture: the raptor falls, and there is time left to save it as it dies. */
+    private static final int DEATH_PICTURE_TICKS = 10;
+    /** Longer than the death clip, so the raptor that was saved as it died is a carcass. */
     private static final int POSE_SETTLE_TICKS = 45;
     private static final int CAMERA_SETTLE_TICKS = 5;
     private static final List<String> SAVED_NEED_KEYS = List.of("day_count", "hunger_times",
@@ -64,10 +72,16 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
                     settings.getGameRules().set(GameRules.ADVANCE_TIME, false, null);
                 })
                 .create()) {
-            setUpRaptors(context, world);
-            captureRaptors(context, world, "m0fix_relog_before");
+            setUpLivingRaptor(context, world);
+            captureLiving(context, world, "m0fix_relog_before");
             before = readSavedState(world);
             checkFixture(before);
+            // Last, because the raptor is a carcass soon after its death.
+            starveRaptor(context, world);
+            ClientGameTestScreenshots.requireEntityInView(context, STARVED_RAPTOR,
+                    "m0fix_relog_before_dead");
+            ClientGameTestScreenshots.capture(context, "m0fix_relog_before_dead");
+            requireDying(world);
             save = world.getWorldSave();
         }
 
@@ -75,18 +89,19 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
             waitForPose(context, world);
             CompoundTag after = readSavedState(world);
             checkPreservedNeeds(before, after);
-            captureRaptors(context, world, "m0fix_relog_after");
+            UUID carcass = requireCarcass(world);
+            aimAtTheDead(context, world);
+            ClientGameTestScreenshots.requireEntityInView(context, carcass, "m0fix_relog_after_dead");
+            ClientGameTestScreenshots.capture(context, "m0fix_relog_after_dead");
+            captureLiving(context, world, "m0fix_relog_after");
         }
     }
 
-    private static void setUpRaptors(ClientGameTestContext context, TestSingleplayerContext world) {
+    private static void setUpLivingRaptor(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("tp @p -3.5 -60 -4.5 0 12");
         world.getConnection().waitForChunksDownload();
         world.getServer().runCommand("time set " + CLOCK_TICKS);
-        // The due hunger tick starves the first raptor. The second has only future hunger times.
-        world.getServer().runCommand("summon projectnublar:velociraptor -3.5 -60 0.5"
-                + " {UUID:[I;0,0,0,1],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,"
-                + "day_count:" + DAY + ",hunger_times:[1000L]}");
+        // It has only future hunger times, so it does not starve.
         world.getServer().runCommand("summon projectnublar:velociraptor 3.5 -60 0.5"
                 + " {UUID:[I;0,0,0,2],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,"
                 + "day_count:" + DAY + ",hunger_times:[12000L,16000L],"
@@ -101,6 +116,17 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
             DinoNeedsUtils.tickThirst(raptor, DAYS_WITHOUT_WATER,
                     raptor.getSpeciesData().carriedOver().maxDaysWithoutWater());
         });
+    }
+
+    /** Aims the camera first, so that the picture comes while the raptor falls. */
+    private static void starveRaptor(ClientGameTestContext context, TestSingleplayerContext world) {
+        aimAtTheDead(context, world);
+        // The due hunger tick starves this raptor at once.
+        world.getServer().runCommand("summon projectnublar:velociraptor -3.5 -60 0.5"
+                + " {UUID:[I;0,0,0,1],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,"
+                + "day_count:" + DAY + ",hunger_times:[1000L]}");
+        world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
+        context.waitTicks(DEATH_PICTURE_TICKS);
         // The starvation broadcast is expected. Clear it once after the death packet arrives.
         context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
     }
@@ -111,12 +137,12 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
         context.waitTicks(POSE_SETTLE_TICKS);
     }
 
-    private static void captureRaptors(ClientGameTestContext context, TestSingleplayerContext world,
-                                       String phase) {
+    private static void aimAtTheDead(ClientGameTestContext context, TestSingleplayerContext world) {
         aimCamera(context, world, "tp @p -3.5 -60 -4.5 0 12");
-        ClientGameTestScreenshots.requireEntityInView(context, STARVED_RAPTOR, phase + "_dead");
-        ClientGameTestScreenshots.capture(context, phase + "_dead");
+    }
 
+    private static void captureLiving(ClientGameTestContext context, TestSingleplayerContext world,
+                                      String phase) {
         aimCamera(context, world, "tp @p 3.5 -60 -4.5 0 12");
         ClientGameTestScreenshots.requireEntityInView(context, LIVING_RAPTOR, phase + "_living");
         ClientGameTestScreenshots.capture(context, phase + "_living");
@@ -129,16 +155,41 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
         context.waitTicks(CAMERA_SETTLE_TICKS);
     }
 
+    /** The starved raptor is dead, and its death clip is not over: the save holds it in this state. */
+    private static void requireDying(TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> {
+            VelociraptorEntity dead = requireRaptor(server.overworld(), STARVED_RAPTOR);
+            require(dead.isDeadOrDying() && !dead.isAlive() && dead.getHealth() == 0.0F,
+                    "Expected the starved raptor to be dead with health 0, got "
+                            + dead.getHealth() + " and isAlive=" + dead.isAlive());
+            require(dead.deathTime > 0 && dead.deathTime < DEATH_TICKS,
+                    "Expected the starved raptor in its " + DEATH_TICKS + " death ticks, got "
+                            + dead.deathTime);
+        });
+    }
+
+    /** The starved raptor is gone and left one carcass. Returns the UUID of the carcass. */
+    private static UUID requireCarcass(TestSingleplayerContext world) {
+        return world.getServer().computeOnServer(server -> {
+            ServerLevel level = server.overworld();
+            require(level.getEntity(STARVED_RAPTOR) == null,
+                    "The starved raptor is still in the world after the relog");
+            List<? extends CarcassEntity> carcasses = level.getEntities(
+                    EntityTypeTest.forClass(CarcassEntity.class),
+                    carcass -> carcass.animalId().filter(STARVED_RAPTOR::equals).isPresent());
+            require(carcasses.size() == 1,
+                    "Expected one carcass of the starved raptor, got " + carcasses.size());
+            return carcasses.getFirst().getUUID();
+        });
+    }
+
+    /** Checks the clock and the living raptor, and returns the living raptor as the game saves it. */
     private static CompoundTag readSavedState(TestSingleplayerContext world) {
         return world.getServer().computeOnServer(server -> {
             ServerLevel level = server.overworld();
             require(level.getOverworldClockTime() == CLOCK_TICKS,
                     "Expected day-three clock " + CLOCK_TICKS + ", got "
                             + level.getOverworldClockTime());
-            VelociraptorEntity dead = requireRaptor(level, STARVED_RAPTOR);
-            require(dead.isDeadOrDying() && !dead.isAlive() && dead.getHealth() == 0.0F,
-                    "Expected the starved raptor to be dead with health 0, got "
-                            + dead.getHealth() + " and isAlive=" + dead.isAlive());
             VelociraptorEntity living = requireRaptor(level, LIVING_RAPTOR);
             require(living.isAlive(), "Expected the hungry raptor to live, health="
                     + living.getHealth());

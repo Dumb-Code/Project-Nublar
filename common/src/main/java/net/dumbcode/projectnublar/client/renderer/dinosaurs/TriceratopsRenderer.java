@@ -7,9 +7,11 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 
 /** Triceratops renderer; the adult-scale offset now lives on the entity ({@code adultScaleOffset}). */
 public class TriceratopsRenderer extends DinosaurRenderer {
+    /** 0.6 times the width of the body with its legs, 1.45 blocks. */
+    private static final float SHADOW_RADIUS = 0.85F;
 
     /** The Triceratops renderer, drawing {@code model}. */
     public TriceratopsRenderer(EntityRendererProvider.Context renderManager, GeoModel<Dinosaur> model) {
-        super(renderManager, model);
+        super(renderManager, model, SHADOW_RADIUS);
     }
 }

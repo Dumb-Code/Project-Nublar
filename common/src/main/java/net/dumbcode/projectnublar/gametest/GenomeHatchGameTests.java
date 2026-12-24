@@ -125,14 +125,20 @@ public final class GenomeHatchGameTests {
 
     private static final LayerColour NEAR_BROWN = LayerColour.of(0x886440);
 
+    /**
+     * The movement attribute of a Velociraptor hatchling: 0.223473 × √0.6, for 60 % of the ground
+     * speed.
+     */
+    private static final double HATCHLING_SPEED = 0.173_101;
+
     private GenomeHatchGameTests() {
         throw new AssertionError("No GenomeHatchGameTests instances");
     }
 
     /**
      * Two incubated eggs of one genome, a +30 % speed edit, hatch two Velociraptors with different
-     * rolled values. Each one's movement speed is the base speed × 1.3 × its own rolled speed
-     * factor, so the two run at different speeds.
+     * rolled values. Each one's movement speed is a hatchling's, 0.173101 × √(1.3 × its own rolled
+     * speed factor), so the two run at different speeds.
      */
     public static void twoEggsOfOneGenomeHatchAnimalsWithDifferentValues(GameTestHelper helper) {
         DinoData genome = raptorGenome();
@@ -601,7 +607,10 @@ public final class GenomeHatchGameTests {
                                         Optional.of(chance),
                                         Optional.empty())),
                         List.of()),
-                record.carriedOver());
+                record.carriedOver(),
+                record.body(),
+                record.mouth(),
+                record.bodyProfile());
     }
 
     private static Palette.Layer layer(VariantLayer key, Palette... palettes) {
@@ -700,13 +709,13 @@ public final class GenomeHatchGameTests {
         return hatched.get(0);
     }
 
-    /** The movement speed of a +30 % speed edit and the animal's own rolled speed factor. */
+    /** The speed of a hatchling with a +30 % speed edit and its own rolled speed factor. */
     private static void checkRolledSpeed(GameTestHelper helper, Dinosaur animal) {
         double rolled = animal.getDinoData().variation().statFactors().get(GeneInit.SPEED.get());
         GenomeGameTests.assertNear(
                 helper,
                 speedOf(animal),
-                Dinosaur.BASE_MOVEMENT_SPEED * 1.3 * rolled,
+                HATCHLING_SPEED * Math.sqrt(1.3 * rolled),
                 "the rolled movement speed");
     }
 

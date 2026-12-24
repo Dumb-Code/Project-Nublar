@@ -190,6 +190,37 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `colors.lightness_step` | `4` | int, 1..50 (HSL lightness points each way) | 11.6 | F1.5b |
 | `colors.min_difference` | `3.5` | double, 1.0..10.0 (ΔE00 between two layers) | 11.6 | F1.5b |
 | `colors.max_draws` | `16` | int, 1..64 (color draws of one layer) | 11.6 | F1.5b |
+| `needs.carcass_ticks` | `24000` | int, 20..2400000 (ticks that a carcass stays) | 11.9 | F2.1 |
+| `needs.stamina_run_seconds` | `60` | int, 10..600 (seconds of running from full to empty) | 11.10 | F2.1 |
+| `growth.enabled` | `true` | boolean | 11.9 | F2.1 |
+| `growth.infant_fraction` | `0.25` | double, 0.05..0.95 (growth at which the animal has its infant size) | 11.9 | F2.1 |
+| `growth.hatchling_health_share` | `0.08` | double, 0.01..1 (part of the adult's health) | 11.9 | F2.1 |
+| `growth.hatchling_attack_share` | `0.08` | double, 0.01..1 (part of the adult's attack and armor) | 11.9 | F2.1 |
+| `growth.hatchling_speed_share` | `0.6` | double, 0.01..1 (part of the adult's ground speed) | 11.9 | F2.1 |
+| `movement.reverse.max_blocks` | `3.0` | double, 0..6 (blocks; 0 turns the reverse off) | 11.9 | F2.1 |
+| `movement.reverse.max_ticks` | `60` | int, 0..200 | 11.9 | F2.1 |
+| `movement.reverse.cooldown_ticks` | `100` | int, 0..1200 | 11.9 | F2.1 |
+| `movement.reverse.departure_clear_blocks` | `2.0` | double, 0.5..3 (blocks) | 11.9 | F2.1 |
+| `movement.jump_gap_ticks` | `10` | int, 0..100 | 11.9 | F2.1 |
+| `body.knockback_mass_zero_kg` | `10.0` | double, 0.1..10000 (kg) | 11.9 | F2.1 |
+| `body.knockback_mass_full_kg` | `3162.0` | double, 1..1000000 (kg; must be above the zero mass) | 11.9 | F2.1 |
+| `body.knockback_max_resistance` | `1.0` | double, 0..1 | 11.9 | F2.1 |
+| `body.death_xp_cap` | `500` | int, 0..5000 (experience points) | 11.9 | F2.1 |
+| `body.remains_min_growth` | `0.75` | double, 0..1 (0 turns the limit off) | 11.9 | F2.1 |
+| `genes.agility.turn_rate_spread` | `0.3` | double, 0..0.6 | 11.9 | F2.1 |
+| `water.wade_speed_share` | `0.9` | double, 0.1..1 (part of the land speed) | 11.9 | F2.1 |
+| `water.omega_cap` | `1.0` | double, 0.2..1.5 | 11.9 | F2.1 |
+| `water.exit_gap_share` | `0.2` | double, 0.05..0.5 (part of the swim entry depth) | 11.9 | F2.1 |
+| `water.exit_gap_min_blocks` | `0.25` | double, 0..1 (blocks) | 11.9 | F2.1 |
+| `water.bank_toll` | `4.0` | double, 0..32 (path cost; 0 turns it off) | 11.9 | F2.1 |
+| `water.swim_sprint_factor` | `1.5` | double, 1..1.5 | 11.9 | F2.1 |
+| `water.calm_swim_drain_share` | `0.5` | double, 0.1..0.9 (part of the running drain) | 11.9 | F2.1 |
+| `water.bank_search_radius` | `32` | int, 8..64 (blocks) | 11.9 | F2.1 |
+| `water.bank_retry_ticks` | `200` | int, 20..2400 | 11.9 | F2.1 |
+| `water.bank_resume_share` | `0.67` | double, 0.34..1 (part of the full stamina) | 11.9 | F2.1 |
+| `water.swim_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
+| `water.wade_cost` | `1.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
+| `path.danger_fire_cost` | `8.0` | double, finite and above 0 (path price) | 11.9 | F2.1 |
 
 Notes:
 
@@ -252,6 +283,19 @@ Notes:
 - `colors.family_chance` is the chance that a layer of a color family hatches in a color that matches its lead layer. `colors.family_hue_span` and `colors.lightness_step` set how far that color can be from the lead's color.
 - `colors.min_difference` is the least color difference (CIEDE2000) between two layers of one animal. A clone draws a layer's color again when it is too close to another layer, at most `colors.max_draws` times. Then the game shifts the first color until it differs enough.
 - When the mod's own species files cannot meet `colors.min_difference`, `colors.family_hue_span` and `colors.lightness_step`, the game uses the defaults of these three keys until the values are corrected, and the log gets one warning that names them. Correct the values in the file. The other `colors.*` keys keep your values.
+- The `needs.*`, `growth.*`, `movement.*`, `body.*`, `genes.*`, `water.*` and `path.*` keys of the server file set how the body of a dinosaur works (F2.1). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
+- `needs.carcass_ticks` sets how long a carcass stays. The default of 24000 ticks is one in-game day.
+- `needs.stamina_run_seconds` sets how many seconds of running empty a full stamina bar (D260). Until F2.4 only swimming reads it: a swim sprint drains stamina as running does. A calm swim drains `water.calm_swim_drain_share` of that (D755).
+- `growth.enabled`: when it is `false`, each young dinosaur keeps its age. When you turn it on again, the animal grows on from that age.
+- `growth.infant_fraction` sets the part of its growth time after which a dinosaur has its infant size (D959). The three `growth.hatchling_*_share` keys set what part of the adult's health (D485), attack and armor (D968), and ground speed (D960) a hatchling has.
+- `movement.reverse.*` sets how far and for how long a dinosaur walks back, the time between two reverses, and the free space that it makes before it turns to leave a place (D753). `movement.jump_gap_ticks` is the least time between two jumps of one animal (D754).
+- `body.knockback_mass_zero_kg` and `body.knockback_mass_full_kg` set how mass protects a dinosaur from a push (D741). Up to the first mass a hit pushes it in full. From the second mass it has the resistance `body.knockback_max_resistance`. When the second mass is not above the first, both keys take their defaults and the log gets one warning at each load of the file.
+- `body.death_xp_cap` sets the most experience that the death of one dinosaur gives (D967).
+- `body.remains_min_growth` sets the growth above which a carcass leaves bones. At 0 every carcass leaves bones, also a newborn's (D961).
+- `genes.agility.turn_rate_spread` sets how much the agility gene changes the turn rate (D757). At the default, a gene of 100% turns the animal 30% faster and a gene of -100% turns it 30% slower.
+- `water.wade_speed_share` sets the speed of a wading dinosaur as a part of its land speed (D383). `water.omega_cap` limits how stiffly the water lifts a swimmer to its float height (D742). `water.exit_gap_share` and `water.exit_gap_min_blocks` set how much shallower than the swim depth the water must be before a swimmer wades again (BD-15).
+- `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
+- `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run with no chip (`base`) and with the iron, gold or diamond chip. The limit of 27 minutes (32,400 ticks) keeps the run time in the range of a signed 16-bit menu value.
 - `sequencer.ingredients_per_run.<ingredient>` sets what one synthesis run takes: water in mB, the others in units. One item is 1 unit, and a bone block is 9. A value above what the Sequencer holds with no tank upgrade counts as that limit, so a run is always possible and its use never changes with the tank upgrade.
@@ -298,9 +342,9 @@ Notes:
 ### How far the server sends dinosaurs
 
 - The tracking range is how far the server sends a dinosaur to a player. It is not how far the player sees it: the client stops drawing an entity at a distance that grows with the entity's hitbox and with the Entity Distance video setting. Vanilla draws an entity up to 64 blocks for each block of its average hitbox size (the mean of its width, height and depth), times the render distance divided by 8 (at least 1, at most 2.5), times the Entity Distance setting. So a small or young dinosaur can be inside the tracking range but too far away to be drawn.
-- A dinosaur is sent to a player when the player is within 10 chunks (160 blocks) of it. `EntityInit` sets 10 chunks for all six species. The view distance of the player also caps the range, and `view-distance` in `server.properties` caps the view distance of every player.
-- Each species file stores `tracking_range_chunks` (10 in all six files). The game does not read it yet. Package F2.1 will apply it. A change to the value has no effect today.
-- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller. At the default `view-distance` of 10, a value above `100` changes nothing.
+- A dinosaur is sent to a player when the player is within the tracking range of its species: 10 chunks (160 blocks) for all six species. The view distance of the player also caps the range, and `view-distance` in `server.properties` caps the view distance of every player.
+- The value is `tracking_range_chunks` in the species file, 1 to 32 chunks. A data pack can change it for each species. After a `/reload`, a dinosaur that is already in the world keeps its old range until its chunk loads again or it changes the dimension.
+- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur with a range of 10 chunks is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller. At the default `view-distance` of 10, a value above `100` changes nothing for a species with a range of 10 chunks.
 - In single-player and on a LAN host, the host's Entity Distance video setting scales the range instead, for every player of that world.
 
 ### Entity ids for the entity distance settings of other mods
@@ -326,7 +370,7 @@ This page lists the ids only.
 
 ### Wrong values
 
-- A TOML number outside its range becomes the nearest end of the range.
+- A TOML number outside its range becomes the nearest end of the range. The three path prices (`water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost`) have no range: a value that is not a finite number above 0 becomes the default.
 - A TOML value of the wrong type becomes the default.
 - A broken species file in a data pack takes the values of the mod's built-in file with the same name. A file that is not valid JSON is a broken file too. On NeoForge, a file whose `neoforge:conditions` block cannot be read, such as one with an unknown condition type, is a broken file. On each load, the server log gets one error line from the mod that names the broken file. For a file that is not valid JSON, the game also logs its own error line. A broken file with no built-in file is left out: only the `projectnublar` namespace has built-in files. A broken file is also left out when its built-in file fails too, or when another file for the same entity type loaded. A file that the mod loader skips because its load conditions are not met is not a broken file: the mod logs nothing for it and does not use the built-in file in its place.
 - A species uses the fallback values only when no file for its entity type loaded. The first time the game reads that species after the load, the log gets one warning that names the species. The main fallback values are max health 200, attack damage 5, defense 2, speed 0.5, energy 200, hunger 100 and thirst 100, a group size of 1, active by day (diurnal), and no diet.

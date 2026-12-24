@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EggOpening;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -50,6 +51,15 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
     static final VariantLayer BASE_LAYER = VariantLayer.ownSet("base");
     private static final int CLONES = 3;
     private static final int SPEED_EDIT = 30;
+
+    /** The movement attribute of an adult Brachiosaurus, which walks 1.3 blocks per second. */
+    private static final double ADULT_SPEED = 0.171_785;
+
+    /**
+     * The ground speed of a hatchling against an adult; it rises with the square of the attribute.
+     */
+    private static final double HATCHLING_SPEED_SHARE = 0.6;
+
     private static final double SPEED_TOLERANCE = 1.0e-6;
     private static final BlockPos EGG_FLOOR = new BlockPos(7, -61, -3);
     private static final String HATCHED_PICTURE = "f15_p6_hatched";
@@ -190,7 +200,8 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
 
     private static void captureHatched(Playtest test, UUID id) {
         test.fixture.hold(ItemStack.EMPTY);
-        test.context.waitTicks(CAMERA_SETTLE_TICKS);
+        // The shell hides the hatchling until it goes.
+        test.context.waitTicks(EggOpening.LIFE_TICKS + CAMERA_SETTLE_TICKS);
         HatchView view = test.context.computeOnClient(client -> sideView(client, id));
         double eyeHeight =
                 test.world
@@ -254,7 +265,8 @@ public final class EditToHatchClientGameTest implements FabricClientGameTest {
         require(
                 roll != null && hasEdit(hatched, GeneInit.SPEED.get(), SPEED_EDIT),
                 "The hatch lost the speed edit or its rolled factor");
-        double expected = Dinosaur.BASE_MOVEMENT_SPEED * 1.30 * roll;
+        // The animal has not ticked, so it has the speed of a birth.
+        double expected = ADULT_SPEED * Math.sqrt(HATCHLING_SPEED_SHARE * 1.30 * roll);
         double actual = animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         require(
                 Math.abs(actual - expected) < SPEED_TOLERANCE,

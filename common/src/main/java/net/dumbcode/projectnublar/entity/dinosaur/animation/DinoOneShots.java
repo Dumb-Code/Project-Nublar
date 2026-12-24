@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManage
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,7 +25,8 @@ import java.util.List;
  *       the journey's first walk waits for the call, at most {@link OneShotAction#JOURNEY_CALL_MAX_WAIT_TICKS}
  *       ({@code HerdLeading} counts the wait down). A species without a call sets off at once.</li>
  *   <li><b>Sentry</b>: a check every 200-400 ticks with a 30% chance, while the herd leader stands in GRAZE and
- *       is not eating, drinking or resting. It ends early when that stops being true.</li>
+ *       is not eating, drinking or resting, and does not float in deep water: the clip is a stand on land. It ends
+ *       early when that stops being true.</li>
  *   <li><b>Startled</b>: a survival or adventure player, a hostile mob, or a carnivore dinosaur from another herd
  *       comes within {@link StartleWatch#RADIUS} ({@link StartleWatch}: an approach, not a standing neighbour).
  *       It reads the brain's nearby-entity memory, not the world. Not while attacking, dead or resting.</li>
@@ -111,11 +113,11 @@ public final class DinoOneShots {
         this.dinosaur.getEntityData().set(Dinosaur.ONE_SHOT, this.state.current().id());
     }
 
-    /** The herd leader stands in GRAZE and is not eating, drinking, resting, roaring or attacking. */
+    /** The herd leader stands on land in GRAZE and is not eating, drinking, resting, roaring or attacking. */
     private boolean sentryAllowed() {
         Dinosaur dino = this.dinosaur;
-        if (!dino.isIdle() || resting(dino) || BrainUtil.hasMemory(dino, MemoryModuleType.WALK_TARGET)
-                || dino.getNavigation().isInProgress()) {
+        if (!dino.isIdle() || resting(dino) || SwimEffort.swims(dino)
+                || BrainUtil.hasMemory(dino, MemoryModuleType.WALK_TARGET) || dino.getNavigation().isInProgress()) {
             return false;
         }
         DinoGroup group = GroupManager.groupOf(dino);

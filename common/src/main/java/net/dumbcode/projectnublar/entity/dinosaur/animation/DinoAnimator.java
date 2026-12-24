@@ -23,7 +23,7 @@ import com.geckolib.animation.state.AnimationTest;
  *       ({@link OneShotAction}: call, sentry, startled), sit down, get up, rest, drink, eat, swim, standing idle.
  *       Eat, drink and get up play the idle choice when the species has none of their names; dead plays
  *       nothing then (base pose). A get-up with no animation of its own, and every idle while the herd travels
- *       ({@link Dinosaur#herdTravels}), play the main idle only (P13b).</li>
+ *       ({@link Dinosaur#herdTravels}) or the animal floats in deep water, play the main idle only (P13b).</li>
  * </ul>
  * Variant picks (attack, eat, drink) are made when the state starts; the idle pick changes after its cycle
  * finishes or after 4-8 s, but not before one full cycle played, with the main idle weighted most. These picks use
@@ -139,8 +139,13 @@ public final class DinoAnimator {
         }
         double dx = this.dinosaur.getX() - this.dinosaur.xo;
         double dz = this.dinosaur.getZ() - this.dinosaur.zo;
-        this.gait.tick(Math.sqrt(dx * dx + dz * dz), this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED),
-                this.walkClip, this.runClip);
+        double groundSpeed = Math.sqrt(dx * dx + dz * dz);
+        double attribute = this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
+        if (floats()) {
+            this.gait.swimTick(groundSpeed, attribute, this.walkClip, this.runClip);
+        } else {
+            this.gait.tick(groundSpeed, attribute, this.walkClip, this.runClip);
+        }
 
         boolean attacking = this.dinosaur.isAttacking();
         if (attacking && !this.wasAttacking) {
@@ -260,13 +265,18 @@ public final class DinoAnimator {
         if (dino.isEating()) {
             return play(state, AnimationChoice.EAT, this.eatPick != null ? this.eatPick : first(AnimationChoice.EAT));
         }
-        if (dino.isInWater() && this.gait.moving()) {
+        if (floats() && this.gait.moving()) {
             return play(state, AnimationChoice.SWIM, first(AnimationChoice.SWIM));
         }
         if (!this.gait.moving() && dino.isIdle()) {
-            return idle(state, AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, dino.herdTravels()));
+            return idle(state, AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, dino.herdTravels(), floats()));
         }
         return stop(state);
+    }
+
+    /** Whether the animal is in deep water. The server's flag, not {@code isInWater}: an animal that wades walks. */
+    private boolean floats() {
+        return this.dinosaur.getEntityData().get(Dinosaur.IS_SWIMMING_STATE);
     }
 
     /** Plays {@code animation} for {@code choice}, or the choice's fallback when the species has none. */
@@ -275,7 +285,7 @@ public final class DinoAnimator {
             return set(state, animation);
         }
         if (AnimationChoice.resolve(choice, false) == AnimationChoice.IDLE) {
-            return idle(state, AnimationChoice.mainIdleOnly(choice, this.dinosaur.herdTravels()));
+            return idle(state, AnimationChoice.mainIdleOnly(choice, this.dinosaur.herdTravels(), floats()));
         }
         return stop(state);
     }
@@ -285,10 +295,10 @@ public final class DinoAnimator {
      * before one full cycle of the pick played ({@link AnimationChoice#idleChangeAt}). A pick that plays again after
      * an interruption starts from its first frame, so its timer starts again ({@link AnimationChoice#idleTimerStarts}).
      * <p>
-     * {@code mainOnly} (P13b, {@link AnimationChoice#mainIdleOnly}: the herd travels, or a get-up with no get-up
-     * animation): the main idle plays, a variant that plays blends out, and the main idle becomes the pick with its
-     * timer held at its start. So the first variant comes one full timer (4-8 s) after the herd stops travelling or
-     * the animal is up, not at once.
+     * {@code mainOnly} (P13b, {@link AnimationChoice#mainIdleOnly}: the herd travels, the animal floats, or a get-up
+     * with no get-up animation): the main idle plays, a variant that plays blends out, and the main idle becomes the
+     * pick with its timer held at its start. So the first variant comes one full timer (4-8 s) after the herd stops
+     * travelling, the animal leaves the water or is up, not at once.
      */
     private PlayState idle(AnimationTest<Dinosaur> state, boolean mainOnly) {
         long now = this.dinosaur.tickCount;

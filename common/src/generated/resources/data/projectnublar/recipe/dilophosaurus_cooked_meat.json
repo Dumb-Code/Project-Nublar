@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "experience": 0.35,
+  "ingredient": "projectnublar:dilophosaurus_raw_meat",
+  "result": {
+    "id": "projectnublar:dilophosaurus_cooked_meat"
+  }
+}

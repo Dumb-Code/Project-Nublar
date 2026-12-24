@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:apushof0point4returnstothelinewithin60ticksandneverbelowit",
+  "max_ticks": 160,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

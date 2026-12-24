@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ahunterthatgetsawaytoitspreyintimehuntson",
+  "function": "projectnublar:ahunterthatgetsawaytoitspreyintimehuntson",
+  "max_ticks": 1300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

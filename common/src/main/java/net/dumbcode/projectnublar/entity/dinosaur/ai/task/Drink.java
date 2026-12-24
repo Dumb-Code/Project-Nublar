@@ -1,12 +1,15 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
@@ -19,7 +22,13 @@ import java.util.function.Predicate;
 
 
 public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
-    private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2).hasMemory(MemoryModuleTypeInit.HAS_FOUND_WATER.get()).hasMemory(MemoryModuleTypeInit.IS_THIRSTY.get());
+    // The found water is not required: an animal that stands in water needs no search.
+    private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2)
+            .usesMemory(MemoryModuleTypeInit.HAS_FOUND_WATER.get())
+            .hasMemory(MemoryModuleTypeInit.IS_THIRSTY.get());
+
+    /** Drinking reach, squared: 2.24 blocks from the animal's feet to the middle of the water block. */
+    private static final double REACH_SQR = 5.0D;
 
     protected Predicate<? extends BlockState> targetPredicate = (blockState) -> true;
     protected Predicate<E> canTargetPredicate = (dinosaur) -> true;
@@ -43,16 +52,40 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
         return MEMORY_REQUIREMENTS;
     }
 
+    /** Returns whether the animal can drink from the water block at {@code water} where it stands. */
+    static boolean inReach(Dinosaur dinosaur, BlockPos water) {
+        return dinosaur.distanceToSqr(Vec3.atCenterOf(water)) <= REACH_SQR;
+    }
+
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
-        this.drinkSpot = WaterSpots.keepIfWater(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
-
-        if (this.drinkSpot == null || dinosaur.distanceToSqr(Vec3.atCenterOf(this.drinkSpot)) > 5) {
-            return false;
+        this.drinkSpot = waterAround(dinosaur);
+        if (this.drinkSpot == null) {
+            this.drinkSpot =
+                    WaterSpots.keepIfWater(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+            if (this.drinkSpot == null || !inReach(dinosaur, this.drinkSpot)) {
+                return false;
+            }
         }
 
         return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_DRINKING.get());
 
+    }
+
+    /**
+     * Returns the water in which a thirsty animal wades or swims: it drinks where it is. Null for
+     * an animal on land and for one that is not thirsty ({@link DinoNeedsUtils#isThirsty}).
+     */
+    private static @Nullable BlockPos waterAround(Dinosaur dinosaur) {
+        Mode mode = dinosaur.waterMode();
+        if ((mode != Mode.WADE && mode != Mode.SWIM) || !DinoNeedsUtils.isThirsty(dinosaur)) {
+            return null;
+        }
+        // As the water mode has it: the feet can be on a dry block, such as soul sand, with the
+        // water above it.
+        BlockPos feet = dinosaur.blockPosition();
+        BlockPos water = WaterSpots.isWater(dinosaur.level(), feet) ? feet : feet.above();
+        return WaterSpots.isWater(dinosaur.level(), water) ? water : null;
     }
 
     /**
@@ -81,8 +114,11 @@ public class Drink<E extends Dinosaur> extends DelayedBehaviour<E> {
 
     @Override
     protected void stop(E entity) {
-        this.drinkSpot = null;
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        // The walk to the water is over. Else the animal goes back to it after the reverse.
+        BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
+        ReverseMove.tryStart(entity, ReverseMove.Trigger.DEPARTURE, this.drinkSpot);
+        this.drinkSpot = null;
     }
 }

@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:entity_interact",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "count": {
+                "type": "minecraft:uniform",
+                "max": 2.0,
+                "min": 1.0
+              },
+              "function": "minecraft:set_count"
+            },
+            {
+              "enchantment": "minecraft:looting",
+              "formula": "minecraft:binomial_with_bonus_count",
+              "function": "minecraft:apply_bonus",
+              "parameters": {
+                "extra": 0,
+                "probability": 1.0
+              }
+            }
+          ],
+          "name": "projectnublar:triceratops_raw_meat"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "projectnublar:carcass/triceratops/harvest"
+}

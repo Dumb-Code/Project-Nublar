@@ -53,6 +53,17 @@ class RunGaitTest {
     }
 
     @Test
+    void theWalkFloorOfAVerySlowAnimalIsNoRun() {
+        // A hatchling with a low speed gene: its floor modifier is 1.41, above the enter modifier.
+        double attribute = 0.08D;
+        double floor = 0.0279D;
+        assertFalse(RunGait.running(false, floor, attribute));
+        assertFalse(RunGait.running(true, floor, attribute), "a runner that slows to its floor walks");
+        assertFalse(RunGait.running(false, floor * 1.1D, attribute), "the client's average after a burst tick");
+        assertTrue(RunGait.running(false, 0.035D, attribute));
+    }
+
+    @Test
     void thresholdSitsBetweenTheGroundSpeedsOf08And12() {
         assertTrue(at(RunGait.EXIT_MODIFIER) > at(0.8D));
         assertTrue(at(RunGait.ENTER_MODIFIER) < at(1.2D));

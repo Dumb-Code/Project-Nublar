@@ -16,22 +16,34 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
+import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
  * The six shipped species files, {@code data/projectnublar/species/<species>.json} (engineering
  * backlog M0.B00 "Filling the files"): each decodes with no unknown key and no rule break, holds
- * the working stats, names the source of every block, and keeps the sleep windows of the backlog
- * F2.0 table. The sleep cases are those of {@code SleepWindowsTest}, read through
- * {@link SpeciesData}.
+ * the working stats and the body values of backlog F2.1, names the source of every block, and keeps
+ * the sleep windows of the backlog F2.0 table. No text of a file is over a byte bound of the
+ * species sync, and a file with one over it takes the built-in file. The sleep cases are those of
+ * {@code SleepWindowsTest}, read through {@link SpeciesData}.
  */
 class ShippedSpeciesFilesTest {
     private static final String FOLDER = "/data/projectnublar/species/";
@@ -65,6 +77,11 @@ class ShippedSpeciesFilesTest {
     /** The decode error of a window that ends before it starts ({@link SleepWindow#CODEC}). */
     private static final String BACKWARDS_WINDOW_ERROR = "A sleep window must start before it ends";
 
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
     private static JsonObject file(String species) throws IOException {
         InputStream stream = ShippedSpeciesFilesTest.class.getResourceAsStream(
                 FOLDER + species + ".json");
@@ -84,6 +101,199 @@ class ShippedSpeciesFilesTest {
 
     private static SpeciesData species(String species) throws IOException {
         return decode(species, file(species));
+    }
+
+    /** Backlog F2.1 "Weight classes" (D758), and the {@code weight_class} of each file. */
+    @Test
+    void everyShippedSpeciesNamesAClassOfTheShippedSheet() throws IOException {
+        Map<String, String> classes = Map.of(
+                "tyrannosaurus_rex", "heavy",
+                "velociraptor", "light",
+                "dilophosaurus", "medium",
+                "gallimimus", "light",
+                "triceratops", "heavy",
+                "brachiosaurus", "titanic");
+        for (String name : SPECIES) {
+            String weightClass = species(name).body().orElseThrow().weightClass();
+            assertEquals(classes.get(name), weightClass, name);
+            assertTrue(WeightClassReloadListener.builtIn().byName(weightClass).isPresent(),
+                    name + ": no class " + weightClass);
+        }
+    }
+
+    /** Each species is tuned from its own model (D742), so no file takes the class value. */
+    @Test
+    void eachOfTheSixFilesWritesItsOwnWaterlineInRange() throws IOException {
+        for (String name : SPECIES) {
+            JsonObject body = file(name).getAsJsonObject("body");
+            assertTrue(body.has("waterline"), name + " has no body.waterline");
+            double waterline = body.get("waterline").getAsDouble();
+            assertTrue(waterline >= 0.2 && waterline <= 0.9, name + ": " + waterline);
+        }
+    }
+
+    /**
+     * Two species float higher than half their height. The numbers are measured on the model of an adult in its main
+     * idle and swim clips, in blocks above the feet.
+     */
+    @Test
+    void theTriceratopsBreathesAndTheBrachiosaurusShowsTheTopOfItsBack() throws IOException {
+        double lowestNostril = 1.449;
+        double triceratops = surfaceAboveFeet("triceratops");
+        assertTrue(triceratops < lowestNostril - 0.05 && triceratops > lowestNostril - 0.15,
+                "The water is " + triceratops + " blocks above the feet, the nostrils " + lowestNostril);
+
+        double lowestBack = 5.318;
+        double brachiosaurus = surfaceAboveFeet("brachiosaurus");
+        assertTrue(brachiosaurus < lowestBack - 0.05 && brachiosaurus > lowestBack - 0.2,
+                "The water is " + brachiosaurus + " blocks above the feet, the back " + lowestBack);
+    }
+
+    /**
+     * About the upper third of the trunk of a two-legged swimmer is dry, and its nostrils are well above the water.
+     * The heights of the hips are measured in the main idle clip, the lowest nostril in that and in the swim clip.
+     */
+    @Test
+    void theFourTwoLeggedSpeciesShowTheUpperThirdOfTheTrunk() throws IOException {
+        assertFloatsLow("tyrannosaurus_rex", 1.91, 3.52, 3.33);
+        assertFloatsLow("velociraptor", 0.87, 1.48, 1.39);
+        assertFloatsLow("dilophosaurus", 1.29, 2.42, 2.50);
+        assertFloatsLow("gallimimus", 1.65, 2.38, 2.75);
+    }
+
+    /**
+     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, 8 % above base height, still
+     * swims in a steep pond whose bank is too high for its step.
+     */
+    @Test
+    void aLargeAdultSwimsInAPondThatItCannotWalkOutOf() throws IOException {
+        assertSwimsAtLargestSize("tyrannosaurus_rex", 3);
+        assertSwimsAtLargestSize("dilophosaurus", 2);
+        assertSwimsAtLargestSize("gallimimus", 2);
+    }
+
+    private static void assertSwimsAtLargestSize(String name, int pondBlocks) throws IOException {
+        SpeciesData data = species(name);
+        double height = 1.08 * data.growth().baseHeightBlocks();
+        SpeciesData.Body body = data.body().orElseThrow();
+        WeightClass weightClass = WeightClassReloadListener.builtIn().byName(body.weightClass()).orElseThrow();
+        double entry = WaterMotion.swimEntryDepth(BodyProfile.of(weightClass, body).wadeShare(), height);
+        double depth = pondBlocks - 1.0 / 9.0;
+        WaterMotion.Column pond = new WaterMotion.Column(
+                depth, false, WaterMotion.Surface.OPEN, depth, Double.NaN, pondBlocks);
+        assertEquals(WaterMotion.Mode.SWIM, WaterMotion.classify(pond, entry),
+                name + " wades up to " + entry + " in a pond " + depth + " deep");
+    }
+
+    private static void assertFloatsLow(String name, double hipsBottom, double hipsTop, double nostril)
+            throws IOException {
+        double surface = surfaceAboveFeet(name);
+        double dryShare = (hipsTop - surface) / (hipsTop - hipsBottom);
+        assertTrue(dryShare > 0.25 && dryShare < 0.4, name + " shows " + dryShare + " of its hips");
+        assertTrue(nostril - surface > 0.1, name + " has its nostrils " + (nostril - surface) + " above the water");
+    }
+
+    /** The height of the water at an adult that floats, in blocks above its feet. */
+    private static double surfaceAboveFeet(String name) throws IOException {
+        JsonObject file = file(name);
+        return file.getAsJsonObject("body").get("waterline").getAsDouble()
+                * file.getAsJsonObject("growth").get("base_height_blocks").getAsDouble();
+    }
+
+    @Test
+    void theAdultMassesAreTheDecidedOnes() throws IOException {
+        Map<String, Double> masses = Map.of(
+                "tyrannosaurus_rex", 3820.0,
+                "velociraptor", 425.0,
+                "dilophosaurus", 400.0,
+                "gallimimus", 600.0,
+                "triceratops", 6940.0,
+                "brachiosaurus", 56_400.0);
+        for (String name : SPECIES) {
+            assertEquals(masses.get(name),
+                    species(name).body().orElseThrow().adultMassKg().orElseThrow(), DELTA, name);
+        }
+    }
+
+    /** The lead's decision D965; every adult keeps 10 degrees per tick. */
+    @Test
+    void theHatchlingTurnRatesAreTheDecidedOnes() throws IOException {
+        Map<String, Integer> rates = Map.of(
+                "tyrannosaurus_rex", 15,
+                "velociraptor", 20,
+                "dilophosaurus", 18,
+                "gallimimus", 20,
+                "triceratops", 15,
+                "brachiosaurus", 12);
+        for (String name : SPECIES) {
+            SpeciesData.Movement movement = species(name).movement();
+            assertEquals(rates.get(name), movement.hatchlingTurnRateDegPerTick(), DELTA, name);
+            assertEquals(10, movement.turnRateDegPerTick(), DELTA, name);
+        }
+    }
+
+    /** D960 and D969, with the run speeds of 2026-12-22, in blocks per second. */
+    @Test
+    void theWalkAndRunSpeedsAreTheDecidedOnes() throws IOException {
+        Map<String, Double> walks = Map.of(
+                "tyrannosaurus_rex", 2.2,
+                "velociraptor", 2.2,
+                "dilophosaurus", 2.3,
+                "gallimimus", 2.8,
+                "triceratops", 1.4,
+                "brachiosaurus", 1.3);
+        Map<String, Double> runs = Map.of(
+                "tyrannosaurus_rex", 6.5,
+                "velociraptor", 7.5,
+                "dilophosaurus", 6.3,
+                "gallimimus", 8.6,
+                "triceratops", 4.0,
+                "brachiosaurus", 2.9);
+        for (String name : SPECIES) {
+            SpeciesData.Movement movement = species(name).movement();
+            assertEquals(walks.get(name), movement.walkSpeed().orElseThrow(), DELTA, name);
+            assertEquals(runs.get(name), movement.runSpeed().orElseThrow(), DELTA, name);
+        }
+    }
+
+    /** F2.3 measures the speed at which the clip changes. */
+    @Test
+    void noShippedFileHasAWalkToRunSwitchSpeed() throws IOException {
+        for (String name : SPECIES) {
+            assertFalse(file(name).getAsJsonObject("movement").has("walk_to_run_switch_speed"),
+                    name);
+        }
+    }
+
+    /** D964: the view distance of every species is 160 blocks. */
+    @Test
+    void everySpeciesIsTrackedFromTenChunks() throws IOException {
+        for (String name : SPECIES) {
+            assertEquals(10, species(name).behaviour().trackingRangeChunks(), name);
+        }
+    }
+
+    @Test
+    void onlyTheVelociraptorAndTheGallimimusJump() throws IOException {
+        assertEquals(List.of("velociraptor", "gallimimus"),
+                speciesWith(data -> data.movement().twoBlockJump()));
+    }
+
+    @Test
+    void onlyTheGallimimusHasCorneredDefence() throws IOException {
+        assertEquals(List.of("gallimimus"),
+                speciesWith(data -> data.behaviour().senses().corneredDefence()));
+    }
+
+    /** The shipped species that pass {@code test}, in the order of {@link #SPECIES}. */
+    private static List<String> speciesWith(Predicate<SpeciesData> test) throws IOException {
+        List<String> found = new ArrayList<>();
+        for (String name : SPECIES) {
+            if (test.test(species(name))) {
+                found.add(name);
+            }
+        }
+        return found;
     }
 
     /** Asleep from {@code start} to the tick before {@code end}; awake just before and at end. */
@@ -206,6 +416,93 @@ class ShippedSpeciesFilesTest {
         String message = result.error().orElseThrow().message();
         assertTrue(message.contains(BACKWARDS_WINDOW_ERROR),
                 "the error names the sleep window rule: " + message);
+    }
+
+    /** The bounds of the species sync (F2.1A), in UTF-8 bytes. */
+    @Test
+    void noShippedFileIsOverAByteBound() throws IOException {
+        for (String name : SPECIES) {
+            SpeciesData data = species(name);
+            assertBytes(64, data.entityType().toString(), name + " entity_type");
+            assertBytes(32, data.fossil().period(), name + " fossil.period");
+            assertBytes(64, data.look().eggModel().orElseThrow().toString(),
+                    name + " look.egg_model");
+            for (SpeciesData.Variant variant : data.look().variants()) {
+                assertBytes(32, variant.id(), name + " look.variants id");
+            }
+            assertFalse(data.look().palettes().isEmpty(), name + " has no palettes");
+            for (Palette.Layer entry : data.look().palettes()) {
+                assertBytes(32, entry.key().variant(), name + " look.palettes variant");
+                assertBytes(64, entry.key().layer(), name + " look.palettes layer");
+            }
+        }
+    }
+
+    private static void assertBytes(int most, String text, String where) {
+        int bytes = text.getBytes(StandardCharsets.UTF_8).length;
+        assertTrue(bytes <= most, where + " has " + bytes + " bytes: " + text);
+    }
+
+    /** 17 characters with 33 bytes: the bound counts bytes. */
+    @Test
+    void aFileWithAVariantIdOf33BytesTakesTheBuiltInFile() throws IOException {
+        assertEquals(99, healthWithVariant("\u00e9".repeat(16)), DELTA, "32 bytes load");
+        assertEquals(35, healthWithVariant("\u00e9".repeat(16) + "a"), DELTA, "33 bytes");
+    }
+
+    private static double healthWithVariant(String id) throws IOException {
+        JsonObject file = velociraptorOfAPack();
+        JsonObject variant = new JsonObject();
+        variant.addProperty("id", id);
+        variant.addProperty("biome_group", "desert");
+        variant.addProperty("texture_set", "desert");
+        JsonArray variants = new JsonArray();
+        variants.add(variant);
+        file.getAsJsonObject("look").add("variants", variants);
+        return loadedHealth(file, "look.variants[0].id");
+    }
+
+    @Test
+    void aPaletteEntryWithAVariantOf33BytesThatIsInNoVariantListTakesTheBuiltInFile()
+            throws IOException {
+        assertEquals(99, healthWithPaletteVariant("v".repeat(32)), DELTA, "32 bytes load");
+        assertEquals(35, healthWithPaletteVariant("v".repeat(33)), DELTA, "33 bytes");
+    }
+
+    private static double healthWithPaletteVariant(String variant) throws IOException {
+        JsonObject file = velociraptorOfAPack();
+        JsonArray palettes = file.getAsJsonObject("look").getAsJsonArray("palettes");
+        JsonObject entry = palettes.get(0).getAsJsonObject().deepCopy();
+        entry.addProperty("variant", variant);
+        palettes.add(entry);
+        return loadedHealth(file, "look.palettes[" + (palettes.size() - 1) + "].variant");
+    }
+
+    /** The shipped Velociraptor file with a health of 99; the built-in one has 35. */
+    private static JsonObject velociraptorOfAPack() throws IOException {
+        JsonObject file = file("velociraptor");
+        file.getAsJsonObject("stats").addProperty("max_health", 99);
+        return file;
+    }
+
+    /**
+     * The health of the record that loads for a Velociraptor file. When the file is broken, its one
+     * line names {@code field}. The cow type stands for the Velociraptor, which the unit
+     * tests do not have.
+     */
+    private static double loadedHealth(JsonObject file, String field) {
+        Identifier velociraptor = Constants.modLoc("velociraptor");
+        List<String> errors = new ArrayList<>();
+        SpeciesData loaded = SpeciesReloadListener.decodeAll(Map.of(velociraptor, file),
+                SpeciesReloadListener::builtInFile,
+                id -> id.equals(velociraptor) ? Optional.of(EntityTypes.COW) : Optional.empty(),
+                errors::add).get(EntityTypes.COW);
+        assertNotNull(loaded, errors.toString());
+        if (!errors.isEmpty()) {
+            assertEquals(1, errors.size(), errors.toString());
+            assertTrue(errors.getFirst().contains("field=" + field), errors.toString());
+        }
+        return loaded.stats().maxHealth();
     }
 
     /** One species' pinned values of the M0.B00 table. */

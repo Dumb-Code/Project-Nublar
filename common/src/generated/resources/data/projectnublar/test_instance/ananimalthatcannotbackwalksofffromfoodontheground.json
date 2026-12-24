@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ananimalthatcannotbackwalksofffromfoodontheground",
+  "function": "projectnublar:ananimalthatcannotbackwalksofffromfoodontheground",
+  "max_ticks": 2400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

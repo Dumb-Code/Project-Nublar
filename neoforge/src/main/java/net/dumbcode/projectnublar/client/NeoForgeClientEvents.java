@@ -160,9 +160,19 @@ public final class NeoForgeClientEvents {
         NublarPayloads.CLIENTBOUND.forEach(entry -> registerClientHandler(event, entry));
     }
 
+    /**
+     * Registers the handler of one payload. A payload that still waits for the client thread when
+     * the player leaves would run after the log-out and bring the old server's data back, so the
+     * handler skips a payload whose connection is closed. Vanilla's packet queue does the same for
+     * a packet, and so Fabric's receivers do; NeoForge queues a payload as a plain task.
+     */
     private static <T extends CustomPacketPayload> void registerClientHandler(
             RegisterClientPayloadHandlersEvent event, NublarPayloads.ClientboundEntry<T> entry) {
-        event.register(entry.type(), (payload, context) -> entry.handler().accept(payload));
+        event.register(entry.type(), (payload, context) -> {
+            if (context.connection().isConnected()) {
+                entry.handler().accept(payload);
+            }
+        });
     }
 
     /**

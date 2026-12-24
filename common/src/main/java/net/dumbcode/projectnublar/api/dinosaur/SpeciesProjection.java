@@ -6,6 +6,7 @@ import io.netty.handler.codec.DecoderException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import net.dumbcode.projectnublar.api.util.BoundedText;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -23,6 +24,12 @@ import org.jetbrains.annotations.Nullable;
  * from. Each entry also carries the painted colour of its layer ({@link #paintedOf}, F1.5b): the
  * look of a layer with no colour, which a tint strength of 0 % goes back to.
  *
+ * <p>The growth days, the two turn rates and the adult mass are what a client needs for the growth
+ * fraction, the body turn and the push share of an animal (F2.1).
+ *
+ * <p>Every text has a bound in UTF-8 bytes ({@link #MAX_TYPE_BYTES} and the constants beside it).
+ * The codec refuses a longer one on both sides.
+ *
  * <p>Immutable.
  *
  * @param entityType       the id of the species' entity type
@@ -35,28 +42,57 @@ import org.jetbrains.annotations.Nullable;
  * @param eggModel         the optional shell model named by the species
  * @param eggTint          the shell colour as 0xRRGGBB
  * @param labHatchSuccess  the chance that a printed egg hatches
+ * @param growthDays       {@code growth.growth_days}: the in-game days from hatch to full size
+ * @param turnRateDegPerTick the top turn rate of an adult, in degrees per tick
+ * @param hatchlingTurnRateDegPerTick the top turn rate at hatch, in degrees per tick
+ * @param adultMassKg      the mass of an adult of the base height, in kilograms
  */
 public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                                 List<LayerMedian> layers, Optional<Identifier> eggModel,
-                                int eggTint, double labHatchSuccess) {
+                                int eggTint, double labHatchSuccess, int growthDays,
+                                float turnRateDegPerTick, float hatchlingTurnRateDegPerTick,
+                                float adultMassKg) {
+    /** The most UTF-8 bytes of the entity type id. */
+    public static final int MAX_TYPE_BYTES = 64;
+
+    /** The most UTF-8 bytes of the period. */
+    public static final int MAX_PERIOD_BYTES = 32;
+
+    /** The most UTF-8 bytes of a variant id. */
+    public static final int MAX_VARIANT_BYTES = 32;
+
+    /** The most UTF-8 bytes of a layer name. */
+    public static final int MAX_LAYER_BYTES = 64;
+
+    /** The most UTF-8 bytes of the egg model's id. */
+    public static final int MAX_EGG_MODEL_BYTES = 64;
+
+    /** The most variants of one species. No projection sends variants yet; F2.2 adds them. */
+    public static final int MAX_VARIANTS = SpeciesData.Look.MAX_VARIANTS;
+
     /** The most medians of one projection: the most {@code look.palettes} entries of a species. */
     public static final int MAX_MEDIANS = DinoData.MAX_LAYER_COLOURS;
 
     /**
-     * The entity type id, the height as a 4-byte float, the period as a UTF-8 string, then the
-     * layers, optional egg model, RGB integer and lab hatch probability as a double.
-     * The decode refuses more than {@link #MAX_MEDIANS} layers before it reads them.
+     * The entity type id, the height as a 4-byte float, the period, then the layers, optional egg
+     * model, RGB integer, lab hatch probability as a double, the growth days as a var-int, and the
+     * two turn rates and the adult mass as 4-byte floats. The decode refuses more than
+     * {@link #MAX_MEDIANS} layers and a text over its byte bound before it reads them.
      */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
             StreamCodec.composite(
-                    Identifier.STREAM_CODEC, SpeciesProjection::entityType,
+                    id(MAX_TYPE_BYTES), SpeciesProjection::entityType,
                     ByteBufCodecs.FLOAT, SpeciesProjection::baseHeightBlocks,
-                    ByteBufCodecs.STRING_UTF8, SpeciesProjection::period,
+                    BoundedText.utf8(MAX_PERIOD_BYTES), SpeciesProjection::period,
                     LayerMedian.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_MEDIANS)),
                     SpeciesProjection::layers,
-                    ByteBufCodecs.optional(Identifier.STREAM_CODEC), SpeciesProjection::eggModel,
+                    ByteBufCodecs.optional(id(MAX_EGG_MODEL_BYTES)), SpeciesProjection::eggModel,
                     ByteBufCodecs.INT, SpeciesProjection::eggTint,
                     ByteBufCodecs.DOUBLE, SpeciesProjection::labHatchSuccess,
+                    ByteBufCodecs.VAR_INT, SpeciesProjection::growthDays,
+                    ByteBufCodecs.FLOAT, SpeciesProjection::turnRateDegPerTick,
+                    ByteBufCodecs.FLOAT, SpeciesProjection::hatchlingTurnRateDegPerTick,
+                    ByteBufCodecs.FLOAT, SpeciesProjection::adultMassKg,
                     SpeciesProjection::new);
 
     /**
@@ -76,11 +112,17 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
         }
     }
 
-    /** Uses the fallback species' egg values when only the layers are known. */
+    /**
+     * Uses the fallback species' egg, growth, turn and mass values when only the layers are known.
+     */
     public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period,
                              List<LayerMedian> layers) {
         this(entityType, baseHeightBlocks, period, layers, Optional.empty(), LayerColour.MAX_RGB,
-                SpeciesData.FALLBACK.breeding().labHatchSuccess());
+                SpeciesData.FALLBACK.breeding().labHatchSuccess(),
+                SpeciesData.FALLBACK.growth().growthDays(),
+                (float) SpeciesData.FALLBACK.movement().turnRateDegPerTick(),
+                (float) SpeciesData.FALLBACK.movement().hatchlingTurnRateDegPerTick(),
+                (float) SpeciesData.FALLBACK.bodyProfile().adultMassKg());
     }
 
     /**
@@ -90,6 +132,11 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
      */
     public SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period) {
         this(entityType, baseHeightBlocks, period, List.of());
+    }
+
+    /** The codec of an id of at most {@code maxBytes} UTF-8 bytes. */
+    private static StreamCodec<ByteBuf, Identifier> id(int maxBytes) {
+        return BoundedText.utf8(maxBytes).map(Identifier::parse, Identifier::toString);
     }
 
     /** Returns just the medians present for recolouring, in palette order. */
@@ -188,15 +235,16 @@ public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, S
 
         /**
          * The variant, the layer, the sex id (0 for both sexes), optionally the saturation and
-         * lightness as 4-byte floats, then the painted colour as a 4-byte integer. A name longer
-         * than {@link VariantLayer#MAX_ID_LENGTH}, an unknown sex id, a median outside 0 to 100 or
-         * a colour outside 0 to {@link LayerColour#MAX_RGB} fails the decode.
+         * lightness as 4-byte floats, then the painted colour as a 4-byte integer. A variant id
+         * over {@link #MAX_VARIANT_BYTES}, a layer name over {@link #MAX_LAYER_BYTES}, an unknown
+         * sex id, a median outside 0 to 100 or a colour outside 0 to {@link LayerColour#MAX_RGB}
+         * fails the decode.
          */
         public static final StreamCodec<ByteBuf, LayerMedian> STREAM_CODEC =
                 StreamCodec.composite(
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH),
+                        BoundedText.utf8(MAX_VARIANT_BYTES),
                         entry -> entry.layer().variant(),
-                        ByteBufCodecs.stringUtf8(VariantLayer.MAX_ID_LENGTH),
+                        BoundedText.utf8(MAX_LAYER_BYTES),
                         entry -> entry.layer().layer(),
                         SEX_STREAM_CODEC, LayerMedian::sex,
                         ByteBufCodecs.optional(MEDIAN),

@@ -172,8 +172,9 @@ final class JourneyPolicy {
     static final double GATHER_MARGIN = 5.0D;
     /**
      * Slowed for stragglers, for the whole wait (P13a ruling 3a; 0.6 is a lead ruling): 0.138 x 0.6^2 = about
-     * 0.050 blocks per tick, 56% of the journey ground speed (0.088). Not below
-     * {@link GroundSpeed#MIN_WALK_MODIFIER}, or the leader would glide in the idle pose ({@code JourneyPolicyTest}).
+     * 0.050 blocks per tick, 56% of the journey ground speed (0.088). For a slow species this is under its walk
+     * floor ({@link GroundSpeed#minWalkModifier}); {@link HerdMoveControl#setWantedPosition} lifts it to the floor, so
+     * that the leader does not glide in the idle pose.
      * The walk target and path stay; only the navigation speed changes.
      */
     static final float WAIT_SLOW_SPEED = 0.6F;

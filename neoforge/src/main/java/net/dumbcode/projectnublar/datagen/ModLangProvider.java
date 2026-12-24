@@ -5,6 +5,8 @@ import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
@@ -29,10 +31,13 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
+import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.command.DebugSpawnCommand;
+import net.dumbcode.projectnublar.machine.command.DebugWatchCommand;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.machine.command.PresetCommand;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -43,6 +48,7 @@ import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.data.PackOutput;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -51,6 +57,7 @@ import net.neoforged.neoforge.common.data.LanguageProvider;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -89,6 +96,7 @@ public class ModLangProvider extends LanguageProvider {
             "my", "(million years)",
             "ssd", "SSD",
             "x", "X",
+            "xp", "XP",
             "y", "Y");
 
     public ModLangProvider(PackOutput gen) {
@@ -109,6 +117,8 @@ public class ModLangProvider extends LanguageProvider {
         add("itemGroup." + Constants.MODID +".syringe", "Project Nublar: Syringes");
         add("item." + Constants.MODID + ".fossil", "%1$s %2$s %3$s Fossil");
         add("item.projectnublar.fossil_plain", "Fossil");
+        add("item.projectnublar.fresh_bone", "Fresh %1$s %2$s");
+        add("item.projectnublar.fresh_bone_plain", "Fresh Bone");
         add("tooltip.projectnublar.dna_yield", "DNA yield: %s%%");
         add("item." + Constants.MODID + ".incubated_egg", "%1$s Egg");
         add("item.projectnublar.egg.bare", "Egg");
@@ -121,6 +131,8 @@ public class ModLangProvider extends LanguageProvider {
         add("tooltip.projectnublar.egg.colour", "%1$s: #%2$s");
         add("tooltip.projectnublar.egg.progress", "Incubation progress: %s%%");
         add("tooltip.projectnublar.egg.time_left", "Time left: %s");
+        add(ModAdvancements.RAISED_TITLE_KEY, "%s, raised to adult");
+        add(ModAdvancements.RAISED_DESCRIPTION_KEY, "Raise a %s from an egg that you placed");
         add("tooltip.projectnublar.egg.dna_prompt", "Press shift for DNA breakdown");
         add("quality." + Constants.MODID + ".fragmented", "Fragmented");
         add("quality." + Constants.MODID + ".poor", "Poor");
@@ -144,10 +156,17 @@ public class ModLangProvider extends LanguageProvider {
                 if (ore != null) {
                     String prefix = base == FossilBase.STONE ? ""
                             : StringUtils.capitalize(base.getName()) + " ";
-                    addSpeciesName(ore.getDescriptionId(), fullSpeciesName(entity),
+                    addSpeciesName(ore.getDescriptionId(), fullSpeciesName(entity.getId()),
                             name -> prefix + name + " Fossil Ore");
                 }
             }
+        }
+        for (ItemInit.Meat meat : ItemInit.MEATS) {
+            String species = fullSpeciesName(meat.species());
+            addSpeciesName(meat.raw().get().getDescriptionId(), species,
+                    name -> "Raw " + name + " Meat");
+            addSpeciesName(meat.cooked().get().getDescriptionId(), species,
+                    name -> "Cooked " + name + " Meat");
         }
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
         add("tooltip.projectnublar.dna_percent", "%s%% DNA");
@@ -346,6 +365,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
         addMachineFramework();
+        addDebugTools();
         addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
         addSyringe();
@@ -568,10 +588,10 @@ public class ModLangProvider extends LanguageProvider {
         add(key + SpeciesNameTranslations.FULL_NAME_SUFFIX, text.apply(fullName));
     }
 
-    private static String fullSpeciesName(DeferredSupplier<EntityType<?>> species) {
-        String fullName = FULL_SPECIES_NAMES.get(species.getId().getPath());
+    private static String fullSpeciesName(Identifier species) {
+        String fullName = FULL_SPECIES_NAMES.get(species.getPath());
         if (fullName == null) {
-            throw new IllegalStateException("No full species name for " + species.getId());
+            throw new IllegalStateException("No full species name for " + species);
         }
         return fullName;
     }
@@ -595,6 +615,39 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /** The status line of the Debug Stick and the answers of the {@code debug} commands. */
+    private void addDebugTools() {
+        add(DebugStick.STATUS_KEY, "Need: %s · Activity: %s");
+        add(DinoActivity.UNKNOWN_KEY, "unknown (%s)");
+        for (UrgentNeed need : UrgentNeed.values()) {
+            add(need.translationKey(), wordsOf(need));
+        }
+        for (DinoActivity activity : DinoActivity.values()) {
+            add(activity.translationKey(), wordsOf(activity));
+        }
+        add(DebugSpawnCommand.SUCCESS_KEY, "Spawned an adult %s");
+        add(DebugSpawnCommand.NO_ROOM_KEY,
+                "No room here. This animal needs %s blocks of height and %s of width.");
+        add(DebugSpawnCommand.UNREADABLE_KEY, "Cannot read %s in the genome: %s");
+        add(DebugSpawnCommand.TOO_MANY_KEY, "%s in the genome has %s entries. The limit is %s.");
+        add(DebugSpawnCommand.UNKNOWN_GENE_KEY, "%s in the genome is not a gene");
+        add(DebugSpawnCommand.OUT_OF_RANGE_KEY,
+                "%s in the genome is %s. The limits are %s and %s.");
+        add(DebugSpawnCommand.OTHER_SPECIES_KEY, "%s in the genome is not the %s");
+        add(DebugSpawnCommand.INCUBATING_KEY,
+                "The genome cannot have %s. The animal is not in an egg.");
+        add(DebugWatchCommand.WATCH_KEY, "You watch %s");
+        add(DebugWatchCommand.CLEAR_KEY, "You watch no animal now");
+        add(DebugWatchCommand.NONE_KEY, "You do not watch an animal");
+        add(DebugWatchCommand.NOT_DINOSAUR_KEY, "%s is not a dinosaur");
+        add(DebugWatchCommand.OTHER_DIMENSION_KEY, "%s is in another dimension");
+    }
+
+    /** The name of a constant in lower case with spaces: {@code herd travel}. */
+    private static String wordsOf(Enum<?> constant) {
+        return constant.name().toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 
     /** The names of the genes and of their groups, which the Sequencer's gene views show. */

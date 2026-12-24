@@ -24,20 +24,18 @@ import java.util.UUID;
  */
 public final class Dominance {
 
-    /** Age in ticks of a fresh hatchling (vanilla {@code AgeableMob.BABY_START_AGE}). It must agree with B16. */
-    private static final float HATCHLING_AGE = -24000F;
-
     private Dominance() {
     }
 
     /**
-     * The dominance of a living animal. Server side only: the client does not know the real age.
+     * The dominance of a living animal. Server side only: the weights come from the species record.
+     * The age input is the growth fraction ({@link Dinosaur#getGrowthFraction()}).
      * The size and aggression inputs are the percents of the animal's gene factors
      * ({@link Dinosaur#geneFactors()}), which hold the rolled variation too.
      */
     public static float of(Dinosaur dinosaur) {
-        float growth = 1F - Mth.clamp(dinosaur.getAge() / HATCHLING_AGE, 0F, 1F);
-        return compute(dinosaur.getSpeciesData().group().dominanceWeights(), growth,
+        return compute(dinosaur.getSpeciesData().group().dominanceWeights(),
+                (float) dinosaur.getGrowthFraction(),
                 GenomeEffects.percentOf(dinosaur.geneFactors().factor(GeneInit.SIZE.get())),
                 GenomeEffects.percentOf(dinosaur.geneFactors().factor(GeneInit.AGGRESSION.get())));
     }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.dinosaur.EggShellEntity;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.BrachiosaurusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
+import net.dumbcode.projectnublar.item.RemainsRoll;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -38,34 +40,38 @@ public class EntityInit {
     /** Attribute builders queued during registration, consumed by the active mod loader. */
     public static final List<AttributesRegister<?>> attributeSuppliers = new ArrayList<>();
 
+    // Every dinosaur is a CREATURE, also a carnivore, so vanilla does not treat it as a monster. No
+    // biome lists one, so none spawns by itself. The tracking range of 10 chunks counts only for a
+    // species with no loaded record (SpeciesTracking).
+
     // Carnivores.
     public static final DeferredSupplier<EntityType<TyrannosaurusRexEntity>> TYRANNOSAURUS_REX =
             registerEntity("tyrannosaurus_rex",
-                    () -> EntityType.Builder.of(TyrannosaurusRexEntity::new, MobCategory.MONSTER).sized(1, 3).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(TyrannosaurusRexEntity::new, MobCategory.CREATURE).sized(1, 3).clientTrackingRange(10),
                     Dinosaur::createAttributes);
     public static final DeferredSupplier<EntityType<VelociraptorEntity>> VELOCIRAPTOR =
             registerEntity("velociraptor",
-                    () -> EntityType.Builder.of(VelociraptorEntity::new, MobCategory.MONSTER).sized(0.6F, 0.6F).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(VelociraptorEntity::new, MobCategory.CREATURE).sized(0.6F, 0.6F).clientTrackingRange(10),
                     Dinosaur::createAttributes);
     public static final DeferredSupplier<EntityType<DilophosaurusEntity>> DILOPHOSAURUS =
             registerEntity("dilophosaurus",
-                    () -> EntityType.Builder.of(DilophosaurusEntity::new, MobCategory.MONSTER).sized(1, 1).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(DilophosaurusEntity::new, MobCategory.CREATURE).sized(1, 1).clientTrackingRange(10),
                     Dinosaur::createAttributes);
 
     // Herbivores.
     public static final DeferredSupplier<EntityType<TriceratopsEntity>> TRICERATOPS =
             registerEntity("triceratops",
-                    () -> EntityType.Builder.of(TriceratopsEntity::new, MobCategory.MONSTER).sized(2, 3).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(TriceratopsEntity::new, MobCategory.CREATURE).sized(2, 3).clientTrackingRange(10),
                     Dinosaur::createAttributes);
     public static final DeferredSupplier<EntityType<BrachiosaurusEntity>> BRACHIOSAURUS =
             registerEntity("brachiosaurus",
-                    () -> EntityType.Builder.of(BrachiosaurusEntity::new, MobCategory.MONSTER).sized(2, 3).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(BrachiosaurusEntity::new, MobCategory.CREATURE).sized(2, 3).clientTrackingRange(10),
                     Dinosaur::createAttributes);
 
     // Omnivores.
     public static final DeferredSupplier<EntityType<GallimimusEntity>> GALLIMIMUS =
             registerEntity("gallimimus",
-                    () -> EntityType.Builder.of(GallimimusEntity::new, MobCategory.MONSTER).sized(1.2F, 2.6F).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(GallimimusEntity::new, MobCategory.CREATURE).sized(1.2F, 2.6F).clientTrackingRange(10),
                     Dinosaur::createAttributes);
 
     /** Invisible helper entity used for multi-part dinosaur hitboxes (e.g. the T-Rex head). */
@@ -89,6 +95,14 @@ public class EntityInit {
                     () -> EntityType.Builder.<EggShellEntity>of(
                                     EggShellEntity::new, MobCategory.MISC)
                             .sized(0.5F, 0.5F).clientTrackingRange(10).noSave().noSummon());
+
+    /** The body of a dead dinosaur. Its box is the one of the dead animal, not this size. */
+    public static final DeferredSupplier<EntityType<CarcassEntity>> CARCASS =
+            registerEntity("carcass",
+                    () -> EntityType.Builder.<CarcassEntity>of(
+                                    (type, level) -> new CarcassEntity(type, level, RemainsRoll::roll),
+                                    MobCategory.MISC)
+                            .sized(1.0F, 1.0F).clientTrackingRange(10));
 
     /** Dinosaur registrations in base order. Their ids are available before the registry binds. */
     public static final List<DeferredSupplier<? extends EntityType<?>>> DINOSAURS =

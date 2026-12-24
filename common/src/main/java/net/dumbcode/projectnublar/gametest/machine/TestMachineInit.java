@@ -43,8 +43,10 @@ public final class TestMachineInit {
      * The GameTest environment types of the machine tests: {@code projectnublar:machine_turbo}
      * ({@link TurboTestEnvironment}), {@code projectnublar:machine_network_lookup}
      * ({@link NetworkLookupTestEnvironment}), {@code projectnublar:common_config}
-     * ({@link CommonConfigTestEnvironment}) and {@code projectnublar:common_config_switch}
-     * ({@link CommonSwitchTestEnvironment}).
+     * ({@link CommonConfigTestEnvironment}), {@code projectnublar:common_config_switch}
+     * ({@link CommonSwitchTestEnvironment}) and {@code projectnublar:server_config}
+     * ({@link ServerConfigTestEnvironment}). {@code GameTestInit} adds the type
+     * {@code projectnublar:growth_clock}, because this package may not name its class.
      */
     public static final DeferredRegister<MapCodec<? extends TestEnvironmentDefinition<?>>>
             ENVIRONMENT_TYPES = DeferredRegister.create(Constants.MODID,
@@ -65,6 +67,7 @@ public final class TestMachineInit {
                 () -> NetworkLookupTestEnvironment.CODEC);
         ENVIRONMENT_TYPES.register("common_config", () -> CommonConfigTestEnvironment.CODEC);
         ENVIRONMENT_TYPES.register("common_config_switch", () -> CommonSwitchTestEnvironment.CODEC);
+        ENVIRONMENT_TYPES.register("server_config", () -> ServerConfigTestEnvironment.CODEC);
     }
 
     private TestMachineInit() {

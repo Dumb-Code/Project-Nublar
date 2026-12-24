@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.client.renderer.DinoColourLayer;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
@@ -69,28 +70,53 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
      * @return the armed layer
      */
     static DinosaurPasses arm(Minecraft client, EntityType<? extends Dinosaur> type) {
-        var renderer = client.getEntityRenderDispatcher().getRenderer(probe(client, type));
-        require(renderer instanceof DinosaurRenderer, type + " has no dinosaur renderer");
-        DinosaurRenderer dinosaurs = (DinosaurRenderer) renderer;
-        DinosaurPasses passes = null;
-        boolean coloured = false;
-        for (var layer : dinosaurs.getRenderLayers()) {
-            coloured |= layer instanceof DinoColourLayer;
-            if (layer instanceof DinosaurPasses added) {
-                passes = added;
-            }
-        }
-        if (passes == null) {
-            require(coloured, type + " has drawn no animal yet, so it has no colour layer");
-            passes = new DinosaurPasses(dinosaurs);
-            dinosaurs.withRenderLayer(passes);
-        }
+        DinosaurPasses passes =
+                findOrAdd(
+                        client,
+                        probe(client, type),
+                        DinosaurPasses.class,
+                        dinosaurs -> {
+                            boolean isColoured = false;
+                            for (var layer : dinosaurs.getRenderLayers()) {
+                                isColoured |= layer instanceof DinoColourLayer;
+                            }
+                            require(
+                                    isColoured,
+                                    type + " has drawn no animal yet, so it has no colour layer");
+                            return new DinosaurPasses(dinosaurs);
+                        });
         passes.armed = true;
         passes.recording = null;
         passes.blocked = null;
         passes.drawnState = null;
         passes.drawn = List.of();
         return passes;
+    }
+
+    /**
+     * Returns the render layer that a test put on the species' renderer, and adds it last the first
+     * time.
+     *
+     * @param <T> the class of the layer
+     * @param client the game
+     * @param animal an animal of the species
+     * @param kind the class of the layer
+     * @param make makes the layer for the renderer
+     * @return the layer of the renderer
+     */
+    static <T extends GeoRenderLayer<Dinosaur, Void, LivingEntityRenderState>> T findOrAdd(
+            Minecraft client, Dinosaur animal, Class<T> kind, Function<DinosaurRenderer, T> make) {
+        var found = client.getEntityRenderDispatcher().getRenderer(animal);
+        require(found instanceof DinosaurRenderer, animal + " has no dinosaur renderer");
+        DinosaurRenderer renderer = (DinosaurRenderer) found;
+        for (var layer : renderer.getRenderLayers()) {
+            if (kind.isInstance(layer)) {
+                return kind.cast(layer);
+            }
+        }
+        T added = make.apply(renderer);
+        renderer.withRenderLayer(added);
+        return added;
     }
 
     /** Returns true once the armed layer recorded a draw into a screen's picture. */
@@ -275,7 +301,7 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
     }
 
     /** Counts the vertices of one pass and keeps the lowest alpha of their colours. */
-    private static final class VertexAlpha implements VertexConsumer {
+    private static final class VertexAlpha extends VertexReader {
         private int count;
         private int lowestAlpha = Integer.MAX_VALUE;
 
@@ -294,31 +320,6 @@ final class DinosaurPasses extends GeoRenderLayer<Dinosaur, Void, LivingEntityRe
         @Override
         public VertexConsumer setColor(int colour) {
             this.lowestAlpha = Math.min(this.lowestAlpha, ARGB.alpha(colour));
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setLineWidth(float width) {
             return this;
         }
     }

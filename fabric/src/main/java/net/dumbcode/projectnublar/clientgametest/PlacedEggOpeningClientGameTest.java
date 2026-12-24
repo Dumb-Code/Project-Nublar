@@ -86,8 +86,9 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                     cracks(scene);
                 }
                 try (Restore _ = scene.processor.window(OPENING_WINDOW)) {
-                    opening(scene, Species.VELOCIRAPTOR);
-                    opening(scene, Species.TYRANNOSAURUS);
+                    for (Species species : Species.values()) {
+                        opening(scene, species);
+                    }
                 }
             }
         }
@@ -174,12 +175,20 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
         scene.freeze();
     }
 
-    /** Requires the climb while the egg opens, and the plain full-size baby after it. */
+    /**
+     * Requires the climb while the egg opens, and the plain full-size baby after it. An egg has no
+     * shadow, so the baby gets its own only when it is out.
+     */
     private static void checkClimb(Minecraft client, Opening opening, int shown) {
-        boolean climbs = EggScene.dinosaur(client.level, opening.baby()).eggClimbPose(0F) != null;
+        Dinosaur baby = EggScene.dinosaur(client.level, opening.baby());
+        boolean climbs = baby.eggClimbPose(0F) != null;
         require(
                 climbs == shown <= EggOpening.OPEN_TICKS,
                 "At tick " + shown + " the baby " + (climbs ? "still climbs" : "does not climb"));
+        float shadow = client.getEntityRenderDispatcher().extractEntity(baby, 0).shadowRadius;
+        require(
+                climbs == (shadow == 0),
+                "At tick " + shown + " the radius of the baby's shadow is " + shadow);
     }
 
     /** Returns the poses that the shell draws now; requires each piece to draw the egg's shell. */

@@ -1,0 +1,14 @@
+activity CORE 0
+activity AVOID 1
+activity FIGHT 2
+activity HUNT 3
+activity FEED 4
+activity REST 5
+activity HERD_TRAVEL 6
+activity BREED 7
+activity SOCIAL 8
+activity IDLE 9
+need NONE 0
+need HUNGER 1
+need THIRST 2
+need REST 3

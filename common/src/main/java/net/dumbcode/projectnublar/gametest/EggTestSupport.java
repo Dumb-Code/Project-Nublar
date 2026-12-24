@@ -30,7 +30,8 @@ public final class EggTestSupport {
     }
 
     /**
-     * Returns a successful egg, replacing the placed egg only if its UUID would fail.
+     * Returns a successful egg, replacing the placed egg only if its UUID would fail. The new egg
+     * keeps the placer.
      *
      * @throws IllegalStateException on an invalid egg, impossible success or refused placement
      */
@@ -39,7 +40,8 @@ public final class EggTestSupport {
     }
 
     /**
-     * Returns a failing egg, replacing the placed egg only if its UUID would succeed.
+     * Returns a failing egg, replacing the placed egg only if its UUID would succeed. The new egg
+     * keeps the placer.
      *
      * @throws IllegalStateException on an invalid egg, impossible failure or refused placement
      */
@@ -77,18 +79,26 @@ public final class EggTestSupport {
                     && level.getEntity(EggHatch.babyId(id)) == null) {
                 Vec3 position = placed.position();
                 placed.discard();
-                return PlacedEggEntity.place(level, position, stack, id)
+                return PlacedEggEntity.place(
+                                level, position, stack, id, placed.getYRot(), placed.getPlacerId())
                         .orElseThrow(
                                 () -> new IllegalStateException("Could not replace egg " + id));
             }
         }
     }
 
-    /** Uses a real item against the arena floor and finds only the newly placed egg. */
+    /**
+     * Uses a real item against the arena floor and finds only the newly placed egg. The player is
+     * not on the server's player list, so the egg has no placer.
+     */
     static PlacedEggEntity useEgg(GameTestHelper helper, ItemStack stack) {
+        return useEgg(helper, helper.makeMockPlayer(GameType.SURVIVAL), stack);
+    }
+
+    /** Does the same with the given player, who is the placer when the server's list has him. */
+    static PlacedEggEntity useEgg(GameTestHelper helper, Player player, ItemStack stack) {
         var type = EntityInit.PLACED_EGG.get();
         var before = Set.copyOf(helper.getEntities(type));
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockPos floor = GenomeGameTests.ANIMAL_POS.below();
         BlockPos absolute = helper.absolutePos(floor);
@@ -105,7 +115,12 @@ public final class EggTestSupport {
 
     /** Uses one egg and finishes its normal successful hatch on the server thread. */
     static Dinosaur hatchEgg(GameTestHelper helper, ItemStack stack) {
-        PlacedEggEntity placed = sureEgg(useEgg(helper, stack));
+        return hatch(helper, useEgg(helper, stack));
+    }
+
+    /** Finishes the normal successful hatch of a placed egg on the server thread. */
+    static Dinosaur hatch(GameTestHelper helper, PlacedEggEntity egg) {
+        PlacedEggEntity placed = sureEgg(egg);
         helper.assertValueEqual(placed.completeHatchNow(), HatchResult.HATCHED, "egg hatch");
         Entity baby = helper.getLevel().getEntity(EggHatch.babyId(placed.getUUID()));
         helper.assertTrue(baby instanceof Dinosaur && baby.isAlive(), "missing hatchling");

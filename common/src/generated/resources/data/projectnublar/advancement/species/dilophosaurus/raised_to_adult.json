@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:husbandry/root",
+  "criteria": {
+    "raised": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.projectnublar.raised_to_adult.description",
+      "with": [
+        {
+          "translate": "entity.projectnublar.dilophosaurus"
+        }
+      ]
+    },
+    "icon": {
+      "id": "projectnublar:stone_dilophosaurus_fossil"
+    },
+    "title": {
+      "translate": "advancements.projectnublar.raised_to_adult.title",
+      "with": [
+        {
+          "translate": "entity.projectnublar.dilophosaurus"
+        }
+      ]
+    }
+  },
+  "requirements": [
+    [
+      "raised"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

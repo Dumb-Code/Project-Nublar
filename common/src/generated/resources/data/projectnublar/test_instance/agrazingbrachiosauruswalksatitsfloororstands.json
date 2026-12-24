@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:agrazingbrachiosauruswalksatitsfloororstands",
+  "function": "projectnublar:agrazingbrachiosauruswalksatitsfloororstands",
+  "max_ticks": 440,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

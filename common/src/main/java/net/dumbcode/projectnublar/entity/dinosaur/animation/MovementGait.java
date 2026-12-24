@@ -41,6 +41,13 @@ public final class MovementGait {
      */
     public static final double MOVING_SPEED = 0.015D;
     /**
+     * The same limit for an animal that swims ({@link #swimTick}). Its slowest stroke, at the steering floor, moves
+     * it 0.0113 blocks per tick (vanilla's water: a tenth of the speed), under the limit of a walk. This is about a
+     * third of that, so a stroke that the body misses does not end the swim clip. It is above 0.003, the motion that
+     * vanilla takes for none, so an animal that floats still does not paddle.
+     */
+    public static final double SWIMMING_SPEED = 0.004D;
+    /**
      * A gait plays at least this many ticks before it changes. It must stay longer than the movement controller's
      * transition ticks ({@link DinoAnimator#MOVEMENT_TRANSITION_TICKS}, 5), for two reasons. A walk or run eases in
      * over those ticks ({@link DinoAnimator#playGait}, Task 56), and during the ease-in GeckoLib blends a stop or a
@@ -62,8 +69,9 @@ public final class MovementGait {
      */
     public static final double MAX_RATE_STEP = 0.05D;
     /**
-     * Most blocks one tick counts in the average (P12a fix round 1). The fastest setting the AI uses is a chase
-     * (modifier 1.5: 0.31 blocks per tick at {@code MOVEMENT_SPEED} 0.25), and a burst tick moves 4/3 of that (0.41).
+     * Most blocks one tick counts in the average (P12a fix round 1). It was made for a chase of 0.31 blocks per tick,
+     * the speed of every species before F2.1, where a burst tick moves 4/3 of that (0.41). Each species now has its own
+     * run ({@code Dinosaur.runModifier}): a Velociraptor runs 0.375, and this cuts its burst ticks.
      * A longer move in one tick is a teleport or a position correction, not a step: it counts as one fast step, so a
      * standing animal walks for the hold and does not run, and the average is back down within a few ticks.
      */
@@ -146,7 +154,19 @@ public final class MovementGait {
     }
 
     /**
-     * One client tick.
+     * One client tick of an animal that swims: as {@link #tick}, but it moves from {@link #SWIMMING_SPEED} on.
+     *
+     * @param groundSpeed horizontal blocks moved on this tick
+     * @param attribute   the animal's {@code MOVEMENT_SPEED} attribute
+     * @param walk        the walk clip
+     * @param run         the run clip, as in {@link #tick}
+     */
+    public void swimTick(double groundSpeed, double attribute, LegClip walk, LegClip run) {
+        advance(groundSpeed, attribute, walk, run, SWIMMING_SPEED);
+    }
+
+    /**
+     * One client tick of an animal that does not swim.
      *
      * @param groundSpeed horizontal blocks moved on this tick
      * @param attribute   the animal's {@code MOVEMENT_SPEED} attribute
@@ -154,9 +174,13 @@ public final class MovementGait {
      * @param run         the run clip (the walk clip for a species that plays its walk for a run)
      */
     public void tick(double groundSpeed, double attribute, LegClip walk, LegClip run) {
+        advance(groundSpeed, attribute, walk, run, MOVING_SPEED);
+    }
+
+    private void advance(double groundSpeed, double attribute, LegClip walk, LegClip run, double movingSpeed) {
         this.groundSpeed += SMOOTHING * (Math.min(groundSpeed, MAX_GROUND_SPEED) - this.groundSpeed);
         Gait wanted;
-        if (this.groundSpeed < MOVING_SPEED) {
+        if (this.groundSpeed < movingSpeed) {
             wanted = Gait.IDLE;
         } else {
             wanted = RunGait.running(this.gait == Gait.RUN, this.groundSpeed, attribute) ? Gait.RUN : Gait.WALK;

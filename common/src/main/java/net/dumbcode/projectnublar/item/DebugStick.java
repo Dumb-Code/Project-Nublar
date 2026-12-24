@@ -1,7 +1,8 @@
 package net.dumbcode.projectnublar.item;
 
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Dominance;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
@@ -11,8 +12,8 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,7 +34,9 @@ import java.util.stream.Collectors;
 /**
  * The lead's in-game probe. Its combos (none hurts the animal):
  * <ul>
- *   <li><b>Use on a dinosaur</b> (stick in the main hand): the info dump in chat and the log.</li>
+ *   <li><b>Use on a dinosaur</b> (stick in the main hand): its most urgent need and its
+ *       activity above the hotbar, and the info dump in chat and the log. Only a creative player or
+ *       a player with permission level 2 gets them, and nobody else sees them.</li>
  *   <li><b>Sneak-use on a dinosaur</b> (main hand): the herd travel spacing toggle (tight everywhere, or open in the open).</li>
  *   <li><b>Use on a dinosaur with the stick in the off hand</b>, main hand empty, sneaking or not: the herd
  *       debug visuals of that animal's herd on or off ({@code HerdDebugVisuals}; "Herd visuals: on/off").
@@ -42,6 +45,9 @@ import java.util.stream.Collectors;
  * </ul>
  */
 public class DebugStick extends Item {
+
+    /** The line above the hotbar; its arguments are the names of the need and of the activity. */
+    public static final String STATUS_KEY = "debug.projectnublar.status";
 
     public DebugStick(Properties properties) {
         super(properties);
@@ -73,8 +79,9 @@ public class DebugStick extends Item {
             return InteractionResult.SUCCESS;
         }
         if(interactionTarget instanceof Dinosaur dinosaur) {
-            if (!dinosaur.level().isClientSide()) {
+            if (!dinosaur.level().isClientSide() && mayRead(player)) {
                 ServerLevel level = (ServerLevel) dinosaur.level();
+                player.sendOverlayMessage(statusLine(dinosaur));
                 List<String> lines = new ArrayList<>();
                 lines.add(dinosaur.getName().getString() + " #" + dinosaur.getId() + " at " + dinosaur.blockPosition().toShortString());
                 DinoGroup group = GroupManager.groupOf(dinosaur);
@@ -107,14 +114,26 @@ public class DebugStick extends Item {
                         + ", next hunger tick in " + dinosaur.ticksToNextHungerTick() + " ticks");
                 lines.add(riskBehaviourLine(dinosaur));
 
-                MinecraftServer server = level.getServer();
                 for (String line : lines) {
-                    server.getPlayerList().broadcastSystemMessage(Component.literal(line), false);
+                    player.sendSystemMessage(Component.literal(line));
                     Constants.LOG.info("[debug stick] {}", line);
                 }
             }
         }
         return super.interactLivingEntity(stack, player, interactionTarget, usedHand);
+    }
+
+    /** Whether a use on an animal tells this player anything. */
+    private static boolean mayRead(Player player) {
+        return player.isCreative()
+                || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+
+    /** The need and the activity from the two synced bytes, as a client has them too. */
+    private static Component statusLine(Dinosaur dinosaur) {
+        return Component.translatable(STATUS_KEY,
+                UrgentNeed.textOf(dinosaur.getEntityData().get(Dinosaur.URGENT_NEED)),
+                DinoActivity.textOf(dinosaur.getEntityData().get(Dinosaur.ACTIVITY)));
     }
 
     /**

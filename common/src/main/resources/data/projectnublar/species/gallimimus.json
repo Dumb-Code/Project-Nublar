@@ -1,8 +1,9 @@
 {
-  "_basis": "entity_type: the registered entity id. clade absent: no source names it.",
+  "_basis": "entity_type: the registered entity id. clade: D963, the lead's decision of 2026-12-21, a name of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8).",
   "entity_type": "projectnublar:gallimimus",
+  "clade": "ornithomimosaurid",
   "stats": {
-    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 8 minutes.",
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 8 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed.",
     "max_health": 40,
     "health_regen_ticks_per_half_heart": 240,
     "attack_damage": 3,
@@ -31,7 +32,7 @@
     "incubation_minutes": 30
   },
   "growth": {
-    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of GallimimusEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
+    "_basis": "growth_days: D154. base_height_blocks: today's value, unchanged: the height of the animal for mass, water and the size ratio. The hitbox is the herd box of GallimimusEntity, 1.2 x 2.6 blocks. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
     "growth_days": 31,
     "base_height_blocks": 3.3,
     "young_size_ratios": {
@@ -39,8 +40,15 @@
       "infant": 0.32
     }
   },
+  "body": {
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): about the upper third of the trunk is dry in the main idle and in the swim clip, and the nostrils stay at least 0.1 blocks above the water. wade_share: under the value of the class, so that an adult 8 % above base height still swims in water 2 blocks deep: only a swimmer can climb out over a bank. acceleration_ticks absent: the value of the class (D758).",
+    "weight_class": "light",
+    "adult_mass_kg": 600,
+    "wade_share": 0.52,
+    "waterline": 0.64
+  },
   "behaviour": {
-    "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: today's value (L10). follow_range, view_cone_degrees and attack_reach absent: no value yet (L5).",
+    "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: D964, the lead's decision of 2026-12-21. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. cornered_defence: D711. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
     "activity_window": "diurnal",
     "shifted_sleep_windows": [
       {"start": 17000, "end": 21000},
@@ -52,7 +60,17 @@
     "personal_space_radius": 5,
     "intelligence_rating_min": 2,
     "intelligence_rating_max": 3,
-    "tracking_range_chunks": 10
+    "tracking_range_chunks": 10,
+    "blind_spot_degrees": 0,
+    "cornered_defence": true,
+    "lead_snap_distance": 12
+  },
+  "movement": {
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. two_block_jump: D754. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3).",
+    "walk_speed": 2.8,
+    "run_speed": 8.6,
+    "hatchling_turn_rate_deg_per_tick": 20,
+    "two_block_jump": true
   },
   "diet": {
     "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/gallimimus.json; it replaces the 1.20.1 diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",

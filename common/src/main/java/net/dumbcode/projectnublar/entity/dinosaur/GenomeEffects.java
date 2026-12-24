@@ -4,10 +4,15 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
+import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.EditingConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.config.RuleReloads;
+import net.dumbcode.projectnublar.config.SpeciesCoreConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -17,16 +22,17 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Turns an animal's genome into its stats: the one rebuild of its derived stats (F1.5). The
- * effective value of a stat is the species base × {@code (1 + gene % ÷ 100)} × the growth factor ×
+ * effective value of a stat is the species base × {@code (1 + gene % ÷ 100)} × the growth share ×
  * the clone variation ({@link #effective}).
  *
- * <p>{@link #apply} runs on the server on a change only, never per tick: the animal's first server
- * tick, a new genome ({@code Dinosaur.setDinoData}), a data pack reload and a growth stage change.
- * It keeps an {@link EffectStamp} of what it read; with an equal stamp it does no work and writes
- * no attribute, and the animal keeps the same {@link GeneFactors} object. A rebuild always sets a
- * new one. A client builds only the factors, from the synced genome ({@link #refreshFactors}) and
- * again when its gene table changes ({@link #followGeneTable}), so its size reads match the
- * server's.
+ * <p>{@link #apply} runs on the server when a new genome is set ({@code Dinosaur.setDinoData}), and
+ * the growth pass runs the same rebuild for everything else that changes a stat: the first server
+ * tick, a data pack or config reload and the growth of the animal ({@link #applyInPass}). It keeps
+ * an {@link EffectStamp} of what it read; with an equal stamp it does no work and writes no
+ * attribute, and the animal keeps the same {@link GeneFactors} object. A rebuild sets a new one; a
+ * new growth step alone keeps it and writes only the stats that grow. A client builds only the
+ * factors, from the synced genome ({@link #refreshFactors}) and again when its gene table changes
+ * ({@link #followGeneTable}), so its reads match the server's.
  *
  * <p>The rules that take a gene's factor to the value that its reader uses are here too: the group
  * capacity, the trust threshold, the fire damage, the Poison time, the oxygen bonus and the jump
@@ -41,9 +47,6 @@ import org.jetbrains.annotations.Nullable;
 public final class GenomeEffects {
     /** The species generation before the first data pack load: no record is loaded. */
     private static final int NOT_LOADED = 0;
-
-    /** The growth factor of every stat in F1.5 ({@link #growthFactor}). */
-    private static final double NO_GROWTH_CURVE = 1.0;
 
     private static final double PERCENT = 100.0;
 
@@ -73,32 +76,35 @@ public final class GenomeEffects {
     }
 
     /**
-     * Returns a stat's effective value: {@code speciesBase × (1 + genePercent ÷ 100) × growthFactor
+     * Returns a stat's effective value: {@code speciesBase × (1 + genePercent ÷ 100) × growthShare
      * × variation}, never below 0 ({@link GeneFactors#factorOf}).
      *
      * @param speciesBase the species' value of the stat
      * @param genePercent the gene's percent delta
-     * @param growthFactor the growth factor of the stat, 1 for an adult
+     * @param growthShare the share of the adult value at the animal's age, 1 for an adult
      * @param variation the stat's rolled variation, 1 for none
      * @return the effective value
      */
     public static double effective(
-            double speciesBase, double genePercent, double growthFactor, double variation) {
-        return speciesBase * GeneFactors.factorOf(genePercent, variation) * growthFactor;
+            double speciesBase, double genePercent, double growthShare, double variation) {
+        return speciesBase * GeneFactors.factorOf(genePercent, variation) * growthShare;
     }
 
     /**
      * Server: rebuilds the animal's derived stats from its genome when its stamp changed. It sets
-     * the gene factors and every attribute that the species record and the genome give ({@link
-     * DinoNeedsUtils#applySpeciesAttributes}), and the size ({@code Dinosaur.updateScale}); health
-     * is cut to a lower maximum. The health regen gene sets no attribute: {@link #tickRegen} reads
-     * its factor from the gene factors each tick.
+     * the gene factors and every attribute that the species record, the genome and the growth
+     * fraction give ({@link DinoNeedsUtils#applySpeciesAttributes}). The animal keeps its missing
+     * health points under a new maximum ({@code Dinosaur.withHealthKept}). The health regen gene
+     * sets no attribute: {@link #tickRegen} reads its factor from the gene factors each tick.
      *
-     * <p>Returns at once, and leaves the stamp unset so the next call tries again, while the
+     * <p>It does not change the size: the next growth pass sees the new factors, gives the body its
+     * new size and calls the growth-step hook ({@link GrowthPass}).
+     *
+     * <p>Returns at once, and leaves the stamp unset so the next pass tries again, while the
      * species records are not loaded. With no gene data (an empty gene table) it still sets the
-     * species stats and the size, as before F1.5, with every gene factor 1: only the gene part
-     * waits, for the data pack reload that brings gene data and a new stamp. With an equal stamp it
-     * writes nothing.
+     * species stats, as before F1.5, with every gene factor 1: only the gene part waits, for the
+     * data pack reload that brings gene data and a new stamp. With an equal stamp it writes
+     * nothing.
      *
      * @param animal the animal
      * @throws NullPointerException if {@code animal} is null
@@ -109,19 +115,118 @@ public final class GenomeEffects {
         if (animal.level().isClientSide()) {
             throw new IllegalStateException("GenomeEffects.apply runs on the server only");
         }
+        if (rebuild(animal, animal.getGrowthFraction())) {
+            animal.growth().markRefreshDue();
+        }
+    }
+
+    /**
+     * Server, the growth pass only: gives the animal the stats of its growth and of the rules now.
+     * The stats rise in steps ({@link GrowthCurve#statFraction}), so most passes of a growing
+     * animal, and every pass of an adult, are a few compares, allocate nothing and send nothing.
+     * When only the step is new, it writes the four stats that grow and keeps the gene factors.
+     *
+     * @param animal the animal
+     * @param fraction the growth fraction of this pass
+     * @return whether the stats were set again
+     */
+    static boolean applyInPass(Dinosaur animal, double fraction) {
+        EffectStamp stamp = animal.effectStamp();
+        boolean scaleMode = animal.getEntityData().get(Dinosaur.SCALE_MODE);
+        if (stamp == null
+                || !stamp.hasRules(SpeciesRegistry.generation(), RuleReloads.count(), scaleMode)) {
+            return rebuild(animal, fraction);
+        }
+        double statFraction = GrowthCurve.statFraction(fraction);
+        if (Double.compare(stamp.growthFraction(), statFraction) == 0) {
+            return false;
+        }
+        GeneFactors factors = animal.geneFactors();
+        animal.setGenomeEffects(stamp.withGrowthFraction(statFraction), factors);
+        animal.withHealthKept(
+                () -> applyGrowingStats(animal, animal.getSpeciesData(), factors, statFraction));
+        return true;
+    }
+
+    /** Sets every stat again when the stamp changed; returns whether it did. */
+    private static boolean rebuild(Dinosaur animal, double fraction) {
         int generation = SpeciesRegistry.generation();
         if (generation == NOT_LOADED) {
-            return;
+            return false;
         }
-        EffectStamp stamp = stampOf(animal, generation);
+        EffectStamp stamp = stampOf(animal, generation, fraction);
         if (stamp.equals(animal.effectStamp())) {
-            return;
+            return false;
         }
         GeneFactors factors = factorsOf(stamp);
         animal.setGenomeEffects(stamp, factors);
-        DinoNeedsUtils.applySpeciesAttributes(
-                animal, animal.getSpeciesData(), factors, growthFactor());
-        animal.updateScale();
+        animal.withHealthKept(() ->
+                DinoNeedsUtils.applySpeciesAttributes(
+                        animal, animal.getSpeciesData(), factors, stamp.growthFraction()));
+        return true;
+    }
+
+    /**
+     * Server: makes the gene factors of an animal that has not ticked yet, for its first size
+     * ({@code GrowthPass.firstSize}). It writes no attribute and leaves the animal with no stamp,
+     * so the next pass sets every stat.
+     *
+     * @param animal the animal
+     */
+    static void readFactors(Dinosaur animal) {
+        int generation = SpeciesRegistry.generation();
+        animal.setGeneFactorsOnly(
+                generation == NOT_LOADED
+                        ? GeneFactors.NEUTRAL
+                        : factorsOf(stampOf(animal, generation, animal.getGrowthFraction())));
+    }
+
+    /**
+     * Server: sets the four attributes that follow the growth of an animal, each base value only
+     * where it differs: {@code MAX_HEALTH} from {@code stats.max_health}, the health gene and
+     * {@link GrowthCurve#healthShare}; {@code ATTACK_DAMAGE} and {@code ARMOR} from {@code
+     * attack_damage} and {@code defense}, their genes and {@link GrowthCurve#linearShare}; and
+     * {@code MOVEMENT_SPEED} from the species' {@code movement.walk_speed} ({@link
+     * Dinosaur#BASE_MOVEMENT_SPEED} for a species with none) and one square root over the speed
+     * gene and the ground speed share, because the ground speed rises with the square of the
+     * attribute: a gene of +30 % gives 30 % more speed on land. The shares at birth come from the
+     * {@code growth} block of the server config.
+     *
+     * @param animal the animal
+     * @param data its species record
+     * @param genes the animal's gene factors
+     * @param fraction the growth fraction that the stats use, 0 at birth to 1 for an adult
+     * @throws IllegalStateException if the animal lacks one of these attributes
+     */
+    public static void applyGrowingStats(
+            Dinosaur animal, SpeciesData data, GeneFactors genes, double fraction) {
+        SpeciesData.Stats stats = data.stats();
+        SpeciesCoreConfig config = NublarConfig.species();
+        double healthShare = GrowthCurve.healthShare(fraction, config.hatchlingHealthShare());
+        double attackShare = GrowthCurve.linearShare(fraction, config.hatchlingAttackShare());
+        double ageSpeedShare = GrowthCurve.linearShare(fraction, config.hatchlingSpeedShare());
+        double groundSpeedShare = genes.factor(GeneInit.SPEED.get()) * ageSpeedShare;
+        double adultSpeed =
+                data.movement()
+                        .walkSpeed()
+                        .map(MassRules::speedAttribute)
+                        .orElse(Dinosaur.BASE_MOVEMENT_SPEED);
+        DinoNeedsUtils.setBaseValue(
+                animal,
+                Attributes.MAX_HEALTH,
+                stats.maxHealth() * genes.factor(GeneInit.HEALTH.get()) * healthShare);
+        DinoNeedsUtils.setBaseValue(
+                animal,
+                Attributes.ATTACK_DAMAGE,
+                stats.attackDamage() * genes.factor(GeneInit.STRENGTH.get()) * attackShare);
+        DinoNeedsUtils.setBaseValue(
+                animal,
+                Attributes.ARMOR,
+                stats.defense() * genes.factor(GeneInit.DEFENSE.get()) * attackShare);
+        DinoNeedsUtils.setBaseValue(
+                animal,
+                Attributes.MOVEMENT_SPEED,
+                adultSpeed * MassRules.attributeFactor(groundSpeedShare));
     }
 
     /**
@@ -133,7 +238,8 @@ public final class GenomeEffects {
      * @param animal the animal
      */
     static void refreshFactors(Dinosaur animal) {
-        EffectStamp stamp = stampOf(animal, SpeciesRegistry.generation());
+        EffectStamp stamp =
+                stampOf(animal, SpeciesRegistry.generation(), animal.getGrowthFraction());
         if (stamp.equals(animal.effectStamp())) {
             return;
         }
@@ -166,11 +272,13 @@ public final class GenomeEffects {
         return stamp == null ? EffectStamp.currentGenesLoaded() : !stamp.hasCurrentGenes();
     }
 
-    private static EffectStamp stampOf(Dinosaur animal, int generation) {
+    /** The stamp of an animal of this growth fraction, with the last stat step in it. */
+    private static EffectStamp stampOf(Dinosaur animal, int generation, double fraction) {
         return EffectStamp.of(
                 generation,
                 animal.getDinoData(),
-                animal.getGrowthStage(),
+                GrowthCurve.statFraction(fraction),
+                RuleReloads.count(),
                 animal.getEntityData().get(Dinosaur.SCALE_MODE));
     }
 
@@ -184,14 +292,6 @@ public final class GenomeEffects {
             return GeneFactors.NEUTRAL;
         }
         return GeneFactors.of(stamp.genome(), stamp.genes(), gates(), risk());
-    }
-
-    /**
-     * The growth factor of each stat: 1 in F1.5. F2.1 owns the growth curve, from a hatchling's
-     * value to 1, and sets it here.
-     */
-    private static double growthFactor() {
-        return NO_GROWTH_CURVE;
     }
 
     /** The server file's edit gates, or their defaults while no server file is loaded. */
@@ -228,7 +328,7 @@ public final class GenomeEffects {
      * @return the capacity, 1 or more
      */
     public static int groupCapacity(int groupSizeMax, double factor) {
-        return (int) Math.max(1, Math.round(groupSizeMax * factor));
+        return Math.clamp(Math.round(groupSizeMax * factor), 1, Integer.MAX_VALUE);
     }
 
     /**

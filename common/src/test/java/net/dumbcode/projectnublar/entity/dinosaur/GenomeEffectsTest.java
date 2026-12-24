@@ -69,7 +69,7 @@ class GenomeEffectsTest {
                     entry("strength", "ATTACK_DAMAGE (Task 6)"),
                     entry("defense", "ARMOR (Task 6)"),
                     entry("speed", "MOVEMENT_SPEED (Task 6)"),
-                    entry("size", "SCALE, BodyFit and Dominance"),
+                    entry("size", "the adult height (GrowthPass), BodyFit and Dominance"),
                     entry("health_regen", "the natural heal interval (F1.5b Task 15)"),
                     entry("stomach_capacity", "the hunger fall per day"),
                     entry("eat_rate", "value only: F2.4 (the bite time)"),
@@ -134,6 +134,8 @@ class GenomeEffectsTest {
         assertEquals(8, GenomeEffects.groupCapacity(6, 1.25));
         assertEquals(1, GenomeEffects.groupCapacity(6, 0.1));
         assertEquals(1, GenomeEffects.groupCapacity(6, 0));
+        // Not -1: the rounded number has more bits than an int.
+        assertEquals(Integer.MAX_VALUE, GenomeEffects.groupCapacity(6, 1.0E300));
     }
 
     @Test
@@ -307,23 +309,24 @@ class GenomeEffectsTest {
     @Test
     void anAnimalFollowsANewGeneTableOnce() {
         GeneTable.publishLoaded(Map.of(EntityTypes.BEE, BEE));
-        EffectStamp stamp = EffectStamp.of(1, editedGenome(), 4, true);
+        EffectStamp stamp = EffectStamp.of(1, editedGenome(), 1, 0, true);
         assertFalse(GenomeEffects.followsAnotherTable(stamp));
 
         GeneTable.acceptSynced(Map.of(EntityTypes.BEE, BEE));
         assertTrue(GenomeEffects.followsAnotherTable(stamp));
-        assertFalse(GenomeEffects.followsAnotherTable(EffectStamp.of(1, editedGenome(), 4, true)));
+        assertFalse(
+                GenomeEffects.followsAnotherTable(EffectStamp.of(1, editedGenome(), 1, 0, true)));
     }
 
     @Test
     void aReloadThatRemovesTheGeneDataMakesTheFactorsNeutral() {
         GeneTable.publishLoaded(Map.of(EntityTypes.BEE, BEE));
-        EffectStamp loaded = EffectStamp.of(1, editedGenome(), 4, true);
+        EffectStamp loaded = EffectStamp.of(1, editedGenome(), 1, 0, true);
         assertEquals(1.3, GenomeEffects.factorsOf(loaded).factor(SPEED), TOLERANCE);
 
         GeneTable.publishLoaded(Map.of());
         assertTrue(GenomeEffects.followsAnotherTable(loaded));
-        EffectStamp empty = EffectStamp.of(1, editedGenome(), 4, true);
+        EffectStamp empty = EffectStamp.of(1, editedGenome(), 1, 0, true);
         assertSame(GeneFactors.NEUTRAL, GenomeEffects.factorsOf(empty));
     }
 

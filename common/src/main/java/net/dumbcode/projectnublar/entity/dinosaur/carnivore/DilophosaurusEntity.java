@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.carnivore;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
 public class DilophosaurusEntity extends CarnivoreDinosaur {
@@ -15,14 +14,13 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
     private static final float ADULT_SCALE_OFFSET = 0.84F;
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
-     * "Part counts and boxes", line 194: 0.56 at render scale 0.5, brought to scale 0.84. Used only with the scale
-     * attribute on.
+     * "Part counts and boxes", line 194: 0.56 at render scale 0.5, brought to scale 0.84. Used in both size modes.
      */
     private static final float BOX_WIDTH = 0.94F;
     /**
      * Corrected adult box height, in blocks: the rest-pose model height 57.4 units (3.59 blocks) times render scale 0.84,
      * frill folded. It replaces the open-frill height of
-     * {@code docs/codebase-analysis.md}, "Model heights", line 2784. Used only with the scale attribute on.
+     * {@code docs/codebase-analysis.md}, "Model heights", line 2784. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 3.01F;
     /**
@@ -31,8 +29,14 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
      * for view culling.
      */
     private static final float MODEL_REACH = 4.915F;
-    /** Drawn model top, in blocks at render scale 1: the same measurement's highest vertex (the frill). */
+    /**
+     * Drawn model top for the view culling, in blocks at render scale 1: the highest vertex with the frill open, as
+     * the model rested before its frill was folded. It stays, because the raised snout of {@code call} and
+     * {@code sniffair} comes to 5.3 blocks, more than the culling margin over {@link #STANDING_TOP} holds.
+     */
     private static final float MODEL_TOP = 4.248F;
+    /** Top of the model in its bind pose, in blocks at render scale 1: the crests, with the frill folded. */
+    private static final float STANDING_TOP = 3.588F;
     /** {@link #modelBounds()}: built once, as the renderer reads it every frame. */
     private static final EntityDimensions MODEL_BOUNDS = EntityDimensions.scalable(2 * MODEL_REACH, MODEL_TOP);
 
@@ -45,9 +49,13 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
         return ADULT_SCALE_OFFSET;
     }
 
+    /**
+     * The adult hitbox, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
+     * the rest factor, and vanilla multiplies it by the {@code SCALE} attribute.
+     */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH / ADULT_SCALE_OFFSET, BOX_HEIGHT / ADULT_SCALE_OFFSET);
+        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     }
 
     @Override
@@ -55,14 +63,8 @@ public class DilophosaurusEntity extends CarnivoreDinosaur {
         return MODEL_BOUNDS;
     }
 
-    // TODO(BUG): calls super.canTarget(...) but ignores the result, reducing this species to
-    // revenge-only targeting.
     @Override
-    public boolean canTarget(LivingEntity target) {
-        super.canTarget(target);
-        if(this.getLastAttacker() != target ){
-            return false;
-        }
-        return target.getVehicle() != this;
+    protected float standingTop() {
+        return STANDING_TOP;
     }
 }

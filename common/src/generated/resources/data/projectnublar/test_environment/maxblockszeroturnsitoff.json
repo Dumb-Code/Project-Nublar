@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "movement.reverse.max_blocks",
+  "value": "0"
+}

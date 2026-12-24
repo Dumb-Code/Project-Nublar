@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alongjumpgapintheconfigholdsthenextjump",
+  "function": "projectnublar:alongjumpgapintheconfigholdsthenextjump",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

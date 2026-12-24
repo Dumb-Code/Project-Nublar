@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "water.calm_swim_drain_share",
+  "value": "0.25"
+}

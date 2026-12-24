@@ -187,7 +187,10 @@ public final class HealingGameTests {
                 record.fossil(),
                 record.movement(),
                 record.look(),
-                record.carriedOver());
+                record.carriedOver(),
+                record.body(),
+                record.mouth(),
+                record.bodyProfile());
     }
 
     /**

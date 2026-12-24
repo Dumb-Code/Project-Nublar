@@ -5,8 +5,8 @@ import net.dumbcode.projectnublar.machine.MachineLookupCache;
 import net.dumbcode.projectnublar.platform.Services;
 
 /**
- * Registers the server data listeners for gene data, diets, fossil sets, species records and
- * animal cards, and the listener that clears the machine lookup caches
+ * Registers the server data listeners for gene data, diets, fossil sets, weight classes, species
+ * records and animal cards, and the listener that clears the machine lookup caches
  * ({@link MachineLookupCache}) on each data pack load.
  */
 public final class NublarReloadListeners {
@@ -17,6 +17,10 @@ public final class NublarReloadListeners {
         Services.PLATFORM.registerServerReloadListener(Constants.modLoc("diet"), new DietReloadListener());
         Services.PLATFORM.registerServerReloadListener(Constants.modLoc("fossil_sets"),
                 new FossilSetReloadListener());
+        // Before the species, which name a weight class: NeoForge keeps this order. Fabric needs
+        // the ordering line in ProjectNublarFabric.
+        Services.PLATFORM.registerServerReloadListener(Constants.modLoc("weight_classes"),
+                new WeightClassReloadListener());
         Services.PLATFORM.registerServerReloadListener(Constants.modLoc("species"),
                 new SpeciesReloadListener());
         Services.PLATFORM.registerServerReloadListener(Constants.modLoc("animal_card"),

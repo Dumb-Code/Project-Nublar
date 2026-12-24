@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,7 +36,10 @@ import java.util.function.Supplier;
 /** The item, block, biome and entity type tags of the mod. */
 public class ModTagProvider {
 
-    /** The item tags: sugar, bone matter, feeder meat, plant matter and light blocks. */
+    /**
+     * The item tags: sugar, bone matter, feeder meat, plant matter, the dinosaur meats and light
+     * blocks.
+     */
     public static class ItemTag extends TagsProvider<Item>{
 
         public ItemTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
@@ -56,6 +60,13 @@ public class ModTagProvider {
                     .sorted(Comparator.comparing(
                             item -> BuiltInRegistries.ITEM.getKey(item.asItem()).toString()))
                     .toArray(ItemLike[]::new));
+            for (ItemInit.Meat meat : ItemInit.MEATS) {
+                Item raw = meat.raw().get();
+                Item cooked = meat.cooked().get();
+                populateTag(Tags.Items.FOODS_RAW_MEAT, raw);
+                populateTag(Tags.Items.FOODS_COOKED_MEAT, cooked);
+                populateTag(ItemTags.MEAT, raw, cooked);
+            }
 
             populateTag(TagInit.LIGHT_BLOCKS, Items.LANTERN, Items.SOUL_LANTERN,
                     Items.REDSTONE_LAMP, Items.GLOWSTONE, Items.OCHRE_FROGLIGHT,
@@ -73,7 +84,10 @@ public class ModTagProvider {
         }
     }
 
-    /** The block tags: sandstone ore replaceables, and every fossil block mineable with a pickaxe. */
+    /**
+     * The block tags: sandstone ore replaceables, thin water covers, and every fossil block
+     * mineable with a pickaxe.
+     */
     public static class BlockTag extends TagsProvider<Block>{
 
         public BlockTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
@@ -83,6 +97,7 @@ public class ModTagProvider {
         @Override
         protected void addTags(HolderLookup.Provider pProvider) {
             populateTag(TagInit.SANDSTONE_ORE_REPLACEABLES, () -> Blocks.SANDSTONE);
+            populateTag(TagInit.THIN_WATER_COVER, () -> Blocks.LILY_PAD);
             for (Block ore : FossilBlocks.amberOres()) {
                 tag(BlockTags.MINEABLE_WITH_PICKAXE)
                         .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());

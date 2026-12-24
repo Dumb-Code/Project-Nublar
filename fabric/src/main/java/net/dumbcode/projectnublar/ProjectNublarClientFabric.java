@@ -5,6 +5,7 @@ import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthClock;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -74,7 +75,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
  *
  * <p>It also registers screens, colour layers, gene widgets, block tints, item model properties,
  * HUD and key bindings, recipe and payload receivers, and the disconnect hook that clears
- * server data and cached dye colours.
+ * server data, the growth clock and cached dye colours.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -156,8 +157,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
 
     /**
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
-     * species projection, the animal cards and the gene data, so the next world loads with its own
-     * values.
+     * species projection, the animal cards, the gene data and the growth clock's skipped ticks, so
+     * the next world loads with its own values.
      * It also clears the machines' dye colours ({@link MachineDyeCache#clear}).
      */
     private static void forgetServerData() {
@@ -166,6 +167,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
         GeneTable.clearSynced();
+        GrowthClock.clearSynced();
         MachineDyeCache.client().clear();
     }
 

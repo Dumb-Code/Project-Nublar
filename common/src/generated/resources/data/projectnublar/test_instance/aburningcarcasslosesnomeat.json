@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:aburningcarcasslosesnomeat",
+  "max_ticks": 140,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:inalakewithnobankitkeepsitsgoalandsearchesonceper200ticks",
+  "function": "projectnublar:inalakewithnobankitkeepsitsgoalandsearchesonceper200ticks",
+  "max_ticks": 1400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

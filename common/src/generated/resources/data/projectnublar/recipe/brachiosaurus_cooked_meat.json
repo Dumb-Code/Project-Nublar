@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "experience": 0.35,
+  "ingredient": "projectnublar:brachiosaurus_raw_meat",
+  "result": {
+    "id": "projectnublar:brachiosaurus_cooked_meat"
+  }
+}

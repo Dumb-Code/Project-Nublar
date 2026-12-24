@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alabhatchlingpushedtwelveblocksoutwalksbackinside",
+  "function": "projectnublar:alabhatchlingpushedtwelveblocksoutwalksbackinside",
+  "max_ticks": 460,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

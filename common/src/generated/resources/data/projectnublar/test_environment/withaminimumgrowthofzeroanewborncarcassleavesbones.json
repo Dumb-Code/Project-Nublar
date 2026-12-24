@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "body.remains_min_growth",
+  "value": "0"
+}

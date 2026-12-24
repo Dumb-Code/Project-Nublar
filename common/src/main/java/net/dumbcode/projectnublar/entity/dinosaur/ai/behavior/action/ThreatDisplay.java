@@ -17,6 +17,8 @@ import java.util.Set;
 // not wired into any activity group. Left unwired on purpose.
 public class ThreatDisplay<E extends Dinosaur> extends DelayedBehaviour<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(1).hasMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES);
+    /** The roar of an adult: 10 is heard 160 blocks away. A younger animal roars at its growth volume of it. */
+    private static final float ADULT_ROAR_VOLUME = 10.0F;
 
     public ThreatDisplay(int delayTicks) {
         super(delayTicks);
@@ -38,7 +40,7 @@ public class ThreatDisplay<E extends Dinosaur> extends DelayedBehaviour<E> {
     @Override
     protected void start(E entity) {
         DinoAnimationUtils.setAnimationState(entity, "roar", true);
-        entity.playSound(SoundInit.TYRANNOSAUR_ROAR.get(), 10,1);
+        entity.playSound(SoundInit.TYRANNOSAUR_ROAR.get(), ADULT_ROAR_VOLUME * entity.growthVolume(), 1);
     }
 
     @Override

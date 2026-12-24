@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:acalfdoesnotwalkintoaparentthatwentupsixblocks",
+  "function": "projectnublar:acalfdoesnotwalkintoaparentthatwentupsixblocks",
+  "max_ticks": 320,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

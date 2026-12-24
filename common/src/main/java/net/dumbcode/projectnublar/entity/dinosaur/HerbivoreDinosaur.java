@@ -10,14 +10,9 @@ public abstract class HerbivoreDinosaur extends Dinosaur {
         super($$0, $$1, flinchAnimLength);
     }
 
-    // TODO(BUG): calls super.canTarget(...) but ignores the result, reducing herbivores to
-    // revenge-only targeting.
+    /** A herbivore attacks only the animal that hurt it, and only if the base rule allows it. */
     @Override
     public boolean canTarget(LivingEntity target) {
-        super.canTarget(target);
-        if(this.getLastAttacker() != target ){
-            return false;
-        }
-        return target.getVehicle() != this;
+        return super.canTarget(target) && this.getLastAttacker() == target;
     }
 }

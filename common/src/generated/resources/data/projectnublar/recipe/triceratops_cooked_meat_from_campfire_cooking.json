@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "cookingtime": 600,
+  "experience": 0.35,
+  "ingredient": "projectnublar:triceratops_raw_meat",
+  "result": {
+    "id": "projectnublar:triceratops_cooked_meat"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aplayerinanotherdimensiongetsittoo",
+  "function": "projectnublar:aplayerinanotherdimensiongetsittoo",
+  "max_ticks": 40,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:asavebetweenafireaspectkillandthecarcasskeepstheflag",
+  "max_ticks": 120,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

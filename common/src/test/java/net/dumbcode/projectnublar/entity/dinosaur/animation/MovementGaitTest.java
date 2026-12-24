@@ -85,6 +85,47 @@ class MovementGaitTest {
     }
 
     @Test
+    void theSlowestStrokeInTheWaterMovesAndAStillFloaterDoesNot() {
+        // The steering floor (speed 0.1125) gives a swimmer 0.0113 blocks per tick. On land that is a stand.
+        double slowest = 0.0113D;
+        assertSame(MovementGait.Gait.WALK, swimming(slowest, 200).gait());
+        assertSame(MovementGait.Gait.IDLE, settled(slowest).gait(), "the limit on land stays");
+        assertSame(MovementGait.Gait.IDLE, swimming(0D, 200).gait());
+        // Vanilla takes a motion under 0.003 for none.
+        assertSame(MovementGait.Gait.IDLE, swimming(0.003D, 200).gait());
+    }
+
+    @Test
+    void aSwimmerThatMissesAStrokeKeepsItsSwim() {
+        // An adult Triceratops as the client saw it: it swims 0.0177 blocks per tick and misses one stroke, twice.
+        double[] steps = {0.0144D, 0.0137D, 0.0156D, 0.0168D, 0.0139D, 0.0133D, 0.0155D, 0.0167D, 0.0173D};
+        MovementGait gait = swimming(0.0177D, 30);
+        for (double step : steps) {
+            for (int i = 0; i < 3; i++) {
+                gait.swimTick(step, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+                assertTrue(gait.moving(), "it stopped at the step " + step);
+            }
+        }
+    }
+
+    @Test
+    void aSwimmerThatStopsEndsItsSwim() {
+        MovementGait gait = swimming(0.0177D, 30);
+        for (int i = 0; i < 2 * MovementGait.HOLD_TICKS; i++) {
+            gait.swimTick(0D, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+        }
+        assertFalse(gait.moving());
+    }
+
+    private static MovementGait swimming(double groundSpeed, int ticks) {
+        MovementGait gait = new MovementGait();
+        for (int i = 0; i < ticks; i++) {
+            gait.swimTick(groundSpeed, ATTRIBUTE, WALK_CLIP, RUN_CLIP);
+        }
+        return gait;
+    }
+
+    @Test
     void startsToWalkOnTheFirstTickFromALongStand() {
         MovementGait gait = settled(0D);
         gait.tick(WALK, ATTRIBUTE, WALK_CLIP, RUN_CLIP);

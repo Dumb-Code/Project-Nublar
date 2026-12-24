@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.herbivore;
 import net.dumbcode.projectnublar.entity.dinosaur.HerbivoreDinosaur;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
 public class BrachiosaurusEntity extends HerbivoreDinosaur {
@@ -15,14 +14,14 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
     /**
      * Corrected adult box width, in blocks: the movement box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
      * "Part counts and boxes", line 192 (the legs spread 3.68 blocks at render scale 2.5, "Notes on the layouts",
-     * line 223), brought to scale 1.61. Used only with the scale attribute on.
+     * line 223), brought to scale 1.61. Used in both size modes.
      */
     private static final float BOX_WIDTH = 2.37F;
     /**
      * Corrected adult box height, in blocks: the posed model height 7.723 (measured from
      * {@code brachiosaurus.geo.json} with the bone and cube rotations applied, highest point the male crest) times
      * render scale 1.61. {@code docs/codebase-analysis.md}, "Model heights", line 2787, lists 7.8; Task 15 confirms
-     * the value with F3+B. Used only with the scale attribute on.
+     * the value with F3+B. Used in both size modes.
      */
     private static final float BOX_HEIGHT = 12.43F;
     /**
@@ -45,22 +44,17 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
         return ADULT_SCALE_OFFSET;
     }
 
+    /**
+     * The adult hitbox, with no render offset in it. {@code Dinosaur.getDefaultDimensions} multiplies it by
+     * the rest factor, and vanilla multiplies it by the {@code SCALE} attribute.
+     */
     @Override
     public EntityDimensions correctedBaseBox() {
-        return EntityDimensions.scalable(BOX_WIDTH / ADULT_SCALE_OFFSET, BOX_HEIGHT / ADULT_SCALE_OFFSET);
+        return EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     }
 
     @Override
     public EntityDimensions modelBounds() {
         return MODEL_BOUNDS;
-    }
-
-    @Override
-    public boolean canTarget(LivingEntity target) {
-        super.canTarget(target);
-        if(this.getLastAttacker() != target ){
-            return false;
-        }
-        return target.getVehicle() != this;
     }
 }
