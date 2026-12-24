@@ -8,7 +8,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.ToDoubleBiFunction;
+import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -40,12 +43,13 @@ import org.lwjgl.glfw.GLFW;
  * The test counts frames and measures the drawn corners; it reads no frame time.
  *
  * <ul>
- *   <li>{@code f24_distance_walk}: a Triceratops 52 blocks away in a narrow view, seen from the
- *       side in the middle of a step: its legs stand apart and its body is whole. {@code _enlarged}
- *       is the middle of the same picture.
- *   <li>{@code f24_distance_back}: a Tyrannosaurus 90 blocks away in a narrow view. It lies on the
- *       ground with its legs under it; it does not stand and is not half way down. {@code
- *       _enlarged} is the middle of the same picture.
+ *   <li>{@code f24_distance_walk}: a Triceratops 52 blocks away, seen from the side in the middle
+ *       of a step: its two front legs stand apart, its two hind legs too, and its body is whole.
+ *       The view is a little narrow, but the animal still counts as a far one, with the pose of a
+ *       far one. {@code _enlarged} is the middle of the same picture.
+ *   <li>{@code f24_distance_back}: a Tyrannosaurus 90 blocks away in a narrow view, right after the
+ *       first frame that shows it again. It lies on the ground with its legs under it; it does not
+ *       stand and is not half way down. {@code _enlarged} is the middle of the same picture.
  *   <li>{@code f24_distance_shadows}: a grown Triceratops, one of half its growth and a hatchling,
  *       from the left to the right, at noon. Each has one round shadow under its body, and a
  *       smaller animal has a smaller one.
@@ -74,6 +78,15 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
     /** The legs go farther than this from one frame to the next, and a held pose never does. */
     private static final double LEG_BLOCKS = 5e-4;
 
+    private static final List<String> FRONT_FEET = List.of("footLeftFront", "footRightFront");
+    private static final List<String> HIND_FEET = List.of("footLeftRear", "footRightRear");
+
+    /** Two feet of a pair are up to 0.9 blocks apart in a step, and side by side between two. */
+    private static final double STEP_BLOCKS = 0.4;
+
+    /** How far from the middle of its picture the walking animal may be. */
+    private static final double PICTURE_BLOCKS = 6;
+
     // A Tyrannosaurus has a step of 40 blocks: its box is 4 blocks.
     private static final double SPYGLASS_BLOCKS = 100;
     private static final float SPYGLASS_FOV = 7;
@@ -81,8 +94,16 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
     private static final int NORMAL_FOV = 70;
     private static final int NARROW_FOV = 30;
 
-    /** An animal that stands still draws a held pose at the very same corners. */
-    private static final double SAME_POSE = 1e-6;
+    /** At 52 blocks the animal looks 33 blocks away or more: it holds poses and does not sway. */
+    private static final int WALK_PICTURE_FOV = 45;
+
+    /** The idle clip turns this bone against the other one, and the breathing sway does not. */
+    private static final String ARM = "bicepLeft";
+
+    private static final String CHEST = "chest";
+
+    /** A held pose moves the arm by the rounding only, and the clip in most frames by more. */
+    private static final double ARM_BLOCKS = 1e-5;
 
     private static final double MOST_FRAMES = 0.8;
 
@@ -98,13 +119,18 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
 
     private static final double AWAY_BLOCKS = 90;
 
-    /** The clip that lies down takes 4 seconds. */
+    /** The clip that lies down. It plays once, and then holds its last frame. */
+    private static final String LIE_DOWN = "rest";
+
+    private static final double LIE_DOWN_SECONDS = 3.96;
+
+    /** Twice as long as that clip. */
     private static final int AWAY_TICKS = 160;
 
     private static final double LYING_SHARE = 0.75;
 
-    /** The most that a lying animal moves in its rest, in the mean of its corners. */
-    private static final double RESTING_BLOCKS = 0.1;
+    /** The clip is 0.075 blocks from its end after 3 seconds, in the mean of the corners. */
+    private static final double SAME_POSE = 0.01;
 
     private static final double SHADOW_TOLERANCE = 0.05;
     private static final double SHADOW_VIEW_BLOCKS = 16;
@@ -231,7 +257,7 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                         });
                 List<Seen> seen = watch(id, WATCHED_FRAMES + 1, WALK);
                 String who = "A Triceratops " + blocks + " blocks away";
-                checkFrames(id, seen, skip, LEG_BLOCKS, 1, who);
+                checkFrames(id, seen, skip, ways(seen, DrawnAnimal::farthest), LEG_BLOCKS, 1, who);
                 for (int i = 1; i < seen.size(); i++) {
                     PlayedClip before = seen.get(i - 1).clip();
                     PlayedClip now = seen.get(i).clip();
@@ -240,17 +266,57 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                             who + " has its walk clip at " + before + " and then at " + now);
                 }
                 if (skip == 1) {
-                    PresentedFrames.until(
-                            this.context,
-                            LIMIT_FRAMES,
-                            "the Triceratops in the middle of the picture",
-                            (client, _) -> EggScene.dinosaur(client.level, id).getX() <= PLACE.x);
-                    setFieldOfView(NARROW_FOV);
-                    photograph("f24_distance_walk");
-                    setFieldOfView(NORMAL_FOV);
+                    photographAStep(id);
                 }
             }
             this.scene.discard(id);
+        }
+
+        /** Takes the picture of the far animal while its feet are apart. */
+        private void photographAStep(UUID id) {
+            setFieldOfView(WALK_PICTURE_FOV);
+            int entity = GameDraws.entityId(this.context, id);
+            ModelBones bones = this.scene.onClient(id, (_, animal) -> ModelBones.of(animal));
+            DrawnFrames layer = GameDraws.start(this.context, id);
+            try {
+                PresentedFrames.until(
+                        this.context,
+                        LIMIT_FRAMES,
+                        "a far Triceratops in the middle of a step",
+                        (client, number) -> {
+                            Dinosaur animal = EggScene.dinosaur(client.level, id);
+                            boolean isFar =
+                                    animal.drawnSkin().poseBand() == 1
+                                            && animal.drawnSkin().swayStrength() == 0;
+                            return isFar
+                                    && Math.abs(animal.getX() - PLACE.x) < PICTURE_BLOCKS
+                                    && GameDraws.inFrame(layer, number).stream()
+                                            .filter(frame -> frame.entityId() == entity)
+                                            .anyMatch(frame -> isStepping(bones, frame.drawn()));
+                        });
+            } finally {
+                this.context.runOnClient(_ -> layer.stop());
+            }
+            photograph("f24_distance_walk");
+            setFieldOfView(NORMAL_FOV);
+        }
+
+        private static boolean isStepping(ModelBones bones, DrawnAnimal drawn) {
+            List<Vec3> body = drawn.corners(0);
+            return Stream.of(FRONT_FEET, HIND_FEET)
+                    .allMatch(pair ->
+                            Math.abs(
+                                            alongTheWay(bones, body, pair.getFirst())
+                                                    - alongTheWay(bones, body, pair.getLast()))
+                                    > STEP_BLOCKS);
+        }
+
+        /** Where a foot is on the way that the animal goes, from the east to the west. */
+        private static double alongTheWay(ModelBones bones, List<Vec3> body, String foot) {
+            return bones.cornersOf(body, Set.of(foot)).stream()
+                    .mapToDouble(Vec3::x)
+                    .average()
+                    .orElseThrow();
         }
 
         /**
@@ -296,15 +362,44 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                     animal.getAnimatableInstanceCache().getManagerForId(animal.getId()), name);
         }
 
+        /** Returns how far something went from each frame to the next one, in blocks. */
+        private static List<Double> ways(
+                List<Seen> seen, ToDoubleBiFunction<DrawnAnimal, DrawnAnimal> way) {
+            List<Double> ways = new ArrayList<>();
+            for (int i = 1; i < seen.size(); i++) {
+                ways.add(way.applyAsDouble(seen.get(i).drawn(), seen.get(i - 1).drawn()));
+            }
+            return ways;
+        }
+
+        /** How far the arm went. The sway moves a body in each frame, also one in a held pose. */
+        private List<Double> armWays(UUID id, List<Seen> seen) {
+            return this.scene.onClient(
+                    id,
+                    (_, animal) -> {
+                        ModelBones bones = ModelBones.of(animal);
+                        return ways(
+                                seen,
+                                (now, before) -> bones.bend(List.of(before, now), ARM, CHEST));
+                    });
+        }
+
         /**
-         * Checks in which frames the animal moved: only in those whose number, with the id of the
-         * animal, is a multiple of the skip and one.
+         * Checks in which frames the animal took a new pose: only in those whose number, with the
+         * id of the animal, is a multiple of the skip and one.
          *
-         * @param blocks a corner that goes farther than this has moved
+         * @param ways how far it went from each frame to the next one
+         * @param blocks an animal that goes farther than this has a new pose
          * @param least the least share of those frames in which it must move
          */
         private void checkFrames(
-                UUID id, List<Seen> seen, int skip, double blocks, double least, String who) {
+                UUID id,
+                List<Seen> seen,
+                int skip,
+                List<Double> ways,
+                double blocks,
+                double least,
+                String who) {
             int entity = GameDraws.entityId(this.context, id);
             int due = 0;
             int moved = 0;
@@ -315,7 +410,7 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                         now.number() == seen.get(i - 1).number() + 1,
                         "The test missed a frame before " + now.number());
                 boolean isDue = (now.number() + entity) % (skip + 1) == 0;
-                boolean hasMoved = now.drawn().farthest(seen.get(i - 1).drawn()) > blocks;
+                boolean hasMoved = ways.get(i - 1) > blocks;
                 due += isDue ? 1 : 0;
                 moved += isDue && hasMoved ? 1 : 0;
                 wrong += !isDue && hasMoved ? 1 : 0;
@@ -356,7 +451,10 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
             return bend;
         }
 
-        /** The first frame that shows the animal again has it on the ground, with no blend. */
+        /**
+         * The first frame that shows the animal again has it on the ground, with no blend, and its
+         * clip at the last frame: it lay down while no frame drew it.
+         */
         void anAnimalThatLayDownUnseenLies() {
             standAway(AWAY_BLOCKS);
             UUID id = add(Body.TYRANNOSAURUS, PLACE);
@@ -364,27 +462,30 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
             DrawnAnimal standing = GameDraws.ofAnimal(this.context, id, 1).getFirst();
             DrawnFrames layer = GameDraws.start(this.context, id);
             DrawnAnimal[] back = {null};
+            PlayedClip[] clip = {null};
             try {
                 this.context.runOnClient(Run::turnRound);
                 PresentedFrames.pass(this.context, 2);
                 this.context.runOnClient(_ -> layer.take());
                 this.scene.change(
-                        id, animal -> animal.getEntityData().set(Dinosaur.IS_RESTING_STATE, true));
+                        id, animal -> animal.getEntityData().set(Dinosaur.IS_SITTING_STATE, true));
+                setFieldOfView(NARROW_FOV);
                 this.context.waitTicks(AWAY_TICKS);
                 int unseen = this.context.computeOnClient(_ -> layer.take().size());
                 require(unseen == 0, "The animal was drawn " + unseen + " times while away");
-                boolean isResting = this.scene.onClient(id, (_, animal) -> animal.isResting());
-                require(isResting, "The client does not know that the animal rests");
+                boolean isSitting = this.scene.onClient(id, (_, animal) -> animal.isSitting());
+                require(isSitting, "The client does not know that the animal lies down");
 
                 this.context.runOnClient(Run::turnRound);
                 PresentedFrames.until(
                         this.context,
                         LIMIT_FRAMES,
                         "the animal back in view",
-                        (_, number) -> {
+                        (client, number) -> {
                             for (Frame frame : GameDraws.inFrame(layer, number)) {
                                 if (frame.entityId() == entity) {
                                     back[0] = frame.drawn();
+                                    clip[0] = clipOf(client, id, LIE_DOWN);
                                     return true;
                                 }
                             }
@@ -394,22 +495,30 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                 this.context.runOnClient(_ -> layer.stop());
             }
 
-            PresentedFrames.pass(this.context, WATCHED_FRAMES);
-            DrawnAnimal later = GameDraws.ofAnimal(this.context, id, 1).getFirst();
-            double top = back[0].top() / standing.top();
-            double way = back[0].mean(later);
-            Constants.LOG.info(
-                    "Playtest: back in view at {} of its height, {} blocks from its rest",
-                    top,
-                    way);
-            require(later.top() < LYING_SHARE * standing.top(), "The animal never lay down");
-            this.scene.check(top < LYING_SHARE, "Back in view it is " + top + " of its height");
-            this.scene.check(way < RESTING_BLOCKS, "Back in view it is " + way + " blocks off");
-
-            setFieldOfView(NARROW_FOV);
             photograph("f24_distance_back");
             setFieldOfView(NORMAL_FOV);
+            checkBack(id, standing, back[0], clip[0]);
             this.scene.discard(id);
+        }
+
+        /** Compares the first frame back with the animal as it stood, and as it lies later. */
+        private void checkBack(
+                UUID id, DrawnAnimal standing, DrawnAnimal back, @Nullable PlayedClip clip) {
+            PresentedFrames.pass(this.context, WATCHED_FRAMES);
+            DrawnAnimal later = GameDraws.ofAnimal(this.context, id, 1).getFirst();
+            double top = back.top() / standing.top();
+            double way = back.mean(later);
+            Constants.LOG.info(
+                    "Playtest: back in view at {} of its height, {} blocks from its rest, with {}",
+                    top,
+                    way,
+                    clip);
+            require(later.top() < LYING_SHARE * standing.top(), "The animal never lay down");
+            this.scene.check(top < LYING_SHARE, "Back in view it is " + top + " of its height");
+            this.scene.check(way < SAME_POSE, "Back in view it is " + way + " blocks off");
+            this.scene.check(
+                    clip != null && clip.seconds() >= LIE_DOWN_SECONDS,
+                    "Back in view the clip that lies down is not at its end: " + clip);
         }
 
         private static void turnRound(Minecraft client) {
@@ -429,7 +538,8 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
             setFieldOfView(WIDE_FOV);
             PresentedFrames.pass(this.context, SETTLE_FRAMES);
             List<Seen> wide = watch(id, SWAY_FRAMES + 1, PlayedClip.IDLE);
-            checkFrames(id, wide, 2, SAME_POSE, MOST_FRAMES, "At a view of 90 degrees it");
+            String who = "At a view of 90 degrees it";
+            checkFrames(id, wide, 2, armWays(id, wide), ARM_BLOCKS, MOST_FRAMES, who);
 
             setFieldOfView(NORMAL_FOV);
             this.context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
@@ -441,7 +551,8 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                         CLIENT_TIMEOUT_TICKS);
                 PresentedFrames.pass(this.context, SETTLE_FRAMES);
                 List<Seen> near = watch(id, SWAY_FRAMES + 1, PlayedClip.IDLE);
-                checkFrames(id, near, 0, SAME_POSE, MOST_FRAMES, "Through a spyglass it");
+                who = "Through a spyglass it";
+                checkFrames(id, near, 0, armWays(id, near), ARM_BLOCKS, MOST_FRAMES, who);
             } finally {
                 this.context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
             }
@@ -519,9 +630,8 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
 
         // The pictures.
 
-        /** Saves what the camera sees, and the middle of it as large pixels. */
+        /** Saves what the camera sees now, and the middle of it as large pixels. */
         private void photograph(String name) {
-            PresentedFrames.pass(this.context, 2);
             Path picture = this.scene.picture(name);
             BufferedImage whole = Pictures.read(picture);
             int width = whole.getWidth() / ENLARGED;
