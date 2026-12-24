@@ -3,6 +3,9 @@ package net.dumbcode.projectnublar.datagen;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.machine.MachineDefinitions;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -85,8 +88,7 @@ public class ModTagProvider {
     }
 
     /**
-     * The block tags: sandstone ore replaceables, thin water covers, and every fossil block
-     * mineable with a pickaxe.
+     * Block tags for sandstone ore replacement, thin water covers and pickaxe mining.
      */
     public static class BlockTag extends TagsProvider<Block>{
 
@@ -106,6 +108,16 @@ public class ModTagProvider {
                 tag(BlockTags.MINEABLE_WITH_PICKAXE)
                         .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
             }
+            for (var machine : MachineDefinitions.all()) {
+                if (machine != TestMachineInit.MACHINE) {
+                    populateTag(BlockTags.MINEABLE_WITH_PICKAXE,
+                            machine.block(), machine.partBlock());
+                }
+            }
+            populateTag(BlockTags.MINEABLE_WITH_PICKAXE,
+                    BlockInit.BASIC_GENERATOR, BlockInit.CREATIVE_GENERATOR,
+                    BlockInit.LARGE_GENERATOR, BlockInit.POWER_CONDUIT,
+                    BlockInit.GOLD_POWER_CONDUIT);
         }
 
         /** Adds the blocks the suppliers give to the tag. */

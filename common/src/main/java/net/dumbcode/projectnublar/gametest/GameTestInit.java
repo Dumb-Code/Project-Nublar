@@ -27,6 +27,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.gametest.machine.SolidBlockGameTests;
 
 /**
  * Registers every GameTest body as a vanilla test function ({@code projectnublar:<id>}). A test
@@ -2900,6 +2901,24 @@ public final class GameTestInit {
                 () -> JumpGameTests::aJumpBesideWaterGoesOn);
         TEST_FUNCTIONS.register("everyitemblockanimalandtabofthemodhasanenglishline",
                 () -> LanguageGameTests::everyItemBlockAnimalAndTabOfTheModHasAnEnglishLine);
+        TEST_FUNCTIONS.register("eachlabblockhasthemachinevalues",
+                () -> SolidBlockGameTests::eachLabBlockHasTheMachineValues);
+        TEST_FUNCTIONS.register("eachcablehasthecablevalues",
+                () -> SolidBlockGameTests::eachCableHasTheCableValues);
+        TEST_FUNCTIONS.register("fencepostsandwiresstillhavezero",
+                () -> SolidBlockGameTests::fencePostsAndWiresStillHaveZero);
+        TEST_FUNCTIONS.register("everyblockofthemodhasitsexpectedmapcolour",
+                () -> SolidBlockGameTests::everyBlockOfTheModHasItsExpectedMapColour);
+        TEST_FUNCTIONS.register("everystateofthelabblocksisclosedforlandpaths",
+                () -> SolidBlockGameTests::everyStateOfTheLabBlocksIsClosedForLandPaths);
+        TEST_FUNCTIONS.register("oneattacktickleavesasequencerstanding",
+                () -> SolidBlockGameTests::oneAttackTickLeavesASequencerStanding);
+        TEST_FUNCTIONS.register("apickaxebreaksasequencerfasterthanahandandbothdropeverypart",
+                () -> SolidBlockGameTests::aPickaxeBreaksASequencerFasterThanAHandAndBothDropEveryPart);
+        TEST_FUNCTIONS.register("abucketofwaterdoesnotreplaceacable",
+                () -> SolidBlockGameTests::aBucketOfWaterDoesNotReplaceACable);
+        TEST_FUNCTIONS.register("avillagerreachesabedbehindasequenceracablerowandanincubator",
+                () -> SolidBlockGameTests::aVillagerReachesABedBehindASequencerACableRowAndAnIncubator);
     }
 
     private GameTestInit() {

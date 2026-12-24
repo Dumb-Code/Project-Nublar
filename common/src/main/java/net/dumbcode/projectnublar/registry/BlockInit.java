@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.item.LargeGeneratorItem;
+import net.dumbcode.projectnublar.machine.LabBlockProperties;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -105,12 +106,15 @@ public class BlockInit {
 
     // Generators (F1.11). The Basic Generator's output and buffer are config values.
     public static DeferredSupplier<Block> BASIC_GENERATOR = registerBlock("basic_generator",
-            properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.BASIC));
+            properties -> new GeneratorBlock(
+                    LabBlockProperties.machine(properties), GeneratorBlock.Kind.BASIC));
     public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
-            properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.CREATIVE));
+            properties -> new GeneratorBlock(
+                    LabBlockProperties.machine(properties), GeneratorBlock.Kind.CREATIVE));
     /** One block and one item for the entire Large Generator. */
     public static final DeferredSupplier<Block> LARGE_GENERATOR = registerBlock("large_generator",
-            properties -> new LargeGeneratorBlock(properties.noOcclusion()),
+            properties -> new LargeGeneratorBlock(
+                    LabBlockProperties.machine(properties).noOcclusion()),
             block -> () -> new LargeGeneratorItem(block.get(),
                     ItemInit.getItemProperties("large_generator").useBlockDescriptionPrefix()));
 
@@ -151,11 +155,13 @@ public class BlockInit {
      * to 0.0.33; {@link IdAliases} maps the old ids of both tiers.
      */
     public static final DeferredSupplier<Block> POWER_CONDUIT = registerBlock("power_cable",
-            properties -> new ConduitBlock(properties.noOcclusion(), ConduitBlock.Tier.COPPER));
+            properties -> new ConduitBlock(
+                    LabBlockProperties.cable(properties).noOcclusion(), ConduitBlock.Tier.COPPER));
     /** The Gold Power Cable, also used to upgrade a placed copper cable. */
     public static final DeferredSupplier<Block> GOLD_POWER_CONDUIT =
             registerBlock("gold_power_cable",
-                    props -> new ConduitBlock(props.noOcclusion(), ConduitBlock.Tier.GOLD));
+                    props -> new ConduitBlock(
+                            LabBlockProperties.cable(props).noOcclusion(), ConduitBlock.Tier.GOLD));
     // The id "power_conduit" is a frozen registry id: chunks save it and no player sees it.
     /** The block entity type shared by both cables, with no ticker or save data. */
     public static final DeferredSupplier<BlockEntityType<ConduitBlockEntity>>

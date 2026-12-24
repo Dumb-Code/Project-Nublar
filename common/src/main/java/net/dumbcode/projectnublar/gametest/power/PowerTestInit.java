@@ -751,6 +751,8 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "largegeneratorhoveruseshours",
                 () -> LargeGeneratorBreakerGameTests::largeGeneratorHoverUsesHours);
+        TEST_FUNCTIONS.register("waterandlavaleaveeverylabblockstanding",
+                () -> SolidBlockReloadGameTests::waterAndLavaLeaveEveryLabBlockStanding);
     }
 
     private PowerTestInit() {

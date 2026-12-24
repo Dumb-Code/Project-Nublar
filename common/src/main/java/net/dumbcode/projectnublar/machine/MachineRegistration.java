@@ -143,8 +143,9 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
     }
 
     private static BlockBehaviour.Properties blockProperties(String name) {
-        return BlockBehaviour.Properties.of()
-                .setId(ResourceKey.create(Registries.BLOCK, Constants.modLoc(name)))
+        BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
+                .setId(ResourceKey.create(Registries.BLOCK, Constants.modLoc(name)));
+        return LabBlockProperties.machine(properties)
                 .noOcclusion()
                 .noLootTable()
                 .pushReaction(PushReaction.BLOCK);

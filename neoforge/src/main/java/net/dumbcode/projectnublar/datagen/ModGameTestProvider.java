@@ -2387,7 +2387,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("thereverseendswhentheanimaldies", 100),
             growthTest("ahatchlingatthefootofastepstopsthereverse", 200),
             ownGrowthTest("alonelabhatchlingdoesnotbackoutofitshome", 100),
-            machineTest("everyitemblockanimalandtabofthemodhasanenglishline", 20));
+            machineTest("everyitemblockanimalandtabofthemodhasanenglishline", 20),
+            machineTest("eachlabblockhasthemachinevalues", 20),
+            machineTest("eachcablehasthecablevalues", 20),
+            machineTest("fencepostsandwiresstillhavezero", 20),
+            machineTest("everyblockofthemodhasitsexpectedmapcolour", 20),
+            machineTest("everystateofthelabblocksisclosedforlandpaths", 20),
+            machineTest("oneattacktickleavesasequencerstanding", 20),
+            machineTest("apickaxebreaksasequencerfasterthanahandandbothdropeverypart", 20),
+            machineTest("abucketofwaterdoesnotreplaceacable", 20),
+            machineTest("avillagerreachesabedbehindasequenceracablerowandanincubator", 300),
+            machineTest("waterandlavaleaveeverylabblockstanding", 1200));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);
