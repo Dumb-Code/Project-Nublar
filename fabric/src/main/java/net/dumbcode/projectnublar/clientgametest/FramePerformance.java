@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.GraphicsPreset;
@@ -36,6 +37,8 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
@@ -207,8 +210,11 @@ final class FramePerformance implements AutoCloseable {
     /**
      * Sets a graphics preset, and then the render and the simulation distance of {@code
      * docs/performance-baseline.md}, 12 chunks each, which the presets have otherwise. Wait for the
-     * chunks after it, but not for their download: from 7 chunks on the server sends a round area,
-     * and that wait wants a square.
+     * chunks after it with {@link #awaitChunks}.
+     *
+     * <p>It also tells the server, as the options screen does when it closes. An option alone does
+     * not: the server would go on with the distance that the player joined with, which is 5 chunks
+     * in a client test. It sends no chunk and no animal beyond that.
      *
      * @param preset the preset, or null for the graphics that the client test has
      */
@@ -239,8 +245,48 @@ final class FramePerformance implements AutoCloseable {
             }
             options.renderDistance().set(DISTANCE_CHUNKS);
             options.simulationDistance().set(DISTANCE_CHUNKS);
-            return () -> context.runOnClient(_ -> before.forEach(Runnable::run));
+            options.broadcastOptions();
+            return () ->
+                    context.runOnClient(_ -> {
+                        before.forEach(Runnable::run);
+                        options.broadcastOptions();
+                    });
         });
+    }
+
+    /**
+     * Waits until the client has every chunk of the distance of {@link #graphics}, and has built
+     * the ones in view. Fabric's own wait for the download wants a square of chunks, but the server
+     * sends a round area.
+     */
+    static void awaitChunks(
+            ClientGameTestContext context, TestSingleplayerContext world, int timeoutTicks) {
+        var connection = world.getConnection();
+        world.getServer().waitFor(_ -> hasEveryChunk(connection.getServerPlayer()), timeoutTicks);
+        connection.waitForClientboundPackets();
+        connection.waitForChunksRender(false, timeoutTicks);
+        int chunks =
+                context.computeOnClient(
+                        client -> client.level.getChunkSource().getLoadedChunksCount());
+        Constants.LOG.info("Playtest: the client has {} chunks", chunks);
+    }
+
+    /** Whether the server has sent all chunks round the place of a player. Server thread only. */
+    private static boolean hasEveryChunk(ServerPlayer player) {
+        if (!(player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view)
+                || view.viewDistance() != DISTANCE_CHUNKS
+                || !view.center().equals(player.chunkPosition())) {
+            return false;
+        }
+        var chunks = player.level().getChunkSource().chunkMap;
+        boolean[] isMissing = {false};
+        view.forEach(place -> {
+            long key = place.pack();
+            isMissing[0] |=
+                    chunks.getChunkToSend(key) == null
+                            || player.connection.chunkSender.isPending(key);
+        });
+        return !isMissing[0];
     }
 
     private static <T> Runnable kept(OptionInstance<T> option) {

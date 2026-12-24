@@ -26,7 +26,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -141,7 +140,6 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
     private static final int LIMIT_FRAMES = 1200;
     private static final int CLIENT_TIMEOUT_TICKS = 200;
     private static final int CHUNK_TIMEOUT_TICKS = 2400;
-    private static final int QUIET_TICKS = 40;
     private static final int ENLARGED = 4;
 
     @Override
@@ -205,23 +203,7 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                     this.context.computeOnClient(client -> (double) client.player.getEyeHeight());
             this.scene.eggs.input.stand(
                     eye.subtract(0, eyeHeight, 0), PLACE.add(0, EYE_ABOVE_GROUND, 0));
-            BlockPos place = BlockPos.containing(PLACE);
-            this.scene
-                    .eggs
-                    .world
-                    .getServer()
-                    .waitFor(server -> server.overworld().isLoaded(place), CHUNK_TIMEOUT_TICKS);
-            // The server sends a round area, for which Fabric's wait for the download never ends.
-            int[] chunks = {0, 0};
-            this.context.waitFor(
-                    client -> {
-                        int now = client.level.getChunkSource().getLoadedChunksCount();
-                        chunks[1] = now == chunks[0] ? chunks[1] + 1 : 0;
-                        chunks[0] = now;
-                        return chunks[1] >= QUIET_TICKS;
-                    },
-                    CHUNK_TIMEOUT_TICKS);
-            this.scene.eggs.world.getConnection().waitForChunksRender(false, CHUNK_TIMEOUT_TICKS);
+            FramePerformance.awaitChunks(this.context, this.scene.eggs.world, CHUNK_TIMEOUT_TICKS);
         }
 
         /** Adds an adult side-on, and waits until some frames drew it. */

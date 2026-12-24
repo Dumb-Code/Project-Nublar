@@ -72,7 +72,6 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
 
     private static final int CLIENT_TIMEOUT_TICKS = 400;
     private static final int CHUNK_TIMEOUT_TICKS = 2400;
-    private static final int QUIET_TICKS = 40;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -200,18 +199,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             double eyeHeight =
                     this.context.computeOnClient(client -> (double) client.player.getEyeHeight());
             this.scene.eggs.input.stand(eye.subtract(0, eyeHeight, 0), target);
-            // Fabric's wait for the download asks for a square, and with 12 chunks the server
-            // sends a round area. So this waits until no more chunks come.
-            int[] chunks = {0, 0};
-            this.context.waitFor(
-                    client -> {
-                        int now = client.level.getChunkSource().getLoadedChunksCount();
-                        chunks[1] = now == chunks[0] ? chunks[1] + 1 : 0;
-                        chunks[0] = now;
-                        return chunks[1] >= QUIET_TICKS;
-                    },
-                    CHUNK_TIMEOUT_TICKS);
-            this.scene.eggs.world.getConnection().waitForChunksRender(false, CHUNK_TIMEOUT_TICKS);
+            FramePerformance.awaitChunks(this.context, this.scene.eggs.world, CHUNK_TIMEOUT_TICKS);
         }
     }
 }
