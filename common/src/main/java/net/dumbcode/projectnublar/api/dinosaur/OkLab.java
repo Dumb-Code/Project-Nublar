@@ -176,6 +176,11 @@ public record OkLab(double lightness, double a, double b) {
         return new OkLab(lightness, a * factor, b * factor);
     }
 
+    /** Returns the chroma, the distance from grey; of a difference, the distance in a and b. */
+    double chroma() {
+        return Math.hypot(a, b);
+    }
+
     /** Returns the hue in degrees, 0 inclusive to 360 exclusive. A grey has no real hue. */
     public double hueDegrees() {
         double degrees = Math.toDegrees(Math.atan2(b, a));

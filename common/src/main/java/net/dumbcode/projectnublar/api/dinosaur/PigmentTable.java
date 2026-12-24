@@ -329,7 +329,7 @@ public record PigmentTable(List<Skin> skins) {
     public record Lightest(int channel) implements PaintTest {}
 
     /**
-     * The texels of a range of OKLab hues. A range whose end is below its start goes through 0.
+     * The texels of a range of OKLab hues.
      *
      * @param from the first hue in degrees, inclusive
      * @param to the last hue in degrees, exclusive
@@ -342,12 +342,12 @@ public record PigmentTable(List<Skin> skins) {
                                 ends -> new Hue(ends.get(0), ends.get(1)),
                                 range -> List.of(range.from, range.to))
                         .validate(range ->
-                                range.from == range.to
-                                        ? DataResult.error(() -> "An empty range: " + range)
-                                        : DataResult.success(range));
+                                range.from < range.to
+                                        ? DataResult.success(range)
+                                        : DataResult.error(() -> "An empty range: " + range));
 
         private boolean holds(double degrees) {
-            return from < to ? degrees >= from && degrees < to : degrees >= from || degrees < to;
+            return degrees >= from && degrees < to;
         }
     }
 

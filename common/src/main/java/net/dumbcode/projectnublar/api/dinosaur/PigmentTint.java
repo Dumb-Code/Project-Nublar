@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.api.dinosaur.PigmentTable.Gamut;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable.Paint;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable.Skin;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -37,6 +38,21 @@ public final class PigmentTint {
     private static final Set<String> FACE_ROLES =
             Set.of("eyes", "iris_light", "pupil", "highlight", "mouth", "nostrils");
 
+    /** The largest shift of a coat that still counts as its natural colour, in OKLab a and b. */
+    private static final double NATURAL_SHIFT = 0.10;
+
+    /** The shift from which on a coat counts as another colour. */
+    private static final double OWN_SHIFT = 0.15;
+
+    /** The looks that soften a colour that is not natural, in place of a colour to go to. */
+    private static final Set<String> PALE_LOOKS =
+            Set.of(
+                    PigmentCondition.HYPOMELANISTIC.getSerializedName(),
+                    PigmentCondition.ISABELLINE.getSerializedName());
+
+    /** Below this, a paint is grey and its chroma is no measure. */
+    private static final double MIN_CHROMA = 1e-6;
+
     private static final String AXANTHIC = PigmentCondition.AXANTHIC.getSerializedName();
     private static final String ANERYTHRISTIC = PigmentCondition.ANERYTHRISTIC.getSerializedName();
     private static final String LEUCISTIC = PigmentCondition.LEUCISTIC.getSerializedName();
@@ -55,6 +71,9 @@ public final class PigmentTint {
      * it to its look and gives the lightness. Each later one changes only a and b, but leucistic
      * turns the paint to its own white. The eyes, the mouth and the nostrils take only the first.
      *
+     * <p>Hypomelanistic and isabelline keep the hue of a coat that is not natural: a blue animal
+     * becomes a paler blue.
+     *
      * @param skin the pigment looks of the skin that the layer comes from; null for none, and the
      *     chroma factor then still acts
      * @param layer the layer name
@@ -64,8 +83,11 @@ public final class PigmentTint {
      * @param vitiligo true for an animal with vitiligo: its eyes take that look
      * @param strength how far the colours move to the look, 0 to 1
      * @param chromaFactor the factor of the colour strength; 1 for a detail layer
+     * @param ownColour how far the coat of the animal is from its natural colour ({@link
+     *     #ownColour(double)}), 0 to 1; 0 for a detail layer
      * @return the recolour
-     * @throws IllegalArgumentException if the strength is outside 0 to 1, or the factor is below 0
+     * @throws IllegalArgumentException if the strength or {@code ownColour} is outside 0 to 1, or
+     *     the factor is below 0
      */
     public static IntBinaryOperator forLayer(
             @Nullable Skin skin,
@@ -74,8 +96,10 @@ public final class PigmentTint {
             List<PigmentCondition> shown,
             boolean vitiligo,
             double strength,
-            double chromaFactor) {
-        checkStrength(strength);
+            double chromaFactor,
+            double ownColour) {
+        checkShare("strength", strength);
+        checkShare("ownColour", ownColour);
         if (!(chromaFactor >= 0)) {
             throw new IllegalArgumentException("chromaFactor must be 0 or more: " + chromaFactor);
         }
@@ -94,7 +118,8 @@ public final class PigmentTint {
         List<PaintStep> steps = new ArrayList<>();
         for (Paint paint : entry.paints()) {
             OkLab drawnMiddle = drawnMiddle(paint.middle(), packedColour);
-            steps.add(PaintStep.of(skin, layer, paint, drawnMiddle, looks, strength));
+            steps.add(PaintStep.of(
+                    skin, layer, paint, drawnMiddle, looks, strength, ownColour));
         }
         return (painted, patch) ->
                 recoloured(
@@ -136,7 +161,7 @@ public final class PigmentTint {
             List<PigmentCondition> shown,
             boolean vitiligo,
             double strength) {
-        checkStrength(strength);
+        checkShare("strength", strength);
         IntBinaryOperator movedFile = movedTo(ownMiddleArgb, sourceMiddleArgb);
         PigmentTable.Layer entry = drawn == null ? null : drawn.layers().get(layer);
         if (entry == null) {
@@ -152,19 +177,49 @@ public final class PigmentTint {
             if (namedEntry == null) {
                 int middle = movedFile.applyAsInt(paint.middle().toArgb(OPAQUE), 0);
                 moves.add(movedFile);
-                steps.add(PaintStep.of(drawn, layer, paint, OkLab.of(middle), looks, strength));
+                var moved = new Paint(paint.role(), OkLab.of(middle));
+                steps.add(PaintStep.ofDetail(drawn, layer, moved, looks, strength));
             } else if (other == null) {
                 moves.add(plain(LayerTint.NONE));
-                steps.add(PaintStep.of(drawn, layer, paint, paint.middle(), looks, strength));
+                steps.add(PaintStep.ofDetail(drawn, layer, paint, looks, strength));
             } else {
                 moves.add(movedBy(other.middle().minus(paint.middle())));
-                steps.add(PaintStep.of(named, layer, other, other.middle(), looks, strength));
+                steps.add(PaintStep.ofDetail(named, layer, other, looks, strength));
             }
         }
         return (painted, patch) -> {
             int paint = entry.paintOf(painted);
             return recoloured(moves.get(paint).applyAsInt(painted, 0), patch, steps.get(paint), 1);
         };
+    }
+
+    /**
+     * Returns how far the colour of one colour layer is from its paint: the distance in OKLab a and
+     * b between the drawn and the painted middle colour of the layer itself.
+     *
+     * @param skin the pigment looks of the skin that the layer comes from
+     * @param layer the layer name
+     * @param packedColour the colour of {@link LayerTint#pack}
+     * @return the distance; 0 for {@link LayerTint#NONE} and for a layer with no entry
+     */
+    public static double coatShift(Skin skin, String layer, int packedColour) {
+        PigmentTable.Layer entry = skin.layers().get(layer);
+        if (entry == null) {
+            return 0;
+        }
+        OkLab painted = entry.own().middle();
+        return drawnMiddle(painted, packedColour).minus(painted).chroma();
+    }
+
+    /**
+     * Returns how far the coat of an animal is from its natural colour.
+     *
+     * @param largestCoatShift the largest {@link #coatShift} of the animal's colour layers
+     * @return 0 for a natural coat to 1 for another colour, such as a picked blue
+     */
+    public static double ownColour(double largestCoatShift) {
+        return Mth.clamp(
+                (largestCoatShift - NATURAL_SHIFT) / (OWN_SHIFT - NATURAL_SHIFT), 0, 1);
     }
 
     /**
@@ -201,9 +256,9 @@ public final class PigmentTint {
                 OkLab.of(painted).plus(difference).fittedLightness().toArgb(ARGB.alpha(painted));
     }
 
-    private static void checkStrength(double strength) {
-        if (!(strength >= 0 && strength <= 1)) {
-            throw new IllegalArgumentException("strength must be 0 to 1: " + strength);
+    private static void checkShare(String name, double share) {
+        if (!(share >= 0 && share <= 1)) {
+            throw new IllegalArgumentException(name + " must be 0 to 1: " + share);
         }
     }
 
@@ -257,9 +312,8 @@ public final class PigmentTint {
         return OkLab.of(LayerTint.apply(painted.toArgb(OPAQUE), packedColour));
     }
 
-    private static OkLab moved(OkLab colour, OkLab difference, Curve curve, double strength) {
-        OkLab moved = colour.plus(difference);
-        return moved.withLightness(curve.bent(moved.lightness(), strength));
+    private static OkLab bent(OkLab colour, Curve curve, double strength) {
+        return colour.withLightness(curve.bent(colour.lightness(), strength));
     }
 
     /**
@@ -275,7 +329,8 @@ public final class PigmentTint {
          * @param look the name of the look
          * @param target the colour of the look for the role
          * @param painted the painted middle colour of the paint
-         * @param now the middle colour of the paint after the looks before this one
+         * @param now the middle colour of the paint after the looks before this one, without their
+         *     curves
          * @param curve the curve of the look for the role
          */
         static LaterMove of(
@@ -295,8 +350,12 @@ public final class PigmentTint {
         }
 
         OkLab apply(OkLab colour) {
-            var scaled = new OkLab(colour.lightness(), colour.a() * aFactor, colour.b() * bFactor);
-            return moved(scaled, added, curve, strength);
+            return bent(withoutCurve(colour), curve, strength);
+        }
+
+        OkLab withoutCurve(OkLab colour) {
+            return new OkLab(colour.lightness(), colour.a() * aFactor, colour.b() * bFactor)
+                    .plus(added);
         }
     }
 
@@ -323,17 +382,25 @@ public final class PigmentTint {
             OkLab toWhite,
             Curve whiteCurve,
             Gamut whiteGamut) {
+        /** The step of a detail layer: it goes to the colours of the look. */
+        static PaintStep ofDetail(
+                Skin skin, String layer, Paint paint, List<String> looks, double strength) {
+            return of(skin, layer, paint, paint.middle(), looks, strength, 0);
+        }
+
         static PaintStep of(
                 Skin skin,
                 String layer,
                 Paint paint,
                 OkLab drawnMiddle,
                 List<String> looks,
-                double strength) {
+                double strength,
+                double ownColour) {
             String role = paint.role();
             OkLab first = null;
             Curve curve = Curve.NONE;
             OkLab now = drawnMiddle;
+            boolean stacked = false;
             List<LaterMove> later = new ArrayList<>();
             for (String look : looks) {
                 OkLab target = skin.colourOf(look, role);
@@ -341,15 +408,20 @@ public final class PigmentTint {
                     continue;
                 }
                 if (first == null) {
-                    first = target.minus(drawnMiddle).times(strength);
+                    OkLab goal =
+                            PALE_LOOKS.contains(look)
+                                    ? paleGoal(target, paint.middle(), drawnMiddle, ownColour)
+                                    : target;
+                    first = goal.minus(drawnMiddle).times(strength);
                     curve = skin.limits().curveOf(look, role);
-                    now = moved(drawnMiddle, first, curve, strength);
+                    now = drawnMiddle.plus(first);
                 } else if (!FACE_ROLES.contains(role)) {
                     Curve ownCurve = skin.limits().curveOf(look, role);
                     LaterMove move =
                             LaterMove.of(look, target, paint.middle(), now, ownCurve, strength);
                     later.add(move);
-                    now = move.apply(now);
+                    now = move.withoutCurve(now);
+                    stacked |= !look.equals(LEUCISTIC);
                 }
             }
 
@@ -360,11 +432,26 @@ public final class PigmentTint {
                     curve,
                     strength,
                     later,
-                    looks.size() > 1 ? Gamut.CHROMA : single,
+                    stacked ? Gamut.CHROMA : single,
                     !skin.noPatch().contains(layer),
                     white == null ? NO_MOVE : white.minus(drawnMiddle),
                     white == null ? Curve.NONE : skin.limits().curveOf(LEUCISTIC, role),
                     single);
+        }
+
+        /**
+         * The middle colour that a pale look gives a paint: as much lighter as on its sheet. The a
+         * and b are those of the look for a natural coat. Another coat keeps its hue and gets less
+         * chroma, never more.
+         */
+        private static OkLab paleGoal(
+                OkLab target, OkLab painted, OkLab drawn, double ownColour) {
+            double lightness = drawn.lightness() + target.lightness() - painted.lightness();
+            double chromaShare =
+                    Math.min(1, target.chroma() / Math.max(painted.chroma(), MIN_CHROMA));
+            return target.withChroma(1 - ownColour)
+                    .plus(drawn.withChroma(ownColour * chromaShare))
+                    .withLightness(lightness);
         }
 
         /** The colour of a texel with no patch. */
@@ -372,7 +459,7 @@ public final class PigmentTint {
             if (first == null) {
                 return drawn;
             }
-            OkLab colour = moved(drawn, first, curve, strength);
+            OkLab colour = bent(drawn.plus(first), curve, strength);
             for (LaterMove move : later) {
                 colour = move.apply(colour);
             }
@@ -381,7 +468,8 @@ public final class PigmentTint {
 
         /** The white of a patch: as light as the texel of a leucistic animal, and never blue. */
         OkLab patchWhite(OkLab drawn) {
-            double lightness = fitted(moved(drawn, toWhite, whiteCurve, 1), whiteGamut).lightness();
+            OkLab leucistic = bent(drawn.plus(toWhite), whiteCurve, 1);
+            double lightness = fitted(leucistic, whiteGamut).lightness();
             double b = Math.min(PATCH_WHITE_B, (1 - lightness) * PATCH_WHITE_B_SLOPE);
             return new OkLab(lightness, 0, b);
         }

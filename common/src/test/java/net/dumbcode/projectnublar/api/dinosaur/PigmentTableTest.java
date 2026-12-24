@@ -8,10 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable.Bend;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable.Curve;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable.Darkest;
@@ -43,7 +48,7 @@ class PigmentTableTest {
                       "parts": [
                         {"role": "pupil", "middle": [0, 0, 0], "darkest": 8},
                         {"role": "highlight", "middle": [1, 0, 0], "lightest": 250},
-                        {"role": "red", "middle": [0.6, 0.1, 0], "hue": [350, 62]},
+                        {"role": "red", "middle": [0.6, 0.1, 0], "hue": [10, 62]},
                         {"role": "dim", "middle": [0.3, 0, 0], "lightness": [0.2, 0.4]},
                         {"role": "black", "middle": [0.2, 0, 0], "nearest": true}
                       ]
@@ -123,7 +128,7 @@ class PigmentTableTest {
                 List.of(
                         new Darkest(8),
                         new Lightest(250),
-                        new Hue(350, 62),
+                        new Hue(10, 62),
                         new Lightness(0.2, 0.4),
                         new Nearest()),
                 eyes.parts().stream().map(Part::test).toList());
@@ -140,6 +145,36 @@ class PigmentTableTest {
         assertEquals(Curve.NONE, skin.limits().curveOf("albino", "eyes"));
         assertTrue(table.skin("sorna", Gender.FEMALE).isEmpty());
         assertTrue(table.skin("", Gender.MALE).isEmpty());
+    }
+
+    /** The skins of the art manifest, {@code docs/art/f2.4-art-manifest.md}: 22 with both sexes. */
+    @Test
+    void theShippedTablesHaveEverySkin() throws IOException {
+        Map<String, List<String>> setsOfSpecies = Map.of(
+                "tyrannosaurus_rex", List.of(""),
+                "gallimimus", List.of("", "jw"),
+                "brachiosaurus", List.of("", "sorna"),
+                "triceratops", List.of("", "sorna"),
+                "velociraptor", List.of("", "sorna"),
+                "dilophosaurus", List.of("", "jptg"));
+
+        for (var entry : setsOfSpecies.entrySet()) {
+            Path file = RepositoryFiles.resolve(Path.of(
+                    "common/src/main/resources/assets/projectnublar/pigment",
+                    entry.getKey() + ".json"));
+            JsonElement json = JsonParser.parseString(Files.readString(file));
+            PigmentTable table =
+                    PigmentTable.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+
+            assertEquals(entry.getValue().size() * 2, table.skins().size(), entry.getKey());
+            for (String set : entry.getValue()) {
+                for (Gender sex : Gender.values()) {
+                    Skin skin = table.skin(set, sex).orElseThrow();
+                    assertTrue(skin.layers().containsKey("base"), entry.getKey() + set + sex);
+                    assertEquals(15, skin.looks().size(), entry.getKey() + set + sex);
+                }
+            }
+        }
     }
 
     @Test
@@ -226,6 +261,7 @@ class PigmentTableTest {
         assertFalse(readsParts(part(", \"lightest\": -1")));
         assertFalse(readsParts(part(", \"hue\": [0, 361]")));
         assertFalse(readsParts(part(", \"hue\": [90, 90]")));
+        assertFalse(readsParts(part(", \"hue\": [350, 62]")));
         assertFalse(readsParts(part(", \"lightness\": [0.5, 0.4]")));
         assertTrue(readsKeys("\"curves\": {\"ino\": {\"black\": [0.3, 0.08]}}"));
         assertFalse(readsKeys("\"curves\": {\"ino\": {\"black\": [1.1, 0.08]}}"));
