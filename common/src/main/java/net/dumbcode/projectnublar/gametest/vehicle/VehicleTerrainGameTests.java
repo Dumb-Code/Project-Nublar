@@ -723,6 +723,8 @@ public final class VehicleTerrainGameTests {
         brakeAfterTheLanding(helper, sequence, () -> jeep, 1.0);
         sequence.thenExecute(() -> {
             jeep.discard();
+            // A narrower ramp: the truck leaves it earlier and has room to brake in the arena.
+            fill(helper, 6, 1, 8, LAST_X, 2, 8, Blocks.AIR);
             truck[0] = drivenOverTheSide(helper, VehicleKind.TRUCK);
         });
         brakeAfterTheLanding(helper, sequence, () -> truck[0], 0.65);
