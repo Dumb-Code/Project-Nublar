@@ -10,14 +10,22 @@ import net.minecraft.world.entity.Mob;
  * costs one flag test and keeps nothing.
  *
  * <p>Each run of the path finder is one search, so a walk with a second search near water counts
- * two. A request that runs no search counts nothing: the path in use given back, an animal in the
- * air, a climb or a jump. The server thread only.
+ * two. A request that is refused counts as {@link Outcome#REFUSED}. A request that needs no search
+ * counts nothing: the path in use given back, an animal in the air, a climb or a jump.
+ *
+ * <p>It also holds the test switches of the cache that one search keeps of its blocks ({@link
+ * #compareCache}, {@link #bypassCache}). The server thread only.
  */
 public final class SearchCount {
     /** The tests that count now. Tests of one environment run at the same time. */
     private static int users;
 
     private static final List<Search> counted = new ArrayList<>();
+
+    private static boolean isComparing;
+    private static boolean isBypassing;
+    private static long blockReads;
+    private static int visitedNodes;
 
     private SearchCount() {
         throw new AssertionError("no instances");
@@ -83,5 +91,66 @@ public final class SearchCount {
      */
     public static List<Search> searches() {
         return List.copyOf(counted);
+    }
+
+    // The work of one search.
+
+    /** Returns whether a test counts now. */
+    public static boolean isOn() {
+        return users > 0;
+    }
+
+    /**
+     * Notes the work of a search that ended.
+     *
+     * @param reads how many blocks it read from the level
+     * @param nodes at how many places it looked for the next ones
+     */
+    public static void noteWork(long reads, int nodes) {
+        blockReads = reads;
+        visitedNodes = nodes;
+    }
+
+    /**
+     * Returns how many blocks the newest search of any animal read from the level while the count
+     * was on. A block that is read twice counts twice. The collision test of {@code BodyFit} does
+     * not count: the animals of a herd share its answers beyond one search.
+     */
+    public static long blockReads() {
+        return blockReads;
+    }
+
+    /**
+     * Returns how many places the newest search of any animal looked at while the count was on, as
+     * vanilla counts them against the limit of a search.
+     */
+    public static int visitedNodes() {
+        return visitedNodes;
+    }
+
+    // The cache of one search.
+
+    /**
+     * Makes each search compute each answer of its cache a second time with no cache, and fail when
+     * the two differ. A search takes many times as long then, so a test turns it off right after
+     * its search.
+     */
+    public static void compareCache(boolean on) {
+        isComparing = on;
+    }
+
+    /** Returns whether a search compares its cache with the blocks. */
+    public static boolean isComparing() {
+        return isComparing;
+    }
+
+    /** Makes each search run with no cache. A test turns it off right after its search. */
+    public static void bypassCache(boolean on) {
+        isBypassing = on;
+    }
+
+    /** Returns whether a search keeps no answers. */
+    public static boolean isBypassing() {
+        return isBypassing;
     }
 }

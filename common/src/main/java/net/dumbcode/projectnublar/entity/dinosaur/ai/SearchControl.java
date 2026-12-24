@@ -1,11 +1,18 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.pathfinder.Path;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A navigation that tells how its path searches end (F2.2). Code outside the path search asks it
- * through this interface and does not name the class of the navigation. The server thread only.
+ * A navigation that tells how its path searches end, and that takes the rules of a journey (F2.2).
+ * Code outside the path search asks it through this interface and does not name the class of the
+ * navigation. The server thread only.
+ *
+ * <p>Many animals can want a path in one tick, and only some searches run in it. So each caller
+ * reads {@link #lastResult} right after its request. After {@link SearchResult#REFUSED} nothing has
+ * failed: the caller keeps its goal and asks again in the next tick.
  */
 public interface SearchControl {
     /**
@@ -14,6 +21,57 @@ public interface SearchControl {
      * before the first request.
      */
     SearchResult lastResult();
+
+    /**
+     * Gives up the open request of the animal, if there is one: it leaves each line in which it
+     * waits. Call it when an asker does not want its path any more. {@link #lastResult} reads
+     * {@link SearchResult#FAILED} after it.
+     */
+    void withdrawRequest();
+
+    /**
+     * Sets the limits of each search to one goal: the first one, a second try, a new path to the
+     * same goal. A search to another goal has none, and it leaves these in place. They replace the
+     * ones before and end with {@link #clearJourneyLimits}.
+     *
+     * <p>When the animal walks to that goal already and the rest of its path breaks the limits, it
+     * gives the path up now.
+     *
+     * @param goal the goal
+     * @param jumpRiseBlocks the highest rise that the way may jump, in blocks; 0 for no jump
+     * @param swimAllowed whether the way may lead through water in which the animal swims. One that
+     *     swims already still finds its way out
+     */
+    void setJourneyLimits(BlockPos goal, double jumpRiseBlocks, boolean swimAllowed);
+
+    /** Ends the limits of {@link #setJourneyLimits}. */
+    void clearJourneyLimits();
+
+    /** Returns the highest rise that the animal jumps now, in blocks; 0 when it does not jump. */
+    double jumpRiseBlocks();
+
+    /**
+     * Searches a new way to a place that goes round one cell, also when the animal walks to that
+     * place already. A way over the cell or beside it costs 16 more, once for each time that it
+     * comes there, so the search still takes the only way there is. When the new way does not reach
+     * the place, the animal keeps the path that it walks to it.
+     *
+     * @param target the goal
+     * @param blocked the cell, as a place of a path
+     * @return the new path or the one in use, or null when there is none now ({@link #lastResult}
+     *     says why)
+     */
+    @Nullable
+    Path searchAvoiding(BlockPos target, BlockPos blocked);
+
+    /**
+     * Returns whether the newest request of an animal was refused: no search ran, and the animal
+     * asks again in the next tick.
+     */
+    static boolean isRefused(Mob animal) {
+        SearchControl control = of(animal);
+        return control != null && control.lastResult() == SearchResult.REFUSED;
+    }
 
     /** Returns the navigation of an animal, or null when it is not one of these. */
     static @Nullable SearchControl of(Mob animal) {

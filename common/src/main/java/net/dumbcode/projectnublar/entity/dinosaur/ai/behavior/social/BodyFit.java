@@ -168,12 +168,14 @@ public final class BodyFit {
     }
 
     /**
-     * {@link #canStand} at the very place, not rounded to the grid, and with no cache. For the one
-     * place to which a body really goes next.
+     * Whether nothing solid stops the body at the very place: the box is free there, or it steps up
+     * and no block there stops the step. Not rounded to the grid, and with no cache: for the one
+     * place to which a body really goes next. It asks for no ground, no water and no fence beside
+     * the body: those count for their whole block, and a body as wide as a dam hangs over the water
+     * by a hair. {@link #canStand} asks for them.
      */
-    boolean canStandExactly(
-            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
-        return !Double.isNaN(standUncached(level, walker, x, feetY, z));
+    boolean hasRoomExactly(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        return !Double.isNaN(feetWithRoom(level, walker, x, feetY, z));
     }
 
     /**
@@ -384,15 +386,24 @@ public final class BodyFit {
 
     private double standUncached(
             ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+        double feet = feetWithRoom(level, walker, x, feetY, z);
+        return Double.isNaN(feet) ? Double.NaN : groundAt(level, walker, x, feet, z);
+    }
+
+    /**
+     * The feet height at which the body has room at a place: its own, else that of a step up. NaN
+     * for none, and where the step would lead onto a hopper or a fence, which the guard refuses.
+     */
+    private double feetWithRoom(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
         if (isFreeAt(level, walker, x, feetY, z)) {
-            // The step-up scans a subset of the same columns, so it cannot succeed when this one fits.
-            return groundAt(level, walker, x, feetY, z);
+            // The step up scans a part of the same columns, so it finds no ground that is missed.
+            return feetY;
         }
         double up = steppedUp(level, walker, x, feetY, z);
-        // The guard refuses the step onto a hopper or a fence, so no steering may lead there.
         return Double.isNaN(up)
                         || holdsStepStopper(level, walker, boxAt(walker, x, z, feetY, up))
-                ? Double.NaN : groundAt(level, walker, x, up, z);
+                ? Double.NaN : up;
     }
 
     /** The ground under a box that is free at this feet height, or NaN for none or for a hazard. */

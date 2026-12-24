@@ -85,8 +85,8 @@ public final class WaterPathGameTests {
     /** The streams of the second search: a path over all four pays eight tolls. */
     private static final int[] STREAMS = {7, 10, 13, 16};
 
-    private static final BlockPos BEFORE_STREAMS = new BlockPos(4, FLOOR_Y, MIDDLE_ROW);
-    private static final BlockPos BEHIND_STREAMS = new BlockPos(18, FLOOR_Y, MIDDLE_ROW);
+    static final BlockPos BEFORE_STREAMS = new BlockPos(4, FLOOR_Y, MIDDLE_ROW);
+    static final BlockPos BEHIND_STREAMS = new BlockPos(18, FLOOR_Y, MIDDLE_ROW);
 
     /** The swim price with no gene, and the one of a second search: a quarter of it. */
     private static final float SWIM_PRICE = 8;
@@ -481,14 +481,20 @@ public final class WaterPathGameTests {
                     plan(helper, walker, goal);
                     hunt(helper, hunter, prey);
                     assertRetries(helper, retries + 1, walker, hunter);
-                    // Another goal does not wait.
-                    plan(helper, walker, goal.north(6));
-                    hunt(helper, hunter, otherPrey);
-                    assertRetries(helper, retries + 2, walker, hunter);
-                    prey.discard();
-                    otherPrey.discard();
-                    end(helper, walker, hunter);
                 })
+                // Another goal does not wait for the 40 ticks, only for the next tick: a search
+                // of the animal failed in this one.
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            int retries = WATCH_TICKS / RETRY_TICKS;
+                            plan(helper, walker, goal.north(6));
+                            hunt(helper, hunter, otherPrey);
+                            assertRetries(helper, retries + 2, walker, hunter);
+                            prey.discard();
+                            otherPrey.discard();
+                            end(helper, walker, hunter);
+                        })
                 .thenSucceed();
     }
 
@@ -1235,7 +1241,7 @@ public final class WaterPathGameTests {
     // Blocks.
 
     /** One block of water in every row at each of {@link #STREAMS}. */
-    private static void fillStreams(GameTestHelper helper) {
+    static void fillStreams(GameTestHelper helper) {
         for (int x : STREAMS) {
             fillWater(helper, x, x, FIRST_ROW, LAST_ROW, 1);
         }

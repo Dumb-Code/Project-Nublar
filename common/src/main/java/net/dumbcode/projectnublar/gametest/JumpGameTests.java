@@ -91,6 +91,9 @@ public final class JumpGameTests {
     private static final int PEN_TICKS = 6_000;
     private static final int LEVEL_PEN_TICKS = 800;
 
+    /** The top of a Low Security fence above the ground, in blocks. */
+    private static final double LOW_FENCE_TOP = 2.76;
+
     /** How often an animal in the paddock wants to go out again. */
     private static final int WANT_TICKS = 100;
 
@@ -648,6 +651,12 @@ public final class JumpGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Its brain walks to the goal of the test and out of the paddock, with one jump over the fence.
+     * When the power goes off it takes no more random walks. One of those can go to a place behind
+     * the other side of the paddock: then the animal jumps onto the fence and walks along its top,
+     * and it can fall back into the paddock at a corner of the fence.
+     */
     public static void aGallimimusJumpsOutFromTheMoundWithThePowerOff(GameTestHelper helper) {
         Paddock paddock = new Paddock(helper, true);
         paddock.setMound();
@@ -657,6 +666,7 @@ public final class JumpGameTests {
                 .thenExecuteFor(LEVEL_PEN_TICKS, paddock::tickInside)
                 .thenExecute(() -> {
                     paddock.jumps.assertCount(0);
+                    BabyGameTests.stopStrolls(paddock.animal);
                     helper.setBlock(FIRST_POST.west(), Blocks.AIR);
                 })
                 .thenWaitUntil(() -> {
@@ -668,6 +678,10 @@ public final class JumpGameTests {
                     paddock.jumps.assertCount(1);
                     double z = paddock.jumps.flight().getFirst().z;
                     helper.assertTrue(z > IN_PEN.getZ() - 1 && z < IN_PEN.getZ() + 3, "z " + z);
+                    // It is still in the air here, right past the wires.
+                    double y = paddock.jumps.flight().getLast().y;
+                    helper.assertTrue(
+                            y > FLOOR_Y + LOW_FENCE_TOP, "it is not over the fence, but at y " + y);
                     paddock.end();
                 })
                 .thenSucceed();

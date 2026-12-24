@@ -210,19 +210,22 @@ public final class WaterNodes {
      * @param animal the animal
      * @param readAsAir the blocks that count as air when they lie on water
      * @param opensFences whether an electric fence counts as air
+     * @param mayNotSwim whether the way leads through no water in which the animal swims. One that
+     *     swims already still finds its way out
      */
     public void begin(
             CollisionGetter level,
             Dinosaur animal,
             Predicate<BlockState> readAsAir,
-            boolean opensFences) {
+            boolean opensFences,
+            boolean mayNotSwim) {
         this.begin(
                 level,
                 animal,
                 Body.of(animal),
                 readAsAir,
                 animal.blockFilter(),
-                PathCosts.closesSwimWater(animal.isWaterTired(), animal.waterMode()),
+                PathCosts.closesSwimWater(mayNotSwim || animal.isWaterTired(), animal.waterMode()),
                 opensFences);
     }
 

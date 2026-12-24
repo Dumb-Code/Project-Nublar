@@ -214,6 +214,10 @@ class DinosaurFieldsTest {
                     notSaved(
                             "Dinosaur.blockFilter",
                             "what blocks are for the body, from the species file and the growth"),
+                    notSaved(
+                            "Dinosaur.bodyBreaks",
+                            "it counts inside one tick; the leaves and drops that still wait run at"
+                                    + " the stop of the server"),
                     notSaved("Dinosaur.speciesData", "the cached record of the species file"),
                     notSaved(
                             "Dinosaur.speciesDataGeneration",

@@ -1,10 +1,12 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -53,6 +55,9 @@ public final class WaterFenceGameTests {
     private static final int PEN_LAST = 16;
 
     private static final int PEN_TICKS = 600;
+
+    /** For so many ticks the test asks again for a way whose search was refused. */
+    private static final int MOST_ASKS = 20;
 
     /** How long an animal in the pen swims towards one place outside. */
     private static final int GOAL_TICKS = 100;
@@ -345,6 +350,11 @@ public final class WaterFenceGameTests {
                             assertNoWayFromTheWire(helper, onWest, east);
                             assertNoWayFromTheWire(helper, onEast, west);
                             assertNoWayFromTheWire(helper, beforeBank, bank);
+                        })
+                // After a search that failed, one to another goal waits for the next tick.
+                .thenExecuteAfter(
+                        1,
+                        () -> {
                             routes.get(0).start(west);
                             routes.get(1).start(east);
                             routes.get(2).start(west.south(3));
@@ -409,6 +419,7 @@ public final class WaterFenceGameTests {
                 new BlockPos(POND_LAST, FLOOR_Y, POND_LAST + 1));
         keepLowestWire(helper);
         List<Dinosaur> animals = spawnSwimmers(helper);
+        List<Dinosaur> asking = new ArrayList<>(animals);
         BlockPos bank = new BlockPos(POND_LAST + 2, FLOOR_Y, LandPathGameTests.MIDDLE_ROW);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -417,24 +428,42 @@ public final class WaterFenceGameTests {
                             for (int z = POND_FIRST; z <= POND_LAST; z++) {
                                 assertWire(helper, new BlockPos(POND_LAST, FLOOR_Y, z));
                             }
-                            for (Dinosaur animal : animals) {
-                                NeedWalkNavigation.name(animal, helper.absolutePos(bank));
-                                Path path = LandPathGameTests.findPath(helper, animal, bank);
-                                helper.assertFalse(path.canReach(), "there is a way to the bank");
-                            }
                         })
+                // They have behaviours. When a search of their own failed in a tick, the one of the
+                // test is refused, and it asks again in the next tick.
                 .thenExecuteFor(
-                        PEN_TICKS,
+                        MOST_ASKS,
                         () -> {
-                            for (Dinosaur animal : animals) {
-                                Vec3 place = WaterPathGameTests.place(helper, animal);
-                                helper.assertTrue(animal.isAlive(), "an animal died");
-                                helper.assertTrue(
-                                        place.x < POND_LAST + 0.5, "an animal is at " + place);
-                            }
+                            asking.removeIf(animal -> findsNoWay(helper, animal, bank));
+                            assertBehindTheFence(helper, animals);
                         })
+                .thenExecute(() ->
+                        helper.assertTrue(asking.isEmpty(), "refused for " + MOST_ASKS + " ticks"))
+                .thenExecuteFor(PEN_TICKS, () -> assertBehindTheFence(helper, animals))
                 .thenExecute(() -> WaterPathGameTests.end(helper, animals.toArray(Dinosaur[]::new)))
                 .thenSucceed();
+    }
+
+    /** Asks once for the way to the bank. Returns whether the search ran, and then found none. */
+    private static boolean findsNoWay(GameTestHelper helper, Dinosaur animal, BlockPos bank) {
+        NeedWalkNavigation.name(animal, helper.absolutePos(bank));
+        animal.getNavigation().stop();
+        Path path = animal.getNavigation().createPath(helper.absolutePos(bank), 0);
+        if (SearchControl.isRefused(animal)) {
+            return false;
+        }
+        helper.assertTrue(path != null, "the animal cannot plan a path now");
+        helper.assertFalse(path.canReach(), "there is a way to the bank");
+        animal.getNavigation().moveTo(path, 1);
+        return true;
+    }
+
+    private static void assertBehindTheFence(GameTestHelper helper, List<Dinosaur> animals) {
+        for (Dinosaur animal : animals) {
+            Vec3 place = WaterPathGameTests.place(helper, animal);
+            helper.assertTrue(animal.isAlive(), "an animal died");
+            helper.assertTrue(place.x < POND_LAST + 0.5, "an animal is at " + place);
+        }
     }
 
     /**

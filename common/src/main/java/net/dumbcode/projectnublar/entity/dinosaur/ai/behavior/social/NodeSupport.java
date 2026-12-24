@@ -20,8 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * DAMAGING_IN_NEIGHBOR} (malus 8: the route moves one block in where it can, and vanilla does not
  * cut corners on it) and a {@link GroundSupport.Edge#HANG} node {@code BLOCKED}. Made once per path
  * computation ({@code FenceAwareNodeEvaluator.prepare}); reads blocks only through the path's
- * region (no chunk loads), at most {@link BodyFit#NODE_GROUND_ROWS} per footprint column, and
- * vanilla caches the type per node for the path.
+ * region (no chunk loads), at most {@link BodyFit#NODE_GROUND_ROWS} per footprint column. The
+ * search keeps the answer of each column ({@link Columns}), and vanilla the type of each node.
  */
 public final class NodeSupport implements GroundSupport.ColumnGround {
 
@@ -37,11 +37,19 @@ public final class NodeSupport implements GroundSupport.ColumnGround {
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
     /**
-     * The region and node row {@link #grounded} reads; set by {@link #typeAt} for its count only.
+     * The columns and the node row {@link #grounded} reads; set by {@link #typeAt} for its count
+     * only.
      */
-    private @Nullable BlockGetter region;
+    private @Nullable Columns columns;
 
     private int nodeY;
+
+    /** The columns of a search: whether each one holds the body at a node in a row. */
+    @FunctionalInterface
+    public interface Columns {
+        /** Returns the answer of {@link NodeSupport#isGrounded} for a column. */
+        boolean isGrounded(int x, int y, int z);
+    }
 
     NodeSupport(Mob mob, int footprint) {
         this.mob = mob;
@@ -58,15 +66,17 @@ public final class NodeSupport implements GroundSupport.ColumnGround {
      * floor) keeps its type: vanilla tests the fall from it itself. Planned drops stay allowed
      * (lead decision): up to {@link BodyFit#MAX_DROP} blocks for a calm animal, up to {@link
      * BodyFit#MAX_HUNT_DROP} for one with an attack target.
+     *
+     * @param columns the columns of the search
      */
-    public PathType typeAt(BlockGetter region, int x, int y, int z, PathType vanilla) {
+    public PathType typeAt(Columns columns, int x, int y, int z, PathType vanilla) {
         if (vanilla == PathType.OPEN) {
             return vanilla;
         }
-        this.region = region;
+        this.columns = columns;
         this.nodeY = y;
         GroundSupport.Edge edge = GroundSupport.nodeEdge(x, z, this.footprint, this);
-        this.region = null;
+        this.columns = null;
         if (edge == GroundSupport.Edge.HANG) {
             return PathType.BLOCKED;
         }
@@ -78,23 +88,29 @@ public final class NodeSupport implements GroundSupport.ColumnGround {
         return vanilla;
     }
 
-    /**
-     * Whether the column (x, z) grounds the node ({@link GroundSupport#columnGrounds}): the first
-     * collision shape from the node cell down {@link BodyFit#NODE_GROUND_ROWS} rows tops at most
-     * one step below the node floor. A fluid counts as ground: water and lava are vanilla's own
-     * types and costs, and a body that goes over a shore steps into the fluid, it does not fall.
-     */
     @Override
     public boolean grounded(int x, int z) {
-        for (int by = this.nodeY; by > this.nodeY - BodyFit.NODE_GROUND_ROWS; by--) {
-            BlockState state = this.region.getBlockState(this.pos.set(x, by, z));
+        return this.columns.isGrounded(x, this.nodeY, z);
+    }
+
+    /**
+     * Returns whether the column (x, z) grounds a node in the row {@code y} ({@link
+     * GroundSupport#columnGrounds}): the first collision shape from the node cell down {@link
+     * BodyFit#NODE_GROUND_ROWS} rows tops at most one step below the node floor. A fluid counts as
+     * ground: water and lava are vanilla's own types and costs, and a body that goes over a shore
+     * steps into the fluid, it does not fall.
+     *
+     * @param region the blocks of the search
+     */
+    public boolean isGrounded(BlockGetter region, int x, int y, int z) {
+        for (int by = y; by > y - BodyFit.NODE_GROUND_ROWS; by--) {
+            BlockState state = region.getBlockState(this.pos.set(x, by, z));
             if (!state.getFluidState().isEmpty()) {
                 return true;
             }
-            double top =
-                    BlockReads.groundTop(this.region, this.pos, state, this.filter, this.context);
+            double top = BlockReads.groundTop(region, this.pos, state, this.filter, this.context);
             if (!Double.isNaN(top)) {
-                return GroundSupport.columnGrounds(this.nodeY, top);
+                return GroundSupport.columnGrounds(y, top);
             }
         }
         return false;

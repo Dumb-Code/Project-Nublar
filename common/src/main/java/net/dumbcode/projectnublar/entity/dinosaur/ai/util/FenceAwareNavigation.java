@@ -57,7 +57,8 @@ public class FenceAwareNavigation extends GroundPathNavigation
         FenceAwareNodeEvaluator evaluator = new FenceAwareNodeEvaluator();
         evaluator.setCanPassDoors(true);
         this.nodeEvaluator = evaluator;
-        this.tollFinder = new TollPathFinder(evaluator, maxVisitedNodes, evaluator::isWet);
+        this.tollFinder =
+                new TollPathFinder(evaluator, maxVisitedNodes, evaluator::isWet, evaluator.stepPrices());
         return this.tollFinder;
     }
 
@@ -76,6 +77,52 @@ public class FenceAwareNavigation extends GroundPathNavigation
     @Override
     public SearchResult lastResult() {
         return this.search.lastResult();
+    }
+
+    @Override
+    public void withdrawRequest() {
+        this.search.withdrawRequest();
+    }
+
+    @Override
+    public void setJourneyLimits(BlockPos goal, double jumpRiseBlocks, boolean swimAllowed) {
+        this.search.setJourneyLimits(goal, jumpRiseBlocks, swimAllowed);
+    }
+
+    @Override
+    public void clearJourneyLimits() {
+        this.search.clearJourneyLimits();
+    }
+
+    @Override
+    public double jumpRiseBlocks() {
+        JumpEdge.Jumper body = this.mob instanceof Dinosaur dinosaur ? JumpEdge.Jumper.of(dinosaur) : null;
+        return body == null ? 0 : body.riseLimit();
+    }
+
+    @Override
+    public @Nullable Path searchAvoiding(BlockPos target, BlockPos blocked) {
+        Path inUse = this.path;
+        Path found;
+        this.search.avoid(blocked);
+        try {
+            found = this.createPath(target, 0);
+        } finally {
+            this.search.avoid(null);
+        }
+        boolean isOldBetter = found != null && !found.canReach() && inUse != null && !inUse.isDone()
+                && inUse.getTarget().distChessboard(found.getTarget()) <= 1;
+        return isOldBetter ? inUse : found;
+    }
+
+    /**
+     * Vanilla takes the path in use away when it gets no new one. A lead asks for a way in each tick, so an animal on
+     * a lead stood still whenever its search was refused. After a refusal it keeps its path.
+     */
+    @Override
+    public boolean moveTo(@Nullable Path newPath, double speedModifier) {
+        boolean isRefused = newPath == null && this.lastResult() == SearchResult.REFUSED;
+        return !isRefused && super.moveTo(newPath, speedModifier);
     }
 
     @Override
@@ -115,10 +162,24 @@ public class FenceAwareNavigation extends GroundPathNavigation
     /**
      * Runs vanilla's search, or gives the path in use back when it goes to one of the goals.
      * Vanilla notes the goal and the range of a new path for its next plan.
+     *
+     * @param visitedShare the part of the places that the search may look at
+     * @param mayGiveBack  whether the path in use can be the answer
      */
     @Nullable Path searchAsVanilla(Set<BlockPos> targets, int radiusOffset, boolean above,
-                                   int reachRange, float maxPathLength) {
-        return super.createPath(targets, radiusOffset, above, reachRange, maxPathLength);
+                                   int reachRange, float maxPathLength, float visitedShare,
+                                   boolean mayGiveBack) {
+        Path inUse = this.path;
+        if (!mayGiveBack) {
+            this.path = null;
+        }
+        this.setMaxVisitedNodesMultiplier(visitedShare);
+        try {
+            return super.createPath(targets, radiusOffset, above, reachRange, maxPathLength);
+        } finally {
+            this.resetMaxVisitedNodesMultiplier();
+            this.path = inUse;
+        }
     }
 
     /** Returns {@link PathSearch#reachRange}. */
@@ -149,15 +210,28 @@ public class FenceAwareNavigation extends GroundPathNavigation
 
     /**
      * Vanilla plans the path again after a block change near it, and takes the old path away first. While the body
-     * climbs out of the water or jumps the path waits, so the new plan waits too.
+     * climbs out of the water or jumps the path waits, so the new plan waits too. It also waits for a search to
+     * another goal that stands in the line.
+     *
+     * <p>A plan that is refused is still owed: the animal keeps the path that it had, or its walk would end, and it
+     * asks again in the next tick.
      */
     @Override
     public void recomputePath() {
-        if (this.isInAir()) {
+        if (this.isInAir() || this.search.isWaitingForOtherThan(this.getTargetPos())) {
             this.recomputePathLater();
             return;
         }
+        boolean plansNow = this.level.getGameTime() - this.timeLastRecompute > PLAN_GAP_TICKS
+                && this.canUpdatePath() && this.getTargetPos() != null;
+        Path before = this.path;
+        long lastPlan = this.timeLastRecompute;
         super.recomputePath();
+        if (plansNow && this.lastResult() == SearchResult.REFUSED) {
+            this.path = before;
+            this.timeLastRecompute = lastPlan;
+            this.recomputePathLater();
+        }
     }
 
     /** Plans the path to the same goal again at the next tick for which vanilla allows it. */

@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
@@ -30,6 +31,9 @@ import org.jetbrains.annotations.Nullable;
  * also remembers where a way out failed, because the ledges behind that place have the same way. An
  * exit where it only waited comes after the others. It forgets all this when the animal is at
  * another place, or when all ledges were tried.
+ *
+ * <p>A path search can be refused, because too many animals want a path now. Then the search for a
+ * ledge is not over: the next call goes on with the same ledges ({@link Round}).
  */
 final class LedgeSearch {
     /** How far from the animal the search goes, in blocks. */
@@ -47,6 +51,9 @@ final class LedgeSearch {
      * An animal nearer than this to its exit can be waiting there, in blocks on each level axis.
      */
     private static final double AT_EXIT_BLOCKS = 3;
+
+    /** A search that waited longer than this for its next call begins again. In ticks. */
+    private static final int KEPT_TICKS = 20;
 
     private final Dinosaur animal;
 
@@ -68,6 +75,26 @@ final class LedgeSearch {
     /** Whether a kick was refused since the last path. */
     private boolean wasKickRefused;
 
+    /** The search whose last path search was refused, or null for none. */
+    private @Nullable Round open;
+
+    /** One search: the ledges that it still looks at. */
+    private static final class Round {
+        private final Set<BlockPos> ledges;
+
+        /** Whether there are no other ledges after these. */
+        private final boolean areLast;
+
+        private int pathSearches;
+        private @Nullable Path busyWay;
+        private long refusedAt;
+
+        private Round(Set<BlockPos> ledges) {
+            this.ledges = ledges;
+            this.areLast = ledges.size() < MAX_LEDGES;
+        }
+    }
+
     LedgeSearch(Dinosaur animal) {
         this.animal = animal;
     }
@@ -86,17 +113,32 @@ final class LedgeSearch {
      * path search, and one more for each path over an exit that failed or was busy before: at most
      * {@value #MAX_LEDGES}. A path over a busy exit is the answer when these ledges have no other.
      *
-     * @return the path, or {@code null} for none
+     * @return the path, or {@code null} for none. When its path search was refused ({@link
+     *     SearchControl#isRefused}), the search is not over, and the caller asks again in the next
+     *     tick
      */
     @Nullable
     Path findPath() {
-        this.noteEndOfLastWay();
-        Set<BlockPos> ledges = this.findNextLedges();
-        boolean areLast = ledges.size() < MAX_LEDGES;
-        Path busyWay = null;
+        long now = this.animal.level().getGameTime();
+        Round round = this.open;
+        this.open = null;
+        if (round == null || now - round.refusedAt > KEPT_TICKS) {
+            this.noteEndOfLastWay();
+            round = new Round(this.findNextLedges());
+        }
+        if (round.ledges.isEmpty()) {
+            // A request for no place fails. So the caller never reads the end of an older one.
+            this.findPathTo(round.ledges);
+        }
         // The count ends the loop when the navigation gives an old path back, as it does in a kick.
-        for (int i = 0; i < MAX_LEDGES && !ledges.isEmpty(); i++) {
-            Path path = this.animal.getNavigation().createPath(ledges, 0);
+        while (round.pathSearches < MAX_LEDGES && !round.ledges.isEmpty()) {
+            Path path = this.findPathTo(round.ledges);
+            if (path == null && SearchControl.isRefused(this.animal)) {
+                round.refusedAt = now;
+                this.open = round;
+                return null;
+            }
+            round.pathSearches++;
             if (path == null || !path.canReach()) {
                 break;
             }
@@ -105,19 +147,23 @@ final class LedgeSearch {
                 if (!this.busyExits.contains(exit)) {
                     return this.take(path);
                 }
-                if (busyWay == null) {
-                    busyWay = path;
+                if (round.busyWay == null) {
+                    round.busyWay = path;
                 }
             }
-            ledges.remove(path.getTarget());
+            round.ledges.remove(path.getTarget());
             this.failedLedges.add(path.getTarget().asLong());
         }
-        ledges.forEach(ledge -> this.failedLedges.add(ledge.asLong()));
-        if (areLast) {
+        round.ledges.forEach(ledge -> this.failedLedges.add(ledge.asLong()));
+        if (round.areLast) {
             // All were tried: the next search begins with the nearest again.
             this.forget();
         }
-        return busyWay == null ? null : this.take(busyWay);
+        return round.busyWay == null ? null : this.take(round.busyWay);
+    }
+
+    private @Nullable Path findPathTo(Set<BlockPos> ledges) {
+        return this.animal.getNavigation().createPath(ledges, 0);
     }
 
     /** Notes a path as the way that the animal takes now. */

@@ -645,9 +645,10 @@ final class HerdSteering {
     }
 
     /**
-     * Whether the body stands where the guard looks on a heading ({@link
-     * HerdMoveControl#GUARD_AHEAD}): rounded to the grid, as the guard tests it, and at the very
-     * place, because the body can touch a block by less than the rounding.
+     * Whether the body can go on to the place where the guard looks on a heading ({@link
+     * HerdMoveControl#GUARD_AHEAD}). It must stand there, rounded to the grid as the guard tests
+     * it, and nothing solid may be in its way at the very place, because the body can touch a block
+     * by less than the rounding.
      */
     private boolean isOpenAtGuard(ServerLevel level, BodyFit fit, int heading) {
         double x =
@@ -656,6 +657,6 @@ final class HerdSteering {
                 this.dinosaur.getZ() + ContextSteering.dirZ(heading) * HerdMoveControl.GUARD_AHEAD;
         double y = this.dinosaur.getY();
         return fit.canStand(level, this.dinosaur, x, y, z)
-                && fit.canStandExactly(level, this.dinosaur, x, y, z);
+                && fit.hasRoomExactly(level, this.dinosaur, x, y, z);
     }
 }

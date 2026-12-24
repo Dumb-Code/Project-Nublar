@@ -72,15 +72,24 @@ public record PathCosts(float wade, float swim, float dangerFire) {
     }
 
     /**
+     * Returns how many places one path search of an animal may look at: the {@code
+     * movement.path_node_cap} of its species. In game this bounds the hitch when a large animal
+     * sets off to a place that it cannot reach.
+     */
+    public static int nodeCap(Dinosaur animal) {
+        return animal.getSpeciesData().movement().pathNodeCap();
+    }
+
+    /**
      * Returns whether the water in which an animal would swim is closed for its search. An animal
-     * that is tired from a swim stays on land and in water that it wades in, but one that still
-     * swims must find its way out.
+     * that may not swim, or is tired from a swim, stays on land and in water that it wades in, but
+     * one that still swims must find its way out.
      *
-     * @param waterTired whether the animal is tired from a swim
+     * @param mayNotSwim whether the animal is tired from a swim, or its journey allows no swim
      * @param mode how it moves now
      */
-    static boolean closesSwimWater(boolean waterTired, WaterMotion.Mode mode) {
-        return waterTired && mode != WaterMotion.Mode.SWIM;
+    static boolean closesSwimWater(boolean mayNotSwim, WaterMotion.Mode mode) {
+        return mayNotSwim && mode != WaterMotion.Mode.SWIM;
     }
 
     private static @Nullable Cache cacheOf(Dinosaur animal) {

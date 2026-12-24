@@ -122,6 +122,22 @@ public final class BodyFitGameTests {
 
     private static final double[] STEER_STARTS = {6, 6.1, 6.2, 6.3};
 
+    /** The ends of a dam between two waters, along x. */
+    private static final int DAM_FIRST_X = 9;
+
+    private static final int DAM_LAST_X = 15;
+
+    /** The first start on the dam, along x, and how far each start is behind the one before. */
+    private static final double DAM_START_X = 10.5;
+
+    private static final double DAM_START_GAP = 0.1;
+
+    /**
+     * How far beside the middle of the dam an animal starts. The grid of the probes takes each of
+     * these places for the middle: it rounds up to 0.125 blocks away.
+     */
+    private static final double[] DAM_OFFSETS = {0.05, -0.05, 0.08, -0.08, 0.1, -0.1};
+
     /** A stop before a block that lasts for so many ticks is one of the guard. */
     private static final int HOLD_TICKS = 20;
 
@@ -764,6 +780,54 @@ public final class BodyFitGameTests {
             }
         }
         sequence.thenExecute(() -> assertHasHerd(helper, animal)).thenSucceed();
+    }
+
+    /**
+     * The dam between two waters is 1 block wide and the body 0.94. So from 0.03 blocks beside the
+     * middle on, the body hangs over the water. It touches nothing there, and the steering of the
+     * herd leads it on to the end of the dam. It starts on the dam: before it, the steering finds
+     * the middle by chance.
+     */
+    public static void aHerdDilophosaurusThatIsSteeredAlongADamOneWideReachesItsEnd(
+            GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        SwimLake lake =
+                SwimLake.pit(helper, DAM_FIRST_X, DAM_LAST_X, MIDDLE_ROW - 2, MIDDLE_ROW + 2, 2);
+        lake.fill(
+                new BlockPos(DAM_FIRST_X, FLOOR_Y - 2, MIDDLE_ROW),
+                new BlockPos(DAM_LAST_X, FLOOR_Y - 1, MIDDLE_ROW),
+                Blocks.STONE);
+        Dinosaur animal = herdMember(helper, EntityInit.DILOPHOSAURUS.get());
+        staysOnTheFloor(helper, animal);
+        steer(helper, animal, DAM_LAST_X + 6);
+        ChunkLoadWatch.guard(helper);
+        GameTestSequence sequence = helper.startSequence();
+        for (int i = 0; i < DAM_OFFSETS.length; i++) {
+            double x = DAM_START_X + i * DAM_START_GAP;
+            double beside = DAM_OFFSETS[i];
+            sequence.thenExecute(() -> placeOnTheDam(helper, animal, x, beside))
+                    .thenWaitUntil(() -> assertIsPastTheDam(helper, animal));
+        }
+        sequence.thenExecute(
+                        () -> {
+                            assertHasHerd(helper, animal);
+                            lake.end(animal);
+                        })
+                .thenSucceed();
+    }
+
+    private static void placeOnTheDam(
+            GameTestHelper helper, Dinosaur animal, double x, double beside) {
+        helper.assertTrue(
+                animal.getBbWidth() / 2 + Math.abs(beside) > 0.5,
+                "it does not hang over the water: " + animal.getBbWidth() + " wide");
+        placeAt(helper, animal, x, MIDDLE_ROW + 0.5 + beside);
+        animal.setYBodyRot(EAST);
+    }
+
+    private static void assertIsPastTheDam(GameTestHelper helper, Dinosaur animal) {
+        Vec3 place = relative(helper, animal);
+        helper.assertTrue(place.x > DAM_LAST_X + 1, "it came only to " + place);
     }
 
     /** The rule is for the walk of the animal. What pushes it still takes it over a fence. */

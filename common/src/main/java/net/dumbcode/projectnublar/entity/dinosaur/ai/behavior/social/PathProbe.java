@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -26,6 +27,9 @@ public final class PathProbe {
 
     /** A body beside a door panel keeps this far from it, so that the two do not touch. */
     private static final double PANEL_GAP = 1.0E-4D;
+
+    /** The top of a block that fills its cell. */
+    private static final double FULL = 1D;
 
     private final BodyFit fit;
     private final ServerLevel level;
@@ -44,6 +48,18 @@ public final class PathProbe {
     final BlockFilter filter;
 
     final Predicate<BlockState> readAsAir;
+
+    /** The tops of blocks that a search keeps ({@link #readTop}, {@link #readColumnTop}). */
+    public interface Tops {
+        /** Returns the top of the block in one cell, as {@link #readTop} reads it. */
+        double ofBlock(int x, int y, int z);
+
+        /**
+         * Returns the highest block in the column of a body that stands in the row above, as {@link
+         * #readColumnTop} reads it.
+         */
+        double ofColumn(int x, int y, int z);
+    }
 
     PathProbe(BodyFit fit, ServerLevel level, Dinosaur dinosaur, Predicate<BlockState> readAsAir) {
         this.fit = fit;
@@ -71,8 +87,108 @@ public final class PathProbe {
         double z = ProbeGrid.nodeCentre(nodeZ, this.width);
         double feetY = this.fit.feetAt(region, this, x, nodeY, z);
         return this.fit.boxCellsEmpty(region, this, x, feetY, z)
-                || this.fit.fits(this.level, this.dinosaur, x, feetY, z)
+                || this.fits(region, nodeX, nodeY, nodeZ, feetY);
+    }
+
+    /**
+     * Returns the answer of {@link #fitsAt(BlockGetter, int, int, int)}, with the blocks that the
+     * search read before. Two nodes side by side share most columns of a large body.
+     *
+     * @param tops the tops of the blocks of the region
+     */
+    public boolean fitsAt(BlockGetter region, Tops tops, int nodeX, int nodeY, int nodeZ) {
+        double x = ProbeGrid.nodeCentre(nodeX, this.width);
+        double z = ProbeGrid.nodeCentre(nodeZ, this.width);
+        boolean standsOnRow = this.standsOnRow(tops, x, nodeY, z);
+        double feetY = standsOnRow ? nodeY : this.fit.feetAt(region, this, x, nodeY, z);
+        boolean isEmpty =
+                feetY == nodeY
+                        ? this.areColumnsEmpty(tops, x, nodeY, z)
+                        : this.fit.boxCellsEmpty(region, this, x, feetY, z);
+        return isEmpty || this.fits(region, nodeX, nodeY, nodeZ, feetY);
+    }
+
+    private boolean fits(BlockGetter region, int nodeX, int nodeY, int nodeZ, double feetY) {
+        double x = ProbeGrid.nodeCentre(nodeX, this.width);
+        double z = ProbeGrid.nodeCentre(nodeZ, this.width);
+        return this.fit.fits(this.level, this.dinosaur, x, feetY, z)
                 || this.fitsBesidePanel(region, new BlockPos(nodeX, nodeY, nodeZ), x, feetY, z);
+    }
+
+    /**
+     * Whether the feet surely rest at the bottom of the node ({@link BodyFit#feetAt}): each column
+     * has nothing in the row of the node, and a full block or nothing below it.
+     */
+    private boolean standsOnRow(Tops tops, double x, int nodeY, double z) {
+        for (int bx = this.first(x); bx <= this.last(x); bx++) {
+            for (int bz = this.first(z); bz <= this.last(z); bz++) {
+                double below = tops.ofBlock(bx, nodeY - 1, bz);
+                if (tops.ofBlock(bx, nodeY, bz) != 0D || (below != 0D && below != FULL)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** {@link BodyFit#boxCellsEmpty} for feet at the bottom of the node. */
+    private boolean areColumnsEmpty(Tops tops, double x, int nodeY, double z) {
+        for (int bx = this.first(x); bx <= this.last(x); bx++) {
+            for (int bz = this.first(z); bz <= this.last(z); bz++) {
+                if (tops.ofColumn(bx, nodeY - 1, bz) > nodeY + BodyFit.EPSILON) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The first block column of a body with its middle at a coordinate, on one axis. */
+    private int first(double middle) {
+        return Mth.floor(middle - this.width / 2D + BodyFit.EPSILON);
+    }
+
+    private int last(double middle) {
+        return Mth.floor(middle + this.width / 2D - BodyFit.EPSILON);
+    }
+
+    /**
+     * Returns the top of the collision shape in one cell, from the bottom of the cell: 0 for a
+     * block that does not stop the body, 1 for a full block, and a number below 0, minus the top,
+     * for each other shape. Of such a shape only the parts under the body carry it.
+     *
+     * @param region the blocks
+     */
+    public double readTop(BlockGetter region, int x, int y, int z) {
+        BlockPos pos = new BlockPos(x, y, z);
+        BlockState state = region.getBlockState(pos);
+        if (state.isAir()) {
+            return 0D;
+        }
+        VoxelShape shape = BlockReads.shape(region, pos, state, this.filter, this.context);
+        if (shape.isEmpty() || BlockReads.isBrokenCover(region, pos, state, this.readAsAir)) {
+            return 0D;
+        }
+        return shape == Shapes.block() ? FULL : -shape.max(Direction.Axis.Y);
+    }
+
+    /**
+     * Returns the height of the highest collision shape in a column, from a row up to the top of a
+     * body that stands on it, or -infinity for none.
+     *
+     * @param tops the tops of the blocks
+     * @param y the row under the feet: a fence there reaches into the body
+     */
+    public double readColumnTop(Tops tops, int x, int y, int z) {
+        double highest = Double.NEGATIVE_INFINITY;
+        int last = Mth.floor(y + 1 + this.height - BodyFit.EPSILON);
+        for (int row = y; row <= last; row++) {
+            double top = Math.abs(tops.ofBlock(x, row, z));
+            if (top > 0D) {
+                highest = Math.max(highest, row + top);
+            }
+        }
+        return highest;
     }
 
     /**
