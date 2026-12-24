@@ -24,7 +24,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
  * ({@link #minWalkModifier}); a steering member with a much lower wanted speed stands instead
  * ({@link #walkModifier}).
  */
-final class GroundSpeed {
+public final class GroundSpeed {
 
     /** Friction of ordinary ground blocks (the vanilla default). */
     static final double BLOCK_FRICTION = 0.6D;
@@ -63,7 +63,7 @@ final class GroundSpeed {
     /** The attribute that {@link #MIN_WALK_MODIFIER} is tuned for. */
     private static final double TUNED_ATTRIBUTE = 0.25D;
     /** The least ground speed of a walk, for every species: 0.0279 blocks per tick. */
-    static final double MIN_WALK_BLOCKS_PER_TICK = groundSpeed(MIN_WALK_MODIFIER, TUNED_ATTRIBUTE);
+    public static final double MIN_WALK_BLOCKS_PER_TICK = groundSpeed(MIN_WALK_MODIFIER, TUNED_ATTRIBUTE);
     /**
      * A stored horizontal velocity (what is left after friction, {@link #storedVelocity}) above this counts as
      * moving: the walking threshold {@link HerdBodies#WALKING_SPEED} after friction, 0.0055. The slowest herd
@@ -76,9 +76,20 @@ final class GroundSpeed {
     }
 
     /** Steady-state blocks per tick on ordinary ground for a speed modifier and a {@code MOVEMENT_SPEED} attribute. */
-    static double groundSpeed(double modifier, double attribute) {
+    public static double groundSpeed(double modifier, double attribute) {
         double speed = modifier * attribute;
         return BLOCKS_PER_SPEED_SQUARED * speed * speed;
+    }
+
+    /**
+     * Returns whether a body that moved this far in one tick walked: at the least speed of a walk or faster
+     * ({@link #MIN_WALK_BLOCKS_PER_TICK}). A slower body stands, or starts or stops.
+     *
+     * @param dx the way along x, in blocks
+     * @param dz the way along z, in blocks
+     */
+    public static boolean isWalk(double dx, double dz) {
+        return dx * dx + dz * dz >= MIN_WALK_BLOCKS_PER_TICK * MIN_WALK_BLOCKS_PER_TICK;
     }
 
     /**

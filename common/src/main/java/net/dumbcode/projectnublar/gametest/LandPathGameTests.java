@@ -425,6 +425,10 @@ public final class LandPathGameTests {
      * beside the spot in front of the feeder. The feeder walk asks for a way to that spot with no
      * tolerance. The body stands within a block of the feeder when the meal starts, although it
      * could eat from 2.5 blocks away: the meal does not cut the walk short.
+     *
+     * <p>The animal starts with its face to the feeder, as one that walked into the passage. It has
+     * no room to turn round there: with its back to the feeder it would walk backward to it, and
+     * the time of one walk ends before it is there.
      */
     public static void anAdultBrachiosaurusReachesAFeederInAOneWideAlcove(GameTestHelper helper) {
         setMorning(helper);
@@ -439,7 +443,8 @@ public final class LandPathGameTests {
             }
         }
         Meal.placeFeeder(helper, feeder, Items.WHEAT);
-        Meal meal = new Meal(helper, EntityInit.BRACHIOSAURUS.get(), feeder.south(9));
+        Meal meal =
+                new Meal(helper, EntityInit.BRACHIOSAURUS.get(), feeder.south(9), Direction.NORTH);
         GameTestSequence sequence = helper.startSequence();
         meal.walkToFeeder(sequence);
         sequence.thenExecute(

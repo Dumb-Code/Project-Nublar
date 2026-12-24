@@ -61,6 +61,8 @@ class DinosaurFieldsTest {
     private static final String NO_WRITER = "no code sets it: it is always the default";
     private static final String NO_USE = "no code uses the field";
     private static final String ONE_TURN = "it belongs to the turn of one tick";
+    private static final String STEP_TURN =
+            "the legs step while the animal turns: its next turn after a load sets it again";
     private static final String TEST_COUNT = "a count for tests";
     private static final String CLIENT_ONLY = "a client makes it again for what it draws";
 
@@ -169,8 +171,8 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.IS_DEAD_STATE", NO_WRITER),
                     notSaved("Dinosaur.LOOKING_LEFT_STATE", NO_WRITER),
                     notSaved("Dinosaur.LOOKING_RIGHT_STATE", NO_WRITER),
-                    notSaved("Dinosaur.TURNING_LEFT_STATE", NO_WRITER),
-                    notSaved("Dinosaur.TURNING_RIGHT_STATE", NO_WRITER),
+                    notSaved("Dinosaur.TURNING_LEFT_STATE", STEP_TURN),
+                    notSaved("Dinosaur.TURNING_RIGHT_STATE", STEP_TURN),
                     notSaved("Dinosaur.URGENT_NEED", NEXT_TICK),
                     notSaved("Dinosaur.ACTIVITY", NEXT_TICK),
                     notSaved("Dinosaur.REVERSING", "a walk backward ends at a load"),
@@ -209,6 +211,9 @@ class DinosaurFieldsTest {
                             "the arrows and clouds at the body now; an arrow that is in the body at"
                                     + " a save can hurt it once more"),
                     notSaved("Dinosaur.charging", "no animal charges in play yet: a test sets it"),
+                    notSaved(
+                            "Dinosaur.blockFilter",
+                            "what blocks are for the body, from the species file and the growth"),
                     notSaved("Dinosaur.speciesData", "the cached record of the species file"),
                     notSaved(
                             "Dinosaur.speciesDataGeneration",
@@ -263,6 +268,7 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.turnTick", ONE_TURN),
                     notSaved("Dinosaur.turnRateIn", ONE_TURN),
                     notSaved("Dinosaur.turnYawIn", ONE_TURN),
+                    notSaved("Dinosaur.turnStepTick", STEP_TURN),
                     notSaved("Dinosaur.isNewDay", "it is true only inside one tick"),
                     notSaved("Dinosaur.random", "a source of random numbers"),
                     // The genome.

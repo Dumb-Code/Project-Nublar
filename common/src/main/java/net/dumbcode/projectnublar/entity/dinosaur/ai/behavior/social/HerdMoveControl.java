@@ -3,10 +3,12 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.LeafShapes;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.level.pathfinder.Path;
@@ -14,18 +16,29 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Vanilla movement plus the herd's per-tick layer (spec: redesign, "Context steering" and "Guard"). It
- * keeps the order of the tick and passes the work on to its parts: {@link BodyOperations},
- * {@link HerdSteering}, {@link CrowdRelief}, {@link TightGround} and {@link BodyGuard}.
+ * Vanilla movement plus the mod's own layer, for every dinosaur, and the herd's per-tick layer for a member
+ * of a herd (spec: redesign, "Context steering" and "Guard"). It keeps the order of the tick and passes the
+ * work on to its parts. The order of one tick (F2.2):
+ * <ol>
+ *   <li>a running operation ({@link BodyOperations}), and then nothing else;</li>
+ *   <li>the edge of the home of a lab hatchling, and the climb out of the water that a path starts;</li>
+ *   <li>the intent: a path, else crowd relief ({@link CrowdRelief}), else steering ({@link HerdSteering}); each
+ *       gives a point and a wanted speed;</li>
+ *   <li>the turn to that point ({@link TurnGate}): slower, on the spot, or backward out of a lane;</li>
+ *   <li>the brake before a bend, and the step to the speed of this tick ({@link SpeedStep});</li>
+ *   <li>vanilla turns the body and sets the forward input;</li>
+ *   <li>the guard ({@link BodyGuard}), which can only lower the speed.</li>
+ * </ol>
+ * What the herd layer adds:
  * <ul>
  *   <li><b>Stop</b>: no wanted position; vanilla sets no forward input.</li>
  *   <li><b>Steer</b> ({@link #steerTo}): once per cadence (see {@link HerdSteering#EVALUATE_EVERY_TICKS}; the first
  *       evaluation is staggered by entity id, and a member the herd's cap of
  *       {@link DinoGroup#MAX_EVALUATIONS_PER_TICK} refused stays due) the 12 headings of
- *       {@link ContextSteering} are scored. A heading is masked when the clearance box cannot stand
+ *       {@link ContextSteering} are scored. A heading is masked when the movement box cannot stand
  *       {@link HerdSteering#PROBE_NEAR} blocks ahead ({@link BodyFit}: fit, ground, hazards), when it would bring the
- *       body inside a member's hard minimum within 10 ticks ({@link HerdBodies}), or when the guard stopped
- *       the body at blocks on it since the last evaluation (the probes missed a corner). The previous heading
+ *       body inside a member's hard minimum within 10 ticks ({@link HerdBodies}), or, for the heading that would be
+ *       picked, when the body cannot stand where the guard looks (the near probe misses a corner). The previous heading
  *       and the {@link HerdSteering#DEEP_PROBES} best open headings are also probed {@link HerdSteering#PROBE_MID} (mask) and
  *       {@link HerdSteering#PROBE_FAR} (danger) blocks ahead; the other open headings are not probed and count as
  *       masked. Between evaluations the last heading is kept.</li>
@@ -54,7 +67,7 @@ import org.jetbrains.annotations.Nullable;
  * probe) and carried in the herd's {@link HerdBodies} snapshot, so the masks, the guard,
  * the unstack and the side-step clearance all keep one rule.
  * After vanilla has turned the body (at most the animal's own top turn per tick, eased in and out:
- * {@link TurnEasing}) and set the forward input, the <b>guard</b> tests the clearance box {@link #GUARD_AHEAD} blocks ahead along the real
+ * {@link TurnEasing}) and set the forward input, the <b>guard</b> tests the movement box {@link #GUARD_AHEAD} blocks ahead along the real
  * body yaw, and the members' hard minimums the same distance ahead along the move direction (playtest 4 fix
  * P12b: a turn's yaw no longer brakes; {@link #GUARD_TURN_LIMIT_DEGREES}), in every
  * mode: if it does not fit, or it does not stand there (fix P12c: a drop past the rim, {@link GroundSupport#standTop};
@@ -64,7 +77,7 @@ import org.jetbrains.annotations.Nullable;
  * let the body coast on 1.2 times its last move: 0.24 blocks at the catch-up speed, {@link GroundSpeed}).
  * Speeds: the ground speed is quadratic in the modifier ({@link GroundSpeed}: 0.050 blocks per tick at the
  * graze speed 0.6, 0.088 at the journey speed 0.8, 0.20 at the catch-up speed 1.2); the slow-down factors
- * act on the ground speed, and no walk, steered or on a path, is below {@link GroundSpeed#minWalkModifier}
+ * act on the ground speed, and no wanted speed, steered or on a path, is below {@link GroundSpeed#minWalkModifier}
  * (the walk animation's floor for the animal's own speed, {@link #setWantedPosition}). So spacing (T4) and
  * fitting (T8) hold between evaluations and on vanilla paths too. While steering, a guard stop at blocks counts as a blocked tick (lead decision 14:
  * blocked by blocks is stuck), so a corner the probes miss still leads to a fallback path. A fallback path the
@@ -95,8 +108,13 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
      * limit the yaw test still brakes the body mid-turn.
      */
     static final double GUARD_TURN_LIMIT_DEGREES = 45D;
-    /** The clearance box is rebuilt after this many game ticks (growth changes it slowly). */
-    static final int BOX_REFRESH_TICKS = 100;
+    /**
+     * An animal whose point lies at most this far beside its heading walks on; with more it turns first or slows
+     * down ({@link TurnGate}). In degrees (start value).
+     */
+    public static final double TURN_DEGREES = 15D;
+    /** No bend on the way asks for a lower speed ({@link #walkOnPath}). */
+    private static final double NO_BEND = Double.POSITIVE_INFINITY;
 
     private final Dinosaur dinosaur;
     private final BodyOperations bodyOperations;
@@ -104,10 +122,16 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     private final BodyGuard bodyGuard;
     private final TightGround tightGround;
     private final CrowdRelief crowdRelief;
+    private final TurnGate turnGate;
+    /** How the animal gathers speed and slows down. */
+    private final SpeedStep speedStep = new SpeedStep();
+    /** The stand and fit tests of this animal while it has no herd ({@link BodyFit#of}). */
+    private final BodyFit ownFit = new BodyFit();
     private long lastProgressTick;
-    private @Nullable ClearanceBox box;
-    /** Game time the clearance box was built. */
-    private long boxBuiltTick;
+    /** Of the wanted position: the speed modifier at which the animal still gets round the next bends. */
+    private double bendModifier = NO_BEND;
+    /** Of the wanted position: the animal would go on over an edge or into a hazard while it turns to it. */
+    private boolean isDangerAhead;
     /** For how many ticks in a row the animal has been swimming. */
     private int swimTicks;
 
@@ -132,9 +156,10 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.bodyOperations = new BodyOperations(dinosaur, this);
         this.herdSteering = new HerdSteering(dinosaur, this);
         this.bodyGuard = new BodyGuard(dinosaur, this, this.herdSteering);
-        this.tightGround = new TightGround(dinosaur, this);
+        this.tightGround = new TightGround(dinosaur);
         this.crowdRelief = new CrowdRelief(
                 dinosaur, this, this.herdSteering, this.bodyGuard, this.tightGround);
+        this.turnGate = new TurnGate(dinosaur, this);
     }
 
     /**
@@ -147,7 +172,11 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
      *     is not open to this animal
      */
     public boolean request(MoveOperation operation, BodyMove move) {
-        return this.bodyOperations.request(operation, move);
+        boolean runs = this.bodyOperations.request(operation, move);
+        if (runs && operation == MoveOperation.REVERSE) {
+            this.turnGate.noteReverse();
+        }
+        return runs;
     }
 
     /** Ends an operation, if it is the one that runs. */
@@ -182,6 +211,34 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
      */
     public void afterOperationMove() {
         this.bodyOperations.afterOperationMove();
+    }
+
+    /**
+     * Before the game moves the body: settles whether this move may step up
+     * ({@link BodyGuard#beginMove}). A push by a piston, a jump, another move operation and a swim
+     * step keep the step of the animal, and so does every move on a client. {@code Dinosaur.move}
+     * calls it.
+     *
+     * @return the answer for the move inside which this one runs, for {@link #endMove}
+     */
+    public boolean beginMove(MoverType type, Vec3 motion) {
+        boolean mayBeWalk =
+                type == MoverType.SELF
+                        && !this.mob.level().isClientSide()
+                        && this.operation != Operation.JUMPING
+                        && moveOperation() == MoveOperation.NONE
+                        && !swims();
+        return this.bodyGuard.beginMove(mayBeWalk, motion);
+    }
+
+    /** After the game moved the body, or failed to: {@link #beginMove} gave the answer before. */
+    public void endMove(boolean refusedBefore) {
+        this.bodyGuard.endMove(refusedBefore);
+    }
+
+    /** Whether the move of the body that runs now takes no step up. */
+    public boolean refusesStep() {
+        return this.bodyGuard.refusesStep();
     }
 
     /** Whether the animal swims now; an animal that wades does not. */
@@ -229,15 +286,16 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     }
 
     /**
-     * {@code true} only while something means to move the body (a path in progress, a wanted position, or
-     * {@link #isSteering}) <b>and</b> the body moves ({@link GroundSpeed#moving}: the stored velocity above the
-     * walking threshold). The stamina rule in {@code Dinosaur} drains on this (playtest 2 fix P8a, traffic
+     * {@code true} only while something means to move the body (a path in progress, a wanted position,
+     * {@link #isSteering}, or a run beside its prey, {@link SpeedStep#runsBesidePrey}) <b>and</b> the body
+     * moves ({@link GroundSpeed#moving}: the stored velocity above the walking threshold). The stamina rule in {@code Dinosaur} drains on this (playtest 2 fix P8a, traffic
      * cause R6): a body the guard holds (speed 0, velocity cut each tick) stops counting within a tick, so a
      * jammed member does not tire and lie down in the jam; a shove from a herd mate is velocity without
      * intent and does not count either.
      */
     public boolean isSelfPropelled() {
-        boolean intends = this.mob.getNavigation().isInProgress() || hasWanted() || isSteering();
+        boolean intends = this.mob.getNavigation().isInProgress() || hasWanted() || isSteering()
+                || this.speedStep.runsBesidePrey();
         Vec3 velocity = this.mob.getDeltaMovement();
         // zza is last tick's forward input after the guard: 0 for a held body, so a shove while held is no drain.
         return intends && this.mob.zza > 0F && GroundSpeed.moving(velocity.x, velocity.z);
@@ -426,19 +484,31 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         return this.crowdRelief.askToMakeWay(now, lineX, lineZ, dirX, dirZ, clear, byLeader);
     }
 
-    /** This animal's clearance box, rebuilt every {@link #BOX_REFRESH_TICKS} game ticks. */
-    ClearanceBox box() {
-        long now = this.mob.level().getGameTime();
-        if (this.box == null || now - this.boxBuiltTick >= BOX_REFRESH_TICKS) {
-            this.box = BodyFit.boxOf(this.dinosaur);
-            this.boxBuiltTick = now;
-        }
-        return this.box;
+    /** The stand and fit tests of this animal while it has no herd. Read them through {@link BodyFit#of}. */
+    BodyFit ownFit() {
+        return this.ownFit;
     }
 
     /**
-     * Moves the animal for one tick. A move operation that runs has the tick for itself
-     * ({@link #request}). Else first the one check of a lone lab hatchling's home
+     * How the animal takes the turn to its point ({@link TurnGate}). It turns on the spot or walks backward on
+     * purpose, so an animal that does one of the two is not stuck.
+     */
+    TurnGate.Verdict turnVerdict() {
+        return this.turnGate.verdict();
+    }
+
+    /**
+     * Whether the animal turns on the spot or backs out of a lane for its turn. It makes no way to its point then,
+     * and it is not stuck: a clock that ends the path of an animal that gets no further must not count this time.
+     */
+    public boolean turnsOnPurpose() {
+        TurnGate.Verdict verdict = turnVerdict();
+        return verdict == TurnGate.Verdict.STEP_TURN || verdict == TurnGate.Verdict.REVERSE;
+    }
+
+    /**
+     * Moves the animal for one tick, in the order of the class comment. A move operation that runs has the
+     * tick for itself ({@link #request}). Else first the one check of a lone lab hatchling's home
      * ({@link LabHatchling#blocksMove}): every walk of a dinosaur sets a wanted position of this control, so here a
      * walk target, a path in use and a direct steering call all stop at the edge.
      */
@@ -464,6 +534,13 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         ServerLevel level = (ServerLevel) this.mob.level();
         long start = System.nanoTime();
         Profiler.get().push("herdMove");
+        walk(level);
+        Profiler.get().pop();
+        HerdTimings.record(level.getGameTime(), System.nanoTime() - start);
+    }
+
+    /** Steps 3 to 7 of the tick: the intent, the turn, the speed, vanilla's move and the guard. */
+    private void walk(ServerLevel level) {
         this.herdSteering.startTick();
         if (this.mob.getNavigation().isInProgress()) {
             // A path wins over steering, unstacking and side steps alike.
@@ -476,11 +553,11 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
             // P12b: sitting down or resting, the animal stands still; an override must not walk it afterwards.
             this.crowdRelief.cancelOverrides();
         }
+        this.tightGround.refreshTightGround(level);
         DinoGroup group = HerdSpacing.applies(this.dinosaur) ? GroupManager.groupOf(this.dinosaur) : null;
         HerdBodies bodies = group == null ? null : GroupManager.bodiesOf(group, level);
         int self = bodies == null ? -1 : bodies.indexOf(this.dinosaur.getUUID());
         if (self >= 0) {
-            this.tightGround.refreshTightGround(level, group);
             this.crowdRelief.updateUnstack(level, bodies, self);
             // Lying down: no steering either (FollowFormation has stopped; the hold below covers anything else).
             if (!lying && !this.crowdRelief.continueOverride(level, group, bodies, self)
@@ -492,11 +569,17 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
             // Holds speed 0 whatever set a wanted position (a need walk's path included): vanilla WAIT sets no input.
             this.operation = Operation.WAIT;
         }
+        if (takeTurn(level) == TurnGate.Verdict.REVERSE) {
+            // The walk backward has begun, and it has this tick.
+            chooseOperationMotion();
+            holdInput();
+            return;
+        }
         // The move direction for the guard's member test, read before vanilla consumes the wanted position.
         boolean moves = this.operation == Operation.MOVE_TO;
         double moveX = this.wantedX - this.mob.getX();
         double moveZ = this.wantedZ - this.mob.getZ();
-        super.tick();
+        moveAtStepSpeed(lying);
         if (self >= 0) {
             this.bodyGuard.updateGhosting(level.getGameTime());
             this.bodyGuard.guardDirection(moves, moveX, moveZ);
@@ -511,6 +594,7 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
             this.crowdRelief.clearMakeWay();
             this.crowdRelief.cancelOverrides();
         }
+        this.speedStep.afterGuard(this.dinosaur);
         this.herdSteering.settleBlockedTicks(
                 this.bodyGuard.isWall(), this.bodyGuard.isWallOnHeading());
         Vec3 velocity = this.mob.getDeltaMovement();
@@ -518,8 +602,62 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
             // Progress on a path: the body moves (a held body coasts under the threshold within a tick).
             markProgress(level.getGameTime());
         }
-        Profiler.get().pop();
-        HerdTimings.record(level.getGameTime(), System.nanoTime() - start);
+    }
+
+    /**
+     * Step 4 of the tick, and the brake of step 5: takes the turn to the wanted position. It can only lower the
+     * wanted speed. At the point it moves the wanted position onto the heading, so that vanilla does not turn the
+     * body. With {@link TurnGate.Verdict#REVERSE} the walk backward has started.
+     */
+    private TurnGate.Verdict takeTurn(ServerLevel level) {
+        if (this.operation != Operation.MOVE_TO) {
+            this.turnGate.pause(level.getGameTime());
+            return TurnGate.Verdict.WALK;
+        }
+        double dx = this.wantedX - this.mob.getX();
+        double dz = this.wantedZ - this.mob.getZ();
+        TurnGate.Verdict verdict = this.turnGate.pass(level, dx, dz, this.isDangerAhead);
+        if (verdict == TurnGate.Verdict.REVERSE) {
+            return verdict;
+        }
+        if (TurnGate.isAtPoint(dx, dz)) {
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            double yaw = Math.toRadians(this.mob.getYRot());
+            this.wantedX = this.mob.getX() - Math.sin(yaw) * distance;
+            this.wantedZ = this.mob.getZ() + Math.cos(yaw) * distance;
+        }
+        double share = this.turnGate.speedShare();
+        // On land the ground speed is quadratic in the modifier, in water it is not.
+        double factor = swims() ? share : GroundSpeed.modifierFactor(share);
+        double slower = GroundSpeed.pathModifier(
+                this.speedModifier * factor, this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        this.speedModifier = Math.min(this.speedModifier, Math.min(slower, this.bendModifier));
+        return verdict;
+    }
+
+    /**
+     * Steps 5 and 6 of the tick: vanilla moves the body at the speed that the step gives for this
+     * tick. A body with no wanted position rolls out: vanilla has cleared its forward input, so the
+     * step gives it a new one. The wanted speed stays for its readers.
+     */
+    private void moveAtStepSpeed(boolean lying) {
+        boolean rollsOut = this.operation == Operation.WAIT;
+        double wanted = this.speedModifier;
+        double now =
+                lying
+                        ? this.speedStep.stop()
+                        : this.speedStep.nextModifier(this.dinosaur, rollsOut ? 0 : wanted);
+        this.speedModifier = now;
+        super.tick();
+        this.speedModifier = wanted;
+        if (this.operation == Operation.JUMPING && LeafShapes.isNeedlessHop(this.dinosaur)) {
+            // No jump comes in leaves that the animal passes, so it goes on turning in the next tick too.
+            this.operation = Operation.WAIT;
+        }
+        if (rollsOut && now > 0) {
+            double attribute = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            this.mob.setSpeed((float) (now * attribute));
+        }
     }
 
     /**
@@ -532,6 +670,25 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
     public void setWantedPosition(double x, double y, double z, double speedModifier) {
         double attribute = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
         super.setWantedPosition(x, y, z, GroundSpeed.pathModifier(speedModifier, attribute));
+        this.bendModifier = NO_BEND;
+        this.isDangerAhead = false;
+    }
+
+    /**
+     * Sets the point to walk to on a path, as {@link #setWantedPosition}, with what the walk along the path
+     * knows of the way there. {@code PathFollow} calls it in each tick of a path.
+     *
+     * @param bendModifier the speed modifier at which the animal still gets round the next bends and stops at
+     *     the goal, at least that of the slowest walk; infinite for no limit ({@link BendBrake#modifier})
+     * @param isDangerAhead whether the animal would go on over an edge or into a hazard before its turn to the
+     *     point ends: it then turns where it stands
+     */
+    public void walkOnPath(
+            double x, double y, double z, double speedModifier, double bendModifier,
+            boolean isDangerAhead) {
+        setWantedPosition(x, y, z, speedModifier);
+        this.bendModifier = bendModifier;
+        this.isDangerAhead = isDangerAhead;
     }
 
     /** Drops the walk of a lone lab hatchling that would leave its home, and gives it no move in this tick. */
@@ -540,10 +697,14 @@ public class HerdMoveControl extends MoveControl implements LedgeSwimmer {
         this.holdInput();
     }
 
-    /** Gives the body no forward input in this tick, and forgets the wanted position. */
+    /**
+     * Gives the body no forward input in this tick, and forgets the wanted position. Something else moves the
+     * body or stops it, so the next step of the speed starts from the speed that the body has.
+     */
     private void holdInput() {
         this.setWait();
         this.mob.setZza(0.0F);
+        this.speedStep.followBody(this.dinosaur);
     }
 
     /**

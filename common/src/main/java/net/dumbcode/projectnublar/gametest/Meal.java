@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.entity.EntityType;
@@ -19,18 +20,35 @@ final class Meal {
     private final GameTestHelper helper;
     private final EntityType<? extends Dinosaur> type;
     private final BlockPos place;
+    private final Direction facing;
     private @Nullable Dinosaur animal;
     private float hungerAtStart;
     private boolean walkFailed;
 
+    /** An animal that looks to the south at first, as each new one of the tests. */
     Meal(GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos place) {
+        this(helper, type, place, Direction.SOUTH);
+    }
+
+    /** An animal that looks to a side at first, for a place with no room to turn round. */
+    Meal(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            BlockPos place,
+            Direction facing) {
         this.helper = helper;
         this.type = type;
         this.place = place;
+        this.facing = facing;
     }
 
     void start() {
         this.animal = GrowthGameTests.spawn(this.helper, this.type, this.place, 1);
+        // Before its first tick: after it a dinosaur eases each change of its yaw.
+        float yaw = this.facing.toYRot();
+        this.animal.snapTo(this.animal.position(), yaw, 0F);
+        this.animal.setYBodyRot(yaw);
+        this.animal.setYHeadRot(yaw);
         this.animal.setNoAi(false);
     }
 

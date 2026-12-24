@@ -1,0 +1,379 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
+
+import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ReverseLimits;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.ReverseMove.Trigger;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+
+/**
+ * How one animal, in a herd or alone, takes the turn to the point that it walks to.
+ *
+ * <ul>
+ *   <li><b>Open ground:</b> it walks and turns, slower the more of the turn is left ({@link
+ *       #walkingTurnShare}).
+ *   <li><b>Tight ground, or before an edge or a hazard:</b> it stops, steps through the turn and
+ *       walks on. So in a pen it does not swing into the fence.
+ *   <li><b>No room for the turn</b> ({@link TurnRoom}): with the point behind it, it backs out of
+ *       the lane ({@link ReverseMove}). Else, or with something right behind it, it walks slowly
+ *       through the turn.
+ *   <li><b>At the point</b> it keeps its heading, so it does not circle a point beside its feet.
+ * </ul>
+ *
+ * <p>A swimmer only slows down: the stand test finds no ground in water, so it always reads tight.
+ * An animal that wades does not read tight either, but it keeps the rule for an edge.
+ *
+ * <p>A part of {@link HerdMoveControl}, which keeps the order of the tick. The server thread only.
+ */
+final class TurnGate {
+    /**
+     * What the animal does in this tick. {@link #STEP_TURN} and {@link #REVERSE} are on purpose: an
+     * animal that stands or backs with one of them is not stuck.
+     */
+    enum Verdict {
+        /** It walks on: its way is ahead. */
+        WALK,
+        /** It walks and turns, slower. */
+        WALK_SLOWER,
+        /** It stands and turns. */
+        STEP_TURN,
+        /** It walks backward, because it has no room to turn round. */
+        REVERSE
+    }
+
+    /**
+     * An animal so near its point does not turn to it any more: the square of the horizontal
+     * distance, in blocks.
+     */
+    private static final double AT_POINT_SQR = 0.12;
+
+    /** With more than this left of the turn, an animal with no room backs out. In degrees. */
+    private static final double REVERSE_DEGREES = 120;
+
+    /** The share of the ground speed that is left with the point straight behind the animal. */
+    private static final double LEAST_SPEED_SHARE = 0.1;
+
+    /** The answer of {@link TurnRoom} holds so long: a block can change. In ticks. */
+    private static final int ROOM_TICKS = 20;
+
+    /** The answer of {@link TurnRoom} holds until the animal is so far away, squared, in blocks. */
+    private static final double ROOM_MOVE_SQR = 0.25 * 0.25;
+
+    /**
+     * A reverse that ends before this share of its longest way and of its longest time was stopped
+     * by something behind the animal (start value).
+     */
+    private static final double CUT_SHORT_SHARE = 0.75;
+
+    /**
+     * An animal that backed for a turn with no room goes on without the wait between two reverses
+     * for so long, in ticks (start value). A walk ends after 150 to 249 ticks and the next one
+     * begins up to 40 later, so the way out of most lanes takes more than one walk.
+     */
+    private static final int BACKING_OUT_TICKS = 100;
+
+    /**
+     * An animal this far from the end of its last reverse, squared, is away from there: its ground
+     * is measured anew ({@link TightGround}).
+     */
+    private static final double AWAY_SQR =
+            TightGround.TIGHT_REFRESH_DISTANCE * TightGround.TIGHT_REFRESH_DISTANCE;
+
+    private final Dinosaur dinosaur;
+    private final HerdMoveControl control;
+    private Verdict verdict = Verdict.WALK;
+    private double speedShare = 1;
+
+    /** The turn began in tight ground, so it stays a turn on the spot to its end. */
+    private boolean isHardTurn;
+
+    /**
+     * The animal backed for a turn, and found no room for it since. The end of a walk or a short
+     * stroll ahead does not change that ({@link #lookBack}): the next walk goes on with it (D1115).
+     */
+    private boolean isBackingOut;
+
+    /** The start of the last reverse of the gate, until the gate has looked at its end. */
+    private long reverseTick = DinoGroup.UNSET;
+
+    private double reverseX;
+    private double reverseZ;
+
+    /**
+     * The gate started the last reverse, for a turn. Only such a one can hold the next reverse of
+     * the gate back. One with another cause does not: the step back from food or water (D1115).
+     */
+    private boolean isLastReverseOwn;
+
+    /** The end of the last reverse of the gate. */
+    private long backedTick;
+
+    private double backedX;
+    private double backedZ;
+
+    /**
+     * Something behind the animal stopped or refused a reverse of this turn at this place. Here a
+     * reverse gives no room, and trying it again and again would make the animal shuffle.
+     */
+    private boolean isBackBlocked;
+
+    private long blockedTick;
+    private double blockedX;
+    private double blockedZ;
+
+    /** The last answer of {@link TurnRoom}, and for what it holds. */
+    private boolean hasRoom;
+
+    private long roomTick = DinoGroup.UNSET;
+    private double roomX;
+    private double roomZ;
+    private float roomYaw;
+
+    TurnGate(Dinosaur dinosaur, HerdMoveControl control) {
+        this.dinosaur = dinosaur;
+        this.control = control;
+    }
+
+    /** What the animal did in the last tick in which it had a point to walk to. */
+    Verdict verdict() {
+        return this.verdict;
+    }
+
+    /** Returns the share of the wanted ground speed that the turn of this tick leaves, 0 to 1. */
+    double speedShare() {
+        return this.speedShare;
+    }
+
+    /**
+     * The animal has no point to walk to in this tick: its walk ended, or it rests or eats. It
+     * takes no turn and starts no reverse. The next walk goes on with a turn that has no room
+     * ({@link #lookBack}).
+     */
+    void pause(long now) {
+        this.lookBack(now);
+        this.rest();
+    }
+
+    private void rest() {
+        this.verdict = Verdict.WALK;
+        this.speedShare = 1;
+        this.isHardTurn = false;
+    }
+
+    /** Whether the animal is so near its point that it keeps its heading. */
+    static boolean isAtPoint(double dx, double dz) {
+        return dx * dx + dz * dz <= AT_POINT_SQR;
+    }
+
+    /**
+     * Decides how the animal takes the turn to its point in this tick. With {@link Verdict#REVERSE}
+     * the reverse has started, and it has the tick.
+     *
+     * @param dx the way to the point along x, in blocks
+     * @param dz the way to the point along z, in blocks
+     * @param isDangerAhead whether the animal would go on over an edge or into a hazard while it
+     *     turns
+     */
+    Verdict pass(ServerLevel level, double dx, double dz, boolean isDangerAhead) {
+        this.lookBack(level.getGameTime());
+        if (isAtPoint(dx, dz)) {
+            this.rest();
+            return this.verdict;
+        }
+        boolean isTight = !this.isInWater() && (this.isHardTurn || this.control.tightGround());
+        boolean isRoomAsked = isTight || isDangerAhead;
+        if (isRoomAsked) {
+            this.dinosaur.turnFromBody();
+        }
+        float wantedYaw = (float) Math.toDegrees(Mth.atan2(dz, dx)) - 90F;
+        double left = degreesLeft(this.dinosaur.getYRot(), wantedYaw);
+        if (left <= HerdMoveControl.TURN_DEGREES) {
+            this.isBackBlocked = false;
+            this.rest();
+            return this.verdict;
+        }
+
+        boolean isFree = isRoomAsked && this.askRoom(level, wantedYaw);
+        this.isBackingOut &= !isFree;
+        this.verdict = decide(left, isTight, isDangerAhead, isFree);
+        this.isHardTurn = isTight;
+        if (this.verdict == Verdict.REVERSE && !this.startReverse(level.getGameTime())) {
+            this.verdict = withNoReverse(isDangerAhead);
+        }
+        this.speedShare = this.verdict == Verdict.WALK_SLOWER ? walkingTurnShare(left) : 0;
+        return this.verdict;
+    }
+
+    private boolean isInWater() {
+        Mode mode = this.dinosaur.waterMode();
+        return mode == Mode.SWIM || mode == Mode.WADE;
+    }
+
+    /** Returns how much of a turn is left, 0 to 180 degrees. */
+    static double degreesLeft(float yawNow, float yawWanted) {
+        return Math.abs(Mth.wrapDegrees(yawWanted - yawNow));
+    }
+
+    /**
+     * Returns what an animal does with a part of its turn left.
+     *
+     * @param degreesLeft how much of the turn is left, 0 to 180
+     * @param isTight whether it stands in tight ground
+     * @param isDangerAhead whether it would go on over an edge or into a hazard while it turns
+     * @param hasRoom whether its trunk is free through the turn; read only in tight ground or with
+     *     a danger ahead
+     */
+    static Verdict decide(
+            double degreesLeft, boolean isTight, boolean isDangerAhead, boolean hasRoom) {
+        if (degreesLeft <= HerdMoveControl.TURN_DEGREES) {
+            return Verdict.WALK;
+        }
+        if (!isTight && !isDangerAhead) {
+            return Verdict.WALK_SLOWER;
+        }
+        if (hasRoom) {
+            return Verdict.STEP_TURN;
+        }
+        return degreesLeft > REVERSE_DEGREES ? Verdict.REVERSE : withNoReverse(isDangerAhead);
+    }
+
+    /**
+     * Returns what an animal does that has no room and does not back. It walks slowly through the
+     * turn, so that no lane holds it for ever. Not before an edge or a hazard: there it turns where
+     * it stands.
+     */
+    static Verdict withNoReverse(boolean isDangerAhead) {
+        return isDangerAhead ? Verdict.STEP_TURN : Verdict.WALK_SLOWER;
+    }
+
+    /**
+     * Returns the share of the wanted ground speed for a turn while walking: 1 with the point
+     * ahead, 0.55 with it at the side, 0.1 with it behind. The curve is flat near 0, so a hunter
+     * that swings a few degrees round its line keeps its speed.
+     *
+     * @param degreesLeft how much of the turn is left, 0 to 180
+     */
+    static double walkingTurnShare(double degreesLeft) {
+        double ahead = (1 + Math.cos(Math.toRadians(degreesLeft))) / 2;
+        return LEAST_SPEED_SHARE + (1 - LEAST_SPEED_SHARE) * ahead;
+    }
+
+    /**
+     * Starts the walk backward. One reverse is shorter than most lanes. While the animal has found
+     * no room since the last one, the next one starts without the wait between two reverses: in the
+     * wait the animal would turn round in the lane (D1115). The same after the step back from a
+     * meal at the end of a lane. None starts with something right behind the animal, until it is
+     * away from there.
+     */
+    private boolean startReverse(long now) {
+        if (this.isBackBlocked) {
+            return false;
+        }
+        if (this.isBackingOut || !this.isLastReverseOwn) {
+            this.dinosaur.skipReverseWait();
+        }
+        if (ReverseMove.tryStart(this.dinosaur, Trigger.TIGHT_TURN, null)) {
+            this.isBackingOut = true;
+            this.isLastReverseOwn = true;
+            this.reverseTick = now;
+            this.reverseX = this.dinosaur.getX();
+            this.reverseZ = this.dinosaur.getZ();
+            return true;
+        }
+        if (this.dinosaur.isReverseReady()) {
+            this.blockBack(now);
+        }
+        return false;
+    }
+
+    /** The control tells of each reverse that starts, also of one that the gate did not ask for. */
+    void noteReverse() {
+        this.isLastReverseOwn = false;
+    }
+
+    /**
+     * Looks at what is left of the last reverse, in each tick in which no operation has the body.
+     * In the first tick after a reverse: whether it ended because the next step back was not free.
+     * Later: whether the animal still backs out of the same lane. That ends after {@link
+     * #BACKING_OUT_TICKS}, when it is away from there, and when the turn has room ({@link #pass}).
+     */
+    private void lookBack(long now) {
+        if (this.reverseTick != DinoGroup.UNSET) {
+            double blocks =
+                    Math.hypot(
+                            this.dinosaur.getX() - this.reverseX,
+                            this.dinosaur.getZ() - this.reverseZ);
+            if (wasCutShort(now - this.reverseTick, blocks, ReverseLimits.current())) {
+                this.blockBack(now);
+            }
+            this.reverseTick = DinoGroup.UNSET;
+            this.backedTick = now;
+            this.backedX = this.dinosaur.getX();
+            this.backedZ = this.dinosaur.getZ();
+        }
+        this.isBackingOut &=
+                isRecent(now, this.backedTick)
+                        && this.isWithin(this.backedX, this.backedZ, AWAY_SQR);
+        this.isBackBlocked &=
+                isRecent(now, this.blockedTick)
+                        && this.isWithin(this.blockedX, this.blockedZ, ROOM_MOVE_SQR);
+    }
+
+    /** Whether the end of a reverse still counts for the turn of this tick. */
+    static boolean isRecent(long now, long then) {
+        return now - then < BACKING_OUT_TICKS;
+    }
+
+    private void blockBack(long now) {
+        this.isBackBlocked = true;
+        this.blockedTick = now;
+        this.blockedX = this.dinosaur.getX();
+        this.blockedZ = this.dinosaur.getZ();
+    }
+
+    /**
+     * Returns whether a reverse ended long before its limits, so that something stopped it.
+     *
+     * @param ticks how long it took
+     * @param blocks how far it went
+     */
+    static boolean wasCutShort(long ticks, double blocks, ReverseLimits limits) {
+        return ticks < limits.maxTicks() * CUT_SHORT_SHARE
+                && blocks < limits.maxBlocks() * CUT_SHORT_SHARE;
+    }
+
+    /** Whether the animal is still so near a place, with the distance squared, in blocks. */
+    private boolean isWithin(double x, double z, double blocksSqr) {
+        double movedX = this.dinosaur.getX() - x;
+        double movedZ = this.dinosaur.getZ() - z;
+        return movedX * movedX + movedZ * movedZ < blocksSqr;
+    }
+
+    /** Whether the trunk is free through the turn. Reads the blocks only when the answer is old. */
+    private boolean askRoom(ServerLevel level, float wantedYaw) {
+        long now = level.getGameTime();
+        boolean isKnown =
+                this.roomTick != DinoGroup.UNSET
+                        && now - this.roomTick < ROOM_TICKS
+                        && this.isWithin(this.roomX, this.roomZ, ROOM_MOVE_SQR)
+                        && degreesLeft(this.roomYaw, wantedYaw) <= HerdMoveControl.TURN_DEGREES;
+        if (!isKnown) {
+            this.roomTick = now;
+            this.roomX = this.dinosaur.getX();
+            this.roomZ = this.dinosaur.getZ();
+            this.roomYaw = wantedYaw;
+            this.hasRoom =
+                    TurnRoom.hasRoom(
+                            level,
+                            this.dinosaur.blockFilter(),
+                            this.dinosaur.bodySpine(),
+                            BodyMass.sizeRatio(this.dinosaur),
+                            this.dinosaur.position(),
+                            this.dinosaur.getYRot(),
+                            wantedYaw);
+        }
+        return this.hasRoom;
+    }
+}
