@@ -216,6 +216,8 @@
     "two_block_jump": false,
     "_turn_radius_blocks": "Optional. 0 to 32, default 0. The radius of the tightest circle of an adult at its run speed, in blocks. 0: no limit.",
     "turn_radius_blocks": 2.5,
+    "_walk_turn_radius_blocks": "Optional. 0 to 32, default 0. The radius of the curve on which an adult turns at its walk, in blocks, never wider than the circle at its run. 0: the length of the animal gives it.",
+    "walk_turn_radius_blocks": 2.0,
     "_adult_step_height_blocks": "Optional. 0.5 to 4. The highest bank that an adult steps up, in blocks. Without the key: the height of the body gives it.",
     "adult_step_height_blocks": 1.0,
     "_path_node_cap": "Optional. 50 to 2,000, a whole number, default 200. The most places that one search for a way looks at. A higher number finds longer detours and costs more server time.",
