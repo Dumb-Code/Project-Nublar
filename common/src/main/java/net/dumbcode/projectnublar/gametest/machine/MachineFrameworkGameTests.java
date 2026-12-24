@@ -656,6 +656,10 @@ public final class MachineFrameworkGameTests {
         }
         actual.remove("task_run_ticks");
         actual.remove("task_share");
+        if (registration == BlockInit.INCUBATOR) {
+            expected.remove("drain");
+            expected.putInt("drain_milli", 740_000);
+        }
         helper.assertValueEqual(actual, expected, name);
         helper.assertValueEqual(result.getStringOr("dye_color", ""),
                 root.getStringOr("dye_color", ""), name + " body dye at the root");

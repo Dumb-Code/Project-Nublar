@@ -14,7 +14,10 @@ import net.minecraft.world.inventory.SimpleContainerData;
 public final class ProcessorMenu extends MachineMenu {
     private static final int WATER = 0;
     private static final int CAPACITY = 1;
+
+    /** Ticks left, capped at 32,767. No screen reads this slot. */
     private static final int TIME_LEFT = 2;
+
     private static final int WATER_PER_RUN = 3;
     private static final int DATA_COUNT = 4;
     private final ContainerData readings;
@@ -29,7 +32,7 @@ public final class ProcessorMenu extends MachineMenu {
                         return switch (index) {
                             case WATER -> machine.waterMb();
                             case CAPACITY -> machine.tankMb();
-                            case TIME_LEFT -> machine.ticksLeft();
+                            case TIME_LEFT -> Math.min(Short.MAX_VALUE, machine.ticksLeft());
                             case WATER_PER_RUN -> NublarConfig.processorWaterPerRunMb();
                             default -> throw new IndexOutOfBoundsException(index);
                         };
@@ -65,7 +68,7 @@ public final class ProcessorMenu extends MachineMenu {
         return this.readings.get(CAPACITY);
     }
 
-    /** Returns the remaining run time in ticks. */
+    /** Returns the capped menu reading. The screen uses the synced run clock. */
     public int ticksLeft() {
         return this.readings.get(TIME_LEFT);
     }

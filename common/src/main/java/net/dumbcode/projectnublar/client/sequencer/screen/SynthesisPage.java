@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
 import net.dumbcode.projectnublar.sequencer.rule.SynthesisBlock;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -336,11 +337,12 @@ final class SynthesisPage implements SequencerPage {
         this.button.active =
                 SynthesisTabRules.canPress(
                         this.clock.isShown(), this.screen.showInventory(), on, reason);
-        int ticks =
-                on && this.serverOn
-                        ? this.menu.getDataSlot(SequencerBlockEntity.DATA_SYNTH_TIME)
-                        : 0;
-        int total = this.menu.getDataSlot(SequencerBlockEntity.DATA_MAX_SYNTH_TIME);
+        var machine = this.menu.machine();
+        var run = machine.clock(SequencerMachine.SYNTHESIS_TASK);
+        var level = machine.getLevel();
+        long now = level == null ? run.edgeGameTime() : ClientClock.ticks(level, 0);
+        int ticks = on && this.serverOn ? run.ticksAt(now) : 0;
+        int total = run.runTimeTicks();
         this.progress = total > 0 ? Math.clamp((float) ticks / total, 0F, 1F) : 0;
         int percent = SynthesisTabRules.progressPercent(ticks, total);
         int seconds = SequenceRun.secondsLeft(ticks, total);

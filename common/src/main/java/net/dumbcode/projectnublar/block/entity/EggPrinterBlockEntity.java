@@ -131,8 +131,7 @@ public final class EggPrinterBlockEntity extends MachineBlockEntity {
     }
 
     private int drawAt(int chipTier) {
-        return Math.min(NublarConfig.printerDrawFePerTick(chipTier),
-                getEnergyStorage().getCapacity());
+        return limitedDraw(NublarConfig.printerDrawFePerTick(chipTier));
     }
 
     @Override

@@ -267,6 +267,28 @@ class NublarConfigTest {
     }
 
     @Test
+    void labSpeedUsesTheServerRangeAndFallsBackToOne() {
+        String path = "machines.speed_factor";
+        assertFalse(NublarConfig.COMMON_SPEC.getSpec().contains(path));
+        assertFalse(NublarConfig.CLIENT_SPEC.getSpec().contains(path));
+        var value = valueSpec(NublarConfig.SERVER_SPEC, path);
+        assertEquals(1.0, (double) value.getDefault(), TOLERANCE);
+        ModConfigSpec.Range<Double> range = value.getRange();
+        assertEquals(0.1, range.getMin(), TOLERANCE);
+        assertEquals(10.0, range.getMax(), TOLERANCE);
+        assertEquals(1.0, NublarConfig.labSpeed(), TOLERANCE);
+        var config = defaults(NublarConfig.SERVER_SPEC);
+        config.set(path, 1.5);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(config));
+        try {
+            assertEquals(1.5, NublarConfig.labSpeed(), TOLERANCE);
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+        assertEquals(1.0, NublarConfig.labSpeed(), TOLERANCE);
+    }
+
+    @Test
     void processorKeysHaveTheirServerDefaultsAndRanges() {
         var rounding = valueSpec(NublarConfig.SERVER_SPEC, "processor.rounding");
         assertEquals(DnaRounding.WHOLE, rounding.getDefault());

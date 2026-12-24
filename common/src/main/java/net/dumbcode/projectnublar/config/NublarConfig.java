@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  *       mode and the worldgen switches. Both sides load it at game start; the server does not
  *       send it to clients.</li>
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval, the
- *       Incubator settings and the Processor settings. The loader loads it before the server
+ *       lab speed, Incubator settings and Processor settings. The loader loads it before the server
  *       levels load and unloads it when the server stops. The server sends it to each client that
  *       joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
@@ -38,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except the Incubator, Processor, fossil yield and
+ * throws it while no server runs, except the lab speed, Incubator, Processor, fossil yield and
  * {@link #species()} getters, which return their defaults. Worldgen workers also read the fossil
  * generation settings.
  *
@@ -74,6 +74,8 @@ public final class NublarConfig {
 
     /** The name of the worldgen switch for amber ore in new chunks. */
     public static final String AMBER_ORE_SWITCH = "amber_ore";
+
+    private static final double LAB_SPEED_DEFAULT = 1.0;
 
     /**
      * The default of {@code processor.base_run_time_ticks}, 4 minutes; an {@code int}, so the
@@ -624,8 +626,13 @@ public final class NublarConfig {
         return USE_SCALE_ATTRIBUTE.getAsBoolean();
     }
 
+    /** Returns the lab speed factor, or 1.0 before the server file loads. */
+    public static double labSpeed() {
+        return SERVER_SPEC.isLoaded() ? server.labSpeed.getAsDouble() : LAB_SPEED_DEFAULT;
+    }
+
     /**
-     * The ticks one Processor run takes with no computer chip
+     * The ticks one Processor run takes at normal lab speed with no computer chip
      * ({@code processor.base_run_time_ticks} in the server file). A chip sets its own run time
      * instead.
      *
@@ -633,11 +640,6 @@ public final class NublarConfig {
      * and time left use the server's value. While the server file is not loaded
      * ({@code SERVER_SPEC.isLoaded()} is {@code false}), this returns the key's default, 4800,
      * and does not throw.
-     *
-     * <p>The top of the range is 32767 because the Processor screen gets the run time and the
-     * progress through {@code ContainerData}, which 26.2 sends as a signed 16-bit short
-     * ({@code ClientboundContainerSetDataPacket}). A larger value arrives wrong, so the progress
-     * arrow and the time left would be wrong for the whole run.
      *
      * @return the server file's run time in ticks, 1 to 32767; the default while that file is not
      *         loaded
@@ -1221,8 +1223,7 @@ public final class NublarConfig {
         private static ModConfigSpec.IntValue defineSynthesisMinutes(ModConfigSpec.Builder builder,
                 String chip, int minutes) {
             return builder.comment("The minutes that one synthesis run takes.",
-                            "Chip: " + chip + " (base = no chip). 27 minutes (32,400 ticks) is the",
-                            "most that the menu's 16-bit run time holds.")
+                            "Chip: " + chip + " (base = no chip). The lab speed divides this time.")
                     .defineInRange("synthesis_minutes." + chip, minutes, 1, 27);
         }
 
@@ -1313,6 +1314,7 @@ public final class NublarConfig {
 
     /** The values of the server file; the static block builds the one instance. */
     private static final class Server {
+        private final ModConfigSpec.DoubleValue labSpeed;
         private final Map<String, QualityWeights> qualities;
         private final ModConfigSpec.DoubleValue specialPieceYieldMultiplier;
         private final ModConfigSpec.IntValue fenceSensorScanIntervalTicks;
@@ -1345,6 +1347,16 @@ public final class NublarConfig {
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
+            builder.push("machines");
+            labSpeed = builder
+                    .comment("This factor divides the run time of each lab machine.",
+                            "It multiplies the power per tick and the plant matter that the",
+                            "Incubator uses per minute. Above 1, the energy buffer grows",
+                            "by the same factor. Each tick costs a whole number of FE.",
+                            "Below 0.5, a run can cost up to about 20 % more or less.")
+                    .defineInRange("speed_factor", LAB_SPEED_DEFAULT, 0.1, 10.0);
+            builder.pop();
+
             builder.push("fossils");
             qualities = Map.ofEntries(
                     defineYield(builder, "fragmented", 5.0),
@@ -1413,7 +1425,7 @@ public final class NublarConfig {
             processorBaseRunTimeTicks = builder
                     .comment("The ticks one Processor run takes with no computer chip",
                             "(4800 = 4 minutes). A computer chip sets its own run time.",
-                            "At most 32767: the screen gets the value as a 16-bit number.")
+                            "The lab speed divides this time.")
                     .defineInRange("base_run_time_ticks", PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT, 1,
                             Short.MAX_VALUE);
             rounding = builder
@@ -1478,7 +1490,7 @@ public final class NublarConfig {
         private static ServerInt defineChipTime(ModConfigSpec.Builder builder, String tier,
                 int ticks) {
             builder.comment("Ticks per Processor run with the " + tier + " computer chip.",
-                    "At most 32767: the screen receives the run time as a signed 16-bit number.");
+                    "The lab speed divides this time.");
             return ServerInt.define(builder, "run_time_ticks." + tier, ticks, 1, Short.MAX_VALUE);
         }
 

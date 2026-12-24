@@ -100,6 +100,12 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(FeatureConditionGameTests.SWITCHED_OFF, () -> helper ->
                 FeatureConditionGameTests.aRecipeWithBreedingSwitchedOffIsNotThereAndGivesNoLine(
                         helper, new NeoForgeConditionProbe()));
+        GameTestInit.TEST_FUNCTIONS.register("areloadwithnochangestartsnothingandcostsonecheck",
+                () -> NeoForgeConfigReloadGameTest::aReloadWithNoChangeStartsNothingAndCostsOneCheck);
+        GameTestInit.TEST_FUNCTIONS.register("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed",
+                () -> NeoForgeConfigReloadGameTest::aPrinterThatWaitsForBoneMealStartsWhenTheCommonFileLowersTheNeed);
+        GameTestInit.TEST_FUNCTIONS.register("aprocessorthatwaitsfor250mbstartswhentheneedgoesdownto200",
+                () -> NeoForgeConfigReloadGameTest::aProcessorThatWaitsFor250MbStartsWhenTheNeedGoesDownTo200);
         GameTestInit.TEST_FUNCTIONS.register("apipewithnosidefollowsthesamerule", () -> helper ->
                 GeneratorGameTests.aPipeWithNoSideFollowsTheSameRule(
                         helper, NeoForgeItemPipe::move));

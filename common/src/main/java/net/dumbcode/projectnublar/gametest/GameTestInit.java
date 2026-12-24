@@ -28,6 +28,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
+import net.dumbcode.projectnublar.gametest.machine.LabSpeedGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineClickGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineDropGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SolidBlockGameTests;
@@ -3022,6 +3023,26 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::aBasicGeneratorNamedNorthFenceKeepsItsDyeAndItsName);
         TEST_FUNCTIONS.register("aplainbasicgeneratorgivesaplainitem",
                 () -> GeneratorGameTests::aPlainBasicGeneratorGivesAPlainItem);
+        TEST_FUNCTIONS.register("eachmachineendsaruninitstimedividedbythefactor",
+                () -> LabSpeedGameTests::eachMachineEndsARunInItsTimeDividedByTheFactor);
+        TEST_FUNCTIONS.register("eachmachineusesthesameenergyperrun",
+                () -> LabSpeedGameTests::eachMachineUsesTheSameEnergyPerRun);
+        TEST_FUNCTIONS.register("theincubatorusesthesameplantmatterperrun",
+                () -> LabSpeedGameTests::theIncubatorUsesTheSamePlantMatterPerRun);
+        TEST_FUNCTIONS.register("withtoolittlepoweramachineslowsdownasbefore",
+                () -> LabSpeedGameTests::withTooLittlePowerAMachineSlowsDownAsBefore);
+        TEST_FUNCTIONS.register("asequenceratfactor10paysitswholedraw",
+                () -> LabSpeedGameTests::aSequencerAtFactor10PaysItsWholeDraw);
+        TEST_FUNCTIONS.register("aprocessorrunof48000ticksshowsitstimeleft",
+                () -> LabSpeedGameTests::aProcessorRunOf48000TicksShowsItsTimeLeft);
+        TEST_FUNCTIONS.register("theprocessorsticksleftholdthefactor",
+                () -> LabSpeedGameTests::theProcessorsTicksLeftHoldTheFactor);
+        TEST_FUNCTIONS.register("energyabovealoweredbufferstaysthroughasaveandaload",
+                () -> LabSpeedGameTests::energyAboveALoweredBufferStaysThroughASaveAndALoad);
+        TEST_FUNCTIONS.register("atthetopplantmatterrateandfactor10eachticktakes10units",
+                () -> LabSpeedGameTests::atTheTopPlantMatterRateAndFactor10EachTickTakes10Units);
+        TEST_FUNCTIONS.register("asavewithonlytheolddrainkeyloadsitsshare",
+                () -> IncubatorSupplyGameTests::aSaveWithOnlyTheOldDrainKeyLoadsItsShare);
     }
 
     private GameTestInit() {

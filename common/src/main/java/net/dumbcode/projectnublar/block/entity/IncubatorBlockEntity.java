@@ -64,7 +64,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     static final int INTAKE_COUNT_WRAP = 30_000;
 
     private static final String GAUGE = "plant_matter";
-    private static final String DRAIN = "drain";
+    private static final String OLD_DRAIN = "drain";
+    private static final String DRAIN_MILLI = "drain_milli";
     private static final String RUN_TICKS = "run_ticks";
     private static final String EGGS = "eggs";
     private static final String SLOT = "slot";
@@ -80,8 +81,10 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private static final String LID = "lid";
     private static final String LID_UP = "lid_up";
 
-    /** The drain rate is in units per minute, so one unit goes at each minute of ticks. */
-    private static final int DRAIN_PER_UNIT = 1200;
+    private static final int MILLI = 1000;
+
+    /** Each paid tick adds the rate per minute in thousandths. */
+    private static final int DRAIN_PER_UNIT = 1200 * MILLI;
 
     private static final int NO_PLACE = -1;
     private static final int NO_SHAPE = -1;
@@ -238,8 +241,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     }
 
     private int drawAt(int lampTier) {
-        return Math.min(
-                NublarConfig.incubatorDrawFePerTick(lampTier), getEnergyStorage().getCapacity());
+        return limitedDraw(NublarConfig.incubatorDrawFePerTick(lampTier));
     }
 
     // The plant matter.
@@ -283,10 +285,12 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     /** Counts one tick of use. One egg and nine eggs use the same. */
     private void drainPlantMatter() {
-        drain += NublarConfig.incubationPlantMatterPerMinute();
+        int rate = NublarConfig.incubationPlantMatterPerMinute();
+        drain += (int) Math.round(rate * workSpeed() * MILLI);
         if (drain >= DRAIN_PER_UNIT) {
-            drain -= DRAIN_PER_UNIT;
-            setGauge(Math.max(0, gauge - 1));
+            int due = drain / DRAIN_PER_UNIT;
+            drain %= DRAIN_PER_UNIT;
+            setGauge(Math.max(0, gauge - due));
             takePlantMatter();
         }
     }
@@ -888,7 +892,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         SaveVersion.write(output);
         CompoundTag added = added();
         added.putInt(GAUGE, gauge);
-        added.putInt(DRAIN, drain);
+        added.remove(OLD_DRAIN);
+        added.putInt(DRAIN_MILLI, drain);
         added.putInt(RUN_TICKS, runTicks);
         ListTag eggs = new ListTag();
         for (int place = 0; place < EGG_PLACES; place++) {
@@ -919,7 +924,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         CompoundTag added = added();
         gauge = Math.max(0, added.getIntOr(GAUGE, 0));
         bedded = gauge > 0;
-        drain = Math.clamp(added.getIntOr(DRAIN, 0), 0, DRAIN_PER_UNIT - 1);
+        int oldDrain = Math.clamp(added.getIntOr(OLD_DRAIN, 0), 0, DRAIN_PER_UNIT / MILLI - 1);
+        drain = Math.clamp(added.getIntOr(DRAIN_MILLI, oldDrain * MILLI), 0, DRAIN_PER_UNIT - 1);
         runTicks = Math.max(0, added.getIntOr(RUN_TICKS, 0));
         setDye(MachineDye.load(added));
         for (int place = 0; place < EGG_PLACES; place++) {

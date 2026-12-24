@@ -27,6 +27,7 @@ import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.rule.AddedSave;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
 import net.dumbcode.projectnublar.machine.rule.DyeUse;
+import net.dumbcode.projectnublar.machine.rule.LabSpeed;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.machine.rule.MachineDyeCache;
@@ -543,7 +544,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns the energy buffer: {@code energyCapacityFe} of the definition, which outside code
+     * Returns the energy buffer at the current lab speed, which outside code
      * can fill up to its size in one go while the machine is finished ({@link #isAssembled}),
      * and cannot drain. A fill marks the chunk for saving, so the stored energy is saved.
      */
@@ -1281,10 +1282,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * else the run-cost draw ({@link RunCost#drawFePerTick}) of its fastest running task, from
      * {@link #baseDraw}, the task's base and current run times, and the run-cost factor
      * ({@code NublarConfig.runCostFactor}) of the highest tier among the upgrade slots whose kind
-     * raises the run cost. The fastest task has the highest draw. With turbo on, both run times
-     * are the turbo time, so the draw is the base draw times the factor. The draw is at most the
-     * buffer's size ({@code energyCapacityFe}), because a tick is paid from the buffer: a larger
-     * configured draw takes the whole full buffer per tick. Allocates nothing.
+     * raises the run cost. The lab speed multiplies the draw after this calculation. With turbo
+     * on, both run times are the turbo time and the lab speed has no effect on the draw.
      *
      * @return the draw, 0 to the buffer's size
      */
@@ -1303,7 +1302,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                         task.currentBaseRunTimeTicks(), task.currentRunTimeTicks(), factor));
             }
         }
-        return Math.min(draw, this.energy.getCapacity());
+        return limitedDraw(draw);
+    }
+
+    /** Returns the speed factor for energy and plant matter use during work. */
+    protected final double workSpeed() {
+        return MachineTurbo.isOn() ? 1.0 : NublarConfig.labSpeed();
+    }
+
+    /** Applies the lab speed to the whole draw after upgrades, then limits it to one buffer. */
+    protected final int limitedDraw(int drawFe) {
+        return Math.min(LabSpeed.drawFe(drawFe, workSpeed()), this.energy.getCapacity());
     }
 
     /** Returns the highest tier among the upgrade slots whose kind raises the run cost. */
@@ -1705,7 +1714,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** Returns the free room in the buffer; 0 while the machine is not finished. */
     @Override
     public final int roomFe() {
-        return isAssembled() ? this.energy.getCapacity() - this.energy.getEnergy() : 0;
+        return isAssembled() ? Math.max(0, this.energy.getCapacity() - this.energy.getEnergy()) : 0;
     }
 
     /**
@@ -2161,7 +2170,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Reads an update tag through {@link #readSync}, then, on the client, calls the client sync
      * listener ({@link #setClientSyncListener}); or reads a save. From a save it reads the slots at
      * their saved count and fits them to the layout (one warning when the counts differ), the
-     * stored energy (cut to the buffer size), the subclass's data ({@link #loadMachine}), the
+     * stored energy (including any surplus), the subclass's data ({@link #loadMachine}), the
      * upgrade tiers and then the progress. A save with no slot count has the layout's count and
      * missing energy counts as zero. A task with no saved progress starts at 0. Each task gets a
      * stopped clock at its saved progress, since game time went on during the unload. The saved
@@ -2191,8 +2200,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         MachineLayout layout = this.definition.layout();
         loadLostStacks(input, layout.beyond(saved));
         this.items = layout.fit(saved, this::warnResized);
-        this.energy.setEnergy(
-                Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, this.energy.getCapacity()));
+        this.energy.setEnergy(Math.max(0, input.getIntOr(ENERGY_TAG, 0)));
         loadMachine(input);
         // A load is not an upgrade change: take the tiers without the hook.
         for (int i = 0; i < this.tiers.length; i++) {
@@ -2312,13 +2320,30 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * The energy buffer: as big as the definition says, filled from outside up to its size at
-     * once while the machine is finished, never drained from outside; the work loop takes energy
-     * with {@code setEnergy}. A change goes to {@link #energyChanged}.
+     * Faster machines hold more energy. When the speed falls, work uses the surplus before
+     * another fill can enter. Only the work loop takes energy from the buffer.
      */
     private final class MachineEnergyStorage extends DefaultEnergyStorage {
         MachineEnergyStorage(int capacity) {
             super(capacity, capacity, 0);
+        }
+
+        @Override
+        public int getCapacity() {
+            return LabSpeed.bufferFe(definition.energyCapacityFe(), NublarConfig.labSpeed());
+        }
+
+        // Balm's fill reads the fixed capacity and transfer limit from its constructor.
+        @Override
+        public int fill(int maxFill, boolean simulate) {
+            if (maxFill <= 0 || !canFill()) {
+                return 0;
+            }
+            int accepted = Math.min(maxFill, roomFe());
+            if (accepted > 0 && !simulate) {
+                setEnergy(getEnergy() + accepted);
+            }
+            return accepted;
         }
 
         /** Returns false while the machine is not finished; {@code fill} asks this first. */

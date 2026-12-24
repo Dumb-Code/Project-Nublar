@@ -56,7 +56,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /** The plant matter and the power that the Incubator uses, and the eggs that miss one of them. */
 public final class IncubatorSupplyGameTests {
     private static final String STALL = "stall";
-    private static final String DRAIN = "drain";
+    private static final String DRAIN = "drain_milli";
 
     /** A minute of paid ticks, which use two units of plant matter. */
     private static final int MINUTE = 1200;
@@ -163,25 +163,46 @@ public final class IncubatorSupplyGameTests {
         helper.succeed();
     }
 
+    /** A save from before the speed setting keeps all but the last tick of a unit. */
+    public static void aSaveWithOnlyTheOldDrainKeyLoadsItsShare(GameTestHelper helper) {
+        var incubator = ready(helper, MASTER);
+        IncubatorFixtures.editSave(
+                helper,
+                incubator,
+                save -> {
+                    var added = save.getCompoundOrEmpty("projectnublar");
+                    added.remove(DRAIN);
+                    added.putInt("drain", 1198);
+                });
+        helper.assertValueEqual(number(helper, incubator, DRAIN), 1_198_000, "saved share");
+        helper.assertValueEqual(number(helper, incubator, "drain"), -1, "old key");
+        tick(helper, incubator);
+        assertPlantMatter(helper, incubator, 63, 0);
+        helper.assertValueEqual(number(helper, incubator, DRAIN), 0, "next unit");
+        helper.succeed();
+    }
+
     /** The Incubator still shows as working in these ticks, but nothing is used. */
     public static void noUnitGoesInTheTwentyTicksAfterAPowerLoss(GameTestHelper helper) {
         var incubator = ready(helper, MASTER);
         helper.startSequence()
                 .thenWaitUntil(() -> assertProgress(helper, incubator, 0, 5))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(number(helper, incubator, DRAIN), 10, "use so far");
+                    helper.assertValueEqual(number(helper, incubator, DRAIN), 10_000, "use so far");
                     incubator.getEnergyStorage().setEnergy(0);
                 })
                 .thenExecuteFor(
                         25,
                         () ->
                                 helper.assertValueEqual(
-                                        number(helper, incubator, DRAIN), 10, "use with no power"))
+                                        number(helper, incubator, DRAIN),
+                                        10_000,
+                                        "use with no power"))
                 .thenExecute(() -> fillBuffer(incubator))
                 .thenWaitUntil(() -> assertProgress(helper, incubator, 0, 6))
                 .thenExecute(() ->
                         helper.assertValueEqual(
-                                number(helper, incubator, DRAIN), 12, "use with power again"))
+                                number(helper, incubator, DRAIN), 12_000, "use with power again"))
                 .thenSucceed();
     }
 

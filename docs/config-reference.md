@@ -101,6 +101,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
+| `machines.speed_factor` | `1.0` | double, 0.1..10.0 | 11.8 | F1.14 |
 | `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
@@ -231,8 +232,11 @@ Notes:
 - A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` in the server file becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
 - `power.team_reborn_energy_bridge` applies on Fabric only. NeoForge ignores it. The game reads it at game start. When it is `false`, Nublar blocks exchange no energy with Team Reborn Energy blocks. Before M0.B00 this key was `compat.team_reborn_energy_bridge`.
 - `size.use_scale_attribute`: when it is `true`, the scale attribute sets each dinosaur's size and its corrected base hitbox. It is on by default (lead, 2026-10-27). The game reads it once for each dinosaur, on the animal's first server tick, and saves the mode with the animal. A change applies to animals that spawn after the change. It also applies to animals saved before this port, which have no stored mode. An animal that has a stored mode keeps it.
-- All `processor.*` settings are in `config/projectnublar-server.toml`. The server runs the extraction and sends the progress and time left to the screen.
-- `processor.base_run_time_ticks` sets the duration without a computer chip. `processor.run_time_ticks.<chip>` sets the duration with the iron, gold or diamond chip. One tick is the shortest run. The upper limit of 32767 ticks keeps the countdown in the range of a signed 16-bit menu value. The base duration also sets the reference speed for the shared power draw rule, even with a chip fitted.
+- `machines.speed_factor` sets the speed of the Processor, Sequencer, Egg Printer and Incubator. The default of 1.0 keeps the times and costs below. The game divides the run time for the installed chip, drive or bulb by this factor and rounds to the nearest tick, with a minimum of one tick. It multiplies the FE per working tick and the Incubator's plant matter per minute by the factor. At 2.0 a four-minute extraction takes two minutes and draws 40 FE per tick instead of 20. A positive draw rounds to at least 1 FE. Below 0.5, rounding to whole FE can make a run cost up to about 20 % more or less.
+  Above 1.0 the energy buffer grows by the same factor. If you lower the factor, the machine keeps the extra energy and accepts more only after its charge falls below the new capacity. The factor leaves `incubation.stall_death_minutes`, `incubation.arm_turn_interval_ticks` and `power.unpowered_run_ticks` unchanged.
+- When the server reloads its common or server settings file, even an idle machine checks its rules again. For example, a Processor holding 200 mB of water can start when you lower the cost from 250 to 200 mB.
+- All `processor.*` settings are in `config/projectnublar-server.toml`. The server runs the extraction and sends the run clock to the screen.
+- `processor.base_run_time_ticks` sets the duration without a computer chip. `processor.run_time_ticks.<chip>` sets the duration with the iron, gold or diamond chip. The base duration also sets the reference speed for the shared power draw rule, even with a chip fitted.
 - `processor.rounding` sets the DNA percentage stored on the finished tube. `NONE` keeps the calculated value. `HALF` rounds to the nearest 0.5 percentage point and `WHOLE` rounds to the nearest percentage point. Both round ties up. The result can be 0% and is capped at 100%.
 - `processor.tank_buckets.<tier>` sets how much water the tank can accept, from 1 to 32 buckets at each tier. A smaller tank keeps water already stored above its new capacity. It accepts more only when there is room.
 - `processor.water_per_run_mb` sets the water required to start and the amount charged at the end. At 0 the Processor can run dry. A cost above the current capacity prevents new runs once the stored water falls below that cost.
@@ -255,7 +259,7 @@ Notes:
 - An Egg Printer takes 10 minutes per egg with no chip. The iron, gold and diamond chips reduce this to 8, 6 and 4 minutes.
   Set these times with `printer.minutes.<chip>`. Use `base` for no chip.
   The four tiers use 20, 26, 37 and 58 FE per working tick by default. Set them with `power.machine_draw.printer.<chip>`.
-  The printer uses these draw values directly, independent of `power.run_cost_factor`. It caps the effective draw at its 1,000 FE buffer.
+  The printer uses these draw values independently of `power.run_cost_factor`. It applies the lab speed and limits the draw to its buffer capacity.
   The development chip prints in 10 ticks (0.5 s) and uses the diamond draw.
 - Without a Leveling Sensor, an egg has a 10% chance to break when the print ends. Set the probability with `printer.break_chance`.
   Use 0 for no breaks or 1 for a break on every print without the sensor. An installed Leveling Sensor prevents all breaks.
@@ -267,7 +271,7 @@ Notes:
   The dev bulb uses the hot tier's draw. The Incubator uses its own draw keys regardless of `power.run_cost_factor`.
 - The Incubator holds 100 units of plant matter by default. A Small Container raises this to 150 and a Large Container raises it to 200.
   Set the limits with `incubation.plant_matter.<container>`. One item in `projectnublar:plant_matter` gives one unit.
-  Each working Incubator uses `incubation.plant_matter_per_minute` units per minute. Nine eggs use as much as one.
+  Each working Incubator uses `incubation.plant_matter_per_minute` times `machines.speed_factor` units per minute. Nine eggs use as much as one.
   At 0, the Incubator uses no plant matter. Eggs still need plant matter in the gauge to advance.
 - An egg on the bed that does not advance for `incubation.stall_death_minutes` minutes dies.
 - The arm turns an egg after it has incubated for `incubation.arm_turn_interval_ticks` ticks since its last turn. The default of 6,000 ticks is 5 minutes.
@@ -297,7 +301,7 @@ Notes:
 - `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
 - `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.
 - `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
-- `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run with no chip (`base`) and with the iron, gold or diamond chip. The limit of 27 minutes (32,400 ticks) keeps the run time in the range of a signed 16-bit menu value.
+- `sequencer.synthesis_minutes.<chip>` sets the minutes of one synthesis run at normal lab speed with no chip (`base`) and with the iron, gold or diamond chip. The screen reads the run clock even when a slow run takes more than 32,767 ticks.
 - `sequencer.ingredients_per_run.<ingredient>` sets what one synthesis run takes: water in mB, the others in units. One item is 1 unit, and a bone block is 9. A value above what the Sequencer holds with no tank upgrade counts as that limit, so a run is always possible and its use never changes with the tank upgrade.
 - `sequencer.tank_buckets.<tank>` sets how many buckets of water the Sequencer holds with no tank upgrade (`base`) and with each tank upgrade. The game rounds the value to whole mB.
 - `sequencer.tank_matter.<tank>` sets how many units the Sequencer holds of sugar, of bone matter and of plant matter, each, with no tank upgrade (`base`) and with each tank upgrade.

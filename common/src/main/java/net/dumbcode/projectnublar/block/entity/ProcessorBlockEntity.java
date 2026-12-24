@@ -10,7 +10,6 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.FilterItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
-import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.processor.rule.ByproductTable;
@@ -181,8 +180,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     /** Returns the ticks still required at the current speed. */
     public int ticksLeft() {
-        int duration = MachineTurbo.isOn() ? MachineTurbo.RUN_TIME_TICKS : runTime();
-        return Math.max(0, duration - tasks().getFirst().progressTicks());
+        MachineTask task = tasks().getFirst();
+        return Math.max(0, task.currentRunTimeTicks() - task.progressTicks());
     }
 
     private int runTime() {

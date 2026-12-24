@@ -455,6 +455,22 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
             ServerConfigTestEnvironment> SERVER_CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(environment("eachmachineendsaruninitstimedividedbythefactor"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "0.5")),
+                    Map.entry(environment("eachmachineusesthesameenergyperrun"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "1.5")),
+                    Map.entry(environment("theincubatorusesthesameplantmatterperrun"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "2")),
+                    Map.entry(environment("asequenceratfactor10paysitswholedraw"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "10")),
+                    Map.entry(environment("aprocessorrunof48000ticksshowsitstimeleft"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "0.1")),
+                    Map.entry(environment("theprocessorsticksleftholdthefactor"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "2")),
+                    Map.entry(environment("energyabovealoweredbufferstaysthroughasaveandaload"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "10")),
+                    Map.entry(environment("atthetopplantmatterrateandfactor10eachticktakes10units"),
+                            new ServerConfigTestEnvironment("machines.speed_factor", "10")),
                     Map.entry(environment("aprocessorat25percentwithadiamondchipendsafter75percentofthediamondtime"),
                             new ServerConfigTestEnvironment("processor.run_time_ticks.diamond", "8")),
                     Map.entry(GROWTH_OFF,
@@ -2478,7 +2494,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("abasicgeneratornamednorthfencekeepsitsdyeanditsname", 20),
             machineTest("aplainbasicgeneratorgivesaplainitem", 20),
             machineTest("alargegeneratorkeepsitsdyeanditsnamefromanycell", 20),
-            configuredMachineTest("adyedlargegeneratorinanexplosionstilldropsexactlyoneitemwithitsdye", 20));
+            configuredMachineTest("adyedlargegeneratorinanexplosionstilldropsexactlyoneitemwithitsdye", 20),
+            configuredMachineTest("withtoolittlepoweramachineslowsdownasbefore", 40),
+            machineTest("asavewithonlytheolddrainkeyloadsitsshare", 40),
+            configuredMachineTest("aprocessorthatwaitsfor250mbstartswhentheneedgoesdownto200", 40),
+            configuredMachineTest("aprinterthatwaitsforbonemealstartswhenthecommonfilelowerstheneed", 40),
+            configuredMachineTest("areloadwithnochangestartsnothingandcostsonecheck", 80));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

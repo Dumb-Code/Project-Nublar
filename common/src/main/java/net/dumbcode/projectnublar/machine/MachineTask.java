@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.machine;
 
 import java.util.Objects;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.rule.LabSpeed;
 import net.dumbcode.projectnublar.machine.rule.RunShare;
 
 /**
@@ -156,17 +158,19 @@ public abstract class MachineTask {
     }
 
     /**
-     * Returns the run time that the work loop uses now: the tier time, or the turbo time.
+     * Returns the tier time at the current lab speed. Turbo sets a fixed time.
      *
      * @return the ticks, at least 1
      */
     public int currentRunTimeTicks() {
-        return MachineTurbo.isOn() ? MachineTurbo.RUN_TIME_TICKS : runTimeTicks();
+        return MachineTurbo.isOn() ? MachineTurbo.RUN_TIME_TICKS
+                : LabSpeed.runTicks(runTimeTicks(), NublarConfig.labSpeed());
     }
 
-    /** Returns the base time that the run-cost rule uses now: the base time, or the turbo time. */
+    /** Returns the base time at the same speed as the tier time for the run-cost rule. */
     int currentBaseRunTimeTicks() {
-        return MachineTurbo.isOn() ? MachineTurbo.RUN_TIME_TICKS : baseRunTimeTicks();
+        return MachineTurbo.isOn() ? MachineTurbo.RUN_TIME_TICKS
+                : LabSpeed.runTicks(baseRunTimeTicks(), NublarConfig.labSpeed());
     }
 
     /** Asks {@link #canRun} and keeps the answer; the progress stays as it is. */
