@@ -63,9 +63,10 @@ public final class GeneratorPartItem extends Item {
         var player = context.getPlayer();
         if (!LargeGeneratorBlock.tryAddPart(level, core, base, part)) {
             if (player != null && !level.isClientSide()) {
-                int required = isSpare(placed)
-                        ? LargeGeneratorParts.FULL_MASK
-                        : LargeGeneratorParts.requiresMask(part);
+                int required =
+                        isSpare(placed)
+                                ? LargeGeneratorParts.FULL_MASK
+                                : LargeGeneratorParts.requiresMask(part);
                 sendPartFirst(player, placed, required);
             }
             return InteractionResult.FAIL;

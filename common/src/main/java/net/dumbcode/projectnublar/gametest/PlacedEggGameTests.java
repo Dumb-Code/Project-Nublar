@@ -94,7 +94,8 @@ public final class PlacedEggGameTests {
             GenomeGameTests.assertNear(helper, placed.getBbHeight(), 1.575, "placed height");
 
             PlacedEggEntity copy =
-                    EntityInit.PLACED_EGG.get()
+                    EntityInit.PLACED_EGG
+                            .get()
                             .create(helper.getLevel(), EntitySpawnReason.SPAWN_ITEM_USE);
             helper.assertTrue(copy != null, "could not create a copy");
             GenomeGameTests.assertNear(helper, copy.getBbHeight(), 0.8, "initial height");
@@ -512,16 +513,17 @@ public final class PlacedEggGameTests {
                     scale.distance(expectedScale) < 1.0E-6F,
                     "expected scale 1.5 on piece " + piece + ", got " + scale);
         }
-        var pose = EggOpening.baby(
-                0, EggModels.ROUND, 1.5F, baby.modelBounds(), baby.scaleFactor());
+        var pose =
+                EggOpening.baby(0, EggModels.ROUND, 1.5F, baby.modelBounds(), baby.scaleFactor());
         assertFirstClimbPose(helper, baby, pose);
         helper.succeed();
     }
 
     /** A male Tyrannosaurus starts the climb with room for its longer tail. */
     public static void aMaleRexClimbsOutUsingTheMaleBounds(GameTestHelper helper) {
-        DinoData genome = DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
-                .withGenderChoice(GenderChoice.MALE, true);
+        DinoData genome =
+                DefaultBase.cleanGenome(EntityInit.TYRANNOSAURUS_REX.get())
+                        .withGenderChoice(GenderChoice.MALE, true);
         Dinosaur baby = EggTestSupport.hatchEgg(helper, eggOf(genome));
         helper.assertTrue(baby.isMale(), "expected a male Tyrannosaurus");
         EntityDimensions male = EntityDimensions.scalable(13.44F, 4.15F);

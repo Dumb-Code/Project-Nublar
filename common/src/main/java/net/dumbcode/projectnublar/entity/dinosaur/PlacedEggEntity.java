@@ -241,7 +241,8 @@ public final class PlacedEggEntity extends Entity {
 
     private int speciesGeneration() {
         return level().isClientSide()
-                ? SpeciesRegistry.projectionGeneration() : SpeciesRegistry.generation();
+                ? SpeciesRegistry.projectionGeneration()
+                : SpeciesRegistry.generation();
     }
 
     private void refreshEggBox() {

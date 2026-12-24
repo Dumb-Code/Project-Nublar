@@ -56,8 +56,8 @@ public class ScreenState {
     }
 
     /**
-     * Samples one frame. A short cut reverses from the last picture on the screen. A new view
-     * and a fully closed screen take the normal power motion from the synced age.
+     * Samples one frame. A short cut reverses from the last picture on the screen. A new view and a
+     * fully closed screen take the normal power motion from the synced age.
      *
      * @param frameSeconds the level's game time including the partial tick, in seconds
      * @param working whether the machine is working
@@ -80,7 +80,8 @@ public class ScreenState {
         } else if (!this.powered) {
             powerBack(edge, this.cutAt);
         } else if (Math.round(edge * ScreenTimes.TICKS_PER_SECOND)
-                / (double) ScreenTimes.TICKS_PER_SECOND > previousFrame) {
+                        / (double) ScreenTimes.TICKS_PER_SECOND
+                > previousFrame) {
             // The whole cut was between frames. Only the flip is a whole tick.
             powerBack(edge, previousFrame);
         }
@@ -250,9 +251,7 @@ public class ScreenState {
         // First seen midway through a cut, only the synced target is available.
         double age = this.reopening ? Double.POSITIVE_INFINITY : this.flipSeconds;
         meter.fill =
-                meter.sampled
-                        ? meter.look.displayedFill(this.powered, age, meter.value)
-                        : target;
+                meter.sampled ? meter.look.displayedFill(this.powered, age, meter.value) : target;
     }
 
     /**

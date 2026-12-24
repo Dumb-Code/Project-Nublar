@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abrokenplacedeggsendsbitswiththetintofitsspecies",
+  "function": "projectnublar:abrokenplacedeggsendsbitswiththetintofitsspecies",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

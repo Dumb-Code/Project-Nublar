@@ -44,8 +44,9 @@ public final class GeneratorShapeGameTests {
         var player = makeMenuPlayer(helper, CORE);
         var core = helper.absolutePos(CORE);
         player.setPos(Vec3.atBottomCenterOf(core).add(0, 0.25, 0));
-        var result = LargeGeneratorFixtures.tryPlace(
-                player, core, Direction.NORTH, ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
+        var result =
+                LargeGeneratorFixtures.tryPlace(
+                        player, core, Direction.NORTH, ItemInit.ADVANCED_GENERATOR_CHASSIS.get());
         helper.assertTrue(result.consumesAction(), "Chassis placement failed");
         helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "Chassis left in hand");
         for (int i = 0; i < 16; i++) {

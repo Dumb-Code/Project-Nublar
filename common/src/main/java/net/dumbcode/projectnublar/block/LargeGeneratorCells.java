@@ -144,33 +144,34 @@ public final class LargeGeneratorCells {
     // Model pixels at rest. The small fittings share planes to keep the outline grid small.
     private static VoxelShape[] partShapes() {
         VoxelShape[] parts = new VoxelShape[LargeGeneratorParts.COUNT];
-        parts[LargeGeneratorParts.CHASSIS] = Shapes.or(
-                box(-14, 0, -27.25, 14, 4, 24),
-                box(-15, 0, 24, 15, 4, 27));
-        parts[LargeGeneratorParts.HOUSING] = Shapes.or(
-                box(-12.5, 4, -26, 12.5, 8, 16),
-                box(-13.5, 4, 16, 13.5, 8, 24),
-                box(-14.25, 8, -27.25, 14.25, 32.25, 25),
-                box(-11, 32.25, -24, 11, 33.125, -8),
-                box(-13.5, 10, 25, -9.5, 17, 26.25),
-                box(9.5, 10, 25, 13.5, 17, 26.25),
-                box(-16, 4, 4, -12.5, 12, 12),
-                box(12.5, 4, 4, 16, 12, 12));
-        parts[LargeGeneratorParts.POWER_RACK] = Shapes.or(
-                box(-15.75, 13, -19, -14.25, 30.5, -2),
-                box(14.25, 10, -19, 15.75, 30.5, -2));
-        parts[LargeGeneratorParts.BREAKER_UNIT] = Shapes.or(
-                box(-15.75, 13, 3, -14.25, 30.5, 20),
-                box(14.25, 13, 3, 16, 30.5, 20));
+        parts[LargeGeneratorParts.CHASSIS] =
+                Shapes.or(box(-14, 0, -27.25, 14, 4, 24), box(-15, 0, 24, 15, 4, 27));
+        parts[LargeGeneratorParts.HOUSING] =
+                Shapes.or(
+                        box(-12.5, 4, -26, 12.5, 8, 16),
+                        box(-13.5, 4, 16, 13.5, 8, 24),
+                        box(-14.25, 8, -27.25, 14.25, 32.25, 25),
+                        box(-11, 32.25, -24, 11, 33.125, -8),
+                        box(-13.5, 10, 25, -9.5, 17, 26.25),
+                        box(9.5, 10, 25, 13.5, 17, 26.25),
+                        box(-16, 4, 4, -12.5, 12, 12),
+                        box(12.5, 4, 4, 16, 12, 12));
+        parts[LargeGeneratorParts.POWER_RACK] =
+                Shapes.or(
+                        box(-15.75, 13, -19, -14.25, 30.5, -2),
+                        box(14.25, 10, -19, 15.75, 30.5, -2));
+        parts[LargeGeneratorParts.BREAKER_UNIT] =
+                Shapes.or(box(-15.75, 13, 3, -14.25, 30.5, 20), box(14.25, 13, 3, 16, 30.5, 20));
         parts[LargeGeneratorParts.CONTROL_CONSOLE] = box(-9.5, 10, 25, 9.5, 30.5, 27);
         return parts;
     }
 
     private static VoxelShape box(
             double x1, double y1, double z1, double x2, double y2, double z2) {
-        return Shapes.create(new AABB(
-                toWorld(BlockPos.ZERO, Direction.NORTH, x1, y1, z1),
-                toWorld(BlockPos.ZERO, Direction.NORTH, x2, y2, z2)));
+        return Shapes.create(
+                new AABB(
+                        toWorld(BlockPos.ZERO, Direction.NORTH, x1, y1, z1),
+                        toWorld(BlockPos.ZERO, Direction.NORTH, x2, y2, z2)));
     }
 
     private static CellShape[][] buildShapes() {
@@ -189,8 +190,8 @@ public final class LargeGeneratorCells {
                 for (int cell = 0; cell < CELLS; cell++) {
                     int index = index(facing, cell);
                     BlockPos offset = offsets[index];
-                    VoxelShape outline = turned.get(facing)
-                            .move(-offset.getX(), -offset.getY(), -offset.getZ());
+                    VoxelShape outline =
+                            turned.get(facing).move(-offset.getX(), -offset.getY(), -offset.getZ());
                     VoxelShape collision = Shapes.join(outline, Shapes.block(), BooleanOp.AND);
                     result[mask][index] = new CellShape(outline, collision);
                 }

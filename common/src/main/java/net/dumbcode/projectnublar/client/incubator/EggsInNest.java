@@ -91,8 +91,7 @@ final class EggsInNest {
                 continue;
             }
             var type = machine.eggSpecies(place);
-            eggs[place].show(
-                    drawing, spot, type == null ? null : Dinosaur.speciesProjection(type));
+            eggs[place].show(drawing, spot, type == null ? null : Dinosaur.speciesProjection(type));
             eggs[place].pose(
                     event,
                     place,
@@ -348,9 +347,8 @@ final class EggsInNest {
             ArmEvent shown = moving ? event : ArmEvent.AT_REST;
             lean.set(spot, shown, place, gameTime, partialTick);
             spin = spin(shown, place, storedSpin, gameTime, partialTick);
-            wobble = moving
-                    ? wobble(event, place, spot, clockRuns, seed, gameTime, partialTick)
-                    : 0;
+            wobble =
+                    moving ? wobble(event, place, spot, clockRuns, seed, gameTime, partialTick) : 0;
         }
 
         void submit(

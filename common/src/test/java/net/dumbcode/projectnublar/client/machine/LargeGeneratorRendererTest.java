@@ -266,14 +266,30 @@ class LargeGeneratorRendererTest {
     @Test
     void aBoneOfTheListKeepsItsPartUnderAParentOfAnotherPart() throws IOException {
         var bones = bake().boneLookup().get();
-        var groups = List.of(
-                List.of("root", "chassis", "light_head_left", "light_head_right"),
-                List.of("body", "housing_skirt", "power_port_left", "power_port_right",
-                        "light_marker_left", "light_marker_right", "light_port_left", "roof_hatch"),
-                List.of("door_left_front", "door_right_front", "sector_7"),
-                List.of("door_left_rear", "door_right_rear", "breaker_pump", "button_charge",
-                        "light_harness"),
-                List.of("door_rear", "display_stored", "digit_output_tens_a", "screen_bolt_off"));
+        var groups =
+                List.of(
+                        List.of("root", "chassis", "light_head_left", "light_head_right"),
+                        List.of(
+                                "body",
+                                "housing_skirt",
+                                "power_port_left",
+                                "power_port_right",
+                                "light_marker_left",
+                                "light_marker_right",
+                                "light_port_left",
+                                "roof_hatch"),
+                        List.of("door_left_front", "door_right_front", "sector_7"),
+                        List.of(
+                                "door_left_rear",
+                                "door_right_rear",
+                                "breaker_pump",
+                                "button_charge",
+                                "light_harness"),
+                        List.of(
+                                "door_rear",
+                                "display_stored",
+                                "digit_output_tens_a",
+                                "screen_bolt_off"));
         for (int part = 0; part < groups.size(); part++) {
             for (String name : groups.get(part)) {
                 assertEquals(part, LargeGeneratorRenderer.partOf(bones.get(name)), name);
@@ -319,9 +335,12 @@ class LargeGeneratorRendererTest {
             assertFalse(LargeGeneratorRenderer.lit(mask, powered));
             assertFalse(LargeGeneratorRenderer.lit(mask, afterPowerLoss(3)));
             bones.forEach((name, bone) -> {
-                if (name.startsWith("light_") || name.startsWith("sector_")
-                        || name.startsWith("display_") || name.startsWith("screen_")
-                        || name.startsWith("digit") || name.startsWith("meter_")) {
+                if (name.startsWith("light_")
+                        || name.startsWith("sector_")
+                        || name.startsWith("display_")
+                        || name.startsWith("screen_")
+                        || name.startsWith("digit")
+                        || name.startsWith("meter_")) {
                     assertTrue(bone.isHidden(), mask + " " + name);
                 }
             });

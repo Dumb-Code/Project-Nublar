@@ -205,8 +205,13 @@ public final class LargeGeneratorRenderer
     static int partOf(GeoBone bone) {
         return switch (bone.name()) {
             case "chassis" -> LargeGeneratorParts.CHASSIS;
-            case "body", "housing_skirt", "power_port_left", "power_port_right",
-                    "light_marker_left", "light_marker_right" -> LargeGeneratorParts.HOUSING;
+            case "body",
+                    "housing_skirt",
+                    "power_port_left",
+                    "power_port_right",
+                    "light_marker_left",
+                    "light_marker_right" ->
+                    LargeGeneratorParts.HOUSING;
             case "door_left_front", "door_right_front" -> LargeGeneratorParts.POWER_RACK;
             case "door_left_rear", "door_right_rear" -> LargeGeneratorParts.BREAKER_UNIT;
             case "door_rear" -> LargeGeneratorParts.CONTROL_CONSOLE;
@@ -295,8 +300,9 @@ public final class LargeGeneratorRenderer
         private final List<String> missing = new ArrayList<>();
 
         Binding(BakedGeoModel model) {
-            model.boneLookup().get().forEach((name, bone) ->
-                    byName.put(name, BoneSnapshot.create(bone)));
+            model.boneLookup()
+                    .get()
+                    .forEach((name, bone) -> byName.put(name, BoneSnapshot.create(bone)));
         }
 
         private @Nullable BoneSnapshot bone(String name) {
@@ -399,8 +405,8 @@ public final class LargeGeneratorRenderer
             requiredParts = new int[snapshots.size()];
             for (int i = 0; i < snapshots.size(); i++) {
                 GeoBone bone = snapshots.get(i).getBone();
-                requiredParts[i] = needsAllParts(bone)
-                        ? LargeGeneratorParts.FULL_MASK : 1 << partOf(bone);
+                requiredParts[i] =
+                        needsAllParts(bone) ? LargeGeneratorParts.FULL_MASK : 1 << partOf(bone);
             }
         }
 
@@ -408,8 +414,10 @@ public final class LargeGeneratorRenderer
         private static boolean needsAllParts(GeoBone bone) {
             for (GeoBone node = bone; node != null; node = node.parent()) {
                 String name = node.name();
-                if (name.equals("screen_content") || name.startsWith("light_")
-                        || name.startsWith("sector_") || name.startsWith("flag_")) {
+                if (name.equals("screen_content")
+                        || name.startsWith("light_")
+                        || name.startsWith("sector_")
+                        || name.startsWith("flag_")) {
                     return true;
                 }
             }

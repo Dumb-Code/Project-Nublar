@@ -746,225 +746,379 @@ public final class PowerTestInit {
                 () ->
                         LargeGeneratorDyeGameTests
                                 ::aDyedLargeGeneratorInAnExplosionStillDropsExactlyOneItemWithItsDye);
-        TEST_FUNCTIONS.register("anidlesequencerwithafullbufferonatrippedlineislitfor100ticksandthendark",
-                () -> BlackoutGameTests::anIdleSequencerWithAFullBufferOnATrippedLineIsLitFor100TicksAndThenDark);
-        TEST_FUNCTIONS.register("itislitinthetickafterthelineisback",
+        TEST_FUNCTIONS.register(
+                "anidlesequencerwithafullbufferonatrippedlineislitfor100ticksandthendark",
+                () ->
+                        BlackoutGameTests
+                                ::anIdleSequencerWithAFullBufferOnATrippedLineIsLitFor100TicksAndThenDark);
+        TEST_FUNCTIONS.register(
+                "itislitinthetickafterthelineisback",
                 () -> BlackoutGameTests::itIsLitInTheTickAfterTheLineIsBack);
-        TEST_FUNCTIONS.register("anidlesequencerwithafullbufferandnolinestayslit",
+        TEST_FUNCTIONS.register(
+                "anidlesequencerwithafullbufferandnolinestayslit",
                 () -> BlackoutGameTests::anIdleSequencerWithAFullBufferAndNoLineStaysLit);
-        TEST_FUNCTIONS.register("acablewithnogeneratorisadarkline",
+        TEST_FUNCTIONS.register(
+                "acablewithnogeneratorisadarkline",
                 () -> BlackoutGameTests::aCableWithNoGeneratorIsADarkLine);
-        TEST_FUNCTIONS.register("anewmachinebesideadeadcabledoesnotlightfor5seconds",
+        TEST_FUNCTIONS.register(
+                "anewmachinebesideadeadcabledoesnotlightfor5seconds",
                 () -> BlackoutGameTests::aNewMachineBesideADeadCableDoesNotLightFor5Seconds);
-        TEST_FUNCTIONS.register("aprocessorwithawaitingjobdoesnoworkstepinthedark",
+        TEST_FUNCTIONS.register(
+                "aprocessorwithawaitingjobdoesnoworkstepinthedark",
                 () -> BlackoutGameTests::aProcessorWithAWaitingJobDoesNoWorkStepInTheDark);
-        TEST_FUNCTIONS.register("itstartsagainonpower",
-                () -> BlackoutGameTests::itStartsAgainOnPower);
-        TEST_FUNCTIONS.register("aninputandachangedsettingeachcostonerulescheckinthedark",
+        TEST_FUNCTIONS.register(
+                "itstartsagainonpower", () -> BlackoutGameTests::itStartsAgainOnPower);
+        TEST_FUNCTIONS.register(
+                "aninputandachangedsettingeachcostonerulescheckinthedark",
                 () -> BlackoutGameTests::anInputAndAChangedSettingEachCostOneRulesCheckInTheDark);
-        TEST_FUNCTIONS.register("awaitingsequencershowsitsstillmodel60ticksafteritwentdark",
+        TEST_FUNCTIONS.register(
+                "awaitingsequencershowsitsstillmodel60ticksafteritwentdark",
                 () -> BlackoutGameTests::aWaitingSequencerShowsItsStillModel60TicksAfterItWentDark);
-        TEST_FUNCTIONS.register("awaitingsequencerthatneverhadpoweralsokeepsitslookfor60ticks",
-                () -> BlackoutGameTests::aWaitingSequencerThatNeverHadPowerAlsoKeepsItsLookFor60Ticks);
-        TEST_FUNCTIONS.register("afteraloadinthedarkthestillmodelshowsatonceandnoturnoffplays",
-                () -> BlackoutGameTests::afterALoadInTheDarkTheStillModelShowsAtOnceAndNoTurnOffPlays);
-        TEST_FUNCTIONS.register("aprinterwhosejobwaitswithnoprogressisanimatedattick59andstillattick60",
-                () -> BlackoutGameTests::aPrinterWhoseJobWaitsWithNoProgressIsAnimatedAtTick59AndStillAtTick60);
-        TEST_FUNCTIONS.register("aprinterwithahalfmadeeggkeepsitsrendererattick59andattick60",
-                () -> BlackoutGameTests::aPrinterWithAHalfMadeEggKeepsItsRendererAtTick59AndAtTick60);
-        TEST_FUNCTIONS.register("aprinterwithanegginitsoutputkeepsitsrendererinthedark",
+        TEST_FUNCTIONS.register(
+                "awaitingsequencerthatneverhadpoweralsokeepsitslookfor60ticks",
+                () ->
+                        BlackoutGameTests
+                                ::aWaitingSequencerThatNeverHadPowerAlsoKeepsItsLookFor60Ticks);
+        TEST_FUNCTIONS.register(
+                "afteraloadinthedarkthestillmodelshowsatonceandnoturnoffplays",
+                () ->
+                        BlackoutGameTests
+                                ::afterALoadInTheDarkTheStillModelShowsAtOnceAndNoTurnOffPlays);
+        TEST_FUNCTIONS.register(
+                "aprinterwhosejobwaitswithnoprogressisanimatedattick59andstillattick60",
+                () ->
+                        BlackoutGameTests
+                                ::aPrinterWhoseJobWaitsWithNoProgressIsAnimatedAtTick59AndStillAtTick60);
+        TEST_FUNCTIONS.register(
+                "aprinterwithahalfmadeeggkeepsitsrendererattick59andattick60",
+                () ->
+                        BlackoutGameTests
+                                ::aPrinterWithAHalfMadeEggKeepsItsRendererAtTick59AndAtTick60);
+        TEST_FUNCTIONS.register(
+                "aprinterwithanegginitsoutputkeepsitsrendererinthedark",
                 () -> BlackoutGameTests::aPrinterWithAnEggInItsOutputKeepsItsRendererInTheDark);
-        TEST_FUNCTIONS.register("anincubatorinthedarkstillcountsitsstalledegg",
+        TEST_FUNCTIONS.register(
+                "anincubatorinthedarkstillcountsitsstalledegg",
                 () -> BlackoutGameTests::anIncubatorInTheDarkStillCountsItsStalledEgg);
-        TEST_FUNCTIONS.register("amachinefedbyanoutsidecablebesideadeadnublarcablestayslit",
+        TEST_FUNCTIONS.register(
+                "amachinefedbyanoutsidecablebesideadeadnublarcablestayslit",
                 () -> BlackoutGameTests::aMachineFedByAnOutsideCableBesideADeadNublarCableStaysLit);
-        TEST_FUNCTIONS.register("adarkidlemachinebesideadeadnublarcablelightswhenoutsidepowercomeswithnootherchange",
-                () -> BlackoutGameTests::aDarkIdleMachineBesideADeadNublarCableLightsWhenOutsidePowerComesWithNoOtherChange);
-        TEST_FUNCTIONS.register("arecoverywithafullbufferissaved",
+        TEST_FUNCTIONS.register(
+                "adarkidlemachinebesideadeadnublarcablelightswhenoutsidepowercomeswithnootherchange",
+                () ->
+                        BlackoutGameTests
+                                ::aDarkIdleMachineBesideADeadNublarCableLightsWhenOutsidePowerComesWithNoOtherChange);
+        TEST_FUNCTIONS.register(
+                "arecoverywithafullbufferissaved",
                 () -> BlackoutGameTests::aRecoveryWithAFullBufferIsSaved);
-        TEST_FUNCTIONS.register("whentheoutsidecablegoesarunstartsandstopsafterthegraceandthemachineisdark",
-                () -> BlackoutGameTests::whenTheOutsideCableGoesARunStartsAndStopsAfterTheGraceAndTheMachineIsDark);
-        TEST_FUNCTIONS.register("thesamewithasaveandaloadinbetween",
+        TEST_FUNCTIONS.register(
+                "whentheoutsidecablegoesarunstartsandstopsafterthegraceandthemachineisdark",
+                () ->
+                        BlackoutGameTests
+                                ::whenTheOutsideCableGoesARunStartsAndStopsAfterTheGraceAndTheMachineIsDark);
+        TEST_FUNCTIONS.register(
+                "thesamewithasaveandaloadinbetween",
                 () -> BlackoutGameTests::theSameWithASaveAndALoadInBetween);
-        TEST_FUNCTIONS.register("afullmachinethatdrawsnothingstayslitaftertheoutsidecablegoes",
-                () -> BlackoutGameTests::aFullMachineThatDrawsNothingStaysLitAfterTheOutsideCableGoes);
-        TEST_FUNCTIONS.register("asaveandloadinthedarkwiththegeneratorawaystaysdark",
+        TEST_FUNCTIONS.register(
+                "afullmachinethatdrawsnothingstayslitaftertheoutsidecablegoes",
+                () ->
+                        BlackoutGameTests
+                                ::aFullMachineThatDrawsNothingStaysLitAfterTheOutsideCableGoes);
+        TEST_FUNCTIONS.register(
+                "asaveandloadinthedarkwiththegeneratorawaystaysdark",
                 () -> BlackoutGameTests::aSaveAndLoadInTheDarkWithTheGeneratorAwayStaysDark);
-        TEST_FUNCTIONS.register("acableremovedwhilethemachinewasunloadedleavesthemachineonnoline",
-                () -> BlackoutGameTests::aCableRemovedWhileTheMachineWasUnloadedLeavesTheMachineOnNoLine);
-        TEST_FUNCTIONS.register("beginonadarksequencersaysnopower",
+        TEST_FUNCTIONS.register(
+                "acableremovedwhilethemachinewasunloadedleavesthemachineonnoline",
+                () ->
+                        BlackoutGameTests
+                                ::aCableRemovedWhileTheMachineWasUnloadedLeavesTheMachineOnNoLine);
+        TEST_FUNCTIONS.register(
+                "beginonadarksequencersaysnopower",
                 () -> BlackoutGameTests::beginOnADarkSequencerSaysNoPower);
-        TEST_FUNCTIONS.register("aworkingmachineonatrippedlinestopsafter5secondsasbefore",
+        TEST_FUNCTIONS.register(
+                "aworkingmachineonatrippedlinestopsafter5secondsasbefore",
                 () -> BlackoutGameTests::aWorkingMachineOnATrippedLineStopsAfter5SecondsAsBefore);
-        TEST_FUNCTIONS.register("onefulllargegeneratorat1000feshows20secondsatthestart10after200ticksandtripsafter396",
-                () -> LargeGeneratorOverloadGameTests::oneFullLargeGeneratorAt1000FeShows20SecondsAtTheStart10After200TicksAndTripsAfter396);
-        TEST_FUNCTIONS.register("twogeneratorsshowtheircommontime",
+        TEST_FUNCTIONS.register(
+                "onefulllargegeneratorat1000feshows20secondsatthestart10after200ticksandtripsafter396",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::oneFullLargeGeneratorAt1000FeShows20SecondsAtTheStart10After200TicksAndTripsAfter396);
+        TEST_FUNCTIONS.register(
+                "twogeneratorsshowtheircommontime",
                 () -> LargeGeneratorOverloadGameTests::twoGeneratorsShowTheirCommonTime);
-        TEST_FUNCTIONS.register("whentheloadfallsbelowthesupplythetextgoes",
+        TEST_FUNCTIONS.register(
+                "whentheloadfallsbelowthesupplythetextgoes",
                 () -> LargeGeneratorOverloadGameTests::whenTheLoadFallsBelowTheSupplyTheTextGoes);
-        TEST_FUNCTIONS.register("asteadyloadsyncsthetriptimeonce",
+        TEST_FUNCTIONS.register(
+                "asteadyloadsyncsthetriptimeonce",
                 () -> LargeGeneratorOverloadGameTests::aSteadyLoadSyncsTheTripTimeOnce);
-        TEST_FUNCTIONS.register("adeficitof1feshowsmorethan32767secondsonthescreenandinthehoverbox",
-                () -> LargeGeneratorOverloadGameTests::aDeficitOf1FeShowsMoreThan32767SecondsOnTheScreenAndInTheHoverBox);
-        TEST_FUNCTIONS.register("thehoverlineskeychangeswitheachshownsecond",
+        TEST_FUNCTIONS.register(
+                "adeficitof1feshowsmorethan32767secondsonthescreenandinthehoverbox",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::aDeficitOf1FeShowsMoreThan32767SecondsOnTheScreenAndInTheHoverBox);
+        TEST_FUNCTIONS.register(
+                "thehoverlineskeychangeswitheachshownsecond",
                 () -> LargeGeneratorOverloadGameTests::theHoverLinesKeyChangesWithEachShownSecond);
-        TEST_FUNCTIONS.register("achangedloadmovesthetriptimeonboththescreenandthehoverbox",
-                () -> LargeGeneratorOverloadGameTests::aChangedLoadMovesTheTripTimeOnBothTheScreenAndTheHoverBox);
-        TEST_FUNCTIONS.register("thewarningplayswithinonetickandthenevery50ticks",
-                () -> LargeGeneratorOverloadGameTests::theWarningPlaysWithinOneTickAndThenEvery50Ticks);
-        TEST_FUNCTIONS.register("thebreakerplaysonceatthetrip",
+        TEST_FUNCTIONS.register(
+                "achangedloadmovesthetriptimeonboththescreenandthehoverbox",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::aChangedLoadMovesTheTripTimeOnBothTheScreenAndTheHoverBox);
+        TEST_FUNCTIONS.register(
+                "thewarningplayswithinonetickandthenevery50ticks",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::theWarningPlaysWithinOneTickAndThenEvery50Ticks);
+        TEST_FUNCTIONS.register(
+                "thebreakerplaysonceatthetrip",
                 () -> LargeGeneratorOverloadGameTests::theBreakerPlaysOnceAtTheTrip);
-        TEST_FUNCTIONS.register("aloadthatdropsearlygivesnobreaker",
+        TEST_FUNCTIONS.register(
+                "aloadthatdropsearlygivesnobreaker",
                 () -> LargeGeneratorOverloadGameTests::aLoadThatDropsEarlyGivesNoBreaker);
-        TEST_FUNCTIONS.register("analmostemptyreservegivesthebreakerwithnowarningfirst",
-                () -> LargeGeneratorOverloadGameTests::anAlmostEmptyReserveGivesTheBreakerWithNoWarningFirst);
-        TEST_FUNCTIONS.register("theendofthefuelgivesneither",
+        TEST_FUNCTIONS.register(
+                "analmostemptyreservegivesthebreakerwithnowarningfirst",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::anAlmostEmptyReserveGivesTheBreakerWithNoWarningFirst);
+        TEST_FUNCTIONS.register(
+                "theendofthefuelgivesneither",
                 () -> LargeGeneratorOverloadGameTests::theEndOfTheFuelGivesNeither);
-        TEST_FUNCTIONS.register("aswitchedoffgeneratorofaridinglinegivesnowarning",
-                () -> LargeGeneratorOverloadGameTests::aSwitchedOffGeneratorOfARidingLineGivesNoWarning);
-        TEST_FUNCTIONS.register("withtimefrozenthepowertickmovesnoenergy",
+        TEST_FUNCTIONS.register(
+                "aswitchedoffgeneratorofaridinglinegivesnowarning",
+                () ->
+                        LargeGeneratorOverloadGameTests
+                                ::aSwitchedOffGeneratorOfARidingLineGivesNoWarning);
+        TEST_FUNCTIONS.register(
+                "withtimefrozenthepowertickmovesnoenergy",
                 () -> PowerNetworkGameTests::withTimeFrozenThePowerTickMovesNoEnergy);
-        TEST_FUNCTIONS.register("onestepmovesonetickofpower",
+        TEST_FUNCTIONS.register(
+                "onestepmovesonetickofpower",
                 () -> PowerNetworkGameTests::oneStepMovesOneTickOfPower);
-        TEST_FUNCTIONS.register("afullidlemachineinthedarklightswhenanoutsidecablefeedsit",
+        TEST_FUNCTIONS.register(
+                "afullidlemachineinthedarklightswhenanoutsidecablefeedsit",
                 () -> BlackoutGameTests::aFullIdleMachineInTheDarkLightsWhenAnOutsideCableFeedsIt);
-        TEST_FUNCTIONS.register("ajobputintoafulldarkmachinerunsonanoutsidecable",
+        TEST_FUNCTIONS.register(
+                "ajobputintoafulldarkmachinerunsonanoutsidecable",
                 () -> BlackoutGameTests::aJobPutIntoAFullDarkMachineRunsOnAnOutsideCable);
-        TEST_FUNCTIONS.register("amachinebuiltfromitspartsbesideadeadcableisdarkatonce",
+        TEST_FUNCTIONS.register(
+                "amachinebuiltfromitspartsbesideadeadcableisdarkatonce",
                 () -> BlackoutGameTests::aMachineBuiltFromItsPartsBesideADeadCableIsDarkAtOnce);
-        TEST_FUNCTIONS.register("turnedlabplainnorotation",
-                () -> TurnedLabGameTests::turnedLabPlainNoRotation);
-        TEST_FUNCTIONS.register("turnedlabplainclockwise90",
-                () -> TurnedLabGameTests::turnedLabPlainClockwise90);
-        TEST_FUNCTIONS.register("turnedlabplainhalfturn",
-                () -> TurnedLabGameTests::turnedLabPlainHalfTurn);
-        TEST_FUNCTIONS.register("turnedlabplaincounterclockwise90",
+        TEST_FUNCTIONS.register(
+                "turnedlabplainnorotation", () -> TurnedLabGameTests::turnedLabPlainNoRotation);
+        TEST_FUNCTIONS.register(
+                "turnedlabplainclockwise90", () -> TurnedLabGameTests::turnedLabPlainClockwise90);
+        TEST_FUNCTIONS.register(
+                "turnedlabplainhalfturn", () -> TurnedLabGameTests::turnedLabPlainHalfTurn);
+        TEST_FUNCTIONS.register(
+                "turnedlabplaincounterclockwise90",
                 () -> TurnedLabGameTests::turnedLabPlainCounterclockwise90);
-        TEST_FUNCTIONS.register("turnedlableftrightnorotation",
+        TEST_FUNCTIONS.register(
+                "turnedlableftrightnorotation",
                 () -> TurnedLabGameTests::turnedLabLeftRightNoRotation);
-        TEST_FUNCTIONS.register("turnedlableftrightclockwise90",
+        TEST_FUNCTIONS.register(
+                "turnedlableftrightclockwise90",
                 () -> TurnedLabGameTests::turnedLabLeftRightClockwise90);
-        TEST_FUNCTIONS.register("turnedlableftrighthalfturn",
-                () -> TurnedLabGameTests::turnedLabLeftRightHalfTurn);
-        TEST_FUNCTIONS.register("turnedlableftrightcounterclockwise90",
+        TEST_FUNCTIONS.register(
+                "turnedlableftrighthalfturn", () -> TurnedLabGameTests::turnedLabLeftRightHalfTurn);
+        TEST_FUNCTIONS.register(
+                "turnedlableftrightcounterclockwise90",
                 () -> TurnedLabGameTests::turnedLabLeftRightCounterclockwise90);
-        TEST_FUNCTIONS.register("turnedlabfrontbacknorotation",
+        TEST_FUNCTIONS.register(
+                "turnedlabfrontbacknorotation",
                 () -> TurnedLabGameTests::turnedLabFrontBackNoRotation);
-        TEST_FUNCTIONS.register("turnedlabfrontbackclockwise90",
+        TEST_FUNCTIONS.register(
+                "turnedlabfrontbackclockwise90",
                 () -> TurnedLabGameTests::turnedLabFrontBackClockwise90);
-        TEST_FUNCTIONS.register("turnedlabfrontbackhalfturn",
-                () -> TurnedLabGameTests::turnedLabFrontBackHalfTurn);
-        TEST_FUNCTIONS.register("turnedlabfrontbackcounterclockwise90",
+        TEST_FUNCTIONS.register(
+                "turnedlabfrontbackhalfturn", () -> TurnedLabGameTests::turnedLabFrontBackHalfTurn);
+        TEST_FUNCTIONS.register(
+                "turnedlabfrontbackcounterclockwise90",
                 () -> TurnedLabGameTests::turnedLabFrontBackCounterclockwise90);
-        TEST_FUNCTIONS.register("atemplatewithnoturnkeepseverypartcell",
+        TEST_FUNCTIONS.register(
+                "atemplatewithnoturnkeepseverypartcell",
                 () -> TurnedLabGameTests::aTemplateWithNoTurnKeepsEveryPartCell);
-        TEST_FUNCTIONS.register("amirroredmachinesavedbeforeitsfirsttickkeepsitscontents",
+        TEST_FUNCTIONS.register(
+                "amirroredmachinesavedbeforeitsfirsttickkeepsitscontents",
                 () -> TurnedLabGameTests::aMirroredMachineSavedBeforeItsFirstTickKeepsItsContents);
-        TEST_FUNCTIONS.register("amirroredmachinewhosesourcecellloadslaterwaitsandthentakesitscontents",
-                () -> TurnedLabGameTests::aMirroredMachineWhoseSourceCellLoadsLaterWaitsAndThenTakesItsContents);
-        TEST_FUNCTIONS.register("amirroredmachinewhosemasterisbrokenbeforeitsfirsttickdropsitscontentsonce",
-                () -> TurnedLabGameTests::aMirroredMachineWhoseMasterIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
-        TEST_FUNCTIONS.register("amirroredmachinewhosesourcecellisbrokenbeforeitsfirsttickdropsitscontentsonce",
-                () -> TurnedLabGameTests::aMirroredMachineWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
-        TEST_FUNCTIONS.register("amirroredlargegeneratorwhosecoreisbrokenbeforeitsfirsttickdropsitscontentsonce",
-                () -> TurnedLabGameTests::aMirroredLargeGeneratorWhoseCoreIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
-        TEST_FUNCTIONS.register("amirroredlargegeneratorwhosesourcecellisbrokenbeforeitsfirsttickdropsitscontentsonce",
-                () -> TurnedLabGameTests::aMirroredLargeGeneratorWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
-        TEST_FUNCTIONS.register("amachinethataplayerplacesopensandtakesitemsatonce",
+        TEST_FUNCTIONS.register(
+                "amirroredmachinewhosesourcecellloadslaterwaitsandthentakesitscontents",
+                () ->
+                        TurnedLabGameTests
+                                ::aMirroredMachineWhoseSourceCellLoadsLaterWaitsAndThenTakesItsContents);
+        TEST_FUNCTIONS.register(
+                "amirroredmachinewhosemasterisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () ->
+                        TurnedLabGameTests
+                                ::aMirroredMachineWhoseMasterIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register(
+                "amirroredmachinewhosesourcecellisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () ->
+                        TurnedLabGameTests
+                                ::aMirroredMachineWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register(
+                "amirroredlargegeneratorwhosecoreisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () ->
+                        TurnedLabGameTests
+                                ::aMirroredLargeGeneratorWhoseCoreIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register(
+                "amirroredlargegeneratorwhosesourcecellisbrokenbeforeitsfirsttickdropsitscontentsonce",
+                () ->
+                        TurnedLabGameTests
+                                ::aMirroredLargeGeneratorWhoseSourceCellIsBrokenBeforeItsFirstTickDropsItsContentsOnce);
+        TEST_FUNCTIONS.register(
+                "amachinethataplayerplacesopensandtakesitemsatonce",
                 () -> TurnedLabGameTests::aMachineThatAPlayerPlacesOpensAndTakesItemsAtOnce);
-        TEST_FUNCTIONS.register("amirroredprintertolddarklosespowerafterfiveseconds",
+        TEST_FUNCTIONS.register(
+                "amirroredprintertolddarklosespowerafterfiveseconds",
                 () -> TurnedLabGameTests::aMirroredPrinterToldDarkLosesPowerAfterFiveSeconds);
-        TEST_FUNCTIONS.register("amirroredprintertoldliveclearsitssavedfault",
+        TEST_FUNCTIONS.register(
+                "amirroredprintertoldliveclearsitssavedfault",
                 () -> TurnedLabGameTests::aMirroredPrinterToldLiveClearsItsSavedFault);
-        TEST_FUNCTIONS.register("amirroredprinterdistinguishesnolinefromnoreport",
+        TEST_FUNCTIONS.register(
+                "amirroredprinterdistinguishesnolinefromnoreport",
                 () -> TurnedLabGameTests::aMirroredPrinterDistinguishesNoLineFromNoReport);
-        TEST_FUNCTIONS.register("amirroredprinterrefusesenergyuntilhandover",
+        TEST_FUNCTIONS.register(
+                "amirroredprinterrefusesenergyuntilhandover",
                 () -> TurnedLabGameTests::aMirroredPrinterRefusesEnergyUntilHandover);
-        TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlyhold",
+        TEST_FUNCTIONS.register(
+                "amirroredgeneratorkeepsanearlyhold",
                 () -> TurnedLabGameTests::aMirroredGeneratorKeepsAnEarlyHold);
-        TEST_FUNCTIONS.register("amirroredgeneratorkeepsanearlyride",
+        TEST_FUNCTIONS.register(
+                "amirroredgeneratorkeepsanearlyride",
                 () -> TurnedLabGameTests::aMirroredGeneratorKeepsAnEarlyRide);
-        TEST_FUNCTIONS.register("earlyprinterlootatthemasterkeepspartsanddye",
+        TEST_FUNCTIONS.register(
+                "earlyprinterlootatthemasterkeepspartsanddye",
                 () -> TurnedLabGameTests::earlyPrinterLootAtTheMasterKeepsPartsAndDye);
-        TEST_FUNCTIONS.register("earlyprinterlootatthesourcekeepspartsanddye",
+        TEST_FUNCTIONS.register(
+                "earlyprinterlootatthesourcekeepspartsanddye",
                 () -> TurnedLabGameTests::earlyPrinterLootAtTheSourceKeepsPartsAndDye);
-        TEST_FUNCTIONS.register("earlygeneratorlootatthecorekeepsdyeandname",
+        TEST_FUNCTIONS.register(
+                "earlygeneratorlootatthecorekeepsdyeandname",
                 () -> TurnedLabGameTests::earlyGeneratorLootAtTheCoreKeepsDyeAndName);
-        TEST_FUNCTIONS.register("earlygeneratorlootatthesourcekeepsdyeandname",
+        TEST_FUNCTIONS.register(
+                "earlygeneratorlootatthesourcekeepsdyeandname",
                 () -> TurnedLabGameTests::earlyGeneratorLootAtTheSourceKeepsDyeAndName);
-        TEST_FUNCTIONS.register("earlygeneratorlootatanothercellkeepsdyeandname",
+        TEST_FUNCTIONS.register(
+                "earlygeneratorlootatanothercellkeepsdyeandname",
                 () -> TurnedLabGameTests::earlyGeneratorLootAtAnotherCellKeepsDyeAndName);
-        TEST_FUNCTIONS.register("ageneratorkeepsitspartsafterareloadofitschunks",
+        TEST_FUNCTIONS.register(
+                "ageneratorkeepsitspartsafterareloadofitschunks",
                 () -> GeneratorAssemblyGameTests::aGeneratorKeepsItsPartsAfterAReloadOfItsChunks);
-        TEST_FUNCTIONS.register("anunfinishedgeneratortakesnofuelmakesnoenergyandopensnoscreen",
-                () -> GeneratorAssemblyGameTests::anUnfinishedGeneratorTakesNoFuelMakesNoEnergyAndOpensNoScreen);
-        TEST_FUNCTIONS.register("apartgoesonfromeachofthe16cells",
+        TEST_FUNCTIONS.register(
+                "anunfinishedgeneratortakesnofuelmakesnoenergyandopensnoscreen",
+                () ->
+                        GeneratorAssemblyGameTests
+                                ::anUnfinishedGeneratorTakesNoFuelMakesNoEnergyAndOpensNoScreen);
+        TEST_FUNCTIONS.register(
+                "apartgoesonfromeachofthe16cells",
                 () -> GeneratorAssemblyGameTests::aPartGoesOnFromEachOfThe16Cells);
-        TEST_FUNCTIONS.register("apartisrefusedandnotusedwhileacellisnotloaded",
+        TEST_FUNCTIONS.register(
+                "apartisrefusedandnotusedwhileacellisnotloaded",
                 () -> GeneratorAssemblyGameTests::aPartIsRefusedAndNotUsedWhileACellIsNotLoaded);
-        TEST_FUNCTIONS.register("astatewithnopartsvalueiscomplete",
+        TEST_FUNCTIONS.register(
+                "astatewithnopartsvalueiscomplete",
                 () -> GeneratorAssemblyGameTests::aStateWithNoPartsValueIsComplete);
-        TEST_FUNCTIONS.register("awrongpartgivesthemessageandstaysinthehand",
+        TEST_FUNCTIONS.register(
+                "awrongpartgivesthemessageandstaysinthehand",
                 () -> GeneratorAssemblyGameTests::aWrongPartGivesTheMessageAndStaysInTheHand);
-        TEST_FUNCTIONS.register("nocellislostwhileapartgoeson",
+        TEST_FUNCTIONS.register(
+                "nocellislostwhileapartgoeson",
                 () -> GeneratorAssemblyGameTests::noCellIsLostWhileAPartGoesOn);
-        TEST_FUNCTIONS.register("theassembleditemplacesacompletegenerator",
+        TEST_FUNCTIONS.register(
+                "theassembleditemplacesacompletegenerator",
                 () -> GeneratorAssemblyGameTests::theAssembledItemPlacesACompleteGenerator);
-        TEST_FUNCTIONS.register("thehousingneedsthechassisandtheotherthreegooninanyorder",
-                () -> GeneratorAssemblyGameTests::theHousingNeedsTheChassisAndTheOtherThreeGoOnInAnyOrder);
-        TEST_FUNCTIONS.register("thekitholdsthefiveparts",
+        TEST_FUNCTIONS.register(
+                "thehousingneedsthechassisandtheotherthreegooninanyorder",
+                () ->
+                        GeneratorAssemblyGameTests
+                                ::theHousingNeedsTheChassisAndTheOtherThreeGoOnInAnyOrder);
+        TEST_FUNCTIONS.register(
+                "thekitholdsthefiveparts",
                 () -> GeneratorAssemblyGameTests::theKitHoldsTheFiveParts);
-        TEST_FUNCTIONS.register("thelastpartstartsthegenerator",
+        TEST_FUNCTIONS.register(
+                "thelastpartstartsthegenerator",
                 () -> GeneratorAssemblyGameTests::theLastPartStartsTheGenerator);
-        TEST_FUNCTIONS.register("acompletegeneratorgivesnoassembleditem",
+        TEST_FUNCTIONS.register(
+                "acompletegeneratorgivesnoassembleditem",
                 () -> LargeGeneratorBlockGameTests::aCompleteGeneratorGivesNoAssembledItem);
-        TEST_FUNCTIONS.register("acreativebreakgivesnopart",
+        TEST_FUNCTIONS.register(
+                "acreativebreakgivesnopart",
                 () -> LargeGeneratorBlockGameTests::aCreativeBreakGivesNoPart);
-        TEST_FUNCTIONS.register("ageneratoracrossachunkbordergiveseachplacedpartonce",
-                () -> LargeGeneratorBlockGameTests::aGeneratorAcrossAChunkBorderGivesEachPlacedPartOnce);
-        TEST_FUNCTIONS.register("anexplosionwithdropdecaygiveseachplacedpartonce",
-                () -> LargeGeneratorBlockGameTests::anExplosionWithDropDecayGivesEachPlacedPartOnce);
-        TEST_FUNCTIONS.register("aplayerbreakgiveseachplacedpartonce",
+        TEST_FUNCTIONS.register(
+                "ageneratoracrossachunkbordergiveseachplacedpartonce",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::aGeneratorAcrossAChunkBorderGivesEachPlacedPartOnce);
+        TEST_FUNCTIONS.register(
+                "anexplosionwithdropdecaygiveseachplacedpartonce",
+                () ->
+                        LargeGeneratorBlockGameTests
+                                ::anExplosionWithDropDecayGivesEachPlacedPartOnce);
+        TEST_FUNCTIONS.register(
+                "aplayerbreakgiveseachplacedpartonce",
                 () -> LargeGeneratorBlockGameTests::aPlayerBreakGivesEachPlacedPartOnce);
-        TEST_FUNCTIONS.register("aquestionthenaremovalgiveseachplacedpartonce",
+        TEST_FUNCTIONS.register(
+                "aquestionthenaremovalgiveseachplacedpartonce",
                 () -> LargeGeneratorBlockGameTests::aQuestionThenARemovalGivesEachPlacedPartOnce);
-        TEST_FUNCTIONS.register("thefueldropsoncebesidetheparts",
+        TEST_FUNCTIONS.register(
+                "thefueldropsoncebesidetheparts",
                 () -> LargeGeneratorBlockGameTests::theFuelDropsOnceBesideTheParts);
-        TEST_FUNCTIONS.register("ageneratorbuiltagainfromitsownpartshasitsdyeanditsname",
-                () -> LargeGeneratorDyeGameTests::aGeneratorBuiltAgainFromItsOwnPartsHasItsDyeAndItsName);
-        TEST_FUNCTIONS.register("thechassiscarriesthedyeandthename",
+        TEST_FUNCTIONS.register(
+                "ageneratorbuiltagainfromitsownpartshasitsdyeanditsname",
+                () ->
+                        LargeGeneratorDyeGameTests
+                                ::aGeneratorBuiltAgainFromItsOwnPartsHasItsDyeAndItsName);
+        TEST_FUNCTIONS.register(
+                "thechassiscarriesthedyeandthename",
                 () -> LargeGeneratorDyeGameTests::theChassisCarriesTheDyeAndTheName);
-        TEST_FUNCTIONS.register("anunmirroredprinterkeepsitslootatachunkedge",
+        TEST_FUNCTIONS.register(
+                "anunmirroredprinterkeepsitslootatachunkedge",
                 () -> TurnedLabGameTests::anUnmirroredPrinterKeepsItsLootAtAChunkEdge);
-        TEST_FUNCTIONS.register("anunmirroredgeneratorkeepsitslootatachunkedge",
+        TEST_FUNCTIONS.register(
+                "anunmirroredgeneratorkeepsitslootatachunkedge",
                 () -> TurnedLabGameTests::anUnmirroredGeneratorKeepsItsLootAtAChunkEdge);
-        TEST_FUNCTIONS.register("amirroredgeneratorpowersthelinebesideakepttrip",
+        TEST_FUNCTIONS.register(
+                "amirroredgeneratorpowersthelinebesideakepttrip",
                 () -> TurnedLabGameTests::aMirroredGeneratorPowersTheLineBesideAKeptTrip);
-        TEST_FUNCTIONS.register("amirroredgeneratortripswhentherestoredlineoverloads",
+        TEST_FUNCTIONS.register(
+                "amirroredgeneratortripswhentherestoredlineoverloads",
                 () -> TurnedLabGameTests::aMirroredGeneratorTripsWhenTheRestoredLineOverloads);
-        TEST_FUNCTIONS.register("achassisontherooffillsthepreviewcells",
+        TEST_FUNCTIONS.register(
+                "achassisontherooffillsthepreviewcells",
                 () -> GeneratorAssemblyGameTests::aChassisOnTheRoofFillsThePreviewCells);
-        TEST_FUNCTIONS.register("anidlesequencergoesdarkwhenonlyachassisremains",
+        TEST_FUNCTIONS.register(
+                "anidlesequencergoesdarkwhenonlyachassisremains",
                 () -> GeneratorAssemblyGameTests::anIdleSequencerGoesDarkWhenOnlyAChassisRemains);
-        TEST_FUNCTIONS.register("anoverloadbesideachassisstillridesandtrips",
+        TEST_FUNCTIONS.register(
+                "anoverloadbesideachassisstillridesandtrips",
                 () -> GeneratorAssemblyGameTests::anOverloadBesideAChassisStillRidesAndTrips);
-        TEST_FUNCTIONS.register("asparepartopensthefinishedgenerator",
+        TEST_FUNCTIONS.register(
+                "asparepartopensthefinishedgenerator",
                 () -> GeneratorAssemblyGameTests::aSparePartOpensTheFinishedGenerator);
-        TEST_FUNCTIONS.register("dyeandspongenamethemissinggeneratorpart",
+        TEST_FUNCTIONS.register(
+                "dyeandspongenamethemissinggeneratorpart",
                 () -> LargeGeneratorDyeGameTests::dyeAndSpongeNameTheMissingGeneratorPart);
-        TEST_FUNCTIONS.register("aplayerwalksonabarechassisandcannotwalkintoahousing",
+        TEST_FUNCTIONS.register(
+                "aplayerwalksonabarechassisandcannotwalkintoahousing",
                 () -> GeneratorShapeGameTests::aPlayerWalksOnABareChassisAndCannotWalkIntoAHousing);
-        TEST_FUNCTIONS.register("aplayerplacesachassiswithnoerror",
+        TEST_FUNCTIONS.register(
+                "aplayerplacesachassiswithnoerror",
                 () -> GeneratorShapeGameTests::aPlayerPlacesAChassisWithNoError);
-        TEST_FUNCTIONS.register("thegeneratorpushesonlyatitssockets",
+        TEST_FUNCTIONS.register(
+                "thegeneratorpushesonlyatitssockets",
                 () -> PowerInteropGameTests::theGeneratorPushesOnlyAtItsSockets);
-        TEST_FUNCTIONS.register("anunfinishedgeneratorpushesnothing",
+        TEST_FUNCTIONS.register(
+                "anunfinishedgeneratorpushesnothing",
                 () -> PowerInteropGameTests::anUnfinishedGeneratorPushesNothing);
-        TEST_FUNCTIONS.register("ageneratorthattickedunfinishedpushesafteritslastpart",
+        TEST_FUNCTIONS.register(
+                "ageneratorthattickedunfinishedpushesafteritslastpart",
                 () -> PowerInteropGameTests::aGeneratorThatTickedUnfinishedPushesAfterItsLastPart);
-        TEST_FUNCTIONS.register("abasicgeneratorstillgivesonallsides",
+        TEST_FUNCTIONS.register(
+                "abasicgeneratorstillgivesonallsides",
                 () -> PowerInteropGameTests::aBasicGeneratorStillGivesOnAllSides);
-        TEST_FUNCTIONS.register("ahopperfuelsfromaboveandfromthefoursides",
+        TEST_FUNCTIONS.register(
+                "ahopperfuelsfromaboveandfromthefoursides",
                 () -> LargeGeneratorBlockGameTests::aHopperFuelsFromAboveAndFromTheFourSides);
     }
 

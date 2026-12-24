@@ -37,8 +37,8 @@ class PlacementCellsTest {
 
     @Test
     void aGapBetweenTwoBoxesOfAShapeIsFree() {
-        VoxelShape sides = Shapes.or(
-                Shapes.box(0, 0, 0, 0.125, 1, 1), Shapes.box(0.875, 0, 0, 1, 1, 1));
+        VoxelShape sides =
+                Shapes.or(Shapes.box(0, 0, 0, 0.125, 1, 1), Shapes.box(0.875, 0, 0, 1, 1, 1));
         AABB player = new AABB(0.2, 0, 0.2, 0.8, 1.8, 0.8);
         assertTrue(PlacementCells.clearOfPlayer(sides, player));
         assertFalse(PlacementCells.clearOfPlayer(sides, player.move(-0.1, 0, 0)));

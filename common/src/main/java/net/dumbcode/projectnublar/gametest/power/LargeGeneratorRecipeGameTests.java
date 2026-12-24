@@ -35,8 +35,10 @@ public final class LargeGeneratorRecipeGameTests {
         var player = MachineFrameworkGameTests.makeMenuPlayer(helper, core);
         player.setYRot(Direction.NORTH.toYRot());
         DyedItemGameTests.useItem(helper, player, core.below(), result);
-        helper.assertValueEqual(helper.getBlockState(core).getValue(LargeGeneratorBlock.PARTS),
-                31, "parts from the recipe");
+        helper.assertValueEqual(
+                helper.getBlockState(core).getValue(LargeGeneratorBlock.PARTS),
+                31,
+                "parts from the recipe");
 
         CraftingInput missingGold = grid(ItemStack.EMPTY);
         helper.assertTrue(

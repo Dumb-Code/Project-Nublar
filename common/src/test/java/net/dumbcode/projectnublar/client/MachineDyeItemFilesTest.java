@@ -236,9 +236,10 @@ final class MachineDyeItemFilesTest {
                         "2b6ef6da236efdfd33c56d371cf96bcf271417fa759863a991df55dc3f75dca2");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (String item : hashes.keySet()) {
-            JsonObject fallback = item.equals("large_generator")
-                    ? definition(item)
-                    : definition(item).getAsJsonObject("fallback");
+            JsonObject fallback =
+                    item.equals("large_generator")
+                            ? definition(item)
+                            : definition(item).getAsJsonObject("fallback");
             assertNotNull(fallback, item);
             String path = fallback.get("model").getAsString();
             assertEquals(MOD + plain(item), path, item);

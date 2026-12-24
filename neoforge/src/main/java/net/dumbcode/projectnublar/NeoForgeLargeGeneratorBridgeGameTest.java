@@ -26,19 +26,24 @@ final class NeoForgeLargeGeneratorBridgeGameTest {
     private static void draw(
             GameTestHelper helper, EnergyHandler storage, long visible, long drawn, String where) {
         helper.assertValueEqual(storage.getAmountAsLong(), visible, "stored FE " + where);
-        helper.assertValueEqual(storage.getCapacityAsLong(), visible == 0 ? 0L : 80_000L,
-                "capacity " + where);
+        helper.assertValueEqual(
+                storage.getCapacityAsLong(), visible == 0 ? 0L : 80_000L, "capacity " + where);
         try (var tx = Transaction.openRoot()) {
             helper.assertValueEqual((long) storage.extract(100, tx), drawn, "draw " + where);
             tx.commit();
         }
-        helper.assertValueEqual(storage.getAmountAsLong(), visible - drawn,
-                "remaining FE " + where);
+        helper.assertValueEqual(
+                storage.getAmountAsLong(), visible - drawn, "remaining FE " + where);
     }
 
     private static LargeGeneratorFixtures.EnergyCheck lookup(GameTestHelper helper) {
-        return (cell, side, visible, drawn) -> draw(helper, find(helper, cell, side),
-                visible, drawn, "at " + cell + " on " + side);
+        return (cell, side, visible, drawn) ->
+                draw(
+                        helper,
+                        find(helper, cell, side),
+                        visible,
+                        drawn,
+                        "at " + cell + " on " + side);
     }
 
     static void aSocketGivesEnergyAndNoOtherOfThe40FacesDoes(GameTestHelper helper) {
@@ -53,8 +58,12 @@ final class NeoForgeLargeGeneratorBridgeGameTest {
 
     static void anAnswerKeptBeforeTheLastPartGivesEnergyAfterIt(GameTestHelper helper) {
         var placed = LargeGeneratorFixtures.unfinished(helper);
-        var cache = BlockCapabilityCache.create(Capabilities.Energy.BLOCK, helper.getLevel(),
-                placed.leftSocket(), Direction.WEST);
+        var cache =
+                BlockCapabilityCache.create(
+                        Capabilities.Energy.BLOCK,
+                        helper.getLevel(),
+                        placed.leftSocket(),
+                        Direction.WEST);
         var kept = cache.getCapability();
         helper.assertTrue(kept != null, "missing socket before the last part");
         draw(helper, kept, 0, 0, "before the console");
@@ -68,8 +77,12 @@ final class NeoForgeLargeGeneratorBridgeGameTest {
 
     static void anAnswerKeptAtASocketFollowsARemovedAndAReplacedCore(GameTestHelper helper) {
         var placed = LargeGeneratorFixtures.charged(helper);
-        var cache = BlockCapabilityCache.create(Capabilities.Energy.BLOCK, helper.getLevel(),
-                placed.leftSocket(), Direction.WEST);
+        var cache =
+                BlockCapabilityCache.create(
+                        Capabilities.Energy.BLOCK,
+                        helper.getLevel(),
+                        placed.leftSocket(),
+                        Direction.WEST);
         var kept = cache.getCapability();
         helper.assertTrue(kept != null, "missing socket");
         draw(helper, kept, 400, 100, "original core");

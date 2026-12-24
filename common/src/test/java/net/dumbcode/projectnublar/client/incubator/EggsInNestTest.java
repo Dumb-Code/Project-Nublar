@@ -255,14 +255,17 @@ final class EggsInNestTest {
     void theStampShellAndCracksUseTheSolidItemPassBeforeGlass() throws IOException {
         for (String model : MODELS) {
             for (String layer : List.of("", "_stamp", "_crack_1", "_crack_2")) {
-                var file = BakedIncubator.read("/assets/projectnublar/models/egg/" + model
-                        + layer + ".json");
+                var file =
+                        BakedIncubator.read(
+                                "/assets/projectnublar/models/egg/" + model + layer + ".json");
                 var sprite = file.getAsJsonObject("textures").get("texture");
                 // A plain sprite has no force_translucent flag. Any intermediate alpha
                 // sends the entire layer to translucentBlocksAndItems, after the glass.
                 assertTrue(sprite.isJsonPrimitive());
-                String path = "/assets/projectnublar/textures/"
-                        + sprite.getAsString().substring("projectnublar:".length()) + ".png";
+                String path =
+                        "/assets/projectnublar/textures/"
+                                + sprite.getAsString().substring("projectnublar:".length())
+                                + ".png";
                 try (var stream = EggsInNestTest.class.getResourceAsStream(path)) {
                     var image = ImageIO.read(stream);
                     for (int y = 0; y < image.getHeight(); y++) {

@@ -238,7 +238,8 @@ public final class LargeGeneratorDyeGameTests {
         helper.assertTrue(name.equals(machine.core().getCustomName()), "name before mining");
         var last = LargeGeneratorCells.cellPos(machine.core().getBlockPos(), Direction.NORTH, 15);
         helper.assertTrue(player.gameMode.destroyBlock(last), "break unfinished generator");
-        helper.assertTrue(ItemStack.matches(takeChassis(helper, DyeColor.LIME), expected),
+        helper.assertTrue(
+                ItemStack.matches(takeChassis(helper, DyeColor.LIME), expected),
                 "Chassis lost its name or paint");
         helper.assertTrue(helper.getEntities(EntityTypes.ITEM).isEmpty(), "extra part");
         helper.succeed();
@@ -269,7 +270,8 @@ public final class LargeGeneratorDyeGameTests {
             machine = placeItem(helper, player, drop);
             for (Item part : otherParts) {
                 var stack = DyedItemGameTests.takeDrop(helper, part);
-                helper.assertTrue(ItemStack.matches(stack, new ItemStack(part)),
+                helper.assertTrue(
+                        ItemStack.matches(stack, new ItemStack(part)),
                         "unexpected data on " + part);
                 DyedItemGameTests.useItem(helper, player, CORE, stack);
             }

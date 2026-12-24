@@ -38,9 +38,10 @@ public final class LargeGeneratorPartBlockEntity extends BlockEntity
     /** Creates a part whose state identifies its core. */
     public LargeGeneratorPartBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.LARGE_GENERATOR_PART_BLOCK_ENTITY.get(), pos, state);
-        socketFace = LargeGeneratorCells.socketFace(
-                state.getValue(LargeGeneratorBlock.FACING),
-                state.getValue(LargeGeneratorBlock.CELL));
+        socketFace =
+                LargeGeneratorCells.socketFace(
+                        state.getValue(LargeGeneratorBlock.FACING),
+                        state.getValue(LargeGeneratorBlock.CELL));
         socket = socketFace == null ? SocketEnergy.EMPTY : new SocketEnergy(this::socketBuffer);
     }
 
@@ -69,7 +70,8 @@ public final class LargeGeneratorPartBlockEntity extends BlockEntity
         AddedSave.save(output, added);
     }
 
-    @Nullable CompoundTag handover() {
+    @Nullable
+    CompoundTag handover() {
         return added.get(HANDOVER) instanceof CompoundTag data ? data : null;
     }
 

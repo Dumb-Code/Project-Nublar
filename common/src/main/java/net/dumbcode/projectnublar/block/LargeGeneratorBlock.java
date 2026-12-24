@@ -59,10 +59,12 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
     public LargeGeneratorBlock(Properties properties) {
         super(properties, Kind.LARGE);
         // Saved cells with no parts property belong to complete generators.
-        registerDefaultState(stateDefinition.any()
-                .setValue(FACING, Direction.NORTH)
-                .setValue(CELL, 0)
-                .setValue(PARTS, LargeGeneratorParts.FULL_MASK));
+        registerDefaultState(
+                stateDefinition
+                        .any()
+                        .setValue(FACING, Direction.NORTH)
+                        .setValue(CELL, 0)
+                        .setValue(PARTS, LargeGeneratorParts.FULL_MASK));
     }
 
     @Override
@@ -218,8 +220,13 @@ public final class LargeGeneratorBlock extends GeneratorBlock {
 
     @Override
     protected InteractionResult useItemOn(
-            ItemStack stack, BlockState state, Level level, BlockPos pos,
-            Player player, InteractionHand hand, BlockHitResult hit) {
+            ItemStack stack,
+            BlockState state,
+            Level level,
+            BlockPos pos,
+            Player player,
+            InteractionHand hand,
+            BlockHitResult hit) {
         if (ItemInit.isGeneratorPart(stack.getItem())) {
             return ItemInit.isSpareGeneratorPart(stack.getItem(), state.getValue(PARTS))
                     ? InteractionResult.TRY_WITH_EMPTY_HAND

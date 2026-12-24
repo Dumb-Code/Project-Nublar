@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twospecieswithoneeggmodelsendtwotints",
+  "function": "projectnublar:twospecieswithoneeggmodelsendtwotints",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

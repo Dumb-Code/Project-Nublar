@@ -85,8 +85,8 @@ public final class PowerInteropGameTests {
         var placed = LargeGeneratorFixtures.charged(helper);
         BlockPos core = LargeGeneratorFixtures.CORE;
         Set<BlockPos> outside = new HashSet<>();
-        LargeGeneratorCells.forEachOutsideNeighbour(core, Direction.NORTH,
-                (pos, face) -> outside.add(pos));
+        LargeGeneratorCells.forEachOutsideNeighbour(
+                core, Direction.NORTH, (pos, face) -> outside.add(pos));
         helper.assertValueEqual(outside.size(), 40, "outside places");
         BlockPos left = core.north().west();
         BlockPos right = core.north().east(2);
@@ -129,15 +129,19 @@ public final class PowerInteropGameTests {
         BlockPos pos = LargeGeneratorFixtures.CORE.north().east(2);
         placeCable(helper, pos).receiveOnly();
         helper.startSequence()
-                .thenExecuteAfter(SETTLE_TICKS, () -> {
-                    assertPush(helper, pos, 0);
-                    placed.assertStored(400);
-                    placed.finishAssembly();
-                })
-                .thenExecuteAfter(SETTLE_TICKS, () -> {
-                    assertPush(helper, pos, 400);
-                    placed.assertStored(0);
-                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertPush(helper, pos, 0);
+                            placed.assertStored(400);
+                            placed.finishAssembly();
+                        })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            assertPush(helper, pos, 400);
+                            placed.assertStored(0);
+                        })
                 .thenSucceed();
     }
 
@@ -151,8 +155,8 @@ public final class PowerInteropGameTests {
             placeCable(helper, pos).receiveOnly();
             basic.buffer().setEnergy(200);
             basic.leaveForOutside(200);
-            int drawn = Services.PLATFORM.extractEnergy(
-                    level, basic.getBlockPos(), side, 100, false);
+            int drawn =
+                    Services.PLATFORM.extractEnergy(level, basic.getBlockPos(), side, 100, false);
             helper.assertValueEqual(drawn, 100, "pull on " + side);
             helper.assertValueEqual(basic.buffer().getEnergy(), 100, "after pull on " + side);
             basic.tick(level, basic.getBlockPos(), basic.getBlockState(), basic);

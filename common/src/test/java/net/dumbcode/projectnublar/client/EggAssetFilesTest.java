@@ -60,8 +60,15 @@ final class EggAssetFilesTest {
             for (String suffix : MODELS) {
                 expected.add("models/egg/" + egg + suffix + ".json");
             }
-            for (String suffix : List.of("_shell", "_stamp", "_crack_1", "_crack_2", "_inner",
-                    "_crack_1_highlight", "_crack_2_highlight")) {
+            for (String suffix :
+                    List.of(
+                            "_shell",
+                            "_stamp",
+                            "_crack_1",
+                            "_crack_2",
+                            "_inner",
+                            "_crack_1_highlight",
+                            "_crack_2_highlight")) {
                 expected.add("textures/item/egg/" + egg + suffix + ".png");
             }
             for (int i = 0; i < PIECES; i++) {
@@ -150,8 +157,10 @@ final class EggAssetFilesTest {
         for (String egg : EGGS) {
             for (int stage = 1; stage <= 2; stage++) {
                 String name = egg + "_crack_" + stage;
-                assertTrue(resolve(definition(egg), stage, List.of(false, false))
-                        .contains("projectnublar:egg/" + name), name);
+                assertTrue(
+                        resolve(definition(egg), stage, List.of(false, false))
+                                .contains("projectnublar:egg/" + name),
+                        name);
                 JsonObject model = read(ASSETS.resolve("models/egg/" + name + ".json"));
                 JsonObject textures = model.getAsJsonObject("textures");
                 assertEquals(
@@ -182,7 +191,8 @@ final class EggAssetFilesTest {
             for (String stage : List.of("_crack_1", "_crack_2")) {
                 String name = egg + stage;
                 JsonObject model = read(ASSETS.resolve("models/egg/" + name + ".json"));
-                assertEquals("projectnublar:item/egg/" + name + "_highlight",
+                assertEquals(
+                        "projectnublar:item/egg/" + name + "_highlight",
                         model.getAsJsonObject("textures").get("highlight").getAsString());
                 JsonArray layers = model.getAsJsonArray("elements");
                 int count = elements(egg).size();
@@ -246,7 +256,8 @@ final class EggAssetFilesTest {
                         int rim = light.getRGB(x, y);
                         if ((rim >>> 24) != 0) {
                             highlights++;
-                            assertTrue(rim == highlight(base, 1.12) || rim == highlight(base, 1.13),
+                            assertTrue(
+                                    rim == highlight(base, 1.12) || rim == highlight(base, 1.13),
                                     egg + stage + " at " + x + "," + y);
                         }
                     }
@@ -449,18 +460,22 @@ final class EggAssetFilesTest {
                         JsonObject face = value.getAsJsonObject();
                         String material = face.get("texture").getAsString();
                         layers.add(material);
-                        if (material.equals("#shell") || material.equals("#inner")
+                        if (material.equals("#shell")
+                                || material.equals("#inner")
                                 || material.equals("#crack_2")) {
                             assertEquals(0, face.get("tintindex").getAsInt(), name);
                         } else {
-                            assertTrue(material.equals("#stamp")
-                                    || material.equals("#crack_2_highlight"));
+                            assertTrue(
+                                    material.equals("#stamp")
+                                            || material.equals("#crack_2_highlight"));
                             assertFalse(face.has("tintindex"), name);
                         }
                     }
                 }
-                assertTrue(layers.containsAll(
-                        List.of("#shell", "#inner", "#crack_2", "#crack_2_highlight")), name);
+                assertTrue(
+                        layers.containsAll(
+                                List.of("#shell", "#inner", "#crack_2", "#crack_2_highlight")),
+                        name);
                 pieces.addAll(boxes);
             }
             JsonArray shell = elements(egg);

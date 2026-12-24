@@ -74,9 +74,11 @@ public final class LargeGeneratorItem extends BlockItem {
     }
 
     private static BlockState baseState(BlockPlaceContext context) {
-        BlockState base = BlockInit.LARGE_GENERATOR.get()
-                .defaultBlockState()
-                .setValue(LargeGeneratorBlock.FACING, context.getHorizontalDirection());
+        BlockState base =
+                BlockInit.LARGE_GENERATOR
+                        .get()
+                        .defaultBlockState()
+                        .setValue(LargeGeneratorBlock.FACING, context.getHorizontalDirection());
         return context.getItemInHand().is(ItemInit.ADVANCED_GENERATOR_CHASSIS.get())
                 ? base.setValue(LargeGeneratorBlock.PARTS, 1 << LargeGeneratorParts.CHASSIS)
                 : base;

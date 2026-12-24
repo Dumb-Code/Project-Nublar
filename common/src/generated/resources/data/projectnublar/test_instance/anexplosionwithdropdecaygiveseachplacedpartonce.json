@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:anexplosionwithdropdecaygiveseachplacedpartonce",
+  "function": "projectnublar:anexplosionwithdropdecaygiveseachplacedpartonce",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

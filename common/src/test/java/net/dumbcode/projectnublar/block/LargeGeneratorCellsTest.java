@@ -88,8 +88,9 @@ class LargeGeneratorCellsTest {
         BlockPos turnedCore = StructureTemplate.transform(origin, mirror, rotation, BlockPos.ZERO);
         for (int cell = 0; cell < 16; cell++) {
             BlockPos pos = LargeGeneratorCells.cellPos(core, facing, cell);
-            var reflected = LargeGeneratorBlock.mirrorCell(
-                    state.setValue(LargeGeneratorBlock.CELL, cell), mirror);
+            var reflected =
+                    LargeGeneratorBlock.mirrorCell(
+                            state.setValue(LargeGeneratorBlock.CELL, cell), mirror);
             Direction front = rotation.rotate(reflected.getValue(LargeGeneratorBlock.FACING));
             assertEquals(rotation.rotate(mirror.mirror(facing)), front);
             assertEquals(
@@ -112,8 +113,9 @@ class LargeGeneratorCellsTest {
             state = state.setValue(arms.get(side), false).setValue(sockets.get(side), false);
         }
         for (Direction side : Direction.values()) {
-            var cable = state.setValue(arms.get(side), true)
-                    .setValue(sockets.get(side.getOpposite()), true);
+            var cable =
+                    state.setValue(arms.get(side), true)
+                            .setValue(sockets.get(side.getOpposite()), true);
             for (Mirror mirror : Mirror.values()) {
                 for (Rotation rotation : Rotation.values()) {
                     Direction arm = rotation.rotate(mirror.mirror(side));
@@ -258,11 +260,12 @@ class LargeGeneratorCellsTest {
     void theSocketFaceIsTheOuterFaceOfCells2And3() {
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             for (int cell = 0; cell < 16; cell++) {
-                Direction expected = switch (cell) {
-                    case 2 -> facing.getCounterClockWise();
-                    case 3 -> facing.getClockWise();
-                    default -> null;
-                };
+                Direction expected =
+                        switch (cell) {
+                            case 2 -> facing.getCounterClockWise();
+                            case 3 -> facing.getClockWise();
+                            default -> null;
+                        };
                 assertEquals(expected, LargeGeneratorCells.socketFace(facing, cell));
             }
         }
@@ -317,9 +320,10 @@ class LargeGeneratorCellsTest {
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             for (int parts : SETS) {
                 var outline = LargeGeneratorCells.outline(parts, facing, 0);
-                int points = outline.getCoords(Direction.Axis.X).size()
-                        * outline.getCoords(Direction.Axis.Y).size()
-                        * outline.getCoords(Direction.Axis.Z).size();
+                int points =
+                        outline.getCoords(Direction.Axis.X).size()
+                                * outline.getCoords(Direction.Axis.Y).size()
+                                * outline.getCoords(Direction.Axis.Z).size();
                 assertTrue(points <= MAX_GRID_POINTS, "outline grid points " + points);
                 checkModel(bones, outline, facing, parts);
             }
@@ -338,34 +342,44 @@ class LargeGeneratorCellsTest {
         for (var element : bones) {
             JsonObject bone = element.getAsJsonObject();
             String name = bone.get("name").getAsString();
-            int bit = switch (name) {
-                case "root", "chassis" -> 1;
-                case "body", "housing_skirt", "power_port_left", "power_port_right",
-                        "light_marker_left", "light_marker_right" -> 2;
-                case "door_left_front", "door_right_front" -> 4;
-                case "door_left_rear", "door_right_rear" -> 8;
-                case "door_rear" -> 16;
-                default -> owners.get(bone.get("parent").getAsString());
-            };
+            int bit =
+                    switch (name) {
+                        case "root", "chassis" -> 1;
+                        case "body",
+                                "housing_skirt",
+                                "power_port_left",
+                                "power_port_right",
+                                "light_marker_left",
+                                "light_marker_right" ->
+                                2;
+                        case "door_left_front", "door_right_front" -> 4;
+                        case "door_left_rear", "door_right_rear" -> 8;
+                        case "door_rear" -> 16;
+                        default -> owners.get(bone.get("parent").getAsString());
+                    };
             owners.put(name, bit);
             if ((parts & bit) == 0 || !bone.has("cubes")) {
                 continue;
             }
-            boolean lit = name.startsWith("light_") || name.startsWith("sector_")
-                    || (bit == 16 && !name.equals("door_rear"));
+            boolean lit =
+                    name.startsWith("light_")
+                            || name.startsWith("sector_")
+                            || (bit == 16 && !name.equals("door_rear"));
             if (parts != 31 && (lit || name.startsWith("flag_"))) {
                 continue;
             }
             for (var cube : bone.getAsJsonArray("cubes")) {
                 AABB box = modelBox(cube.getAsJsonObject(), facing);
                 // Give only the flat axis a thickness. A lamp can end on the port's top plane.
-                AABB solid = box.inflate(
-                        box.getXsize() < EPSILON ? 1.0e-6 : 0,
-                        box.getYsize() < EPSILON ? 1.0e-6 : 0,
-                        box.getZsize() < EPSILON ? 1.0e-6 : 0);
+                AABB solid =
+                        box.inflate(
+                                box.getXsize() < EPSILON ? 1.0e-6 : 0,
+                                box.getYsize() < EPSILON ? 1.0e-6 : 0,
+                                box.getZsize() < EPSILON ? 1.0e-6 : 0);
                 var limit = lit ? outline : nearOutline;
-                assertFalse(Shapes.joinIsNotEmpty(
-                        Shapes.create(solid), limit, BooleanOp.ONLY_FIRST), name);
+                assertFalse(
+                        Shapes.joinIsNotEmpty(Shapes.create(solid), limit, BooleanOp.ONLY_FIRST),
+                        name);
                 VoxelShape near = Shapes.create(box.inflate(1.0 / 16));
                 if (Shapes.joinIsNotEmpty(outside, near, BooleanOp.AND)) {
                     outside = Shapes.join(outside, near, BooleanOp.ONLY_FIRST);
@@ -399,7 +413,8 @@ class LargeGeneratorCellsTest {
             height = turnedHeight;
             depth = turnedDepth;
         }
-        return new AABB(LargeGeneratorCells.toWorld(BlockPos.ZERO, facing, x, y, z),
+        return new AABB(
+                LargeGeneratorCells.toWorld(BlockPos.ZERO, facing, x, y, z),
                 LargeGeneratorCells.toWorld(
                         BlockPos.ZERO, facing, x - width, y + height, z + depth));
     }

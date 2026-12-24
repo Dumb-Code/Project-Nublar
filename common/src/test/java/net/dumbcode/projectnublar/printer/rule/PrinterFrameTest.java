@@ -77,7 +77,8 @@ class PrinterFrameTest {
     }
 
     @Test
-    void theBrachiosaurusEggInThePrinterIsDrawn9Point6PixelsHighAndThePlatformAndTheNeedleFollowIt() {
+    void
+            theBrachiosaurusEggInThePrinterIsDrawn9Point6PixelsHighAndThePlatformAndTheNeedleFollowIt() {
         RunClock clock = new RunClock(100, 0, 100, true);
         frame.set(START, START, Blend.REST, clock, EggShow.PRINTING, 6.4F, 1.5F, 125, 0);
         assertEquals(1.59375F, frame.eggCutPx);

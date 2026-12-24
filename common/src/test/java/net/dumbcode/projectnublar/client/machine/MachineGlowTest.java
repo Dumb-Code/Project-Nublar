@@ -188,8 +188,7 @@ class MachineGlowTest {
                         new BlockEntityRendererProvider.Context(
                                 null, null, null, null, null, null, null, null));
         assertEquals(
-                MachineRenderer.InsidePass.MODEL,
-                renderer.contentsPass(true, 47 * 47, 48, false));
+                MachineRenderer.InsidePass.MODEL, renderer.contentsPass(true, 47 * 47, 48, false));
         for (int distance : new int[] {48, 49, 96}) {
             assertEquals(
                     MachineRenderer.InsidePass.STILL_MODEL,

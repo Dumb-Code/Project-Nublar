@@ -28,8 +28,8 @@ final class FabricLargeGeneratorBridgeGameTest {
     private static void draw(
             GameTestHelper helper, EnergyStorage storage, long visible, long drawn, String where) {
         helper.assertValueEqual(storage.getAmount(), visible, "stored FE " + where);
-        helper.assertValueEqual(storage.getCapacity(), visible == 0 ? 0L : 80_000L,
-                "capacity " + where);
+        helper.assertValueEqual(
+                storage.getCapacity(), visible == 0 ? 0L : 80_000L, "capacity " + where);
         try (var tx = Transaction.openOuter()) {
             helper.assertValueEqual(storage.extract(100, tx), drawn, "draw " + where);
             tx.commit();
@@ -38,8 +38,13 @@ final class FabricLargeGeneratorBridgeGameTest {
     }
 
     private static LargeGeneratorFixtures.EnergyCheck lookup(GameTestHelper helper) {
-        return (cell, side, visible, drawn) -> draw(helper, find(helper, cell, side),
-                visible, drawn, "at " + cell + " on " + side);
+        return (cell, side, visible, drawn) ->
+                draw(
+                        helper,
+                        find(helper, cell, side),
+                        visible,
+                        drawn,
+                        "at " + cell + " on " + side);
     }
 
     static void aSocketGivesEnergyAndNoOtherOfThe40FacesDoes(GameTestHelper helper) {
@@ -110,8 +115,11 @@ final class FabricLargeGeneratorBridgeGameTest {
     }
 
     private static BlockApiLookup<EnergyStorage, Direction> disabledLookup() {
-        var lookup = BlockApiLookup.get(Constants.modLoc("gametest_disabled_energy"),
-                EnergyStorage.class, Direction.class);
+        var lookup =
+                BlockApiLookup.get(
+                        Constants.modLoc("gametest_disabled_energy"),
+                        EnergyStorage.class,
+                        Direction.class);
         TeamRebornEnergySwitch.registerProviders(lookup, false);
         return lookup;
     }
