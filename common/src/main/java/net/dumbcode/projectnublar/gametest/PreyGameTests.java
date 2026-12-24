@@ -582,6 +582,7 @@ public final class PreyGameTests {
 
     /** A Tyrannosaurus with an open feeder at the east end of the arena, not hungry yet. */
     private static Meal startNearOpenFeeder(GameTestHelper helper, Item food) {
+        removeLeftovers(helper);
         LandPathGameTests.setMorning(helper);
         Meal.placeFeeder(helper, EAST_POS, food);
         Meal meal = new Meal(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS);
