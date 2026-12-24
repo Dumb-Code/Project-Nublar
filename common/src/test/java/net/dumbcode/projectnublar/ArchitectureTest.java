@@ -8,13 +8,9 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.properties.HasName;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
-import java.net.URISyntaxException;
-import java.nio.file.Path;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -59,9 +55,6 @@ class ArchitectureTest {
             Set.of(
                     "net.dumbcode.projectnublar.gametest.MachineGameTests",
                     "net.dumbcode.projectnublar.client.renderer.IrisHook");
-
-    private static final JavaClasses COMMON_CLASSES =
-            new ClassFileImporter().importPath(commonClassesFolder());
 
     @Test
     void sideNeutralCodeUsesNoClientOrLoaderClass() {
@@ -124,7 +117,7 @@ class ArchitectureTest {
      */
     private static void checkWithAdvice(ArchRule rule, String advice) {
         try {
-            rule.check(COMMON_CLASSES);
+            rule.check(CommonClasses.get());
         } catch (AssertionError e) {
             throw new AssertionError(e.getMessage() + System.lineSeparator() + advice, e);
         }
@@ -148,14 +141,5 @@ class ArchitectureTest {
         String name = javaClass.getName();
         int nested = name.indexOf('$');
         return nested < 0 ? name : name.substring(0, nested);
-    }
-
-    private static Path commonClassesFolder() {
-        try {
-            return Path.of(
-                    Constants.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException("Cannot locate common's compiled classes", e);
-        }
     }
 }
