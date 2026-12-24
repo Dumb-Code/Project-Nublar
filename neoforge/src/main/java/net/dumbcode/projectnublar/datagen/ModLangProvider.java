@@ -87,17 +87,18 @@ public class ModLangProvider extends LanguageProvider {
             "velociraptor", "Velociraptor Mongoliensis");
 
     /** The words of a config key that a player sees in another form. */
-    private static final Map<String, String> CONFIG_WORDS = Map.of(
-            "behaviour", "behavior",
-            "conduit", "cable",
-            "dna", "DNA",
-            "fe", "FE",
-            "mb", "mB",
-            "my", "(million years)",
-            "ssd", "SSD",
-            "x", "X",
-            "xp", "XP",
-            "y", "Y");
+    private static final Map<String, String> CONFIG_WORDS = Map.ofEntries(
+            Map.entry("ai", "AI"),
+            Map.entry("behaviour", "behavior"),
+            Map.entry("conduit", "cable"),
+            Map.entry("dna", "DNA"),
+            Map.entry("fe", "FE"),
+            Map.entry("mb", "mB"),
+            Map.entry("my", "(million years)"),
+            Map.entry("ssd", "SSD"),
+            Map.entry("x", "X"),
+            Map.entry("xp", "XP"),
+            Map.entry("y", "Y"));
 
     public ModLangProvider(PackOutput gen) {
         super(gen, Constants.MODID, "en_us");
