@@ -108,7 +108,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private boolean bedded;
     private int drain;
 
-    /** The run time that the progress of each task counts against; 0 before the first check. */
+    /** The last duration used for the time left on the eggs, or 0 before the first check. */
     private int runTicks;
 
     private IncubatorFacts facts = new IncubatorFacts(0, 0, 0, false, 0, 0);
@@ -246,7 +246,7 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void prepareInputs() {
-        keepShares();
+        refreshEggTimes();
         takePlantMatter();
     }
 
@@ -334,12 +334,13 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     private void stackChanged(int place, long gameTime) {
         // First: the arm lets go of the egg that was there, not of the one that comes.
         arm.placeChanged(place, gameTime);
-        // Before the place knows its new egg: a bulb that went in this tick must not scale it.
-        keepShares();
+        // Update the other eggs before this place knows its new egg.
+        refreshEggTimes();
         readStack(place);
         if (bed[place].kind == EggKind.INCUBATING) {
-            incubations[place].setProgress(
-                    IncubatorRules.startTicks(shareOf(eggStack(place)), runTicks));
+            IncubateTask task = incubations[place];
+            int time = task.currentRunTimeTicks();
+            task.setProgress(IncubatorRules.startTicks(shareOf(eggStack(place)), time));
         } else {
             incubations[place].clearProgress();
         }
@@ -554,19 +555,14 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         return bed[place].kind == EggKind.INCUBATING;
     }
 
-    /**
-     * Keeps the share of each egg when a bulb or a config value changed the run time, so a swapped
-     * bulb gives no progress and takes none. Nothing is marked for saving: an older save has the
-     * old run time too, so its load does the same again.
-     */
-    private void keepShares() {
-        int newRunTicks = incubations[0].runTimeTicks();
+    /** Updates the time left on the eggs when the duration changes. */
+    private void refreshEggTimes() {
+        int newRunTicks = incubations[0].currentRunTimeTicks();
         if (newRunTicks == runTicks) {
             return;
         }
         if (runTicks > 0) {
             for (int place = 0; place < EGG_PLACES; place++) {
-                incubations[place].keepShare(runTicks, newRunTicks);
                 renewTicksLeft(place);
             }
         }
@@ -591,9 +587,8 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
     @Override
     protected void taskAdvanced(int taskIndex) {
         if (advancedPlaces == 0) {
-            // A config file can change the run time between two rules checks. The first advance
-            // of this tick would end a run whose old progress is above the new run time.
-            keepShares();
+            // The duration can change between two rules checks.
+            refreshEggTimes();
         }
         advancedPlaces |= 1 << taskIndex;
     }

@@ -67,6 +67,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.DyeColor;
@@ -76,6 +77,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 /** Assembly, printing, poses and menu behaviour on the two loaders. */
@@ -237,6 +239,53 @@ public final class EggPrinterGameTests {
                     times[index++],
                     "print ticks");
         }
+        helper.succeed();
+    }
+
+    /** At 25 % the printer shows 1200 diamond ticks and needs eight more dev ticks. */
+    public static void aPrintAt25PercentNeeds75PercentOfTheNewTime(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(SLOT_CHIP, ItemStack.EMPTY);
+        var registries = helper.getLevel().registryAccess();
+        var save = printer.saveWithFullMetadata(registries);
+        save.putIntArray("task_progress", new int[] {3000});
+        printer.loadWithComponents(
+                TagValueInput.create(ProblemReporter.DISCARDING, registries, save));
+        printer.queueRolls(new float[] {0.8F});
+        printer.setItem(SLOT_CHIP, chips().get(3));
+        helper.assertValueEqual(progress(printer), 1200, "diamond ticks");
+        printer.setItem(SLOT_CHIP, new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        helper.assertValueEqual(progress(printer), 3, "two and a half dev ticks");
+        for (int i = 0; i < 7; i++) {
+            tick(helper, printer);
+        }
+        helper.assertTrue(printer.getItem(SLOT_EGG_OUTPUT).isEmpty(), "early egg");
+        tick(helper, printer);
+        stack(helper, printer.getItem(SLOT_EGG_OUTPUT), ItemInit.UNINCUBATED_EGG.get(), 1);
+        plainSyringe(helper, printer);
+        energy(helper, printer, 1000 - 8 * 58);
+        helper.succeed();
+    }
+
+    /** One base tick and two diamond ticks give six base ticks, even across a reload. */
+    public static void aHundredPrinterChipSwapsAndASaveKeepOnlyPaidWork(GameTestHelper helper) {
+        var printer = ready(helper, MASTER, 1);
+        printer.setItem(SLOT_CHIP, ItemStack.EMPTY);
+        tick(helper, printer);
+        helper.assertValueEqual(progress(printer), 1, "first base tick");
+        var diamond = chips().get(3);
+        for (int swap = 0; swap < 100; swap++) {
+            printer.setItem(SLOT_CHIP, swap % 2 == 0 ? diamond : ItemStack.EMPTY);
+            if (swap == 48) {
+                helper.assertValueEqual(progress(printer), 0, "less than half a diamond tick");
+                printer = reload(helper, printer);
+                tick(helper, printer);
+                tick(helper, printer);
+            }
+        }
+        helper.assertValueEqual(progress(printer), 6, "base ticks after the swaps");
+        energy(helper, printer, 1000 - 20 - 2 * 58);
+        helper.assertTrue(printer.getItem(SLOT_EGG_OUTPUT).isEmpty(), "early egg");
         helper.succeed();
     }
 

@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.machine;
 
 import java.util.Objects;
-import net.dumbcode.projectnublar.machine.rule.MachineProgress;
+import net.dumbcode.projectnublar.machine.rule.RunShare;
 
 /**
  * One job that a machine does again and again, for example "one cobblestone becomes one stone".
@@ -11,8 +11,8 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
  * A task runs while its machine is finished and its last {@link #canRun} check said yes. The work
  * loop checks again only after a slot change, a tier change, a change of the placed parts, a
  * power event ({@link MachineBlockEntity#markRulesDirty}) or a data reload, never on each tick.
- * Each powered tick adds one to the progress of every running task; when the progress reaches
- * the run time, the loop calls {@link #finish} and the progress goes back to 0.
+ * Each powered tick adds its share of work at the current speed. A speed change leaves the work
+ * already done intact. At the end of the run the loop resets the share and calls {@link #finish}.
  * A run that stops, for lack of power or because {@code canRun} turned false, keeps its progress
  * and goes on from there when it can run again, unless the task sets it back ({@link #restart}) or
  * to another value ({@link #startAt}).
@@ -23,11 +23,8 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
  * Game-thread only.
  */
 public abstract class MachineTask {
-    /** The most progress that a save can give: one below the largest int, so a tick can add one. */
-    static final int MAX_LOADED_PROGRESS_TICKS = Integer.MAX_VALUE - 1;
-
     private final String nameKey;
-    private int progressTicks;
+    private long done;
     private boolean running;
     private boolean restarted;
     /** False when the last run end put no result in ({@link #endWithoutResult}). */
@@ -107,7 +104,7 @@ public abstract class MachineTask {
      * for example when the run starts again.
      */
     protected final void restart() {
-        this.progressTicks = 0;
+        this.done = 0;
         this.restarted = true;
     }
 
@@ -121,7 +118,7 @@ public abstract class MachineTask {
      *                      above the run time as the last tick of the run
      */
     protected final void startAt(int progressTicks) {
-        this.progressTicks = Math.clamp(progressTicks, 0, currentRunTimeTicks() - 1);
+        this.done = RunShare.ofTicks(progressTicks, currentRunTimeTicks());
         this.restarted = true;
     }
 
@@ -131,19 +128,23 @@ public abstract class MachineTask {
         return result;
     }
 
-    /** Returns the ticks of progress of the current run, 0 when no run has started. */
+    /** Returns the exact share for the save, including work between two shown ticks. */
+    final long done() {
+        return this.done;
+    }
+
+    /** Returns the ticks of progress at the current speed, rounded to the nearest tick. */
     public int progressTicks() {
-        return this.progressTicks;
+        return RunShare.ticks(this.done, currentRunTimeTicks());
     }
 
     /**
-     * Returns the share of the current run that is done, in thousandths, at the run time that
-     * the work loop uses now.
+     * Returns the share of the current run that is done, in thousandths, before tick rounding.
      *
      * @return 0 to 1,000
      */
     public int perMille() {
-        return MachineProgress.perMille(this.progressTicks, currentRunTimeTicks());
+        return RunShare.perMille(this.done);
     }
 
     /**
@@ -182,17 +183,17 @@ public abstract class MachineTask {
     }
 
     /**
-     * Adds one tick of progress; when the progress reaches the run time, ends the run: the
-     * progress goes back to 0 and {@link #finish} runs.
+     * Adds one paid tick at the current speed. A complete run resets the share before calling
+     * {@link #finish}.
      *
      * @return true when the run ended
      */
     boolean advance() {
-        this.progressTicks++;
-        if (this.progressTicks < currentRunTimeTicks()) {
+        this.done += RunShare.perTick(currentRunTimeTicks());
+        if (this.done < RunShare.FULL) {
             return false;
         }
-        this.progressTicks = 0;
+        this.done = 0;
         this.runHadResult = true;
         finish();
         return true;
@@ -205,22 +206,31 @@ public abstract class MachineTask {
      * @return true when the progress moved
      */
     final boolean skipToLastTick() {
-        int lastTick = currentRunTimeTicks() - 1;
-        if (!this.running || this.progressTicks >= lastTick) {
+        if (!this.running) {
             return false;
         }
-        this.progressTicks = lastTick;
+        int time = currentRunTimeTicks();
+        long lastTick = RunShare.ofTicks(time - 1, time);
+        if (this.done >= lastTick) {
+            return false;
+        }
+        this.done = lastTick;
         return true;
     }
 
     /**
-     * Sets the progress from a save.
+     * Restores the exact share if it agrees with the saved ticks. Old saves have only ticks.
      *
-     * @param ticks the saved progress; a value below 0 counts as 0, and a value above
-     *              {@link #MAX_LOADED_PROGRESS_TICKS} as that value, so the next tick's progress
-     *              does not wrap below 0
+     * @param ticks the saved ticks of progress
+     * @param runTicks the saved duration, or 0 to use the current duration
+     * @param share the work done, or 0 if absent
      */
-    void loadProgress(int ticks) {
-        this.progressTicks = Math.clamp(ticks, 0, MAX_LOADED_PROGRESS_TICKS);
+    void loadProgress(int ticks, int runTicks, long share) {
+        int time = runTicks > 0 ? runTicks : currentRunTimeTicks();
+        if (share >= 0 && share < RunShare.FULL && RunShare.ticks(share, time) == ticks) {
+            this.done = share;
+        } else {
+            this.done = RunShare.ofTicks(ticks, time);
+        }
     }
 }

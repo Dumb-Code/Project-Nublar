@@ -112,20 +112,6 @@ public final class IncubatorRules {
         return Math.clamp(Math.round(share * runTicks), 0, runTicks - 1);
     }
 
-    /**
-     * Returns the ticks that are the same share of a changed run time, so a new bulb gives no
-     * progress and takes none. Half a tick rounds up. The run always has at least one tick left.
-     *
-     * @param progressTicks the ticks of the old run that are done, at least 0
-     * @param oldRunTicks the old run time, at least 1
-     * @param newRunTicks the new run time, at least 1
-     */
-    public static int rescaled(int progressTicks, int oldRunTicks, int newRunTicks) {
-        // Whole numbers: a share as a double can fall just under a half.
-        long rounded = (2L * progressTicks * newRunTicks + oldRunTicks) / (2L * oldRunTicks);
-        return Math.clamp(rounded, 0, newRunTicks - 1);
-    }
-
     /** Returns the whole percent of a run that is done, rounded down, from 0 to 99. */
     public static int percent(int progressTicks, int runTicks) {
         return Math.clamp(progressTicks * 100L / runTicks, 0, 99);

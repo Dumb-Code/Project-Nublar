@@ -105,25 +105,6 @@ class IncubatorRulesTest {
     }
 
     @Test
-    void aChangedRunTimeKeepsTheShare() {
-        assertEquals(4500, IncubatorRules.rescaled(9000, 36_000, 18_000));
-        int ticks = 9000;
-        for (int swap = 0; swap < 10; swap++) {
-            ticks = IncubatorRules.rescaled(ticks, 36_000, 18_000);
-            assertEquals(4500, ticks);
-            ticks = IncubatorRules.rescaled(ticks, 18_000, 36_000);
-            assertEquals(9000, ticks);
-        }
-        assertEquals(199, IncubatorRules.rescaled(35_999, 36_000, 200));
-    }
-
-    @Test
-    void halfATickOfAChangedRunTimeRoundsUp() {
-        assertEquals(45, IncubatorRules.rescaled(89, 36_000, 18_000));
-        assertEquals(44, IncubatorRules.rescaled(88, 36_000, 18_000));
-    }
-
-    @Test
     void theEggCarriesWholePercent() {
         assertEquals(0, IncubatorRules.percent(0, 36_000));
         assertEquals(39, IncubatorRules.percent(14_399, 36_000));

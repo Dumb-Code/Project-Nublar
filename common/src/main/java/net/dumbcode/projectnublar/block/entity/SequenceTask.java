@@ -91,15 +91,15 @@ final class SequenceTask extends MachineTask {
         return SequenceRun.runTicks(NublarConfig.sequencerDriveSeconds(HARD_DRIVE_KEY));
     }
 
-    /**
-     * Returns 1 tick while the run holds at its end; else the time of the drive in the slot, or the
-     * Hard Drive's time with no drive.
-     */
+    /** A held run ends on the next paid tick with room, even with turbo on. */
+    @Override
+    public int currentRunTimeTicks() {
+        return this.held ? HELD_RUN_TICKS : super.currentRunTimeTicks();
+    }
+
+    /** Returns the time of the drive in the slot, or the Hard Drive's time with no drive. */
     @Override
     protected int runTimeTicks() {
-        if (this.held) {
-            return HELD_RUN_TICKS;
-        }
         int ticks = driveRunTicks(drive());
         return ticks > 0 ? ticks : baseRunTimeTicks();
     }
@@ -254,11 +254,8 @@ final class SequenceTask extends MachineTask {
      * @param input the saved Sequencer
      */
     void load(ValueInput input) {
+        // The base loads progress next. The full meter of a one-tick hold gives zero work.
         this.held = input.getBooleanOr(HELD_TAG, false);
-        if (this.held) {
-            // The saved full meter belongs to the hold, not the next advance.
-            restart();
-        }
         this.runSampleId = input.getString(SAMPLE_TAG).orElse(null);
         this.runDrive = drive().copy();
         this.sampleFull = isFull(drive(), sample());

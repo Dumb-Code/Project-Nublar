@@ -2977,6 +2977,26 @@ public final class GameTestInit {
                 () -> MachineDropGameTests::aQuestionForTheDropsAloneChangesNothing);
         TEST_FUNCTIONS.register("amachineacrossachunkbordergiveseverypartonce",
                 () -> MachineDropGameTests::aMachineAcrossAChunkBorderGivesEveryPartOnce);
+        TEST_FUNCTIONS.register("aprocessorat25percentwithadiamondchipendsafter75percentofthediamondtime",
+                () -> ProcessorGameTests::aProcessorAt25PercentWithADiamondChipEndsAfter75PercentOfTheDiamondTime);
+        TEST_FUNCTIONS.register("ahundredchipswapsandasavegivenomoreprogressthantheticksthatpassed",
+                () -> ProcessorGameTests::aHundredChipSwapsAndASaveGiveNoMoreProgressThanTheTicksThatPassed);
+        TEST_FUNCTIONS.register("synthesisat25percentneeds75percentofthenewtime",
+                () -> SynthesisRunGameTests::synthesisAt25PercentNeeds75PercentOfTheNewTime);
+        TEST_FUNCTIONS.register("ahundredsynthesischipswapsandasavekeeponlypaidwork",
+                () -> SynthesisRunGameTests::aHundredSynthesisChipSwapsAndASaveKeepOnlyPaidWork);
+        TEST_FUNCTIONS.register("achangeddrivestillrestartssequencing",
+                () -> SynthesisRunGameTests::aChangedDriveStillRestartsSequencing);
+        TEST_FUNCTIONS.register("aprintat25percentneeds75percentofthenewtime",
+                () -> EggPrinterGameTests::aPrintAt25PercentNeeds75PercentOfTheNewTime);
+        TEST_FUNCTIONS.register("ahundredprinterchipswapsandasavekeeponlypaidwork",
+                () -> EggPrinterGameTests::aHundredPrinterChipSwapsAndASaveKeepOnlyPaidWork);
+        TEST_FUNCTIONS.register("aneggat25percentneeds75percentofthenewtime",
+                () -> IncubatorRunGameTests::anEggAt25PercentNeeds75PercentOfTheNewTime);
+        TEST_FUNCTIONS.register("ahundredbulbswapsandasavekeeponlypaidwork",
+                () -> IncubatorRunGameTests::aHundredBulbSwapsAndASaveKeepOnlyPaidWork);
+        TEST_FUNCTIONS.register("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone",
+                () -> IncubatorRunGameTests::manySwapsWithASaveAndALoadAtHalfATickGiveNoProgressAndLoseNone);
     }
 
     private GameTestInit() {

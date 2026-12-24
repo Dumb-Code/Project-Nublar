@@ -6,11 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/**
- * The progress of a machine task as a save loads it: a saved value that the next tick would wrap
- * below 0 is cut, so the run ends instead of sticking with a negative progress. And the skip to the
- * last tick of a run, which the tester command {@code machine finish} uses.
- */
+/** The work kept across speed changes, saves and the tester command that ends a run. */
 class MachineTaskTest {
     /** The run time of the test task, in ticks. */
     private static final int RUN_TIME_TICKS = 200;
@@ -18,7 +14,7 @@ class MachineTaskTest {
     @Test
     void aSavedProgressAtTheIntLimitEndsTheRunAtTheNextTick() {
         CountingTask task = new CountingTask();
-        task.loadProgress(Integer.MAX_VALUE);
+        task.loadProgress(Integer.MAX_VALUE, RUN_TIME_TICKS, 0);
 
         assertTrue(task.advance(), "the run did not end at the tick after the load");
 
@@ -29,9 +25,80 @@ class MachineTaskTest {
     @Test
     void aNegativeSavedProgressLoadsAsZero() {
         CountingTask task = new CountingTask();
-        task.loadProgress(-5);
+        task.loadProgress(-5, RUN_TIME_TICKS, 0);
 
         assertEquals(0, task.progressTicks());
+    }
+
+    @Test
+    void aFasterRunTimeAt25PercentLeaves75PercentOfTheNewTime() {
+        CountingTask task = new CountingTask();
+        task.startAt(50);
+        task.time = 40;
+        assertEquals(250, task.perMille());
+        assertEquals(10, task.progressTicks());
+        for (int tick = 1; tick < 30; tick++) {
+            assertFalse(task.advance());
+        }
+        assertTrue(task.advance());
+        assertEquals(1, task.finished);
+        assertEquals(0, task.done());
+    }
+
+    @Test
+    void aSlowerRunTimeDoesNotThrowTheBarBack() {
+        CountingTask task = new CountingTask();
+        task.time = 40;
+        task.startAt(10);
+        task.time = 200;
+        assertEquals(250, task.perMille());
+        assertEquals(50, task.progressTicks());
+        assertFalse(task.advance());
+        assertEquals(51, task.progressTicks());
+    }
+
+    @Test
+    void loadWithNoRunTicksCountsThePresentRunTime() {
+        CountingTask task = new CountingTask();
+        task.time = 40;
+        task.loadProgress(10, 0, 0);
+        assertEquals(250, task.perMille());
+        task.time = 200;
+        assertEquals(50, task.progressTicks());
+    }
+
+    @Test
+    void aSaveWithItsShareLoadsTheExactShare() {
+        CountingTask task = new CountingTask();
+        long threeEighths = 3L << 47;
+        task.loadProgress(2, 4, threeEighths);
+        assertEquals(threeEighths, task.done());
+        assertEquals(75, task.progressTicks());
+        assertEquals(375, task.perMille());
+        task.time = 4;
+        assertEquals(2, task.progressTicks());
+        assertEquals(375, task.perMille(), "the bar must not use the rounded tick");
+        assertFalse(task.advance());
+        assertFalse(task.advance());
+        assertTrue(task.advance());
+    }
+
+    @Test
+    void aSaveWithOnlyTicksLoadsFromTheTicks() {
+        CountingTask task = new CountingTask();
+        task.loadProgress(1, 4, 0);
+        assertEquals(50, task.progressTicks());
+        assertEquals(250, task.perMille());
+    }
+
+    @Test
+    void aShareThatDoesNotFitItsTicksIsNotUsed() {
+        CountingTask task = new CountingTask();
+        task.loadProgress(1, 4, 1L << 49);
+        assertEquals(250, task.perMille());
+        assertEquals(50, task.progressTicks());
+        task.loadProgress(3, 4, 1L << 50);
+        assertEquals(750, task.perMille());
     }
 
     @Test
@@ -53,14 +120,15 @@ class MachineTaskTest {
     @Test
     void skipToLastTickDoesNothingToATaskThatDoesNotRun() {
         CountingTask task = new CountingTask();
-        task.loadProgress(5);
+        task.loadProgress(5, RUN_TIME_TICKS, 0);
 
         assertFalse(task.skipToLastTick(), "a task that does not run was moved");
         assertEquals(5, task.progressTicks());
     }
 
-    /** A task with a fixed run time that counts its finished runs. */
+    /** A task with a variable run time that counts its finished runs. */
     private static final class CountingTask extends MachineTask {
+        private int time = RUN_TIME_TICKS;
         private int finished;
 
         CountingTask() {
@@ -74,7 +142,7 @@ class MachineTaskTest {
 
         @Override
         protected int runTimeTicks() {
-            return RUN_TIME_TICKS;
+            return this.time;
         }
 
         @Override

@@ -2452,7 +2452,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             configuredMachineTest("largegeneratorexplosionwithdropdecaydropsexactlyoneitem", 20),
             machineTest("largegeneratorquerythenremovaldropsoneitemandthefuelonce", 20),
             machineTest("largegeneratordropqueryalonechangesnothing", 20),
-            machineTest("largegeneratoracrossachunkborderdropsoneitemandthefuelonce", 20));
+            machineTest("largegeneratoracrossachunkborderdropsoneitemandthefuelonce", 20),
+            configuredMachineTest("aprocessorat25percentwithadiamondchipendsafter75percentofthediamondtime", 20),
+            machineTest("ahundredchipswapsandasavegivenomoreprogressthantheticksthatpassed", 40),
+            machineTest("synthesisat25percentneeds75percentofthenewtime", 40),
+            machineTest("ahundredsynthesischipswapsandasavekeeponlypaidwork", 40),
+            machineTest("achangeddrivestillrestartssequencing", 40),
+            machineTest("aprintat25percentneeds75percentofthenewtime", 20),
+            machineTest("ahundredprinterchipswapsandasavekeeponlypaidwork", 20),
+            machineTest("aneggat25percentneeds75percentofthenewtime", 240),
+            machineTest("ahundredbulbswapsandasavekeeponlypaidwork", 20),
+            machineTest("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone", 400));
 
     private static TestEntry caveTest(String id) {
         return new TestEntry(id, HerdGameTests.FOREST, 20, GameTestEnvironments.DEFAULT_KEY, true);

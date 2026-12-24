@@ -444,6 +444,80 @@ public final class ProcessorGameTests {
         helper.succeed();
     }
 
+    /** Eight ticks of 32 leave six of the eight diamond ticks set by the test environment. */
+    public static void aProcessorAt25PercentWithADiamondChipEndsAfter75PercentOfTheDiamondTime(
+            GameTestHelper helper) {
+        ModConfigSpec.IntValue base =
+                NublarConfig.SERVER_SPEC.getValues().get("processor.base_run_time_ticks");
+        int previous = base.getAsInt();
+        try {
+            base.set(32);
+            var machine = ready(helper);
+            payForExtraction(helper, machine, 8 * 20);
+            helper.assertValueEqual(ProcessorFixtures.progress(machine), 8, "base ticks");
+            machine.setItem(SLOT_CHIP_UPGRADE, chip(3));
+            helper.assertValueEqual(machine.ticksLeft(), 6, "diamond ticks left");
+            payForExtraction(helper, machine, 5 * 92);
+            helper.assertValueEqual(machine.ticksLeft(), 1, "one paid tick left");
+            helper.assertTrue(machine.getItem(OUTPUT_SLOT_START).isEmpty(), "early tube");
+            payForExtraction(helper, machine, 92);
+            helper.assertValueEqual(machine.getItem(OUTPUT_SLOT_START).getCount(), 1, "tube");
+            helper.assertTrue(machine.getItem(SLOT_INPUT).isEmpty(), "unused fossil");
+        } finally {
+            base.set(previous);
+        }
+        helper.succeed();
+    }
+
+    // The fixture runs 20 server ticks with turbo off. Only the ticks with power can advance.
+    private static void payForExtraction(
+            GameTestHelper helper, ProcessorBlockEntity machine, int energy) {
+        machine.getEnergyStorage().setEnergy(energy);
+        ProcessorFixtures.runTurboCycle(helper.getLevel(), machine);
+        helper.assertValueEqual(machine.getEnergyStorage().getEnergy(), 0, "unspent FE");
+    }
+
+    /** Two base ticks, two diamond ticks and three base ticks give thirteen base ticks. */
+    public static void aHundredChipSwapsAndASaveGiveNoMoreProgressThanTheTicksThatPassed(
+            GameTestHelper helper) {
+        ProcessorBlockEntity[] machine = {ready(helper)};
+        machine[0].getEnergyStorage().setEnergy(1000);
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(ProcessorFixtures.progress(machine[0]), 2, "base"))
+                .thenExecute(() -> {
+                    swapChips(machine[0], 0, 49);
+                    helper.assertValueEqual(ProcessorFixtures.progress(machine[0]), 1, "half tick");
+                    var save = machine[0].saveWithFullMetadata(helper.getLevel().registryAccess());
+                    machine[0] = reloadProcessor(helper, machine[0], save);
+                    helper.getLevel().setBlockEntity(machine[0]);
+                })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            swapChips(machine[0], 49, 100);
+                            helper.assertValueEqual(
+                                    ProcessorFixtures.progress(machine[0]), 10, "base");
+                        })
+                .thenExecuteAfter(
+                        3,
+                        () -> {
+                            helper.assertValueEqual(
+                                    ProcessorFixtures.progress(machine[0]), 13, "work");
+                            helper.assertValueEqual(
+                                    machine[0].getEnergyStorage().getEnergy(),
+                                    1000 - 5 * 20 - 2 * 92,
+                                    "FE after seven paid ticks");
+                        })
+                .thenSucceed();
+    }
+
+    private static void swapChips(ProcessorBlockEntity machine, int from, int to) {
+        for (int swap = from; swap < to; swap++) {
+            machine.setItem(SLOT_CHIP_UPGRADE, chip(swap % 2 == 0 ? 3 : 0));
+        }
+    }
+
     /** Checks all five capacities and preserves excess water after a downgrade. */
     public static void eachTankTierSetsTheCapacity(GameTestHelper helper) {
         var machine = ProcessorFixtures.place(helper, MASTER);

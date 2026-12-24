@@ -31,6 +31,7 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.drag
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.droppedEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.editSave;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.eggs;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.energy;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.fillBed;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.genomeAlone;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.nineSpot;
@@ -42,9 +43,9 @@ import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.prep
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.progress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.putEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.ready;
+import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.reload;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.rexEgg;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setCount;
-import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setNumber;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setProgress;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.setSpin;
 import static net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures.takeIn;
@@ -486,11 +487,110 @@ public final class IncubatorRunGameTests {
         var incubator = place(helper, MASTER);
         bulb(incubator, bulbs().get(3));
         prepare(helper, incubator);
-        editSave(helper, incubator, save -> writeProgress(save, 0, QUARTER));
-        setNumber(helper, incubator, "run_ticks", BASE_RUN);
+        editSave(
+                helper,
+                incubator,
+                save -> {
+                    writeProgress(save, 0, QUARTER);
+                    var added = save.getCompoundOrEmpty("projectnublar");
+                    added.putInt("run_ticks", BASE_RUN);
+                    added.putIntArray("task_run_ticks", new int[] {BASE_RUN});
+                    added.remove("task_share");
+                });
+        assertProgress(helper, incubator, 0, 4500);
         tick(helper, incubator);
         assertProgress(helper, incubator, 0, 4500 + 1);
         helper.succeed();
+    }
+
+    /** A quarter of the base run leaves 150 paid ticks with the dev bulb. */
+    public static void anEggAt25PercentNeeds75PercentOfTheNewTime(GameTestHelper helper) {
+        var incubator = powered(helper, MASTER);
+        prepare(helper, incubator);
+        setProgress(helper, incubator, 0, QUARTER);
+        devBulb(incubator);
+        assertProgress(helper, incubator, 0, 50);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, incubator, 0, 51))
+                .thenExecuteAfter(
+                        148,
+                        () -> {
+                            assertProgress(helper, incubator, 0, 199);
+                            assertKind(helper, incubator, 0, EggKind.INCUBATING);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertKind(helper, incubator, 0, EggKind.READY);
+                            helper.assertValueEqual(incubator.getItem(0).getCount(), 1, "egg");
+                        })
+                .thenSucceed();
+    }
+
+    /** A base tick and two hot ticks give five base ticks, even with a save at half a tick. */
+    public static void aHundredBulbSwapsAndASaveKeepOnlyPaidWork(GameTestHelper helper) {
+        var incubator = ready(helper, MASTER);
+        tick(helper, incubator);
+        assertProgress(helper, incubator, 0, 1);
+        var lamps = bulbs();
+        for (int swap = 0; swap < 100; swap++) {
+            bulb(incubator, lamps.get(swap % 2 == 0 ? 3 : 0));
+            if (swap == 48) {
+                incubator = reload(helper, incubator);
+                tick(helper, incubator);
+                tick(helper, incubator);
+            }
+        }
+        assertProgress(helper, incubator, 0, 5);
+        energy(helper, incubator, 1000 - 20 - 2 * 46);
+        assertKind(helper, incubator, 0, EggKind.INCUBATING);
+        helper.succeed();
+    }
+
+    /** Ninety paid base ticks show as one dev tick. The egg still needs 200 paid dev ticks. */
+    public static void manySwapsWithASaveAndALoadAtHalfATickGiveNoProgressAndLoseNone(
+            GameTestHelper helper) {
+        IncubatorBlockEntity[] machine = {powered(helper, MASTER)};
+        prepare(helper, machine[0]);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine[0], 0, 90))
+                .thenExecute(() -> {
+                    machine[0] = swapAndReload(helper, machine[0]);
+                    devBulb(machine[0]);
+                })
+                .thenExecuteAfter(
+                        199,
+                        () -> {
+                            assertProgress(helper, machine[0], 0, 199);
+                            assertKind(helper, machine[0], 0, EggKind.INCUBATING);
+                        })
+                .thenExecuteAfter(1, () -> assertKind(helper, machine[0], 0, EggKind.READY))
+                .thenSucceed();
+    }
+
+    private static IncubatorBlockEntity swapAndReload(
+            GameTestHelper helper, IncubatorBlockEntity incubator) {
+        long paid = savedShare(helper, incubator);
+        helper.assertValueEqual(paid, 2_814_749_767_170L, "share of 90 base ticks");
+        for (int i = 0; i < 20; i++) {
+            if (i % 2 == 0) {
+                devBulb(incubator);
+            } else {
+                incubator.removeItem(SLOT_BULB, 1);
+            }
+            incubator = reload(helper, incubator);
+            assertProgress(helper, incubator, 0, i % 2 == 0 ? 1 : 90);
+            helper.assertValueEqual(savedShare(helper, incubator), paid, "share after swap " + i);
+        }
+        return incubator;
+    }
+
+    private static long savedShare(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        return incubator
+                .saveWithFullMetadata(helper.getLevel().registryAccess())
+                .getCompoundOrEmpty("projectnublar")
+                .getLongArray("task_share")
+                .orElseThrow()[0];
     }
 
     // The run and its end.

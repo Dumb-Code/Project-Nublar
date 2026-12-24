@@ -10,18 +10,8 @@ final class IncubateTask extends MachineTask {
     /** The run time with the dev bulb, which testers use: 10 seconds. */
     private static final int DEV_BULB_RUN_TICKS = 200;
 
-    private static final int NOT_RESCALED = -1;
-
     private final IncubatorBlockEntity incubator;
     private final int place;
-
-    /** The progress that the egg last incubated to, and the run time that it counted against. */
-    private int ownTicks;
-
-    private int ownRunTicks;
-
-    /** The progress that the last changed run time gave; any other progress is the egg's own. */
-    private int rescaledTicks = NOT_RESCALED;
 
     /**
      * Makes the task of one egg place.
@@ -67,30 +57,10 @@ final class IncubateTask extends MachineTask {
     /** Sets the ticks of the run that a new egg has behind it. */
     void setProgress(int ticks) {
         startAt(ticks);
-        rescaledTicks = NOT_RESCALED;
     }
 
     /** Sets the progress back to 0 for a place whose egg is gone. */
     void clearProgress() {
         restart();
-        rescaledTicks = NOT_RESCALED;
-    }
-
-    /**
-     * Keeps the egg's share of the run when the run time changes. It counts from the progress that
-     * the egg last incubated to, not from a rescaled one, so the roundings of several changes add
-     * up to nothing.
-     */
-    void keepShare(int oldRunTicks, int newRunTicks) {
-        int progress = progressTicks();
-        if (progress != rescaledTicks) {
-            // The egg is new or has incubated since the last change.
-            ownTicks = progress;
-            ownRunTicks = oldRunTicks;
-        }
-        rescaledTicks = IncubatorRules.rescaled(ownTicks, ownRunTicks, newRunTicks);
-        if (rescaledTicks != progress) {
-            startAt(rescaledTicks);
-        }
     }
 }
