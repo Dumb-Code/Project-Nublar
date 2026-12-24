@@ -16,7 +16,7 @@
         "claws": {"role": "claws", "middle": [0.25577, -0.0005, 0.00139]},
         "mouth": {"role": "mouth", "middle": [0.56292, 0.0864, 0.00655]},
         "nostrils": {"role": "nostrils", "middle": [0.19573, 0.0, 0.0]},
-        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 24}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
+        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 44}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
         "eyelids": {"role": "eyelids", "middle": [0.39581, 0.02658, 0.03682]}
       },
       "looks": {
@@ -69,7 +69,7 @@
         "mouth": {"role": "mouth", "middle": [0.56292, 0.0864, 0.00655]},
         "claws": {"role": "toes", "middle": [0.25577, -0.0005, 0.00139]},
         "nostrils": {"role": "nostrils", "middle": [0.19573, 0.0, 0.0]},
-        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 24}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
+        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 44}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
         "eyelids": {"role": "eyelids", "middle": [0.37988, -0.01512, -0.06606]}
       },
       "looks": {
@@ -119,7 +119,7 @@
         "claws": {"role": "claws", "middle": [0.25577, -0.0005, 0.00139]},
         "mouth": {"role": "mouth", "middle": [0.56292, 0.0864, 0.00655]},
         "nostrils": {"role": "nostrils", "middle": [0.19573, 0.0, 0.0]},
-        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 24}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
+        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 44}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
         "eyelids": {"role": "eyelids", "middle": [0.52131, 0.03546, 0.06862]}
       },
       "looks": {
@@ -171,7 +171,7 @@
         "claws": {"role": "claws", "middle": [0.25577, -0.0005, 0.00139]},
         "nostrils": {"role": "nostrils", "middle": [0.19573, 0.0, 0.0]},
         "mouth": {"role": "mouth", "middle": [0.56292, 0.0864, 0.00655]},
-        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 24}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
+        "eyes": {"role": "eyes", "middle": [0.84557, 0.02474, 0.1412], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 44}, {"role": "highlight", "middle": [0.93705, 0.0, 0.0], "lightest": 220}]},
         "eyelids": {"role": "eyelids", "middle": [0.3906, 0.0354, 0.04714]}
       },
       "looks": {

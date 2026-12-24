@@ -30,7 +30,7 @@ As Task 7 of the F2.4 plan, with these additions. Without them the approved shee
 
 The Velociraptor and the Dilophosaurus have several paints in most layers (orange beside black in the frill), so there `make_tables.py` finds the paints and gives each one its own colours. With one middle per layer a second paint gets a tint of its own: a blue rim on an albino.
 
-An eye has the parts `pupil` (≤ 24) and `highlight` (≥ 220). As one paint, a pale iris would lift the pupil with it.
+An eye has the parts `pupil` (≤ 44) and `highlight` (≥ 220). As one paint, a pale iris would lift the pupil with it.
 
 ## The step
 

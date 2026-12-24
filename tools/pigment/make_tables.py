@@ -193,7 +193,7 @@ LIKE = {
     "dilophosaurus": dict(base="base", belly="belly", back="back", pattern="pattern", whiteoutline="belly", red="yellow",
                           frills="yellow", frillsgreen="back", frillswhite="belly", frillsred="base"),
 }  # fmt: skip
-SPREAD, MOST = 0.018, 8  # a layer is split until no paint's a and b lie farther than this from its middle, or into eight
+SPREAD, MOST = 0.018, 14  # a layer is split until no paint's a and b lie farther than this from its middle, or into fourteen
 
 
 def paints_in(texels, first):
@@ -245,13 +245,13 @@ def like_rex(key):
         like["frills"] = "belly"
     seen = seen_texels(key, layers)
     tones = sorted(("pattern", "back", "base", "yellow", "belly"), key=lambda r: his[r][0])
-    for layer, rgba in layers.items():
-        role = like.get(layer, layer)
-        if layer == "eyes":
-            continue
-        skin_layer = role in tones or role == "feet"
-        texels = rgba[seen[layer]][:, :3]
-        paints = paints_in(texels, own[layer]) if skin_layer and layer != "quills" else own[layer][None]
+    skin = {n: like.get(n, n) in tones or like.get(n, n) == "feet" for n in layers}
+    split = {n: paints_in(rgba[seen[n]][:, :3], own[n]) if skin[n] and n != "quills" else own[n][None] for n, rgba in layers.items() if n != "eyes"}
+    lenders = [n for n in split if skin[n] and not n.startswith("frills") and n not in ("crest", "quills")]
+    for layer, paints in split.items():
+        role, skin_layer = like.get(layer, layer), skin[layer]
+        # The frills and the male's crest hold a bright paint and a dark one: there each paint is placed by its own lightness.
+        two_tone = layer.startswith("frills") or (role == "yellow" and paints[0][0] < 0.4)
         parts.setdefault("middles", {})[layer] = rounded(paints[0])
         parts[layer] = [{"role": f"{layer}_{n}", "middle": rounded(c), "nearest": True} for n, c in enumerate(paints[1:], 2)]
         for name in CONDITIONS:
@@ -259,10 +259,11 @@ def like_rex(key):
                 continue
             goals = rex_looks[name]
             for n, paint in enumerate(paints):
-                part_role = role
-                if skin_layer and n and abs(paint[0] - paints[0][0]) > 0.2:
-                    part_role = "base"  # a texel that runs over into the body
-                if layer.startswith("frills"):  # its rim and its back are dark, also where they are most of the layer
+                part_role, source = role, layer
+                if skin_layer and n and abs(paint[0] - paints[0][0]) > 0.2 and not two_tone:
+                    source = min(lenders, key=lambda o: np.linalg.norm(split[o][0] - paint))  # it runs over into that layer
+                    part_role = like.get(source, source)
+                if two_tone:  # its rim and its back are dark, also where they are most of the layer
                     part_role = "pattern" if paint[0] < 0.45 else role
                 goal = goals[part_role].copy()
                 if name == "hypomelanism":
@@ -271,11 +272,11 @@ def like_rex(key):
                     goal = np.array([paint[0] + (1 - paint[0]) * share, *(grey * paint[1:])])
                 elif skin_layer:
                     if part_role not in ("base", "feet"):
-                        far = np.linalg.norm(own[layer] - own["base"]) if part_role == role and not layer.startswith("frills") else 1
+                        far = 1 if two_tone else np.linalg.norm(own[source] - own["base"])
                         goal = goals["base"] + min(1, far / np.linalg.norm(his[part_role] - his["base"])) * (goal - goals["base"])
-                    if n and (part_role == role or layer.startswith("frills")):  # its lightness against the layer, as this look treats light and dark
+                    if n or two_tone:  # its lightness against the layer, as this look treats light and dark
                         tone = lambda light: np.interp(light, [0, *(his[r][0] for r in tones), 1], [max(0.05, goals[tones[0]][0] - 0.12), *(goals[r][0] for r in tones), max(goals[r][0] for r in tones) + 0.02])  # noqa: E731
-                        goal[0] = np.clip(goal[0] + tone(paint[0]) - tone(his[part_role][0] if layer.startswith("frills") else paints[0][0]), 0.06, 0.97)
+                        goal[0] = np.clip(goal[0] + tone(paint[0]) - tone(his[part_role][0] if two_tone else split[source][0][0]), 0.06, 0.97)
                 looks[name][layer if not n else f"{layer}_{n + 1}"] = goal
     curves = {n: {"white": [0.084, 0.076], "black": [0.092, 0.039]} for n in CONDITIONS}
     return looks, curves, "chroma", eyes, parts, {}
@@ -323,19 +324,17 @@ def entry(role, texels, splits=()):
 
 
 def eye_entry(texels, shine):
-    dark, light = texels.max(1) <= 24, texels.min(1) >= 220
+    dark, light = texels.max(1) <= 44, texels.min(1) >= 220
     if shine:  # the Tyrannosaurus: the approved sheet gives the light column of the iris a colour of its own
         at = ~light & (step.oklab(texels / 255.0)[:, 0] >= 0.8)
         out = eye_entry(texels[~at], False)
         out["parts"].append({"role": "iris_light", "middle": rounded(middle(texels[at])), "lightness": [0.8, 1.0]})
         return out
+    parts = [("pupil", dark, {"darkest": 44}), ("highlight", light, {"lightest": 220})]
     return {
         "role": "eyes",
         "middle": rounded(middle(texels[~dark & ~light])),
-        "parts": [
-            {"role": "pupil", "middle": rounded(middle(texels[dark])), "darkest": 24},
-            {"role": "highlight", "middle": rounded(middle(texels[light])), "lightest": 220},
-        ],
+        "parts": [{"role": name, "middle": rounded(middle(texels[at])), **test} for name, at, test in parts if at.any()],
     }
 
 
@@ -459,10 +458,10 @@ def write_json(path, data):
         rows = []
         for key, value in skin.items():
             if key in ("layers", "looks", "curves"):
-                inner = ",\n".join(f"        {json.dumps(k)}: {json.dumps(v)}" for k, v in value.items())
+                inner = ",\n".join(f"        {json.dumps(k)}: {json.dumps(v, allow_nan=False)}" for k, v in value.items())
                 rows.append(f"      {json.dumps(key)}: {{\n{inner}\n      }}")
             else:
-                rows.append(f"      {json.dumps(key)}: {json.dumps(value)}")
+                rows.append(f"      {json.dumps(key)}: {json.dumps(value, allow_nan=False)}")
         text.append(",\n".join(rows))
         text.append("    }" + ("," if n + 1 < len(data["skins"]) else ""))
     text.append("  ]\n}\n")

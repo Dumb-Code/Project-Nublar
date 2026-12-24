@@ -13,7 +13,7 @@
         "feet": {"role": "feet", "middle": [0.39133, -0.00453, 0.01911]},
         "mouth": {"role": "mouth", "middle": [0.65584, 0.06839, 0.05809]},
         "teeth": {"role": "teeth", "middle": [0.81, 0.00102, 0.04689]},
-        "eyes": {"role": "eyes", "middle": [0.75479, 0.02459, 0.13939], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 24}, {"role": "highlight", "middle": [1.0, 0.0, 0.0], "lightest": 220}, {"role": "iris_light", "middle": [0.82915, 0.01841, 0.13207], "lightness": [0.8, 1.0]}]},
+        "eyes": {"role": "eyes", "middle": [0.75479, 0.02459, 0.13939], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 44}, {"role": "highlight", "middle": [1.0, 0.0, 0.0], "lightest": 220}, {"role": "iris_light", "middle": [0.82915, 0.01841, 0.13207], "lightness": [0.8, 1.0]}]},
         "nostrils": {"role": "nostrils", "middle": [0.0, 0.0, 0.0]},
         "claws": {"role": "claws", "middle": [0.24919, 0.00183, 0.00444]},
         "eyelids": {"role": "eyelids", "middle": [0.33832, 0.01165, 0.01088]}
@@ -49,7 +49,7 @@
         "pattern": {"role": "pattern", "middle": [0.40574, 0.01678, 0.03353]},
         "mouth": {"role": "mouth", "middle": [0.63773, 0.06839, 0.05809]},
         "teeth": {"role": "teeth", "middle": [0.81, 0.00102, 0.04689]},
-        "eyes": {"role": "eyes", "middle": [0.75214, 0.03198, 0.14076], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 24}, {"role": "highlight", "middle": [1.0, 0.0, 0.0], "lightest": 220}, {"role": "iris_light", "middle": [0.82619, 0.02553, 0.13352], "lightness": [0.8, 1.0]}]},
+        "eyes": {"role": "eyes", "middle": [0.75214, 0.03198, 0.14076], "parts": [{"role": "pupil", "middle": [0.0, 0.0, 0.0], "darkest": 44}, {"role": "highlight", "middle": [1.0, 0.0, 0.0], "lightest": 220}, {"role": "iris_light", "middle": [0.82619, 0.02553, 0.13352], "lightness": [0.8, 1.0]}]},
         "nostrils": {"role": "nostrils", "middle": [0.0, 0.0, 0.0]},
         "claws": {"role": "claws", "middle": [0.27623, 0.01372, 0.0174]},
         "eyelids": {"role": "eyelids", "middle": [0.34813, 0.01263, 0.02649]}
