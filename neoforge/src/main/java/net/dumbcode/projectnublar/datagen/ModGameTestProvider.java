@@ -131,7 +131,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>>
             NETWORK_LOOKUP_ENVIRONMENTS = Set.of(environment("tabslinkmachinesofonenetwork"),
-                    environment("alockedmachinetabkeepstheopenmenu"));
+                    environment("alockedmachinetabkeepstheopenmenu"),
+                    environment("machinepacketgates"));
 
     /**
      * Each test that sets a common config value gets a separate batch. This includes tests
