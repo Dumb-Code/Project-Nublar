@@ -27,7 +27,15 @@ import net.minecraft.world.phys.Vec3;
 final class OtherModsHudPart {
     private static final String JADE = "snownee.jade.JadeClient";
     private static final String XAERO = "xaero.common.HudMod";
+    private static final String MODULES = "xaero.hud.minimap.BuiltInHudModules";
     private static final String ICONS = "xaero.hud.minimap.radar.icon.RadarIconManager";
+    private static final String SETTINGS =
+            "xaero.hud.minimap.radar.category.setting.EntityRadarCategorySettings";
+
+    /** The map draws icons always. Its default, 1, needs the held key of the player list. */
+    private static final double ICONS_ALWAYS = 2;
+
+    private static final String NO_ICON = "never asked for";
 
     /** A translation key that no language file turned into a text. */
     private static final Pattern RAW_KEY =
@@ -156,8 +164,16 @@ final class OtherModsHudPart {
                     this.rig, types.get(i), PLAYER.add(-12 + 8 * (i % 4), 0, 8 + 8 * (i / 4)));
         }
         this.rig.input.stand(PLAYER, PLAYER.add(0, 1.5, 10));
-        try (Restore _ = this.rig.window(OtherModsRig.WINDOW)) {
-            this.rig.context.waitTicks(ICON_TICKS);
+        boolean hasIcons;
+        Map<String, String> icons;
+        try (Restore _ = this.rig.window(OtherModsRig.WINDOW);
+                Restore _ = iconsAlways()) {
+            // The map loads its frame buffer with its first frame.
+            this.rig.context.waitTicks(OtherModsRig.ANSWER_TICKS);
+            hasIcons = this.rig.context.computeOnClient(client -> isIconsAlways());
+            if (hasIcons) {
+                awaitIcons(types);
+            }
             note("the open screen beside the map is \"{}\"", this.rig.screenName());
             this.rig.closeScreens();
             BufferedImage withMap = Pictures.read(this.rig.picture("xaero_map"));
@@ -166,19 +182,71 @@ final class OtherModsHudPart {
                 plain = Pictures.read(this.rig.picture("xaero_no_hud"));
             }
             requireMap(plain, withMap);
+            icons = this.rig.context.computeOnClient(client -> iconsOf(client, types));
         }
-        Map<String, String> icons =
-                this.rig.context.computeOnClient(client -> iconsOf(client, types));
         icons.forEach((type, icon) -> note("xaero icon of {}: {}", type, icon));
+        if (!hasIcons) {
+            this.rig.finding("icons off by default, not checked");
+            return;
+        }
         this.rig.check(
                 "drawn".equals(icons.get("minecraft:cow")),
                 "the control has no icon: a cow has \"" + icons.get("minecraft:cow") + "\"");
         icons.forEach((type, icon) -> {
-            this.rig.check(!"never asked for".equals(icon), "the map never drew " + type);
+            this.rig.check(!NO_ICON.equals(icon), "the map never drew " + type);
             if (icon.startsWith("failed")) {
                 this.rig.finding("no icon but a dot for " + type);
             }
         });
+    }
+
+    /** Waits until the map asked for the icon of each type; the checks name a type it left out. */
+    private void awaitIcons(List<EntityType<?>> types) {
+        try {
+            this.rig.context.waitFor(
+                    client -> !iconsOf(client, types).containsValue(NO_ICON), ICON_TICKS);
+        } catch (AssertionError _) {
+            note("the map did not ask for all icons in {} ticks", ICON_TICKS);
+        }
+    }
+
+    /** Switches the icons of the map on, in memory only, until the restore. */
+    private Restore iconsAlways() {
+        Object before = this.rig.context.computeOnClient(client -> setIcons(ICONS_ALWAYS));
+        note("xaero's icon setting was {}", before);
+        return () -> this.rig.context.runOnClient(client -> setIcons(before));
+    }
+
+    /** Sets the icon setting of the category over all others and returns its value before. */
+    private static Object setIcons(Object value) {
+        Object manager = OtherModsApi.call(radar(), "getCategoryManager");
+        Object root = OtherModsApi.call(manager, "getRootCategory");
+        Object setting = OtherModsApi.readStatic(SETTINGS, "ICONS");
+        Object before = OtherModsApi.call(root, "getSettingValue", setting);
+        OtherModsApi.call(root, "setSettingValue", setting, value);
+        return before;
+    }
+
+    /** Returns true when each list of animals that is on the map draws icons always. */
+    private static boolean isIconsAlways() {
+        Object setting = OtherModsApi.readStatic(SETTINGS, "ICONS");
+        Object state = OtherModsApi.call(radar(), "getState");
+        for (Object list : (Iterable<?>) OtherModsApi.call(state, "getRadarLists")) {
+            if ((int) OtherModsApi.call(list, "size") > 0) {
+                Object value = OtherModsApi.call(list, "getEffective", setting);
+                if (!Double.valueOf(ICONS_ALWAYS).equals(value)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static Object radar() {
+        Object module = OtherModsApi.readStatic(MODULES, "MINIMAP");
+        Object session = OtherModsApi.call(module, "getCurrentSession");
+        require(session != null, "Xaero's Minimap has no session in this world");
+        return OtherModsApi.call(session, "getRadarSession");
     }
 
     /** Requires that the HUD covers a part of the window's top corners, where the map can be. */
@@ -220,7 +288,7 @@ final class OtherModsHudPart {
                     (Map<?, ?>)
                             OtherModsApi.read(
                                     OtherModsApi.call(cache, "getEntityCache", type), "storage");
-            String text = icons.isEmpty() ? "never asked for" : "drawn";
+            String text = icons.isEmpty() ? NO_ICON : "drawn";
             if (icons.containsValue(failed)) {
                 text = "failed, a dot in its place (Xaero reads only a LivingEntityRenderer)";
             } else if (icons.containsValue(dot)) {

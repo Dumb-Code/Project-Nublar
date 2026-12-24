@@ -12,7 +12,6 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
-import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
@@ -185,8 +184,12 @@ sealed interface OtherModsViewer {
                         .forEach(stack -> items.add(OtherModsThing.id((ItemStack) stack)));
                 boolean isInput = "INPUT".equals(OtherModsApi.call(slot, "getRole").toString());
                 if (isInput && !items.isEmpty()) {
-                    var area = (Rect2i) OtherModsApi.call(slot, "getAreaIncludingBackground");
-                    inputs.add(new Input(area.getX(), area.getY(), items));
+                    // The area with the background starts at one place for all slots: JEI keeps the
+                    // background's own place relative to its slot.
+                    Object area = OtherModsApi.read(slot, "rect");
+                    int x = (int) OtherModsApi.call(area, "getX");
+                    int y = (int) OtherModsApi.call(area, "getY");
+                    inputs.add(new Input(x, y, items));
                 }
             }
             return inputs;
