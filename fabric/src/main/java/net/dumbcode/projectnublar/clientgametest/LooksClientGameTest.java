@@ -20,7 +20,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       in pink. The Sorna Velociraptor and the Sorna Brachiosaurus have other bodies than those
  *       above them. Each Triceratops has one set of horns, and only the males have yellow tips.
  *   <li>{@code f24_looks_jptg}: the JPTG female at the left, the male at the right: the same
- *       pattern in clearly paler colours.
+ *       pattern in slightly paler colours.
  *   <li>{@code f24_looks_triceratops_mark}: a Triceratops beside a post of three blocks, one light
  *       between two grey ones. Its highest point is level with the top of the post, or less than a
  *       tenth of a block beside it: the animal breathes.
