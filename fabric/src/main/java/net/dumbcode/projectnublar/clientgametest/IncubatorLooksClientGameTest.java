@@ -82,6 +82,8 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
     /** Enough chunks for the farthest camera. */
     private static final int RENDER_CHUNKS = 10;
 
+    private static final int CHUNK_TICKS = 2400;
+
     /** An egg near the camera can rock a little on its spot. */
     private static final double ON_SPOT_BLOCKS = 0.05;
 
@@ -225,7 +227,8 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
     private static Restore renderDistance(EggPrinterScene scene) {
         int before = scene.context.computeOnClient(client -> client.options.renderDistance().get());
         scene.context.runOnClient(client -> client.options.renderDistance().set(RENDER_CHUNKS));
-        scene.world.getConnection().waitForChunksDownload();
+        // The ticks of a test run fast, so many new chunks need more of them than usual.
+        scene.world.getConnection().waitForChunksRender(CHUNK_TICKS);
         return () ->
                 scene.context.runOnClient(client -> client.options.renderDistance().set(before));
     }
