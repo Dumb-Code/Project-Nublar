@@ -59,9 +59,9 @@ import net.minecraft.core.BlockPos;
  *       work since the return, about 35 %.
  *   <li>{@code f114_short_cut_closing}: the third cut, 5 ticks old: each screen is a low bright
  *       band across its whole width. {@code f114_short_cut_back}: the first frame after the power
- *       is back: the same band, as bright and as wide, no black glass and no dot. {@code
- *       f114_short_cut_open}: the whole picture, with the bars at least as full as before the cut
- *       (P28).
+ *       is back: a bright band again, about three quarters as wide, no black glass and no dot.
+ *       {@code f114_short_cut_open}: the whole picture, with the bars at least as full as before
+ *       the cut (P28).
  * </ul>
  */
 public final class SequencerPowerMotionClientGameTest implements FabricClientGameTest {
