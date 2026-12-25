@@ -68,6 +68,12 @@ public final class StatusDisplay {
     private static final double FADE_START_FRACTION = 0.75;
     /** How far above the machine's top the panel's bottom edge floats, in blocks. */
     private static final double LIFT_BLOCKS = 0.5;
+    /**
+     * How far the panel draws nearer to the camera than its place, in blocks. It is smaller by the
+     * same share, so the picture stays the same, and the fault smoke of a row of machines is
+     * always behind the panels. Not more than 1: a wall right before the machine still hides it.
+     */
+    private static final double NEARER_BLOCKS = 1;
     /** The visible ring of the {@code status_panel} frame: its outline and its edge row. */
     private static final int FRAME_RING_PIXELS = 2;
     /** The space between the frame's ring and the content. */
@@ -170,6 +176,11 @@ public final class StatusDisplay {
     static float opacity(double distanceBlocks, int rangeBlocks) {
         double fadeBlocks = rangeBlocks * (1.0 - FADE_START_FRACTION);
         return (float) Math.clamp((rangeBlocks - distanceBlocks) / fadeBlocks, 0.0, 1.0);
+    }
+
+    /** Returns the share of the way to the camera that the panel draws nearer, at most a half. */
+    static double nearerShare(double distanceBlocks) {
+        return Math.min(NEARER_BLOCKS / distanceBlocks, 0.5);
     }
 
     /** Converts font pixels to blocks at the depth of the panel, facing the camera. */
@@ -368,9 +379,16 @@ public final class StatusDisplay {
         if (scale <= 0) {
             return;
         }
+        double toCameraX = camera.pos.x - master.getX() - this.anchorX;
+        double toCameraY = camera.pos.y - master.getY() - this.anchorY;
+        double toCameraZ = camera.pos.z - master.getZ() - this.anchorZ;
+        double nearer = nearerShare(Math.sqrt(toCameraX * toCameraX + toCameraY * toCameraY
+                + toCameraZ * toCameraZ));
+        scale *= (float) (1 - nearer);
         this.panelColour = ARGB.white(alpha);
         poseStack.pushPose();
-        poseStack.translate(this.anchorX, this.anchorY, this.anchorZ);
+        poseStack.translate(this.anchorX + toCameraX * nearer, this.anchorY + toCameraY * nearer,
+                this.anchorZ + toCameraZ * nearer);
         poseStack.mulPose(camera.orientation);
         // As vanilla's name tags: x to the right and y down, in panel pixels.
         poseStack.scale(scale, -scale, scale);

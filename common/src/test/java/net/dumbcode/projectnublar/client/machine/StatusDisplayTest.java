@@ -49,6 +49,14 @@ class StatusDisplayTest {
     }
 
     @Test
+    void thePanelDrawsOneBlockNearerButNeverPastHalfTheWay() {
+        assertEquals(0.1, StatusDisplay.nearerShare(10), EPSILON);
+        assertEquals(0.5, StatusDisplay.nearerShare(2), EPSILON);
+        assertEquals(0.5, StatusDisplay.nearerShare(0.5), EPSILON);
+        assertEquals(0.5, StatusDisplay.nearerShare(0), EPSILON);
+    }
+
+    @Test
     void thePanelIsOpaqueUpToThreeQuartersOfItsRange() {
         assertEquals(1.0, StatusDisplay.opacity(0.0, 12), EPSILON);
         assertEquals(1.0, StatusDisplay.opacity(9.0, 12), EPSILON);

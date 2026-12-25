@@ -36,12 +36,6 @@ final class FaultSmoke {
     private static final double MAX_GAP = 1;
     private static final double PANEL_ABOVE_TOP = 0.5;
     /**
-     * How far behind the panels a puff starts, seen from the player, in blocks. The panels hide
-     * what is behind them, so in a tight row the smoke never covers the panel of the next machine.
-     * A start value: more than the radius of a particle and its drift.
-     */
-    private static final double BEHIND_PANEL = 1;
-    /**
      * How far above the top of the machine a puff starts, in blocks. A start value: vanilla's
      * lava fizz starts its smoke 0.2 above the block.
      */
@@ -127,8 +121,9 @@ final class FaultSmoke {
     }
 
     /**
-     * Places the puff to the viewer's right, away from the left-aligned bars, and behind the
-     * panels of a row of machines.
+     * Places the puff to the viewer's right, away from the left-aligned bars, and exactly along a
+     * side of the machine. So it stays in the line of a row of machines and out of a wall behind
+     * them, and the panels, which draw a little nearer to the player, hide it.
      */
     static void send(BlockPos master, BlockPos far, double eyeX, double eyeY, double eyeZ,
             PuffSink particles) {
@@ -138,21 +133,17 @@ final class FaultSmoke {
         double dx = x - eyeX;
         double dz = z - eyeZ;
         double across = Math.hypot(dx, dz);
-        double rightX = across == 0 ? 1 : -dz / across;
-        double rightZ = across == 0 ? 0 : dx / across;
-        double awayX = rightZ;
-        double awayZ = -rightX;
+        boolean alongX = Math.abs(dz) >= Math.abs(dx);
+        double rightX = alongX ? Math.copySign(1, -dz) : 0;
+        double rightZ = alongX ? 0 : Math.copySign(1, dx);
 
-        // Project the two sides of the footprint onto the same horizontal axis as the puff.
-        int width = Math.abs(far.getX() - master.getX()) + 1;
-        int depth = Math.abs(far.getZ() - master.getZ()) + 1;
-        double edge = (width * Math.abs(rightX) + depth * Math.abs(rightZ)) / 2;
+        int side = alongX ? far.getX() - master.getX() : far.getZ() - master.getZ();
+        double edge = (Math.abs(side) + 1) / 2.0;
         double rise = Math.max(Math.abs(top + PANEL_ABOVE_TOP - eyeY),
                 Math.abs(top + HEIGHT_ABOVE_TOP - eyeY));
         double halfPanel = Math.hypot(across, rise) * HALF_WIDTH_PER_BLOCK;
         double offset = Math.min(halfPanel + PARTICLE_RADIUS, edge + MAX_GAP);
-        particles.send(x + rightX * offset + awayX * BEHIND_PANEL, top + HEIGHT_ABOVE_TOP,
-                z + rightZ * offset + awayZ * BEHIND_PANEL,
+        particles.send(x + rightX * offset, top + HEIGHT_ABOVE_TOP, z + rightZ * offset,
                 PARTICLES_PER_PUFF, 0, 0, 0, PUFF_SPEED);
     }
 

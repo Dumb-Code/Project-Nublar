@@ -94,8 +94,9 @@ final class MachineIdlePictures {
         pictures.add(this.scene.picture(prefix + "_generator"));
 
         this.scene.loadIdle(true, ORANGE_GLASS);
-        this.scene.context.runOnClient(EggPrinterScene::requireRendererAtRest);
+        // First the camera: the renderer draws no printer that is out of the picture.
         this.scene.look(EggPrinterScene.CLOSED_BOX, EggPrinterScene.SHEET);
+        this.scene.context.runOnClient(EggPrinterScene::requireRendererAtRest);
         pictures.add(this.scene.picture(prefix + "_orange_glass"));
         return List.copyOf(pictures);
     }
