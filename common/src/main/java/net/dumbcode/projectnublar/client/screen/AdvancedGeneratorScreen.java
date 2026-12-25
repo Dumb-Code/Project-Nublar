@@ -40,7 +40,7 @@ public final class AdvancedGeneratorScreen extends AbstractContainerScreen<Advan
     private static final int READOUT_X = 62;
     private static final int READOUT_ROOM = 108;
     static final ScreenRectangle FRAME = new ScreenRectangle(0, 0, 176, 182);
-    static final ScreenRectangle TITLE = new ScreenRectangle(6, 6, 98, LINE_HEIGHT);
+    static final ScreenRectangle TITLE = new ScreenRectangle(5, 6, 104, LINE_HEIGHT);
     static final ScreenRectangle CHIP = new ScreenRectangle(110, 3, 60, 20);
     static final ScreenRectangle STATE_LINE = new ScreenRectangle(115, 4, 54, LINE_HEIGHT);
     static final ScreenRectangle FUEL_LINE = new ScreenRectangle(115, 14, 54, LINE_HEIGHT);

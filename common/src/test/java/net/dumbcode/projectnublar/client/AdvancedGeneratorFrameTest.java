@@ -31,7 +31,7 @@ class AdvancedGeneratorFrameTest {
     }
 
     @Test
-    void outsideTheSixChangesEveryRowIsItsBasicRow() {
+    void outsideTheSevenChangesEveryRowIsItsBasicRow() {
         assertRows(0, 42, 0);
         assertRows(27, 42, 43);
         assertRows(43, 165, 59);
@@ -56,7 +56,19 @@ class AdvancedGeneratorFrameTest {
         boolean slots = x >= 7 && x <= 42 && y >= 20 && y <= 55;
         boolean bolt = x >= 8 && x <= 23 && y >= 63 && y <= 78;
         boolean border = x >= 2 && x <= 3 && y >= 43 && y <= 45;
-        return slots || bolt || border || (x == 56 && y == 43);
+        boolean title = x >= 104 && x <= 108 && y >= 3 && y <= 15;
+        return slots || bolt || border || title || (x == 56 && y == 43);
+    }
+
+    @Test
+    void thePlateOfTheTitleIsFourPixelsWider() {
+        // "Advanced Generator" is 104 pixels wide with its shadow.
+        for (int y = 3; y <= 15; y++) {
+            for (int x = 104; x <= 107; x++) {
+                assertPixel(advanced.getRGB(6, y == 14 ? 13 : y), x, y);
+            }
+            assertPixel(basic.getRGB(104, y), 108, y);
+        }
     }
 
     @Test

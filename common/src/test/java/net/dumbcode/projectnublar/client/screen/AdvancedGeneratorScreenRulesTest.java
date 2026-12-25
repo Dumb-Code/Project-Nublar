@@ -211,7 +211,7 @@ class AdvancedGeneratorScreenRulesTest {
     @Test
     void everyInnerPlaceOfTheTableIsInsideTheFrame() {
         assertEquals(new ScreenRectangle(0, 0, 176, 182), AdvancedGeneratorScreen.FRAME);
-        assertPlace(AdvancedGeneratorScreen.TITLE, 6, 6, 98, 9);
+        assertPlace(AdvancedGeneratorScreen.TITLE, 5, 6, 104, 9);
         assertPlace(AdvancedGeneratorScreen.CHIP, 110, 3, 60, 20);
         assertPlace(AdvancedGeneratorScreen.STATE_LINE, 115, 4, 54, 9);
         assertPlace(AdvancedGeneratorScreen.FUEL_LINE, 115, 14, 54, 9);

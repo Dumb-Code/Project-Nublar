@@ -471,6 +471,8 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
 
     private static void view(Fixture fixture, int blocks) {
         fixture.view(4.5, -60, 0.5 - blocks, 1.55);
+        // The next frame moves the camera, whose matrices the panel uses.
+        fixture.context.waitTicks(2);
         fixture.context.runOnClient(client -> {
             double distance = client.player.getEyePosition()
                     .distanceTo(Vec3.atCenterOf(Fixture.MASTER));
@@ -537,8 +539,8 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         var renderer = client.getBlockEntityRenderDispatcher().getRenderer(machine);
         require(renderer instanceof TestMachineRenderer, "The fixture renderer is missing");
         TestMachineRenderer testRenderer = (TestMachineRenderer) renderer;
-        CameraRenderState camera = new CameraRenderState();
-        camera.pos = client.player.getEyePosition();
+        CameraRenderState camera =
+                client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         PanelProbe draws = new PanelProbe();
         if (testRenderer.shouldRender(machine, camera.pos)) {
             var state = testRenderer.createRenderState();

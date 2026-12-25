@@ -8,6 +8,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
+import net.dumbcode.projectnublar.client.sequencer.screens.ScreenSqueeze;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ScreenFrames.Meter;
@@ -88,8 +89,9 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
     /** Darker than any lit picture: the pulse of work goes down to 0.6. */
     private static final double DARK_LIGHT = 0.5;
 
-    /** Narrower than any picture that closes for less than 7 ticks; a new picture starts at 0. */
-    private static final double SHORT_CUT_WIDTH = 0.8;
+    /** The width of a picture that closes for 7 ticks; a new picture starts at 0. */
+    private static final double SHORT_CUT_WIDTH =
+            ScreenSqueeze.width(false, ScreenFrames.LINE_AGE / 20.0);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -252,6 +254,10 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
                     opening.isEmpty()
                             || look.height() >= opening.getLast().height() - ScreenFrames.TOLERANCE,
                     "The picture closed again at " + when + ": " + look);
+            require(
+                    opening.isEmpty()
+                            || look.width() >= opening.getLast().width() - ScreenFrames.TOLERANCE,
+                    "The picture got narrower at " + when + ": " + look);
             opening.add(look);
             if (age == 1) {
                 frames.capture("f114_short_cut_back", ScreenFrames.frameTime(back, age));

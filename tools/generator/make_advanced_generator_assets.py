@@ -87,6 +87,12 @@ def screen_frame():
     # The repeated rows carry a notch in the inner border and a stray highlight.
     frame.paste("#3B3B3B", (2, 43, 4, 46))
     frame.paste(steel, (56, 43, 57, 44))
+
+    # The title's plate is 4 pixels wider, so that "Advanced Generator" fits.
+    frame.paste(frame.crop((104, 4, 105, 16)), (108, 4))
+    frame.paste("#777777", (104, 3, 108, 4))
+    frame.paste("#3B3B3B", (104, 4, 108, 15))
+    frame.paste("#292929", (104, 15, 108, 16))
     data = BytesIO()
     frame.save(data, format="PNG")
     write_changed(CONTAINERS / "advanced_generator.png", data.getvalue())
