@@ -231,7 +231,7 @@ final class MachineDyeItemFilesTest {
                         "egg_printer_body",
                         "d975754255420ff1958cbbfb332644857bcf45c378e6c6e72a4d7c973c8b0cb5",
                         "advanced_generator",
-                        "e4002cbfb58dedc718769e7cdb73ebb817071edc9058c9a761fd84888cbe1c80",
+                        "1f7a25a1c7407f555d21af9765a4f3f7a10f42ef249d1ceea51f9795d6b34ce7",
                         "basic_generator",
                         "2b6ef6da236efdfd33c56d371cf96bcf271417fa759863a991df55dc3f75dca2");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
