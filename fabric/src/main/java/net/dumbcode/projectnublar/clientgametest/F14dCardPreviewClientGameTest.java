@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.platform.FabricBlockCorners;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -386,6 +387,10 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
                     }
                     quads(block, part.getQuads(null));
                 }
+            } else {
+                // Fabric submits a carried block, such as a mushroom, as a mesh.
+                FabricBlockCorners.of(submit)
+                        .forEach(point -> addVertex(point.x(), point.y(), point.z()));
             }
         }
 

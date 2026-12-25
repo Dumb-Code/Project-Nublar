@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.platform;
 
 import com.google.gson.JsonElement;
+import java.util.List;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.platform.services.IPlatformHelper;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -27,6 +28,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3fc;
 import team.reborn.energy.api.EnergyStorage;
 
 /**
@@ -181,6 +183,11 @@ public class FabricPlatformHelper implements IPlatformHelper {
     @Override
     public boolean blendsSlopedFaceShade() {
         return false;
+    }
+
+    @Override
+    public List<Vector3fc> loaderBlockCorners(Object submit) {
+        return FabricBlockCorners.of(submit);
     }
 
     /** Calls the two events that Fabric API calls around a break by hand. */
