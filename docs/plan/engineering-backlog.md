@@ -13320,6 +13320,38 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1098 | F2.1, F2.4 | Do dinosaurs cast a shadow? | Answered 2026-12-23 (lead): yes, as in vanilla, and it grows with the animal | Answered |
 | D1099 | F2.1 | The other four species float "far too out of the water". How deep do they float? | Answered 2026-12-23 (lead): deeper: about the upper third of the trunk shows, with neck and head out. Waterlines 0.77 (Tyrannosaurus), 0.61 (Velociraptor), 0.68 (Dilophosaurus) and 0.64 (Gallimimus) | Answered |
 
+### D1100 to D1119 and D1193 to D1199: the lead's answers for F2.2, of 2026-12-23 and 2026-12-24
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D1100 | F2.2 | Does each species get a smallest turning circle at the run? | Answered 2026-12-23 (lead): yes, one value per species file, tuned in playtest. It acts above the walk speed only | Answered |
+| D1101 | F2.2 | May the herd code change? | Answered 2026-12-23 (lead): yes. What a player sees stays as decided | Answered |
+| D1102 | F2.2 | May the herd design change? | Answered 2026-12-23 (lead): yes. A change to what a player sees is a question | Answered |
+| D1103 | F2.2 | From what growth does a big species break leaves? | Answered 2026-12-23 (lead): Tyrannosaurus 0.75, Triceratops 0.75, Brachiosaurus 0.5. Tune in playtest | Answered |
+| D1104 | F2.2, F2.6 | Do arrows and clicks at neck and head count until F2.6? | Answered 2026-12-23 (lead): yes. The body box stays the size that is hit and clicked | Answered |
+| D1105 | F2.2 | When does a big species break leaves? | Answered 2026-12-23 (lead): only while it runs or charges. Leaves never stop a dinosaur: one that walks passes, and the leaves stay | Answered |
+| D1106 | F2.2 | How does a big herd travel? | Answered 2026-12-23 (lead): as bands on a relaxed journey in open ground, as one formation in a gap, a corridor or a forest and on an urgent trip | Answered |
+| D1107 | F2.2 | What becomes of a band that lost its herd? | Answered 2026-12-23 (lead): after 3 Minecraft days more than 32 blocks apart it is a herd of its own with its own leader. It joins again when the two meet | Answered |
+| D1108 | F2.2 | What about young that cannot jump a fence, wall or ledge? | Answered 2026-12-23 (lead): a roaming journey takes no jump that the young cannot make. When adults jump on an urgent trip, one adult stays with the young or comes back | Answered |
+| D1109 | F2.2 | What does a herd do at deep water on a roaming journey? | Answered 2026-12-23 (lead): a dry way first. With none, the whole herd swims behind the leader and gathers on the far bank | Answered |
+| D1110 | F2.2, F2.19 | Do hunters with a group mate hunt before F2.19? | Answered 2026-12-23 (lead): yes, each for itself | Answered |
+| D1111 | F2.2 | How wide is the smallest turning circle? | Answered 2026-12-23 (lead): radius 5 blocks for the Tyrannosaurus, 2 Velociraptor, 2.5 Dilophosaurus, 2.5 Gallimimus, 4 Triceratops, 6 Brachiosaurus | Answered |
+| D1112 | F2.2 | From what size does a herd walk in bands, and how large is a band? | Answered 2026-12-23 (lead): Gallimimus above 24 in bands of 12, Triceratops above 6 in bands of 6, Brachiosaurus above 5 in bands of 5 | Answered |
+| D1113 | F2.2 | How much free ground lies between two bands? | Answered 2026-12-23 (lead): Gallimimus 12, Triceratops 12, Brachiosaurus 16 blocks. Tune in playtest | Answered |
+| D1114 | F2.2, F2.19 | When does a predator pack make a journey? | Answered 2026-12-23 (lead): when its home area lacks water or food that it can eat, also when no animal is hungry. It ends where the leader finds what was missing. Replaces D56 | Answered |
+| D1115 | F2.2 | Turning, stuck and food: how do they work together? | Answered 2026-12-23 (lead): a tight-turn reverse goes on while the turn has no room. A swimmer never counts as stuck. Food behind a leaf that the animal passes can be eaten | Answered |
+| D1116 | F2.2, F2.11 | Newcomer look, young and slots? | Answered 2026-12-23 (lead): a standing animal turns its body with stepping legs, a lying one keeps still, the head look is F2.11. A young follows its parent, else the nearest adult that it sees within 16 blocks, lab hatchlings too. A follower settles at its slot | Answered |
+| D1117 | F2.2 | Which journey goes first? | Answered 2026-12-23 (lead): the due journey of a pack goes before the hunt roam. A leader that ate or drank below 25 % goes on with its journey | Answered |
+| D1118 | F2.2 | Is the herd limit the same after a restart? | Answered 2026-12-23 (lead): yes, the Social value of the founder is saved with the herd. The ranges of the new config keys stand as proposed | Answered |
+| D1119 | F2.2 | Large pens, and animals with the size switch off? | Answered 2026-12-23 (lead): a herd whose measure met a fence or a wall takes no jump on a roaming journey. With `size.use_scale_attribute` off an animal has its normal size for hits, carcass, experience and room to grow | Answered |
+| D1193 | F2.2 | How does a dinosaur turn? | Answered 2026-12-24 (lead): never in place in open ground: it walks a curve, tight for the Tyrannosaurus, wide for the Brachiosaurus. Between fences with no room it takes slow, small steps | Answered |
+| D1194 | F2.2 | How does a dinosaur stand after it walked? | Answered 2026-12-24 (lead): one leg in front, as the last step left it. Then the legs go back to the default pose, softly | Answered |
+| D1195 | F2.2, F2.21 | Does a dinosaur see through leaves? | Answered 2026-12-24 (lead): yes, but leaves reduce the sight a bit. Start value: 3 blocks of range for each leaf block on the line | Answered |
+| D1196 | F2.2 | From how far does a herd look at a newcomer? | Answered 2026-12-24 (lead): 28 blocks. Replaces the 16 of D732 | Answered |
+| D1197 | F2.2, F2.21 | Which logs does a charge break, and where do the drops go? | Answered 2026-12-24 (lead): the logs in front and beside. Drops merge within 8 blocks | Answered |
+| D1198 | F2.2 | Where does a herd wait after a swim? | Answered 2026-12-24 (lead): on the far bank until all have room on land | Answered |
+| D1199 | F2.2 | Which limits of the herds stay for now? | Answered 2026-12-24 (lead): two herds of six need about a minute and a half at a gap 2 wide; a herd of 100 walks looser in a long lane; a herd that jumped out of its pen for water does not go home; a young that cannot follow is left behind at the next journey | Answered |
+
 ### D1120 to D1143: the lead's answers for F2.4, of 2026-12-21 to 2026-12-24
 
 | ID | Package | Question | Answer | Status |
@@ -13355,26 +13387,6 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 
 | ID | Package | Question | Answer | Status |
 | --- | --- | --- | --- | --- |
-| D1100 | F2.2 | Does each species get a smallest turning circle at the run? | Answered 2026-12-23 (lead): yes, one value per species file, tuned in playtest. It acts above the walk speed only | Answered |
-| D1101 | F2.2 | May the herd code change? | Answered 2026-12-23 (lead): yes. What a player sees stays as decided | Answered |
-| D1102 | F2.2 | May the herd design change? | Answered 2026-12-23 (lead): yes. A change to what a player sees is a question | Answered |
-| D1103 | F2.2 | From what growth does a big species break leaves? | Answered 2026-12-23 (lead): Tyrannosaurus 0.75, Triceratops 0.75, Brachiosaurus 0.5. Tune in playtest | Answered |
-| D1104 | F2.2, F2.6 | Do arrows and clicks at neck and head count until F2.6? | Answered 2026-12-23 (lead): yes. The body box stays the size that is hit and clicked | Answered |
-| D1105 | F2.2 | When does a big species break leaves? | Answered 2026-12-23 (lead): only while it runs or charges. Leaves never stop a dinosaur: one that walks passes, and the leaves stay | Answered |
-| D1106 | F2.2 | How does a big herd travel? | Answered 2026-12-23 (lead): as bands on a relaxed journey in open ground, as one formation in a gap, a corridor or a forest and on an urgent trip | Answered |
-| D1107 | F2.2 | What becomes of a band that lost its herd? | Answered 2026-12-23 (lead): after 3 Minecraft days more than 32 blocks apart it is a herd of its own with its own leader. It joins again when the two meet | Answered |
-| D1108 | F2.2 | What about young that cannot jump a fence, wall or ledge? | Answered 2026-12-23 (lead): a roaming journey takes no jump that the young cannot make. When adults jump on an urgent trip, one adult stays with the young or comes back | Answered |
-| D1109 | F2.2 | What does a herd do at deep water on a roaming journey? | Answered 2026-12-23 (lead): a dry way first. With none, the whole herd swims behind the leader and gathers on the far bank | Answered |
-| D1110 | F2.2, F2.19 | Do hunters with a group mate hunt before F2.19? | Answered 2026-12-23 (lead): yes, each for itself | Answered |
-| D1111 | F2.2 | How wide is the smallest turning circle? | Answered 2026-12-23 (lead): radius 5 blocks for the Tyrannosaurus, 2 Velociraptor, 2.5 Dilophosaurus, 2.5 Gallimimus, 4 Triceratops, 6 Brachiosaurus | Answered |
-| D1112 | F2.2 | From what size does a herd walk in bands, and how large is a band? | Answered 2026-12-23 (lead): Gallimimus above 24 in bands of 12, Triceratops above 6 in bands of 6, Brachiosaurus above 5 in bands of 5 | Answered |
-| D1113 | F2.2 | How much free ground lies between two bands? | Answered 2026-12-23 (lead): Gallimimus 12, Triceratops 12, Brachiosaurus 16 blocks. Tune in playtest | Answered |
-| D1114 | F2.2, F2.19 | When does a predator pack make a journey? | Answered 2026-12-23 (lead): when its home area lacks water or food that it can eat, also when no animal is hungry. It ends where the leader finds what was missing. Replaces D56 | Answered |
-| D1115 | F2.2 | Turning, stuck and food: how do they work together? | Answered 2026-12-23 (lead): a tight-turn reverse goes on while the turn has no room. A swimmer never counts as stuck. Food behind a leaf that the animal passes can be eaten | Answered |
-| D1116 | F2.2, F2.11 | Newcomer look, young and slots? | Answered 2026-12-23 (lead): a standing animal turns its body with stepping legs, a lying one keeps still, the head look is F2.11. A young follows its parent, else the nearest adult that it sees within 16 blocks, lab hatchlings too. A follower settles at its slot | Answered |
-| D1117 | F2.2 | Which journey goes first? | Answered 2026-12-23 (lead): the due journey of a pack goes before the hunt roam. A leader that ate or drank below 25 % goes on with its journey | Answered |
-| D1118 | F2.2 | Is the herd limit the same after a restart? | Answered 2026-12-23 (lead): yes, the Social value of the founder is saved with the herd. The ranges of the new config keys stand as proposed | Answered |
-| D1119 | F2.2 | Large pens, and animals with the size switch off? | Answered 2026-12-23 (lead): a herd whose measure met a fence or a wall takes no jump on a roaming journey. With `size.use_scale_attribute` off an animal has its normal size for hits, carcass, experience and room to grow | Answered |
 | D1150 | F4.3, F4.4 | Does F4.3 wait for the fences and gates of M3? | Answered 2026-12-23 (lead): no. F4.3 is built now. The gate that opens for a vehicle and the shock of a live fence move to F4.4 | Answered |
 | D1151 | F4.3 | How does a player take a vehicle back? | Answered 2026-12-23 (lead): both: the Wrench takes the parts off, and a few hits break it like a boat | Answered |
 | D1152 | F4.3 | Do riders take fall damage? | Answered 2026-12-23 (lead): half, and only on long falls: nothing up to about 10 blocks | Answered |
@@ -13418,13 +13430,6 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1190 | F4.3 | Can players dye the seats? | Answered 2026-12-23 (lead): yes, on both vehicles | Answered |
 | D1191 | F4.3 | Do these changes also hold for the truck? | Answered 2026-12-23 (lead): yes, wherever they apply | Answered |
 | D1192 | F4.3 | Where does the truck's exhaust smoke come out? | Answered 2026-12-23 (lead): out of the black opening of its stack | Answered |
-| D1193 | F2.2 | How does a dinosaur turn? | Answered 2026-12-24 (lead): never in place in open ground: it walks a curve, tight for the Tyrannosaurus, wide for the Brachiosaurus. Between fences with no room it takes slow, small steps | Answered |
-| D1194 | F2.2 | How does a dinosaur stand after it walked? | Answered 2026-12-24 (lead): one leg in front, as the last step left it. Then the legs go back to the default pose, softly | Answered |
-| D1195 | F2.2, F2.21 | Does a dinosaur see through leaves? | Answered 2026-12-24 (lead): yes, but leaves reduce the sight a bit. Start value: 3 blocks of range for each leaf block on the line | Answered |
-| D1196 | F2.2 | From how far does a herd look at a newcomer? | Answered 2026-12-24 (lead): 28 blocks. Replaces the 16 of D732 | Answered |
-| D1197 | F2.2, F2.21 | Which logs does a charge break, and where do the drops go? | Answered 2026-12-24 (lead): the logs in front and beside. Drops merge within 8 blocks | Answered |
-| D1198 | F2.2 | Where does a herd wait after a swim? | Answered 2026-12-24 (lead): on the far bank until all have room on land | Answered |
-| D1199 | F2.2 | Which limits of the herds stay for now? | Answered 2026-12-24 (lead): two herds of six need about a minute and a half at a gap 2 wide; a herd of 100 walks looser in a long lane; a herd that jumped out of its pen for water does not go home; a young that cannot follow is left behind at the next journey | Answered |
 
 ## Change log
 

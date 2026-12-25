@@ -225,3 +225,25 @@ With every setting at its most, the regular world with no dinosaur takes 39 ms a
 - With every setting at its most, the land of the regular world alone takes 6 to 8 ms of a frame. Each animal with colours of its own needs a draw of its own, so 140 of them cost most there.
 - One run differs from the next by up to a half. Compare medians of several runs before you say that a change made the game slower.
 
+## Herds on a journey (F2.2, 2026-12-24)
+
+One herd walks past the camera on a journey, with all others of the world as they are: `HerdTravelCostClientGameTest`, on the PC of the section above, 2560 x 1440, one run on a hidden desktop. Frame and tick times are median / 95 % / longest, in ms. 12 is the largest natural herd, and 36 walk in three bands.
+
+| World and settings | Herd | Fps | Frame | Server tick | Over 50 ms |
+| --- | --- | --- | --- | --- | --- |
+| Flat, Fancy, 16 chunks | none | 1,017 | 1.0 / 1.1 / 16.7 | 1.0 / 1.2 / 1.4 | 0 |
+| | 12 | 877 | 1.0 / 1.5 / 5.0 | 2.5 / 2.9 / 5.4 | 0 |
+| | 36 | 682 | 1.4 / 1.9 / 6.0 | 3.0 / 3.9 / 6.9 | 0 |
+| Flat, every setting at its most, 32 chunks | none | 312 | 3.2 / 4.4 / 22.8 | 6.0 / 7.2 / 25.9 | 0 |
+| | 12 | 247 | 4.0 / 5.0 / 9.7 | 6.7 / 7.5 / 11.8 | 0 |
+| | 36 | 240 | 4.1 / 5.2 / 10.1 | 7.7 / 8.7 / 10.2 | 0 |
+| Regular, Fancy, 16 chunks | none | 364 | 2.7 / 3.6 / 17.4 | 4.8 / 5.6 / 7.0 | 0 |
+| | 12 | 361 | 2.7 / 4.2 / 8.3 | 5.8 / 7.2 / 10.3 | 0 |
+| | 36 | 354 | 3.1 / 4.0 / 6.7 | 6.8 / 7.9 / 9.3 | 0 |
+| Regular, every setting at its most, 32 chunks | none | 138 | 6.9 / 10.9 / 27.1 | 26.1 / 33.1 / 45.0 | 0 |
+| | 12 | 128 | 8.2 / 10.0 / 42.5 | 27.0 / 34.9 / 432.5 | 8 |
+| | 36 | 123 | 8.6 / 10.6 / 14.6 | 27.5 / 31.3 / 39.5 | 0 |
+
+- The target of 100 fps is met in each view, and the server keeps 20 ticks in a second. The latency of the player was 0 ms.
+- The fps are worked out from the frame times, as in the sections above. Nothing was shown on a monitor, so a window that is seen can be slower.
+- The world saved itself during the view with the tick of 432 ms: `level.dat_old` has a time in the middle of it. The other seven ticks over 50 ms of that view were not looked into. The next view, with three times as many animals, has none.

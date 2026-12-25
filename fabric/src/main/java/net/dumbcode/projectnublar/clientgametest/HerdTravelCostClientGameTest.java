@@ -74,8 +74,14 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
     private static final double CAMERA_ABOVE = 16;
 
     private static final int TIMED_FRAMES = 4000;
+
+    /** At least 10 seconds, so 200 ticks of the server, however fast the frames are. */
+    private static final long TIMED_NANOS = 10_000_000_000L;
+
     private static final double LEAST_WAY_BLOCKS = 10;
-    private static final int SETTLE_TICKS = 60;
+    private static final double UNDER_WAY_BLOCKS = 3;
+    private static final int SETTLE_TICKS = 20;
+    private static final int WALK_TIMEOUT_TICKS = 800;
     private static final int CLIENT_TIMEOUT_TICKS = 400;
     private static final int CHUNK_TIMEOUT_TICKS = 24_000;
 
@@ -200,7 +206,7 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
         private void walk(int size, @Nullable String name) {
             spawn(size);
             Vec3 start = this.scene.eggs.onServer(this::setOff);
-            this.context.waitTicks(SETTLE_TICKS);
+            awaitWalk(start);
             try (FramePerformance frames = timer()) {
                 time(frames, name == null ? "warm-up" : name);
             }
@@ -209,13 +215,27 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
                         this.context,
                         "f22_travel_" + this.world.substring(0, 4).toLowerCase() + "_" + size);
             }
-            double walked =
-                    this.scene.eggs.onServer(level -> leader(level).position().distanceTo(start));
+            double walked = walkedFrom(start);
             require(
                     walked >= LEAST_WAY_BLOCKS,
                     "%s: the leader of %d walked %.1f blocks only"
                             .formatted(this.world, size, walked));
             clear();
+        }
+
+        /** Waits until the call of the leader is over and the herd is on its way. */
+        private void awaitWalk(Vec3 start) {
+            for (int waited = 0; waited < WALK_TIMEOUT_TICKS; waited += SETTLE_TICKS) {
+                this.context.waitTicks(SETTLE_TICKS);
+                if (walkedFrom(start) >= UNDER_WAY_BLOCKS) {
+                    return;
+                }
+            }
+            throw new IllegalStateException(this.world + ": the leader does not set off");
+        }
+
+        private double walkedFrom(Vec3 start) {
+            return this.scene.eggs.onServer(level -> leader(level).position().distanceTo(start));
         }
 
         private void time(FramePerformance frames, String name) {
@@ -224,7 +244,8 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
                 this.ticks.start();
                 return true;
             });
-            frames.until((_, count) -> count >= TIMED_FRAMES);
+            long end = System.nanoTime() + TIMED_NANOS;
+            frames.until((_, count) -> count >= TIMED_FRAMES && System.nanoTime() >= end);
             String server =
                     this.scene.eggs.onServer(level -> this.ticks.stop() + "; " + latency(level));
             frames.end(() -> server);
@@ -303,9 +324,10 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
 
         private Vec3 setOff(ServerLevel level) {
             Dinosaur leader = leader(level);
-            require(
-                    LeaderJourney.beginRoam(leader, Vec3.atBottomCenterOf(this.way.goal)),
-                    "The leader starts no journey");
+            Vec3 goal = Vec3.atBottomCenterOf(this.way.goal);
+            // With no height, as a journey of its own: then the leader goes in legs of 24 blocks.
+            Vec3 far = new Vec3(goal.x, Double.NaN, goal.z);
+            require(LeaderJourney.beginRoam(leader, far), "The leader starts no journey");
             return leader.position();
         }
 
