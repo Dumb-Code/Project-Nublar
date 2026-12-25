@@ -114,6 +114,8 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
 
     private static final int SCREEN_LIMIT_TICKS = 20;
 
+    private static final int LOADING_TICKS = 600;
+
     /** A vehicle that falls to its ground is down after some ticks, and its dust comes then. */
     private static final int ARRIVAL_TICKS = 30;
 
@@ -203,7 +205,10 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** With the gas held, the driver drives on at once, and nothing looks like a landing. */
+    /**
+     * With the gas held, the driver drives on as soon as the loading screen is gone, and nothing
+     * looks like a landing.
+     */
     private static void drivesOnWithNoLanding(VehicleRun run, ArrivalWatch arrival) {
         // Slow, or it leaves the room in the Nether.
         run.atMost(4);
@@ -214,6 +219,8 @@ public final class VehicleRidersClientGameTest implements FabricClientGameTest {
                         run.check(
                                 now.car().seatOf(now.client().player) == 0,
                                 "the player is not at the wheel"));
+        // The game shows its loading screen until the land is there. A car takes no gas under one.
+        run.until("the land is loaded", LOADING_TICKS, now -> now.client().gui.screen() == null);
         run.until("the driver drives on", 20, now -> now.car().position().distanceTo(start) > 1);
         run.scene.release(VehicleKeys.GAS);
         run.ticks(ARRIVAL_TICKS, now -> {});
