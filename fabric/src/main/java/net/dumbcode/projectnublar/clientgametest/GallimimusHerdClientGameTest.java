@@ -132,6 +132,7 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
             try (Restore _ = scene.narrowView()) {
                 UUID id = scene.spawnWithNoWill(EntityInit.GALLIMIMUS.get(), 1,
                         new Vec3(0.5, AnimalScene.GROUND_Y, RUN_Z + 0.5), AnimalScene.EAST);
+                BakedSkins.await(context, id);
                 context.waitTicks(SAMPLE_TICKS);
                 scene.runOnServer(id, animal -> {
                     var way = animal.getNavigation().createPath(

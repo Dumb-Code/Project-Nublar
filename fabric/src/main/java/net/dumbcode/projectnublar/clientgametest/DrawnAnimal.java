@@ -111,17 +111,6 @@ final class DrawnAnimal extends SubmitNodeStorage {
         return Objects.requireNonNull(box, "box").move(feet);
     }
 
-    /** Returns the vertex colours of the passes whose texture has this text in its name. */
-    Set<Integer> coloursOf(String texture) {
-        Set<Integer> found = new TreeSet<>();
-        for (Pass pass : this.passes) {
-            if (pass.type().toString().contains(texture)) {
-                found.addAll(pass.colours);
-            }
-        }
-        return found;
-    }
-
     /**
      * Returns how many times as large as another drawing of the same model this one is, in any
      * pose: the middle one of the ratios of all edges. A clip turns the parts of a model, and

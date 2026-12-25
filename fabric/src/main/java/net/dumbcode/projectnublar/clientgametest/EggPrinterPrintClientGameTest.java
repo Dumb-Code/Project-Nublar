@@ -59,7 +59,9 @@ import org.jetbrains.annotations.Nullable;
  *       block model gives the printer to the renderer and takes it back.
  *   <li>{@code f114_s8_loss_idle_<n>} and {@code f114_s8_loss_printing_<n>}: the 12 ticks after an
  *       idle and a working printer lost their power. The lights go out over the ticks. No stripes
- *       of lit and dark pixels cover the housing (P51, which nobody could show again).
+ *       of lit and dark pixels cover the housing (P51, which nobody could show again). The same
+ *       names with {@code _built} show the same tick after the client built the chunk again: a
+ *       correct one is equal to its partner. A lit part that is only in the first one is old light.
  *   <li>{@code f114_s8_qr_<model>}: the north side of each of the five eggs, level and near. The
  *       code is sharp and square, and the camera of a phone opens https://youtu.be/HuYUoLM8BNA from
  *       the picture.
@@ -472,6 +474,8 @@ public final class EggPrinterPrintClientGameTest implements FabricClientGameTest
             Vec3 aside = EGG_PLACE.add(EGG_SPACING_BLOCKS, 0, 0);
             Egg round = scene.place(Species.BRACHIOSAURUS, EGG_PLACE);
             Egg small = scene.place(Species.VELOCIRAPTOR, aside);
+            // A rock turns the egg by up to 3.4 degrees, and its box grows with that.
+            standStill(scene, List.of(round, small));
             Map<Egg, AABB> shells =
                     scene.context.computeOnClient(client ->
                             Map.of(round, shell(client, round), small, shell(client, small)));
@@ -483,7 +487,6 @@ public final class EggPrinterPrintClientGameTest implements FabricClientGameTest
                             && large.getXsize() > shells.get(small).getXsize(),
                     "The placed eggs are " + shells);
             scene.look(EggScene.rowBox(EGG_PLACE.lerp(aside, 0.5), 2, EGG_SPACING_BLOCKS), LEVEL);
-            standStill(scene, List.of(round, small));
             scene.picture("f114_s8_round_and_velociraptor");
             scene.clear();
             showBaby(animals);
@@ -503,13 +506,13 @@ public final class EggPrinterPrintClientGameTest implements FabricClientGameTest
     /** One egg from the side of its stamp, so near that the code can be read from the picture. */
     private static void showCode(EggScene scene, Species species) {
         Egg egg = scene.place(species, EGG_PLACE);
+        standStill(scene, List.of(egg));
         EggFaces faces = scene.faces(List.of(egg)).getFirst();
         faces.requireStampOnShell();
         double middle = faces.box(egg.sprite("stamp")).getCenter().y;
         Vec3 centre = EGG_PLACE.add(0, middle, 0);
         AABB code = AABB.ofSize(centre, QR_BOX_BLOCKS, QR_BOX_BLOCKS, QR_BOX_BLOCKS);
         scene.look(code, new Vec3(0, 0, -1));
-        standStill(scene, List.of(egg));
         // "item/egg/round_stamp" gives the model's name.
         String stamp = egg.sprite("stamp").getPath();
         String model = stamp.substring(stamp.lastIndexOf('/') + 1).replace("_stamp", "");
@@ -543,6 +546,7 @@ public final class EggPrinterPrintClientGameTest implements FabricClientGameTest
                         place.add(length / 2, Math.max(height, ROUND_HEIGHT), length / 4));
         scene.look(shown, EggScene.FRONT);
         standStill(scene, List.of(egg));
+        BakedSkins.await(scene.context, baby);
         String name = "f114_s8_brachiosaurus_baby";
         ClientGameTestScreenshots.requireEntityInView(scene.context, egg.id(), name);
         ClientGameTestScreenshots.requireEntityInView(scene.context, baby, name);

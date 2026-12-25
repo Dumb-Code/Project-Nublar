@@ -135,6 +135,7 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
         scene.freeze();
         scene.hatch(egg);
         Opening opening = scene.onServer(level -> Opening.start(level, egg));
+        BakedSkins.await(scene.context, opening.baby());
         scene.look(opening.shown(), opening.view());
         List<Matrix4f> closed = poses(scene, opening);
         for (int shown : SHOWN_TICKS) {
@@ -177,6 +178,8 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
     private static void everyTick(EggScene scene) {
         Egg egg = scene.sure(scene.place(Species.TRICERATOPS, SPOT));
         scene.freeze();
+        // A rock would turn the egg, and make its box larger than the shell.
+        scene.setStage(List.of(egg), 0, REST_TICKS);
         AABB shell =
                 scene.faces(List.of(egg))
                         .getFirst()
@@ -184,6 +187,7 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                         .inflate(SHELL_TOLERANCE);
         scene.hatch(egg);
         Opening opening = scene.onServer(level -> Opening.start(level, egg));
+        BakedSkins.await(scene.context, opening.baby());
         scene.look(opening.shown(), opening.view());
         for (int tick = 1; tick <= EggOpening.OPEN_TICKS; tick++) {
             int shown = tick;

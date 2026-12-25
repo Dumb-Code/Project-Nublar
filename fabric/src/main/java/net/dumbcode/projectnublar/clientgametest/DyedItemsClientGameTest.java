@@ -68,6 +68,9 @@ import org.jetbrains.annotations.Nullable;
  *       first column has the undyed items and those in white, light gray, gray, black and brown;
  *       the second red, orange, yellow, lime, green and cyan; the third light blue, blue, purple,
  *       magenta and pink. This is the sheet for the lead. {@code f114_s5_sheet.txt} names the rows.
+ *   <li>{@code f114_s5_sheet_page_1} to {@code _3}: the whole screens that the columns are cut
+ *       from, each a chest with six rows of the eight items over an empty inventory. Each row has
+ *       the one colour that the text file names, and the ninth column is empty.
  * </ul>
  *
  * <p>Code checks, on what the game submits for drawing: a plain stack draws no face with a dye

@@ -20,14 +20,19 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.LayerTint;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.renderer.bake.BakeLayer;
+import net.dumbcode.projectnublar.client.renderer.bake.SkinBaker;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
@@ -66,7 +71,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>{@code f114_p14_natural_backs}: ten male Velociraptors from above, in two rows of five.
  *       Each has colours of its own from the Natural button. The yellow backs of several of them
- *       are clearly lighter, darker or greyer than the others (P14).
+ *       are clearly lighter, darker or greyer than the others (P14). In code: the finished skin of
+ *       each is made with the colour that was rolled for its back.
  *   <li>{@code f114_p44_mouth_right} and {@code _left}: the head of a Velociraptor from each side.
  *       The cheek and the lower teeth each show one clean surface, with no stripes or specks where
  *       two surfaces lie in one plane (P44).
@@ -134,7 +140,7 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     /** The layer whose name on the screen is Back. */
     private static final VariantLayer BACK = VariantLayer.ownSet("yellow");
 
-    private static final String BACK_TEXTURE = "velociraptor/male/yellow";
+    private static final String BACK_FILE = "velociraptor/male/yellow.png";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -218,8 +224,7 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     private static void naturalBacks(StillAnimalScene scene) {
         RandomSource random = RandomSource.create(ROLL_SEED);
         List<UUID> raptors = new ArrayList<>();
-        Set<Integer> backs = new HashSet<>();
-        int changed = 0;
+        List<LayerColour> rolled = new ArrayList<>();
         AABB shown = null;
         for (int index = 0; index < ROLLS; index++) {
             Vec3 feet =
@@ -233,35 +238,48 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
                                     SpeciesRegistry.records().get(Body.VELOCIRAPTOR.type()),
                                     Gender.MALE,
                                     random));
-            UUID raptor = scene.spawn(Body.VELOCIRAPTOR, male(colours), 1, feet);
-            raptors.add(raptor);
-            changed += isAwayFromTheMiddle(colours.get(BACK)) ? 1 : 0;
-            backs.addAll(
-                    scene.onClient(
-                            raptor,
-                            (client, animal) -> {
-                                require(
-                                        animal.getDinoData()
-                                                .variation()
-                                                .layerColours()
-                                                .equals(colours),
-                                        "The client has other colours of raptor " + animal);
-                                Set<Integer> drawn =
-                                        DrawnAnimal.of(client, animal).coloursOf(BACK_TEXTURE);
-                                require(
-                                        drawn.size() == 1,
-                                        "The back is drawn in the colours " + drawn);
-                                return drawn;
-                            }));
+            raptors.add(scene.spawn(Body.VELOCIRAPTOR, male(colours), 1, feet));
+            rolled.add(colours.get(BACK));
             AABB box = Body.VELOCIRAPTOR.sideView(feet, 1);
             shown = shown == null ? box : shown.minmax(box);
         }
-        require(
-                changed >= MIN_CHANGED_BACKS && backs.size() >= changed,
-                changed + " of 10 backs are away from the middle colour, drawn in " + backs.size());
         scene.eggs.look(shown, new Vec3(0, 1, -0.8));
+        raptors.forEach(raptor -> BakedSkins.await(scene.eggs.context, raptor));
+        Set<Integer> backs = new HashSet<>();
+        for (int index = 0; index < ROLLS; index++) {
+            LayerColour colour = rolled.get(index);
+            backs.add(
+                    scene.onClient(
+                            raptors.get(index), (_, animal) -> requireBack(animal, colour)));
+        }
+        long changed =
+                rolled.stream().filter(DinosaurRecolourClientGameTest::isAwayFromTheMiddle).count();
+        require(
+                changed >= MIN_CHANGED_BACKS && backs.size() >= MIN_CHANGED_BACKS,
+                changed + " of 10 backs are away from the middle colour, drawn in " + backs.size());
         scene.picture("f114_p14_natural_backs");
         raptors.forEach(scene::discard);
+    }
+
+    /**
+     * Requires the finished skin of an animal to have the rolled colour on its back; returns that
+     * colour, as the skin is baked in it. Client thread only.
+     */
+    private static int requireBack(Dinosaur animal, LayerColour rolled) {
+        Identifier skin = BakedSkins.finishedSkinOf(animal);
+        require(skin != null, "The skin of " + animal + " is not finished");
+        List<Integer> drawn =
+                SkinBaker.get().keyOf(skin).layers().stream()
+                        .filter(layer -> layer.texture().getPath().endsWith(BACK_FILE))
+                        .map(BakeLayer::packedColour)
+                        .toList();
+        var species = Dinosaur.speciesProjection(animal.getType());
+        require(species != null, "The client has no data of the Velociraptor");
+        int wanted = LayerTint.pack(rolled, species.medianOf(BACK, Gender.MALE), false);
+        require(
+                drawn.equals(List.of(wanted)),
+                "The skin has the back in " + drawn + ", and " + wanted + " was rolled");
+        return wanted;
     }
 
     /** Returns the rule of {@code CloneRollTest} for a back that looks different. */
@@ -298,6 +316,7 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
                         (client, animal) ->
                                 DrawnAnimal.of(client, animal).westEnd(animal.position(), blocks));
         scene.eggs.look(head, direction);
+        BakedSkins.await(scene.eggs.context, id);
         scene.picture(name);
         scene.discard(id);
     }
