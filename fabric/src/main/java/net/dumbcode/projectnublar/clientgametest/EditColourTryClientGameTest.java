@@ -110,6 +110,8 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
 
     /** P37: with a slider at either end, no handle of the colour sliders touches a text. */
     private static void checkHandles(Playtest test) {
+        // The base layer is always solid: its opacity slider does not move.
+        selectLayer(test, "Belly");
         for (int percent : List.of(0, 100)) {
             for (int index = 0; index < COLOUR_SLIDERS; index++) {
                 int slider = index;
