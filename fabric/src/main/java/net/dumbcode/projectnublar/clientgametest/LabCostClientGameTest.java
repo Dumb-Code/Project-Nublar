@@ -58,30 +58,30 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The cost of a working lab in a flat world and a regular world with seed {@code nublar}.
- * Select this test by name. It runs on the GameTest thread. Each game thread reads its own world.
+ * The cost of a working lab in a flat world and a regular world with seed {@code nublar}. Select
+ * this test by name. It runs on the GameTest thread. Each game thread reads its own world.
  *
- * <p>Each world runs at 2560 x 1440 with V-Sync off and no frame limit. Fancy uses 16 chunks
- * of view and 12 of simulation. Maximum uses 32 of each. At each setting the camera looks from
- * about 8 and 24 blocks away. A practice pass draws the empty ground and the lab. Each measured
- * view shows the same spot before the build, with the lab and after removal.
+ * <p>Each world runs at 2560 x 1440 with V-Sync off and no frame limit. Fancy uses 16 chunks of
+ * view and 12 of simulation. Maximum uses 32 of each. At each setting the camera looks from about 8
+ * and 24 blocks away. A practice pass draws the empty ground and the lab. Each measured view shows
+ * the same spot before the build, with the lab and after removal.
  *
  * <p>The log and {@code cost/f114_lab_cost.txt} give one line per view. Frames count the pictures
- * timed by {@link FramePerformance}. Frame time excludes the test and its wait for the server.
- * The tick count says how many frames included a client tick. If at least 80 percent did, the
- * test repeats the window once. A second such window gives no usable reading for fps.
- * The median is the middle time in milliseconds. Median fps is 1000 divided by that time.
- * P99 is the time that 99 percent of frames meet or beat. The slowest one percent have their own
- * mean time. Longest is the worst single frame. Over 50 ms counts frames longer than one game tick.
+ * timed by {@link FramePerformance}. Frame time excludes the test and its wait for the server. The
+ * tick count says how many frames included a client tick. If at least 80 percent did, the test
+ * repeats the window once. A second such window gives no usable reading for fps. The median is the
+ * middle time in milliseconds. Median fps is 1000 divided by that time. P99 is the time that 99
+ * percent of frames meet or beat. The slowest one percent have their own mean time. Longest is the
+ * worst single frame. Over 50 ms counts frames longer than one game tick.
  *
- * <p>Tick times are the median and longest of the server's last 100 ticks. Each rise compares
- * the lab median with one empty median. Both rises must reach 2 ms to fail. If the empty medians
- * differ by at least 2 ms, the world was unsteady and the tick check is skipped.
- * A lab below 100 median fps fails only when both empty views reached 100 and all three frame
- * readings are usable. A stopped job fails the test even during a retry.
+ * <p>Tick times are the median and longest of the server's last 100 ticks. Each rise compares the
+ * lab median with one empty median. Both rises must reach 2 ms to fail. If the empty medians differ
+ * by at least 2 ms, the world was unsteady and the tick check is skipped. A lab below 100 median
+ * fps fails only when both empty views reached 100 and all three frame readings are usable. A
+ * stopped job fails the test even during a retry.
  *
- * <p>{@code f114_lab_flat} shows the working row on the flat floor. {@code f114_lab_regular}
- * shows it in the clearing at spawn. Both pictures use the near view at maximum settings.
+ * <p>{@code f114_lab_flat} shows the working row on the flat floor. {@code f114_lab_regular} shows
+ * it in the clearing at spawn. Both pictures use the near view at maximum settings.
  */
 public final class LabCostClientGameTest implements FabricClientGameTest {
     private static final int FOV_DEGREES = 75;
@@ -99,9 +99,10 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
 
     /** Frames as slow as this have a tick each by themselves: 25 a second. */
     private static final long TICK_FRAME_NANOS = 40_000_000;
+
     private static final int MAX_ATTEMPTS = 2;
-    private static final long RUN_BUDGET_NANOS = TimeUnit.MINUTES.toNanos(15)
-            - TimeUnit.SECONDS.toNanos(30);
+    private static final long RUN_BUDGET_NANOS =
+            TimeUnit.MINUTES.toNanos(15) - TimeUnit.SECONDS.toNanos(30);
     private static final int FLOOR_FPS = 100;
     private static final long TICK_LIMIT_NANOS = TimeUnit.MILLISECONDS.toNanos(2);
     private static final long SLOW_FRAME_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
@@ -118,13 +119,14 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
             return;
         }
         var budget = new Budget(System.nanoTime());
-        var report = new CostReport(
-                context, new CostReport.Labels("F1.14 lab", "lab", "f114_lab_cost.txt"));
+        var report =
+                new CostReport(
+                        context, new CostReport.Labels("F1.14 lab", "lab", "f114_lab_cost.txt"));
         List<String> failures = new ArrayList<>();
         try (Restore _ = FramePerformance.fixedSettings(context);
                 Restore _ = report.option(Options::fov, FOV_DEGREES)) {
-            report.add("2560 x 1440, V-Sync off, unlimited, FOV %d, regular seed nublar",
-                    FOV_DEGREES);
+            report.add(
+                    "2560 x 1440, V-Sync off, unlimited, FOV %d, regular seed nublar", FOV_DEGREES);
             for (Terrain terrain : Terrain.values()) {
                 budget.check();
                 try (TestSingleplayerContext world = terrain.create.apply(context)) {
@@ -160,8 +162,9 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
     }
 
     private enum Setting {
-        FANCY("Fancy 16/12", context ->
-                FramePerformance.graphics(context, GraphicsPreset.FANCY, FANCY_CHUNKS)),
+        FANCY(
+                "Fancy 16/12",
+                context -> FramePerformance.graphics(context, GraphicsPreset.FANCY, FANCY_CHUNKS)),
         MAXIMUM("maximum 32/32", FramePerformance::mostGraphics);
 
         private final String label;
@@ -176,7 +179,8 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
     /** Leaves time to close the world, restore the options and write the report. */
     private record Budget(long startNanos) {
         void check() {
-            require(System.nanoTime() - startNanos < RUN_BUDGET_NANOS,
+            require(
+                    System.nanoTime() - startNanos < RUN_BUDGET_NANOS,
                     "Lab cost ran out of time before all comparisons finished");
         }
 
@@ -204,7 +208,8 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
                 Restore _ = site.scene.processor.window(LARGE_WINDOW)) {
             site.context.runOnClient(client -> {
                 var window = client.getWindow();
-                require(window.getWidth() == LARGE_WINDOW.width()
+                require(
+                        window.getWidth() == LARGE_WINDOW.width()
                                 && window.getHeight() == LARGE_WINDOW.height(),
                         "Lab window is " + window.getWidth() + " x " + window.getHeight());
             });
@@ -283,8 +288,8 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
 
         private void standAt(int distance) {
             budget.check();
-            double eyes = site.context.computeOnClient(
-                    client -> (double) client.player.getEyeHeight());
+            double eyes =
+                    site.context.computeOnClient(client -> (double) client.player.getEyeHeight());
             Vec3 floor = Vec3.atLowerCornerOf(lab.centre);
             site.scene.input.stand(
                     floor.add(0, EYE_HEIGHT - eyes, -distance), floor.add(0, AIM_HEIGHT, 0));
@@ -295,7 +300,8 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
         private Reading read(FramePerformance frames, String name, Supplier<Reading> window) {
             Reading result = window.get();
             for (int attempt = 1; !result.hasUsableFps() && attempt < MAX_ATTEMPTS; attempt++) {
-                report.add("%s, retry after %d of %d frames had a client tick",
+                report.add(
+                        "%s, retry after %d of %d frames had a client tick",
                         name, result.frames.ticked, result.frames.count());
                 frames.warmUp(name, SETTLE_FRAMES);
                 result = window.get();
@@ -315,12 +321,15 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
                     WINDOW_TICKS + CostReport.SETTLE_TICKS);
             FrameSample sample = frames.finishFrameNanos();
             long[] ticks = server.computeOnServer(CrowdCostClientGameTest::sortedTickNanos);
-            require(ticks.length > 0 && ticks.length <= WINDOW_TICKS && ticks[0] > 0,
+            require(
+                    ticks.length > 0 && ticks.length <= WINDOW_TICKS && ticks[0] > 0,
                     name + " has incomplete server history");
             var reading = new Reading(sample, ticks[ticks.length / 2], ticks[ticks.length - 1]);
-            require(!reading.hasUsableFps() || !sample.hasFrameLimit(),
+            require(
+                    !reading.hasUsableFps() || !sample.hasFrameLimit(),
                     name + " had a frame limit of " + sample.lowestLimit);
-            require(!reading.hasUsableFps() || reading.frameNanos() > 0,
+            require(
+                    !reading.hasUsableFps() || reading.frameNanos() > 0,
                     "Invalid median frame time for " + name);
             budget.check();
             return reading;
@@ -331,23 +340,26 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
             long riseBefore = loaded.tickNanos - before.tickNanos;
             long riseAfter = loaded.tickNanos - after.tickNanos;
             boolean unsteady = Math.abs(after.tickNanos - before.tickNanos) >= TICK_LIMIT_NANOS;
-            boolean slowTicks = !unsteady
-                    && riseBefore >= TICK_LIMIT_NANOS
-                    && riseAfter >= TICK_LIMIT_NANOS;
+            boolean slowTicks =
+                    !unsteady && riseBefore >= TICK_LIMIT_NANOS && riseAfter >= TICK_LIMIT_NANOS;
 
-            boolean usable =
-                    before.hasUsableFps() && loaded.hasUsableFps() && after.hasUsableFps();
+            boolean usable = before.hasUsableFps() && loaded.hasUsableFps() && after.hasUsableFps();
             boolean slowWorld = before.isBelowFloor() || after.isBelowFloor();
             boolean slowLab = usable && !slowWorld && loaded.isBelowFloor();
             report.add(
                     "%s, %d blocks, empty before / lab / empty after,"
                             + " median ticks %.6f / %.6f / %.6f ms, median fps %s / %s / %s,"
                             + " tick rises %+.6f / %+.6f ms%s%s%s%s%s",
-                    setting, distance,
-                    before.tickNanos / NANOS_PER_MS, loaded.tickNanos / NANOS_PER_MS,
+                    setting,
+                    distance,
+                    before.tickNanos / NANOS_PER_MS,
+                    loaded.tickNanos / NANOS_PER_MS,
                     after.tickNanos / NANOS_PER_MS,
-                    before.fpsText(), loaded.fpsText(), after.fpsText(),
-                    riseBefore / NANOS_PER_MS, riseAfter / NANOS_PER_MS,
+                    before.fpsText(),
+                    loaded.fpsText(),
+                    after.fpsText(),
+                    riseBefore / NANOS_PER_MS,
+                    riseAfter / NANOS_PER_MS,
                     unsteady ? ", the world was unsteady, tick check skipped" : "",
                     slowTicks ? ", FAIL server tick rise" : "",
                     usable ? "" : ", fps check skipped",
@@ -395,16 +407,23 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
                     "%s, %d frames, a client tick in %d frames, median %.6f ms, median fps %s,"
                             + " p99 %.3f ms, slowest 1%% mean %.3f ms, longest %.3f ms,"
                             + " %d over 50 ms, server median %.6f ms, worst %.3f ms",
-                    name, count, frames.ticked, frameNanos() / NANOS_PER_MS, fpsText(),
-                    frames.p99Nanos() / NANOS_PER_MS, total / NANOS_PER_MS / tail,
-                    frames.nanos(count - 1) / NANOS_PER_MS, slow,
-                    tickNanos / NANOS_PER_MS, worstTickNanos / NANOS_PER_MS);
+                    name,
+                    count,
+                    frames.ticked,
+                    frameNanos() / NANOS_PER_MS,
+                    fpsText(),
+                    frames.p99Nanos() / NANOS_PER_MS,
+                    total / NANOS_PER_MS / tail,
+                    frames.nanos(count - 1) / NANOS_PER_MS,
+                    slow,
+                    tickNanos / NANOS_PER_MS,
+                    worstTickNanos / NANOS_PER_MS);
         }
     }
 
     /**
-     * The centre is on the front edge of the row. Each north-facing machine extends one cell
-     * west of its master. The south-facing generator's west socket meets the cable at x + 5.
+     * The centre is on the front edge of the row. Each north-facing machine extends one cell west
+     * of its master. The south-facing generator's west socket meets the cable at x + 5.
      */
     private record Lab(BlockPos centre) {
         private BlockPos idleSequencer() {
@@ -449,15 +468,18 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
                 placeMachines(level);
                 return null;
             });
-            BlockPos socket = Site.socket(
-                    generator(), Direction.SOUTH, AdvancedGeneratorCells.PORT_RIGHT_CELL);
+            BlockPos socket =
+                    Site.socket(
+                            generator(), Direction.SOUTH, AdvancedGeneratorCells.PORT_RIGHT_CELL);
             require(socket.equals(idlePrinter().north()), "Unexpected socket at " + socket);
             site.scene.processor.scene.line(socket.west(CABLE_BLOCKS - 1), CABLE_BLOCKS);
 
             var server = site.world.getServer();
             server.waitFor(game -> synthesis(game.overworld()).canSynth(), START_TIMEOUT_TICKS);
-            site.server(level -> require(
-                    synthesis(level).beginSynthesis(null), "Cannot start at " + sequencer()));
+            site.server(level ->
+                    require(
+                            synthesis(level).beginSynthesis(null),
+                            "Cannot start at " + sequencer()));
             // The network refreshes the displayed load only once a second.
             server.waitFor(
                     game -> Site.core(game.overworld(), generator()).loadDemandFePerTick() > 0,
@@ -476,12 +498,19 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
             ProcessorScene.charge(printing);
             printing.setItem(
                     EggPrinterMachine.SLOT_BONE_MEAL, new ItemStack(Items.BONE_MEAL, BONE_MEAL));
-            printing.setItem(EggPrinterMachine.SLOT_SYRINGE,
+            printing.setItem(
+                    EggPrinterMachine.SLOT_SYRINGE,
                     EggPrinterMachine.embryoSyringe(EntityInit.GALLIMIMUS.get()));
-            Bed.MIXED.load(IncubatorFixtures.place(level, incubator()),
-                    MachineDye.NONE, EggPrinterScene.FULL_ENERGY_FE, 0, 0);
+            Bed.MIXED.load(
+                    IncubatorFixtures.place(level, incubator()),
+                    MachineDye.NONE,
+                    EggPrinterScene.FULL_ENERGY_FE,
+                    0,
+                    0);
 
-            dye(level, MachineChainClientGameTest.placeSequencerOnly(level, idleSequencer()),
+            dye(
+                    level,
+                    MachineChainClientGameTest.placeSequencerOnly(level, idleSequencer()),
                     DyeColor.CYAN);
             dye(level, EggPrinterFixtures.place(level, idlePrinter()), DyeColor.ORANGE);
         }
@@ -490,9 +519,11 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
             ProcessorScene.charge(machine);
             machine.setItem(
                     ProcessorBlockEntity.SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
-            machine.setItem(ProcessorBlockEntity.SLOT_TEST_TUBE,
+            machine.setItem(
+                    ProcessorBlockEntity.SLOT_TEST_TUBE,
                     new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
-            machine.setItem(ProcessorBlockEntity.SLOT_INPUT,
+            machine.setItem(
+                    ProcessorBlockEntity.SLOT_INPUT,
                     ProcessorScene.fossil(EntityInit.TYRANNOSAURUS_REX.getId(), Quality.COMMON));
             machine.getFluidTank().fill(0, Fluids.WATER, WATER_MB, false);
         }
@@ -501,8 +532,10 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
             var registries = level.registryAccess();
             var save = machine.saveWithFullMetadata(registries);
             // The Sequencer keeps its body colour at the root. The printer uses the mod compound.
-            var data = machine instanceof SequencerBlockEntity
-                    ? save : save.getCompoundOrEmpty(Constants.MODID);
+            var data =
+                    machine instanceof SequencerBlockEntity
+                            ? save
+                            : save.getCompoundOrEmpty(Constants.MODID);
             new MachineDye(colour, null).save(data);
             machine.loadWithComponents(
                     TagValueInput.create(ProblemReporter.DISCARDING, registries, save));
@@ -544,16 +577,21 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
             require(ready(level), "The lab at " + centre + " is incomplete or stopped");
             BlockPos cable = idlePrinter().north();
             for (int i = 0; i < CABLE_BLOCKS; i++) {
-                require(level.getBlockEntity(cable.west(i)) instanceof ConduitBlockEntity,
+                require(
+                        level.getBlockEntity(cable.west(i)) instanceof ConduitBlockEntity,
                         "Missing cable at " + cable.west(i));
             }
             var source = Site.core(level, generator());
-            require(source.hasFuel() && source.isLit() && source.loadDemandFePerTick() > 0
+            require(
+                    source.hasFuel()
+                            && source.isLit()
+                            && source.loadDemandFePerTick() > 0
                             && source.loadSupplyFePerTick() >= source.loadDemandFePerTick(),
                     "No fuel or insufficient supply at " + generator());
             var machine = synthesis(level);
             var task = machine.tasks().get(SequencerMachine.SYNTHESIS_TASK);
-            require(machine.isSynthesizing() && task.running(),
+            require(
+                    machine.isSynthesizing() && task.running(),
                     "Synthesis stopped at " + sequencer());
             var printing = (EggPrinterBlockEntity) level.getBlockEntity(printer());
             require(printing.tasks().getFirst().running(), "Print stopped at " + printer());
@@ -583,8 +621,10 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
 
         void clear(ServerLevel level) {
             // Remove the complete row without spilling inventory or breaking adjacent parts.
-            int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-                    | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+            int flags =
+                    Block.UPDATE_CLIENTS
+                            | Block.UPDATE_KNOWN_SHAPE
+                            | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
             for (BlockPos pos : cells()) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
             }
@@ -592,7 +632,8 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
 
         void requireEmpty(ServerLevel level) {
             for (BlockPos pos : cells()) {
-                require(level.getBlockState(pos).isAir() && level.getBlockEntity(pos) == null,
+                require(
+                        level.getBlockState(pos).isAir() && level.getBlockEntity(pos) == null,
                         "Expected an empty view at " + pos);
             }
         }
@@ -606,14 +647,26 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
         void checkSince(Work before, String view) {
             long elapsed = tick - before.tick;
             require(elapsed >= WINDOW_TICKS, view + " lasted only " + elapsed + " server ticks");
-            require(generatorTick - before.generatorTick == elapsed,
-                    view + ", generator clock advanced " + (generatorTick - before.generatorTick)
-                            + " of " + elapsed + " ticks");
+            require(
+                    generatorTick - before.generatorTick == elapsed,
+                    view
+                            + ", generator clock advanced "
+                            + (generatorTick - before.generatorTick)
+                            + " of "
+                            + elapsed
+                            + " ticks");
             for (var job : paid.entrySet()) {
                 int worked = job.getValue() - before.paid.get(job.getKey());
-                require(worked == elapsed,
-                        view + ", " + job.getKey() + " worked " + worked
-                                + " of " + elapsed + " ticks");
+                require(
+                        worked == elapsed,
+                        view
+                                + ", "
+                                + job.getKey()
+                                + " worked "
+                                + worked
+                                + " of "
+                                + elapsed
+                                + " ticks");
             }
         }
     }

@@ -226,8 +226,8 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
     private static void goAwayAndComeBack(Loops loops) {
         Site site = loops.site;
         SequencerBlockEntity owner =
-                site.context.computeOnClient(client ->
-                        sequencer(client.level.getBlockEntity(SEQUENCER)));
+                site.context.computeOnClient(
+                        client -> sequencer(client.level.getBlockEntity(SEQUENCER)));
         site.context.runOnClient(client ->
                 require(
                         !owner.isRemoved() && WorkLoops.playing(owner) != null,

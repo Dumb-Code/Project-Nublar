@@ -51,10 +51,12 @@ class FaultSmokeTest {
                         double distance = Math.hypot(panel - eyeX, .5 - eyeZ);
                         double puffAngle = Math.atan2(puff.x - eyeX, puff.z - eyeZ);
                         double puffDistance = Math.hypot(puff.x - eyeX, puff.z - eyeZ);
-                        boolean overlap = Math.abs(angle - puffAngle)
-                                < Math.atan(halfPanel) + Math.atan(.375 / puffDistance);
+                        boolean overlap =
+                                Math.abs(angle - puffAngle)
+                                        < Math.atan(halfPanel) + Math.atan(.375 / puffDistance);
                         if (overlap && Math.abs(angle) < Math.toRadians(25)) {
-                            assertTrue(puffDistance > distance - 1,
+                            assertTrue(
+                                    puffDistance > distance - 1,
                                     "eye " + eyeX + ", " + eyeZ + " and panel " + panel);
                         }
                     }

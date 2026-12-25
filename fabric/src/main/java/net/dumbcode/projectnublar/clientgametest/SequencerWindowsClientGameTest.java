@@ -193,8 +193,8 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
 
     private static void clickAddDonor(Playtest test) {
         var box =
-                test.context.computeOnClient(client ->
-                        donorRow(client, "Add donor (").getRectangle());
+                test.context.computeOnClient(
+                        client -> donorRow(client, "Add donor (").getRectangle());
         test.click(box);
     }
 
