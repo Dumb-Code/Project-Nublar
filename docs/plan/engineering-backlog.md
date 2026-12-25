@@ -3854,7 +3854,7 @@ F1.14 repairs the faults that the audit of 2026-12-22 and the playtests of 0.0.3
 - The work of the lab while the player is away (F1.15).
 - Fence posts and wires. They break at once, as today (F32), and F3.2 builds their repairs.
 - Feeders (F3.5) and gates (F3.3). Their own packages follow the same rules.
-- The repair of the fence post that brings back an old save of its chunk. F2.2 has it. F1.14 only checks it.
+- The repair of the fence post that brings back an old save of its chunk. F2.2 built it, and it is in m1/fossil-to-egg.
 
 #### Scope
 
