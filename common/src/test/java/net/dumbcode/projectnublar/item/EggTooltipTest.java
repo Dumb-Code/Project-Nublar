@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -139,7 +140,8 @@ class EggTooltipTest {
                 List.of(edit("tamability", -30), edit("heat_resistance", 26), edit("agility", -20)),
                 lines.subList(5, 8));
         assertEquals(
-                List.of(colour("stripe", "Stripe"), colour("belly", "Belly"), colour("dot", "Dot")),
+                // A cow has no colour layers, so the names give the order.
+                List.of(colour("a", "A"), colour("b", "B"), colour("belly", "Belly")),
                 lines.subList(9, 12));
         assertEquals(
                 List.of(
@@ -148,6 +150,20 @@ class EggTooltipTest {
                         Component.translatable(
                                 EGG + "donor", EntityTypes.SHEEP.getDescription(), 6L)),
                 lines.subList(13, 15));
+    }
+
+    @Test
+    void theColoursFollowTheListOfTheSequencer() {
+        var genome = editedEgg();
+        var known = new ArrayList<BaseSpecies.ColourLayer>();
+        for (String id : List.of("belly", "dot", "stripe")) {
+            known.add(new BaseSpecies.ColourLayer(VariantLayer.ownSet(id), null));
+        }
+        var species = new BaseSpecies(true, false, false, List.of(), known);
+        var layers = EggTooltip.sortedLayers(genome, species);
+        assertEquals(
+                List.of("stripe", "belly", "dot", "a", "b", "c", "d", "e", "f", "g"),
+                layers.stream().map(VariantLayer::layer).toList());
     }
 
     private static Component edit(String gene, long value) {

@@ -303,12 +303,15 @@ public final class EggTooltip {
         }
     }
 
-    /** Uses the Sequencer order, then the save order for colours outside the current palette. */
     private static List<VariantLayer> sortedLayers(DinoData genome) {
+        var type = genome.getBaseDino();
+        return sortedLayers(genome, BaseSpecies.of(type, Dinosaur.speciesProjection(type)));
+    }
+
+    /** Uses the Sequencer order, then the save order for colours outside the current palette. */
+    static List<VariantLayer> sortedLayers(DinoData genome, BaseSpecies species) {
         var layers = new ArrayList<>(genome.layerColours().keySet());
         if (layers.size() > 1) {
-            var type = genome.getBaseDino();
-            var species = BaseSpecies.of(type, Dinosaur.speciesProjection(type));
             var order = EditRules.colourLayers(genome, species);
             layers.sort(
                     Comparator.comparingInt(
