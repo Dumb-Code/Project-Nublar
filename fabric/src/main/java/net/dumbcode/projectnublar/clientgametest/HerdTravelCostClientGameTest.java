@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.LongStream;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -230,7 +231,7 @@ public final class HerdTravelCostClientGameTest implements FabricClientGameTest 
             if (name != null) {
                 ClientGameTestScreenshots.capture(
                         this.context,
-                        "f22_travel_" + this.world.substring(0, 4).toLowerCase() + "_" + size);
+                        "f22_travel_" + this.world.substring(0, 4).toLowerCase(Locale.ROOT) + "_" + size);
             }
             double walked = walkedFrom(start);
             require(
