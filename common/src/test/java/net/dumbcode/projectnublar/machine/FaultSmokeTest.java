@@ -28,7 +28,8 @@ class FaultSmokeTest {
             FaultSmoke.send(BlockPos.ZERO, far, -6 * x, 1.62, 1 - 6 * z, puff);
             double right = -z * puff.x + x * (puff.z - 1);
             assertEquals(degrees % 90 == 0 ? 2 : 2.414214, right, EPSILON);
-            assertEquals(0, x * puff.x + z * (puff.z - 1), EPSILON);
+            // One block behind the panels, so that none in the row has smoke before it.
+            assertEquals(1, x * puff.x + z * (puff.z - 1), EPSILON);
         }
     }
 
@@ -39,7 +40,7 @@ class FaultSmokeTest {
         double horizontal = Math.hypot(.5, across + .5);
         double right = (-puff.x * (across + .5) - (puff.z - 1) * .5) / horizontal;
         assertEquals(expected, right, EPSILON);
-        assertEquals(0, -.5 * puff.x + (across + .5) * (puff.z - 1), EPSILON);
+        assertEquals(1, (-.5 * puff.x + (across + .5) * (puff.z - 1)) / horizontal, EPSILON);
         assertEquals(3.2, puff.y, EPSILON);
         // Even the largest puff starts to the right of the Processor bar.
         assertTrue(right - .375 > 0);
@@ -52,7 +53,7 @@ class FaultSmokeTest {
             double across = Math.sqrt(distance * distance - 1.12 * 1.12);
             var puff = new Puff();
             FaultSmoke.send(BlockPos.ZERO, far, .5 + across, 1.62, .5, puff);
-            assertEquals(0, puff.x, EPSILON);
+            assertEquals(-1, puff.x, EPSILON);
             assertEquals(2.2, puff.y, EPSILON);
             assertEquals(distance == 2 ? -0.972909 : -1, puff.z, EPSILON);
         }

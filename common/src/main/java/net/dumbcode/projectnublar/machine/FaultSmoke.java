@@ -36,6 +36,12 @@ final class FaultSmoke {
     private static final double MAX_GAP = 1;
     private static final double PANEL_ABOVE_TOP = 0.5;
     /**
+     * How far behind the panels a puff starts, seen from the player, in blocks. The panels hide
+     * what is behind them, so in a tight row the smoke never covers the panel of the next machine.
+     * A start value: more than the radius of a particle and its drift.
+     */
+    private static final double BEHIND_PANEL = 1;
+    /**
      * How far above the top of the machine a puff starts, in blocks. A start value: vanilla's
      * lava fizz starts its smoke 0.2 above the block.
      */
@@ -120,7 +126,10 @@ final class FaultSmoke {
         }
     }
 
-    /** Places the puff to the viewer's right, away from the left-aligned bars. */
+    /**
+     * Places the puff to the viewer's right, away from the left-aligned bars, and behind the
+     * panels of a row of machines.
+     */
     static void send(BlockPos master, BlockPos far, double eyeX, double eyeY, double eyeZ,
             PuffSink particles) {
         double x = (master.getX() + far.getX() + 1) / 2.0;
@@ -131,6 +140,8 @@ final class FaultSmoke {
         double across = Math.hypot(dx, dz);
         double rightX = across == 0 ? 1 : -dz / across;
         double rightZ = across == 0 ? 0 : dx / across;
+        double awayX = rightZ;
+        double awayZ = -rightX;
 
         // Project the two sides of the footprint onto the same horizontal axis as the puff.
         int width = Math.abs(far.getX() - master.getX()) + 1;
@@ -140,7 +151,8 @@ final class FaultSmoke {
                 Math.abs(top + HEIGHT_ABOVE_TOP - eyeY));
         double halfPanel = Math.hypot(across, rise) * HALF_WIDTH_PER_BLOCK;
         double offset = Math.min(halfPanel + PARTICLE_RADIUS, edge + MAX_GAP);
-        particles.send(x + rightX * offset, top + HEIGHT_ABOVE_TOP, z + rightZ * offset,
+        particles.send(x + rightX * offset + awayX * BEHIND_PANEL, top + HEIGHT_ABOVE_TOP,
+                z + rightZ * offset + awayZ * BEHIND_PANEL,
                 PARTICLES_PER_PUFF, 0, 0, 0, PUFF_SPEED);
     }
 
