@@ -222,14 +222,16 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
         List<ScreenRectangle> names =
                 test.context.computeOnClient(client -> {
                     List<ScreenRectangle> found = new ArrayList<>();
-                    Playtest.frame(client).state().forEachText(text -> {
-                        ScreenRectangle place = text.bounds();
-                        if (GuiProbe.drawnText(text).value().equals(layer)
-                                && place != null
-                                && list.overlaps(place)) {
-                            found.add(place);
-                        }
-                    });
+                    Playtest.frame(client)
+                            .state()
+                            .forEachText(text -> {
+                                ScreenRectangle place = text.bounds();
+                                if (GuiProbe.drawnText(text).value().equals(layer)
+                                        && place != null
+                                        && list.overlaps(place)) {
+                                    found.add(place);
+                                }
+                            });
                     return found;
                 });
         require(names.size() == 1, "The layer " + layer + " is in view at " + names);
