@@ -3,8 +3,12 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -15,6 +19,7 @@ import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.lwjgl.glfw.GLFW;
 
@@ -28,6 +33,10 @@ import org.lwjgl.glfw.GLFW;
  * <p>{@code f15b_colour_no_donor} shows the purple base with natural detail colours. {@code
  * f15b_colour_wolf_ten} shows a faint Wolf tint on the unpainted layers. {@code
  * f15b_colour_wolf_fifty} shows a stronger Wolf tint with the same purple base.
+ *
+ * <p>{@code f114_wolf_coats} shows one unpainted Brachiosaurus with 50 % of four Wolf coats, from
+ * left to right Black, Spotted, Pale and Snowy (F1.14, P40). Each is easy to tell from the one
+ * beside it: Spotted is brown beside the dark gray of Black, and Snowy is whiter than Pale.
  */
 public final class F15bAnimalColourClientGameTest implements FabricClientGameTest {
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
@@ -43,6 +52,17 @@ public final class F15bAnimalColourClientGameTest implements FabricClientGameTes
     private static final int OPACITY_SLIDER = 1;
     private static final int TINT_STRENGTH_SLIDER = 2;
     private static final int COLOUR_SLIDER_COUNT = 3;
+
+    /** The coats of the sheet; each two that follow each other were hard to tell apart. */
+    private static final List<String> COATS = List.of("black", "spotted", "pale", "snowy");
+
+    private static final int COAT_SHARE = 50;
+
+    /**
+     * The least difference of a pair, as a share of the difference between Black and Pale. By their
+     * colours a pair has 0.3 or more now and had 0.05 before the change.
+     */
+    private static final double LEAST_COAT_SHARE = 0.15;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -63,6 +83,7 @@ public final class F15bAnimalColourClientGameTest implements FabricClientGameTes
                 checkSliders(test);
                 test.close();
                 checkDonors(test, drive, plain);
+                checkWolfCoats(test, type);
             }
         }
     }
@@ -160,6 +181,38 @@ public final class F15bAnimalColourClientGameTest implements FabricClientGameTes
                         Objects.equals(baseTint, EditPreviewClientGameTest.tint(frame)),
                         "Wolf changed the player's base colour"));
         return picture(test, name);
+    }
+
+    /** Loads the same animal with each coat and compares the pictures of its preview. */
+    private static void checkWolfCoats(Playtest test, EntityType<?> type) {
+        DriveData drive = Playtest.sample(EditToHatchClientGameTest.colourDrive(), type, 1.0);
+        for (String coat : COATS) {
+            DNAData sample = new DNAData();
+            sample.setEntityType(EntityTypes.WOLF);
+            sample.setVariant("minecraft:" + coat);
+            sample.setDnaPercentage(1.0);
+            drive = drive.withSample(sample);
+        }
+        List<BufferedImage> pictures = new ArrayList<>();
+        for (String coat : COATS) {
+            var donor = new DinoData.EntityInfo(EntityTypes.WOLF, "minecraft:" + coat);
+            var genome = Playtest.genome(type);
+            genome.setBasePercentage(100 - COAT_SHARE);
+            genome.addEntity(donor, COAT_SHARE);
+            test.load(drive, genome);
+            test.syncGenome(data -> data.getEntityPercentage(donor) == COAT_SHARE);
+            pictures.add(picture(test, "f114_wolf_coat_" + coat));
+        }
+        Path last = ClientGameTestScreenshots.capture(test.context, "f114_wolf_coats_screen");
+        PictureSheet.beside(last, "f114_wolf_coats", pictures.toArray(BufferedImage[]::new));
+        long wide = distance(pictures.get(0), pictures.get(2));
+        require(wide > 0, "A Wolf coat does not colour the animal");
+        for (int pair = 0; pair < COATS.size(); pair += 2) {
+            double share = (double) distance(pictures.get(pair), pictures.get(pair + 1)) / wide;
+            require(
+                    share >= LEAST_COAT_SHARE,
+                    COATS.get(pair) + " and " + COATS.get(pair + 1) + " look alike: " + share);
+        }
     }
 
     private static BufferedImage picture(Playtest test, String name) {

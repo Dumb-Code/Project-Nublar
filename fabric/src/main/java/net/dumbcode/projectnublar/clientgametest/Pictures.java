@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import com.geckolib.constant.dataticket.DataTicket;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import java.awt.image.BufferedImage;
@@ -38,6 +39,10 @@ import org.joml.Vector4f;
 final class Pictures {
     /** A channel difference above this counts as a changed pixel. */
     static final int CHANGE = 24;
+
+    /** The machine renderer's own ticket: true for the whole model, false for cracks alone. */
+    private static final DataTicket<Boolean> DRAWS_BODY =
+            DataTicket.create("projectnublar_machine_draw_model", Boolean.class);
 
     private Pictures() {
         throw new AssertionError("No instances");
@@ -157,6 +162,35 @@ final class Pictures {
     }
 
     /**
+     * Returns the sprites of those item faces that the game draws in its later pass for clear
+     * faces. Client thread only.
+     */
+    static Set<Identifier> submittedClearSprites(Minecraft client, BlockPos pos) {
+        return ItemQuads.sprites(
+                submittedItems(client, pos).quads.stream()
+                        .filter(quad -> quad.materialInfo().layer().translucent())
+                        .toList());
+    }
+
+    /**
+     * Returns the number of item faces that the block entity's renderer submits in this frame, so
+     * that a check can tell an item that is drawn twice from one that is drawn once. Client thread
+     * only.
+     */
+    static int submittedItemFaces(Minecraft client, BlockPos pos) {
+        return submittedItems(client, pos).quads.size();
+    }
+
+    /**
+     * Returns the corners of the item faces that the block entity's renderer submits in this frame,
+     * in blocks from the block's own corner; an empty list when it submits none. Client thread
+     * only.
+     */
+    static List<Vec3> submittedItemCorners(Minecraft client, BlockPos pos) {
+        return submittedItems(client, pos).corners.stream().map(Vec3::new).toList();
+    }
+
+    /**
      * Returns the box that the faces of the items which the block entity's renderer submits in this
      * frame cover in a picture of the game camera's view, {@code width} by {@code height} pixels.
      * Client thread only.
@@ -196,6 +230,24 @@ final class Pictures {
                 (int) Math.floor(top),
                 (int) Math.ceil(right),
                 (int) Math.ceil(bottom));
+    }
+
+    /**
+     * Returns true while a machine's renderer draws the machine's body in this frame, also in the
+     * ticks after the block model has it back. False says that the renderer draws nothing, or only
+     * what lies on the block model, such as the ghost egg. Client thread only.
+     */
+    static boolean rendererDrawsBody(Minecraft client, BlockPos pos) {
+        BlockEntity entity = client.level.getBlockEntity(pos);
+        require(entity != null, "No block entity at " + pos);
+        var state =
+                client.getBlockEntityRenderDispatcher()
+                        .tryExtractRenderState(
+                                entity,
+                                client.getDeltaTracker().getGameTimeDeltaPartialTick(false),
+                                null,
+                                true);
+        return state != null && Boolean.TRUE.equals(state.getGeckolibData(DRAWS_BODY));
     }
 
     private static ItemCollector submittedItems(Minecraft client, BlockPos pos) {

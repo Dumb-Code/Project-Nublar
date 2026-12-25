@@ -66,6 +66,9 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
     private static final int LEFT = GLFW.GLFW_MOUSE_BUTTON_LEFT;
     private static final int LOSS = 0xFFE08080;
     private static final int ROWS = 6;
+
+    /** How far over its box a colour slider still takes a press. */
+    private static final int GRAB_ABOVE = 3;
     private static final String MAKE_SURE = "Make sure (1 slot)";
 
     @Override
@@ -446,12 +449,15 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
                                 .findFirst()
                                 .orElseThrow());
         int value = test.context.computeOnClient(client -> slider.value());
+        // The slider's grab area reaches over the last 3 of the 9 rows of its name (P37).
         test.context.runOnClient(client ->
                 require(
-                        !slider.isMouseOver(slider.getX() + 5, slider.getY() - 2),
-                        "Colour slider takes its name row"));
+                        !slider.isMouseOver(slider.getX() + 5, slider.getY() - GRAB_ABOVE - 1)
+                                && slider.isMouseOver(
+                                        slider.getX() + 5, slider.getY() - GRAB_ABOVE),
+                        "Colour slider takes the letters of its name"));
         var box = test.context.computeOnClient(client -> slider.getRectangle());
-        test.click(value > 50 ? box.left() + 2 : box.right() - 2, box.top() - 2);
+        test.click(value > 50 ? box.left() + 2 : box.right() - 2, box.top() - GRAB_ABOVE - 2);
         clickPreview(test);
         test.check(frame ->
                 require(

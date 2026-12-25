@@ -29,6 +29,7 @@ import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -51,6 +52,26 @@ import net.minecraft.world.phys.Vec3;
 /**
  * F1.8 I2. The five stages of the build, their outlines, two full beds and a turn. The world
  * pictures use P2's studio and clock. Only the machine on the stage changes.
+ *
+ * <p>F1.14 ({@link IncubatorArmScenes}). What to look for:
+ *
+ * <ul>
+ *   <li>{@code f114_p22_outline_screen}: the black outline goes round the screen plate on the
+ *       tower. No part of the plate stands out of it (P22).
+ *   <li>{@code f114_p24_turn_000} to {@code _154}: each tick of a turn from the front. The arm gets
+ *       lighter and darker a little at a time, with no picture that is much brighter or darker than
+ *       those beside it (P24).
+ *   <li>{@code f114_p25_elbow_<tick>_outside} and {@code _inside}: the elbow from near, where the
+ *       forearm meets the upper arm. Each side shows one plain surface with no flicker pattern of
+ *       two textures in one plane (P25).
+ *   <li>{@code f114_p23_wide_<tick>} and {@code f114_p23_turn_<tick>}: three Incubators side by
+ *       side, the arm of the middle one at work. No part of it is in the glass dome of the machines
+ *       at its left and right (P23). Behind and in front of a machine the claw may reach into the
+ *       next dome, as the lead decided, so no picture shows that.
+ *   <li>{@code f114_p26_before} and {@code f114_p26_moved_01} to {@code _71}: the claw holds an
+ *       egg, then the egg lies at the other end of the bed and turns to its rest there, a little in
+ *       each picture, while the arm goes back. It never stands on its tip and never jumps (P26).
+ * </ul>
  */
 public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGameTest {
     static final WindowSize WINDOW = new WindowSize(1280, 960, 2);
@@ -65,6 +86,10 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
     private static final List<Integer> FIRST = List.of(10, 30, 65, 80, 90, 120, 150);
     private static final List<Integer> CHAIN = List.of(5, 20, 35);
     private static final int HOLD_SOUND_TICKS = 60;
+
+    /** The hum fades for 40 ticks, and the client looks for work every 10. */
+    private static final int END_SOUND_TICKS = 100;
+
     private static final int TURN_DUE = 6000;
     private static final int FINISHED = 31;
     private static final int WITH_TOWER = 15;
@@ -81,6 +106,7 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
                 build(scene);
                 listen(scene);
                 beds(scene);
+                IncubatorArmScenes.run(scene);
                 turns(scene);
             }
         }
@@ -102,6 +128,11 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         scene.context.waitFor(client -> ready.test(machine(client)), TIMEOUT);
     }
 
+    /** Returns true while the player sees the lid move. */
+    private static boolean lidMoves(IncubatorBlockEntity client) {
+        return client.lid().moving(ClientClock.ticks(client.getLevel(), 0));
+    }
+
     /** The spots of ArmSweepTest. The first three of THREE are spread across the tray. */
     enum Bed {
         EMPTY,
@@ -110,7 +141,10 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         THREE,
         MIXED,
         ROUND,
-        TURN;
+        TURN,
+
+        /** One due egg. To turn it, the elbow comes as near to the next dome as it may. */
+        WIDE;
 
         private static final List<Species> MODELS =
                 List.of(
@@ -125,7 +159,7 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         int count() {
             return switch (this) {
                 case EMPTY, LEAVES -> 0;
-                case SINGLE -> 1;
+                case SINGLE, WIDE -> 1;
                 case THREE -> 3;
                 case MIXED, ROUND, TURN -> EGG_PLACES;
             };
@@ -140,10 +174,18 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         }
 
         private int shape(int place) {
-            return this == ROUND ? EggShapes.ROUND : index(place) % MODELS.size();
+            return switch (this) {
+                case ROUND -> EggShapes.ROUND;
+                case WIDE -> EggShapes.TALL_3;
+                default -> index(place) % MODELS.size();
+            };
         }
 
         EggSpot spot(int place) {
+            if (this == WIDE) {
+                // ArmClearanceTest: at 52 degrees the arm has no room beside the next dome.
+                return EggSpot.of(10.5F, -2.5F, 53, 0, shape(place));
+            }
             int i = index(place);
             int yaw = this == ROUND && i == 3 ? 45 : YAW.get(i);
             return EggSpot.of(
@@ -181,7 +223,7 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
             added.remove("arm");
             added.putBoolean("lid_up", false);
             added.putInt("plant_matter", this == EMPTY ? 0 : 100);
-            added.putInt("drain", 0);
+            added.putInt("drain_milli", 0);
             added.putInt("run_ticks", BASE_TICKS);
             dye.save(added);
             save.putIntArray("task_progress", ticks);
@@ -198,6 +240,9 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         }
 
         private int waitTicks(int place) {
+            if (this == WIDE) {
+                return TURN_DUE - 1;
+            }
             if (this != TURN) {
                 return 0;
             }
@@ -264,12 +309,7 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
         scene.world.getConnection().waitForClientboundPackets();
         scene.context.waitForScreen(IncubatorScreen.class);
         scene.input.parkMouse();
-        await(
-                scene,
-                client ->
-                        client.screenOpen()
-                                && client.lid().up()
-                                && !client.lid().moving(client.getLevel().getGameTime()));
+        await(scene, client -> client.screenOpen() && client.lid().up() && !lidMoves(client));
     }
 
     private static void build(EggPrinterScene scene) {
@@ -362,11 +402,7 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
                             screen, name + "_pair", Pictures.read(screen), Pictures.read(nest));
                 }
             }
-            await(
-                    scene,
-                    client ->
-                            !client.lid().up()
-                                    && !client.lid().moving(client.getLevel().getGameTime()));
+            await(scene, client -> !client.lid().up() && !lidMoves(client));
         }
         above(scene, "f18_i02_top", 5.5, 36);
         above(scene, "f18_i02_top_near", 5.25, 36);
@@ -483,7 +519,7 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
                 scene,
                 client ->
                         !client.lid().up()
-                                && !client.lid().moving(client.getLevel().getGameTime())
+                                && !lidMoves(client)
                                 && Math.abs(client.eggSpin(3) - 180) < ScreenFrames.TOLERANCE);
         scene.picture("f18_i02_rest");
     }
@@ -507,7 +543,7 @@ public final class IncubatorBuildAndTurnClientGameTest implements FabricClientGa
                     .runOnServer(
                             server -> scene.frames.machine(server).setItem(0, ItemStack.EMPTY));
             await(scene, client -> !client.isActive());
-            scene.context.waitFor(client -> !sound.playing(client), HOLD_SOUND_TICKS);
+            scene.context.waitFor(client -> !sound.playing(client), END_SOUND_TICKS);
             scene.context.runOnClient(
                     client -> require(sound.starts() == 1, "Hum restarted at stop"));
         }

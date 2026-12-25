@@ -51,6 +51,7 @@ import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -58,11 +59,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.Util;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -71,6 +75,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * F1.8 I1. The Incubator through its open menu, from the first plant matter to an egg ready or
  * dead. The five approved panels go to the left of the matching live views. The other pictures show
  * the mouse gestures, the gauges, the two long-run readings and the narrow window.
+ *
+ * <p>F1.14 P49: while the screen is open, the item's own tooltip has the lines of the picture
+ * {@code f18_i01_hover}, with the time left. Mods such as Iceberg draw these lines.
  */
 public final class IncubatorScreenClientGameTest implements FabricClientGameTest {
     private static final String PREFIX = "f18_i01_";
@@ -507,7 +514,12 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
         private void checkpoint(ScreenFrames frames, int ticks, int percent, String left) {
             change(machine -> load(machine, 100, 1000, ticks - 4, 0));
             frames.step(4);
-            frames.restoreClock();
+            long now = frames.gameTime();
+            context.runOnClient(client -> {
+                // A frozen frame shows the end of its tick, and the clock then keeps this time.
+                ClientTime.set(client.level, now - 1);
+                ClientClock.now(client.level, 1);
+            });
             change(machine ->
                     require(
                             IncubatorFixtures.progress(machine, 0) == ticks,
@@ -523,9 +535,9 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                 var clock = screen(client).getMenu().incubator().clock(0);
                 require(
                         clock.runTimeTicks() == BASE_RUN
-                                && clock.ticksAt(client.level.getGameTime()) == ticks,
+                                && clock.ticksAt(ClientClock.ticks(client.level, 0)) == ticks,
                         "Client clock at "
-                                + client.level.getGameTime()
+                                + ClientClock.ticks(client.level, 0)
                                 + " for "
                                 + ticks
                                 + ": "
@@ -554,6 +566,10 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                 require(
                         lines.size() >= 4 && lines.subList(0, 3).equals(start),
                         "Expected " + start + " first on the egg, got " + lines);
+                List<String> own = itemLines(client);
+                require(
+                        own.containsAll(start) && own.contains(PROMPT) != shift,
+                        "The item's own tooltip has " + own + ", not " + start);
                 if (shift) {
                     require(
                             !lines.contains(PROMPT)
@@ -569,6 +585,17 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                             "Wrong DNA prompt or extra lines: " + lines);
                 }
             });
+        }
+
+        /** Returns the tooltip that the egg on the bed gives to any code that asks the item. */
+        private static List<String> itemLines(Minecraft client) {
+            ItemStack egg = screen(client).getMenu().getSlot(0).getItem();
+            return egg
+                    .getTooltipLines(
+                            Item.TooltipContext.of(client.level), client.player, TooltipFlag.NORMAL)
+                    .stream()
+                    .map(Component::getString)
+                    .toList();
         }
 
         void gestures() {
@@ -922,7 +949,7 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
         save.putInt("unfed_ticks", 0);
         var added = save.getCompoundOrEmpty(Constants.MODID);
         added.putInt("plant_matter", units);
-        added.putInt("drain", 0);
+        added.putInt("drain_milli", 0);
         if (stall > 0) {
             added.getListOrEmpty("eggs").getCompoundOrEmpty(0).putInt("stall", stall);
         }

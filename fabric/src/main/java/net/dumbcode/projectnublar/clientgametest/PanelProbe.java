@@ -22,16 +22,26 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /**
  * What a machine's renderer submits for its floating status panel in one frame, read through the
  * same render-state extraction and submission that the frame uses: the text lines, and the corners
- * of the frame and of the bar fills in the pose of the master cell's corner. Client thread only.
+ * of the frame, the bars and the bar fills in the pose of the master cell's corner. Client thread
+ * only.
  */
 final class PanelProbe extends SubmitNodeStorage {
     private static final RenderType FRAME = RenderTypes.text(MachineSprites.STATUS_PANEL_TEXTURE);
     private static final RenderType FILL = RenderTypes.text(MachineSprites.PANEL_BAR_FILL_TEXTURE);
+    private static final RenderType TRACK =
+            RenderTypes.text(MachineSprites.PANEL_BAR_TRACK_TEXTURE);
     private static final int TEXT_ORDER = 1;
+
+    /** The rows of a line between which a small letter of the game's font lies. */
+    private static final float LETTER_TOP = 2F;
+
+    private static final float LETTER_BOTTOM = 7F;
 
     /** The ticks for which an issue line must stay as it is: about one second. */
     private static final int ISSUE_HOLD_TICKS = 20;
@@ -41,6 +51,12 @@ final class PanelProbe extends SubmitNodeStorage {
 
     /** The frame's vertices. Empty when no panel is drawn. */
     final List<Vertex> frame = new ArrayList<>();
+
+    /** One small letter for each text line, in the order of the lines. */
+    final List<Letter> letters = new ArrayList<>();
+
+    /** The vertices of the bars, with their empty part. */
+    final List<Vertex> track = new ArrayList<>();
 
     /** The vertices of the bar fills. */
     final List<Vertex> fill = new ArrayList<>();
@@ -147,29 +163,6 @@ final class PanelProbe extends SubmitNodeStorage {
         return area;
     }
 
-    /**
-     * Returns the angle in radians between the frame's highest and lowest corner, seen from the
-     * eye: the panel's height on the screen. The vertices are relative to the master's corner.
-     */
-    double frameAngle(BlockPos master, Vec3 eye) {
-        require(!this.frame.isEmpty(), "No status panel frame was drawn at " + master);
-        Vertex top = this.frame.getFirst();
-        Vertex bottom = this.frame.getFirst();
-        for (Vertex vertex : this.frame) {
-            if (vertex.position().y > top.position().y) {
-                top = vertex;
-            }
-            if (vertex.position().y < bottom.position().y) {
-                bottom = vertex;
-            }
-        }
-        Vec3 corner = Vec3.atLowerCornerOf(master);
-        Vec3 up = corner.add(top.position()).subtract(eye);
-        Vec3 down = corner.add(bottom.position()).subtract(eye);
-        double cosine = up.dot(down) / (up.length() * down.length());
-        return Math.acos(Math.clamp(cosine, -1.0, 1.0));
-    }
-
     @Override
     public void submitCustomGeometry(
             PoseStack pose, RenderType type, CustomGeometryRenderer renderer) {
@@ -178,6 +171,8 @@ final class PanelProbe extends SubmitNodeStorage {
             renderer.render(pose.last(), new Recorder(this.frame));
         } else if (type.equals(FILL)) {
             renderer.render(pose.last(), new Recorder(this.fill));
+        } else if (type.equals(TRACK)) {
+            renderer.render(pose.last(), new Recorder(this.track));
         }
     }
 
@@ -201,8 +196,23 @@ final class PanelProbe extends SubmitNodeStorage {
                 int background,
                 int outlineColor) {
             lines.add(GuiProbe.string(text));
+            Matrix4f place = pose.last().pose();
+            letters.add(
+                    new Letter(
+                            new Vec3(place.transformPosition(x, y + LETTER_TOP, 0, new Vector3f())),
+                            new Vec3(
+                                    place.transformPosition(
+                                            x, y + LETTER_BOTTOM, 0, new Vector3f()))));
         }
     }
+
+    /**
+     * The two ends of the height of a small letter such as "x".
+     *
+     * @param top its top in the pose of the master's corner
+     * @param bottom its bottom in the same pose
+     */
+    record Letter(Vec3 top, Vec3 bottom) {}
 
     /**
      * One submitted vertex.

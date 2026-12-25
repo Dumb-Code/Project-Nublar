@@ -179,7 +179,11 @@ public final class PlacedEggHatchClientGameTest implements FabricClientGameTest 
         Set<Identifier> sprites =
                 crack == null
                         ? Set.of(egg.sprite("shell"), egg.sprite("stamp"))
-                        : Set.of(egg.sprite("shell"), egg.sprite("stamp"), egg.sprite(crack));
+                        : Set.of(
+                                egg.sprite("shell"),
+                                egg.sprite("stamp"),
+                                egg.sprite(crack),
+                                egg.sprite(crack + "_highlight"));
         scene.faces(List.of(egg)).getFirst().requireSprites(sprites);
     }
 

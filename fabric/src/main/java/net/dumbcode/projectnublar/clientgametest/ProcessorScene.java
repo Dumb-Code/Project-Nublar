@@ -24,6 +24,8 @@ import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.MachineTask;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -32,12 +34,15 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.lwjgl.glfw.GLFW;
@@ -62,6 +67,10 @@ final class ProcessorScene {
     private static final int AWAY = 2;
     private static final int SETTLE_TICKS = 5;
     private static final int RUN_END_TIMEOUT_TICKS = 60;
+
+    /** Ticks that a run may take to begin when it is paid by hand. */
+    private static final int SPARE_TICKS = 40;
+
     private static final String BYPRODUCT_WEIGHT = "processor.byproduct_weight.";
 
     final ClientGameTestContext context;
@@ -139,30 +148,85 @@ final class ProcessorScene {
     }
 
     /**
-     * Moves the run of the machine in the frozen world to an exact progress, one paid tick of the
-     * machine at a time, and leaves a full buffer. A real run would take up to four minutes.
+     * Moves the run of the machine in the frozen world to an exact progress ({@link #payRunTo}). A
+     * real run would take up to four minutes.
      */
     void advanceRunTo(int progressTicks) {
-        this.world
-                .getServer()
-                .runOnServer(server -> {
-                    var level = server.overworld();
-                    var processor = machine(level, MASTER);
-                    require(level.tickRateManager().isFrozen(), "Freeze the ticks first");
-                    int start = ProcessorFixtures.progress(processor);
-                    require(
-                            start > 0 && start <= progressTicks,
-                            "The run is at tick " + start + ", not before " + progressTicks);
-                    for (int tick = start; tick < progressTicks; tick++) {
-                        charge(processor);
-                        MachineBlockEntity.serverTick(
-                                level, MASTER, processor.getBlockState(), processor);
-                    }
-                    charge(processor);
-                    require(
-                            ProcessorFixtures.progress(processor) == progressTicks,
-                            "The run stopped at tick " + ProcessorFixtures.progress(processor));
-                });
+        change(processor ->
+                require(
+                        ProcessorFixtures.progress(processor) > 0,
+                        "The run to tick " + progressTicks + " has not begun"));
+        payRunTo(MASTER, 0, progressTicks);
+    }
+
+    /**
+     * Moves a run of any machine in the frozen world to an exact progress, one paid tick of the
+     * machine at a time, leaves a full buffer, and waits until the player's game shows exactly this
+     * progress.
+     *
+     * <p>The frozen game time stands still while the ticks are paid, so the clock of the run, from
+     * which the client reads the progress, stays at the start of the run. A save and a load of the
+     * machine before the last paid tick stop that clock, as a load of the world does, and the last
+     * tick makes a new one at the paid progress.
+     *
+     * @param master the machine's master cell
+     * @param task the index of the run's task
+     * @param progressTicks the progress to stop at
+     */
+    void payRunTo(BlockPos master, int task, int progressTicks) {
+        RunClock clock =
+                this.world
+                        .getServer()
+                        .computeOnServer(server -> {
+                            ServerLevel level = server.overworld();
+                            require(level.tickRateManager().isFrozen(), "Freeze the ticks first");
+                            MachineBlockEntity machine = ScreenFrames.machine(level, master);
+                            payTicks(level, machine, task, progressTicks);
+                            this.world
+                                    .getConnection()
+                                    .getServerPlayer()
+                                    .connection
+                                    .send(machine.getUpdatePacket());
+                            return machine.clock(task);
+                        });
+        this.world.getConnection().waitForClientboundPackets();
+        this.context.waitFor(client ->
+                client.level.getBlockEntity(master) instanceof MachineBlockEntity machine
+                        && machine.clock(task).equals(clock));
+        // A frozen frame shows the end of its tick.
+        long shown = clock.edgeGameTime() + progressTicks - clock.ticksAtEdge();
+        this.context.runOnClient(client -> ClientTime.set(client.level, shown - 1));
+    }
+
+    private static void payTicks(
+            ServerLevel level, MachineBlockEntity machine, int task, int progressTicks) {
+        MachineTask run = machine.tasks().get(task);
+        int start = run.progressTicks();
+        require(
+                start <= progressTicks,
+                "The run is at tick " + start + ", not before " + progressTicks);
+        boolean isLoadedAgain = false;
+        int most = progressTicks - start + SPARE_TICKS;
+        for (int tick = 0; tick < most && run.progressTicks() < progressTicks; tick++) {
+            if (!isLoadedAgain && run.progressTicks() == progressTicks - 1) {
+                isLoadedAgain = true;
+                var registries = level.registryAccess();
+                machine.loadWithComponents(
+                        TagValueInput.create(
+                                ProblemReporter.DISCARDING,
+                                registries,
+                                machine.saveWithFullMetadata(registries)));
+            }
+            charge(machine);
+            MachineBlockEntity.serverTick(
+                    level, machine.getBlockPos(), machine.getBlockState(), machine);
+        }
+        charge(machine);
+        require(
+                run.progressTicks() == progressTicks
+                        && machine.clock(task).running()
+                        && machine.clock(task).ticksAt(level.getGameTime()) == progressTicks,
+                "The run stopped at tick " + run.progressTicks() + " with " + machine.clock(task));
     }
 
     /**

@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
@@ -27,6 +28,8 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -76,6 +79,9 @@ import net.minecraft.world.level.material.Fluids;
  *       is in the picture.
  *   <li>{@code f14b_p09_stacked_tubes.png}: the first output slot holds a stack of two filled
  *       Tyrannosaurus DNA tubes after both fossils have run through the same filter.
+ *   <li>{@code f114_p52_done_last_tick.png}: a run at normal speed in its last tick. The chip is
+ *       green and reads "Done", and the arrow has no glow, although the machine still counts as
+ *       working in this tick (F1.14 P52).
  * </ul>
  */
 public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
@@ -91,6 +97,10 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
     private static final int MESSAGE_TIMEOUT_TICKS = 100;
 
     private static final int AFTER_MESSAGE_TICKS = 20;
+
+    /** The run ends in the first of these ticks, and the machine stops in a later one. */
+    private static final int END_TICKS = 5;
+
     private static final int TUBE_X = 59;
     private static final int TUBE_Y = 66;
 
@@ -111,8 +121,55 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
                 finishTriceratops(scene);
                 finishAmber(scene);
                 stackTwoTubes(scene);
+                finishAtNormalSpeed(scene);
             }
         }
+    }
+
+    /**
+     * P52: steps a run over its end. The last tick is paid, so the menu still says that the machine
+     * works while the chip says Done.
+     */
+    private static void finishAtNormalSpeed(ProcessorScene scene) {
+        load(scene, ProcessorScene.fossil(EntityInit.TYRANNOSAURUS_REX.getId(), Quality.PRISTINE));
+        scene.context.waitFor(client ->
+                client.level.getBlockEntity(MASTER) instanceof ProcessorBlockEntity machine
+                        && machine.isActive()
+                        && machine.clock(0).running());
+        ScreenFrames frames = ProcessorScreensClientGameTest.frames(scene);
+        try (Restore _ = frames.freeze()) {
+            int run =
+                    scene.world
+                            .getServer()
+                            .computeOnServer(server ->
+                                    ProcessorScene.machine(server.overworld(), MASTER)
+                                            .clock(0)
+                                            .runTimeTicks());
+            scene.advanceRunTo(run - 1);
+            scene.context.waitTicks(2);
+            scene.checkFrame(frame ->
+                    require(frame.arrowGlows(), "The arrow has no glow in the last tick but one"));
+            boolean seen = false;
+            for (int tick = 0; tick < END_TICKS; tick++) {
+                frames.step(1);
+                scene.context.waitTicks(2);
+                if (scene.frame(ProcessorDoneClientGameTest::isDoneWhileActive) && !seen) {
+                    seen = true;
+                    scene.capture("f114_p52_done_last_tick");
+                }
+            }
+            require(seen, "No tick had the status Done while the machine still worked");
+        }
+    }
+
+    /** Requires a dark arrow at Done; returns whether the menu then still says "works". */
+    private static boolean isDoneWhileActive(ProcessorFrame frame) {
+        if (frame.status() != Kind.DONE) {
+            return false;
+        }
+        require(!frame.arrowGlows(), "The arrow glows beside the chip " + frame.chip());
+        int flags = frame.menu().data(MachineMenu.DATA_FLAGS);
+        return (flags & MachineBlockEntity.FLAG_ACTIVE) != 0;
     }
 
     private static void stackTwoTubes(ProcessorScene scene) {

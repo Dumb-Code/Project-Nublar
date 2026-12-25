@@ -93,7 +93,7 @@ import org.joml.Vector3f;
  */
 public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
     private static final double ROW_SPACING_BLOCKS = 0.42;
-    private static final double SIX_SPACING_BLOCKS = 0.38;
+    private static final double SIX_SPACING_BLOCKS = 0.42;
     private static final double PAIR_OFFSET_BLOCKS = 0.25;
     private static final double DROP_BLOCKS = 0.5;
     private static final int FALL_TICKS = 30;
@@ -334,6 +334,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
                     new HashSet<>(Set.of(egg.sprite("shell"), egg.sprite("stamp")));
             if (stage > 0) {
                 sprites.add(egg.sprite("crack_" + stage));
+                sprites.add(egg.sprite("crack_" + stage + "_highlight"));
             }
             EggFaces faces = drawn.get(index);
             faces.requireSprites(sprites);
@@ -518,7 +519,7 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
         private static final int NARROW_FOV_DEGREES = 30;
         private static final double FRAME_MARGIN = 1.05;
         private static final double MIN_HEIGHT_SHARE = 1 / 3.0;
-        private static final double MODEL_HALF_WIDTH = 0.16;
+        private static final double MODEL_HALF_WIDTH = 0.24;
         private static final double MODEL_HEIGHT = 0.8;
         private static final int CAMERA_SETTLE_TICKS = 5;
 

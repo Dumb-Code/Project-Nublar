@@ -40,8 +40,8 @@ import net.minecraft.world.phys.Vec3;
  * and that it leaves outward.
  *
  * <p>{@code f111b_s5_smoke}: the first three from the plain front, left to right off, working and
- * overloaded. No smoke at the first; grey puffs from the roof and the sides of the second; more and
- * darker ones at the third.
+ * overloaded, the last two with their load at the left socket. No smoke at the first; grey puffs
+ * from the roof and the sides of the second; more and darker ones at the third.
  */
 public final class LargeGeneratorSmokeClientGameTest implements FabricClientGameTest {
     private static final BlockPos OFF = new BlockPos(0, -60, 0);
@@ -103,7 +103,7 @@ public final class LargeGeneratorSmokeClientGameTest implements FabricClientGame
         site.expect(OFF, "Off", 99, -1);
         site.expect(WORKING, "Working", 99, 50);
         site.expect(WORKING_EAST, "Working", 99, 50);
-        site.expect(RIDING, "Overload", 99, 99);
+        site.expectOverload(RIDING);
     }
 
     private static void count(Site site) {

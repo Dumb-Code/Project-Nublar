@@ -88,7 +88,8 @@ import org.jetbrains.annotations.Nullable;
  * still (reduced motion).</li>
  * <li>{@code m0_lab_sequencer.png} shows the Sequencer's Sequence tab centred on screen, with
  * the selected Tyrannosaurus row at 100% and its green bar in the list on the left, its card with
- * the still animal on the right, and the full helix under them. The frame shows the brighter
+ * the still animal on the right, and under them the dark helix of an empty sample slot (P20): the
+ * runs used up the samples. The frame shows the brighter
  * Sequence tab with its bold name and the cyan line under it, and the still rings (reduced
  * motion). The "Done" chip, the first row of the list, and the row of the input slot with its glow,
  * the helix and the leftover slot are also compared on their own.</li>

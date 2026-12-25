@@ -53,6 +53,9 @@ import org.joml.Matrix4f;
  *       lie on the floor round it, and no piece floats or sinks into the floor.
  *   <li>{@code f19_p19_<species>_120}: the same pieces and the same baby, with nothing moved but
  *       the baby's idle pose.
+ *   <li>{@code f114_p45_horn_01} to {@code _60}: a Triceratops egg in each tick of its hatching.
+ *       While the egg is closed, no horn and no other part of the baby comes through the shell.
+ *       Then the baby grows out of the open shell with no jump (F1.14 P45).
  * </ul>
  */
 public final class PlacedEggOpeningClientGameTest implements FabricClientGameTest {
@@ -73,6 +76,12 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
     private static final double MIN_HEIGHT_BLOCKS = 1;
     private static final double STILL_TOLERANCE = 1.0e-3;
 
+    /** The cap is off and the baby starts to rise 1.02 seconds after the hatch. */
+    private static final int CLOSED_TICKS = 20;
+
+    /** Less than the wall of the shell is thick. */
+    private static final double SHELL_TOLERANCE = 0.01;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -89,6 +98,7 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                     for (Species species : Species.values()) {
                         opening(scene, species);
                     }
+                    everyTick(scene);
                 }
             }
         }
@@ -133,6 +143,7 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
             scene.world.getServer().runOnServer(server -> opening.check(server.overworld(), shown));
             scene.context.runOnClient(client -> {
                 opening.check(client.level, shown);
+                ClientTime.set(client.level, opening.start() + Math.max(0, shown - 1));
                 checkClimb(client, opening, shown);
             });
             String name = "f19_p19_%s_%03d".formatted(species.id().getPath(), shown);
@@ -159,6 +170,42 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                     require(shells(server.overworld()).isEmpty(), "The shell did not go");
                     opening.onlyBaby(server.overworld());
                 });
+        scene.clear();
+    }
+
+    /** P45: the horns of a baby Triceratops stay in the egg until its cap is off. */
+    private static void everyTick(EggScene scene) {
+        Egg egg = scene.sure(scene.place(Species.TRICERATOPS, SPOT));
+        scene.freeze();
+        AABB shell =
+                scene.faces(List.of(egg))
+                        .getFirst()
+                        .box(egg.sprite("shell"))
+                        .inflate(SHELL_TOLERANCE);
+        scene.hatch(egg);
+        Opening opening = scene.onServer(level -> Opening.start(level, egg));
+        scene.look(opening.shown(), opening.view());
+        for (int tick = 1; tick <= EggOpening.OPEN_TICKS; tick++) {
+            int shown = tick;
+            stepTo(scene, opening, shown - 1);
+            scene.context.runOnClient(client -> {
+                ClientTime.set(client.level, opening.start() + shown - 1);
+                checkClimb(client, opening, shown);
+                if (shown <= CLOSED_TICKS) {
+                    Dinosaur baby = EggScene.dinosaur(client.level, opening.baby());
+                    AABB drawn = DrawnAnimal.of(client, baby, 1).box(Vec3.ZERO);
+                    require(
+                            shell.minmax(drawn).equals(shell),
+                            "At tick "
+                                    + shown
+                                    + " the baby "
+                                    + drawn
+                                    + " comes through the shell "
+                                    + shell);
+                }
+            });
+            scene.picture("f114_p45_horn_%02d".formatted(shown));
+        }
         scene.clear();
     }
 
@@ -211,7 +258,8 @@ public final class PlacedEggOpeningClientGameTest implements FabricClientGameTes
                                             egg.sprite("shell"),
                                             egg.sprite("inner"),
                                             egg.sprite("stamp"),
-                                            egg.sprite("crack_2"))),
+                                            egg.sprite("crack_2"),
+                                            egg.sprite("crack_2_highlight"))),
                     egg + " opens into " + poses.size() + " pieces with the sprites " + sprites);
             return List.copyOf(poses);
         });

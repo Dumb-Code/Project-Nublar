@@ -29,7 +29,8 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  *   <li>{@code f111b_s4_first_rear_right} and {@code f111b_s4_first_front_left}: undyed, red, lime
  *       and lime with no power. From the rear the undyed one is at the right of the picture, from
- *       the front it is at the left. The two views show every side, the roof and both ports.
+ *       the front it is at the left. The two views show every side, the roof and both ports. A
+ *       cable with one arm to the generator and one into the floor is at each lit left port.
  *   <li>{@code f111b_s4_light_rear_right} and {@code f111b_s4_light_front_left}: white and yellow.
  *   <li>{@code f111b_s4_lime_overload}: the lime one on an overload, from the rear.
  *   <li>{@code f111b_s4_far}: the first four, level, from 66 blocks away.
@@ -72,9 +73,9 @@ public final class LargeGeneratorDyeClientGameTest implements FabricClientGameTe
         LargeGeneratorFixtures limeDark = site.place(LIME_DARK, Direction.SOUTH);
         LargeGeneratorFixtures white = site.place(WHITE, Direction.SOUTH);
         LargeGeneratorFixtures yellow = site.place(YELLOW, Direction.SOUTH);
-        TestConsumerBlockEntity limeLoad = site.load(lime, LOAD_FE);
+        TestConsumerBlockEntity limeLoad = site.loadByCable(lime, LOAD_FE);
         for (LargeGeneratorFixtures other : List.of(undyed, red, white, yellow)) {
-            site.load(other, LOAD_FE);
+            site.loadByCable(other, LOAD_FE);
         }
         LargeGeneratorFixtures[] running = {undyed, red, lime, white, yellow};
         site.server(level -> {
@@ -103,7 +104,7 @@ public final class LargeGeneratorDyeClientGameTest implements FabricClientGameTe
         site.context.waitFor(
                 client -> LargeGeneratorDisplay.overloadMeterShown(Site.reading(client, LIME)));
         site.freezeAtBlink(LIME);
-        site.expect(LIME, "Overload", 99, 99);
+        site.expectOverload(LIME);
         site.look(Site.footprints(Direction.SOUTH, LIME), REAR_RIGHT);
         site.still("f111b_s4_lime_overload");
         site.thaw();

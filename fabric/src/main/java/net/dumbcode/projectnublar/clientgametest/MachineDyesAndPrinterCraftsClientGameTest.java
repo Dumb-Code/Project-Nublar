@@ -61,9 +61,10 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  *
  * <p>Code checks: each dye that a creative player uses on the machine reaches the client's colours;
- * the generator's item draws no dye mask; the old Sequencer keeps red after its load and after a
- * save and a new start of the world; each craft takes its items and gives its result with its
- * count, and a grid with one wrong item gives nothing.
+ * the undyed item draws no dye mask, for the Basic Generator and the other seven items that keep a
+ * colour ({@link DyedItemsClientGameTest} shows them dyed); the old Sequencer keeps red after its
+ * load and after a save and a new start of the world; each craft takes its items and gives its
+ * result with its count, and a grid with one wrong item gives nothing.
  */
 public final class MachineDyesAndPrinterCraftsClientGameTest implements FabricClientGameTest {
     private static final String PROCESSOR_SHEET = "2026-12-08-dyes-fossil-processor.png";
@@ -186,6 +187,9 @@ public final class MachineDyesAndPrinterCraftsClientGameTest implements FabricCl
                 require(
                         sprites.stream().noneMatch(sprite -> sprite.getPath().contains("dye")),
                         "The Basic Generator's item draws a dye mask in " + place + ": " + sprites);
+                for (DyedItemsClientGameTest.DyedItem item : DyedItemsClientGameTest.ITEMS) {
+                    item.requirePlain(client, place);
+                }
             }
         });
         scene.input.give(Map.of(0, generator, FIRST_STORAGE_SLOT, generator));

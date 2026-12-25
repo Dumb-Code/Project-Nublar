@@ -15,6 +15,7 @@ import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
+import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -54,9 +55,17 @@ import org.lwjgl.glfw.GLFW;
  * same pose shifted right, {@code f14d_card_turn} the turned animal. {@code f14d_card_inspect}
  * shows the large preview and sex button without a slot dialog. {@code f14d_card_back} and {@code
  * f14d_card_escape} restore the same card and turn.
+ *
+ * <p>{@code f114_card_mooshroom} shows the whole Mooshroom with its mushrooms under the row of its
+ * name. {@code f114_card_mooshroom_zoom} shows it twice as large: the picture is cut under the name
+ * row, so no mushroom and no horn stands behind or over a letter of "Mooshroom" (P38).
  */
 public final class F14dCardPreviewClientGameTest implements FabricClientGameTest {
     private static final WindowSize NARROW = new WindowSize(668, 520, 2);
+
+    /** A line of text with its shadow. */
+    private static final int TEXT_HEIGHT = 9;
+
     private static final Set<EntityType<?>> FISH =
             Set.of(
                     EntityTypes.COD,
@@ -83,6 +92,7 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
                     sex(test, true);
                     F14dSequencerClientGameTest.controls(test, 4, "f14d_card_");
                     inspect(test);
+                    mooshroom(test);
                     sweep(test, animals, "wide", overflow);
                     test.close();
                 }
@@ -104,6 +114,7 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
             BuiltInRegistries.ENTITY_TYPE.getOptional(id).ifPresent(all::add);
         }
         all.addAll(FISH);
+        require(all.contains(EntityTypes.MOOSHROOM), "The sweep has no Mooshroom");
         return all.stream()
                 .sorted(
                         Comparator.comparing(
@@ -174,6 +185,44 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
                     "Lost card view after " + exit);
             test.capture("f14d_card_" + exit);
         }
+    }
+
+    /** P38: a zoom that lifts the Mooshroom's mushrooms to its name draws none of them there. */
+    private static void mooshroom(Playtest test) {
+        show(test, EntityTypes.MOOSHROOM, false);
+        test.capture("f114_card_mooshroom");
+        var card = picture(test);
+        test.fixture.pointAtGui((card.x0() + card.x1()) / 2, (card.y0() + card.y1()) / 2);
+        for (int step = 0; step < 4; step++) {
+            test.context.getInput().scroll(1);
+            test.context.waitTick();
+        }
+        test.check(frame -> {
+            var zoomed = EditPreviewClientGameTest.preview(frame);
+            String full = EntityTypes.MOOSHROOM.getDescription().getString();
+            int nameBottom =
+                    frame.texts().stream()
+                                    .filter(text -> text.value().equals(full)
+                                            && text.x() >= zoomed.x0()
+                                            && text.x() < zoomed.x1()
+                                            && text.y() >= zoomed.y0() - 1
+                                            && text.y() < zoomed.y1())
+                                    .findFirst()
+                                    .orElseThrow(() -> new IllegalStateException(
+                                            "The card has no whole name: " + frame.texts()))
+                                    .y()
+                            + TEXT_HEIGHT;
+            var animal = zoomed.entities().getFirst();
+            float top = animal.y() + bounds(frame, animal).top * zoomed.scale();
+            require(
+                    top < nameBottom,
+                    "The Mooshroom ends at " + top + ", under its name: the check is blind");
+            var cut = zoomed.scissorArea();
+            require(
+                    cut != null && cut.top() >= nameBottom,
+                    "The Mooshroom draws over its name, which ends at " + nameBottom + ": " + cut);
+        });
+        test.capture("f114_card_mooshroom_zoom");
     }
 
     private static void sweep(
@@ -285,15 +334,7 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
                             && !hasButton(frame.client()),
                     "Dry fish or sex button " + name);
         }
-        // Replay the card's rotation into a fresh collector. Nothing clips these submissions.
-        var pose = new PoseStack();
-        pose.mulPose(animal.rotation());
-        var drawn = new SubmitNodeStorage();
-        frame.client()
-                .getEntityRenderDispatcher()
-                .submit(animal.renderState(), new CameraRenderState(), 0, 0, 0, pose, drawn);
-        var bounds = new Bounds();
-        drawn.drainPhases(phase -> phase.sortInto((submit, ordered) -> bounds.include(submit)));
+        var bounds = bounds(frame, animal);
         require(bounds.left < bounds.right && bounds.top < bounds.bottom, "Empty draw " + name);
         float scale = group.scale();
         require(scale > 0, "No size " + name);
@@ -309,6 +350,19 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
         if (past > 0.01) {
             overflow.add(name + " by " + past + " px");
         }
+    }
+
+    /** Replays the card's rotation into a fresh collector. Nothing clips these submissions. */
+    private static Bounds bounds(Playtest.Frame frame, GuiEntityGroupRenderState.Entry animal) {
+        var pose = new PoseStack();
+        pose.mulPose(animal.rotation());
+        var drawn = new SubmitNodeStorage();
+        frame.client()
+                .getEntityRenderDispatcher()
+                .submit(animal.renderState(), new CameraRenderState(), 0, 0, 0, pose, drawn);
+        var bounds = new Bounds();
+        drawn.drainPhases(phase -> phase.sortInto((submit, ordered) -> bounds.include(submit)));
+        return bounds;
     }
 
     /** Vanilla model corners, carried blocks and the custom vertices of dinosaur layers. */

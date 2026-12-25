@@ -13,7 +13,10 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.clientgametest.EggPrinterScene.Difference;
 import net.dumbcode.projectnublar.clientgametest.IncubatorBuildAndTurnClientGameTest.Bed;
@@ -28,6 +31,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -35,8 +39,23 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** F1.8 I3. Body, port, glass and lamp comparisons and the actual six-row screen on the tower. */
+/**
+ * F1.8 I3. Body, port, glass and lamp comparisons and the actual six-row screen on the tower.
+ *
+ * <p>F1.14. What to look for:
+ *
+ * <ul>
+ *   <li>{@code f114_p27_far_47}, {@code _49} and {@code _96}: an Incubator with three eggs on green
+ *       leaves, at 47, 49 and 96 blocks. The eggs lie on their spots in each picture, and the lower
+ *       half of the screen on the tower is blue. Nothing is missing on the far side of 48 blocks,
+ *       where the renderer stops the moving parts (P27).
+ *   <li>{@code f114_p29_stamp_<glass>}: three eggs from near behind clear, orange, white and yellow
+ *       glass. The shell and the code on it have the same tone of the glass, so the code lies
+ *       behind the glass and not on it. No dark line crosses the pane (P29).
+ * </ul>
+ */
 public final class IncubatorLooksClientGameTest implements FabricClientGameTest {
     private static final String SCENE = "F1.8 I3 IncubatorLooksClientGameTest";
     private static final String BODY = "2026-12-08-dyes-incubator.png";
@@ -49,6 +68,25 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
     private static final AABB STAMP = new AABB(-0.58, 1.08, -0.14, -0.1, 1.64, 0.32).move(MASTER);
     private static final AABB GROUND = new AABB(-2, 0, -2, 2, 2.2, 1.5).move(MASTER);
     private static final List<Integer> LIGHTS = List.of(9, 11, 13, 15);
+
+    /** Clear glass and the three colours in which the code once lay over the glass. */
+    private static final List<DyeColor> STAMP_GLASS =
+            Collections.unmodifiableList(
+                    Arrays.asList(null, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.YELLOW));
+
+    /** On both sides of the distance from which the renderer moves nothing, and far away. */
+    private static final List<Integer> FAR_BLOCKS = List.of(47, 49, 96);
+
+    private static final int VIEW_DISTANCE = 48;
+
+    /** Enough chunks for the farthest camera. */
+    private static final int RENDER_CHUNKS = 10;
+
+    /** An egg near the camera can rock a little on its spot. */
+    private static final double ON_SPOT_BLOCKS = 0.05;
+
+    /** The name of the render type of the squares on the screen. */
+    private static final String SCREEN_PASS = "text_background";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -64,6 +102,8 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
                 scene.placeSource();
                 glass(scene);
                 screens(scene);
+                stamps(scene);
+                distances(scene);
                 lamps(scene);
             }
         }
@@ -141,6 +181,77 @@ public final class IncubatorLooksClientGameTest implements FabricClientGameTest 
                             && sprites.contains(species.sprite("shell")),
                     "Missing shell or stamp of " + species + " behind glass, got " + sprites);
         }
+    }
+
+    /**
+     * P29: the stamp is one of the solid faces, which the game draws before each glass. A stamp in
+     * the pass of the clear faces draws over the glass.
+     */
+    private static void stamps(EggPrinterScene scene) {
+        for (DyeColor colour : STAMP_GLASS) {
+            show(scene, Bed.THREE, new MachineDye(null, colour), FULL, 0);
+            scene.look(STAMP, new Vec3(0, 0.16, -1));
+            scene.context.runOnClient(client -> {
+                requireEggs(client);
+                Set<Identifier> clear = Pictures.submittedClearSprites(client, MASTER);
+                require(clear.isEmpty(), "Parts of the eggs draw over the glass: " + clear);
+            });
+            scene.picture("f114_p29_stamp_" + PictureSheet.dyeName(colour));
+        }
+    }
+
+    /** P27: the eggs and the screen from both sides of the renderer's view distance, and far. */
+    private static void distances(EggPrinterScene scene) {
+        show(scene, Bed.THREE, MachineDye.NONE, FULL, BASE_TICKS / 2);
+        try (Restore _ = renderDistance(scene);
+                Restore _ = scene.frames.freeze()) {
+            scene.look(CLOSED, EggPrinterScene.FRONT);
+            List<Vec3> near =
+                    scene.context.computeOnClient(
+                            client -> Pictures.submittedItemCorners(client, MASTER));
+            for (int blocks : FAR_BLOCKS) {
+                double eyes =
+                        scene.context.computeOnClient(
+                                client -> (double) client.player.getEyeHeight());
+                Vec3 middle = CLOSED.getCenter();
+                scene.input.stand(middle.add(0, -eyes, -blocks), middle);
+                scene.settleChunks();
+                scene.context.runOnClient(client -> requireFar(client, blocks, near));
+                scene.picture("f114_p27_far_" + blocks);
+            }
+        }
+    }
+
+    private static Restore renderDistance(EggPrinterScene scene) {
+        int before = scene.context.computeOnClient(client -> client.options.renderDistance().get());
+        scene.context.runOnClient(client -> client.options.renderDistance().set(RENDER_CHUNKS));
+        scene.world.getConnection().waitForChunksDownload();
+        return () ->
+                scene.context.runOnClient(client -> client.options.renderDistance().set(before));
+    }
+
+    private static void requireFar(Minecraft client, int blocks, List<Vec3> near) {
+        double distance =
+                Math.sqrt(MASTER.distToCenterSqr(client.gameRenderer.mainCamera().position()));
+        ModConfigSpec.IntValue setting =
+                MachineHoverBoxClientGameTest.configValue("machines", "renderer_view_distance");
+        int cutoff = setting.get();
+        require(
+                cutoff == VIEW_DISTANCE
+                        && (distance < cutoff) == (blocks < VIEW_DISTANCE)
+                        && Math.abs(distance - blocks) < 1,
+                "The camera is " + distance + " blocks away, the view distance is " + cutoff);
+        requireEggs(client);
+        List<Vec3> far = Pictures.submittedItemCorners(client, MASTER);
+        require(far.size() == near.size(), "At " + blocks + " blocks the eggs lost faces");
+        for (int corner = 0; corner < far.size(); corner++) {
+            require(
+                    far.get(corner).distanceTo(near.get(corner)) < ON_SPOT_BLOCKS,
+                    "At " + blocks + " blocks an egg is not on its spot");
+        }
+        require(
+                DrawnMachine.of(client, MASTER).passes(SCREEN_PASS) > 0,
+                "At " + blocks + " blocks the screen shows no rows");
     }
 
     private static void lamps(EggPrinterScene scene) {

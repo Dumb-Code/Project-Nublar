@@ -5,17 +5,28 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.geckolib.constant.DataTickets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.widget.ShareSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.GeneInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntitySpawnRequest;
@@ -35,7 +46,17 @@ import org.lwjgl.glfw.GLFW;
  * {@code f15_p10_tyrannosaurus_angle_2} shows both still in frame after a 60-degree turn.
  *
  * <p>{@code f15_p10_censored_29} shows a black Brachiosaurus silhouette under the static, with the
- * 29% DNA label.
+ * chip "Brachiosaurus · 29%".
+ *
+ * <p>{@code f114_edit_title_wide} and {@code f114_edit_title_narrow} show the chip "Brachiosaurus ·
+ * 100%" whole in the top left of the preview, in the 351 px and in the 320 px frame. {@code
+ * f114_edit_title_cut_wide} and {@code f114_edit_title_cut_narrow} show it beside the open animal
+ * picker: the name is cut with "…", the percent after it is whole, and the chip ends inside the
+ * narrowed preview (P35).
+ *
+ * <p>{@code f114_edit_horn_set_wide}, {@code _narrow}, {@code f114_edit_horn_colour_wide} and
+ * {@code _narrow} show the open horn lists of a Triceratops: the header is the whole "Horn set" or
+ * "Horn color" and the close mark, with no "Edits" and no small edit squares between them (P35).
  *
  * <p>{@code f15_p10_layers_brachiosaurus}, {@code f15_p10_layers_triceratops} and {@code
  * f15_p10_layers_dilophosaurus} show each animal side-on in the preview, whole: its skin and every
@@ -54,6 +75,21 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     private static final int WIDE_ROOM_HEIGHT = 101;
     private static final int SIDE_MARGIN = 2;
     private static final int VERTICAL_MARGIN = 15 + 12;
+
+    /** The window of the 320 px frame. */
+    private static final WindowSize NARROW = new WindowSize(668, 520, 2);
+
+    /** The narrowest window of the 351 px frame, in GUI pixels. */
+    private static final int WIDE_THRESHOLD = 351;
+
+    /** The close mark of a panel starts here, from the left edge of the choice list under it. */
+    private static final int CLOSE_MARK_X = 94;
+
+    /** The header row of a panel, from the top of its title. */
+    private static final int HEADER_HEIGHT = 9;
+
+    /** The most edit squares that a header shows, the state with the least room for its title. */
+    private static final int SHOWN_EDIT_SQUARES = 5;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -81,6 +117,8 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                 checkCensor(test, brachiosaurus, 0.30, false);
                 checkCensor(test, brachiosaurus, 0.29, true);
                 test.capture("f15_p10_censored_29");
+                checkHornHeaders(test);
+                checkTitles(test);
                 test.named("Sequence");
                 test.context.waitFor(client -> Playtest.frame(client).hasSprite("card_panel"));
                 // The card shows the Brachiosaurus of the last drive: each card below is new.
@@ -226,7 +264,7 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
             Playtest test, EntityType<?> base, double fraction, boolean censored) {
         test.load(Playtest.sample(Playtest.driveWith(), base, fraction), Playtest.genome(base));
         String chip =
-                base.getDescription().getString() + " · " + Math.round(100 * fraction) + "% DNA";
+                base.getDescription().getString() + " · " + Math.round(100 * fraction) + "%";
         test.context.waitFor(client -> Playtest.frame(client).hasText(chip));
         test.check(frame -> {
             require((frame.count("censor_static") > 0) == censored, "Wrong static at " + chip);
@@ -234,6 +272,127 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                     Integer.valueOf(CENSORED_TINT).equals(tint(frame)) == censored,
                     "Wrong black silhouette at " + chip);
         });
+    }
+
+    /** P35: the title of the preview keeps its percent in both frames, also beside the picker. */
+    private static void checkTitles(Playtest test) {
+        var base = EntityInit.BRACHIOSAURUS.get();
+        var drive = Playtest.sample(Playtest.driveWith(EntityTypes.TURTLE), base, 1.0);
+        test.named("Basic");
+        test.load(drive, Playtest.genome(base));
+        checkTitle(test, "wide");
+        try (Restore _ = test.scene.window(NARROW)) {
+            waitForFrame(test, true);
+            checkTitle(test, "narrow");
+        }
+        waitForFrame(test, false);
+    }
+
+    private static void waitForFrame(Playtest test, boolean narrow) {
+        test.context.waitFor(
+                client -> Playtest.screen(client).width < WIDE_THRESHOLD == narrow
+                        && !groups(Playtest.frame(client)).isEmpty());
+    }
+
+    private static void checkTitle(Playtest test, String frameName) {
+        String whole = "Brachiosaurus · 100%";
+        test.context.waitFor(client -> Playtest.frame(client).hasText(whole));
+        test.check(frame -> requireInPreview(frame, line(frame, whole)));
+        test.capture("f114_edit_title_" + frameName);
+        test.addDonor(1);
+        test.context.waitFor(client -> !Playtest.frame(client).hasText(whole));
+        require(test.box("AnimalPicker").width() > 0, "The animal picker did not open");
+        test.check(frame -> {
+            DrawnText cut =
+                    frame.texts().stream()
+                            .filter(text -> text.value().matches("Brach.*… · 100%"))
+                            .findFirst()
+                            .orElseThrow(() -> new IllegalStateException(
+                                    "The cut title lost its name or its percent: "
+                                            + frame.texts()));
+            requireInPreview(frame, cut);
+        });
+        test.capture("f114_edit_title_cut_" + frameName);
+        test.escape();
+        test.context.waitFor(client -> Playtest.frame(client).hasText(whole));
+    }
+
+    /** Requires a text inside the part of the preview that shows now. */
+    private static void requireInPreview(Playtest.Frame frame, DrawnText text) {
+        var group = preview(frame);
+        var cut = group.scissorArea();
+        int left = cut == null ? group.x0() : cut.left();
+        int right = cut == null ? group.x1() : cut.right();
+        int end = text.x() + frame.client().font.width(text.value());
+        require(
+                text.x() >= left && end <= right && text.y() >= group.y0(),
+                "\"" + text.value() + "\" ends at " + end + ", the preview at " + right);
+    }
+
+    private static DrawnText line(Playtest.Frame frame, String value) {
+        return frame.texts().stream()
+                .filter(text -> text.value().equals(value))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Missing \"" + value + "\" in " + frame.texts()));
+    }
+
+    /**
+     * P35: the headers of the two horn lists are whole and have no edit squares, in both frames.
+     * The header of the Gender gene has them, so the check sees squares where they are.
+     */
+    private static void checkHornHeaders(Playtest test) {
+        var type = EntityInit.TRICERATOPS.get();
+        var drive = Playtest.sample(Playtest.driveWith(), type, 1.0);
+        var gates = NublarConfig.editing().gates();
+        while (EditRules.editSlots(drive.cloneCount(type), gates) < SHOWN_EDIT_SQUARES) {
+            drive = drive.withHatch(type);
+        }
+        test.load(drive, Playtest.genome(type));
+        test.context.waitFor(client -> shownType(Playtest.frame(client)) == type);
+        test.named("Advanced");
+        test.gene(GeneInit.GENDER.get());
+        test.check(frame -> require(
+                editSquares(frame, line(frame, "Edits")) > 0,
+                "The header of the Gender gene has no edit squares: the check is blind"));
+        test.escape();
+        checkHornHeader(test, LookChoice.HORN_SET, "Horn set", "horn_set_wide");
+        checkHornHeader(test, LookChoice.HORN_COLOUR, "Horn color", "horn_colour_wide");
+        try (Restore _ = test.scene.window(NARROW)) {
+            waitForFrame(test, true);
+            checkHornHeader(test, LookChoice.HORN_SET, "Horn set", "horn_set_narrow");
+            checkHornHeader(test, LookChoice.HORN_COLOUR, "Horn color", "horn_colour_narrow");
+        }
+        waitForFrame(test, false);
+    }
+
+    private static void checkHornHeader(
+            Playtest test, LookChoice choice, String title, String picture) {
+        test.look(choice);
+        int close = test.box("ChoiceList").left() + CLOSE_MARK_X;
+        test.check(frame -> {
+            DrawnText header = line(frame, title);
+            var bold = Component.literal(title).withStyle(ChatFormatting.BOLD);
+            require(
+                    header.x() + frame.client().font.width(bold) <= close,
+                    "\"" + title + "\" runs into the close mark at " + close);
+            require(
+                    !frame.hasText("Edits") && editSquares(frame, header) == 0,
+                    "The header \"" + title + "\" has edit squares");
+        });
+        test.capture("f114_edit_" + picture);
+        test.escape();
+    }
+
+    /** Returns the number of edit squares in the header row of a text, right of its start. */
+    private static long editSquares(Playtest.Frame frame, DrawnText header) {
+        return Stream.of("edit_pip", "edit_pip_filled")
+                .map(name -> Constants.modLoc("sequencer/edit/" + name))
+                .flatMap(id -> GuiProbe.blits(frame.client(), frame.state(), id).stream())
+                .filter(blit -> blit.x0() > header.x()
+                        && blit.y0() >= header.y() - 1
+                        && blit.y1() <= header.y() + HEADER_HEIGHT)
+                .count();
     }
 
     static GuiEntityGroupRenderState preview(Playtest.Frame frame) {

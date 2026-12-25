@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.client.screen.LargeGeneratorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.LargeGeneratorStatesClientGameTest.Site;
@@ -51,7 +52,8 @@ import org.lwjgl.glfw.GLFW;
  *
  * <ul>
  *   <li>{@code f111b_s3_off}, {@code _starting}, {@code _idle}, {@code _working}, {@code _overload}
- *       and {@code _tripped}: coal in all four slots and 64,000 FE.
+ *       and {@code _tripped}: coal in all four slots and 64,000 FE. The line under the state is the
+ *       fuel time, but in the overload it is "Trip: 20 s".
  *   <li>{@code f111b_s3_no_fuel}: empty slots and no energy.
  *   <li>{@code f111b_s3_working_scale_4}: the working screen at GUI scale 4.
  * </ul>
@@ -90,6 +92,9 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
     private static final String ENERGY = "64,000 / 80,000 FE";
     private static final String FUEL = "Fuel: 11 h";
 
+    /** Two full buffers, 400 FE per tick short: 396 ticks. */
+    private static final String TRIP = "Trip: 20 s";
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -109,7 +114,7 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
      * What the screen shows in one state.
      *
      * @param word the state word
-     * @param fuel the fuel line
+     * @param fuel the fuel line, or the time to the trip
      * @param label the word over the stored energy
      * @param energy the stored energy
      * @param load the load line
@@ -220,7 +225,10 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
             this.first = site.place(FIRST, Direction.SOUTH);
             this.second = site.place(SECOND, Direction.SOUTH);
             this.noFuel = site.place(NO_FUEL, Direction.SOUTH);
-            this.consumer = site.load(this.first, 0);
+            // The second generator stands at the first one's left socket, so the two are one line.
+            BlockPos socket =
+                    Site.socket(FIRST, Direction.SOUTH, LargeGeneratorCells.PORT_RIGHT_CELL);
+            this.consumer = site.load(this.first, socket, 0);
         }
 
         void play() {
@@ -379,11 +387,21 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
         }
 
         private void overloadAndTrip() {
+            // A buffer that is part full shortens the ride.
+            this.site.server(level -> {
+                this.first.fill();
+                this.second.fill();
+            });
             demand(OVERLOAD_FE);
-            freeze(menu ->
-                    menu.value(LargeGeneratorMenu.OVERLOADED) == 1
-                            && menu.value(GeneratorMenu.LOAD_DEMAND) == OVERLOAD_FE);
-            picture("f111b_s3_overload", red("Overload", "Load: 2,000 / 1,600", true));
+            Predicate<LargeGeneratorMenu> overloaded =
+                    menu ->
+                            menu.value(LargeGeneratorMenu.OVERLOADED) == 1
+                                    && menu.value(GeneratorMenu.LOAD_DEMAND) == OVERLOAD_FE;
+            await(overloaded);
+            // No step to the pulse's peak: the red bolt has no pulse, and the time would run on.
+            this.site.scene.freeze();
+            showEnergy(overloaded);
+            picture("f111b_s3_overload", red("Overload", TRIP, "Load: 2,000 / 1,600", true));
             this.site.thaw();
 
             // The network makes the same calls when no reserve is left.
@@ -394,7 +412,7 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
             freeze(menu ->
                     menu.value(GeneratorMenu.TRIPPED) == 1
                             && menu.value(GeneratorMenu.LOAD_SUPPLY) == 0);
-            picture("f111b_s3_tripped", red("Tripped", "Load: 2,000 / 0", false));
+            picture("f111b_s3_tripped", red("Tripped", FUEL, "Load: 2,000 / 0", false));
             this.site.thaw();
 
             clickSwitch();
@@ -404,10 +422,10 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
             requireServerState(State.OFF);
         }
 
-        private static Shown red(String word, String load, boolean tick) {
+        private static Shown red(String word, String time, String load, boolean tick) {
             return new Shown(
                     word,
-                    FUEL,
+                    time,
                     "Stored",
                     ENERGY,
                     load,
@@ -488,8 +506,12 @@ public final class LargeGeneratorScreenClientGameTest implements FabricClientGam
             await(ready);
             this.site.scene.freeze();
             atPulsePeak();
-            this.site.server(
-                    level -> this.first.core().getEnergyStorage().setEnergy(SHOWN_ENERGY_FE));
+            showEnergy(ready);
+        }
+
+        /** Sets the energy that the pictures show in the stopped world. */
+        private void showEnergy(Predicate<LargeGeneratorMenu> ready) {
+            this.site.server(level -> this.first.core().buffer().setEnergy(SHOWN_ENERGY_FE));
             await(menu ->
                     ready.test(menu) && menu.value(GeneratorMenu.STORED_ENERGY) == SHOWN_ENERGY_FE);
         }

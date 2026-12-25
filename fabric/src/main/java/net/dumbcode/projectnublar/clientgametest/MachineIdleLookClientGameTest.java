@@ -5,6 +5,8 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
@@ -28,8 +30,23 @@ import net.minecraft.world.item.Items;
  * {@code f110_p09_static}: the static model from the same viewpoint, with the same two cubes.
  * {@code f110_p09_slot_upgrade}: one gold computer chip in the machine's chip slot.
  * {@code f110_p09_use_upgrade}: the same chip and position after installing by block use.
+ * <p>
+ * F1.14 P2, P19, P30 and P32: the real machines at rest with power.
+ * {@code f114_p2_egg_printer}, {@code _sequencer}, {@code _generator}: each has its painted
+ * colours, with no purple, white or black patch. The panes of the printer are clear and the ghost
+ * egg shows behind them. {@code f114_p2_orange_glass}: the same printer with orange panes that
+ * show the ghost egg. These four pictures are the baseline of the run beside Sodium, which saves
+ * each as {@code <name>_beside_plain}, the plain run at the left ({@link MachineIdlePictures}).
+ * {@code f114_idle_<view>_pair}: the block model at the left and the renderer at the right, from
+ * one place. {@code printer_back}: look at the two rear handles beside the port. Both have one
+ * grey on each side. P19 is not solved for certain, so say in the verdict whether they are equal.
+ * {@code printer_glass} and {@code _far}: no dark line at the edge of a pane or on the rail.
+ * {@code sequencer_roof} and {@code _far}, seen over the west side: the blue roof has no dashed or
+ * grey line at its west edge, at the door or at the back.
  */
 public final class MachineIdleLookClientGameTest implements FabricClientGameTest {
+    private static final WindowSize REAL_WINDOW = new WindowSize(1280, 960, 2);
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -40,6 +57,18 @@ public final class MachineIdleLookClientGameTest implements FabricClientGameTest
             fixture.assemble();
             checkIdleTransition(fixture);
             checkUpgradePaths(fixture);
+        }
+        showRealMachines(context);
+    }
+
+    private static void showRealMachines(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
+            EggPrinterScene scene = new EggPrinterScene(context, world);
+            try (Restore _ = scene.studio(REAL_WINDOW)) {
+                MachineIdlePictures machines = new MachineIdlePictures(scene);
+                machines.compareWithPlainRun(machines.take("f114_p2"));
+                machines.takePairs("f114_idle");
+            }
         }
     }
 

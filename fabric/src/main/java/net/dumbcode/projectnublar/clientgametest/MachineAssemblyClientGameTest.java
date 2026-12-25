@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import com.geckolib.constant.dataticket.DataTicket;
+import java.util.List;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
@@ -10,7 +12,9 @@ import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.MachineShapes;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -20,6 +24,7 @@ import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -41,10 +46,26 @@ import org.lwjgl.glfw.GLFW;
  * {@code f110_p01_assembled}: a two-cube machine from the same viewpoint.
  * {@code f110_p01_upper_cell}: the Test Machine inventory screen opened from the upper cell.
  * <p>
- * Last, a machine placed and used in the same server tick: its menu reaches the client before
+ * Then a machine placed and used in the same server tick: its menu reaches the client before
  * the tick's block changes, and the screen still opens with the player in the world.
+ * <p>
+ * {@code f114_unfinished_machines} (F1.14 P10), at night: the four machines of the lab in pairs,
+ * from left to right the Egg Printer, the Incubator, the Sequencer and the Fossil Processor. Each
+ * machine touches the end of a cable that a Creative Generator feeds. The left one of each pair has
+ * no last part and is dark, with no lit screen, lamp or glow. The right one has all parts and is
+ * lit.
  */
 public final class MachineAssemblyClientGameTest implements FabricClientGameTest {
+    /** The machines from the largest x to the smallest, so from left to right in the picture. */
+    private static final List<MachineRegistration<?>> LAB = List.of(BlockInit.EGG_PRINTER,
+            BlockInit.INCUBATOR, BlockInit.SEQUENCER, BlockInit.PROCESSOR_MACHINE);
+    private static final BlockPos LAB_LEFT = new BlockPos(28, -60, -30);
+    private static final int LAB_STEP = 4;
+    private static final int SOUTH_YAW = 0;
+    private static final int POWER_TIMEOUT_TICKS = 100;
+    private static final DataTicket<Identifier> TEXTURE =
+            DataTicket.create("projectnublar_machine_texture", Identifier.class);
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -84,7 +105,105 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
             fixture.awaitOpen();
             fixture.closeScreen();
             openPlacedInSameTick(fixture);
+            unfinishedBesidePower(fixture);
         }
+    }
+
+    /** An unfinished machine on a powered line is dark, and a finished one beside it is lit. */
+    private static void unfinishedBesidePower(Fixture fixture) {
+        ProcessorScene scene = new ProcessorScene(fixture.context, fixture.world);
+        fixture.command("tp @p 14.5 -60 -43.5 0 0");
+        fixture.world.getConnection().waitForChunksDownload();
+        fixture.command("fill -4 -61 -46 34 -61 -26 minecraft:smooth_stone");
+        for (int i = 0; i < LAB.size(); i++) {
+            MachineRegistration<?> machine = LAB.get(i);
+            build(fixture, machine, unfinished(i), machine.partItems().size() - 1);
+            build(fixture, machine, finished(i), machine.partItems().size());
+        }
+        fixture.context.waitFor(client -> {
+            for (int i = 0; i < LAB.size(); i++) {
+                if (!machine(client.level, finished(i)).isPowered()
+                        || !machine(client.level, unfinished(i)).isPowered()) {
+                    return false;
+                }
+            }
+            return true;
+        }, POWER_TIMEOUT_TICKS);
+        fixture.command("time set midnight");
+        fixture.command("execute anchored eyes run tp @p 14.5 -60 -43.5 facing 14.5 -59 -29");
+        fixture.world.getConnection().waitForChunksRender();
+        // The housing and the screens of a finished machine light up over a few ticks.
+        fixture.context.waitTicks(POWER_TIMEOUT_TICKS);
+        fixture.context.runOnClient(client -> {
+            for (int i = 0; i < LAB.size(); i++) {
+                String name = LAB.get(i).definition().name();
+                require(!isLit(client, unfinished(i)), "The unfinished " + name + " is lit");
+                require(isLit(client, finished(i)), "The finished " + name + " is dark");
+            }
+        });
+        try (ProcessorScene.Restore _ = scene.hideReadouts()) {
+            fixture.capture("f114_unfinished_machines");
+        }
+    }
+
+    private static BlockPos unfinished(int machine) {
+        return LAB_LEFT.west(2 * machine * LAB_STEP);
+    }
+
+    private static BlockPos finished(int machine) {
+        return unfinished(machine).west(LAB_STEP);
+    }
+
+    /**
+     * Places the first parts of a machine with their items. East of it stands a cable with a
+     * Creative Generator on top.
+     */
+    private static void build(Fixture fixture, MachineRegistration<?> machine, BlockPos master,
+            int parts) {
+        fixture.world.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            level.setBlockAndUpdate(master.east().above(),
+                    BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+            level.setBlockAndUpdate(master.east(), Block.updateFromNeighbourShapes(
+                    BlockInit.POWER_CONDUIT.get().defaultBlockState(), level, master.east()));
+            var player = fixture.world.getConnection().getServerPlayer();
+            player.setYRot(SOUTH_YAW);
+            for (int part = 0; part < parts; part++) {
+                ItemStack stack = new ItemStack(machine.partItems().get(part).get());
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                BlockPos clicked = part == 0 ? master.below() : master;
+                Direction face = part == 0 ? Direction.UP : Direction.NORTH;
+                var hit = new BlockHitResult(
+                        Vec3.atCenterOf(clicked).relative(face, 0.5), face, clicked, false);
+                require(player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND,
+                        hit).consumesAction(), stack + " did not go on at " + master);
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            // An unfinished machine with charge was the one that showed the lit look.
+            ProcessorScene.charge(machine(level, master));
+        });
+        Fixture.waitForMachine(fixture.context, master, machine.block().get(), (1 << parts) - 1);
+    }
+
+    private static MachineBlockEntity machine(BlockGetter level, BlockPos master) {
+        require(level.getBlockEntity(master) instanceof MachineBlockEntity,
+                "Missing the machine at " + master);
+        return (MachineBlockEntity) level.getBlockEntity(master);
+    }
+
+    /** Returns whether the machine shows its lit look, from its renderer or its block model. */
+    static boolean isLit(Minecraft client, BlockPos master) {
+        MachineBlockEntity machine = machine(client.level, master);
+        var state = client.getBlockEntityRenderDispatcher().tryExtractRenderState(machine,
+                client.getDeltaTracker().getGameTimeDeltaPartialTick(false), null, true);
+        Identifier texture = state == null ? null : state.getGeckolibData(TEXTURE);
+        if (texture != null) {
+            return !texture.getPath().endsWith("dark.png");
+        }
+        // The Sequencer and the Egg Printer are block models at rest.
+        BlockState look = machine.getBlockState();
+        require(!look.getValue(MachineBlock.ANIMATED), "Nothing draws the machine at " + master);
+        return look.getValue(MachineBlock.POWERED);
     }
 
     /**

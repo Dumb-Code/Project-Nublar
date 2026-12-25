@@ -27,14 +27,17 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * F1.11b S2. A working Large Generator in each facing with a conduit at both ports, at an upper
- * side cell, above, below and at both short ends, then two generators side by side.
+ * side cell, above, below and at both short ends, then two generators side by side. Only the
+ * conduits at the ports have an arm to the generator, and only the load at a port gets power. A
+ * second load stands behind the conduit at the plain end and gets none.
  *
  * <ul>
  *   <li>{@code f111b_s2_facing_north}, {@code _east}, {@code _south} and {@code _west}: each from
  *       behind on its right. The same model in each, centred on its cells, with the pump side, the
- *       right port and its arm.
- *   <li>{@code f111b_s2_joint_port}, {@code f111b_s2_joint_display_end} and {@code
- *       f111b_s2_joint_plain_end}: the arm at the port, and the two short ends from the side.
+ *       right port and its arm. The five conduits at the other places have no arm to the hull.
+ *   <li>{@code f111b_s2_joint_port}: the plain arm ends on the port, with no gap and no overlap.
+ *   <li>{@code f111b_s2_joint_display_end} and {@code f111b_s2_joint_plain_end}: the two short ends
+ *       from the side, each with a conduit that has no arm to the generator.
  *   <li>{@code f111b_s2_pair}: two working generators side by side, with their roofs.
  *   <li>{@code f111b_s2_core_away} and {@code f111b_s2_core_away_removed}: the plain end in view
  *       and the core out of it, with the generator and without it. The code compares the two.
@@ -92,8 +95,8 @@ public final class LargeGeneratorFacingsClientGameTest implements FabricClientGa
             for (Joint joint : joints(core, facing)) {
                 site.scene.processor.scene.place(joint.conduit(), BlockInit.POWER_CONDUIT.get());
             }
-            BlockPos plainEnd = LargeGeneratorCells.cellPos(core, facing, 6);
-            site.load(generator, plainEnd.relative(facing, 2), LOAD_FE);
+            site.load(generator, fedLoad(core, facing), LOAD_FE);
+            site.load(generator, unfedLoad(core, facing), LOAD_FE);
             generators.add(generator);
         });
         LargeGeneratorFixtures left = site.place(PAIR_LEFT, Direction.SOUTH);
@@ -113,23 +116,34 @@ public final class LargeGeneratorFacingsClientGameTest implements FabricClientGa
         site.freezeAtBlink(CORE_AWAY);
     }
 
+    /** Returns the place under the conduit at the left port. */
+    private static BlockPos fedLoad(BlockPos core, Direction facing) {
+        return Site.socket(core, facing, LargeGeneratorCells.PORT_LEFT_CELL).below();
+    }
+
+    /** Returns the place behind the conduit at the plain end. */
+    private static BlockPos unfedLoad(BlockPos core, Direction facing) {
+        return LargeGeneratorCells.cellPos(core, facing, 6).relative(facing, 2);
+    }
+
     /** Lists a conduit at both ports, an upper side cell, the top, the bottom and both ends. */
     private static List<Joint> joints(BlockPos core, Direction facing) {
         Direction right = facing.getClockWise();
         Direction left = right.getOpposite();
         return List.of(
-                joint(core, facing, LargeGeneratorCells.PORT_RIGHT_CELL, right),
-                joint(core, facing, LargeGeneratorCells.PORT_LEFT_CELL, left),
-                joint(core, facing, 12, left),
-                joint(core, facing, 12, Direction.UP),
-                joint(core, facing, 5, Direction.DOWN),
-                joint(core, facing, 1, facing.getOpposite()),
-                joint(core, facing, 6, facing));
+                joint(core, facing, LargeGeneratorCells.PORT_RIGHT_CELL, right, true),
+                joint(core, facing, LargeGeneratorCells.PORT_LEFT_CELL, left, true),
+                joint(core, facing, 12, left, false),
+                joint(core, facing, 12, Direction.UP, false),
+                joint(core, facing, 5, Direction.DOWN, false),
+                joint(core, facing, 1, facing.getOpposite(), false),
+                joint(core, facing, 6, facing, false));
     }
 
-    private static Joint joint(BlockPos core, Direction facing, int cell, Direction side) {
+    private static Joint joint(
+            BlockPos core, Direction facing, int cell, Direction side, boolean atPort) {
         BlockPos conduit = LargeGeneratorCells.cellPos(core, facing, cell).relative(side);
-        return new Joint(conduit, side.getOpposite());
+        return new Joint(conduit, side.getOpposite(), atPort);
     }
 
     private static void facings(Site site) {
@@ -142,6 +156,16 @@ public final class LargeGeneratorFacingsClientGameTest implements FabricClientGa
                 for (Joint joint : joints(core, facing)) {
                     joint.check(client);
                 }
+            });
+            site.server(level -> {
+                var fed = Site.consumer(level, fedLoad(core, facing));
+                var unfed = Site.consumer(level, unfedLoad(core, facing));
+                require(
+                        fed.receivedFe() > 0 && fed.isPowered(),
+                        "The load at the port got " + fed.receivedFe() + " FE to the " + facing);
+                require(
+                        unfed.receivedFe() == 0 && !unfed.isPowered(),
+                        "The load at the end got " + unfed.receivedFe() + " FE to the " + facing);
             });
             site.look(
                     LargeGeneratorCells.footprint(core, facing).inflate(1),
@@ -203,16 +227,19 @@ public final class LargeGeneratorFacingsClientGameTest implements FabricClientGa
      * A conduit beside a generator.
      *
      * @param conduit the conduit's place
-     * @param arm the side toward the generator
+     * @param side the side toward the generator
+     * @param atPort whether the conduit touches the port, the only place with an arm
      */
-    private record Joint(BlockPos conduit, Direction arm) {
+    private record Joint(BlockPos conduit, Direction side, boolean atPort) {
         void check(Minecraft client) {
             var state = client.level.getBlockState(conduit);
             require(
                     state.is(BlockInit.POWER_CONDUIT.get())
-                            && state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(arm))
-                            && state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(arm)),
-                    "No long arm to the " + arm + " at " + conduit + ": " + state);
+                            && state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side)) == atPort,
+                    "The arm " + side + " of " + conduit + " must be " + atPort + ": " + state);
+            require(
+                    !state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(side)),
+                    "The long arm of the Basic Generator at " + conduit + ": " + state);
         }
     }
 }

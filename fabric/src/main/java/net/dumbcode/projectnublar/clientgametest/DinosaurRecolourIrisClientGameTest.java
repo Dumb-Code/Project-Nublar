@@ -6,6 +6,8 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.IrisHook;
 import net.dumbcode.projectnublar.client.renderer.RecolourMode;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -53,6 +55,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
  * where the body layers retain their surface shading.
+ *
+ * <p>F1.14 P2, in a world of its own: {@code f114_iris_p2_egg_printer}, {@code _sequencer}, {@code
+ * _generator} and {@code _orange_glass} are the four pictures of {@link MachineIdlePictures} under
+ * the pack's light. The three undyed machines have their painted colours, with no purple, white or
+ * black patch, and the orange panes show the ghost egg behind them.
  */
 public final class DinosaurRecolourIrisClientGameTest implements FabricClientGameTest {
     /** The pack's file name, which {@code fabric/build.gradle} sets with the switch. */
@@ -103,6 +110,8 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     /** Iris compiles the pack when the world first draws: up to a minute. */
     private static final int PACK_LOAD_TICKS = 1200;
 
+    private static final WindowSize MACHINE_WINDOW = new WindowSize(1280, 960, 2);
+
     private static final String IRIS_API = "net.irisshaders.iris.api.v0.IrisApi";
 
     @Override
@@ -128,6 +137,13 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
                     "{} tilts the sun's path by {} degrees: from the {}", pack, tilt, setup);
             photograph(context, world, setup);
             requirePackMode(context, pack);
+        }
+        try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
+            EggPrinterScene scene = new EggPrinterScene(context, world);
+            try (Restore _ = scene.studio(MACHINE_WINDOW)) {
+                new MachineIdlePictures(scene).take("f114_iris_p2");
+                requirePackMode(context, pack);
+            }
         }
     }
 

@@ -3,7 +3,9 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -11,6 +13,7 @@ import net.dumbcode.projectnublar.block.LargeGeneratorBlock;
 import net.dumbcode.projectnublar.block.LargeGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.LargeGeneratorBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.clientgametest.Pictures.Pixel;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -43,6 +46,8 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /**
  * F1.11b S1. Six Large Generators with their rear doors and right sides to the camera, and one more
@@ -56,6 +61,10 @@ import net.minecraft.world.phys.Vec3;
  *       reload, and the code compares the two.
  *   <li>{@code f111b_s1_displays}: the rear door at half load. Left to right the displays read
  *       stored 99, output 50 and fuel 25 or a little less, with meters that grow from the bottom.
+ *   <li>{@code f114_generator_bars}: the three displays straight from the rear. Beside, over and
+ *       under each meter there is only the dark panel, and nothing of the green door.
+ *   <li>{@code f114_generator_status_light}: the small amber light on the door, right of the
+ *       screen, whole and in the middle of the picture.
  *   <li>{@code f111b_s1_faults_day} and {@code f111b_s1_faults_night}, left to right: a Sequencer
  *       with its Creative Generator, tripped, overload and a dark generator with no power.
  *   <li>{@code f111b_s1_front_light}: a dark generator at night, a glowstone near its plain front
@@ -64,10 +73,15 @@ import net.minecraft.world.phys.Vec3;
  *       one half and water on the other half.
  *   <li>{@code f111b_s1_button_out} and {@code f111b_s1_button_in}: the close button beside the
  *       pump, before its press and pressed inward.
- *   <li>{@code f111b_s1_outline}: the outline of an upper end cell on the model.
+ *   <li>{@code f111b_s1_outline}: the crosshair on an upper end cell, with the outline of the whole
+ *       model: along the hull, the doors and the two sockets, and not along the edges of the block.
  *   <li>{@code f111b_s1_far} and {@code f111b_s1_far_removed}: 66 blocks away with a running
  *       generator and without it. The code compares the two.
  * </ul>
+ *
+ * <p>Each load stands at the left socket, behind the generator in the pictures. One more load is
+ * under the core of the idle generator, where there is no socket: it gets no power, and that
+ * generator stays idle.
  */
 public final class LargeGeneratorStatesClientGameTest implements FabricClientGameTest {
     private static final BlockPos IDLE = new BlockPos(0, -60, 0);
@@ -81,6 +95,18 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
 
     /** From a generator that faces south to a camera behind it, on its right side. */
     private static final Vec3 REAR_RIGHT = new Vec3(-0.5, 0.45, -1);
+
+    /** The middle of the amber light on the rear door, in model units. */
+    private static final Vec3 REAR_LIGHT = new Vec3(5.5, 14.5, 26.14);
+
+    /** The left edge of each display's opening, seen from the rear, in model units. */
+    private static final double[] DISPLAY_LEFT = {-8, -2, 4};
+
+    /** Between the dark plate of a display and its meter, in model units. */
+    private static final double DISPLAY_Z = 26.4;
+
+    /** The two greens of the door and the hull. A lit face shows a shade of them. */
+    private static final Set<Integer> HULL_COLOURS = Set.of(0x4F7E6A, 0x41705C);
 
     private static final int QUARTER_ENERGY_FE = 20_000;
     private static final int HALF_LOAD_FE = 400;
@@ -131,10 +157,11 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
         Fixture.waitForMachine(site.context, SEQUENCER, BlockInit.SEQUENCER.block().get());
 
         site.load(half, HALF_LOAD_FE);
+        site.load(idle, IDLE.below(), HALF_LOAD_FE);
         site.load(riding, OVERLOAD_FE);
         site.load(tripped, OVERLOAD_FE);
         site.server(level -> {
-            off.core().getEnergyStorage().setEnergy(QUARTER_ENERGY_FE);
+            off.core().buffer().setEnergy(QUARTER_ENERGY_FE);
             idle.fuel(1);
             // Planks burn out soon enough to show a low fuel meter.
             half.core().setItem(0, new ItemStack(Items.OAK_PLANKS, 4));
@@ -163,6 +190,20 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
         site.expect(IDLE, "Idle", 99, 0);
         site.expect(HALF, "Working", 99, 50);
         site.expect(OFF, "Off", 25, -1);
+        site.server(level -> {
+            TestConsumerBlockEntity atSocket =
+                    Site.consumer(
+                            level,
+                            Site.socket(
+                                    HALF, Direction.SOUTH, LargeGeneratorCells.PORT_LEFT_CELL));
+            TestConsumerBlockEntity underCore = Site.consumer(level, IDLE.below());
+            require(
+                    atSocket.receivedFe() > 0 && atSocket.isPowered(),
+                    "The load at the socket got " + atSocket.receivedFe() + " FE");
+            require(
+                    underCore.receivedFe() == 0 && !underCore.isPowered(),
+                    "The load under the core got " + underCore.receivedFe() + " FE");
+        });
         site.look(Site.footprints(Direction.SOUTH, IDLE, HALF, OFF), REAR_RIGHT);
         Path before = site.still("f111b_s1_running_day");
 
@@ -184,11 +225,62 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
                 Site.part(HALF, Direction.SOUTH, new Vec3(-10, 11, 25), new Vec3(10, 27, 28)),
                 new Vec3(0, 0.1, -1));
         site.still("f111b_s1_displays");
+        bars(site);
+        statusLight(site);
+    }
+
+    /** P42: no point beside or under a meter shows the green of the door behind it. */
+    private static void bars(Site site) {
+        site.look(
+                Site.part(HALF, Direction.SOUTH, new Vec3(-8.5, 20, 26), new Vec3(8.5, 29.1, 27)),
+                new Vec3(0, 0, -1));
+        Path picture = site.still("f114_generator_bars");
+        for (double left : DISPLAY_LEFT) {
+            // The meter covers the first pixel from Y 21.05 on. The panel is four pixels wide.
+            for (double x = left + 0.4; x < left + 3.7; x += 0.3) {
+                double lowest = 20.95;
+                double highest = x < left + 1.1 ? lowest : 24.5;
+                for (double y = lowest; y <= highest; y += 0.3) {
+                    var pixel =
+                            site.pixelAt(
+                                    picture,
+                                    LargeGeneratorCells.toWorld(
+                                            HALF, Direction.SOUTH, x, y, DISPLAY_Z));
+                    require(
+                            !Pictures.isShadeOf(pixel.rgb(), HULL_COLOURS),
+                            "The door shows in a display at " + x + ", " + y + ": " + pixel);
+                }
+            }
+        }
+    }
+
+    /** P41: the light is amber, with more red than green. The door that hid it is green. */
+    private static void statusLight(Site site) {
+        site.look(
+                Site.part(
+                        HALF,
+                        Direction.SOUTH,
+                        REAR_LIGHT.subtract(2, 2, 0.1),
+                        REAR_LIGHT.add(2, 2, 0.1)),
+                new Vec3(0, 0, -1));
+        Path picture = site.still("f114_generator_status_light");
+        var pixel =
+                site.pixelAt(
+                        picture,
+                        LargeGeneratorCells.toWorld(
+                                HALF,
+                                Direction.SOUTH,
+                                REAR_LIGHT.x,
+                                REAR_LIGHT.y,
+                                REAR_LIGHT.z));
+        int red = pixel.rgb() >> 16;
+        int green = pixel.rgb() >> 8 & 0xFF;
+        require(red > green + Pictures.CHANGE, "The rear status light is hidden: " + pixel);
     }
 
     private static void faults(Site site) {
         site.expect(DARK, "Off", 0, -1);
-        site.expect(RIDING, "Overload", 99, 99);
+        site.expectOverload(RIDING);
         site.expect(TRIPPED, "Tripped", 99, -1);
         site.context.runOnClient(client ->
                 require(
@@ -350,9 +442,41 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
                             new WorldHelper(level), this.scene.input.player(), core(level, core)));
         }
 
-        /** Puts a consumer in the floor under the core. */
+        /** Puts a consumer at the outer face of the left socket. */
         TestConsumerBlockEntity load(LargeGeneratorFixtures generator, int demandFe) {
-            return load(generator, generator.core().getBlockPos().below(), demandFe);
+            return load(generator, leftSocket(generator), demandFe);
+        }
+
+        /**
+         * Puts a copper cable at the left socket and a consumer in the floor under the cable, so
+         * that the socket stays in view. The cable's loss adds 0.25 % to the load.
+         */
+        TestConsumerBlockEntity loadByCable(LargeGeneratorFixtures generator, int demandFe) {
+            BlockPos cable = leftSocket(generator);
+            this.scene.processor.scene.place(cable, BlockInit.POWER_CONDUIT.get());
+            return load(generator, cable.below(), demandFe);
+        }
+
+        private static BlockPos leftSocket(LargeGeneratorFixtures generator) {
+            return socket(
+                    generator.core().getBlockPos(),
+                    generator.core().getBlockState().getValue(LargeGeneratorBlock.FACING),
+                    LargeGeneratorCells.PORT_LEFT_CELL);
+        }
+
+        /** Returns the place outside a socket cell, where a cable or a machine gets power. */
+        static BlockPos socket(BlockPos core, Direction facing, int cell) {
+            Direction side = LargeGeneratorCells.socketFace(facing, cell);
+            require(side != null, "Cell " + cell + " has no socket");
+            return LargeGeneratorCells.cellPos(core, facing, cell).relative(side);
+        }
+
+        /** Returns the consumer at a place. Server thread only. */
+        static TestConsumerBlockEntity consumer(BlockGetter level, BlockPos pos) {
+            if (level.getBlockEntity(pos) instanceof TestConsumerBlockEntity consumer) {
+                return consumer;
+            }
+            throw new IllegalStateException("Missing the load at " + pos);
         }
 
         /**
@@ -465,15 +589,30 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
 
         /** Requires the hover box's state word and the two numbers; -1 stands for two dashes. */
         void expect(BlockPos core, String word, int stored, int output) {
+            expect(core, List.of(word), stored, output);
+        }
+
+        /**
+         * Requires the overload's sentence and the two numbers of a full generator that is 200 FE
+         * per tick short. Its reserve pays 396 ticks, so the sentence says 20 s. A stopped clock
+         * that was moved on to a blink can say 19 s.
+         */
+        void expectOverload(BlockPos core) {
+            expect(core, List.of("Overload: trips in 20 s", "Overload: trips in 19 s"), 99, 99);
+        }
+
+        private void expect(BlockPos core, List<String> words, int stored, int output) {
             this.context.runOnClient(client -> {
                 List<String> lines = GeneratorHoverClientGameTest.hoverLines(client, core);
                 Reading reading = reading(client, core);
                 int shownStored = LargeGeneratorDisplay.storedNumber(reading);
                 int shownOutput = LargeGeneratorDisplay.outputNumber(reading);
                 require(
-                        lines.contains(word) && shownStored == stored && shownOutput == output,
+                        !Collections.disjoint(lines, words)
+                                && shownStored == stored
+                                && shownOutput == output,
                         "Expected "
-                                + word
+                                + words
                                 + ", "
                                 + stored
                                 + " and "
@@ -486,6 +625,31 @@ public final class LargeGeneratorStatesClientGameTest implements FabricClientGam
                                 + shownStored
                                 + " and "
                                 + shownOutput);
+            });
+        }
+
+        /**
+         * Returns the pixel of a picture that shows this point of the world. The camera must still
+         * be where it took the picture, and nothing may lie in front of the point.
+         */
+        Pixel pixelAt(Path picture, Vec3 point) {
+            var image = Pictures.read(picture);
+            return this.context.computeOnClient(client -> {
+                var camera = client.gameRenderer.mainCamera();
+                Vec3 ray = point.subtract(camera.position());
+                Vector4f clip =
+                        new Vector4f((float) ray.x, (float) ray.y, (float) ray.z, 1F)
+                                .mul(camera.getViewRotationProjectionMatrix(new Matrix4f()));
+                int x = (int) ((clip.x / clip.w + 1) / 2 * image.getWidth());
+                int y = (int) ((1 - clip.y / clip.w) / 2 * image.getHeight());
+                require(
+                        clip.w > 0
+                                && x >= 0
+                                && x < image.getWidth()
+                                && y >= 0
+                                && y < image.getHeight(),
+                        point + " is not in " + picture);
+                return new Pixel(x, y, image.getRGB(x, y) & 0xFF_FF_FF);
             });
         }
 

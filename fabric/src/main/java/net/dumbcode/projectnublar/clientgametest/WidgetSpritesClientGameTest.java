@@ -119,8 +119,8 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t17_variant_card} show the cards of a cow and of a tabby cat.
  * {@code f14_t17_helix_tip} shows "18s (13%)" at the pointer on the helix, and
  * {@code f14_t17_run_42} a run at 42 % with the light on the helix and the waving bar.
- * {@code f14_t17_sweep} shows the sweep of light after the end of the run, and
- * {@code f14_t17_done} the full helix with the leftover tube.
+ * {@code f14_t17_sweep} shows the message of the end of the run and {@code f14_t17_done} the
+ * leftover tube: in both the helix is dark, because the run used up the sample (P20).
  * {@code f14_t17_leftover_full} shows a run that waits for room: the glow on the full leftover slot
  * and the red "Output full" chip right of "Isolated" (D533). {@code f14_t17_chip_cut} shows a
  * longer text on that chip, cut, and its whole text at the pointer.
@@ -396,7 +396,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> text(client).stream()
                 .noneMatch(line -> line.value().endsWith(" added as a donor")));
         rigPreview(fixture, 1.0);
-        context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 100%"));
         capture(fixture, "f15_t17_preview_fit", AWAY, List.of());
         float fitted = context.computeOnClient(client -> previewGroup(client).scale());
         checkPreviewZoom(fixture, fitted);
@@ -404,10 +404,10 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         checkInspect(fixture);
         checkPreviewCutChip(fixture);
         rigPreview(fixture, 0.2);
-        context.waitFor(client -> showsText(client, "Brachiosaurus · 20% DNA"));
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 20%"));
         capture(fixture, "f15_t17_preview_censored", AWAY, List.of(PREVIEW_CENSOR_STATIC));
         changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
-        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100%"));
     }
 
     /** A zoom of 3x by the wheel; a double-click brings back the fitted 1x in the box's middle. */
@@ -473,7 +473,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         GuiPoint inspect = atPanel(fixture, 332, 115);
         click(fixture, inspect);
         context.waitFor(client -> showsText(client, "Back")
-                && showsText(client, "Brachiosaurus · Inspect")
+                && showsText(client, "Brachiosaurus · 100%")
                 && !showsText(client, "DNA mix"));
         capture(fixture, "f15_t17_preview_inspect", AWAY, List.of(PREVIEW_INSPECT_FRAME));
         click(fixture, context.computeOnClient(client -> textCentre(client, "Back")));
@@ -490,7 +490,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     /** With the picker open the box narrows and cuts the chip; the pointer on it shows it whole. */
     private static void checkPreviewCutChip(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
-        String whole = "Brachiosaurus · 100% DNA";
+        String whole = "Brachiosaurus · 100%";
         click(fixture, context.computeOnClient(client -> textStartCentre(client, "Add donor")));
         context.waitFor(client -> !showsText(client, whole));
         context.waitTicks(SETTLE_TICKS);
@@ -502,7 +502,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> require(underlineIsUnder(client, "Basic")
                             && textCentre(client, "Basic").y() == screen(client).topPos() + 26
                             && text(client).stream().anyMatch(line ->
-                                    line.value().startsWith("Brach") && line.value().endsWith("…"))
+                                    line.value().matches("Brach.*… · 100%"))
                             && showsTextAt(client, narrowChip, whole),
                     "The narrow Basic switch or the cut preview chip lost its place or hover"));
         });
@@ -609,7 +609,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
         changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
-        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100%"));
     }
 
     private static void rigAdvanced(Fixture fixture, int percent) {
@@ -629,7 +629,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             machine.setDinoData(genome);
         });
         fixture.context.waitFor(client ->
-                showsText(client, "Brachiosaurus · " + percent + "% DNA"));
+                showsText(client, "Brachiosaurus · " + percent + "%"));
     }
 
     private static Identifier editSprite(String name) {
@@ -733,13 +733,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         fixture.use(Fixture.MASTER, Direction.NORTH);
         context.waitForScreen(SequencerScreen.class);
         click(fixture, context.computeOnClient(client -> textCentre(client, "Edit")));
-        context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 100%"));
         context.runOnClient(client -> require(
                 storedGenome(client).layerColours().equals(second)
                         && !showsText(client, "Unapplied changes"),
                 "Closing the screen did not drop the colour try"));
         changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
-        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100%"));
     }
 
     /**
@@ -886,7 +886,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             genome.setBasePercentage(100);
             machine.setDinoData(genome);
         });
-        fixture.context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+        fixture.context.waitFor(client -> showsText(client, "Brachiosaurus · 100%"));
     }
 
     /** Lets go of the second row's slider at 0 %, so its donor leaves the mix on the server. */
@@ -1753,8 +1753,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 client.gui.screen() instanceof SequencerScreen screen
                         && !shows(client, screen, MESSAGE_ACCENT));
         context.runOnClient(client -> require(showsText(client, "92%") && showsText(client, "Done")
-                        && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_READ_HEAD),
-                "The end of the run does not show the new percent with a flat bar"));
+                        && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_READ_HEAD)
+                        && !shows(client, HELIX_LIGHT),
+                "The end of the run does not show the new percent, a flat bar and a dark helix"));
         capture(fixture, "f14_t17_done", AWAY, List.of());
     }
 
