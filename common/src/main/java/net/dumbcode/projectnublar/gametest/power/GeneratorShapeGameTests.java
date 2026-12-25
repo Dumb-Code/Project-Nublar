@@ -217,10 +217,17 @@ public final class GeneratorShapeGameTests {
                     && sound.getSound().value() == state.getSoundType().getBreakSound()) {
                 sounds++;
                 helper.assertValueEqual(
-                        new Vec3(sound.getX(), sound.getY(), sound.getZ()), center, "sound centre");
+                        new Vec3(sound.getX(), sound.getY(), sound.getZ()),
+                        new Vec3(asSent(center.x), asSent(center.y), asSent(center.z)),
+                        "sound centre");
             }
         }
         helper.assertValueEqual(sounds, 1, "break sounds");
+    }
+
+    /** The sound packet holds eighths of a block and gives them back as a float. */
+    private static double asSent(double coordinate) {
+        return (int) (coordinate * 8) / 8.0F;
     }
 
     /** A player above the flat base does not block placement in the empty upper cells. */
