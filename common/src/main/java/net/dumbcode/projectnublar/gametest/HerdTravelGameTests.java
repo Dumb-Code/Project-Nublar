@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount.Outcome;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.Dominance;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing;
@@ -250,7 +251,7 @@ public final class HerdTravelGameTests {
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, strong::start)
                 .thenWaitUntil(strong::assertHasLongTrail)
-                .thenExecute(() -> weak[0] = new FarFollower(helper))
+                .thenExecute(() -> weak[0] = new FarFollower(helper, false))
                 .thenWaitUntil(() -> weak[0].assertAsksSoon())
                 .thenExecute(() -> weak[0].holdBackSearches())
                 .thenWaitUntil(() ->
@@ -278,11 +279,13 @@ public final class HerdTravelGameTests {
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, strong::start)
                 .thenWaitUntil(strong::assertHasLongTrail)
-                .thenExecute(() -> weak[0] = new FarFollower(helper))
+                .thenExecute(() -> weak[0] = new FarFollower(helper, false))
+                .thenWaitUntil(() -> weak[0].assertAsksSoon())
                 .thenWaitUntil(() -> weak[0].assertWalksToTrail())
                 .thenExecute(() -> strong.takeIn(weak[0]))
                 .thenExecuteAfter(
-                        5,
+                        // It looks at its herd again 10 ticks after the start of a walk.
+                        12,
                         () -> {
                             Path path = weak[0].follower.getNavigation().getPath();
                             helper.assertTrue(
@@ -292,7 +295,12 @@ public final class HerdTravelGameTests {
                 .thenWaitUntil(() -> weak[0].assertWalksToTrail())
                 .thenExecute(() -> {
                     Path path = weak[0].follower.getNavigation().getPath();
-                    helper.assertTrue(leadsTo(path, strong, weak[0]), "its path leads elsewhere");
+                    helper.assertTrue(
+                            leadsTo(path, strong, weak[0]),
+                            "its path leads to "
+                                    + helper.relativeVec(Vec3.atCenterOf(path.getTarget()))
+                                    + " from "
+                                    + helper.relativeVec(weak[0].follower.position()));
                     strong.end();
                     weak[0].end();
                 })
@@ -359,10 +367,27 @@ public final class HerdTravelGameTests {
             Dinosaur weakLeader = other.travel.leader();
             weakLeader.setPos(this.mate.position().add(0, 0, -5));
             this.lookForHerd(weakLeader);
+            DinoGroup own = GroupManager.groupOf(this.leader);
+            DinoGroup others = GroupManager.groupOf(other.follower);
             this.helper.assertTrue(
-                    GroupManager.groupOf(other.follower) == GroupManager.groupOf(this.leader),
-                    "the herds did not merge");
+                    own == others,
+                    "the herds did not merge: "
+                            + describe(own)
+                            + " and "
+                            + describe(others)
+                            + ", ranks "
+                            + Dominance.of(this.leader)
+                            + " and "
+                            + Dominance.of(weakLeader)
+                            + ", "
+                            + weakLeader.distanceTo(this.mate)
+                            + " blocks apart, leads: "
+                            + GroupManager.isLeader(weakLeader));
             this.helper.assertTrue(GroupManager.isLeader(this.leader), "the wrong one leads");
+        }
+
+        private static String describe(@Nullable DinoGroup herd) {
+            return herd == null ? "no herd" : herd.size() + " animals";
         }
 
         double trailZ() {
@@ -395,6 +420,11 @@ public final class HerdTravelGameTests {
         private final List<UUID> waiting = new ArrayList<>();
 
         FarFollower(GameTestHelper helper) {
+            this(helper, true);
+        }
+
+        /** As {@link Travel}: a second herd leaves the first one on the field. */
+        FarFollower(GameTestHelper helper, boolean isFirst) {
             this.helper = helper;
             TestCleanup.countSearches(helper);
             this.travel =
@@ -405,7 +435,8 @@ public final class HerdTravelGameTests {
                                     at(START_X, MIDDLE),
                                     at(START_X - 4, MIDDLE - 2),
                                     at(START_X - 4, MIDDLE + 2),
-                                    at(START_X, MIDDLE + BESIDE)));
+                                    at(START_X, MIDDLE + BESIDE)),
+                            isFirst);
             this.follower = this.travel.animals.getLast();
             this.travel.startAfterStanding(at(100, MIDDLE));
             helper.onEachTick(this::keepLeaderAhead);
@@ -942,10 +973,24 @@ public final class HerdTravelGameTests {
         /** Who came through the corridor on a path of its own, on which it may pass its mates. */
         private final Set<UUID> passers = new HashSet<>();
 
+        /** The first herd of a test. It begins the morning, and that clears the field. */
         Travel(GameTestHelper helper, EntityType<? extends Dinosaur> type, List<Vec3> places) {
+            this(helper, type, places, true);
+        }
+
+        /**
+         * @param isFirst whether this is the first herd of the test; a later one leaves the others
+         */
+        Travel(
+                GameTestHelper helper,
+                EntityType<? extends Dinosaur> type,
+                List<Vec3> places,
+                boolean isFirst) {
             this.helper = helper;
             this.type = type;
-            LandPathGameTests.setMorning(helper);
+            if (isFirst) {
+                LandPathGameTests.setMorning(helper);
+            }
             ChunkLoadWatch.guard(helper);
             for (Vec3 place : places) {
                 double aggression = this.animals.isEmpty() ? LEADER_AGGRESSION : 0;

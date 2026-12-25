@@ -1411,7 +1411,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - A list box of rows that scrolls. Each row has the name, a thin progress bar and the percent. A bar at 100 % is green.
   - Hover or select shows a turning model of the animal and a card with its name, time period and diet.
   - The model fills about two thirds of the card's height. The clone stats are one short row at the bottom (D315).
-  - The card also shows the clone stats Hatched and Failed for the species on this drive. Skins joins the row when F2.4 adds variants (D304).
+  - The card also shows the clone stats Hatched and Failed for the species on this drive. The stat "Variants" (F2.4) counts the skin sets that have hatched (D304).
   - The card shows real species data.
   - For a vanilla animal it shows the time period "Modern" and the real diet of the animal. Each vanilla animal has one data entry for this (`data/<namespace>/animal_card/<entity>.json`).
   - The diet is one of three words: Carnivore, Herbivore, Omnivore. An animal with no entry shows only its time period.
@@ -1936,15 +1936,14 @@ The lines that the check of 2026-12-15 found unfinished are in F1.5b (D877).
 
 - [x] Per-clone variation rolls at hatch, not at synthesis. An egg carries no rolled values. F1.9 calls the roll.
   - Stats within ± `editing.variation_percent` (8 %) (D725). The draw is saved and multiplies the effective stats. It never changes a gene value, so the F2.3 gene effects and breeding read the unvaried genes, and two unedited clones get equal gene effects (BD-5).
-  - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The hatch saves `SizeRollFactor` (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
+  - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The hatch saves the size factor (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
   - Layer colours.
-  - Albino or melanistic at `editing.morph_chance` (0.05).
+  - Pigment genes (F2.4).
   - The rest is in F1.5b: the size roll inside the species' height range.
 - [x] The colour roll at hatch picks a palette by weight, then a hue, saturation and lightness inside its ranges.
   - A palette has hue, saturation and lightness ranges and a weight (default 10).
   - Each species lists about 6 palettes per colour layer, as a species key. An agent drafts them from the skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship.
   - A palette that repeats in one layer's list keeps its first entry, with one warning. A weight of 0 or less, or an empty list, fails the species file (D436). Saved colours never change (BD-35, row G2b).
-  - A morph replaces the roll.
   - The rest is in F1.5b: the checks for a repeated palette and a weight of 0, and the Brachiosaurus palettes.
 - [x] An outline layer may carry an HSL offset from another layer.
 - [x] A random roll never gives neon: hue 0 to 359, saturation 20 to 35, lightness 26 to 38.
@@ -2032,7 +2031,7 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - The rest is in F1.5b: the entries of the two lists.
 - [x] The Phenotype gene opens for edits at 100 %. Below that its bar still opens the list read-only: the Variant row shows the biome-decided variant, and the other rows are greyed (D811).
   - The rest is in F1.5b: the biome-decided variant below 100 %.
-- [x] Phenotype gene (D811): the game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). "Morph" stays the word for albino and melanistic animals. There is no hybrid entry or mode: a mixed look is the result of the player's Phenotype picks.
+- [x] Phenotype gene (D811): the game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). There is no hybrid entry or mode: a mixed look is the result of the player's Phenotype picks.
   - The Phenotype gene is a choice gene in the gene grid. It takes the place of the skin variant list. A click on its bar puts its list in the left column, in place of the grid ("‹" goes back). With the list open, the preview uses the whole right side.
   - Rows, top to bottom: "Variant ‹Nublar›" (the model the animal draws), "Layers", "Detail colour".
   - Layers: Base first, then Belly and every pattern layer of every variant of the animal's sex, in paint order. A lower row draws on top.
@@ -2040,7 +2039,7 @@ Matches video 6:35-10:25, with the section 11.6 changes.
     - Each pattern row has a tick box, and shows its variant's colour dot and name ("Stripes · Sorna"). Any number of patterns can be on together. Two variants' layers with the same name are two rows, told apart by this tag.
     - Belly and each pattern row have a grip. The player drags a row to a new place in the order. Base stays first, and the detail layers stay last.
   - Detail colour: each detail layer (eyes, mouth, nostrils, teeth, claws or toes) has a "‹Variant›" button. The layer keeps the shape of the picked model; only its colour comes from the variant.
-  - The preview shows each pick, tick and drag step at once, before Apply. It draws mixed variants on one model once F2.4 maps each set onto the other models (D809); until then it shows the Variant row's whole set.
+  - The preview shows each pick, tick and drag step at once, before Apply. It draws mixed variants on one model (D809).
   - Unlock: the Phenotype gene opens at 100 % DNA. Its layer picks open once the drive has hatched every variant of the species at least once. The drive stores each variant's hatch count beside the clone count, so a shared drive shares the unlock.
   - Before the unlock, the Variant row picks a whole variant, and the other rows are greyed. One amber chip with a lock, under the Variant row, names what is missing ("Hatch a Sorna"). Narration reads "Mix variants: hatch a Sorna first". Nothing covers the preview.
   - Cost: a mixed look counts as one skin-set pick. It uses no edit slot and adds no risk, as named variants do (D800).
@@ -2102,7 +2101,6 @@ None. The Edit tab adds no item.
 | `editing.attack_defense_threshold` | 90 |
 | `editing.clones_per_edit_slot` | 3 |
 | `editing.variation_percent` | 8 (±8 %, D725, tuned in playtest) |
-| `editing.morph_chance` | 0.05 |
 | `editing.rabbit_albino_chance` | 0.05 × min(1, rabbit share ÷ 50 %) added to the albino chance (D579, tuned in playtest) |
 | `editing.variation_percent` | 8 (±8 %, tuned in playtest) |
 | `editing.slider_range` | ±10 % at 70 % DNA, ±30 % at 100 % DNA, linear |
@@ -2130,7 +2128,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - At 80 % DNA a number gene slider stops at ±17 %.
 - A turtle donor raises health. A neutral donor adds 0. A donor at 25 % gives half its value.
 - Horse or frog DNA adds no jump to the three large species.
-- 1,000 natural rolls stay inside the palette ranges. A morph replaces the palette result.
+- 1,000 natural rolls stay inside the palette ranges.
 - Two unedited clones of one species have equal gene values. Each rolled stat stays within ± 8 % (D725).
 - The gene list holds `agility`. Its donors are exactly ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %. No trade-off pair names it. An old genome reads 0 (BD-16).
 
@@ -2204,7 +2202,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
   - A clone roll, an Apply and a laying check each layer that they set or move against the other active layers. A pair of two untouched layers is not checked. Load, reload and growth never check or change saved colours.
   - The roll tries up to `colors.max_draws` (16) draws per layer, then nudges the first draw.
   - Nudge: nothing is refused for closeness. A colour from a clone roll, an Apply or a laying that comes closer than the minimum shifts by the smallest step that reaches it: lightness first (1 to 100 points), then hue (1° to 180°). A linked follower keeps its offset from its lead. The shifted colour is the one saved and shown (BD-31).
-  - Load check: every species, gender, skin set and morph must have a colour solution from its palettes alone, else the file fails (D436).
+  - Load check: every species, gender and skin set must have a colour solution from its palettes alone, else the file fails (D436).
 - [x] `LayerTint.drawn` gives the colour that the player sees on a layer. The closeness check measures that colour, and the F2.4 bake calls the same function later. F1.5b makes it, because it does not exist yet.
 - [x] Linked layers (D796): species `look.colour_links` pairs a lead and a follower. The follower always matches its lead, comes from the same parent and moves with its lead on an edit. None of the six species sets a link.
 - [x] Hidden colour (D799, BD-31 parts B and D): each layer shows "Hidden" with its hidden colour, or "Hidden: none". An edit stores the old shown colour as hidden only when the layer has no hidden colour; an existing hidden colour stays. Then the new colour shows, and a hidden colour equal to it becomes none. A follower that its lead moves does the same. A lab clone's produced layers have no hidden colour.
@@ -2231,7 +2229,7 @@ The balance rows come from the lead's talk on 2026-12-15 about two science docum
 - [x] The server refuses a mix whose base is below 50 %. Today it accepts a mix with no dinosaur DNA.
 - [x] Each species heals by itself in its own time (D922), and the health regen gene changes how fast. Today no animal heals by itself.
   - From empty to full: Gallimimus 8 min, Velociraptor 10, Dilophosaurus 12, Tyrannosaurus 40, Triceratops 45, Brachiosaurus 60.
-- [x] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves `SizeRollFactor`, so growth, a skin change and a reload never roll again (BD-30).
+- [x] The size roll draws from the base height and the height range of the animal's skin set (D795). The hatch saves the size factor, so growth, a skin change and a reload never roll again (BD-30).
 
 #### Basic view
 
@@ -3061,7 +3059,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 - [ ] Saves (BD-35, row G102a): eggs (item and placed), DNA vials and the Incubator slots share `SaveVersion`. A format change raises it, and the reader converts once. Incubation progress, time left, the Incubator turn and `hatchGameTime` survive the change.
   - An item id of a DNA vial or an egg is never renamed in place. A rename keeps the old id as a hidden item. On its first tick, or when a machine reads it, it turns into the new item with the same count and components.
   - Golden save fixtures per `SaveVersion` go in `common/src/test/resources/saves/`. They are written once and never edited.
-- [x] Hatch trace (BD-35, row G7b): with `debug.hatch_trace` on, each hatch logs one line with what it rolled: species, egg and baby UUID, variation, size factor, gender, morph, each colour by layer and its source, risk behaviour. With it off, the hatch builds no trace object and no message.
+- [x] Hatch trace (BD-35, row G7b): with `debug.hatch_trace` on, each hatch logs one line with what it rolled: species, egg and baby UUID, variation, size factor, gender, pigment copies, each colour by layer and its source, risk behaviour. With it off, the hatch builds no trace object and no message.
 
 #### Config (defaults)
 
@@ -4082,7 +4080,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death and bab
   - A growth-step hook fires once when size changes by more than 0.01 blocks or a stat gets a new value.
   - F1.5's `GenomeEffects.apply` runs from it.
 - Body mass and knockback (D741, BD-14):
-  - Each species has an adult mass in kg (table in Config). Current mass = adult mass × size ratio³. Size ratio = current height ÷ the species' own base height. The current height includes the skin-set base height, the saved `SizeRollFactor`, the size edits and growth (F2.4, F1.5, D795). The growth step computes it, and a species or config reload computes it again within 8 ticks.
+  - Each species has an adult mass in kg (table in Config). Current mass = adult mass × size ratio³. Size ratio = current height ÷ the species' own base height. The current height includes the skin-set base height, the saved size factor, the size edits and growth (F2.4, F1.5, D795). The growth step computes it, and a species or config reload computes it again within 8 ticks.
   - Other code reads height, size ratio and body values only through one accessor class (`BodyMass`). Never from the `scale` attribute, `getScale()`, the render offset or a box, so the value is the same with the scale mode on or off.
   - Knockback resistance = `body.knockback_max_resistance` × clamp(log10(mass ÷ m0) ÷ log10(m1 ÷ m0), 0, 1). m0 = `body.knockback_mass_zero_kg` (10), m1 = `body.knockback_mass_full_kg` (3,162). It sets the vanilla `KNOCKBACK_RESISTANCE` and `EXPLOSION_KNOCKBACK_RESISTANCE` base values on the server. So a hit, a blast and a wind charge push the animal by the same share. No mixin.
   - Adult start values: Velociraptor 0.65, Dilophosaurus 0.64, Gallimimus 0.71. Tyrannosaurus, Triceratops and Brachiosaurus 1.0: they do not move. Every hatchling 0, except the Brachiosaurus hatchling 0.18.
@@ -4880,11 +4878,11 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
 - **Touches:** `J/client/renderer/DinosaurRenderer`, `J/client/renderer/dinosaurs/*Renderer`, `J/client/renderer/layer/DinoLayer`, `J/client/CommonClientClass` layer registration, `MOD/textures/entity/**`.
 - **Designs:** `BD-<n>` is design n in `reports/Book of Dragons and FAUNA Engine designs.md`.
 
-**In game:** each animal shows its own genome: layers, colours, gender texture, biome skin variant and morph. 20 Gallimimus on screen keep at least 30 fps on the minimum PC (Fast) and 60 fps on the recommended PC (Fancy).
+**In game:** each animal shows its own genome: layers, colours, gender texture, biome skin set and pigment genes. 20 Gallimimus on screen keep at least 30 fps on the minimum PC (Fast) and 60 fps on the recommended PC (Fancy).
 
 #### At a glance
 
-- **Own look.** Layers, colours, gender texture, biome skin variant and morph come from each animal's genome.
+- **Own look.** Layers, colours, gender texture, biome skin set and pigment genes come from each animal's genome.
 - **Complete skins.** Every Beta skin set is complete for both genders.
 - **True size.** Each species renders at its target scale.
 - **Fast herds.** 20 Gallimimus on screen keep at least 30 fps on the minimum PC (Fast) and 60 fps on the recommended PC (Fancy). Far herds animate at lower cost.
@@ -4896,51 +4894,54 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
 - The T. rex "Big Eatie" and "Little Eatie" sets.
 - A single-pass tint table with a core shader. Textures bake on the CPU, which works with shader packs.
 - A packed pattern sheet.
+- Fewer cubes on far animals. Every cube draws at any distance.
+- A distance beyond which an animal gets no skin of its own.
+- Arm quills: no layer draws them until the artist has painted them.
 - Pose replay for overlay passes.
 
 #### Scope: layers and colour
 
-- Each entity selects its own layers. Fix `DinosaurRenderer.createLayers`, which builds the layers once from the first entity. Layers read the entity's `DinoData`.
+- Each entity selects its own layers, from its own `DinoData` and skin set.
 - Each species draws every layer of its set, the Velociraptor and Triceratops too. Exception: a Triceratops draws one horn set in one horn colour.
 - Layer colours come from `DinoData.layerColors` with saturation, opacity and tint strength. Fixed layers are never tinted.
-  - One function, `LayerTint.drawn`, gives a layer's drawn tint: the saved colour, then saturation and tint strength, then the morph tint, with the hue recolour of `LayerTint.apply` (D587). F1.5b makes it for its colour checks. The bake calls it too, so "not the same shade" is measured on what the player sees (D796, BD-31).
+  - One function, `LayerTint.drawn`, gives a layer's drawn tint: the saved colour, then saturation and tint strength, with the hue recolour of `LayerTint.apply` (D587). It serves the colour checks, so "not the same shade" is measured on what the player sees (D796, BD-31). The bake recolours each texel with `LayerTint.pack` and `LayerTint.apply`, which give the same colour.
   - A layer with no saved colour draws its painted colour, untinted (BD-35, row G7a).
 - Gender textures for all six species.
 - The server species layer table comes from F1.5b (D877).
-- Skin variants: a data list per species in `SpeciesData.variants` (id, biome group, texture set, optional `overrides`).
-  - Overrides (D795) set size and movement only: `base_height_blocks`, `height_range_min`, `height_range_max`, `stats.speed`, the walk, run, walk-to-run switch and turn rate values, and the weight-class values `acceleration_ticks`, `wade_share` and `waterline`. Each is checked with the species key's type and range. A broken override leaves that variant at the species values with one error. The file still loads.
+- Skin sets: a data list per species in `look.variants` (`id`, `texture_set`, `biome_groups`, optional `model`, `male_colour_strength` and `overrides`).
+  - Overrides (D795) set size and movement only: `base_height_blocks`, `height_range_min`, `height_range_max`, `movement.walk_speed`, `movement.run_speed`, `movement.walk_to_run_switch_speed` (F2.3 is its first reader), the turn rate values, and the weight-class values `acceleration_ticks`, `wade_share` and `waterline`. Each is checked with the species key's type and range. A broken override leaves that variant at the species values with one error. The file still loads.
   - The animal's profile is its skin set's. Size, hitbox, hit parts, mass, step height, jump and movement read it. The client gets each variant's height and speeds in the join projection (BD-30).
-  - The fossil biome decides the variant.
+  - The fossil biome decides the set ("Biome group to skin set").
+  - Two sets of a data pack that name one biome group: the first in file order has it, with one warning. A named variant whose skin set was dropped goes with it, and the rest of the file loads.
   - Variant textures go by path in resource packs, one data line per variant.
   - A broken variant entry (not an object, no `id` or `texture_set`, a wrong type, an unknown key, a repeated id) is dropped alone with one error. The rest of the file loads. An animal saved with a dropped id uses the base set and the species profile, and keeps its id (BD-35, row G100e).
   - The client resolves each skin set's files once per join projection, per species, variant and gender. A set with a missing file draws the species' base set and logs one error. A broken base set draws the mod's own base set. The renderer reads only this cache. The bake key lists each layer in drawing order with its texture file and its drawn colour, and the model. Animals with equal looks share one skin; mixed looks never share a wrong one (BD-35, row B2b; audit 376).
-- Pigment conditions render as tints of the normal layers, with code-made patch masks. No condition textures (D936).
-- Glow layers come from a `_glowmask.png` through GeckoLib 5 `AutoGlowingGeoLayer`.
-  - One glow mask per species serves all its skin sets.
-  - Name them without the `_e` suffix for ETF.
+- Pigment conditions move the colours of the normal layers, with code-made patch masks. No condition textures (D936). A client file per species, `pigment/<species>.json`, holds the colours of each condition for each layer. A layer can hold several paints, and each paint moves apart. A resource pack can change the look.
+- A glow layer of the mod draws with vanilla's `RenderTypes.eyes`. It serves the eyeshine here and the glow marks of F2.20.
+  - One mask per model and sex serves all its skin sets.
+  - Name glow files without the `_e` suffix, for ETF.
 - Eyeshine (D812): T. rex, Velociraptor and Dilophosaurus eyes glow through the same glow layer, at full opacity, as vanilla's `SpiderEyesLayer` does with `RenderTypes.eyes`.
-  - At species load, code builds the eyeshine mask per species and gender from the existing `eyes` layer: iris texels take the species' eyeshine colour, black pupil texels that colour × 0.55, pure-white highlight texels stay white. No new texture.
-  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). Each species gets its own colour, picked during F2.4; the mock-up of 2026-12-11 used green-yellow (200, 240, 60) on the T. rex. A species without the key has no eyeshine.
+  - At species load, code builds the eyeshine mask per species and gender from the existing `eyes` layer: iris texels take the species' eyeshine colour, dark pupil texels (highest channel 44 or less) that colour × 0.55, and light highlight texels (lowest channel 220 or more) stay white. Only the eye's own faces draw. No new texture.
+  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). Green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor. A species without the key has no eyeshine.
   - The mask is skipped while the eyelids are closed (blink, sleep, death).
-  - The Velociraptor's `eyes` and `eyelids` texels lie outside the model's UVs today, so its eyeshine needs that fix first (playtest fix, F1.4b).
-- Render scale: the base height of the animal's skin set (its override, else the species' `base_height_blocks`) ÷ the measured height of the model that the set draws, computed once per skin set at each species load. The saved size roll (`SizeRollFactor`) multiplies it (D795, BD-30).
-  - Interim targets until the real species cards exist: Triceratops 3.0 blocks (scale 1.32), Brachiosaurus 12.5 (scale 1.61), others near their current size.
+- Closed eyes: every species has an eyelid layer. An animal that shows a pigment condition gets lids in its own colours.
+- Render scale: the base height of the animal's skin set (its override, else the species' `base_height_blocks`) ÷ the measured height of the model that the set draws, computed once per model at each species load. The saved size roll (`CloneVariation.sizeFactor`) multiplies it (D795, BD-30).
+  - Adult heights: Tyrannosaurus 4.0 blocks, Triceratops 3.0 (scale 1.32), Brachiosaurus 12.43, Dilophosaurus 3.01. The male Tyrannosaurus has a model and a scale of his own.
   - Growth scale multiplies it.
-  - The female Dilophosaurus scales larger than the male (`gender_size_weights`).
-- Dilophosaurus layer cost: collapse the four frill variants into one selected layer. No second white pass when the tint is white.
+  - The female Dilophosaurus is 10 % larger than the male, 3.31 blocks (`growth.gender_size_weights`). `body.wade_share` is 0.52, so she swims in water 2 blocks deep.
+- The four frill layers of the Dilophosaurus are four parts of one frill, and all draw.
 - Colour-layer bake: add `docs/superpowers/specs/2026-10-08-dino-layer-baking-design.md` to the scope.
-  - Each genome's layers bake into one texture, so each dinosaur draws one model pass.
-  - The bake also serves the turning animal on the Sequencer screen's species card: one model pass per frame there too. F1.4b Task 16 measured 9 or 10 passes per frame (one per colour layer) and +0.67 ms per frame with motion, over the D311 screen limit of +0.62 ms on the tester's 85 fps frame (lead, 2026-12-10).
+  - Each genome's layers bake into one texture, so each dinosaur draws one model pass. The bake lays each layer down as often as the layered path did, so no colour changes. A texel ends fully clear or fully solid.
+  - The bake also serves the turning animal on the Sequencer screen's species card: one model pass per frame there too, inside the D311 screen limit.
   - The bake covers the design doc's layer-stitching idea.
-  - The bake cache (`render.bake_cache_size`, 32 entries) never evicts an entry drawn in the last 20 frames. A queued key not asked for in 20 frames leaves the queue. The untinted bases are kept apart and never evicted (BD-35, row G8b).
-  - Only an unedited animal may fall back to its untinted skin: with no free entry its request stays queued. An animal with edited colours (the saved `DinoData` flag `colours_edited`, set at the lab hatch; missing reads false; a bred young is unedited) always gets its bake. Edited keys queue first. Past the cache size the cache grows for edited keys up to `render.bake_edited_ceiling` (128), evicting the least recently drawn unedited entry before it waits, with one log line at the ceiling. An edited entry in use is never evicted for an unedited key (BD-35, row G8b).
-  - Priority: next after herd work. It reads only today's layer data, so it can start early.
-- Until the bake lands, cache the layer colour and index per entity. Remove about 40 per-frame `Stream` and `Color` allocations per dinosaur.
-- A long neck bends with no gap at the throat. For each `neckN` bone, a `throatN` bone that is not its child takes the same rotation.
+  - The bake cache (`render.bake_cache_size`, 32 entries) never evicts an entry drawn in the last 20 frames. A queued key not asked for in 20 frames leaves the queue. An uncoloured skin bakes when it is first needed. It has a place of its own for each whole set, and 16 places for other uncoloured looks (BD-35, row G8b).
+  - Only an unedited animal may fall back to its uncoloured skin: with no free entry its request stays queued. An animal with edited colours (the saved `DinoData` flag `colours_edited`, set at the lab hatch; missing reads false; a bred young is unedited), a pigment condition, a chimera look or vitiligo always gets its bake. Edited keys queue first. Past the cache size the cache grows for edited keys up to `render.bake_edited_ceiling` (128), evicting the least recently drawn unedited entry before it waits, with one log line at the ceiling. An edited entry in use is never evicted for an unedited key (BD-35, row G8b).
+  - A waiting animal draws one pass at any distance: its uncoloured skin, or its base layer.
+- A long neck bends with no gap at the throat. For each `neckN` bone, a `throatN` bone that does not hang from it takes the turn that code adds.
 - Overlay and glow passes that the bake does not cover get a bone mask.
   - The client reload listener scans each texture off the render thread.
   - A bone draws if a cube UV box holds a texel with alpha above 0. A bone with clear cubes and a drawing child is carried.
-  - Apply the mask through GeckoLib 5 bone visibility.
+  - The masked pass walks the bones in its own draw and leaves out the bones with no paint.
   - Until the scan is ready, or for a bad mask, the pass draws the whole model and logs once.
   - A reload clears every mask.
 - Per-animal render data (colour cache, blink state, cull box, frame stamp) lives in fields of the client entity, never in a static map keyed by id. A new species projection releases the bakes, paths and masks only of a species whose skin data changed (BD-35, row B146b).
@@ -4948,21 +4949,27 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
 
 #### Scope: pigment genes (D936 to D948)
 
-Replaces the albino and melanistic morph roll of F1.5 (`Morph`, `CloneRoll.rollMorph`, `editing.morph_chance`).
+Pigment genes are the only roll for albino and melanistic animals.
 
 - `DinoData` saves two copies of each of four pigment genes: dark (normal, albino, amelanistic, ino, hypomelanistic, isabelline, melanistic), yellow (normal, axanthic, xanthic, cyan), red (normal, anerythristic, erythristic) and cells (normal, leucistic, piebald, abundant). Two equal non-normal copies show. Two different non-normal copies of one gene show the rarer one.
-- It also saves `vitiligo` (none, or the tick it started, its spot count, spread time and stop point) and `chimera` (none, or the second colour set, eye colour, split kind and angle), the colour-condition strength and the patch seed.
-- `LayerTint.drawn` applies the shown conditions after the saved colour, on every layer, the detail layers too. The copies saved and passed on never change.
+- It also saves `vitiligo` (none, or the tick it started, its pattern, spread time and stop point) and `chimera` (none, or the second colour set, the pigment genes and patches of the second half, the colour and side of the second eye, split kind and angle), the colour-condition strength, the patch pattern and the patch seed.
+- The bake applies the shown conditions after the saved colour, on every layer, the detail layers too. The copies saved and passed on never change.
+- A condition moves the middle colour of a paint, and every texel keeps its difference from it.
+  - Hypomelanistic and isabelline make the animal's own colour paler: a blue animal becomes a paler blue. The other conditions go to their own colours.
+  - Two conditions on one animal: the first, in the order dark, yellow, red, cells, gives the lightness. The second adds its colour. Taking yellow or red away stops at neutral, so no animal turns blue or lavender from it.
 - Per-animal variation (D949 to D953), all rolled once at hatch and saved, never inherited:
   - Colour-condition strength: `pigment.strength_min` 0.6 to `pigment.strength_max` 1.0, the share of the way from the drawn colour to the condition's colour, clamped to the no-neon limits.
-  - Piebald: 1 to 8 patches, 10 to 80 % of the body, anywhere (D950).
-  - Vitiligo: 5 to 20 spots, full spread in 10 to 40 in-game days, a 1 in 3 chance to stop at a random point of the spread.
-  - Chimera: the second colour set from one normal palette roll; split nose to tail, across or slanted at a rolled angle, or, 1 time in 5, a patchwork of large blocks.
-  - Abundant: stripe growth rolled from 0.2 to 1.0 of the full merge.
-- Piebald, abundant, vitiligo and chimera masks: code builds them at species load from the model's cube faces in 3D, so patches run across cube joins. Edges sit on the skin's own texel block grid (4 × 4 on the 1024 Tyrannosaurus skin). One seed per animal places its patches.
-- Hatch roll per gene: the tier's show chance gives two copies, else the tier's carrier chance gives one. Biome pull: chance × (1 + 0.5 × the favouring biome's DNA share). The drive keeps DNA share by exact biome next to the group share (F1.1 fossils and amber store the exact biome id); a biome off the D947 map counts by its group (D948). Donors: `editing.rabbit_albino_chance` and the same formula for each pigment donor.
-- Chimera roll at every hatch, lab or nest. Vitiligo starts at most once, after growth ends, with a daily chance that doubles after long stress.
-- Sequencer: samples list carried copies. The Pigment row of the Phenotype gene sets both copies of one gene; one edit slot; unlocked per condition on the drive by a hatch or sample of a showing animal.
+  - Piebald: each animal rolls one of four patterns: white extremities, splashes, rounded spots or mottled. Then it rolls its own patches. The white share is 12 to 75 %, by pattern.
+  - Vitiligo: one of two patterns, frosting (20 to 45 % of the body) or face first (8 to 25 %). Full spread in 10 to 40 in-game days, in 16 steps, with a 1 in 3 chance to stop at a random point of the spread. An animal that shows a condition never gets it. It stops at death.
+  - Chimera: the second half has its own colours from one normal palette roll and its own pigment genes, from the same parents. One eye is pale blue. Split nose to tail, across or slanted at a rolled angle, or, 1 time in 5, a patchwork of large blocks.
+  - Abundant: stripe growth rolled from 0.2 to 1.0 of the full merge. At full growth each pattern has grown by half its own area.
+  - The ranges of each pattern are constants, not config keys.
+- Piebald, abundant, vitiligo and chimera masks: code builds them from the model's cube faces in 3D when a skin bakes, so patches run across cube joins. Edges sit on the skin's own texel block grid (4 × 4 texels). One seed per animal places its patches.
+- Hatch roll per gene: the tier's show chance gives two copies, else the tier's carrier chance gives one. Each gene rolls apart. An extra roll brings the share of unedited lab clones with two conditions or more to `pigment.combo_chance` (1 in 500).
+- Biome pull: chance × (1 + 0.5 × the favouring biome's DNA share). A fossil or amber from a pigment biome stores its exact biome: badlands, desert, swamp, dark forest and lush caves. These fossils stack per biome. Badlands favours red. Any other biome counts by its group (D948).
+- Donors: each adds 0.05 × min(1, share ÷ `editing.donor_max_share`) to its chance. Rabbit: albino. Pink axolotl: leucistic. Black cat: melanistic. Blue parrot: axanthic. Horse: vitiligo. Calico cat: chimera.
+- Chimera roll at every hatch, lab or nest. Vitiligo starts at most once, on one of the first 10 days as an adult (`pigment.vitiligo_window_days`). The chance over all these days is 2 %. Days that passed while the animal was not loaded count. The chance doubles after long stress (F2.12).
+- Sequencer: samples list carried copies (F2.20). The Pigment row of the Phenotype gene sets both copies of one gene; one edit slot; unlocked per condition on the drive by a hatch of a showing animal, or by a sample (F2.20). The preview shows the pick at once.
 - Debug Stick and hatch trace name the copies, vitiligo and chimera.
 
 #### Scope: skin sets in Beta
@@ -4971,17 +4978,11 @@ Each set is complete with every layer for both genders. A layer shared by both g
 
 | Species | Set | Genders |
 | --- | --- | --- |
-| Tyrannosaurus | JP/TLW (Rexy female, Buck male) | both |
+| Tyrannosaurus | JP/TLW (Rexy female, "Ember" male) | both |
 | Velociraptor | Nublar | both |
-| Velociraptor | Nublar with Sorna crest | both |
-| Velociraptor | Sorna (JP3) | both |
-| Velociraptor | Sorna with Nublar crest | both |
-| Velociraptor | Nublar with arm quills | male only |
-| Velociraptor | Sorna with arm quills | male only |
-| Velociraptor | with quills (card set) | male only |
-| Dilophosaurus | JP | both |
+| Velociraptor | Sorna (JP3), the male with head quills | both |
+| Dilophosaurus | JP (JP female, JWD male) | both |
 | Dilophosaurus | JPTG | both |
-| Dilophosaurus | JWD | both |
 | Triceratops | Nublar (JP) | both |
 | Triceratops | Sorna (JP3) | both |
 | Brachiosaurus | Nublar (JP female, JW male) | both |
@@ -4989,33 +4990,33 @@ Each set is complete with every layer for both genders. A layer shared by both g
 | Gallimimus | JP | both |
 | Gallimimus | JW | both |
 
-- The quill sets are male-only variants. Female: n/a.
-- Velociraptor Sorna (JP3) has its own JP3 model `velociraptor_adult_JP3.bbmodel` and the 21-clip Sorna list.
-- JW sets in Beta: Gallimimus JW and Dilophosaurus JWD. The Brachiosaurus JP and JW looks are one Nublar set: the female is the JP female, the male is the JW male (D809).
-- Dilophosaurus JPTG: one body for both genders. The male tint is fainter and less vibrant than the female's (proposal, lead decides).
+- Crest and quills of the Velociraptor are layers, not sets. So every body can have either crest, and every male can have head quills or none.
+- The Sorna Velociraptor and the Sorna Brachiosaurus have models and clips of their own.
+- The Dilophosaurus has no JWD set. The JWD skin is the male of the JP set.
+- Dilophosaurus JPTG: one body for both genders. The male draws its colour layers at 65 % of the female's colour strength, the frill too. Lightness and detail layers stay.
 
 ##### Biome group to skin set
 
 - The table in feature spec "Appearance" maps each biome group to a skin set.
-- The biome group with the largest share of the sequenced DNA wins. A tie gives the JP/Nublar base set.
+- The one biome group with the largest share of the sequenced DNA decides, and its set comes out. A tie of the leading groups gives the JP/Nublar base set, also when both groups belong to one set. River fossils of a Dilophosaurus give JP.
 - Amber counts by its biome group. Syringe and remains DNA does not count.
 
 ##### Velociraptor looks
 
 - A clone from Nublar biomes is Nublar with the Nublar crest.
-- A clone from Sorna biomes is Sorna with the Sorna crest.
-- A male Sorna clone rolls at random for "with quills" or "with arm quills".
+- A clone from Sorna biomes is Sorna with the Sorna crest. A male one always has head quills.
+- A male with no quills, or a Nublar male with quills, comes from breeding or from a pick in the Sequencer. A female parent passes on the quills of the male of her set. Arm quills come when their paint exists.
 - Mixed looks come only from Nublar × Sorna breeding, or from the Sequencer's Phenotype picks (F1.5, D811).
-- The mixed looks: Nublar with quills, Nublar with Sorna crest, Sorna with Nublar crest.
+- The mixed looks: any body with either crest, and any male body with or without head quills. Every raptor has exactly one crest.
 
 ##### Triceratops horns
 
 - The model has four horn sets. Each animal draws exactly one horn set in exactly one horn colour.
 - One art file paints one horn set: `Horn1` paints set 2, `Horn2` set 3, `Horn3` set 1 and `Horn4` set 4. Each file also paints the shared nose horn, beak and frill spikes.
-- Horn colour is a choice among the art's colour files (Brown, Grey, Black). It is not a tint layer.
-- Yellow horn tips (D954): an on/off look gene that draws the horn set's `Black/Yellow/Trike_Black_Horn<N>_Yellow.png` tip layer over the horn, on any horn colour. An unedited lab clone rolls it on at 1 in 10; the player can also pick it in the Sequencer.
+- Horn colour is a choice among the art's colour files (Brown, Grey, Black). It is not a tint layer. Horns take the pigment conditions with the rest of the animal.
+- Yellow horn tips (D954): an on/off look gene that draws the horn set's `Black/Yellow/Trike_Black_Horn<N>_Yellow.png` tip layer over the horn tips and the nose horn, on any horn colour. An unedited lab clone rolls it on at 1 in 10; the player can also pick it in the Sequencer.
 - Horn set, horn colour and yellow tips are look genes. They are choice genes: the player picks and edits them in the Sequencer Advanced view.
-- The horn set and horn colour of a clone that the player does not edit: value open, lead decides.
+- A clone that the player does not edit gets one of the 12 horn looks, all equally likely. The hatch saves it, so young inherit it.
 
 ##### Skin sets on other models (D809)
 
@@ -5027,9 +5028,9 @@ Each set is complete with every layer for both genders. A layer shared by both g
 - Sex stays matched. A female set maps only onto the female look of the other model, a male set onto the male look. A cube that only one sex draws (the Brachiosaurus crests) takes paint only from that sex's cubes. The other sex's cubes stay clear, as in the model's own skin.
 - Each mapped set is an Art list row. The agent makes it with the tool, and the artist accepts it.
 - Species and models in Beta:
-  - Brachiosaurus: Nublar model (JP1) and Sorna model (JP3). Tested on 2026-12-10.
+  - Brachiosaurus: Nublar model (JP1) and Sorna model (JP3).
   - Velociraptor: Nublar model (JP/TLW) and Sorna model (JP3).
-  - Tyrannosaurus: the task plan checks which models (v2, v3, converted, ember) are film looks and which are versions of one model. v2 stays the model in use.
+  - Tyrannosaurus: none. Its models are versions of one animal.
 - Parasaurolophus: R02. Stegosaurus: Unassigned backlog.
 
 ##### Mixed looks of two skin sets (D810)
@@ -5038,7 +5039,7 @@ Each set is complete with every layer for both genders. A layer shared by both g
 - The traits are the body layer groups: base, belly and pattern. For the Brachiosaurus the pattern is the Nublar back (and blue on the male) or the Sorna stripes and red.
 - Each pattern layer keeps its place against the belly from its own set: a layer the artist painted under the belly (the Stegosaurus 'back', the Brachiosaurus Sorna red) draws under the young's belly, the others over it, each in the artist's order.
 - Detail layers (eyes, mouth, nostrils, teeth, claws or toes) keep the shapes of the young's own model. Only their colour comes from a parent, one roll per layer.
-- The young draws the model of the parent whose base it takes (proposal, lead decides).
+- The young draws the model of the parent whose base it takes. Direct breeding already gives mixed looks; F2.22 calls the same function at laying.
 - The young's own sex picks the sets: a female young mixes the female sets of both parents' types, a male young the male sets.
 - A Sequencer look (D811) draws as its `DinoData` says: the model of its Variant pick, each body layer from its variant, only the pattern layers that are on, in the saved order (Base first, detail layers last). Each layer keeps its own colour, saved under its variant and layer name.
 - Mock-ups: `docs/mockups/2026-12-10-brachiosaurus-mixed-variants-female.png`, `docs/mockups/2026-12-10-brachiosaurus-mixed-variants-male.png` and `docs/mockups/2026-12-10-brachiosaurus-mixed-variants-heads.png`.
@@ -5052,30 +5053,25 @@ Each set is complete with every layer for both genders. A layer shared by both g
   - Each frame-skip step has a 4-block margin on each side (D803), client key `detail.added_gap_blocks`.
   - Two controllers: movement and action. The F2.11 head overlay plays through a bone updater, not a controller (D341).
   - Expected: 50 to 75 % fewer keyframe evaluations at 32 to 96 blocks (estimate).
-  - Risk: this relies on an override of `applyAnimationControllers` on an internal GeckoLib interface. If unsupported, pause far controllers instead.
-- Far animals skip small cubes, for example cubes with no side over 2 px beyond 48 blocks (proposal, lead decides, D299).
-  - The gain is small today. Gallimimus has 19 such cubes of 66. The other five species have 0 to 6 of 61 to 111.
-  - Do it only if the BH.1 client profile shows that cube drawing is a large part of the frame time.
-  - The cut has a gap of 4 blocks on each side, so cubes do not pop in and out at 48 blocks (D326, D803). Client key `detail.d326_gap_blocks`, used only if D299 passes its profile gate.
 - Render types stay batchable and shader-safe: one `RenderType` per texture, cached. No core shader. No `sortOnUpload` on an opaque type.
-- The render path makes no garbage per frame (`docs/java-best-practices.md`): no new arrays, streams, boxed colours or `Optional`s per animal. Today `DinosaurRenderer.addRenderData`, `IdleSway` and `Dinosaur.layerColor` make them, and the gender and scale gene lookups run twice per frame.
+- The render path makes no garbage per frame (`docs/java-best-practices.md`): no new arrays, streams, boxed colours or `Optional`s per animal.
   - One exception (D343): GeckoLib makes about 10 small objects per pass for each bone that has a position listener, and Nublar's code cannot remove them. F2.14 adds the listener only on frames where an effect can start.
 - Render notices and counts (BD-35, row B186a): `RenderNotices` logs each reason and asset once per resource reload (a missing bone or clip, a bad keyframe event name, a bad mask, a bake layer of another size, the cull-box fallback). The client switch `debug.render_counts` logs first and repeat submissions every 600 frames. It changes no render setting.
 
 #### Scope: from the audit of 2026-12-22
 
 - [x] Each dinosaur casts a round ground shadow, as every vanilla animal does. F2.1 built it (D1098): the radius of an adult is 0.95 blocks for the Tyrannosaurus, 0.4 Velociraptor, 0.55 Dilophosaurus, 0.4 Gallimimus, 0.85 Triceratops and 1.4 Brachiosaurus, about 0.6 of the body width. It grows with the animal and with the size gene. It is the same in both size modes. Vanilla's own limits for size and distance stay. (audit 15)
-- [ ] Eyeshine and glow marks look the same on Windows, Linux and macOS. The glow layer always draws with `RenderTypes.eyes`. Closed eyelids hide only the eyes. Glow marks on the body stay lit through a blink. The mask comes from the species and the gender, never from the name of the skin on screen. (audit 16)
-- [ ] Eyeshine shows only in the dark. In light an animal has its own eye colour. The eyeshine draws while the game's own light at the head is below 7. That is the stronger of the block light and the sky light, and night and storm lower the sky light. (audit 146)
-- [ ] A tall animal does not turn black because its head touches one dark block. The renderer reads the light at the feet, the middle and the head, and lights the whole animal by the brightest. (audit 147)
-- [ ] A dinosaur whose glow mask is not made yet draws no glow layer and looks normal. In a glow mask, each texel that does not glow is fully clear. Opaque black would draw as black at full brightness. (audit 171)
-- [ ] The Glowing outline shows on a dinosaur, through walls, as on any mob. The body adds its outline once, in the outline colour of the animal. An invisible glowing animal keeps the outline that GeckoLib draws today. (audit 176)
-- [ ] When an animal on the Sequencer screen or in the world changes its model or its clip file, its running clip starts again from the new file. So the preview moves right after the player picks another gender or look. (audit 178)
-- [ ] A dinosaur seen through a spyglass moves as smoothly as a near one. The client's drawing uses the seen distance: the real distance × the camera's field of view ÷ 70, never more than the real distance. It holds for the frame skip here, the leg fitting of F2.9 and the head and tail motion of F2.11. Hits, hearing, sounds and all server rules keep the real distance. (audit 185)
-- [ ] The rare animal that the player bred looks rare. A build test fails when a skin set in a species file has no picture for one of its layers or genders (audit 231).
-- [ ] A colour looks the same after the skins are baked. The bake recolours each texel with the function of the running game (`LayerTint.pack` and `LayerTint.apply`), with the same opacity and the same order of layers. So a bright yellow Brachiosaurus stays yellow. (audit 399)
-- [ ] Growth alone never makes the game paint a new skin: growth is not in the bake key. (audit 401)
-- [ ] Coloured dinosaurs need no shader of their own. When the bake draws every colour of every species, remove the shader `core/dino_recolour`, its render types and its part of the Iris hand-over. No dinosaur then borrows a shader file of Minecraft that a resource pack can break. (audit 809)
+- [x] Eyeshine and glow marks look the same on Windows, Linux and macOS. The glow layer always draws with `RenderTypes.eyes`. Closed eyelids hide only the eyes. Glow marks on the body stay lit through a blink. The mask comes from the species and the gender, never from the name of the skin on screen. (audit 16)
+- [x] Eyeshine shows only in the dark. In light an animal has its own eye colour. The eyeshine draws while the game's own light at the head is below 7. That is the stronger of the block light and the sky light, and night and storm lower the sky light. (audit 146)
+- [x] A tall animal does not turn black because its head touches one dark block. The renderer reads the light at the feet, the middle and the head, and lights the whole animal by the brightest. (audit 147)
+- [x] A dinosaur whose glow mask is not made yet draws no glow layer and looks normal. In a glow mask, each texel that does not glow is fully clear. Opaque black would draw as black at full brightness. (audit 171)
+- [x] The Glowing outline shows on a dinosaur, through walls, as on any mob. The body adds its outline once, in the outline colour of the animal. An invisible glowing animal keeps the outline that GeckoLib draws today. (audit 176)
+- [x] When an animal on the Sequencer screen or in the world changes its model or its clip file, its running clip starts again from the new file. So the preview moves right after the player picks another gender or look. (audit 178)
+- [x] A dinosaur seen through a spyglass moves as smoothly as a near one. The client's drawing uses the seen distance: the real distance × the camera's field of view ÷ 70, never more than the real distance. It holds for the frame skip here, the leg fitting of F2.9 and the head and tail motion of F2.11. Hits, hearing, sounds and all server rules keep the real distance. (audit 185)
+- [x] The rare animal that the player bred looks rare. A build test fails when a skin set in a species file has no picture for one of its layers or genders (audit 231).
+- [x] A colour looks the same after the skins are baked. The bake recolours each texel with the function of the running game (`LayerTint.pack` and `LayerTint.apply`), with the same opacity and the same order of layers. So a bright yellow Brachiosaurus stays yellow. (audit 399)
+- [x] Growth alone never makes the game paint a new skin: growth is not in the bake key. (audit 401)
+- [x] Coloured dinosaurs need no shader of their own. When the bake draws every colour of every species, remove the shader `core/dino_recolour`, its render types and its part of the Iris hand-over. No dinosaur then borrows a shader file of Minecraft that a resource pack can break. (audit 809)
 
 #### Config (defaults)
 
@@ -5086,12 +5082,33 @@ Render scale and variants are species data (M0.B00).
 | `debug.render_counts` (client) | false |
 | `render.bake_cache_size` (client) | 32 |
 | `render.bake_edited_ceiling` (client, at least the cache size) | 128 |
-| `detail.d326_gap_blocks` (client, D326, D803) | 4 |
 | `detail.added_gap_blocks` (client, D803) | 4 |
+| `pigment.common.show_chance`, `.carrier_chance` | 0.01, 0.125 |
+| `pigment.uncommon.show_chance`, `.carrier_chance` | 0.00303, 0.05 |
+| `pigment.rare.show_chance`, `.carrier_chance` | 0.00125, 0.025 |
+| `pigment.very_rare.show_chance`, `.carrier_chance` | 0.001, 0.01 |
+| `pigment.biome_pull` | 0.5 |
+| `pigment.combo_chance` | 0.002 |
+| `pigment.strength_min`, `pigment.strength_max` | 0.6, 1.0 |
+| `pigment.abundant_growth_min`, `pigment.abundant_growth_max` | 0.2, 1.0 |
+| `pigment.vitiligo_adult_chance`, `pigment.vitiligo_window_days` | 0.02, 10 |
+| `pigment.vitiligo_stress_factor` (no effect before F2.12) | 2.0 |
+| `pigment.vitiligo_spread_days_min`, `pigment.vitiligo_spread_days_max` | 10, 40 |
+| `pigment.vitiligo_stop_chance` | 0.333 |
+| `pigment.chimera_chance`, `pigment.chimera_patchwork_chance` | 0.002, 0.2 |
+| `pigment.donor_chance.axolotl`, `.black_cat`, `.blue_parrot`, `.horse`, `.calico_cat` | 0.05 each |
+| `look.yellow_tip_chance` | 0.1 |
 
 #### Produces
 
-`DinosaurRenderer` that reads per-entity data, `SkinVariant`, the layer bake cache.
+- The layer bake and its cache, and the skin set of an animal (`SkinSet`, `Dinosaur.skinProfile()`).
+- `Dinosaur.scaleFactor()`, the scale of the model that an animal draws (F2.5, F2.6).
+- The seen distance and `detail.added_gap_blocks` (F2.9, F2.11).
+- The bone masks and the masked pass (F2.16), and the glow layer (F2.20).
+- `PigmentGenes.shown()` (F2.12, F2.21) and `PigmentGenes.carriedText` (F2.20).
+- `CloneRoll.bredYoung` and `HornLook.shown` for laying (F2.22). The young of a chimera gets the copies of its main half.
+- `Dinosaur.vitiligoStressFactor()`, which F2.12 fills.
+- The stat "Variants" on the info card.
 
 #### Art
 
@@ -5100,17 +5117,22 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 #### Acceptance (both loaders)
 
 - Two T. rex of different genders and colours render differently, on both loaders.
-- Each Beta skin set renders for both genders with every layer (male only for the quill sets). No layer file is a byte copy of the other gender's file, except layers marked `shared_by_genders` after the artist confirms them.
+- Each Beta skin set renders for both genders with every layer. No layer file is a byte copy of the other gender's file, except layers marked `shared_by_genders` after the artist confirms them.
 - A Velociraptor and a Triceratops draw every layer of their set. A Triceratops draws one horn set in one horn colour.
 - A Dilophosaurus herd of 10 keeps client FPS above a baseline recorded in the PR.
 - A Triceratops measures about 3 blocks at full growth.
-- 20 baked Gallimimus in view keep at least 30 fps on the minimum PC (Fast) and 60 fps on the recommended PC (Fancy). Record the layers-off figure (138 fps today) and the frame time with layers on in the PR. That frame time is the F2.4 baseline that F2.9 and F2.16 measure against.
+- 20 baked Gallimimus in view keep at least 30 fps on the minimum PC (Fast) and 60 fps on the recommended PC (Fancy). The frame times in `docs/performance-baseline.md` are the F2.4 baseline that F2.9 and F2.16 measure against.
+- At 1440p on Fancy in a regular world, 100 walking Gallimimus draw at more than 100 fps on the test PC of `docs/performance-baseline.md`.
 - A Brachiosaurus neck draws when its body leaves the screen edge.
 - In the glow pass, a dinosaur draws only its masked bones. A wrong mask draws the whole model and logs one line.
 - A Brachiosaurus neck bend shows no gap at the throat, if the model has throat bones.
-- The coverage audit reports no stray texels for each shipped overlay.
+- The coverage audit reports no stray texels for each mask and layer that code or an agent makes.
 - A Velociraptor cloned from desert fossils is Nublar with the Nublar crest. One cloned from badlands fossils is Sorna with the Sorna crest.
-- Over 20 male Sorna clones, both quill sets appear, and no clone shows a mixed look.
+- Each of 20 male Sorna clones has head quills, and no clone shows a mixed look.
+- One copy of a pigment gene shows nothing, and two copies show the condition. A young gets one copy of each gene from each parent. The saved colours never change.
+- Over many clones, each condition shows as often as its tier says. With all DNA from a favouring biome it shows 1.5 times as often.
+- Two piebald animals never share a layout. No animal with a condition gets vitiligo. The two halves of a chimera can show different conditions.
+- About 1 Triceratops clone in 10 has yellow horn tips.
 - A Gallimimus cloned mostly from badlands DNA shows the JW set. With equal DNA from two groups, it shows the JP base set.
 - C3, 100 skins (client GameTest, BD-35 row G8b): 100 unedited Gallimimus with 100 colour sets in view. After warm-up the tinted entries stay at or below the cache size, at most one bake runs per frame, and no entry in use is evicted. Each animal draws its own slot or its untinted base, never another animal's slot. 100 edited Gallimimus: within 200 frames each draws its own slot, and 50 unedited animals that walk in evict none of them. 140 edited animals: 128 baked and one ceiling log line. A clone from a drive with a colour edit has `colours_edited` true, a bred young false, and save and load keep it.
 - A variant whose override sets its height to 1.1 × the base renders 1.1 × as tall, with a culling box 1.1 × as tall, with the scale mode on and off. A broken override gives the species values and one error (D795).
@@ -5125,7 +5147,7 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 - Client GameTest: with no mask file there is no glow pass and no missing texture. After a resource reload that adds a valid mask, the glow shows. The asset test fails for a mask with an opaque black texel. (audit 171)
 - Client GameTest: a Velociraptor hit by a spectral arrow shows its outline behind a wall, visible and invisible. The outline is gone when the effect ends, and one frame has one outline pass. (audit 176)
 - Client GameTest: the preview shows a female Tyrannosaurus in its idle clip. After a switch to male, its bones follow the idle clip of the male file. (audit 178)
-- Client GameTest: a Tyrannosaurus walks 100 blocks away. At a field of view of 7 it has the frame skip of 10 blocks and at 90 that of 100 blocks. Its part count on the server is the same in both cases. (audit 185)
+- Client GameTest: a Tyrannosaurus walks 100 blocks away. At a field of view of 7 it has the frame skip of 10 blocks and at 90 that of 100 blocks. No server class reads the seen distance; F2.6 tests the part count. (audit 185)
 - Client GameTest: a Triceratops walks 60 blocks away for 60 frames. Its bones change exactly in the frames that the frame skip picks, and its walk clip goes on. At 28 blocks the head look runs, at 36 it does not. (audit 187)
 - With one picture taken away, the test fails and names the species, the set, the gender and the layer: once for a shared layer and once for a layer of one gender. A layer marked `shared_by_genders` with one picture passes. (audit 231)
 - Unit test: two animals with equal files, colours, order and model get one shared key. A change of one file, one colour, the order or the model gives another key. (audit 376)
@@ -5136,10 +5158,9 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 
 #### Today in the code
 
-- 20 Gallimimus on screen run at 26 to 28 fps.
-- Each Gallimimus draws 23 passes.
-- The Velociraptor registry draws `base` only.
-- Each Triceratops draws one horn set in one horn colour, picked at random and fixed for that animal. No gene holds them yet.
+- F2.4 is built and in `m1/fossil-to-egg`. Open: the lead's in-game list, a look at a NeoForge client, the paint of the arm quills and the missing Sorna clips (F2.10).
+- A server with 100 or more dinosaurs has ticks of 430 to 700 ms, because each animal searches for water and for a feeder on its own. F2.13 spreads these searches.
+- An animal with vitiligo that was not loaded while a server had `growth.enabled` off starts its spread later, by that time.
 
 ### F2.5: Clip timing and baked poses
 
@@ -5688,7 +5709,7 @@ What needs each added clip:
 - Own clips still to make: Brachiosaurus rest, sit and sleep, Triceratops sit, Dilophosaurus roar older and roar young. The existing clips play as placeholders meanwhile and count as missing.
 - The Velociraptor threat screech gets its own clip and sounds, apart from the pack call.
 - The Dilophosaurus warning plays its intimidate clip, converted from the asset repo. If the player stays, the spit follows.
-- The Velociraptor Sorna model plays its own 21-clip Sorna list, with head shake.
+- The Velociraptor Sorna model plays its own 21-clip Sorna list, with head shake. F2.4 put its clips and those of the Sorna Brachiosaurus in the mod. The artist still makes the missing ones (Art list → Velociraptor, Brachiosaurus).
 - A clip from another species, a clip with 0 bones, or a byte copy counts as missing. The Art list names each such placeholder. Each one gets its own clip before this package is done.
 - In development, a get-up with no clip plays plain idle. Beta ships each species' get-up clip.
 - Nesting: only the T. rex and the Velociraptor play a nesting clip. The other four species play an idle clip while the female builds her nest.
@@ -6512,6 +6533,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
 
 ##### Block scans and registries
 
+- **Built early (2026-12-24, `docs/superpowers/plans/2026-12-24-herd-search.md`):** `NearestBlock` finds water and feeders: it leaves out each chunk section that cannot hold the block and reads the others from near to far. `SensorSpread` gives each animal a tick of its own for its scans after the first one. The fence scan of an animal that is not starving reads only its own body. 140 walking Gallimimus went from 638 ms to 22 ms for a server tick at 95 % (`docs/performance-baseline.md`). The lines below are what is left; measure first if the shared cache and the block budget are still needed.
 - **Shared scan:** replace the three per-entity block scans with a shared chunk-section cache or a POI search, under `needs.sensor_budget_blocks` per tick.
   - Target: under 1,000 reads, under 0.1 ms, no aligned spike.
   - Each scan starts afresh. An animal forgets a water or feeder position that no longer holds water or food, and tests the position again before it walks.
@@ -6524,7 +6546,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
   - a wait queue (eater id, group id, dominance, join time).
 - The F2.13 `FeedingSpots` model sets the spots from the edge and the eaters' body widths. The F2.13 queue rule picks the next eater.
 - Claims change on events only, never by a per-tick scan. A feeder never serves one animal only.
-- **Sensor offset:** phase each sensor's first due time by entity id, counted from the game time of its first tick. After that it keeps its normal period and its scan predicate. After a gap longer than its period it gets a new due time by its entity id before it scans, so animals that wake together do not search together (audit 337). `scanRate` sets the period, not the start, so it cannot do this. Do not gate with `onlyScanIf` on a time modulo: the library moves the next scan time before it tests the predicate, so a sensor that misses its slot never scans.
+- **Sensor offset:** phase each sensor's first due time by entity id, counted from the game time of its first tick. After that it keeps its normal period and its scan predicate. After a gap longer than its period it gets a new due time by its entity id before it scans, so animals that wake together do not search together (audit 337). `scanRate` sets the period, not the start, so `SensorSpread` leaves the first scan, and the first after a gap, in one tick. The first scan of a hungry carnivore must stay at once, because it must know its feeder before it hunts (D979). Do not gate with `onlyScanIf` on a time modulo: the library moves the next scan time before it tests the predicate, so a sensor that misses its slot never scans.
   - Test: animals loaded on one tick do not all scan on one tick, and every animal scans within two periods.
 - **Path budget:** F2.2 has one admission for each search of a dinosaur, with `ai.path_budget_per_tick` places per dimension and tick. A refused search keeps its goal and waits, first asked first served. F2.13 adds the order between kinds of walks and the tickets. The field of the navigation that stops a second replacement for 40 ticks becomes `failedGoal`.
   - The counter charges each search by its node limit, not 1 per search (proposal, lead decides, D297). The herd fallback budget does the same.
@@ -7105,7 +7127,7 @@ F2.16 shows on the skin what happened to the animal.
   - Healing: a wound fades as the animal heals, and is gone at full health. A wound older than one in-game day fades out anyway.
   - Scars: a healed bite or scratch leaves a pale scar in its place. After a hit that took 20 % or more of maximum health, the scar is permanent. After a smaller hit, it fades over 7 in-game days. A bite or scratch that fades after one day, or that a ninth wound replaces, leaves its scar too (start value). A bruise or a puncture leaves no scar (D794). An animal keeps at most 8 scars, apart from its 8 wounds. When the list is full, a fading scar goes first, then the oldest permanent scar.
   - Server: the server never poses models (hitbox design: no server GeckoLib posing). When a section part (F2.6) takes an attack that leaves a decal, it stores the wound: section, hit point in that section's rest frame, hit direction, kind, size, rotation, start tick, and whether the hit took 20 % or more of maximum health. With the far 4-part layout, a part stands for the bones of all the sections it replaces. Wounds and scars save with the entity and go to each player who starts tracking it. A new wound sends one small packet.
-  - Client: each client works out the pieces once, from its rest-pose model, the same way on every client. It projects the wound's square along the hit direction onto the faces that face the attacker near the hit point, cuts it into one piece per face, and drops face parts hidden inside other cubes, clear skin texels and, if the lead approves D299, cubes that the far-cube cut skips. An entity with no section parts uses its whole model.
+  - Client: each client works out the pieces once, from its rest-pose model, the same way on every client. It projects the wound's square along the hit direction onto the faces that face the attacker near the hit point, cuts it into one piece per face, and drops face parts hidden inside other cubes and clear skin texels. An entity with no section parts uses its whole model.
   - Draw: each piece is one quad on its cube face, drawn with the posed bone matrix times the cube's own rotation about its pivot (clips, code layers and leg IK included). It lifts off the face by a small share of the bone size, so it never flickers into the skin. A mirrored cube mirrors its piece. Vanilla `entityTranslucent` on one decal atlas, one cached render type, no shader.
   - Art: an agent makes placeholder decals (D330) from the five 16 × 16 asset-repo tiles (`dinosaurs/_common/textures/damage_overlay_{bite,bruise,bruises,scratch,scratch_small}.png`), a puncture decal (a small round hole) from the same tiles (D794), and pale scar decals from the bite, scratch and small scratch tiles. They stay on the Art list until the artist draws the real files. Until the puncture decal exists, a puncture draws with the small-scratch tile.
   - The Dilophosaurus full-skin wound files (cuts and scars, 3 steps each) are not in Beta. They fit the asset repo's older Dilophosaurus model, not the mod's v2 model.
@@ -7159,7 +7181,7 @@ F2.16 shows on the skin what happened to the animal.
 - A Gallimimus that runs across a desert gets sandy feet and shins, and after it rests on red sand its belly is reddish. A Brachiosaurus that walks through a mangrove swamp gets muddy feet and shins, which clear when it wades into deep water. A dinosaur that walks on grass gets no coat. No coat reaches the back or flanks.
 - An animal with no coat, snow or blood draws no overlay layer, and an animal with no wound or scar draws no wound quad.
 - Unit test: from a test mask, the 4 step textures hold 25, 50, 75 and 100 % of the masked pixels, and each step holds every pixel of the step before.
-- 20 animals with all effects and clips stay within 10 % of the F2.4 baseline frame time (the layers-on figure in the F2.4 PR), on the reference setup.
+- 20 animals with all effects and clips stay within 10 % of the F2.4 baseline frame time (`docs/performance-baseline.md`), on the reference setup.
 - Unit test: the normal of a decal on a mirrored cube points out of the surface, as on the cube that is not mirrored. A normal turned round on purpose fails. (audit 45)
 - A Triceratops gets a leg wound. A client that comes into range 200 ticks later has the same slot and end time as one that was there, and sees the limp. After the end time both see none. (audit 546)
 - A T. rex rests in the snow under open sky for 5 minutes, and a player comes near: it has all its snow steps on the first drawn frame. One that rested under a roof has none. (audit 548)
@@ -7718,7 +7740,7 @@ Special genes are a choice gene. Slots: 1 at 50 %, 2 at 75 % and 3 at 100 % DNA.
 | Thermal detection | T. rex, Velociraptor, Dilophosaurus | Bat (D870), salmon, squid, glow squid, frog |
 | Camouflage | T. rex, Velociraptor, Dilophosaurus | n/a |
 
-- One glow mask per species serves all its skin sets.
+- One glow mask per model and sex serves all its skin sets. F2.4 supplies the glow layer that draws it.
 - Cuttlefish, reed frog, tree frog and pit viper do not exist. `/projectnublar gene grant <player> <gene>` and a creative-tab item give their genes.
 
 #### Other genes
@@ -8332,7 +8354,7 @@ One pure function with tests.
   - When two shown layers of the young are too close (the F2.4 colour difference, D796), a search over the parents' copies picks another mix. With none, a hidden copy may show. With still none, the failing layer shows its inherited colour shifted by the smallest step that reaches the minimum (the F1.5 nudge, D796) and keeps its hidden copy. No palette roll (BD-31).
   - A parent with no saved colour on a layer gives no copy on it, and the young takes the other parent's copy. With both parents unset, one fresh palette roll. The parents' unset layers stay unset (BD-35, row G7a). The named variant is not inherited (D800).
 - **Risk behaviour:** comes from one parent with a 50 % chance.
-- **Nublar × Sorna Velociraptor:** the young rolls a random parent for each look trait: base skin set, crest and quills.
+- **Nublar × Sorna Velociraptor:** the young rolls a random parent for each look trait: base skin set, crest and quills. A female parent passes on the quills of the male of her set.
 - Every bred gene clamps to the edit limits.
 - Gender is 50/50 (a default).
 - **Heredity spread tests (D429):** with a recorded seed, two founders 50 points apart give 50 young whose spread (highest minus lowest) is at least 30 points. The spread of any pair's young never falls below the clone variation.
@@ -11584,7 +11606,7 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
   - Park list (D728): the animals in the player's park, with mood, worst needs, wound state and place. What counts as the player's park is designed with the tablet. One server roster record per animal (species, owner, dimension, last position) feeds the list and never loads a chunk (BD-39, row G148a).
   - Group orders (D746): the keeper gives group move orders from the park list.
   - Private notes (D748): up to 512 characters, one per species page and one per animal in the park list. Only the writer can read a note. The note of an animal that died or left the list stays under "Former animals" until the player deletes it (BD-9).
-  - Variant page (D802): one page per species lists the skin sets and morphs that the player has seen. No separate nature page (BD-32, part B).
+  - Variant page (D802): one page per species lists the skin sets and pigment conditions that the player has seen. No separate nature page (BD-32, part B).
   - A client option `tablet.readable_font` (default false) shows the tablet text in the uniform font. A species page shows an unread mark while it holds a fact that the player has not opened (BD-39, row G81a).
   - Research pointer: `reports/Book of Dragons and FAUNA Engine systems.md`, section 5 "Later items, by package", lists 26 items for the tablet and the tracking beacon.
 - The overhanging fence, backup generators.
@@ -12029,7 +12051,7 @@ These rows come from the rebuild of this plan by milestone, with the design requ
 | D86 | F3.6 | Feeder 1 is the Carnivore Feeder. Does Feeder 2 also ship, as a second look of the Carnivore Feeder or as its own block? Which of Feeders 3 and 4 is the Live-Bait Feeder (Feeder 3 has cage panels), and what is the other one? Ask the artist. | Answered 2026-10-12 (lead): each feeder is a block of its own. Feeder 1 is the Small Carnivore Feeder. Feeder 2 is the Large Carnivore Feeder, with more feeding spots. Feeders 5, 3, 4 and 6 are the Low, Medium, Tall and Very Tall Herbivore Feeders. The Live-Bait Feeder is Feeder 1 with a pole and a chain (new art). The Fish Feeder is not in Beta | Answered |
 | D87 | F2.4 | Are the T. rex "Big Eatie" and "Little Eatie" sets in Beta? Both sets are in the asset repo with no gender split (Art list → Tyrannosaurus). | Answered 2026-10-12 (lead): not in Beta | Answered |
 | D88 | F2.12 | The design doc says males stress at 60 and females at 50, "keep stress levels above 50", and a tameable dinosaur has 0 stress. Does the threshold differ by gender, and which way does the scale run? | Answered 2026-10-12 (lead): one `stress_threshold` per species, default 50, no gender split. Higher stress is worse. The design doc's "keep above 50" is a typo. Taming uses the trust rule (D163) | Answered |
-| D89 | F2.4 | Is the Dilophosaurus JWD set one of the Beta "JW sets"? | Answered 2026-10-12 (lead): yes, the JWD set is in Beta. Its art is Missing (Art list → Dilophosaurus) | Answered |
+| D89 | F2.4 | Is the Dilophosaurus JWD set one of the Beta "JW sets"? | Answered 2026-12-23 (lead): no set of its own. The JWD skin is the male of the JP set (D1129) | Answered |
 | D90 | F2.4, F2.10 | Does the Velociraptor Sorna set use its own JP3 model and the 2020 board's Sorna clip list (21 clips, adds Headshake), or the Nublar model? | Answered 2026-10-12 (lead): its own JP3 model (`velociraptor_adult_JP3.bbmodel`) and the 2020 board's Sorna clip list, 21 clips with Headshake | Answered |
 | D91 | F2.15 | The 37 T. rex sounds in the asset repo are byte copies of the `distortus_rex` folder. Which folder holds the real T. rex recordings? Ask the artist. | The 37 files count as Placeholder until the artist names the real folder. They are an art item and hold up no package (lead, 2026-12-22). | Lead decision pending |
 | D92 | F2.10 | When does an animal limp? Limp is in Beta: the 2020 board lists it for every Beta species. No Beta behaviour triggers it yet. | Answered 2026-10-12 (lead): limp replaces walk below 30 % health (config, tuned in playtest). The T. rex and the Triceratops use their injured clip until each species has its own limp clip | Answered |
@@ -12138,15 +12160,15 @@ Some answers live in existing rows: the contentment parts and cap (D110), the sl
 | D169 | F2.20 | Lysine reserve and coma. | Answered 2026-10-12 (lead): a full reserve lasts 3 in-game days. Coma when it is empty, death 1 in-game day later (config). Lysine-rich food (chicken, eggs) tops it up. Tuned in playtest | Answered |
 | D170 | F2.20, F1.12 | Is a "Lysine Pills" item in Beta? | Answered 2026-10-12 (lead, follow-up pass): food only. No Lysine Pills item | Answered |
 | D171 | F2.20, F2.22 | Quirk rates and heredity. | Answered 2026-10-12 (lead): each quirk plays at a random moment every 2 to 5 minutes (config). A parent that has the quirk passes it with a 50 % chance | Answered |
-| D172 | F2.4, F2.20 | Bioluminescence: one glow mask per species or per skin set? | Answered 2026-10-12 (lead): one glow mask per species (6 textures), shared by all its skin sets | Answered |
+| D172 | F2.4, F2.20 | Bioluminescence: one glow mask per species or per skin set? | Answered 2026-10-12 (lead): one glow mask, shared by all skin sets. Built as one mask per model and sex, because the models have different texture layouts | Answered |
 | D173 | F1.5, F2.12 | Is the design doc's Lower Threshold Stress gene dropped? | Answered 2026-10-12 (lead): no. A basic number gene, not a special gene. It raises the species stress threshold. Calm donors give it, for example cat and sheep. Follow-up pass: its new name is "Stress Tolerance" | Answered |
 | D174 | F2.14 | Species applicability of the Dino VFX matrix. | Answered 2026-10-12 (lead): accepted with two changes. The Gallimimus gets blood drips and a bloody mouth. Screen shake is on the T. rex, the Triceratops and the Brachiosaurus | Answered |
 | D175 | F2.15 | Sound rules: shared carnivore eat sound, yawn, sneeze and snort sounds, hatchling voice, Velociraptor screech. | Answered 2026-10-12 (lead): the lead accepts one shared carnivore eat sound. Yawn, sneeze and snort get their own sounds per species. Hatchlings get their own sounds, not a pitched adult voice. The Velociraptor threat screech has its own clip and sounds, apart from the pack call. The lead sources the dinosaur sounds from Jurassic World Evolution 3. Shared placeholders may serve meanwhile, and they count as Missing | Answered |
 | D176 | F2.10 | Clip reuse: Brachiosaurus rest, sit and sleep, Triceratops sit, Dilophosaurus roar older and young, the T. rex card extras. | Answered 2026-10-12 (lead): each needs its own clip. The existing clips stay as placeholders meanwhile. The T. rex extras (startled, shake body, scratch, speak) are for every species | Answered |
 | D177 | F2.10, F2.24 | Which clip plays the Dilophosaurus warning? | Answered 2026-10-12 (lead): its intimidate clip, converted from the asset repo. If the player stays, it spits | Answered |
-| D178 | F2.4 | Dilophosaurus JPTG layers per gender, and gender size. | Answered 2026-10-12 (lead): one shared JPTG body for both genders. The female scales larger than the male. The male JPTG tint is fainter and less vibrant (asker's reading: than the female, because the lead's note was cut off) | Answered |
+| D178 | F2.4 | Dilophosaurus JPTG layers per gender, and gender size. | Answered 2026-10-12 and 2026-12-23 (lead): one shared JPTG body for both genders. The male has 65 % of the female's colour strength, and the female is 10 % larger (D1127, D1128) | Answered |
 | D179 | F2.4 | Albino and melanistic: tints or own textures? | Answered 2026-10-12 (lead): tints of the normal layers. No morph textures | Answered |
-| D180 | F2.4 | Which biome group gives which skin set? | Answered 2026-10-13 (lead, final pass): the table of feature spec "Appearance". The biome group with the largest share of the sequenced DNA wins, and a tie gives the base set. Amber counts by its biome group. Syringe and remains DNA does not count. The Velociraptor follows its own rule (D248) | Answered |
+| D180 | F2.4 | Which biome group gives which skin set? | Answered 2026-10-13 (lead, final pass): the table of feature spec "Appearance". The biome group with the largest share of the sequenced DNA wins, and a tie gives the base set. Amber counts by its biome group. Syringe and remains DNA does not count. The Velociraptor follows its own rule (D248). A tie inside one skin set gives the base set too (D1131) | Answered |
 | D181 | F2.20, M0.B00 | Does the Dilophosaurus carry poison from hatch? The lead answered D43 for hyper intelligence only. | Answered 2026-10-12 (lead, follow-up pass): yes. Every Dilophosaurus carries poison from hatch, as every raptor carries hyper intelligence | Answered |
 | D182 | F2.3, F1.5 | Each cathemeral species has its own windows. Which windows does a diurnal species get when the nocturnal gene moves it one step to cathemeral? | Answered 2026-10-12 (lead, follow-up pass): Claude drafts cathemeral windows per herbivore. Answered 2026-10-13 (lead, final pass): Triceratops 18,000 to 22,000 and 5,000 to 7,000. Brachiosaurus 19,000 to 22,000 and 9,000 to 10,000. Gallimimus 17,000 to 21,000 and 3,500 to 5,000. Config start values, tuned in playtest. A shifted member keeps its own window and naps alone, also in a herd | Answered |
 
@@ -12247,8 +12269,8 @@ The lead answered D249, D250, D252 to D255 and the rest of D112 later on 2026-10
 | D245 | F1.11, F3.1 | Generator buffer, fence fade and the catch-up burn. | Answered 2026-10-13 (lead): a buffer of 5 s of full output, then the fence lamps fade post by post over about 2 s. Whether the catch-up burn after a chunk load makes energy is a developer choice. Changed by the audit answer of 2026-12-22 (426): the fuel that burns while the chunk is not loaded pays for the work of the lab in that time | Answered |
 | D246 | F2.22, F2.3 | Do young count toward group size? | Answered 2026-10-13 (lead): no, not until they are adult | Answered |
 | D247 | F2.22 | When does a natural (nest) egg hatch? | Answered 2026-10-13 (lead): 3 in-game days (72,000 ticks) after laying, then the 60 s shake. Lab eggs keep their rule (no wait) | Answered |
-| D248 | F2.4 | Velociraptor looks from fossils. | Answered 2026-10-13 (lead): fossils from Nublar biomes give Nublar with the Nublar crest. Fossils from Sorna biomes give Sorna with the Sorna crest. Both quill sets belong to the Sorna genome: a male Sorna clone rolls at random for "with quills" or "with arm quills". Mixed looks come only from Nublar × Sorna breeding, or from advanced gene editing after the player unlocks both sets. This replaces the draft's biome mapping of raptor variants | Answered |
-| D249 | F2.22, F2.4 | Heredity of raptor looks: when a Nublar raptor breeds with a Sorna raptor, how does the young get its crest and its quills? | Answered 2026-10-13 (lead, Z-8): each trait (base skin set, crest, quills) comes from a random parent, one roll per trait. This replaces the plan default (crest from one parent, quills rolled as for a Sorna clone) | Answered |
+| D248 | F2.4 | Velociraptor looks from fossils. | Answered 2026-10-13 and 2026-12-23 (lead): fossils from Nublar biomes give Nublar with the Nublar crest. Fossils from Sorna biomes give Sorna with the Sorna crest, and a male Sorna clone always has head quills (D1123). Mixed looks come only from Nublar × Sorna breeding, or from the Sequencer after the player unlocks both sets | Answered |
+| D249 | F2.22, F2.4 | Heredity of raptor looks: when a Nublar raptor breeds with a Sorna raptor, how does the young get its crest and its quills? | Answered 2026-10-13 (lead, Z-8): each trait (base skin set, crest, quills) comes from a random parent, one roll per trait. This replaces the plan default (crest from one parent, quills rolled as for a Sorna clone). A female parent passes on the quills of the male of her set | Answered |
 | D250 | F4.4, F3.7 | Recipes for the Jeep Wrangler, the Ford Explorer, the track block, the tour stop marker and the Wrench. | Answered 2026-10-13 (lead, Z-8). The player assembles each vehicle from parts like a lab machine. Order: chassis, 4 wheels one by one, engine, body, seats. The Explorer adds a Tour Computer. Every part except the body serves both vehicles. D267 (2026-10-19) removed the chassis and the engine: the order is now body, wheels, seats, Tour Computer. Recipes: Wrench (3 iron, 1 copper). Wheel × 4 (slime block, iron). Seats (5 leather). Jeep body (about 10 iron, 1 glass pane). Explorer body (about 20 iron with a block of iron, 3 glass panes). Tour Computer (comparator, 2 redstone, 1 gold). Tour track × 16 (6 iron, 1 redstone, 2 smooth stone). Stop marker (track, redstone lamp). Grids: "Recipes and progression gates" | Answered |
 | D251 | F1.12, F3.7, M0.P2 | Item id renames. | Answered 2026-10-13 (lead): `coal_generator` to `basic_generator`, `iron_plant_tank_ugprade` to `iron_plant_tank_upgrade`, `carnivore_feeder_one` and `carnivore_feeder_two` to `small_carnivore_feeder` and `large_carnivore_feeder` | Answered |
 | D252 | F2.12 | Nocturnal window length. The lead reviewed only the cathemeral part of the windows draft. | Answered 2026-10-13 (lead, Z-8): 10:00 to 18:00 (4,000 to 12,000 ticks, 8 h), the same total as a diurnal sleep. This replaces the plan window 06:00 to 18:00 | Answered |
@@ -12326,7 +12348,7 @@ These rows come from a review of ten game-engine libraries, for example Jolt Phy
 | --- | --- | --- | --- | --- |
 | D297 | F2.13 | `ai.path_budget_per_tick` and the herd fallback budget count path searches. The Detour path queue limits search work instead. A Brachiosaurus search costs about 5 ms and a Gallimimus search 1 to 2 ms, so 4 searches cost from 4 ms to 20 ms. Should the budget charge each search by its node limit? | Keep the count of searches. The BH.1 profile measures the search time per species first | Lead decision pending |
 | D298 | F2.13 | Today a stuck need walk or leader journey searches again all the way to its target. The Detour path corridor repairs a path near the agent instead. Should a stuck animal first path to a node about 16 blocks ahead on its old path, with a small node limit? A search to the target then runs only if the short path fails | Keep the full re-path. The BH.1 profile measures the re-path spikes first | Lead decision pending |
-| D299 | F2.4 | The F2.4 distance rules cut keyframe work only. Every cube still draws every frame. Should far animals skip small cubes, for example cubes with no side over 2 px beyond 48 blocks? Only Gallimimus has many: 19 of 66 cubes. The other five species have 0 to 6 of 61 to 111 | Skip no cubes. Revisit only if the BH.1 client profile shows that cube drawing is a large part of the frame time | Lead decision pending |
+| D299 | F2.4 | The F2.4 distance rules cut keyframe work only. Every cube still draws every frame. Should far animals skip small cubes, for example cubes with no side over 2 px beyond 48 blocks? Only Gallimimus has many: 19 of 66 cubes. The other five species have 0 to 6 of 61 to 111 | Answered 2026-12-23 (lead): no. Every cube draws at any distance | Answered |
 
 ### D300 and later: Sequencer screen mock-ups of 2026-10-26 to 2026-10-29
 
@@ -12338,7 +12360,7 @@ These rows come from the lead's review of the Sequencer screen mock-ups. The lea
 | D301 | F1.4, F1.5, F1.6, F1.10 | What marks the input needed next, and what shape do the buttons have? | Answered 2026-10-29 (lead). Dashed and moving borders "need to go away" and are "replaced with a subtle pulsating glow effect". Pill-shaped buttons "clash with the existing tab designs". A button takes the 45° tab trapezoid. Small controls, chips and messages take 45° cut corners | Answered |
 | D302 | F1.4, F1.5 | The lists grow with the number of animals and genes sequenced. How does the player reach the rest? | Answered 2026-10-29 (lead): "there will need to be scroll bars to go up and down the lists". The species list, the gene list and the Edit-tab animal list scroll by mouse wheel and by a bar drag | Answered |
 | D303 | F1.4, F1.5, F1.6 | Does the Sequencer screen use Material Design 3 motion, and can motion slow the screen? | Answered 2026-10-29 (lead). The lead asked for M3 motion ("Is it not possible to incorporate them?"). A delay after a click is one "I don't want impacting the actual experience". Motion only decorates. A click shows its result in the same frame, and text never fades Exception 2026-12-12 (lead, 0.0.32 playtest): the slot pop-up's frame, slot and inventory show when its outline has arrived, 0.3 s after the click; the dim and the outline still start in the frame of the click (D827) | Answered |
-| D304 | F1.4 | Which clone stats does the info card show, and how does the drive count them? | The lead asked for "total individuals cloned successfully and clones that failed and variants unlocked" (2026-10-26). The card shows Hatched and Failed. A failed egg counts on its drive the same way as a hatch (F1.5 clone count). Variants joins the row when F2.4 adds variants. A variant (skin set) counts as cloned on a drive after one hatch of it, and the row reads "Variants" (D811, lead 2026-12-10) | Default taken with the lead's go on the F1.4 plan (2026-12-04) |
+| D304 | F1.4 | Which clone stats does the info card show, and how does the drive count them? | The lead asked for "total individuals cloned successfully and clones that failed and variants unlocked" (2026-10-26). The card shows Hatched and Failed. A failed egg counts on its drive the same way as a hatch (F1.5 clone count). Variants joins the row when F2.4 adds variants. A variant (skin set) counts as cloned on a drive after one hatch of it, and the row reads "Variants" (D811, lead 2026-12-10). F2.4 built the stat "Variants" | Default taken with the lead's go on the F1.4 plan (2026-12-04) |
 | D305 | F1.4, F1.10 | How does the screen draw the soft glow? | A glow sprite for each shape (slot, button, panel), and code pulses its opacity. No shader, so both loaders draw it the same way | Default taken: F1.3 and F1.4 build it as a sprite with a pulsing opacity, no shader (D309). The lead checks it in game |
 
 ### D306 and later: Fossil Processor screen mock-up of 2026-10-29
@@ -12393,7 +12415,7 @@ These rows come from a check of gamedev-cheatsheet.com, a list of 34 general gam
 | D323 | BH.1 | Some gates limit one tick: "no aligned spike", "under 5 ms in any tick" and "plus repath spikes". `docs/performance-baseline.md` says that the F3 reading cannot test them, and leaves the method to each task plan. Should one method serve all of them: the P95 and P99 tick times from vanilla `/tick query`? Check the command on 26.2 first | Each task plan picks its own method | Lead decision pending |
 | D324 | F2.15, F2.14 | F2.14 names the three species with screen shake and a client off switch, but no shake rule. Footsteps and roars from several animals can add up with no limit. A shake that turns the player's view also moves the aim. Should each client keep one shake level from 0 to 1? Each footstep and roar adds to it, and it falls to 0 in about 1 second. The camera moves by the level squared times smooth noise. The shake never turns the player's yaw or pitch | Answered 2026-11-11 (lead): "Accept D324". One shake level per client as asked. D395 adds the distance rule and D396 the accessibility setting | Answered |
 | D325 | F4.3 | A trick starts on a jump press in the air. The vehicle is airborne only after more than 2 ticks off the ground, so a press at takeoff starts no trick. Should a jump press count for a few ticks? Also, back held while moving forward only adds a reverse push to the drag. Should it brake at a set rate? | No jump buffer and no brake rate | Lead decision pending |
-| D326 | F2.6, F2.4, BH.1 | The need and stress bands have hysteresis. The distance switches do not. They are the distance band at 64 and 128 blocks, the part count at 64 blocks and the D299 cube cut at 48 blocks. An animal near a line can change on each check, and cubes can pop in and out. Should each switch have a gap of a few blocks? | Answered 2026-12-08 (set without a question, D803): yes, a gap of 4 blocks on each side of each line, as a config value. The D299 cube cut gets it only if D299 passes its profile gate | Answered |
+| D326 | F2.6, F2.4, BH.1 | The need and stress bands have hysteresis. The distance switches do not. They are the distance band at 64 and 128 blocks, the part count at 64 blocks and the D299 cube cut at 48 blocks. An animal near a line can change on each check, and cubes can pop in and out. Should each switch have a gap of a few blocks? | Answered 2026-12-08 (set without a question, D803): yes, a gap of 4 blocks on each side of each line, as a config value. No cube cut exists (D299) | Answered |
 | D327 | F1.4 | The screen springs (stiffness 800 and 380) step by the frame time. With a simple step, a frame over about 40 to 70 ms can make the stiffness 800 spring jump past its target or shake. The first frame of a screen on the minimum PC can take that long. Should screen motion cap the frame time at 50 ms and step springs in equal 8 ms steps? The exact spring formula is the other choice. | Answered 2026-11-03 (lead): "Exact spring formula". Screen springs use the closed-form spring, which stays stable at any frame length and keeps the tuned motion | Answered |
 | D328 | F2.9 | Client leg IK solves once per tick for each animal within 32 blocks. No rule skips an animal out of view. Should the solve skip an animal that did not draw in the last frame, and solve before its next frame when it draws again? | Solve every animal within 32 blocks | Lead decision pending |
 | D329 | BH.1, F2.14 | The BH.1 particle switch (all, reduced, none) repeats the vanilla Particles setting (All, Decreased, Minimal). Vanilla already thins particles that spawn through `ClientLevel.addParticle`. Should Nublar particles use that path and that setting, with only an off switch in the mod? Check this on 26.2 first | Keep the three-way switch | Lead decision pending |
@@ -12936,7 +12958,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D800 | F1.5 | May a species file define named variants? | Answered 2026-12-09 (lead): yes: one skin set plus any of the seven behaviour genes (aggression, intelligence, Social, tamability, nocturnal, Composure, agility), with no limit on how many one variant sets. Chosen only in the Sequencer at 100 % DNA, never rolled. A pick counts as one skin-set pick; its genes use no edit slots and add no risk, and each gene must be isolated first | Answered |
 | D801 | F1.12 | Should a lab recipe work before the recipe book shows it? | Answered 2026-12-09 (lead): keep. A lab recipe works whenever its materials are there; the recipe book only shows it later | Answered |
 | D802 | Unassigned backlog | Should the tablet guide show the looks that a player has seen? | Answered 2026-12-09 (lead): yes. One variant page per species lists the skin sets and morphs that the player has seen. No separate nature page | Answered |
-| D803 | Global constraints, F2.6, F2.9, F2.4, F2.11, F2.13, BH.1 | Do the distance lines need a margin, as D326 asked? | Answered 2026-12-08 (set without a question, as a technical start value): a 4-block margin on each side of every distance line, as config values. It answers D326 and adds the margin to the D393 leg lines at 32, 48 and 64 blocks, the F2.10 layer hold, the F2.4 frame-skip lines and the 32-block bend cadence. D299 stays gated and D328 stays pending | Answered |
+| D803 | Global constraints, F2.6, F2.9, F2.4, F2.11, F2.13, BH.1 | Do the distance lines need a margin, as D326 asked? | Answered 2026-12-08 (set without a question, as a technical start value): a 4-block margin on each side of every distance line, as config values. It answers D326 and adds the margin to the D393 leg lines at 32, 48 and 64 blocks, the F2.10 layer hold, the F2.4 frame-skip lines and the 32-block bend cadence. D299 was answered "no" on 2026-12-24 and D328 stays pending | Answered |
 ### D804 to D808: taming after the Beta, of 2026-12-09
 These rows come from the lead's decisions of 2026-12-09 on the taming ledger: where each taming mechanic goes once taming leaves the Beta, and how the Beta rules read without trust.
 
@@ -13102,7 +13124,7 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D936 | F2.4, F2.21, F2.22, F1.5 | Are pigment conditions a rare roll or genes? | Answered 2026-12-20 (lead): "Hidden genes". Carriers look normal and pass them on; two copies show. Replaces the albino or melanistic morph roll and D179's two morphs | Answered |
 | D937 | F2.4 | Which pigment conditions exist? | Answered 2026-12-20 (lead): all 14 gene conditions for all six species, plus vitiligo by age and chimerism as an egg accident, neither inherited | Answered |
 | D938 | F2.4, F2.21 | Which pigment conditions change play? | Answered 2026-12-20 (lead): albinism (weak sight), melanism (night hunter), piebaldism (weaker health). The white-predator moon freeze was not picked | Answered |
-| D939 | F2.4, F1.5, F2.20 | How does the player control pigment? | Answered 2026-12-20 (lead): samples show carriers; a Sequencer pick as an edit; donors raise the chance (rabbit albino, pink axolotl leucism, black cat melanism, blue parrot axanthism, horse vitiligo, calico cat chimerism). The same formula as rabbit for each donor is a plan default | Answered |
+| D939 | F2.4, F1.5, F2.20 | How does the player control pigment? | Answered 2026-12-20 (lead): samples show carriers; a Sequencer pick as an edit; donors raise the chance (rabbit albino, pink axolotl leucism, black cat melanism, blue parrot axanthism, horse vitiligo, calico cat chimerism). The same formula as rabbit for each donor is a plan default. F2.4 uses the rabbit's formula for each donor (D1138) | Answered |
 | D940 | F2.4 | Where do the first pigment genes come from? | Answered 2026-12-20 (lead): a rare roll at hatch and the fossil biome. About 1 clone in 20 still shows a condition, rarer looks rarer. Asked about one carrier rate, the lead said "depends on the pigment gene right? some are rarer than others" (D941) | Answered |
 | D941 | F2.4 | How rare is each pigment gene? | Answered 2026-12-20 (lead): four tiers, albinism moved from very rare to rare, tuned in playtest. Common 1 in 8 carries, 1 in 100 shows; uncommon 1 in 20, 1 in 330; rare 1 in 40, 1 in 800; very rare (cyanism) 1 in 100, 1 in 1,000 | Answered |
 | D942 | F2.21 | How weak is albino sight? | Answered 2026-12-20 (lead): 15 % shorter notice distance, 30 % in bright daylight, tuned in playtest | Answered |
@@ -13111,13 +13133,13 @@ These rows come from the lead's talk of 2026-12-15 about two research documents:
 | D945 | F2.4 | How common is vitiligo? | Answered 2026-12-20 (lead): 1 adult in 50; long stress makes it likelier, tuned in playtest | Answered |
 | D946 | F2.4 | How rare is chimerism? | Answered 2026-12-20 (lead): 1 egg in 500; calico cat DNA raises it, tuned in playtest | Answered |
 | D947 | F2.4 | Which biomes favour which pigment genes? | Answered 2026-12-20 (lead): snowy white, jungle and dark forest dark, badlands and savanna red, desert and beach pale, swamp and lush caves yellow and blue shifts; +50 % at a 100 % share, tuned in playtest | Answered |
-| D948 | F2.4, F1.1 | Pigment names snowy, jungle, savanna, beach and lush caves, but fossils keep only 9 biome groups. How does the map work? | Answered 2026-12-20 (lead): both "Map onto the 9 groups" and "Fossils remember the exact biome". Plan reading: the exact biome decides first; a biome not on the D947 map uses its group (taiga white, forest dark, desert pale, swamp and river yellow and blue shifts; plains, hills and caves nothing). Skin sets keep the groups | Answered |
+| D948 | F2.4, F1.1 | Pigment names snowy, jungle, savanna, beach and lush caves, but fossils keep only 9 biome groups. How does the map work? | Answered 2026-12-20 (lead): both "Map onto the 9 groups" and "Fossils remember the exact biome". Plan reading: the exact biome decides first; a biome not on the D947 map uses its group (taiga white, forest dark, desert pale, swamp and river yellow and blue shifts; plains, hills and caves nothing). Skin sets keep the groups. A fossil or amber from a pigment biome stores its exact biome, and these fossils stack per biome (D1139). Badlands favours red | Answered |
 | D949 | F2.4 | Do two animals with the same colour condition look alike? | Answered 2026-12-20 (lead): no, each rolls its strength at hatch, 60 to 100 % of the way to the condition's colours, tuned in playtest. Young roll their own strength (inheriting it was not picked) | Answered |
-| D950 | F2.4 | How varied are piebald patches? | Answered 2026-12-20 (lead): 1 to 8 patches, 10 to 80 % of the body, anywhere ("legs and belly first" was not picked). Young inherit the condition, never the layout | Answered |
-| D951 | F2.4 | How varied is vitiligo? | Answered 2026-12-20 (lead): 5 to 20 spots, each animal spreads over 10 to 40 in-game days, about a third stop part way, tuned in playtest | Answered |
+| D950 | F2.4 | How varied are piebald patches? | Answered 2026-12-20 (lead): 1 to 8 patches, 10 to 80 % of the body, anywhere ("legs and belly first" was not picked). Young inherit the condition, never the layout. The patches follow four approved patterns (D1124); the white share stays inside 10 to 80 % | Answered |
+| D951 | F2.4 | How varied is vitiligo? | Answered 2026-12-20 (lead): 5 to 20 spots, each animal spreads over 10 to 40 in-game days, about a third stop part way, tuned in playtest. The spots follow two approved patterns (D1125) | Answered |
 | D952 | F2.4 | How varied is a chimera? | Answered 2026-12-20 (lead): the split runs in any direction, some show a patchwork instead, and the second colour set is a normal palette roll, tuned in playtest. Follow-up: 1 chimera in 5 is a patchwork | Answered |
 | D953 | F2.4 | Does abundism vary per animal? | Answered 2026-12-20 (lead): yes, each animal rolls its stripe growth from 20 % (slightly thicker) to 100 % (merged into dark blocks), tuned in playtest | Answered |
-| D954 | F2.4 | The art has yellow Triceratops horn tips (Black/Yellow files, tips only). Are they in the game, and how? | Answered 2026-12-20 (lead): yes, a yellow-tip look gene on any horn colour; about 1 lab clone in 10 rolls it, and the Sequencer can pick it | Answered |
+| D954 | F2.4 | The art has yellow Triceratops horn tips (Black/Yellow files, tips only). Are they in the game, and how? | Answered 2026-12-20 (lead): yes, a yellow-tip look gene on any horn colour; about 1 lab clone in 10 rolls it, and the Sequencer can pick it. The tips also colour the nose horn, as the artist painted them | Answered |
 
 ### D919 to D929, D935 and D955: the task plan of F1.5b, of 2026-12-17
 
@@ -13297,6 +13319,35 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1097 | F2.1, F2.10 | The dead Triceratops lies half a block in the ground. What changes? | Answered 2026-12-23 (lead): it is lifted in the clip that exists, with no new motion. It lies 0.11 blocks deep now, before 0.53. The artist's source file needs the same change | Answered |
 | D1098 | F2.1, F2.4 | Do dinosaurs cast a shadow? | Answered 2026-12-23 (lead): yes, as in vanilla, and it grows with the animal | Answered |
 | D1099 | F2.1 | The other four species float "far too out of the water". How deep do they float? | Answered 2026-12-23 (lead): deeper: about the upper third of the trunk shows, with neck and head out. Waterlines 0.77 (Tyrannosaurus), 0.61 (Velociraptor), 0.68 (Dilophosaurus) and 0.64 (Gallimimus) | Answered |
+
+### D1120 to D1143: the lead's answers for F2.4, of 2026-12-21 to 2026-12-24
+
+| ID | Package | Question | Answer | Status |
+| --- | --- | --- | --- | --- |
+| D1120 | F2.4 | What colour is the eyeshine of each predator? | Answered 2026-12-23 (lead): green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor | Answered |
+| D1121 | F2.4, F2.22 | Which model does a young of two skin sets have? | Answered 2026-12-23 (lead): the model of the parent whose base it takes | Answered |
+| D1122 | F2.4 | Do the pigment genes become a package of their own? | Answered 2026-12-23 (lead): no, they are part of F2.4 | Answered |
+| D1123 | F2.4 | Which quills does a male Sorna clone have? | Answered 2026-12-23 (lead): always head quills. A male with none, or with arm quills, comes from editing or breeding | Answered |
+| D1124 | F2.4 | Which patterns does a piebald animal have? | Answered 2026-12-23 (lead): four: white extremities, splashes, rounded spots and mottled. Each animal rolls one, then its own patches | Answered |
+| D1125 | F2.4 | Which patterns does vitiligo have, and who gets it? | Answered 2026-12-23 (lead): two: frosting and face first. An animal that shows a pigment condition never gets it | Answered |
+| D1126 | F2.4 | What does the second half of a chimera have? | Answered 2026-12-23 (lead): its own pigment genes, from the same parents | Answered |
+| D1127 | F2.4 | How strong are the colours of a male JPTG Dilophosaurus? | Answered 2026-12-23 and 2026-12-24 (lead): 65 % of the female's, the frill too. Lightness and detail layers stay | Answered |
+| D1128 | F2.4 | How much larger is the female Dilophosaurus, and does she swim in water 2 blocks deep? | Answered 2026-12-23 and 2026-12-24 (lead): 10 %: 3.31 against 3.01 blocks. She swims there (`body.wade_share` 0.52) | Answered |
+| D1129 | F2.4 | Which skin sets does the Dilophosaurus have? | Answered 2026-12-23 (lead): two: JP (JP female, JWD male) and JPTG. River fossils give JP | Answered |
+| D1130 | F2.4 | Which horns does a Triceratops clone get with no pick? | Answered 2026-12-23 (lead): one of 12 looks, all equally likely. The hatch saves it, so young can inherit it | Answered |
+| D1131 | F2.4 | A tie of biome groups that belong to one skin set: which set comes out? | Set by the build: the largest single group decides. A tie of the leading groups gives the base set | Answered |
+| D1132 | F2.4 | The paint of the arm quills is late. What happens? | Answered 2026-12-23 (lead): the package merges without them. Arm quills cannot be picked until the paint is in the mod | Answered |
+| D1133 | F2.4 | How often does a lab clone show two pigment conditions? | Answered 2026-12-21 and 2026-12-23 (lead): 1 in 500, tuned in playtest (`pigment.combo_chance`). Each gene rolls apart | Answered |
+| D1134 | F2.4 | How do two conditions look on one animal? | Answered 2026-12-21 and 2026-12-23 (lead): the first gives the lightness, and the second adds its colour on top. Taking yellow away stops at neutral, never at blue or lavender | Answered |
+| D1135 | F2.4 | What do hypomelanism and isabellinism do to a coloured animal? | Answered 2026-12-23 (lead): it keeps its colour, paler. The other conditions go to their own colours | Answered |
+| D1136 | F2.4 | How far do the stripes of an abundant animal grow? | Answered 2026-12-21 (lead): at full growth each pattern has grown by half its own area | Answered |
+| D1137 | F2.4 | How do yellow horn tips look? | Answered 2026-12-21 (lead): they fade down the horn as the artist painted them, and they take the pigment conditions | Answered |
+| D1138 | F2.4 | How much does each pigment donor add? | Set by the build: 0.05 × min(1, share ÷ `editing.donor_max_share`) to its chance, as the rabbit does | Answered |
+| D1139 | F2.4, F1.1 | Do fossils of a pigment biome stack with others? | Answered 2026-12-24 (lead): they stack per biome: lush caves, badlands, desert, swamp and dark forest. Every other fossil stacks as before | Answered |
+| D1140 | F2.4, F1.5 | Does the Edit preview show the pigment pick? | Answered 2026-12-24 (lead): yes, at once | Answered |
+| D1141 | F2.4 | A data pack has a named variant whose skin set was dropped, or two sets for one biome group. What happens? | Answered 2026-12-24 (lead): the named variant goes with its set, and the rest of the file loads. The first set in the file has the group, with one warning | Answered |
+| D1142 | F2.4 | Which models do the Brachiosaurus skins on the other body use? | Answered 2026-12-23 (lead): the models of today. The V2 models come in a later package | Answered |
+| D1143 | F2.4 | What frame rate must herds reach? | Answered 2026-12-24 (lead): more than 100 fps at 1440p on Fancy, and as far above it as possible | Answered |
 
 ### D1150 to D1192: the lead's answers for F4.3, of 2026-12-23
 
@@ -13561,3 +13612,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-23 (lead: Jeep and truck):** D1150 to D1192. F4.3 no longer waits for M3, and the gate and fence-shock lines move to F4.4. The vehicles drive like real cars, with springs, working headlights and wipers. Air tricks are out. Handling and keys can be configured.
 - **2026-12-24 (lead: herd travel):** D1100 to D1119 and D1193 to D1199. Big herds walk in bands and close up at a gap. Herds stay in their pens, take a dry way before they swim, and go round what their young cannot climb. A dinosaur walks its turns on a curve and sees through leaves. A pack makes a journey when food or water is missing.
 - **2026-12-24 (F2.2 done):** What the build leaves open stands under "Carried from F2.2" in F2.6, F2.10, F2.12, F2.13, F2.18, BH.1 and BH.2.
+- **2026-12-24 (lead: answers during the build of F2.4):** D1120 to D1143. Piebald has four patterns and vitiligo two, a second condition adds its colour on top of the first, the Dilophosaurus has two skin sets, every male Sorna clone has head quills, and herds draw at more than 100 fps at 1440p on Fancy. F2.4 is in `m1/fossil-to-egg`.

@@ -166,23 +166,24 @@ public final class BodyHitGameTests {
     public static void anArrowPassesAVelociraptorInTheBoatOfItsShooter(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
-        BlockPos middle = helper.relativePos(raptor.blockPosition());
+        BlockPos middle = BlockPos.containing(helper.relativeVec(raptor.position()));
         Entity boat = helper.spawn(EntityTypes.OAK_BOAT, middle);
         Mob shooter = helper.spawnWithNoFreeWill(EntityTypes.COW, middle);
         shooter.startRiding(boat, true, true);
         raptor.startRiding(boat, true, true);
-        float full = raptor.getHealth();
+        float[] full = new float[1];
         helper.startSequence()
                 .thenExecuteAfter(
                         GrowthGameTests.SETTLE_TICKS,
                         () -> {
                             helper.assertTrue(raptor.getVehicle() == boat, "no raptor in the boat");
+                            full[0] = raptor.getHealth();
                             shootThrough(level, shooter, shooter, raptor);
                         })
                 .thenExecuteAfter(
                         FLIGHT_TICKS,
                         () -> {
-                            helper.assertTrue(raptor.getHealth() == full, "the arrow hit it");
+                            helper.assertTrue(raptor.getHealth() == full[0], "the arrow hit it");
                             shootThrough(level, null, shooter, raptor);
                             shooter.discard();
                         })
@@ -190,7 +191,8 @@ public final class BodyHitGameTests {
                         FLIGHT_TICKS,
                         () ->
                                 helper.assertTrue(
-                                        raptor.getHealth() < full, "no arrow from outside hits it"))
+                                        raptor.getHealth() < full[0],
+                                        "no arrow from outside hits it"))
                 .thenSucceed();
     }
 
@@ -210,7 +212,8 @@ public final class BodyHitGameTests {
         Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
         Entity cart =
                 helper.spawn(
-                        EntityTypes.MINECART, helper.relativePos(raptor.blockPosition()).west(3));
+                        EntityTypes.MINECART,
+                        BlockPos.containing(helper.relativeVec(raptor.position())).west(3));
         cart.setNoGravity(true);
         raptor.startRiding(cart, true, true);
         helper.startSequence()

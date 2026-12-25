@@ -18,6 +18,8 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NearestBlock;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -33,10 +35,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -114,6 +119,16 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     // The walk: the time to get going, and a place in the clearing that the camera sees.
     private static final int WALK_TICKS = 100;
     private static final int WALK_FRAMES = 1000;
+    private static final int WALK_SERVER_TICKS = 600;
+
+    // The herd stops for as long as in the acceptance line of F2.13, and then all scan again.
+    private static final int STOP_TICKS = 200;
+
+    // The dearest search: high in the air, where the sections hold nothing else.
+    private static final int SEARCH_HEIGHT = 64;
+    private static final int SEARCH_RADIUS = 20;
+    private static final int SEARCHES = 400;
+    private static final int WAKE_TICKS = 5;
     private static final double WALK_SIDE = 25;
     private static final double WALK_NORTH = 8;
     private static final double WALK_SOUTH = 25;
@@ -163,21 +178,90 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
         try (Restore _ = FramePerformance.fixedSettings(context);
                 TestSingleplayerContext world = createRegularWorld(context)) {
             StillAnimalScene scene = new StillAnimalScene(context, world);
-            scene.eggs.input.command("time set 1000");
-            scene.eggs.input.command("weather clear");
-            Run run = new Run(scene, clearing(scene), true);
-            try (Restore _ = scene.noHud();
-                    Restore _ = scene.eggs.processor.window(LARGE_WINDOW)) {
-                run.warmUp();
-                try (Restore _ =
-                        FramePerformance.graphics(context, GraphicsPreset.FANCY, FANCY_CHUNKS)) {
-                    run.herdsNow("REGULAR WORLD, FANCY");
-                    run.crowds();
-                }
-                try (Restore _ = FramePerformance.mostGraphics(context)) {
-                    run.herdsNow("REGULAR WORLD, EVERY SETTING AT ITS MOST");
-                    run.crowds();
-                }
+            asThePlayer(scene, clearing(scene), "REGULAR WORLD");
+        }
+    }
+
+    /** The herds in the flat world, for {@link CrowdFlatWorldClientGameTest}. */
+    static void flatWorld(ClientGameTestContext context) {
+        try (Restore _ = FramePerformance.fixedSettings(context);
+                TestSingleplayerContext world = createWorld(context)) {
+            StillAnimalScene scene = new StillAnimalScene(context, world);
+            logDearestSearch(scene);
+            asThePlayer(scene, Vec3.ZERO, "FLAT WORLD");
+        }
+    }
+
+    /**
+     * Logs what one search for water costs at its dearest: water in each section round the animal,
+     * and none of it counts, so that the search reads every block in reach. No real place is so
+     * bad.
+     */
+    private static void logDearestSearch(StillAnimalScene scene) {
+        double[] millis =
+                scene.eggs.onServer(level -> {
+                    BlockPos middle = BlockPos.containing(Crowd.MIDDLE).atY(SEARCH_HEIGHT);
+                    BoundingBox box = new BoundingBox(middle).inflatedBy(SEARCH_RADIUS);
+                    List<BlockPos> water = new ArrayList<>();
+                    for (BlockPos pos :
+                            BlockPos.betweenClosed(
+                                    box.minX(),
+                                    box.minY(),
+                                    box.minZ(),
+                                    box.maxX(),
+                                    box.maxY(),
+                                    box.maxZ())) {
+                        if (pos.getX() % 8 == 0 && pos.getY() % 8 == 0 && pos.getZ() % 8 == 0) {
+                            water.add(pos.immutable());
+                        }
+                    }
+                    int silent = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+                    water.forEach(
+                            pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), silent));
+                    double[] times = new double[SEARCHES];
+                    for (int search = 0; search < SEARCHES; search++) {
+                        long start = System.nanoTime();
+                        BlockPos found =
+                                NearestBlock.find(
+                                        level,
+                                        Vec3.atCenterOf(middle),
+                                        box,
+                                        LevelChunkSection::hasFluid,
+                                        WaterSpots::isWater,
+                                        _ -> false);
+                        times[search] = (System.nanoTime() - start) / 1.0E6;
+                        require(found == null, "The search found " + found);
+                    }
+                    water.forEach(
+                            pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), silent));
+                    // The first half is slower: Java has not compiled the code yet.
+                    double[] warm = Arrays.copyOfRange(times, SEARCHES / 2, SEARCHES);
+                    Arrays.sort(warm);
+                    return warm;
+                });
+        Constants.LOG.info(
+                "Performance: the dearest search for water takes {} ms (median) and {} ms (95 %)",
+                String.format(Locale.ROOT, "%.3f", millis[millis.length / 2]),
+                String.format(Locale.ROOT, "%.3f", millis[millis.length * 95 / 100]));
+    }
+
+    /** The herds as a player sees them, on Fancy and with every setting at its most. */
+    private static void asThePlayer(StillAnimalScene scene, Vec3 shift, String world) {
+        ClientGameTestContext context = scene.eggs.context;
+        scene.eggs.input.command("time set 1000");
+        scene.eggs.input.command("weather clear");
+        Run run = new Run(scene, shift, true);
+        try (Restore _ = scene.noHud();
+                Restore _ = scene.eggs.processor.window(LARGE_WINDOW)) {
+            run.warmUp();
+            try (Restore _ =
+                    FramePerformance.graphics(context, GraphicsPreset.FANCY, FANCY_CHUNKS)) {
+                run.herdsNow(world + ", FANCY");
+                run.crowds();
+            }
+            try (Restore _ = FramePerformance.mostGraphics(context)) {
+                run.herdsNow(world + ", EVERY SETTING AT ITS MOST");
+                run.crowds();
             }
         }
     }
@@ -287,6 +371,10 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             this.isLow = isLow;
         }
 
+        private boolean isFlat() {
+            return this.shift.equals(Vec3.ZERO);
+        }
+
         private void lookAtHerds() {
             if (this.isLow) {
                 standAt(HERD_GROUND.add(0, 4, -6), HERD_GROUND.add(0, 3, 9.5));
@@ -358,7 +446,8 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 add(Crowd.rows(0, UNEDITED, false));
                 settled(frames, UNEDITED + " Gallimimus settled", UNEDITED);
                 if (this.isLow) {
-                    ClientGameTestScreenshots.capture(this.context, "f24_regular_world");
+                    ClientGameTestScreenshots.capture(
+                            this.context, (isFlat() ? "f24_flat" : "f24_regular") + "_world");
                     walking(frames, UNEDITED);
                 }
                 clearDinosaurs();
@@ -376,14 +465,7 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
          * new place in the clearing when it has none to go to.
          */
         private void walking(FramePerformance frames, int animals) {
-            this.scene.eggs.onServer(level -> {
-                for (Entity entity : level.getAllEntities()) {
-                    if (entity instanceof Dinosaur dinosaur) {
-                        dinosaur.setNoAi(false);
-                    }
-                }
-                return animals;
-            });
+            wake(animals, "for the first time");
             Vec3 middle = Crowd.MIDDLE.add(this.shift);
             AtomicBoolean isOver = new AtomicBoolean();
             Random random = new Random(1);
@@ -396,17 +478,47 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                 this.context.waitTicks(WALK_TICKS);
                 String name = animals + " Gallimimus that walk about";
                 Map<UUID, Vec3> starts = this.context.computeOnClient(_ -> places());
+                this.context.runOnClient(_ -> ServerPace.restart());
                 frames.moving(
                         name,
-                        WALK_FRAMES,
+                        (_, count) ->
+                                count >= WALK_FRAMES && ServerPace.ticks() >= WALK_SERVER_TICKS,
                         animals / 2,
-                        () -> walkers(starts) + " of " + animals + " walked; " + serverTicks());
-                ClientGameTestScreenshots.capture(this.context, "f24_regular_walk_" + animals);
+                        () -> walkers(starts) + " of " + animals + " walked; " + ServerPace.text());
+                ClientGameTestScreenshots.capture(
+                        this.context, (isFlat() ? "f24_flat" : "f24_regular") + "_walk_" + animals);
                 int walked = this.context.computeOnClient(_ -> walkers(starts));
                 require(walked >= animals / 2, "Only " + walked + " of " + animals + " walked");
+                setAi(false);
+                this.context.waitTicks(STOP_TICKS);
+                wake(animals, "after a stop of " + STOP_TICKS + " ticks");
             } finally {
                 isOver.set(true);
             }
+        }
+
+        /** Lets all animals live in the same tick, and logs the longest tick that comes of it. */
+        private void wake(int animals, String when) {
+            this.context.runOnClient(_ -> ServerPace.restart());
+            setAi(true);
+            this.context.waitTicks(WAKE_TICKS);
+            double longest = this.context.computeOnClient(_ -> ServerPace.longest());
+            Constants.LOG.info(
+                    "Performance: {} Gallimimus wake together {}: the longest server tick is {} ms",
+                    animals,
+                    when,
+                    String.format(Locale.ROOT, "%.1f", longest));
+        }
+
+        private void setAi(boolean isOn) {
+            this.scene.eggs.onServer(level -> {
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof Dinosaur dinosaur) {
+                        dinosaur.setNoAi(!isOn);
+                    }
+                }
+                return isOn;
+            });
         }
 
         private static void sendOn(ServerLevel level, Vec3 middle, Random random) {
@@ -447,21 +559,6 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             return walkers;
         }
 
-        /**
-         * What the last 100 ticks of the server took. Above 50 ms the server falls behind, and the
-         * animals move in jerks however fast the frames are.
-         */
-        private static String serverTicks() {
-            long[] nanos =
-                    Minecraft.getInstance().getSingleplayerServer().getTickTimesNanos().clone();
-            Arrays.sort(nanos);
-            return "a server tick takes %.1f / %.1f / %.1f ms (median / 95 %% / longest)"
-                    .formatted(
-                            nanos[nanos.length / 2] / 1e6,
-                            nanos[nanos.length * 95 / 100] / 1e6,
-                            nanos[nanos.length - 1] / 1e6);
-        }
-
         /** Discards the dinosaurs. The mobs of a regular world stay, as they belong to its cost. */
         private void clearDinosaurs() {
             this.scene.eggs.onServer(level -> {
@@ -492,8 +589,9 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
             return FramePerformance.start(this.context, animals);
         }
 
-        private static void settled(FramePerformance frames, String name, int animals) {
-            frames.settled(name, WARM_UP_FRAMES, TIMED_FRAMES, animals, Run::serverTicks);
+        private void settled(FramePerformance frames, String name, int animals) {
+            this.context.runOnClient(_ -> ServerPace.restart());
+            frames.settled(name, WARM_UP_FRAMES, TIMED_FRAMES, animals, ServerPace::text);
         }
 
         private void add(List<Crowd.Animal> animals) {

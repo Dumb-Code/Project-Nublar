@@ -1126,7 +1126,16 @@ public final class PathWalkGameTests {
                                 walk[0] = new Walk(helper, type, List.of());
                                 walk[0].place(new Vec3(4.5, FLOOR_Y, DOUBLE_GATE_Z), EAST);
                             })
-                    .thenExecuteAfter(STAND_TICKS, () -> walk[0].walkTo(goal))
+                    .thenExecuteAfter(
+                            STAND_TICKS,
+                            () -> {
+                                // Vanilla takes a gate for a solid block and looks above it, so
+                                // the path does not say that it reaches this goal.
+                                helper.assertValueEqual(
+                                        walk[0].ask(goal).getEndNode().asBlockPos(),
+                                        helper.absolutePos(goal),
+                                        "the end of the path");
+                            })
                     .thenWaitUntil(() -> walk[0].assertArrived(WALL_X - 0.5))
                     .thenExecuteAfter(
                             STAND_TICKS,

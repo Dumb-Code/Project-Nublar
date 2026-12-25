@@ -654,7 +654,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - Gender: a button that cycles Male, Female, Random ("‹ Male ›"), and a "Reset Gene" button. A line under it shows whether the gender is sure ("Sure at 80%" with a tick).
   - Number gene: a box with the %, a "Reset" button, and a slider centred on 0 with its range at each end ("−22%", "+22%"). The handle gets thinner while the player drags it.
   - Choice gene (special gene, Triceratops horn set, Triceratops horn colour): a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
-  - **Phenotype gene (D811).** The game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna); "morph" stays the word for albino and melanistic animals. There is no hybrid mode: a mixed look is the result of the Phenotype picks. A click on the Phenotype gene's bar puts its list at the left in place of the grid, and the preview fills the right side. Rows: "Variant ‹Nublar›" (the model); then the layers in paint order: Base, Belly and the pattern layers, each with its variant ("Stripes · Sorna"); then the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Base, Belly and each detail layer have a "‹Variant›" button; detail layers keep the model's shapes and take only the colour. Each pattern has a tick box, and any number can be on together. The player drags Belly and the patterns by a grip to change the order; a lower row draws on top, Base stays first and the details last. The layer picks open at 100 % DNA once the drive has hatched every variant; until then the Variant row picks a whole variant and a small amber chip in the list says what is missing ("Hatch a Sorna"). A mixed look uses no edit slot and adds no risk.
+  - **Phenotype gene (D811).** The game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). There is no hybrid mode: a mixed look is the result of the Phenotype picks. A click on the Phenotype gene's bar puts its list at the left in place of the grid, and the preview fills the right side. Rows: "Variant ‹Nublar›" (the model); then the layers in paint order: Base, Belly and the pattern layers, each with its variant ("Stripes · Sorna"); then the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Base, Belly and each detail layer have a "‹Variant›" button; detail layers keep the model's shapes and take only the colour. Each pattern has a tick box, and any number can be on together. The player drags Belly and the patterns by a grip to change the order; a lower row draws on top, Base stays first and the details last. The layer picks open at 100 % DNA once the drive has hatched every variant; until then the Variant row picks a whole variant and a small amber chip in the list says what is missing ("Hatch a Sorna"). A mixed look uses no edit slot and adds no risk.
   - **Colour gene (D811).** The Colour gene opens the approved colour window (C5 B, D583). Its layer list shows Base, Belly and the patterns that are on, each pattern with its variant ("Stripes · Sorna"); detail layers take their variant's colour and are not listed. The window keeps its wheel and brightness strip, sliders, presets, Natural, Random, Reset and Apply, and adds the hidden colour line.
   - **Named variants (D800).** At 100 % DNA some species offer named variants in the Variant row of the Phenotype gene. Each gives a skin set and fixed behaviour-gene values. A pick locks those gene bars. It uses no edit slot and adds no risk, but each gene it sets must be isolated first. A clone never gets one by chance, and young do not inherit the name. The six species have none.
 - **Colour:** While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
@@ -2398,7 +2398,7 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 - **Aimed hits.** An arrow in the head hurts more than an arrow in the tail.
 - **Natural pose.** The body leans a little to fit uneven ground, and hits still land where you aim (D380).
 - **Carcass.** A dead dinosaur leaves a carcass that drops meat, bones and special pieces. It decays after one in-game day.
-- **No two alike.** Each clone differs in stats, size, layer colours and rare morphs.
+- **No two alike.** Each clone differs in stats, size, layer colours and rare pigment conditions.
 
 #### Not in Beta
 
@@ -2406,7 +2406,7 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 
 #### Behaviour
 
-- **Clone variation.** Each clone differs in stats, size (with gender weights), layer colours and rare morphs. The roll happens at hatch.
+- **Clone variation.** Each clone differs in stats, size (with gender weights), layer colours and rare pigment conditions. The roll happens at hatch.
 - **Growth.** Growth is smooth, with no steps. Size, hitbox and stats grow with the animal. Health grows faster early: at a quarter grown, a young animal already has half of the way to adult health (D485).
 - **Movement box.** It covers torso and legs. An animal fits any gap that its body fits.
 - **Hit parts.** They cover the visible body: one head, a neck chain, two torso parts, one part per leg, a tail chain.
@@ -2492,12 +2492,12 @@ See Art list → each species (Sprites: raw and cooked meat), Fossils and amber 
 #### At a glance
 
 - **Gender.** Males and females look different.
-- **Skin set from the dig site.** The biome that gave most of the fossils sets the skin set. At 100 % DNA the player picks any set.
+- **Skin set from the dig site.** The biome group that gave most of the DNA sets the skin set. At 100 % DNA the player picks any set.
 - **Unique colours.** Each colour layer has its own tint, so no two clones look the same. A colour that a clone roll, a laying or an edit gives is never the same shade as the animal's other layers: a too-close colour shifts a little (D796). Animals already saved keep their colours.
-- **Eyeshine** (D812). The eyes of a T. rex, a Velociraptor and a Dilophosaurus glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. Each species has its own eyeshine colour, picked during F2.4. Herbivores and the Gallimimus have no eyeshine.
+- **Eyeshine** (D812). The eyes of a T. rex, a Velociraptor and a Dilophosaurus glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. The Tyrannosaurus and the Dilophosaurus glow green-yellow, the Velociraptor amber gold. Herbivores and the Gallimimus have no eyeshine.
 - **Pigment genes.** Fourteen hidden colour genes, such as albino, melanistic and piebald, plus vitiligo with age and the rare chimera. About one clone in twenty shows one. Carriers look normal and pass them to their young (D936).
 - **Raptor looks.** A Velociraptor from Nublar biomes is a Nublar raptor. One from Sorna biomes is a Sorna raptor. Mixed looks come from breeding or advanced editing.
-- **Triceratops horns.** Each Triceratops shows one of four horn sets in one horn colour. The player picks and edits both in the Sequencer. Bred young inherit them.
+- **Triceratops horns.** Each Triceratops shows one of four horn sets in one of three horn colours. The player picks and edits both in the Sequencer. Bred young inherit them.
 - **Stuck arrows.** Arrows stay where they hit and drop off over time (D764).
 
 #### Not in Beta
@@ -2512,11 +2512,11 @@ See Art list → each species (Sprites: raw and cooked meat), Fossils and amber 
 - Each editable layer varies in colour, tint, opacity and strength.
 - Claws, teeth, nostrils, eyes and mouth never change.
 - Colour editing has a primary and secondary colour mode and a per-layer mode.
-- Pigment conditions are tints of the normal layers. Piebald, abundant, vitiligo and chimera patches are masks that code makes from the model. No condition has a texture of its own.
-- A colour that a clone roll, a laying or an edit gives is never the same shade, as drawn, as the animal's other colour layers, morphs included. A slightly different shade is enough, and a too-close colour shifts a little (D796). Animals already saved keep their colours.
+- Pigment conditions move the colours of the normal layers. Piebald, abundant, vitiligo and chimera patches are masks that code makes from the model. No condition has a texture of its own.
+- A colour that a clone roll, a laying or an edit gives is never the same shade, as drawn, as the animal's other colour layers. A slightly different shade is enough, and a too-close colour shifts a little (D796). Animals already saved keep their colours.
 - A species file may link two marking layers, so that their colours stay related but never equal. None of the six species does this (D796).
 - A new lab clone's unset layers may take colours near its body colour: near in hue and within one lightness step (D718, D798). A species file may sort its layers into more families, each with its own lead layer (D797). Edited, inherited and saved colours never change.
-- The female Dilophosaurus scales larger than the male.
+- The female Dilophosaurus is 10 % larger than the male: 3.31 against 3.01 blocks.
 - **Failure:** a copied layer does not count. A male skin that copies the female skin is missing art.
 
 #### Skin sets in Beta
@@ -2525,17 +2525,11 @@ Each set is complete, with every layer, for both genders. "Yes" means that the s
 
 | Species | Set | Female | Male |
 | --- | --- | --- | --- |
-| Tyrannosaurus | JP (Rexy female, Buck male) | Yes | Yes |
+| Tyrannosaurus | JP (Rexy female, "Ember" male) | Yes | Yes |
 | Velociraptor | Nublar | Yes | Yes |
-| Velociraptor | Nublar with Sorna crest | Yes | Yes |
-| Velociraptor | Nublar with arm quills | n/a (male-only variant) | Yes |
-| Velociraptor | Nublar with quills | n/a (male-only variant) | Yes |
 | Velociraptor | Sorna (JP3) | Yes | Yes |
-| Velociraptor | Sorna with Nublar crest | Yes | Yes |
-| Velociraptor | Sorna with arm quills | n/a (male-only variant) | Yes |
-| Dilophosaurus | JP | Yes | Yes |
+| Dilophosaurus | JP (JP female, JWD male) | Yes | Yes |
 | Dilophosaurus | JPTG (its JP3 set) | Yes | Yes |
-| Dilophosaurus | JWD (its JW set) | Yes | Yes |
 | Triceratops | JP | Yes | Yes |
 | Triceratops | JP3 Sorna | Yes | Yes |
 | Brachiosaurus | Nublar (JP female, JW male) | Yes | Yes |
@@ -2543,7 +2537,8 @@ Each set is complete, with every layer, for both genders. "Yes" means that the s
 | Gallimimus | JP | Yes | Yes |
 | Gallimimus | JW | Yes | Yes |
 
-- **Dilophosaurus JPTG:** one body for both genders. The male tint is fainter and less vibrant than the female tint (proposal, lead decides).
+- **Velociraptor crest and quills:** layers, not sets. Every body can have either crest, and every male can have head quills or none.
+- **Dilophosaurus JPTG:** one body for both genders. The male's colours have 65 % of the strength of the female's, the frill too.
 - **Velociraptor Sorna:** uses its own JP3 model (`velociraptor_adult_JP3.bbmodel`) and the Sorna clip list.
 - **Brachiosaurus Sorna (JP3):** uses its own JP3 model.
 - **Skin sets on other models (D809):** every skin set also draws on the other models of its species. The body layers move onto the other model. The model keeps its own eyes, mouth, nostrils, teeth and claws, in the set's colours. A female set draws only the female look, a male set only the male look.
@@ -2551,7 +2546,7 @@ Each set is complete, with every layer, for both genders. "Yes" means that the s
 
 #### Skin set by biome group
 
-- The biome group with the largest share of the sequenced DNA wins. A tie gives the JP/Nublar base set.
+- The one biome group with the largest share of the sequenced DNA decides. A tie gives the JP/Nublar base set, also when both groups belong to one set.
 - Amber counts by its biome group.
 - DNA from a syringe draw or from remains has no fossil biome, so it does not count.
 - At 100 % DNA the player picks any set.
@@ -2565,10 +2560,9 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
 | Velociraptor | Nublar | Sorna | Nublar | – | – | Sorna | Nublar | Nublar | Sorna |
 | Gallimimus | JP | JW | – | – | – | – | – | JP | JW |
 | Brachiosaurus | Sorna | Nublar | Nublar | Sorna | – | Sorna | Nublar | Nublar | Nublar |
-| Dilophosaurus | JP | JPTG | – | – | – | – | – | JWD | JP |
+| Dilophosaurus | JP | JPTG | – | – | – | – | – | JP | JP |
 
 - In the game: a player who digs in the obvious place (desert or badlands) gets a classic look. A player who wants a rare look digs in a minor biome on purpose.
-- If the JWD art is late, the river group gives the JP set until the art arrives.
 
 #### Pigment genes
 
@@ -2579,16 +2573,21 @@ Fourteen colour conditions are hidden genes that every species can carry (D936, 
   - **Yellow pigment:** axanthic, xanthic, cyan.
   - **Red pigment:** anerythristic, erythristic.
   - **Pigment cells:** leucistic, piebald, abundant (stripes that grow and merge).
-- **Looks stack.** Conditions on different genes show together, for example an axanthic, melanistic animal.
+- **Looks stack.** Conditions on different genes show together. The first one, in the order of the list above, sets how light the animal is. The second adds its colour on top. A melanistic, erythristic Tyrannosaurus is wine-red. An animal that loses its yellow or its red turns neutral, never blue or lavender. About 1 lab clone in 500 shows two conditions.
+- **Coloured animals.** A hypomelanistic or isabelline animal keeps its own colour, paler: a blue animal is a paler blue. The other conditions give their own colours.
 - **No two alike (D949).** Each animal rolls its own strength for a colour condition at hatch: 60 to 100 % of the way from its natural colours to the condition's colours. Two xanthic animals are both clearly yellow, one softer than the other. A young rolls its own strength; it does not inherit its parents'.
 - **Patches are its own (D950).** Young inherit a condition, never its patches: every animal rolls its own patch layout at hatch.
-  - **Piebald:** 1 to 8 white patches anywhere on the body, covering 10 to 80 % of it, from one small patch to an almost all-white animal.
-  - **Abundant:** each animal rolls how far its stripes grow, from slightly thicker stripes (20 %) to stripes merged into dark blocks with a little base colour showing (100 %) (D953).
+  - **Piebald:** each animal has one of four patterns:
+    - white feet, belly, face and tail tip with a few dark islands (50 to 75 % white)
+    - white splashes with soft edges (12 to 30 %)
+    - rounded dark spots on white (60 to 80 %)
+    - mottled (45 to 70 %).
+  - **Abundant:** each animal rolls how far its stripes grow, from slightly thicker stripes (20 %) to stripes merged into dark blocks with a little base colour showing (100 %) (D953). At 100 % each pattern has grown by half its own area.
 - **They filter the animal's own colours.** A condition changes the shown layer colours, the player's picks and inherited colours included, and the copies passed on stay unchanged. It works on every skin set and both sexes.
 - **Eyes, mouth, claws and the other detail layers change too**, as the condition needs: albino red-pink eyes, ino pink eyes, amelanistic orange eyes. This is the one exception to "fixed layers never change".
 - **Two conditions are not genes and are never passed on (D937):**
-  - **Vitiligo:** white spots appear on 1 adult in 50 a few in-game days after it is fully grown. An animal that stays stressed a long time is twice as likely to get it (D945). Each animal gets 5 to 20 spots and spreads at its own speed, over 10 to 40 in-game days. About a third stop spreading part way and stay lightly spotted for life (D951).
-  - **Chimerism:** 1 egg in 500, lab or nest, hatches with two colour sets across its body and two eye colours (D946). Its second colour set is a normal palette roll of its species. The split runs nose to tail, across the body or slanted, rolled per animal; 1 chimera in 5 shows a patchwork of large blocks of each set instead of one line (D952).
+  - **Vitiligo:** white flecks appear on 1 adult in 50 in the first 10 in-game days after it is fully grown. An animal that stays stressed a long time is twice as likely to get it (D945). Each animal has one of two patterns: a frosting over 20 to 45 % of the body, or patches that start at the face and cover 8 to 25 %. It spreads at its own speed, over 10 to 40 in-game days. About a third stop spreading part way and stay lightly spotted for life (D951). An animal that shows a pigment condition never gets vitiligo.
+  - **Chimerism:** 1 egg in 500, lab or nest, hatches with two colour sets across its body and two eye colours, one of them pale blue (D946). Its second colour set is a normal palette roll of its species, and each half has its own pigment genes. The split runs nose to tail, across the body or slanted, rolled per animal; 1 chimera in 5 shows a patchwork of large blocks of each set instead of one line (D952).
 
 **Rarity per lab clone (D940, D941).** About 1 clone in 20 shows a condition, as before. The rest of the time a clone may still carry one copy.
 
@@ -2599,7 +2598,7 @@ Fourteen colour conditions are hidden genes that every species can carry (D936, 
 | Rare | Albinism, amelanism, anerythrism, axanthism, ino, leucism | 1 in 40 | 1 in 800 |
 | Very rare | Cyanism | 1 in 100 | 1 in 1,000 |
 
-**Fossil biome (D947, D948).** Fossils from some biomes make some genes likelier, by that biome's share of the sequenced DNA: up to +50 % on both chances at a 100 % share. For pigment, each fossil and amber remembers its exact biome as well as its biome group. Skin sets still use the groups.
+**Fossil biome (D947, D948).** Fossils from some biomes make some genes likelier, by that biome's share of the sequenced DNA: up to +50 % on both chances at a 100 % share. For pigment, a fossil or amber from lush caves, badlands, a desert, a swamp or a dark forest remembers its exact biome as well as its biome group. These fossils stack per biome. Skin sets still use the groups.
 
 - The exact biome decides first:
 
@@ -2613,12 +2612,12 @@ Fourteen colour conditions are hidden genes that every species can carry (D936, 
 
 - A biome not in that table uses its group: taiga white, forest dark, desert pale, swamp and river xanthism, axanthism and cyanism. Plains, hills and caves favour nothing.
 
-**Donors (D939).** Rabbit DNA raises the albino chance (D579). The same rule gives pink axolotl leucism, black cat melanism, blue parrot axanthism, horse vitiligo and calico cat chimerism.
+**Donors (D939).** Rabbit DNA raises the albino chance (D579). The same rule gives pink axolotl leucism, black cat melanism, blue parrot axanthism, horse vitiligo and calico cat chimerism. Each adds up to 5 percentage points.
 
 **Sequencer (D939).**
 
-- A syringe or egg sample shows what the animal carries ("Carries: albinism").
-- The Phenotype gene has a Pigment row. A condition unlocks on the drive once the player has hatched or sampled one. A pick uses one edit slot and adds the normal edit risk. Vitiligo and chimerism cannot be picked.
+- A syringe or egg sample shows what the animal carries ("Carries: albinism") (F2.20).
+- The Phenotype gene has a Pigment row. A condition unlocks on the drive once the player has hatched or sampled one. A pick uses one edit slot and adds the normal edit risk, and the preview shows it at once. Vitiligo and chimerism cannot be picked.
 
 **What it does in play (D938).**
 
@@ -2632,11 +2631,11 @@ All chances and sizes are start values, tuned in playtest.
 #### Velociraptor crest and quills
 
 - **From fossils:** a raptor from Nublar biomes comes out Nublar, with the Nublar crest. A raptor from Sorna biomes comes out Sorna, with the Sorna crest.
-- **Quills:** both quill sets belong to the Sorna genome. A male Sorna clone rolls at random for "with quills" or "with arm quills".
-- **Mixed looks:** Nublar with quills, Nublar with Sorna crest, Sorna with Nublar crest. They come only from:
+- **Quills:** a male Sorna clone always has quills on his head. Quills on the arms come when the artist has painted them.
+- **Mixed looks:** a Nublar or Sorna body with either crest, and a male with or without head quills. They come only from:
   - Nublar × Sorna breeding.
   - The Sequencer's Phenotype picks (D811).
-- **Nublar × Sorna young:** takes each look trait from a random parent, one roll per trait: base skin set, crest, quills.
+- **Nublar × Sorna young:** takes each look trait from a random parent, one roll per trait: base skin set, crest, quills. A mother passes on the quills of the males of her set.
 
 #### Mixed looks of two skin sets
 
@@ -2644,14 +2643,15 @@ All chances and sizes are start values, tuned in playtest.
 - **Layer order:** each pattern layer keeps its place against the belly from its own set. A layer the artist painted under the belly (the Stegosaurus 'back', the Brachiosaurus Sorna red) draws under the young's belly, the others over it, each in the artist's order.
 - **Details:** eyes, teeth, mouth, nostrils and claws keep the shapes of the young's own model. Only their colour comes from a parent.
 - **Sex:** a female young mixes the female sets of both parents' types, a male young the male sets.
-- **Model:** the young draws the model of the parent whose base it takes (proposal, lead decides).
+- **Model:** the young draws the model of the parent whose base it takes.
 - **In the Sequencer (D811):** at 100 % DNA, once every variant of the species has hatched at least once on the drive, the player mixes variants layer by layer with the Phenotype gene: the model, base, belly, detail colours, and any number of pattern layers in an order the player sets.
 
 #### Triceratops horn sets and horn colours
 
 - **Horn sets:** the model has four horn sets. Each animal shows exactly one horn set.
 - **Horn colours:** Brown, Grey and Black, from the art's colour files. Each animal shows exactly one horn colour. The colour is a choice among the files, not a tint layer.
-- **Yellow horn tips (D954):** a yellow tip drawn over the horn tips, on any horn colour. About 1 lab clone in 10 has them; the player can also pick them in the Sequencer.
+- **Clones with no pick:** all 12 horn looks are equally likely.
+- **Yellow horn tips (D954):** yellow that fades down from the horn tips, and on the nose horn, on any horn colour. About 1 lab clone in 10 has them; the player can also pick them in the Sequencer.
 - **Genes:** horn set, horn colour and yellow tips are look genes. The player picks and edits each one in the Sequencer, like the other look choices.
 - **Bred young:** takes each horn trait from a random parent, one roll per trait.
 
@@ -2668,21 +2668,18 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 #### Open questions
 
 - Shared layers (eyes, teeth, claws, nostrils): the artist confirms that one file is right for both genders.
-- Triceratops horn art (Art list question 22): the use of the `v2` files. Is Black/Yellow a fourth horn colour or an overlay on Black?
-- Triceratops horn genes (value open, lead decides):
-  - the DNA share that unlocks the horn set and horn colour lists
-  - the horn set and horn colour of a clone that the player does not edit.
 
 #### Today in the code
 
-- The renderer builds every animal's layers from the first animal it sees.
-- It draws only the base layer for the Velociraptor.
-- Each Triceratops draws one horn set in one horn colour (Brown, Grey or Black), picked at random and fixed for that animal. The player cannot pick them, and young do not inherit them.
-- It ships one skin set per species.
+- All of this is in the mod, but for these parts:
+  - Arm quills wait for their paint.
+  - The sample text and the unlock by a sample come with F2.20.
+  - Stress does not change the vitiligo chance before F2.12.
+  - The effects of a condition on sight, hiding, sleep and health come with the packages that own them.
 
 **Engineering:** backlog F2.4.
 
-**Changed since last review:** Predator eyes glow in the dark in a colour per species (D812). A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited. Arrows stay stuck and drop off over time. New, edited and inherited colours are never the same shade as another layer, and marking layers can be linked. Lab clones' colours may follow colour families. A skin set may set its own size and movement. Pigment genes replace the albino and melanistic morph roll (D936 to D948). Each animal rolls its own condition strength and patch layout (D949 to D953).
+**Changed since last review:** The lead's answers for F2.4 are in: the eyeshine colours, the piebald and vitiligo patterns, two conditions on one animal, two skin sets for the Dilophosaurus, and head quills on every male Sorna clone (D1120 to D1143).
 
 ### Animations, sounds and visual effects per species
 

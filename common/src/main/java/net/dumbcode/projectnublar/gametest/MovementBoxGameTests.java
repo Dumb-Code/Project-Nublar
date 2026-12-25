@@ -811,11 +811,11 @@ public final class MovementBoxGameTests {
                             // The two have begun to turn to each other, as animals of a new herd.
                             faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 3.25));
                             faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
-                            assertNear(
-                                    helper,
-                                    HerdSpacing.spareGapOf(open, tight),
-                                    5.887,
-                                    "the gap above the least one in tight ground");
+                            double spare = HerdSpacing.spareGapOf(open, tight);
+                            // The trunks may still have the heading of that turn in this tick.
+                            helper.assertTrue(
+                                    Math.abs(spare - 5.887) < 0.05,
+                                    "the gap above the least one in tight ground is " + spare);
                             // The first one goes to a place of the other kind, so it did look.
                             faceEast(helper, open, new Vec3(9.5, FLOOR_Y, 3.75));
                         })

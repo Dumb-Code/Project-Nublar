@@ -674,6 +674,8 @@ public final class CompanionGameTests {
                                     calf,
                                     MemoryModuleTypeInit.HAS_FOUND_WATER.get(),
                                     helper.absolutePos(water));
+                            // It has not moved yet, and nobody lies down in the air.
+                            calf.setOnGround(true);
                             wake(calf);
                             helper.onEachTick(() ->
                                     helper.assertFalse(

@@ -2275,6 +2275,21 @@ public final class GameTestInit {
                 () -> TargetGameTests::aHunterThatLosesItsPreyAtAFenceEndsItsAttackPose);
         TEST_FUNCTIONS.register("ahuntthatdoesnotstartleavesnowishtobreakafence",
                 () -> TargetGameTests::aHuntThatDoesNotStartLeavesNoWishToBreakAFence);
+        // F2.13, built early: the search for water and feeders.
+        TEST_FUNCTIONS.register("thesearchfindstheblockofaplainscan",
+                () -> NearestBlockGameTests::theSearchFindsTheBlockOfAPlainScan);
+        TEST_FUNCTIONS.register("oftwoequallynearblockstheplainscansfirstonewins",
+                () -> NearestBlockGameTests::ofTwoEquallyNearBlocksThePlainScansFirstOneWins);
+        TEST_FUNCTIONS.register("ablockoutsidetheboxisnotfound",
+                () -> NearestBlockGameTests::aBlockOutsideTheBoxIsNotFound);
+        TEST_FUNCTIONS.register("thesearchloadsnolandandstaysintheworld",
+                () -> NearestBlockGameTests::theSearchLoadsNoLandAndStaysInTheWorld);
+        TEST_FUNCTIONS.register("afedanimalforgetsthefencesafteronescan",
+                () -> NearestBlockGameTests::aFedAnimalForgetsTheFencesAfterOneScan);
+        TEST_FUNCTIONS.register("ahungryhunterknowsitsfeederinitsfirsttick",
+                () -> NearestBlockGameTests::aHungryHunterKnowsItsFeederInItsFirstTick);
+        TEST_FUNCTIONS.register("eachanimalkeepsatickofitsowntoscan",
+                () -> NearestBlockGameTests::eachAnimalKeepsATickOfItsOwnToScan);
         // F2.1: the one test for an attack target.
         TEST_FUNCTIONS.register("atargetcountsbelow35blocksfromfeettofeet",
                 () -> ValidTargetGameTests::aTargetCountsBelow35BlocksFromFeetToFeet);

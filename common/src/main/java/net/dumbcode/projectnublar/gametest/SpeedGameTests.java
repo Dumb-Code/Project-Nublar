@@ -502,6 +502,9 @@ public final class SpeedGameTests {
         Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 12);
         Cow prey = helper.spawn(EntityTypes.COW, new BlockPos(START_X + 3, FLOOR_Y, 12));
         prey.setNoAi(true);
+        // It stands as it came to its prey: with its body, and not only its head, in that way.
+        hunter.animal.setYBodyRot(AHEAD);
+        hunter.animal.setYHeadRot(AHEAD);
         ChunkLoadWatch.guard(helper);
         HerdMoveControl control = (HerdMoveControl) hunter.animal.getMoveControl();
         float[] full = new float[1];

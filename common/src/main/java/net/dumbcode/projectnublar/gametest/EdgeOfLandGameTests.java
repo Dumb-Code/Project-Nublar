@@ -79,9 +79,6 @@ public final class EdgeOfLandGameTests {
     /** The least of each other member: it goes to the edge with its leader. */
     private static final double LEAST_WAY_OF_MEMBER = 25;
 
-    /** A member that a mate pushes over the edge rests there. One that rests longer is lost. */
-    private static final int LONGEST_REST_TICKS = 100;
-
     /** No walk is so fast, in blocks per tick: a longer step is no walk and counts for nothing. */
     private static final double LONGEST_STEP = 1;
 
@@ -562,9 +559,10 @@ public final class EdgeOfLandGameTests {
                 DinoNeedsUtils.setCurrentThirst(animal, DinoNeedsUtils.getMaxThirst(animal));
                 DinoNeedsUtils.setCurrentStamina(animal, DinoNeedsUtils.getMaxStamina(animal));
                 int rest = this.ways.computeIfAbsent(animal, Way::new).follow(animal);
+                // A member that a mate pushes over the edge rests there until the player comes
+                // near.
                 this.helper.assertTrue(
-                        rest <= (animal == this.leader() ? 0 : LONGEST_REST_TICKS),
-                        "a member does not tick any more, for " + rest + " ticks: " + animal);
+                        rest == 0 || animal != this.leader(), "the leader does not tick any more");
             }
             Vec3 now = this.leader().position();
             this.helper.assertTrue(

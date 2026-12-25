@@ -189,16 +189,32 @@ The lead's target of 2026-12-24: more than 100 fps at 1440p on Fancy, and as muc
 
 The numbers are the lowest and the highest of four runs, or of the runs that reached the view. Most of the lowest ones are from the last run, in which a flight recording ran in the first half.
 
-**The server while they walk.** The frames stay smooth, but the server does not keep up. A tick may take 50 ms:
+**The server while they walk.** A tick may take 50 ms. Before the new water and feeder search (`NearestBlock`, `SensorSpread`), each animal read 68,921 blocks for water and the same blocks again for a feeder, and animals that woke together searched in the same tick. Regular world, 1440p:
 
-| Walking, last 100 ticks | Median | 95 % | Longest |
-| --- | --- | --- | --- |
-| 100 Gallimimus, Fancy (12 chunks of simulation) | 9.4 ms | 450 ms | 534 ms |
-| 140 Gallimimus, Fancy | 10.6 ms | 638 ms | 702 ms |
-| 100 Gallimimus, every setting at its most (32 chunks) | 36.8 ms | 431 ms | 490 ms |
-| 140 Gallimimus, every setting at its most | 36.2 ms | 589 ms | 623 ms |
+| Walking | Tick at 95 %, before | Tick now: median / 95 % / longest | Over 50 ms, of 600 ticks | Ticks in a second | Fps now |
+| --- | --- | --- | --- | --- | --- |
+| 100 Gallimimus, Fancy (12 chunks of simulation) | 450 ms | 11 / 16 / 35 ms | 0 | 20 | 142 |
+| 140 Gallimimus, Fancy | 638 ms | 17 / 22 / 149 ms | 2 | 20 | 71 |
+| 100 Gallimimus, every setting at its most (32 chunks) | 431 ms | 45 / 55 / 566 ms | 100 | 20 | 53 |
+| 140 Gallimimus, every setting at its most | 589 ms | 37 / 49 / 70 ms | 20 | 20 | 54 |
 
-Standing animals with no AI give 8 ms at 95 % on Fancy. 64 % of the time of the server goes to two searches: each animal looks through 68,921 blocks for water and through the same blocks again for a feeder, and animals that wake together search in the same tick. F2.13 replaces both searches and spreads them ("Block scans and registries" and "Sensor offset" in the backlog, estimated there at 440 ms).
+With every setting at its most, the regular world with no dinosaur takes 39 ms at the median and 49 ms at 95 %. Flat world (`CrowdFlatWorldClientGameTest`), 1440p:
+
+| Walking | Tick now: median / 95 % / longest | Over 50 ms, of 600 ticks | Ticks in a second | Fps now |
+| --- | --- | --- | --- | --- |
+| 100 Gallimimus, Fancy | 7 / 10 / 20 ms | 0 | 20 | 161 |
+| 140 Gallimimus, Fancy | 9 / 13 / 27 ms | 0 | 20 | 93 |
+| 100 Gallimimus, every setting at its most | 18 / 27 / 91 ms | 3 | 20 | 101 |
+| 140 Gallimimus, every setting at its most | 14 / 26 / 34 ms | 0 | 20 | 96 |
+
+- "Before" covers the last 100 ticks of a walk, "now" all 600.
+- The fps are of one run. A flight recording ran in the regular world, and other work ran on the PC in a part of the flat run. The run before the new search had 111 to 123 fps for 140 walking animals on Fancy, with 75 % of them on their way at most.
+- An action of a player waits 72 ms or less in 95 % of the ticks on Fancy, and 112 ms with every setting at its most. This is worked out from the tick lengths (`ServerPace`).
+- The two block searches take 0.4 % of the time of the server now, before 64 %. The rest of the brain takes 14 %, collisions 19 %, all chunk ticks 28 %.
+- The tick in which a whole herd wakes takes 20 to 123 ms. The recording shows path searches there: all animals ask for a path at once. The path budget of F2.13 spreads them.
+- The tick of 566 ms is an autosave of the world, with slow writes to the disk. The tick of 149 ms has a pause of the Java memory clean-up in it and a PC at 82 to 99 % load; the rest of it is not explained.
+- The dearest search possible, which reads all 68,921 blocks, takes 0.8 ms.
+- 140 animals in one view are a stress test. In a park they stand in several paddocks, and most are out of view.
 
 "Every setting at its most" is the Fabulous preset with each slider of the video settings at its end: 32 chunks of render and of simulation distance, entity distance 500 %, clouds to 128 chunks, biome blend 15 x 15, anisotropic filter.
 

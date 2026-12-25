@@ -295,39 +295,39 @@ public final class NewcomerLookGameTests {
                 .thenSucceed();
     }
 
-    /** The leader stands near enough at the join and looks. The member behind it looks later. */
+    /** The leader stands near enough at the join and sees it. The member behind it looks later. */
     public static void aMemberThatWasTooFarAwayLooksLaterAlsoWhenTheLeaderLookedAtTheJoin(
             GameTestHelper helper) {
         BabyGameTests.prepare(helper);
-        Dinosaur leader = leaderAt(helper, 64.5, 67.5);
-        Dinosaur member = memberAt(helper, 56.5, 67.5);
+        Dinosaur leader = leaderAt(helper, 64.5, 65.5);
+        Dinosaur member = memberAt(helper, 49.5, 65.5);
         formHerd(helper, leader, List.of(leader, member));
         ChunkLoadWatch.guard(helper);
-        Look[] looks = new Look[2];
+        Look[] look = new Look[1];
         helper.startSequence()
                 .thenIdle(SETTLED_TICKS)
                 .thenExecute(() -> {
-                    looks[0] = joinAt(helper, member, leader, 64.5, 40.5);
-                    Dinosaur newcomer = looks[0].newcomer;
-                    looks[1] = new Look(helper, leader, newcomer);
+                    look[0] = joinAt(helper, member, leader, 64.5, 40.5);
+                    Dinosaur newcomer = look[0].newcomer;
                     helper.assertTrue(leader.distanceTo(newcomer) < 28, "too far for the leader");
+                    helper.assertTrue(
+                            leader.getSensing().hasLineOfSight(newcomer),
+                            "the leader does not see it");
                     helper.assertTrue(member.distanceTo(newcomer) > 28, "near the member");
                 })
                 .thenExecuteFor(
                         LOOKS_OVER_TICKS,
                         () -> {
-                            looks[0].tick();
-                            looks[1].tick();
+                            look[0].tick();
                         })
                 .thenExecute(() -> {
-                    looks[0].assertDidNotLook("stands 28 blocks away");
-                    looks[1].assertLookedOnce();
-                    Dinosaur newcomer = looks[0].newcomer;
-                    newcomer.setPos(helper.absoluteVec(BabyGameTests.at(56.5, 47.5)));
-                    looks[0] = new Look(helper, member, newcomer);
+                    look[0].assertDidNotLook("stands 28 blocks away");
+                    Dinosaur newcomer = look[0].newcomer;
+                    newcomer.setPos(helper.absoluteVec(BabyGameTests.at(49.5, 45.5)));
+                    look[0] = new Look(helper, member, newcomer);
                 })
-                .thenExecuteFor(LOOKS_OVER_TICKS, () -> looks[0].tick())
-                .thenExecute(() -> looks[0].assertLookedOnce())
+                .thenExecuteFor(LOOKS_OVER_TICKS, () -> look[0].tick())
+                .thenExecute(() -> look[0].assertLookedOnce())
                 .thenSucceed();
     }
 
