@@ -1,0 +1,16 @@
+f22_box_gap: brachiosaurus at 20.657 -60.000 12.500, height 12.430, yaw -90.0, body -90.0, swims false, clips [move.walk]
+  in the gap its box is 5.74 high and its drawn body 12.34
+  shadow of gallimimus: [0.4]
+f22_box_shadow: gallimimus at 0.500 -60.000 60.500, height 2.600, yaw -90.0, body -90.0, swims false, clips [misc.idle]
+  shadow of brachiosaurus: [1.4]
+  the crosshair meets brachiosaurus of 1.0, its neck
+  the crosshair meets brachiosaurus of 1.0, its head
+  a use and a hit reach the brachiosaurus of 1.0
+  the crosshair meets brachiosaurus of 0.5, its neck
+  the crosshair meets brachiosaurus of 0.5, its head
+  a use and a hit reach the brachiosaurus of 0.5
+  the crosshair meets gallimimus of 1.0, its side
+  a use and a hit reach the gallimimus of 1.0
+  the crosshair meets gallimimus of 0.5, its side
+  a use and a hit reach the gallimimus of 0.5
+  2 of the herd looked at the newcomer
