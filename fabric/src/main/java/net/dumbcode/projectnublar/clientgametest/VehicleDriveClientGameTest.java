@@ -110,7 +110,10 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
      */
     private static final int AFTER_THE_WALL_TICKS = 15;
 
-    /** A teleport over more blocks than this ends where the client has no ground yet. */
+    /**
+     * A teleport over more blocks than this ends where the client has no ground yet. That holds for
+     * the flat world only: in the regular one the client sees so far that it has the ground.
+     */
     private static final double OUT_OF_VIEW_BLOCKS = 80;
 
     /**

@@ -407,6 +407,8 @@ public final class VehicleSlipstreamClientGameTest implements FabricClientGameTe
         UUID id = parked(scene, VehicleKind.JEEP, 0, 0);
         String name = "a burnout start at FOV effects " + effects;
         try (VehicleRun run = new VehicleRun(scene, id, name)) {
+            // The boost of the part before still closes the view for some ticks.
+            run.until("the view is at rest", 20, now -> Math.abs(fov(now) - FOV) < 0.01);
             scene.hold(VehicleKeys.GAS, VehicleKeys.BRAKE);
             run.ticks(
                     15,

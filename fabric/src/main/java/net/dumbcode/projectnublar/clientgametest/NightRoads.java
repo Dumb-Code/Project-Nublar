@@ -67,7 +67,7 @@ final class NightRoads {
     private static final int[] BANK_HEIGHTS = {1, 2, 3, 4, 5, 5, 4, 3, 2, 1};
 
     /** The land of the wood is 12 blocks higher: its surface is at the border of two sections. */
-    static final int WOOD_GROUND = -48;
+    static final int WOOD_GROUND = VehicleScene.GROUND_Y + 12;
 
     private static final int WOOD_HALF_WIDTH = 26;
     private static final int WOOD_END = 220;

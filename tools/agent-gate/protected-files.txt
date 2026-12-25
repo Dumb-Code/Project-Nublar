@@ -7,6 +7,7 @@ common/src/generated/resources/data/projectnublar/test_environment/abackwardtime
 common/src/generated/resources/data/projectnublar/test_environment/abandheldfortyblocksawayisinitsherdafter71999ticksanditsownherdafter72000withasaveandloadbetween.json
 common/src/generated/resources/data/projectnublar/test_environment/abankinachunkthatdoesnottickisnotfoundandnochunkloads.json
 common/src/generated/resources/data/projectnublar/test_environment/abanksearchendsinthetickinwhichafightstarts.json
+common/src/generated/resources/data/projectnublar/test_environment/abanksearchgoesonwhenitswalkendsintheclimb.json
 common/src/generated/resources/data/projectnublar/test_environment/abanktwoblocksabovethewaterblockisnotclimbed.json
 common/src/generated/resources/data/projectnublar/test_environment/abitelandsonatargetthatmovesawayatsprintspeed.json
 common/src/generated/resources/data/projectnublar/test_environment/abiteshrinksthepoolbyoneshareandfeedsthebiter.json
@@ -1325,6 +1326,7 @@ common/src/generated/resources/data/projectnublar/test_instance/abackwardtimeset
 common/src/generated/resources/data/projectnublar/test_instance/abandheldfortyblocksawayisinitsherdafter71999ticksanditsownherdafter72000withasaveandloadbetween.json
 common/src/generated/resources/data/projectnublar/test_instance/abankinachunkthatdoesnottickisnotfoundandnochunkloads.json
 common/src/generated/resources/data/projectnublar/test_instance/abanksearchendsinthetickinwhichafightstarts.json
+common/src/generated/resources/data/projectnublar/test_instance/abanksearchgoesonwhenitswalkendsintheclimb.json
 common/src/generated/resources/data/projectnublar/test_instance/abanktwoblocksabovethewaterblockisnotclimbed.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinedoesnowork.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoenergy.json
@@ -4679,6 +4681,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ProcessorTooltips
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/RaisedToAdultClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/Ramp.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/RaptorRecolourScene.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/RegularWorld.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/RelogKeepsDeadAndDayClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/RenderGarbage.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ScreenFrames.java
@@ -4721,6 +4724,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleGuest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleJumpClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleLightCostClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleNightClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehiclePerformanceClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleProbe.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleRealLightClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/VehicleRidersClientGameTest.java

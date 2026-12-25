@@ -6,7 +6,6 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.util.RenderUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.util.Objects;
 import net.dumbcode.projectnublar.client.model.GlowMasks;
 import net.dumbcode.projectnublar.client.renderer.detail.FrameCount;
@@ -49,11 +48,10 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
     private GlowMasks.@Nullable Pass mask;
 
     /**
-     * The cubes of the bones that were drawn before; a draw adds those that miss. By reference: the
-     * hash code of a bone runs without end. The body and the masks over it use the same cubes, so
-     * their vertices are equal to the last bit and a mask never flickers through the body.
+     * The cubes of the bones. The body and the masks over it have equal vertices, to the last bit,
+     * so a mask never flickers through the body.
      */
-    private @Nullable Reference2ObjectMap<GeoBone, CubeMesh> meshes;
+    private @Nullable CubeMeshes meshes;
 
     private @Nullable VertexConsumer buffer;
     private int light;
@@ -68,7 +66,7 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
      * @param pass the pass of the animal in this frame
      * @param tasks takes the draw, in the order that the caller picked
      * @param type the render type, with the texture of the mask
-     * @param meshes the cubes of the bones that were drawn before, the same as for the body
+     * @param meshes the cubes of the bones
      * @param mask the mask, or null for the whole body
      * @param light the packed light
      * @param overlay the packed overlay, for the red of a hurt animal
@@ -78,7 +76,7 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
             RenderPassInfo<?> pass,
             OrderedSubmitNodeCollector tasks,
             RenderType type,
-            Reference2ObjectMap<GeoBone, CubeMesh> meshes,
+            CubeMeshes meshes,
             GlowMasks.@Nullable Pass mask,
             int light,
             int overlay,
@@ -151,7 +149,7 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
         PoseStack poses = animal.poseStack();
         poses.pushPose();
         try {
-            if (this.mask == null) {
+            if (this.mask == null && Objects.requireNonNull(this.meshes).isWhole()) {
                 // The body tells who listens for the place of a bone, as GeckoLib's own draw does.
                 RenderUtil.prepMatrixForBoneAndUpdateListeners(poses, bone, animal);
             } else {
@@ -181,12 +179,7 @@ final class MaskedPass implements SubmitNodeCollector.CustomGeometryRenderer, Ru
         if (bone.frameSnapshot != null && bone.frameSnapshot.isHidden()) {
             return;
         }
-        var known = Objects.requireNonNull(this.meshes);
-        CubeMesh mesh = known.get(bone);
-        if (mesh == null) {
-            mesh = CubeMesh.of(cuboid);
-            known.put(bone, mesh);
-        }
+        CubeMesh mesh = Objects.requireNonNull(this.meshes).of(cuboid);
         mesh.write(poses.last(), buffer, this.light, this.overlay, this.colour);
     }
 }

@@ -249,3 +249,22 @@ One herd walks past the camera on a journey, with all others of the world as the
 - The fps are worked out from the frame times, as in the sections above. Nothing was shown on a monitor, so a window that is seen can be slower.
 - The one tick over 50 ms falls on an autosave of the world, by the time of `level.dat_old`. An earlier run of the same day had a tick of 433 ms in the same view, also with an autosave in it.
 - With every setting at its most, 5 % of the frames of the regular world take 11 ms or more, also with no animal in view.
+
+## Vehicles on a PC with a graphics card (F4.3, 2026-12-24)
+
+Eight vehicles, four trucks and four Jeeps, each with a driver, seen from behind the player's Jeep. Same PC as above, 2560 x 1440, regular world, every setting at its most. The floor is 100 fps. `VehiclePerformanceClientGameTest` runs all views; start it with `-PclientGameTests=VehiclePerformanceClientGameTest -PclientGameTestRegular=true`.
+
+| View | Before | After | Slowest 1 % of frames, after | Server tick, longest, after |
+| --- | --- | --- | --- | --- |
+| Empty road | 124 fps | 163 fps | 9.8 ms | 29 ms |
+| 8 vehicles stand | 89 fps | 154 fps | 10.5 ms | 32 ms |
+| 8 vehicles drive by day | 93 fps | 132 fps | 14.1 ms | 35 ms |
+| 8 vehicles drive at night, all lights on | 63 fps | 128 fps | 14.2 ms | 31 ms |
+| The same by day past 30 walking dinosaurs | 84 fps | 118 fps | 14.3 ms | 136 ms |
+| The same at night past 30 walking dinosaurs | 59 fps | 101 fps | 17.8 ms | 158 ms |
+
+One run each. The runs are not equal: in the first one other work ran on the PC from the night views on, and the cars drove faster and apart from each other. The empty road shows how much of the gain is the PC and not the change: about 2 ms of a frame.
+
+- Each pass over a vehicle (body, up to four dyes, up to three lamps) went through GeckoLib's own drawing, and each dye and lamp pass drew the whole model again. Now all of them go through `CubeMesh`, as the dinosaurs do, and a dye or lamp pass draws only the faces that its texture paints: 7 of about 1,290 for the headlights of a Jeep.
+- One kind of light at a time was off in four more night drives, at 105 to 134 fps. No light stands out: the differences are as large as those between two equal runs.
+- The long server ticks come from the searches of the walking dinosaurs (F2.13, above). With vehicles alone no tick of these views took more than 37 ms.

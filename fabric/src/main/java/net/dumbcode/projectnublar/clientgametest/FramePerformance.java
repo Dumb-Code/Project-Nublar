@@ -47,6 +47,7 @@ import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -309,8 +310,8 @@ final class FramePerformance implements AutoCloseable {
             ClientGameTestContext context, TestSingleplayerContext world, int timeoutTicks) {
         var connection = world.getConnection();
         int distance = context.computeOnClient(client -> client.options.renderDistance().get());
-        world.getServer()
-                .waitFor(_ -> hasEveryChunk(connection.getServerPlayer(), distance), timeoutTicks);
+        ChunkWait wait = new ChunkWait(distance);
+        world.getServer().waitFor(_ -> wait.isOver(connection.getServerPlayer()), timeoutTicks);
         connection.waitForClientboundPackets();
         connection.waitForChunksRender(false, timeoutTicks);
         int chunks =
@@ -319,22 +320,72 @@ final class FramePerformance implements AutoCloseable {
         Constants.LOG.info("Playtest: the client has {} chunks", chunks);
     }
 
-    /** Whether the server has sent all chunks round the place of a player. Server thread only. */
-    private static boolean hasEveryChunk(ServerPlayer player, int distance) {
-        if (!(player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view)
-                || view.viewDistance() != distance
-                || !view.center().equals(player.chunkPosition())) {
+    /**
+     * Waits for all chunks round the place of a player to be sent. It breaks off with the state of
+     * the wait when the server gets no further for a minute. Server thread only.
+     *
+     * <p>When a player crosses the border of a chunk and comes back within a few ticks, the
+     * outermost chunks can stay away until he has gone farther. Nobody sees them, so the wait ends
+     * without them after a few seconds.
+     */
+    private static final class ChunkWait {
+        private static final int STALLED_TICKS = 1200;
+        private static final int EDGE_TICKS = 100;
+
+        /** The chunks at the edge: the outermost ones of the distance, and the ring round it. */
+        private static final int EDGE_CHUNKS = 2;
+
+        private final int distance;
+        private int fewestMissing = Integer.MAX_VALUE;
+        private int ticksWithNoGain;
+
+        private ChunkWait(int distance) {
+            this.distance = distance;
+        }
+
+        private boolean isOver(ServerPlayer player) {
+            int[] missing = {0, 0};
+            boolean[] isNearMissing = {false};
+            ChunkPos middle = player.chunkPosition();
+            boolean isInPlace =
+                    player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view
+                            && view.viewDistance() == this.distance
+                            && view.center().equals(player.chunkPosition());
+            var chunks = player.level().getChunkSource().chunkMap;
+            player.getChunkTrackingView()
+                    .forEach(place -> {
+                        long key = place.pack();
+                        boolean isReady = chunks.getChunkToSend(key) != null;
+                        boolean isPending = player.connection.chunkSender.isPending(key);
+                        missing[0] += isReady ? 0 : 1;
+                        missing[1] += isPending ? 1 : 0;
+                        isNearMissing[0] |=
+                                (!isReady || isPending)
+                                        && middle.getChessboardDistance(place)
+                                                <= this.distance - EDGE_CHUNKS;
+                    });
+            int allMissing = missing[0] + missing[1];
+            if (isInPlace && allMissing == 0) {
+                return true;
+            }
+            this.ticksWithNoGain = allMissing < this.fewestMissing ? 0 : this.ticksWithNoGain + 1;
+            this.fewestMissing = Math.min(this.fewestMissing, allMissing);
+            if (isInPlace && !isNearMissing[0] && this.ticksWithNoGain >= EDGE_TICKS) {
+                Constants.LOG.info("Playtest: {} chunks at the edge stay away", allMissing);
+                return true;
+            }
+            require(
+                    this.ticksWithNoGain < STALLED_TICKS,
+                    "The chunks do not come: %d not ready, %d not sent, view %s, %d chunks wanted, player in chunk %s, rides %s"
+                            .formatted(
+                                    missing[0],
+                                    missing[1],
+                                    player.getChunkTrackingView(),
+                                    this.distance,
+                                    player.chunkPosition(),
+                                    player.getVehicle()));
             return false;
         }
-        var chunks = player.level().getChunkSource().chunkMap;
-        boolean[] isMissing = {false};
-        view.forEach(place -> {
-            long key = place.pack();
-            isMissing[0] |=
-                    chunks.getChunkToSend(key) == null
-                            || player.connection.chunkSender.isPending(key);
-        });
-        return !isMissing[0];
     }
 
     private static <T> Runnable kept(OptionInstance<T> option) {

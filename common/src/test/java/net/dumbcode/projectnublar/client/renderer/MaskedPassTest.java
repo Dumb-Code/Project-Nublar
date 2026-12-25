@@ -25,8 +25,6 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -503,8 +501,7 @@ class MaskedPassTest {
     /** One animal in one frame. It draws nothing on a screen. */
     private static final class Animal {
         private final RenderPassInfo<GeoRenderState.Impl> pass;
-        private final Reference2ObjectMap<GeoBone, CubeMesh> meshes =
-                new Reference2ObjectOpenHashMap<>();
+        private final CubeMeshes meshes = new CubeMeshes();
 
         private Animal(BakedGeoModel model, Consumer<BoneSnapshots> pose) {
             this.pass =

@@ -54,6 +54,8 @@ final class EmptyRoad {
     EmptyRoad(VehicleScene scene) {
         this.scene = scene;
         goToTheStart();
+        // As before each later picture: in a regular world the last piece of land comes late.
+        scene.context.waitTicks(NightRoads.MENDED_TICKS);
         lookDown();
         this.before = look();
         scene.ownView(CameraType.FIRST_PERSON);

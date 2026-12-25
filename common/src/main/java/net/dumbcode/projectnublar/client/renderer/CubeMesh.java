@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.util.ARGB;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -67,9 +68,10 @@ final class CubeMesh {
      * Makes the mesh of a bone.
      *
      * @param bone the bone; its children are not in the mesh
+     * @param shows tells which faces are in the mesh
      */
-    static CubeMesh of(CuboidGeoBone bone) {
-        Builder builder = new Builder();
+    static CubeMesh of(CuboidGeoBone bone, Predicate<GeoQuad> shows) {
+        Builder builder = new Builder(shows);
         for (GeoCube cube : bone.cubes) {
             builder.add(cube);
         }
@@ -86,6 +88,9 @@ final class CubeMesh {
      * @param colour the ARGB colour of each vertex
      */
     void write(PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int colour) {
+        if (this.corners.length == 0) {
+            return;
+        }
         float[] at = turn(pose.pose());
         Matrix3f turn = pose.normal();
         long block = 0;
@@ -192,6 +197,11 @@ final class CubeMesh {
         private final List<Float> uvs = new ArrayList<>();
         private final List<Float> normals = new ArrayList<>();
         private final List<Byte> flatAxes = new ArrayList<>();
+        private final Predicate<GeoQuad> shows;
+
+        private Builder(Predicate<GeoQuad> shows) {
+            this.shows = shows;
+        }
 
         private void add(GeoCube cube) {
             PoseStack place = new PoseStack();
@@ -206,7 +216,7 @@ final class CubeMesh {
             int first = this.points.size();
             for (GeoQuad quad : cube.quads()) {
                 // GeckoLib leaves out a face that has no texture.
-                if (quad == null) {
+                if (quad == null || !this.shows.test(quad)) {
                     continue;
                 }
                 addNumbers(this.normals, place.last().normal().transform(quad.normalVec()));

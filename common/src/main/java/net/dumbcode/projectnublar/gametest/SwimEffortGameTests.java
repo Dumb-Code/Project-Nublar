@@ -693,6 +693,34 @@ public final class SwimEffortGameTests {
                 .thenSucceed();
     }
 
+    /** A walk has a longest time, and it can end while the animal is half out of the water. */
+    public static void aBankSearchGoesOnWhenItsWalkEndsInTheClimb(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        SwimLake lake = SwimLake.pit(helper, POND_FIRST, POND_LAST, POND_FIRST, POND_LAST, DEEP);
+        TestSwimmer swimmer =
+                lake.add(TestSwimmer.withNeeds(helper), 1, POND_LAST - 1, POND_MIDDLE);
+        lake.setStamina(swimmer, TIRED_SHARE);
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(swimmer.isClimbingOut(), "it does not climb"))
+                .thenExecute(() -> {
+                    helper.assertTrue(swimmer.seeksBank(), "it does not look for a bank");
+                    swimmer.getNavigation().stop();
+                    BrainUtil.clearMemory(swimmer, MemoryModuleType.WALK_TARGET);
+                    helper.onEachTick(() -> {
+                        boolean isInWater = swimmer.waterMode() == Mode.SWIM;
+                        helper.assertValueEqual(
+                                swimmer.seeksBank(), isInWater, "it looks for a bank");
+                    });
+                })
+                .thenWaitUntil(() -> lake.assertOnBank(swimmer))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(swimmer.searches.size(), 1, "the searches");
+                    lake.end(swimmer);
+                })
+                .thenSucceed();
+    }
+
     /** It has no stamina at the end, and still goes where it wants. */
     public static void inALakeWithNoBankItKeepsItsGoalAndSearchesOncePer200Ticks(
             GameTestHelper helper) {

@@ -1175,7 +1175,7 @@ class VehicleBonesTest {
         }
     }
 
-    private static BakedGeoModel bake(String file) throws IOException {
+    static BakedGeoModel bake(String file) throws IOException {
         String path = "/assets/projectnublar/geckolib/models/entity/vehicle/" + file + ".geo.json";
         try (var stream = VehicleBonesTest.class.getResourceAsStream(path)) {
             assertNotNull(stream, path);

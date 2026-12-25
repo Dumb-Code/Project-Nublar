@@ -171,6 +171,11 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.way = null;
             return;
         }
+        // While it climbs out it needs no walk: when the walk ends in these ticks, a search from
+        // the air finds no way, and the animal gives up.
+        if (animal.isClimbingOut()) {
+            return;
+        }
         if (this.isSearching) {
             if (now == this.searchTime) {
                 return;

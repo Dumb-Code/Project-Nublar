@@ -12,7 +12,6 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.List;
 import java.util.Map;
@@ -119,7 +118,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private final Outline outline = new Outline(this::submitBody);
 
     /** The cubes of the bones that this renderer drew, as {@link CubeMesh} holds them. */
-    private final Reference2ObjectMap<GeoBone, CubeMesh> meshes = new Reference2ObjectOpenHashMap<>();
+    private final CubeMeshes meshes = new CubeMeshes();
 
     /** Poses an animal from its clips, or as in its last pose while it is far away. */
     private final FarPose farPose = new FarPose(super::applyAnimationControllers);
@@ -318,7 +317,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /** The cubes of the bones that this renderer drew. The layers over the body must draw the same ones. */
-    Reference2ObjectMap<GeoBone, CubeMesh> meshes() {
+    CubeMeshes meshes() {
         return this.meshes;
     }
 
@@ -329,8 +328,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             super.submitRenderTasks(pass, tasks, type);
             return;
         }
-        MaskedPass.submit(pass, tasks, type, this.meshes, null, pass.packedLight(), pass.packedOverlay(),
-                pass.renderColor());
+        this.meshes.submit(pass, tasks, type);
     }
 
     /**

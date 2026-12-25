@@ -9,9 +9,11 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -32,6 +34,7 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
 
     private final VehicleKind kind;
     private final VehicleBones bones;
+    private final VehicleBodies bodies;
 
     /**
      * Makes the renderer of one kind of vehicle.
@@ -43,6 +46,7 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
         super(context, new VehicleGeoModel(kind));
         this.kind = kind;
         this.bones = VehicleBones.of(kind);
+        this.bodies = new VehicleBodies(context.getResourceManager(), kind);
         withScale((float) kind.spec().scale());
         shadowRadius =
                 switch (kind) {
@@ -108,6 +112,22 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
             CameraRenderState camera) {
         GroundLight.submit(state, poses, renderTasks, camera);
         super.submit(state, poses, renderTasks, camera);
+    }
+
+    /**
+     * Draws the model once: the body, or a layer over it. GeckoLib's own way takes several times as
+     * long for the same vertices.
+     */
+    @Override
+    public void submitRenderTasks(
+            RenderPassInfo<EntityRenderState> pass,
+            OrderedSubmitNodeCollector tasks,
+            @Nullable RenderType type) {
+        if (type == null || pass.model().isMissingno()) {
+            super.submitRenderTasks(pass, tasks, type);
+            return;
+        }
+        bodies.of(type).submit(pass, tasks, type);
     }
 
     /** Turns smoothly between two ticks; GeckoLib does that for living entities only. */
