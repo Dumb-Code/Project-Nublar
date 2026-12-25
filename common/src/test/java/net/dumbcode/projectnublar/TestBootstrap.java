@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.server.Bootstrap;
 
 /**
@@ -10,6 +12,7 @@ import net.minecraft.server.Bootstrap;
  */
 public final class TestBootstrap {
     private static boolean done;
+    private static boolean itemsDone;
 
     private TestBootstrap() {
     }
@@ -22,5 +25,22 @@ public final class TestBootstrap {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         done = true;
+    }
+
+    /**
+     * Also binds the default components of the items, which a server does while it loads its data.
+     * A test that makes an {@code ItemStack} calls this, so that it needs no other test before it.
+     */
+    public static synchronized void ensureItems() {
+        ensure();
+        if (itemsDone) {
+            return;
+        }
+        for (var components :
+                BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(
+                        VanillaRegistries.createLookup())) {
+            components.apply();
+        }
+        itemsDone = true;
     }
 }

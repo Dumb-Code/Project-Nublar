@@ -45,7 +45,7 @@ class EggTooltipTest {
 
     @BeforeAll
     static void bootstrap() {
-        TestBootstrap.ensure();
+        TestBootstrap.ensureItems();
     }
 
     @Test
@@ -159,7 +159,7 @@ class EggTooltipTest {
         for (String id : List.of("belly", "dot", "stripe")) {
             known.add(new BaseSpecies.ColourLayer(VariantLayer.ownSet(id), null));
         }
-        var species = new BaseSpecies(true, false, false, List.of(), known);
+        var species = new BaseSpecies(true, false, false, List.of(""), known);
         var layers = EggTooltip.sortedLayers(genome, species);
         assertEquals(
                 List.of("stripe", "belly", "dot", "a", "b", "c", "d", "e", "f", "g"),

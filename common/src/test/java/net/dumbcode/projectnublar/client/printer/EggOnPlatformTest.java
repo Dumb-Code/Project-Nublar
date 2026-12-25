@@ -52,7 +52,7 @@ import org.junit.jupiter.api.Test;
 final class EggOnPlatformTest {
     @BeforeAll
     static void bootstrap() {
-        TestBootstrap.ensure();
+        TestBootstrap.ensureItems();
     }
 
     @Test

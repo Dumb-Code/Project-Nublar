@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 final class EggShellBitParticleTest {
     @BeforeAll
     static void bootstrap() {
-        TestBootstrap.ensure();
+        TestBootstrap.ensureItems();
     }
 
     @Test

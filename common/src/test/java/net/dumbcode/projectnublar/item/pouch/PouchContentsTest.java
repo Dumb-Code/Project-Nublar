@@ -8,8 +8,6 @@ import java.util.Collections;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -19,12 +17,7 @@ import org.junit.jupiter.api.Test;
 class PouchContentsTest {
     @BeforeAll
     static void bootstrap() {
-        TestBootstrap.ensure();
-        // A server binds item defaults during data loading, after the vanilla bootstrap.
-        for (var components : BuiltInRegistries.DATA_COMPONENT_INITIALIZERS
-                .build(VanillaRegistries.createLookup())) {
-            components.apply();
-        }
+        TestBootstrap.ensureItems();
     }
 
     @Test
