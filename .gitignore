@@ -29,3 +29,6 @@ dataRun/
 .cache/
 .ai/
 graphify-out/
+
+# The mock-ups live outside the repo; this is a folder link to ../Project-Nublar-Mockups
+/docs/mockups

@@ -38,7 +38,7 @@ final class SyringeItemFilesTest {
     private static final String MODELS = "assets/projectnublar/models/item/";
     private static final Path APPROVED_DINO_EMBRYO =
             RepositoryFiles.resolve(
-                    Path.of("docs/mockups/2026-12-17-dino-embryo-syringe-sprite.png"));
+                    Path.of("common/src/test/resources/item-art/dino-embryo-syringe-approved.png"));
     private static final int SIZE = 16;
 
     /** The whole syringes; {@code syringe_fill_glow} is a fill without a needle. */

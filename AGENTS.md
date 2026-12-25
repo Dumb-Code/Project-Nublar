@@ -13,7 +13,7 @@ These are the lead's rules. They win over any task text.
 - Java: follow `docs/java-best-practices.md`.
 - Art, GUI and effects: before you make, place, brief or review a sprite, texture, mask, GUI piece or effect, read these.
   - `docs/minecraft-art-style-guide.md`: the style rules and the pass/fail checks. Section 11 is GUI, section 10 is effects. Each section names the plan sections, decisions and mock-ups to read next.
-  - The approved looks: `docs/mockups/` and `build/concept/<package>/`. An approved mock-up is the design. Build it; do not design it again.
+  - The approved looks: `docs/mockups/` and `build/concept/<package>/`. An approved mock-up is the design. Build it; do not design it again. `docs/mockups` is not in git: it is a folder link to `Project-Nublar-Mockups`, beside the main checkout. If a checkout lacks the link, read that folder.
   - The lead's earlier picks for the piece: its Art list row (`docs/plan/art-list.md`), `build/codex-art-trial/`, `build/art/` and `build/concept/`. A pick is built, not redrawn.
   - `.claude/rules/art-assets.md`, `gui.md` and `animations.md`: which art an agent may make. Read them only; the rule on `.claude/` above still holds.
   - The `landing-page-design` and `design-to-motion` skills are for web pages. Never use them for a screen or an effect in the game.
