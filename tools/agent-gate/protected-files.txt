@@ -3569,6 +3569,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/IncubatorShiftCli
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ItemQuads.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/JudgeSheet.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LabBlocksClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LabCostClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LightAndGlowClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LogLines.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/LookPigments.java
