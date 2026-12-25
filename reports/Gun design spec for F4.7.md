@@ -52,13 +52,13 @@ This spec replaces `Gun attachments and rerun for F4.7.md`. The lead's answers o
 5. **Dinosaurs:** rifles kill raptors in about 1 s. A T. rex takes three rifle magazines, or 4 Big Boar shots, or 2 rockets, or 3 darts.
 6. **Views:** first person and vanilla F5 work from the start. An over-the-shoulder aim camera is built in and off until a player or server turns it on.
 7. **Poses:** long guns use the vanilla crossbow hold, because animation mods already understand it.
-8. **Parts:** 19 part items, shared between guns, each with a gain and a cost. Players fit them at the smithing table, or on a swap screen with one key.
-9. **M134:** carried it is slow and loud. On its post, or on a Jeep, it is steady. The shield works in both.
+8. **Parts:** a new gun is bare. 20 part items, shared between guns, each with a gain and a cost. Players fit them at the smithing table, or on a swap screen with one key.
+9. **M134:** carried it is slow and loud. With the mounting rod it goes on its post or on a Jeep, and is steady. The shield works in both.
 10. **Fences:** gunfire cuts an electric wire, which goes to its normal broken state. Claims are asked first.
 11. **Sleep:** a meter by body mass that drains. One spare dart is always safe. The next one harms the animal.
 12. **Reactions:** herds flee, face or charge by temperament. This needs the planned hearing package F2.21.
 13. **Vehicles:** riders shoot from their seats, with more spread at speed.
-14. **Wear and enchantments:** guns wear, stop at zero and are repaired, never destroyed. Nine gun enchantments, plus Unbreaking and Mending.
+14. **Wear and enchantments:** guns wear. At zero they fire badly, with jams and a wide spread, until repaired. They are never destroyed. Nine gun enchantments from the enchanting table and books, plus Unbreaking and Mending.
 15. **Speed:** gun effects get at most 0.5 ms of a frame, and drop smoke first when a frame runs late.
 
 ### What changed since the last report
@@ -71,8 +71,8 @@ This spec replaces `Gun attachments and rerun for F4.7.md`. The lead's answers o
 | **Prot IV** | 2.3 s, "no number can fix it" | 1.2 s, or 0.7 s by preset | The rule may also ignore part of the enchantment, not only armour |
 | **Projectile Protection** | Did not count | Counts, and is the best enchantment against bullets | Halving it removes the old 80 % problem |
 | **Third person** | Hardly covered | Own part of the spec | Lead decision 2026-12-25 |
-| **Attachments** | Free with the gun | Items, fitted at the smithing table or on a swap screen | Lead decision 2026-12-25 |
-| **Wear and enchantments** | None | Both, damage enchantments too (2.12, 2.13) | Lead decision 2026-12-25 |
+| **Attachments** | Free with the gun | Items, fitted at the smithing table or on a swap screen. A new gun has none | Lead decisions 2026-12-25 |
+| **Wear and enchantments** | None | Both, damage enchantments too. A worn-out gun fires badly (2.12, 2.13) | Lead decisions 2026-12-25 |
 | **Recipes, costs, trades, loot** | Ammo recipes | None in F4.7 | Lead decision 2026-12-25: own package |
 | **Small guns against giants** | T. rex in 50 rifle hits | 85 hits | Film guards' rifles barely matter to a T. rex |
 | **M16A2 and AT4 in the films** | "We claim none" | Search summaries suggest both; not confirmed | [M16A2][imfdb-tlw]~, [AT4][imfdb-jw]~ |
@@ -149,6 +149,7 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 
 - Diamond with Prot IV gives the same numbers as netherite with Prot IV, give or take one hit.
 - This table is for guns without enchantments. Part 2.13 has it with the damage enchantment.
+- All kill times assume a gun with more than 10 % of its durability. Below that it spreads more, and at zero it jams (2.12).
 - **Headshots only:** SG 552 0.3 to 0.5 s up to netherite, 0.8 s at Prot IV. The Big Boar kills full netherite with one headshot; Prot IV survives it.
 - **Without armour the M16A2 and the M134 are slightly under 0.5 s** (0.45 s). A higher value for bare players would push netherite past 0.8 s.
 
@@ -346,6 +347,7 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 - Hip spread: moving ×1.3, crouched ×0.75, in the air ×2.
 - Recoil follows one drawn shape per gun, with 15 % chance around it, so players can learn it. Siege and Battlefield 6 [cut random recoil][siege-recoil] for the same reason.
 - Sway only with a scope of ×3 or more: 0.4° at ×4, half when crouched. Sneaking and standing still for 1 s removes it. No breath key.
+- **Bare guns without a sight** (DAN-Inject, taser rifle, SPAS-12, UTS-15, Marlin, Big Boar): the aim key lifts the gun, zooms ×1.1 and gives the aimed spread. The crosshair stays, because there is nothing to look through.
 - Sprinting: 0.2 s before the gun can fire.
 - Gun hits tilt the victim's screen at 30 % of vanilla's damage tilt. TACZ uses [10 %][tacz-render].
 - Only shotguns, the Big Boar and explosions push players and small dinosaurs.
@@ -384,7 +386,7 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 
 - The server runs the timer. Changing slot, dropping the gun or dying before "counts" cancels it. Nothing is lost or copied. After "counts", only the rest of the wait is lost.
 - The timer remembers which gun it belongs to. WeaponMechanics had an [overfill bug from swapping two equal guns][wm-351] during a reload.
-- A shot stops a tube reload after the current round. Rounds left in a magazine are kept. No jams.
+- A shot stops a tube reload after the current round. Rounds left in a magazine are kept. A gun jams only at zero durability (2.12).
 - **Timed press** (server switch, off by default): one more press of the reload key while a bar runs. In the zone: 25 % faster. Miss: 20 % slower. No press: normal. The zone starts at 55 % of the bar and is 0.25 s wide. No damage bonus.
 - **In normal Minecraft:** you take cover to reload. **In the park:** one dart, then 4 s while the animal decides about you.
 
@@ -438,7 +440,20 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 - Unbreaking and Mending apply to every item in the tag `enchantable/durability`. Unbreaking III skips 3 of 4 points. Mending gives 2 points for each experience point.
 - For scale: bow 384 points, crossbow 465, trident 250, diamond sword 1,561.
 - **A trap:** two damaged items of the same kind can be merged on the anvil, on the grindstone and in the crafting grid. The second gun would vanish with its parts and rounds. In the crafting grid both would.
-- In other mods: TACZ guns [do not wear][tacz-tree]; Scorched Guns wears guns and jams them (read in its code, round-three notes).
+- In other gun mods: TACZ guns [do not wear][tacz-tree], but players [asked for jams][tacz-741] and an add-on, [TACZ Durability][tacz-dur], has 161,000 downloads. Scorched Guns 2 wears guns by default and plays [jam sounds past two thirds of the wear][scguns-gun].
+
+**Found: jams**
+
+| Where | What happens |
+| --- | --- |
+| **Jurassic Park, 1993** | Grant's SPAS-12 jams in front of a raptor. He throws it down [(IMFDB)][imfdb-jp]~ |
+| **Tarkov** | No mechanical fault above 93 % durability. Misfire, failure to eject or feed, jammed bolt. Hard jams only at about 5 % and below [[F]][tarkov-jam] |
+| **Red Dead Redemption 2** | Dirt lowers the gun's values until it is cleaned. Red bars [warn the player][rdr2-dirt]~ |
+| **Metro Exodus** | Dirty guns [jam][metro-dirt]~ |
+| **STALKER 2** | Low durability brings [jams and worse values][st2-wear]~. Mods that [take this out][st2-mods]~ came quickly |
+
+- Far Cry 2 is known for its jams, but our notes hold no source on them. So nothing here rests on it.
+- What we take from this: jams belong near the end of a gun's life, the player must see them coming, and a server must be able to switch them off.
 
 **PROPOSED: wear**
 
@@ -461,19 +476,66 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 - Why not one point a round everywhere: then Mending and the anvil would be worth 10 times less on an automatic than on a Marlin.
 - Parts do not wear. NPC shooters and creative players cause no wear.
 
-**At zero: options**
+**A gun at zero fires badly** (lead decision 2026-12-25; every value PROPOSED)
+
+- "Zero" is the last point of durability. It stays, so the gun never breaks. Parts, rounds and enchantments are safe, and no more points are lost.
+- **No damage or dose is lost.** You lose time and aim. That is easier to read in a fight than weaker bullets.
+
+| At zero | Value |
+| --- | --- |
+| **Spread** | ×2, hip and aimed, and at least 1° when aimed, so the Big Boar is hit too. It multiplies with the driver's ×2, up to 12° in all |
+| **Recoil** | +25 % |
+| **Reload** | +25 % |
+| **Jam** | The shot does not leave. The round stays in the gun. Then you must clear it |
+| **Clearing** | Tap the reload key once. The bar under the crosshair fills. A second tap reloads as usual. The timed press (2.9) does not apply |
+
+| Gun | One jam in about | Clearing (s) | Other effects at zero |
+| --- | --- | --- | --- |
+| SG 552 | 15 rounds: 2 a magazine | 1.0 | - |
+| M16A2 | 5 bursts: 2 a magazine | 1.0 | The 40 mm launcher never jams |
+| Paratus | 10 shots: 2 a magazine | 1.0 | - |
+| SPAS-12, UTS-15, Marlin | 6 shots: 1 a tube | 1.2 | - |
+| Big Boar | 6 shots | 1.5 | Heavy darts too |
+| **M134** | 100 rounds, or 2.5 s of fire: 5 a box | 2.5, then the spin-up again | The barrels grind to a stop, so the carried shield drops too. The same on the mount |
+| DAN-Inject, Lindstradt | 6 darts | 1.5 | Weak air: 25 % less range. The dose stays full |
+| Net gun | 6 nets | 1.5 | The net opens badly and holds half as long |
+| Flare gun | 6 flares | 1.5 | Burns 5 s, not 10 |
+| Taser rifle | 6 shots | 1.0 | Stuns half as long |
+| Electric rod | 6 jabs | None: jab again | A fizzle uses no shock. Stuns half as long |
+| **AT4** | Never | - | It has no durability. It is used up by its one shot |
+
+- **How the jam is drawn:** at zero the server draws how many shots are left until the next jam, from 2 to twice the average less 2. It sends the number with the gun. So your own game knows in time, ping does not matter, and the shot after a cleared jam always fires.
+- No jam uses ammo, hurts the shooter or blocks a reload for good.
+
+**What you see and hear**
+
+| | Worn, under 10 % | At zero | Jammed |
+| --- | --- | --- | --- |
+| **HUD** | Wrench in the gun panel | Wrench, red and crossed. The crosshair shows the wider spread | "Jammed", with your own reload key, under the crosshair. The ammo count is crossed out |
+| **On the gun** | Vanilla's durability bar on the item | The same, empty | The gun jerks, tips 10° to the side and stays so. The digits flicker. Code moves it, no clip is needed |
+| **Sound** | Rough metal at each reload | The same | One hard clunk (air guns: a hiss that dies). A clack when it is clear |
+| **Others** | Nothing | A gun that sprays | They hear the clunk within 16 blocks, and see the gun jerk |
+
+- When the artist's bolt, pump and lever clips exist, clearing can play those. It needs no clip of its own.
+
+**When does wear start to matter? Options**
 
 | Option | What happens | For and against |
 | --- | --- | --- |
-| **A. Stops firing (default)** | One point stays. The trigger only clicks, "Needs repair" shows. Parts, rounds and enchantments are safe | Vanilla's own trident rule. Clear, nothing lost |
-| B. Fires badly | Half damage, double spread, one shot in four fails | Dramatic, but the player cannot see why he lost |
-| C. Breaks like a sword | Gun, parts and rounds are gone | Harsh for a gun with 5 parts |
+| A. Only at zero | Perfect until the last point, then bad | Simple, but it hits the player in the middle of a fight |
+| **B. A worn band (default)** | Under 10 %: spread ×1.25, wrench and rough sound. No jams until zero | A clear warning at a small price. Near Tarkov's hard jams at 5 % |
+| C. Slowly worse from the start | As Red Dead Redemption 2 | Every gun always feels a bit off, and no fight is even |
+| D. Rare jams from 90 % down | As Tarkov | Random deaths, long before the gun looks worn |
 
-- No jams before zero. Under 10 % the panel shows a wrench and each reload has a rough metal sound.
-- **Repair:** anvil with iron ingots, for every gun: one ingot is a quarter. The item is a data value. Mending works, in the main or off hand.
+**Rules around it**
+
+- **Match play:** `gun_wear` off, or the Match preset. Then guns lose no points, and a worn gun shoots like a new one: no jams, normal spread, no wrench. An open jam is cleared. The stored wear stays for later.
+- **A softer survival server:** `gun_jams` off. Then a gun at zero only has the wider spread, more recoil and the slower reload.
+- NPC guns and guns in creative hands do not wear and never jam.
+- **Repair:** anvil with iron ingots, for every gun: one ingot is a quarter, and one is enough to end the bad state. The item is a data value. Mending works, in the main or off hand.
 - **Merging two guns is refused** on the anvil, the grindstone and in the crafting grid. This needs a small check in three vanilla classes. Books on the anvil and the grindstone with one gun work as usual, and keep parts and rounds.
-- Server switch `gun_wear`: on (default), off. The Match preset turns it off.
-- **In normal Minecraft:** a rifle lasts about 100 magazines, then costs up to 4 ingots. **In the park:** a dart gun does 250 darts, so it never fails in its first breakout.
+- Server switches: `gun_wear` and `gun_jams`, both on by default (7.2).
+- **In normal Minecraft:** a rifle lasts about 100 magazines, then costs up to 4 ingots. Go on without repair, and it still fires, but you will not win a fair fight. **In the park:** a dart gun does 250 darts, so it never fails in its first breakout. A neglected one may clunk while the raptor looks at you.
 
 ### 2.13 Enchantments
 
@@ -486,6 +548,18 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 - Enchantments are sent to clients in full, so reload, recoil and magazine size match on both sides.
 - An item needs three things for the enchanting table: an `enchantable` value, a place in the enchantment's item list, and the enchantment in the tag `in_enchanting_table`.
 - **Side effect:** a blank book on the enchanting table can receive any enchantment in that tag. So our nine also appear on books there, and vanilla ones get a little rarer.
+
+**Where they come from** (lead decision 2026-12-25)
+
+| Place | How it works |
+| --- | --- |
+| **Enchanting table, on a gun** | Like a bow: gun, lapis, levels. Bare or fitted, loaded or empty |
+| **Enchanting table, on a book** | A blank book can receive any of the nine |
+| **Anvil** | A book goes on a gun. Two books or a book and a gun of the same level make the next level, up to the maximum |
+| **Loot, fishing, villagers** | Not in F4.7. The supply package decides (part 10) |
+
+- **PROPOSED:** enchanting value 14, as iron. Level costs as Power, so III is within reach of a full table. Weight 5 (Power has 10); Deep Magazine and Soft Shot 2, as Punch.
+- Unbreaking also comes from the table. Mending does not, as in vanilla: only from books that players find or trade.
 
 **PROPOSED: nine gun enchantments**
 
@@ -507,7 +581,6 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 - **With parts:** gains multiply. Floors: reload never under 50 %, recoil never under 30 % of the plain gun, hearing never under 24 blocks for a lethal gun.
 - 40 mm grenades, the AT4 and heavy darts get nothing. They hit hard enough.
 - Deep Sleep changes how many darts are safe (6.1).
-- **Getting them on a gun:** enchanting table (value 14, as iron) and anvil with books, both vanilla. Books from loot, fishing and villagers belong to the supply package (part 10).
 - The glint is off on guns by default (`enchantment_glint_override`), so sights stay clear and nothing is drawn twice. Client setting.
 
 **Vanilla enchantments that must not apply**
@@ -696,63 +769,81 @@ Each part gives: **Found** (sourced), **PROPOSED** (rule and start values), and 
 
 ## 4. Attachments
 
-"Comes with it" = part of every new gun. "Add-on" = a separate item. All values are **PROPOSED**. Precedents are in 4.2.
+Lead decision 2026-12-25: **a new gun is bare.** Every part is its own item, which the player obtains and fits. All values are **PROPOSED**. Precedents are in 4.2.
+
+**What a bare gun still has**
+
+A gun needs something in a place where it cannot work without. That option is **built in**: it is on every gun, it is never an item, and it comes back by itself when you take the other part off.
+
+| Gun | Place | Built in | Parts that take its place |
+| --- | --- | --- | --- |
+| **SPAS-12** | Stock | Foldable stock: [the film gun has it][imfdb-spas]~ | Fixed stock |
+| **DAN-Inject** | Barrel | Short barrel, 20 blocks | Long barrel, double barrel |
+| **M134** | Hold | Hand grip, so a bare gun can be carried and fired | None. The mounting rod is added to it: the rod shows while the gun is set down, the grip while it is carried |
+| **M16A2, Paratus, AT4** | Sight | Iron sights | ACOG; holo or long scope; night-vision scope |
+| **Lindstradt** | Sight | Holo. It is one piece with the gun in the model, so it cannot come off | None |
+| **All other places** | Sight, muzzle, under the barrel, side, magazine, tanks | Empty | See 4.1 |
+
+- **The 20 part items:** holo sight, ACOG, short dart scope, long scope, night-vision scope, laser, flashlight, vertical grip, bipod, silencer, extended magazine, extended barrel, fixed stock, long dart barrel, double dart barrel, 40 mm launcher, gas canisters, ammo holder, gun shield, mounting rod.
+- They make 38 pairs of gun and part. One item serves every gun that takes it: a holo from the SPAS-12 fits the Marlin. Each gun shows its own model of it.
+- **The artist's files are not the rule.** They show many parts switched on. The column "In the file" below is only a fact about the models. A new gun has none of these parts.
 
 ### 4.1 Every part on every gun
 
-| Gun | Part | State | What it does | What it costs | What others notice |
-| --- | --- | --- | --- | --- | --- |
-| **DAN-Inject** | Short barrel | Comes with it | 20 blocks, aim 0.04 s faster | Range | Short gun |
-| | Long barrel | Add-on | 60 blocks, faster dart | Aim +0.05 s, draw +0.1 s | Long gun |
-| | Double barrel | Add-on | Two darts loaded: one by one, or both at once (mode key) | 40 blocks; two darts take 5 s to load | Two tubes; two darts in the animal |
-| | Short scope | Add-on | ×2, aim +0.03 s | Narrower view | Small scope |
-| | Long scope | Add-on | ×4 | Aim +0.15 s, sway | Glint |
-| **Lindstradt** | Holo | Built in | ×1.25, clear dot | None | Lit glass |
-| **Taser rifle** | Holo | Add-on | ×1.25, tighter while moving | Aim +0.02 s | Lit glass |
-| | Vertical grip | Add-on | 30 % less spread while you follow a running animal | Aim +0.02 s | Grip |
-| | Laser | Add-on | Dot turns solid when the target is within the 16 blocks the needles reach | Others see the beam | Beam |
-| **SPAS-12** | Foldable stock | Comes with it | Aim −0.04 s, draw −0.1 s | Recoil +20 % | Folded stock |
-| | Fixed stock | Add-on | Recoil −15 %, aimed pellets 10 % tighter | Aim +0.04 s | Long stock |
-| | Holo | Add-on | ×1.25 | Aim +0.02 s | Lit glass |
-| | Vertical grip | Add-on | Recoil −20 % | Aim +0.02 s | Grip |
-| | Laser | Add-on | Pellets from the hip 20 % tighter | Seen by others | Beam |
-| | Extended magazine | Add-on | 8 shells, not 6 | Aim +0.03 s, draw +0.05 s, longer full reload | Longer tube |
-| **UTS-15** | Holo | Add-on | ×1.25 | Aim +0.02 s | Lit glass |
-| | ACOG | Add-on | ×3; aimed pellets 15 % tighter, so it reaches targets that the holo cannot | Aim +0.05 s | Scope |
-| | Side laser | Add-on | Hip pellets 20 % tighter | Seen by others | Beam |
-| | Flashlight | Add-on | See 4.2 | Gives you away | Bright lens and glow |
-| | Extended barrel | Add-on | Range +20 % (29 blocks), pellets 15 % tighter | Aim +0.04 s | Longer gun |
-| **M16A2** | Iron sight | Comes with it | ×1.1, fastest aim (−0.02 s) | Little zoom | - |
-| | ACOG | Add-on | ×3 | Aim +0.05 s | Scope |
-| | Silencer | Add-on | Heard at 32 blocks, not 96; no flash; no tracer for others | Range −15 %, aim +0.02 s | Hardly anything |
-| | Side laser | Add-on | Hip spread −30 % | Seen by others | Beam |
-| | 40 mm launcher | Add-on | One grenade: explosive, buckshot or stun | Aim +0.05 s, walk 5 % slower, 3.0 s reload | Tube, deep "thoomp" |
-| **Paratus** | Iron sights | Come with it | ×1.1, aim −0.02 s | Little zoom | - |
-| | Holo | Add-on | ×1.25 | Aim +0.02 s | Lit glass |
-| | Long scope | Add-on | ×6 | Aim +0.15 s, sway | Glint |
-| | Vertical grip | Add-on, instead of the bipod | Recoil −20 % | Aim +0.02 s | Grip |
-| | Bipod | Add-on, instead of the grip | Set down: recoil −60 %, no sway | 0.4 s to set down; you cannot walk | Legs open, two clacks |
-| | Silencer | Add-on | Heard at 32, not 128; no flash | Range −15 %, aim +0.02 s | Hardly anything |
-| | Laser | Add-on | Hip spread −30 % | Seen by others | Beam |
-| | Black or tan paint | Dye | **Looks only** | - | Colour |
-| **Marlin** | Holo | Add-on | ×1.25 | Aim +0.02 s | Lit glass |
-| | Long scope | Add-on | ×4 | Aim +0.15 s, sway | Glint |
-| | Ammo holder | Add-on | Each round loads 30 % faster; the rounds you see are the next ones loaded | Draw +0.1 s | Rounds on the stock vanish |
-| **Big Boar** | Long scope | Add-on | ×8 | Aim +0.15 s, sway | Glint |
-| | Canisters | Add-on | Gas gun: also fires heavy darts (part 5.12) | Aim +0.1 s, walk 5 % slower | Twin tanks, hiss, no bang |
-| **M134** | Hand grip | Comes with it | You can carry and fire it | Half speed | - |
-| | Mounting rod | Comes with it | You can set it down or put it on a car | You cannot walk | Gun on a post |
-| | Shield | Add-on | Stops shots from the front (4.3) | Walk 40 %, not 50 %; blocks part of your view | Plate, sparks, clang |
-| | Holo **or** laser (one rail) | Add-on | Holo: spread −15 % on the mount. Laser: shows where the barrels point while they spin up, spread −15 % carried | Laser is seen by others | Lit glass or beam |
-| **AT4** | Iron sights | Come with it | ×1.1, one mark for each 25 blocks | You must guess the range | - |
-| | Night-vision scope | Add-on | ×3, green, clear at night to 48 blocks | Aim +0.1 s; no gain by day | Faint green glow |
-| | Laser | Add-on | Shows the range in blocks and where the rocket will drop | The target sees the dot | Beam |
-| **Net gun, SG 552, flare gun** | - | No model file yet | Nothing to fit until we see the files | - | - |
-| **Electric rod** | - | No parts modelled | - | - | - |
+| Gun | Part | Built in or item | In the file | What it does | What it costs | What others notice |
+| --- | --- | --- | --- | --- | --- | --- |
+| **DAN-Inject** | Short barrel | **Built in** | Off | 20 blocks, aim 0.04 s faster | Range | Short gun |
+|  | Long barrel | Item | Off | 60 blocks, faster dart | Aim +0.05 s, draw +0.1 s | Long gun |
+|  | Double barrel | Item | **On** | Two darts loaded: one by one, or both at once (mode key) | 40 blocks; two darts take 5 s to load | Two tubes; two darts in the animal |
+|  | Short scope | Item | Off | ×2, aim +0.03 s | Narrower view | Small scope |
+|  | Long scope | Item | **On** | ×4 | Aim +0.15 s, sway | Glint |
+| **Lindstradt** | Holo | **Built in** | **On**, one piece with the gun | ×1.25, clear dot | None | Lit glass |
+| **Taser rifle** | Holo | Item | **On** | ×1.25, tighter while moving | Aim +0.02 s | Lit glass |
+|  | Vertical grip | Item | **On** | 30 % less spread while you follow a running animal | Aim +0.02 s | Grip |
+|  | Laser | Item | **On** | Dot turns solid when the target is within the 16 blocks the needles reach | Others see the beam | Beam |
+| **SPAS-12** | Foldable stock | **Built in** | **On**, in the body group | Aim −0.04 s, draw −0.1 s | Recoil +20 % | Folded stock |
+|  | Fixed stock | Item | **On**, in the body group | Recoil −15 %, aimed pellets 10 % tighter | Aim +0.04 s | Long stock |
+|  | Holo | Item | **On** | ×1.25 | Aim +0.02 s | Lit glass |
+|  | Vertical grip | Item | **On** | Recoil −20 % | Aim +0.02 s | Grip |
+|  | Laser | Item | **On** | Pellets from the hip 20 % tighter | Seen by others | Beam |
+|  | Extended magazine | Item | **On** | 8 shells, not 6 | Aim +0.03 s, draw +0.05 s, longer full reload | Longer tube |
+| **UTS-15** | Holo | Item | **On** | ×1.25 | Aim +0.02 s | Lit glass |
+|  | ACOG | Item | Off | ×3; aimed pellets 15 % tighter, so it reaches targets that the holo cannot | Aim +0.05 s | Scope |
+|  | Side laser | Item | **On** | Hip pellets 20 % tighter | Seen by others | Beam |
+|  | Flashlight | Item | **On** | See 4.2 | Gives you away | Bright lens and glow |
+|  | Extended barrel | Item | **On** | Range +20 % (29 blocks), pellets 15 % tighter | Aim +0.04 s | Longer gun |
+| **M16A2** | Iron sight | **Built in** | **On**, in the body group | ×1.1, fastest aim (−0.02 s) | Little zoom | - |
+|  | ACOG | Item | **On** | ×3 | Aim +0.05 s | Scope |
+|  | Silencer | Item | **On** | Heard at 32 blocks, not 96; no flash; no tracer for others | Range −15 %, aim +0.02 s | Hardly anything |
+|  | Side laser | Item | **On** | Hip spread −30 % | Seen by others | Beam |
+|  | 40 mm launcher | Item | **On** | One grenade: explosive, buckshot or stun | Aim +0.05 s, walk 5 % slower, 3.0 s reload | Tube, deep "thoomp" |
+| **Paratus** | Iron sights | **Built in** | Off | ×1.1, aim −0.02 s | Little zoom | - |
+|  | Holo | Item | Off | ×1.25 | Aim +0.02 s | Lit glass |
+|  | Long scope | Item | **On** | ×6 | Aim +0.15 s, sway | Glint |
+|  | Vertical grip | Item, instead of the bipod | Off | Recoil −20 % | Aim +0.02 s | Grip |
+|  | Bipod | Item, instead of the grip | **On** | Set down: recoil −60 %, no sway | 0.4 s to set down; you cannot walk | Legs open, two clacks |
+|  | Silencer | Item | **On** | Heard at 32, not 128; no flash | Range −15 %, aim +0.02 s | Hardly anything |
+|  | Laser | Item | **On** | Hip spread −30 % | Seen by others | Beam |
+|  | Black or tan paint | Dye | Two textures | **Looks only** | - | Colour |
+| **Marlin** | Holo | Item | **On** | ×1.25 | Aim +0.02 s | Lit glass |
+|  | Long scope | Item | Off | ×4 | Aim +0.15 s, sway | Glint |
+|  | Ammo holder | Item | **On** | Each round loads 30 % faster; the rounds you see are the next ones loaded | Draw +0.1 s | Rounds on the stock vanish |
+| **Big Boar** | Long scope | Item | **On** | ×8 | Aim +0.15 s, sway | Glint |
+|  | Canisters | Item | **On** | Gas gun: also fires heavy darts (part 5.12) | Aim +0.1 s, walk 5 % slower | Twin tanks, hiss, no bang |
+| **M134** | Hand grip | **Built in** | Off | You can carry and fire it | Half speed | - |
+|  | Mounting rod | Item | **On** | You can also set it down on a post or put it on a car | You cannot walk while it stands | Gun on a post |
+|  | Shield | Item | **On** | Stops shots from the front (4.3) | Walk 40 %, not 50 %; blocks part of your view | Plate, sparks, clang |
+|  | Holo **or** laser (one rail) | Item | Off | Holo: spread −15 % on the mount. Laser: shows where the barrels point while they spin up, spread −15 % carried | Laser is seen by others | Lit glass or beam |
+| **AT4** | Iron sights | **Built in** | Off | ×1.1, one mark for each 25 blocks | You must guess the range | - |
+|  | Night-vision scope | Item | **On** | ×3, green, clear at night to 48 blocks | Aim +0.1 s; no gain by day | Faint green glow |
+|  | Laser | Item | **On** | Shows the range in blocks and where the rocket will drop | The target sees the dot | Beam |
+| **Net gun, SG 552, flare gun** | - | No model file yet | - | Nothing to fit until we see the files | - | - |
+| **Electric rod** | - | No parts modelled | - | - | - | - |
 
 - The taser's cartridge and needles and the AT4's rocket are ammunition, not parts. They show how much is loaded.
+- "On" and "Off" = visible or hidden in the artist's Blockbench file.
 - "One of these" groups (sight, muzzle, barrel, under-barrel, stock) are our reading of where the parts sit in the models. The artist should confirm them.
-- An AT4 is used up in one shot. Its parts drop back into the inventory when the tube is thrown away.
+- An AT4 is used up in one shot. Its scope and laser drop back into the inventory when the tube is thrown away.
 
 ### 4.2 Precedents and values by part type
 
@@ -822,8 +913,9 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 | --- | --- | --- |
 | **Open** | As in vanilla | Key **N** with the gun in hand |
 | **What you see** | Gun and part in, fitted gun out | The gun, large and side-on. A button at each place where a part can go. Click one: the fitting parts from your inventory appear |
-| **Put a part on** | Only on a free place. If a part is there, the table refuses | Click it. An old part goes back to your inventory |
-| **Take a part off** | No | Click the fitted part. Paint: click a black or brown dye |
+| **Put a part on** | Only on a free place. A built-in option counts as free. If a part is there, the table refuses | Click it. An old part goes back to your inventory |
+| **Take a part off** | No | Click the fitted part. It goes back to your inventory, and the built-in option returns. Paint: click a black or brown dye |
+| **Built-in options** | Not shown | Shown in grey with "built in". They cannot be taken off or carried away |
 | **What it shows** | The result | The change of each value, green or red with an arrow: aim time, recoil, range, magazine, loudness |
 | **Not possible while** | - | Firing, reloading, manning a gun, or with no free inventory place. Then the button is grey and says why |
 | **Time** | None | The gun needs its draw time after the screen closes |
@@ -839,11 +931,11 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 
 | Topic | Rule |
 | --- | --- |
-| **Stored** | One small component for each slot on the gun, one item id for each gun. `/give` can make a fully fitted gun |
+| **Stored** | One small component for each slot on the gun, one item id for each gun. An empty slot means bare or built in. `/give` can make a fully fitted gun |
 | **Checked** | Server only: does this part belong to this gun, is the slot free, is the part banned |
-| **Shown to others, in F5, on the ground, in the inventory** | Vanilla item files draw the base gun plus the model of each fitted part. No code runs each frame |
+| **Shown to others, in F5, on the ground, in the inventory** | Vanilla item files draw the bare gun plus the model of each fitted part. No code runs each frame |
 | **Shown in your own hands** | GeckoLib, because clips must play. GeckoLib 5.5.8 has no global "hide bone". The gun renderer sets `skipRender` for each part that is not on this stack ([5.5.8 source][gecko-src], checked) |
-| **Part icon** | The part's own model, drawn as the item. No new sprite, if it reads well at 16 pixels |
+| **Part icon** | The part's own model, drawn as the item. All 20 are in the artist's files as groups, so none needs a new sprite if it reads well at 16 pixels. Check the thin ones first: laser, long dart barrel, extended barrel, mounting rod, ammo holder. One that does not read gets a turned or larger view before anybody draws a sprite |
 
 ### 4.6 Scopes, night vision, lasers, lights and silencers
 
@@ -868,19 +960,20 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 
 - Damage, kill times: 2.1. Range and flight: 2.3, 2.4. Recoil, spread, aim times: 2.8. Reload: 2.9. Parts: 4.1.
 - "Heard at" is for an awake animal with normal hearing (6.4).
+- **A new gun is bare.** Each block describes the gun with the parts it can take. What it has without them: part 4.
 - Every gun can be used from a vehicle seat, unless its block says no. The driver too, with double spread (part 8).
-- Wear: 2.12. Enchantments that fit: 2.13.
+- Wear and jams: 2.12. Enchantments that fit: 2.13.
 - Film facts marked ~ come from search summaries only.
 
 | # | Gun | Role | Magazine | Damage to players / small / giant dinosaurs | Heard at |
 | --- | --- | --- | --- | --- | --- |
-| 1 | DAN-Inject JM (F4.5) | Sleep | 1 or 2 | Dose 1 dart | 16 |
+| 1 | DAN-Inject JM (F4.5) | Sleep | 1; 2 with the double barrel | Dose 1 dart | 16 |
 | 2 | Lindstradt | Sleep, fast | 1 | Dose 1 dart | 16 |
 | 3 | CODA net gun | Hold | 1 | None | 32 |
 | 4 | InGen ACU taser rifle | Stun at range | 4 | 1, once per stun | 16 |
 | 5 | Park staff electric rod | Stun at arm's length | 20 shocks | 1, once per stun | 16 |
 | 6 | 25 mm flare gun | Light, signal, lure | 1 | 2 + burns 3 s | 64 |
-| 7 | SPAS-12 | Close stopper | 6 or 8 | 16 / 16 / 11.2 | 96 |
+| 7 | SPAS-12 | Close stopper | 6; 8 with the extended magazine | 16 / 16 / 11.2 | 96 |
 | 8 | UTS-15 | Shotgun that lasts | 7 + 7 | 16 / 16 / 11.2 | 96 |
 | 9 | M16A2 | Precise bursts | 30 | 4.5 / 4.5 / 2.7 | 96 |
 | 10 | SG 552 | Compact automatic | 30 | 3.9 / 3.9 / 2.3 | 96 |
@@ -893,7 +986,8 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 ### 5.1 DAN-Inject JM (F4.5 builds the gun, F4.7 adds the parts)
 
 - **Sets it apart:** the only gun that changes its range and dart count by its barrel. The basic way to stop anything without harm.
-- **Kind and bullet:** sleep; a dart that flies and drops slightly. 20, 40 or 60 blocks.
+- **Kind and bullet:** sleep; a dart that flies and drops slightly.
+- **Bare:** short barrel, 20 blocks, one dart, no scope. Items: double barrel (40 blocks), long barrel (60), short and long scope. In F4.5 only the bare gun exists.
 - **Players:** a hit player is slowed and sees blurred edges for 4 s. No damage. A server can switch this off.
 - **Dinosaurs:** one dart of sleep (6.1). The dart stays visible in the skin.
 - **First person:** load clip shows the dart go in. **Third person:** crossbow hold, crossbow loading while you load.
@@ -908,7 +1002,7 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 - **Our reading:** a sleep rifle, so that it stays useful with lethal guns off. The fast effect is kept: the animal is slow after 0.5 s and falls in 1 s, not 1 to 3 s.
 - **Sets it apart:** fastest, flattest dart (4 blocks a tick) and 3 s to reload. No choice of parts.
 - **Vehicle:** yes. **Dinosaurs:** as the DAN-Inject.
-- **First person:** the built-in holo is on. **Third person:** crossbow hold; the silver gun is easy to recognise.
+- **First person:** the built-in holo shows. It is part of the gun, not an item. **Third person:** crossbow hold; the silver gun is easy to recognise.
 - **Effects and sound:** sharper air shot, gas puff.
 - **Artist:** the file has a single group. Split off bolt and dart. Load clip.
 
@@ -929,6 +1023,7 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 - **Stun:** 4 s raptor, Dilophosaurus and Gallimimus; 2 s T. rex and Triceratops; 1.5 s Brachiosaurus; players 1.5 s (cannot sprint, jump or shoot; can look and walk at 30 %).
 - **Shots:** 4 cartridges, 1 a second, 16 blocks, instant.
 - **Sets it apart:** the only tool that stops a raptor in mid-run. It gives you seconds, not a sleeping animal.
+- **Bare:** no sight. Items: holo, vertical grip, laser.
 - **First person:** the modelled needles fly off and an arc shows for 0.3 s. **Third person:** crossbow hold; arc between gun and target.
 - The film's version fires [shock charges without wires][imfdb-jw]~.
 - **What dinosaurs do:** drop still, then flee or charge. The third stun in a minute is less than half as long (6.3).
@@ -958,7 +1053,8 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 
 ### 5.7 Franchi SPAS-12
 
-- **Film:** the warden's shotgun in 1993, [with a folding stock][imfdb-spas]~.
+- **Film:** the warden's shotgun in 1993, [with a folding stock][imfdb-spas]~. Grant's jams in front of a raptor, and [he throws it down][imfdb-jp]~. Ours does that too, at zero durability (2.12).
+- **Bare:** foldable stock, 6 shells, no sight. Items: fixed stock, holo, vertical grip, laser, extended magazine.
 - **Shot:** 8 pellets, one hit of 16 together. 24 blocks. Pushes players 0.4 and small dinosaurs 0.6 blocks.
 - **Two modes** (mode key): pump, 86 a minute, tight; semi, 120 a minute, 40 % wider.
 - **Dinosaurs:** 3 hits for a raptor. Useless against a giant.
@@ -967,13 +1063,14 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 - **First person:** pump clip after each shot. **Third person:** crossbow hold; the pump is not shown, the sound is.
 - **What dinosaurs do:** loud shot; small animals back off.
 - **Vehicle:** passengers and the driver (driver: double spread). **Sound:** shot, pump back, pump forward, 3 shell clicks.
-- **Artist:** pump, shell and both stocks as groups; clips pump, load start, load one, load end.
+- **Artist:** pump, shell and both stocks as groups (today the stocks are in the body group); clips pump, load start, load one, load end.
 
 ### 5.8 UTAS UTS-15
 
 - **Two tubes of 7** ([real][wiki-uts]). The mode key picks the tube, so you can keep two loads apart if more shells come later.
 - **Same shot as the SPAS-12**, slower (75 a minute), no semi mode.
-- **Sets it apart:** 14 shells before a reload, and the only gun with a flashlight. The cave and night gun.
+- **Bare:** no sight, no light. Items: holo, ACOG, side laser, flashlight, extended barrel.
+- **Sets it apart:** 14 shells before a reload, and the only gun that takes a flashlight. The cave and night gun.
 - **Film:** search summaries place it in [Jurassic World][imfdb-jw]~.
 - **Views, dinosaurs, vehicle:** as the SPAS-12. The flashlight adds its own reactions (4.2).
 - **Artist:** pump, shell, tube switch as groups; clips pump, load start, load one, load end, switch. A muzzle point for each barrel.
@@ -983,7 +1080,8 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 - **Film:** search summaries suggest [Jurassic Park and The Lost World][imfdb-tlw]~. Not confirmed.
 - **Bursts of 3**, at most one burst each 0.35 s. No full automatic, as on the real A2. The mode key goes burst → single → 40 mm launcher, if fitted.
 - **96 blocks**, the tightest spread of the automatics.
-- **Sets it apart:** first burst wins at mid range, and it is the only rifle with a grenade launcher.
+- **Sets it apart:** first burst wins at mid range, and it is the only rifle that takes a grenade launcher.
+- **Bare:** iron sight. Items: ACOG, silencer, side laser, 40 mm launcher.
 - **Recoil:** three small steps up, then a clear pause to settle.
 - **Dinosaurs:** 3 bursts for a raptor; 73 rounds for a T. rex.
 - **Third person:** crossbow hold, whole burst shows as one flash and one tracer. **Vehicle:** passengers and the driver (driver: double spread).
@@ -1003,6 +1101,7 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 ### 5.11 Marlin 1895SBL
 
 - **Film:** Owen's rifle, [with a small ×2.5 scope][imfdb-jw]~. Our model has a ×4 long scope and a holo instead.
+- **Bare:** no sight. Items: holo, long scope, ammo holder.
 - **Lever:** 100 a minute, 6 rounds ([real 6 + 1][marlin]). Load one round at a time, and fire at any moment.
 - **Sets it apart:** hits dinosaurs for half more. The best light gun against a T. rex (13 hits).
 - **First person:** lever clip after each shot. **Third person:** crossbow hold; the lever sound tells others when you can shoot again.
@@ -1013,6 +1112,7 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 ### 5.12 LAR Grizzly Big Boar
 
 - **Real:** a [13.8 kg single-shot rifle][wiki-bigboar]. Ours: one shot, 4 s to reload, 128 blocks, no loss over distance.
+- **Bare:** no scope, bullets only. Items: long scope, gas canisters.
 - **Bullet:** 22. Kills a player without diamond in one hit. ×2 against dinosaurs: 4 shots for a T. rex, 1 for a raptor.
 - **Costs:** 0.40 s aim, 1.0 s draw, 30 % walk while aimed, 6° hip spread. Everybody within 128 blocks hears it, and the tracer shows where you are.
 - **Canisters (the film gun):** in The Lost World the hunters' Big Boars were [dressed as Lindstradts with twin CO2 tanks][imfdb-tlw]~. With canisters, the mode key goes bullet → **heavy dart**:
@@ -1027,7 +1127,8 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 ### 5.13 DRD Tactical Paratus
 
 - **Real:** a [semi-automatic take-down rifle][paratus]. Ours: 20 rounds, 200 a minute, 112 blocks.
-- **Sets it apart:** the most parts: 3 sights, grip or bipod, silencer, laser, 2 colours. One gun for a guard tower or for a night hunt.
+- **Bare:** iron sights, tan. Items: holo, long scope, vertical grip or bipod, silencer, laser.
+- **Sets it apart:** it takes the most parts, 6, and has 2 colours. One gun for a guard tower or for a night hunt.
 - **Players:** 3 body hits without armour, 5 against netherite. **Giants:** no damage lost, so 27 hits for a T. rex.
 - **Bipod:** sneak and stand still, or stand at a block edge. The legs open.
 - **Views:** crossbow hold; scope goes to first person. **Vehicle:** passengers and the driver (driver: double spread); the bipod works on a parked car.
@@ -1037,9 +1138,10 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 ### 5.14 GE M134
 
 - **Film:** fired from a helicopter mount in [Jurassic World][imfdb-jw]~. So the mounted version is the film one.
-- **Sets it apart:** the only gun that holds a place: a wall of fire and a plate in front of you.
+- **Bare:** carried by the hand grip, no plate, no mount. Items: mounting rod, shield, and holo or laser.
+- **Sets it apart:** the only gun that can hold a place: a wall of fire and a plate in front of you.
 
-| | Carried | Mounted (post or vehicle) |
+| | Carried | Mounted (needs the mounting rod) |
 | --- | --- | --- |
 | **Spin-up** | 0.75 s. Others use [0.7][drg-mini] and [0.75][tf2-mini] | 0.5 s |
 | **Spin-down** | 1.2 s | 1.2 s |
@@ -1051,9 +1153,9 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 | **Box** | 500 rounds = 12.5 s of fire. New box: 6 s | Same |
 | **Turning** | At most 180° a second | At most 120° a second. [Halo's Jeep gun: 100][halo-m41] |
 | **Range of turn** | Free | Post: 60° to each side, 20° down to 45° up. Vehicle: all round |
-| **Shield** | 40 points | 100 points |
+| **Shield** (if fitted) | 40 points | 100 points |
 
-- **Setting it down:** use it on the top of a solid block. Takes 1 s. It becomes its own thing in the world with the post, not a block. Use it to take the grips, sneak to let go. Break it by hand to pick it up.
+- **Setting it down:** fit the mounting rod, then use the gun on the top of a solid block. Without the rod, a message says what is missing. Takes 1 s. It becomes its own thing in the world with the post, not a block. Use it to take the grips, sneak to let go. Break it by hand to pick it up.
 - **Kept when moved:** rounds, heat and parts, in both directions.
 - **Destroying it:** a placed M134 has 60 health. Fire, rockets and dinosaurs hurt it. At 0 it drops as an item, never lost.
 - **Not possible:** two guns in one hand slot, shooting from a car seat with the carried version, silencer.
@@ -1069,6 +1171,7 @@ Lead decision 2026-12-25: parts are items. They go on at the smithing table **an
 - **Damage:** 60 on a direct hit; Prot IV netherite survives at full health, everything else dies. Blast 16 → 0 over 5 blocks. Fences: 2.7.
 - **Arms after 10 blocks**, as the [real one][at4-fm]. Before that it only hits for 6.
 - **Costs:** 0.45 s aim, 1.4 s draw, 30 % walk, back blast 3 blocks behind you.
+- **Bare:** iron sights. Items: night-vision scope, laser. Both come back when the tube is thrown away.
 - **Sets it apart:** the only thing that opens stone and stops a T. rex in 2 shots.
 - **Film:** search summaries place it in [Jurassic World][imfdb-jw]~. Not confirmed.
 - **Views:** tube on the shoulder in both; rocket with smoke trail; the empty tube falls to the ground for 5 s.
@@ -1195,7 +1298,7 @@ Groups come from the species files (`flee_or_stand`, mass).
 | Situation | Tools | What happens |
 | --- | --- | --- |
 | **Moving an animal** | Dart gun, cage, truck | One dart for a raptor, cage over it, truck flatbed, drive (F4.3, F4.5) |
-| **Darting from a Jeep** | Front passenger with the DAN-Inject | Driver keeps 20 blocks beside the animal. The passenger leads a little: the dart needs 8 ticks for 20 blocks with the double barrel (calc) |
+| **Darting from a Jeep** | Front passenger with the DAN-Inject and its double or long barrel | Driver keeps 20 blocks beside the animal. The passenger leads a little: the dart needs 8 ticks for 20 blocks with the double barrel (calc). The bare gun reaches only 20 blocks, so it wants 10 to 15 |
 | **Breakout, small** | Rod or taser, then net or dart | 4 s of stun is time for one dart |
 | **Breakout, T. rex** | Flare, then 3 darts | The flare gives 10 s. One keeper needs 8 s for three darts, plus the fall |
 | **Breakout, last resort** | Marlin, Big Boar, AT4 | The animal and its genes are lost |
@@ -1215,7 +1318,8 @@ F4.7 ships no match tools (lead decision): no teams screen, no buy menu, no roun
 
 | Need | How |
 | --- | --- |
-| **Give a ready kit** | One item id per gun. Parts, rounds, fire mode, heat, grenade load, wear and enchantments are item components. `/give`, `/item replace` and loot tables can set all of them |
+| **Give a ready kit** | One item id per gun. Parts, rounds, fire mode, heat, grenade load, wear and enchantments are item components. `/give`, `/item replace` and loot tables can set all of them. **A plain `/give` hands out a bare, empty gun.** A kit names its parts, for example `/give @p projectnublar:paratus[projectnublar:sight="projectnublar:long_scope",projectnublar:muzzle="projectnublar:silencer"]` (names PROPOSED) |
+| **Lock a kit** | `part_swap` off: players keep the parts that the kit came with |
 | **Ban a gun, part or ammo** | Tags `projectnublar:disabled/guns`, `disabled/parts`, `disabled/ammo`. A banned gun stays in the inventory but does not fire, and says why |
 | **Change numbers** | One datapack file per gun: damage, armour shares, rate, range, spread, recoil, reload, dinosaur factors. `/reload` is enough |
 | **Presets** | `standard`, `level`, `match`, `flat`, `fast`, `vanilla_armour` (2.1). One setting. **Match** = Level armour rule, no gun enchantments, no wear |
@@ -1235,7 +1339,8 @@ F4.7 ships no match tools (lead decision): no teams screen, no buy menu, no roun
 | `damage_preset` | standard, level, match, flat, fast, vanilla_armour |
 | `gun_enchantments` | all, no_damage, off |
 | `enchantment_damage_cap` | 20 % players, 45 % dinosaurs |
-| `gun_wear` | on, off |
+| `gun_wear` | on, off (then worn guns shoot like new) |
+| `gun_jams` | on, off (then a gun at zero does not jam, but still spreads) |
 | `part_swap` | anywhere, smithing table only, off |
 | `break_blocks` | all, fragile, off |
 | `break_fences` | on, off |
@@ -1318,10 +1423,10 @@ F4.7 ships no match tools (lead decision): no teams screen, no buy menu, no roun
 | **FMTV truck** | Post on the deck behind the cab | Post |
 | **Explorer** | Not possible. It is the tour car | - |
 
-- **Fit it:** use the M134 on the mount point of a parked car. The wrench takes it off again, with its parts, rounds and heat.
+- **Fit it:** the gun needs the mounting rod. Use the M134 on the mount point of a parked car. The wrench takes it off again, with its parts, rounds and heat.
 - **Man it:** a rider in the rear presses the seat key (Z) again to stand up to the gun. Both rear seats then count as taken.
 - **Turn:** all round, 20° down to 45° up, 120° a second. It holds fire while the line crosses someone in the same car, and the crosshair shows a cross.
-- **Shield:** as in 4.3, with 100 points. The gunner's legs, sides and back are open. That matters, because our vehicles cannot be destroyed.
+- **Shield:** if fitted, as in 4.3, with 100 points. The gunner's legs, sides and back are open. That matters, because our vehicles cannot be destroyed.
 - **Ammo:** its own box of 500. In the truck it also takes rounds from the goods slots.
 - **Camera:** first person looks along the barrels, through the gap over the shield. In F5 the chase camera moves up by 0.8 blocks.
 - **A gun that nobody mans costs nothing.** It is a saved item and a still model.
@@ -1359,6 +1464,7 @@ The plan has no armed staff or hunters. It has Paleo-Illagers at dig sites (F4.2
 | Friends in front | Does not shoot. [Guard Villagers][guardv] does the same |
 | Pose | Vanilla crossbow hold, so no clip |
 
+- Its gun is bare, unless a datapack gives it parts. It does not wear or jam.
 - A dinosaur that an NPC shoots reacts to the NPC. This needs D706 to count armed NPCs as attackers.
 - Never more than 4 armed NPCs with a sight test in one tick.
 
@@ -1370,10 +1476,11 @@ Lead decision 2026-12-25: F4.7 has **no** crafting recipes, costs, trades, loot 
 
 **In F4.7**
 
-- 15 guns, 8 ammo items (the 40 mm with 3 loads), 19 parts exist as items. Paint uses vanilla dyes.
-- Operators and map makers give them by command, bare, fitted, loaded, worn or enchanted. The creative tab has each gun bare and fully fitted, each part, each ammo and load.
+- 15 guns, 8 ammo items (the 40 mm with 3 loads), 20 parts exist as items. Paint uses vanilla dyes.
+- Operators and map makers give them by command, bare, fitted, loaded, worn or enchanted. The creative tab has each gun bare, each gun fitted as in the artist's file, each part, each ammo and load.
 - Fitting parts (4.4), repair and enchanting (2.12, 2.13) work, because they act on a gun that a player already has.
-- **Consequence:** until the next package is built, survival players cannot get a gun. The DAN-Inject belongs to F4.5, whose plan still has an open recipe for it and its dart.
+- **The DAN-Inject and its dart too** (lead decision 2026-12-25): F4.5 ships both with no recipe, like the other guns. The seven cages keep their recipe rows in F4.5.
+- **Consequence:** until the supply package is built, survival players cannot get a gun. They also cannot play the loop of dart, cage and flatbed (F4.5, F4.6), unless somebody gives them the dart gun and darts by command. A dinosaur on a lead, or one that follows food, still walks into a cage awake (D788, D730).
 - **Lethal guns off:** lethal guns do not fire and say why. Nothing is deleted, so a server can switch back.
 
 **Proposed new package: "Gun supply"** (number to be given by the lead)
@@ -1384,9 +1491,11 @@ Lead decision 2026-12-25: F4.7 has **no** crafting recipes, costs, trades, loot 
 | **Price level** | MrCrayfish asks [14 to 44 iron][cgm-recipes] a gun, TACZ [36 to 320][tacz-recipes]. Our first laboratory is worth about 66 iron (calc). MrCrayfish is the closer scale |
 | **Ammo price** | TACZ spends 0.07 gunpowder a rifle round, MrCrayfish 0.016 ([same][tacz-recipes] [files][cgm-recipes]) |
 | **Plan rules** | "Vanilla ingredients only", "no ingredient only from loot or trades", netherite only in the tank (`engineering-backlog.md:11789-11826`) |
-| **Parts** | 19 items. Price by strength |
+| **Dart gun and dart** | Moved here from F4.5. The plan has no grid for them yet. They need nothing from F4.7, so this package could ship them first and open the cage loop early |
+| **Parts** | 20 items. A bought gun is bare, so parts are a second goal for the player. Price by strength |
+| **Price of the first sight** | Seven guns that take a sight have none when bare. Five of them take the holo, so a cheap holo keeps a first gun pleasant |
 | **AT4 and 40 mm** | One-shot items: price per shot, not per gun |
-| **Enchanted books** | Which gun enchantments villagers, chests and fishing may give. Three vanilla tags decide it: `tradeable`, `on_random_loot`, `on_traded_equipment` |
+| **Enchanted books** | The enchanting table gives them already. Open is which ones villagers, chests and fishing may also give. Three vanilla tags decide it: `tradeable`, `on_random_loot`, `on_traded_equipment` |
 | **NPC drops** | What an armed Paleo-Illager leaves behind |
 | **Lethal switch** | Whether it also hides the ways to obtain lethal guns |
 | **Order** | It should follow F4.7 closely, or guns stay a command feature |
@@ -1404,10 +1513,11 @@ Lead decision 2026-12-25: F4.7 has **no** crafting recipes, costs, trades, loot 
 | **Gun panel** | Lower right, at most 90 × 24, 9 from the edge, bottom at H − 26. Icon, `24 / 120`, mode, part in use | Gun in hand |
 | **The same in a vehicle** | Moves up to H − 126, above the key list and the speed disc | Riding |
 | **Heat and spin bar** | 60 × 4, above the panel | M134 |
-| **Shield bar** | 60 × 2, above the heat bar | Shield fitted |
+| **Shield bar** | 60 × 2, above the heat bar | M134 with the shield item fitted |
 | **Gas gauge** | 4 small blocks beside the count | Big Boar with canisters |
 | **Reload bar** | 60 × 4, 14 under the crosshair | Reloading |
 | **Wrench** | 9 × 9, in the panel | Gun under 10 % durability; red and crossed at zero. The vanilla bar on the item shows the rest |
+| **Jam line** | One line of text under the crosshair, in place of the reload bar: "Jammed" and the player's own reload key. Then the bar fills while the jam is cleared | Gun jammed |
 | **Animal bar** | 60 × 4, over the animal | Dart gun, net or taser in hand, animal within 48 blocks |
 
 - Only 93 pixels are free beside the hotbar at GUI width 426 (calc), and vanilla subtitles use that corner. So the panel moves up when subtitles are on, and can be moved or scaled up to 200 %.
@@ -1415,7 +1525,7 @@ Lead decision 2026-12-25: F4.7 has **no** crafting recipes, costs, trades, loot 
 
 ### 11.2 Counter on the gun
 
-- Two bright digits on the model (three for the M134), first person only. They blink under 25 %. `--` when empty.
+- Two bright digits on the model (three for the M134), first person only. They blink under 25 %. `--` when empty. They flicker while the gun is jammed.
 - Precedent: Halo's [MA5B rifle][halo-ma5b]. A study found that players [like ammo shown on the gun][peacocke].
 - Scopes: the count stands inside the scope picture. F5, shoulder camera, vehicles: the HUD has it.
 - Needs a flat spot on each model. The artist picks it. Without one, that gun uses only the HUD.
@@ -1513,6 +1623,7 @@ Lead decision 2026-12-25: F4.7 has **no** crafting recipes, costs, trades, loot 
 | Explosion shake | 0.8 s, strongest at the start, up to 16 blocks away |
 | Sway, bob, landing dip | Code. Follow vanilla's View Bobbing |
 | Aim, sprint, wall in front | Code: the gun moves between points that the artist sets |
+| Jam | Code: a short jerk, then 10° to the side until it is cleared |
 
 - Hit-stop (a short freeze on impact) is left out: in a shared world it cannot be fair.
 
@@ -1529,11 +1640,11 @@ Lead decision 2026-12-25: F4.7 has **no** crafting recipes, costs, trades, loot 
 
 | Item | Detail |
 | --- | --- |
-| Export 1 | Vanilla item model of the gun, and one of each part, in the same place |
+| Export 1 | Vanilla item model of the **bare** gun with its built-in options, and one of each part, in the same place |
 | Export 2 | GeckoLib model with every moving piece and every part as its own named group |
 | Points | Left hand, right hand, muzzle, casing port, eye point for each sight, digits, third-person hold |
 | Clips | Draw, put away, fire. Inspect: nice to have, last |
-| Sounds | 3 close shots, 2 for others, draw, put away. Shared: rough metal for a worn gun, dull click at zero |
+| Sounds | 3 close shots, 2 for others, draw, put away. Shared: rough metal for a worn gun, jam clunk, dying hiss for air guns, clack when a jam is cleared |
 | Sprites | Wrench icon (9 × 9). Ammo: rifle round, heavy round, flare, net, 40 mm (3 loads). Dart, cartridge and shell exist |
 
 **Per gun** (times are targets that fit 2.9; no clip exists today)
@@ -1560,13 +1671,15 @@ Lead decision 2026-12-25: F4.7 has **no** crafting recipes, costs, trades, loot 
 
 | Item | Needed |
 | --- | --- |
-| Every part | Own group, checked against the gun's other parts |
+| Every part | Own group, checked against the gun's other parts. The two SPAS-12 stocks and the M16A2 iron sight must come out of the body group |
+| Built-in options | Must look right alone: foldable stock, short dart barrel, M134 hand grip, iron sights. Four of them are switched off in the files today: short barrel, hand grip, and the iron sights of the Paratus and the AT4 |
+| 20 part icons | Drawn by the game from the part's own model. Artist checks each at 16 pixels and sets the view. A sprite only where that fails |
 | Sights | Eye point, bright reticle. Scope pictures: agents can draw them from the 7 shared textures |
 | Silencer, long barrels, launcher | Own muzzle point |
 | Shield | Nothing more. Clang sound |
 | Ammo holder | Each round a group, so they can vanish |
 | M134 post for the ground, the open Jeep and the truck | One small model |
-| M134 on the roll bar | Check that `mountedRod` fits |
+| M134 on the roll bar | Check that `mountedRod`, the mounting rod item, fits |
 | Tranquilised pose for five species | On the art list already |
 
 - The TACZ gun pack is [CC BY-NC-ND][tacz-tree]: we look at it, we take nothing from it.
@@ -1663,7 +1776,7 @@ Downloads: Modrinth, read 2026-12-25. "Built in" = done by the rules above. Noth
 | --- | --- | --- |
 | Attack | Fire | None. Guns never swing or mine |
 | Use | Aim; put up shield, post | - |
-| R | Reload, and timed press | Combat Roll; our winch, only when no gun is held |
+| R | Reload, clear a jam, and timed press | Combat Roll; our winch, only when no gun is held |
 | V | Fire mode, grenade load | Voice chat's menu key: players can change it |
 | B | Light or laser on and off | - |
 | N | Swap screen for parts | Maps and other mods: players can change it |
@@ -1736,8 +1849,8 @@ Our own measurement (`docs/performance-baseline.md`): RTX 3070 Ti, Ryzen 5600X, 
 
 | Kind | What |
 | --- | --- |
-| **Unit** | The kill tables in 2.1 as test data; leftover time at each rate; heat, gas, sleep meter, repeats; wear per gun; the enchantment cap, also with a datapack above it |
-| **Server game tests** | A gun at zero clicks and stays; two guns do not merge on anvil, grindstone or crafting grid; Match preset ignores enchantments; forced Breach does nothing; swap message with a wrong slot, a banned part, a full inventory; tag beats the 10-tick rule; vanilla shield blocks; claim says no; wire breaks and repairs; swap, drop and die during a reload; net and stun times; own car skipped; two cars; unloaded chunk |
+| **Unit** | The kill tables in 2.1 as test data; the jam draw stays between 2 and twice the average less 2; leftover time at each rate; heat, gas, sleep meter, repeats; wear per gun; the enchantment cap, also with a datapack above it |
+| **Server game tests** | A gun at zero still fires, jams on the drawn shot, keeps the round, fires again after clearing, and never breaks; its last point stays; one ingot ends the bad state; `gun_wear` off makes a worn gun shoot as new; a new gun is bare; a removed part returns to the inventory and the built-in option comes back; the M134 without a rod cannot be set down; books from the table and the anvil work on a gun; two guns do not merge on anvil, grindstone or crafting grid; Match preset ignores enchantments; forced Breach does nothing; swap message with a wrong slot, a banned part, a full inventory; tag beats the 10-tick rule; vanilla shield blocks; claim says no; wire breaks and repairs; swap, drop and die during a reload; net and stun times; own car skipped; two cars; unloaded chunk |
 | **Client game tests** | Each gun with each part in each view; pose of a second player; scope and back; parts hidden on the right stack only; swap screen in a small window; HUD at GUI scales 1 to 4 |
 | **Lag** | 0, 100, 250 ms; 20 fps client; 10 ticks-a-second server |
 | **Load** | 10 players fire automatics for 60 s in the night view, with machines running. With and without guns, on OpenGL and Vulkan |
@@ -1754,24 +1867,27 @@ Our own measurement (`docs/performance-baseline.md`): RTX 3070 Ti, Ryzen 5600X, 
 | Topic | Decision | Where |
 | --- | --- | --- |
 | Parts | Items. Fitted at the smithing table and on a swap screen with a key | 4.4 |
+| New gun | Bare. Every part is a separate item | 4 |
 | Driver | May fire any gun, with double spread. D1157 unchanged | 8.2 |
 | Recipes, costs, trades, loot, unlocks | Not in F4.7. Own package | 10 |
+| Dart gun and dart recipes | Move from F4.5 to that package | 10, 16 |
 | Wear and enchantments | Guns wear and take enchantments, damage ones too | 2.12, 2.13 |
+| Gun at zero durability | Fires badly, with jams and a wide spread, until repaired. It does not stop or break | 2.12 |
+| Source of gun enchantments | Enchanting table and books; they combine on the anvil | 2.13 |
 | Overdose | Exists. The dart does no damage, the overdose does. Server switch | 6.1 |
 | Gunfire | A danger class for dinosaurs, built with F2.21. Until then hit animals run | 6.4, 6.5 |
 | 40 mm grenades | The eighth ammo item, with three loads | 2.10 |
 | Shoulder camera | The last task of F4.7 | 3.5 |
 
-### 15.2 Still open
+### 15.2 Open questions: none
 
-Two small ones came up with wear and enchantments. The build uses the default if you say nothing.
+**No question to the lead is open.** What is left is work, not a choice:
 
-| # | Question | Options | Default |
-| --- | --- | --- | --- |
-| **1** | What happens to a gun at zero durability? | **a)** It stops firing until repaired, nothing is lost. **b)** It fires badly. **c)** It breaks like a sword, parts and all | **a** |
-| **2** | May gun enchantments appear at the enchanting table? They then also appear on blank books there, and vanilla ones get a little rarer | **a)** Yes. **b)** No, only by books, which the supply package would have to provide | **a** |
+- Every PROPOSED value needs a play test.
+- The supply package needs a number and a place in the plan (part 16).
+- Three guns have no model file, so their parts are not known.
 
-- **Defaults worth knowing, not questions:** Prot IV takes 1.2 s, not 0.8 (preset Level changes it). Stopping Power III brings bare players to 0.35 to 0.4 s, under the band. The Big Boar takes no Stopping Power. The Lindstradt is a sleep rifle, though its film load is deadly. No kill list on the HUD. Armed Paleo-Illagers wait for F4.2.
+- **Defaults worth knowing. The build uses them if you say nothing:** guns get worse only under 10 % durability, and jam only at zero. The bare M134 is carried by its hand grip, and the mounting rod is an item. The Lindstradt's holo is built in, because the model has one piece. Prot IV takes 1.2 s, not 0.8 (preset Level changes it). Stopping Power III brings bare players to 0.35 to 0.4 s, under the band. The Big Boar takes no Stopping Power. The Lindstradt is a sleep rifle, though its film load is deadly. No kill list on the HUD. Armed Paleo-Illagers wait for F4.2.
 
 ---
 
@@ -1783,17 +1899,17 @@ This session changed no plan file.
 | --- | --- |
 | `docs/plan/engineering-backlog.md` | **D08:** answered: three kinds plus flare, all 14 models. Row :12059 and the notes at :21, :276, :304 |
 | | **F4.7** (:10789-10810): no longer parked. Scope = this spec. Depends on F4.5 (dart, sleep state), F4.3 (vehicles). Later parts wait for F2.18, F2.21, F2.6, F2.12, F4.2 |
-| | **F4.5:** sleep numbers from 6.1; the gun data file; barrels and scopes move to F4.7. Its open dart gun and dart recipes: keep them there or move them to the supply package |
-| | **New package "Gun supply"** after F4.7: recipes, costs, trades, loot, unlocks, enchanted books (part 10) |
+| | **F4.5:** sleep numbers from 6.1; the gun data file; barrels and scopes move to F4.7. **The dart gun and dart leave "Recipe rows"** (about :10704-10706) and go to the supply package. The cages stay there. F4.5 ships the bare DAN-Inject and its dart with no recipe (lead 2026-12-25). Note in F4.5 and F4.6: the loop of dart, cage and flatbed cannot be played in survival until the supply package lands, unless items are given by command |
+| | **New package "Gun supply"**, depends on F4.5 and F4.7: recipes, costs, trades, loot, unlocks for 15 guns, 8 ammo items and 20 parts, with the dart gun and dart from F4.5; enchanted books outside the enchanting table (part 10) |
 | | **D716:** five gun sound types. **D713, D990:** gunfire is a danger class (lead 2026-12-25) |
 | | **D794:** note that the overdose is its own damage type and may kill (lead 2026-12-25) |
 | | **D706:** armed NPCs count as attackers |
 | | **D1157:** unchanged. Add a link to the driver's double spread |
 | | **Recipe rules** (:11789-11826): no change from F4.7. The supply package follows them |
 | | **BH.2** (about :11010-11060): add the hooks and runs of 13.5 |
-| | New decisions: armour rule and presets, view rule, block breaking by guns, parts at the smithing table and on the swap screen, wear with a stop at zero, nine gun enchantments with the 20 % cap, the Match preset |
+| | New decisions: armour rule and presets, view rule, block breaking by guns, parts at the smithing table and on the swap screen, a new gun is bare, a worn-out gun fires badly and is never destroyed, nine gun enchantments from the enchanting table and books with the 20 % cap, the Match preset |
 | `docs/plan/feature-specs.md` | :4436-4470: replace "parked" with the park-level summary; :4134; :4543 (taming waits on the guns) |
-| `docs/plan/art-list.md` | :2960-3018: no longer blocked. Add: 3 missing model files, 12 exports with split groups, clips, points, sounds, 5 ammo sprites and 3 grenade loads, a wrench icon, M134 post, roll-bar check |
+| `docs/plan/art-list.md` | :2960-3018: no longer blocked. Add: 3 missing model files, 12 exports of the bare gun with split groups, clips, points, sounds with a jam set, 5 ammo sprites and 3 grenade loads, a wrench icon, 20 part icons checked from the part models, M134 post, roll-bar check |
 | `docs/project-plan.md` | :81 and :100: F4.7 status, D08 |
 | `tools/plan-tracker/status.json` | F4.7: from Blocked to Planned |
 | claude.ai pages | Development Plan board, Plan Tasks, Art List, Codebase Analysis |
@@ -1808,7 +1924,8 @@ This session changed no plan file.
 - **Films:** facts from IMFDB and the Jurassic wikis come from search summaries. Reading them, also through the Internet Archive, failed at the network level. So the M16A2 in Jurassic Park and The Lost World, the AT4 in Jurassic World, and the CO2 tanks on the Big Boars are unconfirmed. The Lost World draft is a script, not the film.
 - **No source found for:** the size of a timed-press zone, an overdose meter, a mounted shield's best size, back-drawn guns, sound-voice limits per gun, a good over-the-shoulder distance from a big studio.
 - **Timed press:** the Gears values are for the first game, from fan-wiki data [F].
-- **Enchantments and wear** are read in the 26.2 code, not tried. Rates at the enchanting table are open (2.13).
+- **Enchantments, wear and jams** are read in the 26.2 code, not tried. Weights and costs at the enchanting table, and every jam value, are start values (2.12, 2.13).
+- **Jams in other games:** only Tarkov is read, from fan-wiki data [F]. Red Dead Redemption 2, Metro Exodus, STALKER 2 and the jam in the 1993 film come from search summaries.
 - **Animation mods:** we read source code of about ten. Punchy, Hold My Items, Essential and Yes Steve Model were not read. No pair was tested.
 - **GeckoLib part hiding** is read in the 5.5.8 source, not tried. Test it first: it decides how guns are drawn in your hands.
 - **The three missing models** (net gun, SG 552, flare gun) may hold parts that this spec does not know.
@@ -1867,6 +1984,9 @@ Each source is one click away in the text. The same list, by kind:
 - [WeaponMechanics issue 351: overfill][wm-351]
 - [PUBGMC, attachment message][pubgmc]
 - [Scorched Guns 2, light blocks][scguns-light]
+- [Scorched Guns 2, wear and jam sounds][scguns-gun]
+- [TACZ issue 741: jams requested][tacz-741]
+- [TACZ Durability add-on][tacz-dur]
 - [Recruits use Boomsticks][recruits]
 - [Guard Villagers][guardv]
 
@@ -1937,6 +2057,11 @@ Each source is one click away in the text. The same list, by kind:
 - [Insurgency wiki, bipod (search summary)][ins-bipod]
 - [Squad wiki, M320 (search summary)][squad-m320]
 - [Tarkov item data][tarkov-data]
+- [Tarkov wiki, malfunctions][tarkov-jam]
+- [GTABase, Red Dead Redemption 2 guns (search summary)][rdr2-dirt]
+- [Thumbsticks, Metro Exodus (search summary)][metro-dirt]
+- [PC Gamer, STALKER 2 repair (search summary)][st2-wear]
+- [VideoGamer, STALKER 2 mods (search summary)][st2-mods]
 - [Tarkov Ballistics, night guide (search summary)][tarkov-light]
 - [Metro wiki, Tikhar (search summary)][metro-tikhar]
 - [Monster Hunter wiki, Zinogre traps (search summary)][mhw-trap]
@@ -1977,6 +2102,7 @@ Each source is one click away in the text. The same list, by kind:
 - [IMFDB, The Lost World (search summary)][imfdb-tlw]
 - [IMFDB, Jurassic World (search summary)][imfdb-jw]
 - [IMFDB, Jurassic Park III (search summary)][imfdb-jp3]
+- [IMFDB, Jurassic Park (search summary)][imfdb-jp]
 - [IMFDB, SPAS-12 (search summary)][imfdb-spas]
 - [Jurassic Park wiki, flares (search summary)][jp-flare]
 
@@ -2126,4 +2252,13 @@ Each source is one click away in the text. The same list, by kind:
 [imfdb-jw]: https://www.imfdb.org/wiki/Jurassic_World
 [imfdb-jp3]: https://imfdb.org/wiki/Jurassic_Park_III
 [imfdb-spas]: https://www.imfdb.org/wiki/Franchi_SPAS-12
+[imfdb-jp]: https://www.imfdb.org/wiki/Jurassic_Park_(1993)
+[tarkov-jam]: https://escapefromtarkov.fandom.com/wiki/Weapon_malfunctions
+[rdr2-dirt]: https://www.gtabase.com/red-dead-redemption-2/guides/red-dead-redemption-2-guide-combat-system-weapons-dead-eye-and-more
+[metro-dirt]: https://www.thumbsticks.com/how-to-pump-the-tikhar-air-rifle-in-metro-exodus/
+[st2-wear]: https://www.pcgamer.com/games/fps/stalker-2-repair-weapons
+[st2-mods]: https://www.videogamer.com/news/stalker-2-modders-remove-best-annoying-mechanic-easy
+[scguns-gun]: https://github.com/ribs498/Scorched-Guns-1.20.1/blob/d0daef8/src/main/java/top/ribs/scguns/item/GunItem.java
+[tacz-741]: https://github.com/MCModderAnchor/TACZ/issues/741
+[tacz-dur]: https://modrinth.com/mod/tacz-durability
 [jp-flare]: https://jurassicpark.fandom.com/wiki/Flares
