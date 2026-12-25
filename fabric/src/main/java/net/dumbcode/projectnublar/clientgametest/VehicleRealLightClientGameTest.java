@@ -631,6 +631,8 @@ public final class VehicleRealLightClientGameTest implements FabricClientGameTes
                             client.hitResult instanceof EntityHitResult hit
                                     && hit.getEntity() instanceof VehicleSectionEntity);
             scene.change(level -> driver.stopRiding());
+            // A vehicle that does not stand still yet takes no hit.
+            scene.context.waitTicks(SETTLE_TICKS);
             scene.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             scene.until(
                     "the vehicle is gone",
