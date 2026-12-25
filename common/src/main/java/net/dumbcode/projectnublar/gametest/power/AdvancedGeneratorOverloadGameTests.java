@@ -1,12 +1,12 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
-import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.beside;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.place;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorMenuGameTests.clientCopy;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorMenuGameTests.open;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
@@ -18,11 +18,11 @@ import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
-import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.power.PowerNetwork;
-import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Reading;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -286,7 +286,8 @@ public final class AdvancedGeneratorOverloadGameTests {
         helper.assertValueEqual(tag.getLongOr("trip_at_game_time", -1), now + ticks, "trip time");
         var screen = clientCopy(machine, menu);
         helper.assertValueEqual(screen.value(AdvancedGeneratorMenu.OVERLOADED), 1, "ride sent");
-        helper.assertValueEqual(screen.value(AdvancedGeneratorMenu.TRIP_SECONDS), seconds, "screen");
+        helper.assertValueEqual(
+                screen.value(AdvancedGeneratorMenu.TRIP_SECONDS), seconds, "screen");
         assertHover(helper, machine.copy(tag), now, seconds);
     }
 
@@ -295,7 +296,8 @@ public final class AdvancedGeneratorOverloadGameTests {
         Component line = hoverState(client, now);
         helper.assertTrue(
                 line.getContents() instanceof TranslatableContents text
-                        && text.getKey().equals("gui.projectnublar.advanced_generator.overload_trip")
+                        && text.getKey()
+                                .equals("gui.projectnublar.advanced_generator.overload_trip")
                         && text.getArgs().length == 1
                         && Integer.toString(seconds).equals(text.getArgs()[0]),
                 "expected " + seconds + " s in " + line);
@@ -408,7 +410,8 @@ public final class AdvancedGeneratorOverloadGameTests {
     }
 
     /** Full endpoints keep their ratings but take no more FE for the rest of 600 feeds. */
-    public static void advancedGeneratorRideLastsWhileTheConsumersTakeLittle(GameTestHelper helper) {
+    public static void advancedGeneratorRideLastsWhileTheConsumersTakeLittle(
+            GameTestHelper helper) {
         var machine = full(helper);
         var consumers = load(machine, 100);
         for (var consumer : consumers) {
@@ -548,7 +551,8 @@ public final class AdvancedGeneratorOverloadGameTests {
     }
 
     /** The Basic pays 200 and the Advanced Generator 1000. Only the Basic restarts at 150. */
-    public static void advancedGeneratorAndBasicPay1000And200AndTripTogether(GameTestHelper helper) {
+    public static void advancedGeneratorAndBasicPay1000And200AndTripTogether(
+            GameTestHelper helper) {
         var machine = full(helper);
         var basic = basic(helper, PORT);
         var consumers = load(machine, 120);

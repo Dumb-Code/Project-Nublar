@@ -12,11 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.block.ConduitBlock;
-import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
+import net.dumbcode.projectnublar.block.ConduitBlock;
+import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorStatesClientGameTest.Site;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -226,7 +226,9 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     /** Requires that exactly the placed parts are drawn, in the dark texture and with no glow. */
     private static void checkLook(Minecraft client, BlockPos core, int parts) {
         DrawnMachine drawn = DrawnMachine.of(client, core);
-        for (int part = AdvancedGeneratorParts.HOUSING; part < AdvancedGeneratorParts.COUNT; part++) {
+        for (int part = AdvancedGeneratorParts.HOUSING;
+                part < AdvancedGeneratorParts.COUNT;
+                part++) {
             boolean shows = drawn.hasFaceIn(modelBox(PART_PLACES.get(part - 1)));
             require(
                     shows == ((parts & 1 << part) != 0),
@@ -240,8 +242,7 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     /** Turns a box in model units into blocks from the corner of the core's block. */
     private static AABB modelBox(AABB box) {
         return new AABB(
-                AdvancedGeneratorCells.toWorld(
-                        BlockPos.ZERO, FACING, box.minX, box.minY, box.minZ),
+                AdvancedGeneratorCells.toWorld(BlockPos.ZERO, FACING, box.minX, box.minY, box.minZ),
                 AdvancedGeneratorCells.toWorld(
                         BlockPos.ZERO, FACING, box.maxX, box.maxY, box.maxZ));
     }
@@ -396,7 +397,8 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     private static void cables(Site site) {
         site.scene.input.gameMode(GameType.SPECTATOR);
         var scene = site.scene.processor.scene;
-        Direction left = AdvancedGeneratorCells.socketFace(FACING, AdvancedGeneratorCells.PORT_LEFT_CELL);
+        Direction left =
+                AdvancedGeneratorCells.socketFace(FACING, AdvancedGeneratorCells.PORT_LEFT_CELL);
         BlockPos leftCable = Site.socket(SECOND, FACING, AdvancedGeneratorCells.PORT_LEFT_CELL);
         BlockPos rightCable = Site.socket(SECOND, FACING, AdvancedGeneratorCells.PORT_RIGHT_CELL);
         BlockPos endCable = SECOND.relative(FACING.getOpposite());
@@ -430,8 +432,8 @@ public final class AdvancedGeneratorBuildClientGameTest implements FabricClientG
     /** Requires the arm toward a generator, plain or extended, and no other arm. */
     private static void requireArm(
             Site site, BlockPos cable, Direction toward, boolean arm, boolean extended) {
-        site.context.waitFor(client ->
-                client.level.getBlockState(cable).getBlock() instanceof ConduitBlock);
+        site.context.waitFor(
+                client -> client.level.getBlockState(cable).getBlock() instanceof ConduitBlock);
         site.context.runOnClient(client -> {
             BlockState state = client.level.getBlockState(cable);
             for (Direction side : Direction.values()) {

@@ -118,8 +118,8 @@ public final class EggTooltipFitClientGameTest implements FabricClientGameTest {
             ClientGameTestContext context, ProcessorScene scene, PlayerInput input)
             throws IOException {
         List<String> before =
-                context.computeOnClient(client ->
-                        List.copyOf(client.getResourcePackRepository().getSelectedIds()));
+                context.computeOnClient(
+                        client -> List.copyOf(client.getResourcePackRepository().getSelectedIds()));
         Path pack = context.computeOnClient(MachineWideFontClientGameTest::writePack);
         try {
             MachineWideFontClientGameTest.reload(context, before, "file/" + pack.getFileName());
@@ -153,8 +153,8 @@ public final class EggTooltipFitClientGameTest implements FabricClientGameTest {
         WEAK_GENES.forEach(gene -> genome.setGeneValue(Genes.byName(gene), WEAK_EDIT));
         STRONG_GENES.forEach((gene, value) -> genome.setGeneValue(Genes.byName(gene), value));
         genome.setBasePercentage(BASE_PERCENT);
-        DONORS.forEach((donor, share) ->
-                genome.addEntity(new DinoData.EntityInfo(donor, null), share));
+        DONORS.forEach(
+                (donor, share) -> genome.addEntity(new DinoData.EntityInfo(donor, null), share));
         genome.setIncubationProgress(PROGRESS);
         genome.setIncubationTimeLeft(TICKS_LEFT);
         ItemStack egg = new ItemStack(ItemInit.UNINCUBATED_EGG.get());
@@ -221,7 +221,8 @@ public final class EggTooltipFitClientGameTest implements FabricClientGameTest {
                 "The egg lost a part of its genome: " + edits + " edits");
         require(
                 tooltip.getFirst().getString().equals(egg.getHoverName().getString())
-                        && tooltip.get(1).getString()
+                        && tooltip.get(1)
+                                .getString()
                                 .equals(genome.getBaseDino().getDescription().getString())
                         && key(tooltip.get(3)).equals(EGG + "incubation_failure")
                         && key(tooltip.get(4)).equals(EGG + "progress")
@@ -247,8 +248,15 @@ public final class EggTooltipFitClientGameTest implements FabricClientGameTest {
                         && shown < total
                         && line < tooltip.size()
                         && tooltip.get(line).getString().equals(more),
-                "The list of " + total + " \"" + entry + "\" lines shows " + shown + " without the"
-                        + " right count: " + tooltip);
+                "The list of "
+                        + total
+                        + " \""
+                        + entry
+                        + "\" lines shows "
+                        + shown
+                        + " without the"
+                        + " right count: "
+                        + tooltip);
         return line + 1;
     }
 

@@ -59,7 +59,9 @@ final class GeneratorSoundFilesTest {
     void theAdvancedRunLoopHasItsOneFileAndTheFileExists()
             throws IOException, NoSuchAlgorithmException {
         JsonArray files =
-                read(SOUNDS).getAsJsonObject("block.advanced_generator.run").getAsJsonArray("sounds");
+                read(SOUNDS)
+                        .getAsJsonObject("block.advanced_generator.run")
+                        .getAsJsonArray("sounds");
         assertEquals(1, files.size());
         assertEquals(new JsonPrimitive("projectnublar:block/advanced_generator/run"), files.get(0));
 

@@ -41,7 +41,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A blackout of a lab, and the overload of a advanced generator (F1.14 scene S6; audits 714 and 629).
+ * A blackout of a lab, and the overload of a advanced generator (F1.14 scene S6; audits 714 and
+ * 629).
  *
  * <ul>
  *   <li>{@code f114_blackout_lit}: from left to right an Incubator, a Sequencer, an Egg Printer and

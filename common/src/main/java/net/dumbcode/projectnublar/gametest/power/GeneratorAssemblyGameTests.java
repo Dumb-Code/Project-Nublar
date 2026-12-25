@@ -1,11 +1,11 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
-import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
-import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.build;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.parts;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 
 import java.util.List;
@@ -131,7 +131,8 @@ public final class GeneratorAssemblyGameTests {
         assertHeld(helper, player, console, 1);
         helper.assertTrue(player.containerMenu == player.inventoryMenu, "menu on assembly");
         placed.useAtWorldPosition(last, Direction.UP, player.getMainHandItem());
-        helper.assertTrue(player.containerMenu instanceof AdvancedGeneratorMenu, "no creative menu");
+        helper.assertTrue(
+                player.containerMenu instanceof AdvancedGeneratorMenu, "no creative menu");
         assertHeld(helper, player, console, 1);
         player.closeContainer();
 
@@ -171,9 +172,12 @@ public final class GeneratorAssemblyGameTests {
                 var cell = preview.get(i);
                 helper.assertTrue(cell.free(), "blocked preview at " + cell.pos());
                 var state = helper.getLevel().getBlockState(cell.pos());
-                helper.assertTrue(state.is(BlockInit.ADVANCED_GENERATOR.get()), "missing cell " + i);
-                helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.CELL), i, "roof cell");
-                helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.PARTS), 1, "roof parts");
+                helper.assertTrue(
+                        state.is(BlockInit.ADVANCED_GENERATOR.get()), "missing cell " + i);
+                helper.assertValueEqual(
+                        state.getValue(AdvancedGeneratorBlock.CELL), i, "roof cell");
+                helper.assertValueEqual(
+                        state.getValue(AdvancedGeneratorBlock.PARTS), 1, "roof parts");
             }
             checkCells(lower, 31);
             helper.getLevel().removeBlock(roof.above(), false);
@@ -252,14 +256,16 @@ public final class GeneratorAssemblyGameTests {
         }
     }
 
-    private static AdvancedGeneratorFixtures placeAcrossBorder(GameTestHelper helper, BlockPos pos) {
+    private static AdvancedGeneratorFixtures placeAcrossBorder(
+            GameTestHelper helper, BlockPos pos) {
         var player = makeMenuPlayer(helper, CORE);
         player.setPos(Vec3.atBottomCenterOf(pos.south(2)));
         var chassis = ItemInit.ADVANCED_GENERATOR_CHASSIS.get();
         var result = AdvancedGeneratorFixtures.tryPlace(player, pos, Direction.NORTH, chassis);
         helper.assertTrue(result.consumesAction(), "Chassis at chunk border");
         assertHeld(helper, player, chassis, 1);
-        var core = GridMemoryFixtures.blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
+        var core =
+                GridMemoryFixtures.blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
         var placed = new AdvancedGeneratorFixtures(helper, player, core);
         placed.addPart(pos, ItemInit.ADVANCED_GENERATOR_HOUSING.get());
         checkCells(placed, 3);
@@ -338,7 +344,8 @@ public final class GeneratorAssemblyGameTests {
 
     private static void checkReloaded(AdvancedGeneratorFixtures before, BlockPos pos) {
         var helper = before.helper();
-        var core = GridMemoryFixtures.blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
+        var core =
+                GridMemoryFixtures.blockEntityAt(helper, pos, AdvancedGeneratorBlockEntity.class);
         helper.assertTrue(core != before.core(), "same core after reload");
         var placed = new AdvancedGeneratorFixtures(helper, before.player(), core);
         checkCells(placed, 19);
@@ -538,7 +545,8 @@ public final class GeneratorAssemblyGameTests {
     private static void checkMenuAndFuel(AdvancedGeneratorFixtures placed) {
         var helper = placed.helper();
         placed.useAt(CORE, Direction.UP);
-        helper.assertTrue(placed.player().containerMenu instanceof AdvancedGeneratorMenu, "no menu");
+        helper.assertTrue(
+                placed.player().containerMenu instanceof AdvancedGeneratorMenu, "no menu");
         var part = helper.getBlockEntity(LAST, AdvancedGeneratorPartBlockEntity.class);
         var left =
                 HopperBlockEntity.addItem(
@@ -565,7 +573,8 @@ public final class GeneratorAssemblyGameTests {
             tag.getCompoundOrEmpty("Properties").remove("parts");
             var loaded = NbtUtils.readBlockState(blocks, tag);
             helper.assertValueEqual(loaded, state, "default state at cell " + i);
-            helper.assertValueEqual(loaded.getValue(AdvancedGeneratorBlock.PARTS), 31, "default mask");
+            helper.assertValueEqual(
+                    loaded.getValue(AdvancedGeneratorBlock.PARTS), 31, "default mask");
         }
         helper.succeed();
     }
@@ -600,8 +609,10 @@ public final class GeneratorAssemblyGameTests {
         var pos = cell(placed, index);
         var state = level.getBlockState(pos);
         helper.assertTrue(state.is(BlockInit.ADVANCED_GENERATOR.get()), "missing cell " + index);
-        helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.CELL), index, "cell at " + pos);
-        helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.PARTS), mask, "parts at " + pos);
+        helper.assertValueEqual(
+                state.getValue(AdvancedGeneratorBlock.CELL), index, "cell at " + pos);
+        helper.assertValueEqual(
+                state.getValue(AdvancedGeneratorBlock.PARTS), mask, "parts at " + pos);
         helper.assertValueEqual(AdvancedGeneratorBlock.isComplete(state), mask == 31, "complete");
         helper.assertTrue(
                 AdvancedGeneratorBlock.findCore(level, pos, state) == placed.core(),

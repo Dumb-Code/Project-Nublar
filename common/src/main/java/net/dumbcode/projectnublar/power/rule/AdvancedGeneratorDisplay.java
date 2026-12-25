@@ -4,8 +4,8 @@ import java.util.Objects;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 
 /**
- * Pure rules for the Advanced Generator's rear door, state chip and vents. Ages are in ticks from the
- * two synced clocks. A ride is visible only at a generator that is itself burning fuel. Null
+ * Pure rules for the Advanced Generator's rear door, state chip and vents. Ages are in ticks from
+ * the two synced clocks. A ride is visible only at a generator that is itself burning fuel. Null
  * arguments throw {@link NullPointerException}.
  */
 public final class AdvancedGeneratorDisplay {

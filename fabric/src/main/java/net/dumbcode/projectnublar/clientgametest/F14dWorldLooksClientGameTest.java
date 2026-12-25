@@ -431,8 +431,7 @@ public final class F14dWorldLooksClientGameTest implements FabricClientGameTest 
             closed.compare(after, prefix + "after");
         }
         context.waitFor(client ->
-                !sequencer(client.level).screenOpen()
-                        && hasRestLook(sequencer(client.level), dye));
+                !sequencer(client.level).screenOpen() && hasRestLook(sequencer(client.level), dye));
     }
 
     /** At rest a plain Sequencer is its block model, and a dyed one is drawn by its renderer. */

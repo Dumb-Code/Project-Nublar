@@ -6,9 +6,9 @@ import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixture
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
-import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Reading;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -172,7 +172,8 @@ public final class AdvancedGeneratorBreakerGameTests {
     private static void assertFadeEnded(AdvancedGeneratorFixtures machine) {
         var reading = new Reading();
         machine.copy(machine.update()).read(reading, 0);
-        machine.helper().assertFalse(AdvancedGeneratorDisplay.powered(reading), "empty machine glows");
+        machine.helper()
+                .assertFalse(AdvancedGeneratorDisplay.powered(reading), "empty machine glows");
     }
 
     /** Sneaking on a non-pump face starts the engine without opening a menu. */

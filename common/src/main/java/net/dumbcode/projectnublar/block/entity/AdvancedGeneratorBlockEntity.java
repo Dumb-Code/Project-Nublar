@@ -12,13 +12,13 @@ import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.item.GeneratorPartItem;
 import net.dumbcode.projectnublar.machine.MachineMenu;
-import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
+import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.BreakerRule;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
-import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.minecraft.core.BlockPos;
@@ -200,7 +200,8 @@ public final class AdvancedGeneratorBlockEntity extends GeneratorBlockEntity
             return null;
         }
         if (blocks.getBlockEntity(pos) instanceof AdvancedGeneratorPartBlockEntity part
-                && part.getBlockState() == getBlockState().setValue(AdvancedGeneratorBlock.CELL, cell)
+                && part.getBlockState()
+                        == getBlockState().setValue(AdvancedGeneratorBlock.CELL, cell)
                 && part.handover() != null) {
             return part;
         }

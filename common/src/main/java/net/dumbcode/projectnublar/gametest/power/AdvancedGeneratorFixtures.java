@@ -190,7 +190,9 @@ public record AdvancedGeneratorFixtures(
     public void finishAssembly() {
         addPart(core.getBlockPos(), ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get());
         helper.assertValueEqual(
-                core.getBlockState().getValue(AdvancedGeneratorBlock.PARTS), 31, "finished generator");
+                core.getBlockState().getValue(AdvancedGeneratorBlock.PARTS),
+                31,
+                "finished generator");
     }
 
     /** Returns the absolute position of cell 2 in the north-facing test layout. */
@@ -268,7 +270,8 @@ public record AdvancedGeneratorFixtures(
         lookup.check(leftSocket(), Direction.WEST, 400, 100);
         assertStored(300);
         for (int cell = 0; cell < 16; cell++) {
-            BlockPos pos = AdvancedGeneratorCells.cellPos(core.getBlockPos(), Direction.NORTH, cell);
+            BlockPos pos =
+                    AdvancedGeneratorCells.cellPos(core.getBlockPos(), Direction.NORTH, cell);
             lookup.check(pos, null, 0, 0);
             assertStored(300);
         }

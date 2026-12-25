@@ -1,5 +1,6 @@
 {
   "values": [
+    "projectnublar:advanced_generator",
     "projectnublar:basic_generator",
     "projectnublar:carnivore_feeder_one",
     "projectnublar:creative_generator",
@@ -14,7 +15,6 @@
     "projectnublar:high_security_electric_fence_post",
     "projectnublar:incubator",
     "projectnublar:incubator_part",
-    "projectnublar:large_generator",
     "projectnublar:low_security_electric_fence_post",
     "projectnublar:power_cable",
     "projectnublar:processor",

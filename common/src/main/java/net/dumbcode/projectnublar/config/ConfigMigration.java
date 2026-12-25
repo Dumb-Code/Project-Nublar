@@ -29,7 +29,8 @@ public record ConfigMigration(int version, List<Step> steps) {
                                     "power.large_output_multiplier",
                                     "power.advanced_output_multiplier"),
                             new Rename(
-                                    "power.large_fuel_multiplier", "power.advanced_fuel_multiplier"),
+                                    "power.large_fuel_multiplier",
+                                    "power.advanced_fuel_multiplier"),
                             new Rename("power.large_buffer_fe", "power.advanced_buffer_fe")),
                     List.of());
 
@@ -38,6 +39,7 @@ public record ConfigMigration(int version, List<Step> steps) {
             new ConfigMigration(
                     NublarConfig.CONFIG_VERSION,
                     List.of(new Step(2, List.of(), List.of(AMBER_V2)), ADVANCED_GENERATOR_V3));
+
     static final ConfigMigration SERVER =
             new ConfigMigration(NublarConfig.CONFIG_VERSION, List.of(UNCHANGED_V2, UNCHANGED_V3));
     static final ConfigMigration CLIENT =

@@ -69,6 +69,7 @@ public final class F14dSequencerClientGameTest implements FabricClientGameTest {
 
     /** How far over its box a colour slider still takes a press. */
     private static final int GRAB_ABOVE = 3;
+
     private static final String MAKE_SURE = "Make sure (1 slot)";
 
     @Override

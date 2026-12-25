@@ -16,7 +16,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** Fractional puff counts and display reading for one Advanced Generator. Client game thread only. */
+/**
+ * Fractional puff counts and display reading for one Advanced Generator. Client game thread only.
+ */
 final class AdvancedGeneratorSmoke {
     /** Guess for the slowest puff, in blocks per tick. */
     private static final double MIN_PUFF_SPEED = 0.04;

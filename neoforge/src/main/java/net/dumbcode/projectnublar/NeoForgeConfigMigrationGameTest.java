@@ -64,15 +64,20 @@ final class NeoForgeConfigMigrationGameTest {
             try {
                 String header = version == 0 ? "" : "config_version = " + version + "\n";
                 String prefix = version == 3 ? "advanced_" : "large_";
-                Files.writeString(file, header + """
-                        [power]
-                        %soutput_multiplier = 5
-                        %sfuel_multiplier = 3
-                        %sbuffer_fe = 95000
-                        """.formatted(prefix, prefix, prefix));
+                Files.writeString(
+                        file,
+                        header
+                                + """
+                                [power]
+                                %soutput_multiplier = 5
+                                %sfuel_multiplier = 3
+                                %sbuffer_fe = 95000
+                                """
+                                        .formatted(prefix, prefix, prefix));
 
                 helper.assertTrue(
-                        loadAdvancedGeneratorSettings(helper, file).size() == (version == 3 ? 0 : 3),
+                        loadAdvancedGeneratorSettings(helper, file).size()
+                                == (version == 3 ? 0 : 3),
                         "Unexpected migration changes for input version " + version);
                 String first = Files.readString(file);
                 helper.assertTrue(

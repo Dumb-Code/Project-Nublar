@@ -36,11 +36,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Bolt;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Phase;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Reading;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Vent;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import org.junit.jupiter.api.Test;
 
 /** The rear door, chip and smoke use the same generator reading. Ages include partial ticks. */
@@ -298,7 +298,8 @@ class AdvancedGeneratorDisplayTest {
                                 State.ON, false, true, true, false, 10, 80_000, 900, 800, 0, 0, 205,
                                 100);
         assertEquals(
-                "gui.projectnublar.advanced_generator.no_fuel", stateKey(State.ON, false, true, 900));
+                "gui.projectnublar.advanced_generator.no_fuel",
+                stateKey(State.ON, false, true, 900));
         assertEquals(Phase.NONE, phase(reading));
         assertEquals(Bolt.OFF, bolt(reading));
         assertTrue(outputDigitsShown(reading));

@@ -45,12 +45,13 @@ import org.lwjgl.glfw.GLFW;
  *
  * <ul>
  *   <li>The player holds the left button on a side cell of an idle Sequencer, of one that works, of
- *       a advanced generator and on a cable. {@code f114_cracks_<name>_30} shows thin cracks over the
- *       whole model, also on the cell that the player does not mine; {@code f114_cracks_<name>_70}
- *       shows more and wider ones in the same places. {@code f114_cracks_<name>_stopped}, after the
- *       button is up, shows the clean model again. When the block breaks, no cracks stay.
- *   <li>The player holds the first part of the advanced generator with one stone in its place, in each
- *       of the four directions. {@code f114_boxes_<direction>}: one red box at the stone, seen
+ *       a advanced generator and on a cable. {@code f114_cracks_<name>_30} shows thin cracks over
+ *       the whole model, also on the cell that the player does not mine; {@code
+ *       f114_cracks_<name>_70} shows more and wider ones in the same places. {@code
+ *       f114_cracks_<name>_stopped}, after the button is up, shows the clean model again. When the
+ *       block breaks, no cracks stay.
+ *   <li>The player holds the first part of the advanced generator with one stone in its place, in
+ *       each of the four directions. {@code f114_boxes_<direction>}: one red box at the stone, seen
  *       through it, and green boxes round the other 15 blocks of the place. {@code
  *       f114_boxes_assembled}: the same with the finished generator in the hand.
  *   <li>A click with a Processor Base beside a wall. {@code f114_boxes_wall}: six red boxes at the
@@ -260,7 +261,9 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
         site.context.runOnClient(client ->
                 require(
                         client.gameMode.getDestroyStage() == stage,
-                        "The picture of " + target.name() + " came too late: the mining is at "
+                        "The picture of "
+                                + target.name()
+                                + " came too late: the mining is at "
                                 + client.gameMode.getDestroyStage()));
         return changed(clean, picture, region);
     }
@@ -338,7 +341,8 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
     private static void showTheRoom(Site site, ItemStack held, Direction direction, String name) {
         PlayerInput input = site.scene.input;
         BlockPos stone =
-                AdvancedGeneratorCells.cellPos(PLACE, direction, AdvancedGeneratorCells.cell(1, 2, 0));
+                AdvancedGeneratorCells.cellPos(
+                        PLACE, direction, AdvancedGeneratorCells.cell(1, 2, 0));
         site.scene.processor.scene.place(stone, Blocks.STONE);
         input.give(Map.of(0, held));
         input.select(0);
@@ -352,8 +356,7 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
             BlockPos pos = AdvancedGeneratorCells.cellPos(PLACE, direction, cell);
             expected.put(pos, pos.equals(stone) ? BLOCKED_COLOUR : FREE_COLOUR);
         }
-        Map<BlockPos, Integer> shown =
-                site.context.computeOnClient(LabBlocksClientGameTest::boxes);
+        Map<BlockPos, Integer> shown = site.context.computeOnClient(LabBlocksClientGameTest::boxes);
         require(shown.equals(expected), name + " shows " + shown + ", not " + expected);
         Path picture = site.still(name);
         requireLines(picture, FREE_COLOUR);
@@ -365,25 +368,21 @@ public final class LabBlocksClientGameTest implements FabricClientGameTest {
         PlayerInput input = site.scene.input;
         // The Processor's place reaches west, south and up from the clicked block.
         Map<BlockPos, Integer> wall = new HashMap<>();
-        for (BlockPos pos :
-                BlockPos.betweenClosed(WALLED.west(), WALLED.west().south().above(2))) {
+        for (BlockPos pos : BlockPos.betweenClosed(WALLED.west(), WALLED.west().south().above(2))) {
             wall.put(pos.immutable(), BLOCKED_COLOUR);
         }
         wall.keySet().forEach(pos -> site.scene.processor.scene.place(pos, Blocks.STONE));
-        ItemStack base =
-                new ItemStack(BlockInit.PROCESSOR_MACHINE.partItems().getFirst().get());
+        ItemStack base = new ItemStack(BlockInit.PROCESSOR_MACHINE.partItems().getFirst().get());
         input.gameMode(GameType.SURVIVAL);
         input.give(Map.of(0, base));
         input.select(0);
-        input.aim(
-                Vec3.atBottomCenterOf(WALLED).add(0, 0, -2.5), WALLED.below(), Direction.UP);
+        input.aim(Vec3.atBottomCenterOf(WALLED).add(0, 0, -2.5), WALLED.below(), Direction.UP);
         site.context.runOnClient(client ->
                 require(boxes(client).isEmpty(), "Boxes before the click: " + boxes(client)));
         long clicked = Util.getMillis();
         input.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
         input.sync();
-        Map<BlockPos, Integer> shown =
-                site.context.computeOnClient(LabBlocksClientGameTest::boxes);
+        Map<BlockPos, Integer> shown = site.context.computeOnClient(LabBlocksClientGameTest::boxes);
         require(shown.equals(wall), "The click beside the wall shows " + shown + ", not " + wall);
         requireLines(site.still("f114_boxes_wall"), BLOCKED_COLOUR);
 

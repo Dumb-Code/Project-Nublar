@@ -256,10 +256,7 @@ public final class F16SynthesisTabClientGameTest implements FabricClientGameTest
      * third of the ring's light. At least one amount must lie inside the circle of the rings.
      */
     private static void requireFaintRings(
-            Minecraft client,
-            SequencerScreen screen,
-            GuiRenderState state,
-            List<DrawnText> texts) {
+            Minecraft client, SequencerScreen screen, GuiRenderState state, List<DrawnText> texts) {
         List<Object> order = SynthesisScene.elements(state);
         int lastRing =
                 SynthesisScene.textureBlits(client, state, RINGS).stream()
@@ -271,8 +268,7 @@ public final class F16SynthesisTabClientGameTest implements FabricClientGameTest
                         .filter(blit -> order.indexOf(blit) > lastRing)
                         .filter(blit -> hidesMostLight(blit.color()))
                         .toList();
-        float centreX =
-                SynthesisScene.frameLeft(screen) + SynthesisScene.frameWidth(screen) / 2F;
+        float centreX = SynthesisScene.frameLeft(screen) + SynthesisScene.frameWidth(screen) / 2F;
         float centreY = screen.topPos() + FRAME_HEIGHT / 2F;
         int crossed = 0;
         for (DrawnText line : texts) {

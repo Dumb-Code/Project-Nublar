@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:advancedgeneratorplaysitsownsoundeventsatitscentre",
+  "max_ticks": 145,
+  "structure": "projectnublar:herd_arena"
+}

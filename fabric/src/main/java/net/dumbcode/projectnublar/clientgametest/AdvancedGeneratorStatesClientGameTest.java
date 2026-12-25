@@ -19,9 +19,9 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures;
 import net.dumbcode.projectnublar.gametest.power.TestConsumerBlockEntity;
-import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Reading;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -50,8 +50,8 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 /**
- * F1.11b S1. Six Advanced Generators with their rear doors and right sides to the camera, and one more
- * beside a light and a wall.
+ * F1.11b S1. Six Advanced Generators with their rear doors and right sides to the camera, and one
+ * more beside a light and a wall.
  *
  * <p>The world stands still in each picture, at a tick in which every blinking part shows.
  *
@@ -268,11 +268,7 @@ public final class AdvancedGeneratorStatesClientGameTest implements FabricClient
                 site.pixelAt(
                         picture,
                         AdvancedGeneratorCells.toWorld(
-                                HALF,
-                                Direction.SOUTH,
-                                REAR_LIGHT.x,
-                                REAR_LIGHT.y,
-                                REAR_LIGHT.z));
+                                HALF, Direction.SOUTH, REAR_LIGHT.x, REAR_LIGHT.y, REAR_LIGHT.z));
         int red = pixel.rgb() >> 16;
         int green = pixel.rgb() >> 8 & 0xFF;
         require(red > green + Pictures.CHANGE, "The rear status light is hidden: " + pixel);
@@ -483,7 +479,8 @@ public final class AdvancedGeneratorStatesClientGameTest implements FabricClient
          * Puts a consumer with this rated draw at a place. It keeps what it gets, so it is soon
          * full: the load stays and the generators' buffers no longer change with it.
          */
-        TestConsumerBlockEntity load(AdvancedGeneratorFixtures generator, BlockPos pos, int demandFe) {
+        TestConsumerBlockEntity load(
+                AdvancedGeneratorFixtures generator, BlockPos pos, int demandFe) {
             return this.scene.onServer(level -> {
                 var consumer = generator.consumers(List.of(pos), demandFe).getFirst();
                 consumer.setDrainFePerTick(0);

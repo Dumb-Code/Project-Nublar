@@ -199,10 +199,7 @@ public final class PacketGateGameTests {
 
     private static BasePickPayload pick(SequencerBlockEntity machine, BlockPos pos) {
         return new BasePickPayload(
-                pos,
-                Optional.of(EntityInit.TYRANNOSAURUS_REX.get()),
-                false,
-                machine.viewVersion());
+                pos, Optional.of(EntityInit.TYRANNOSAURUS_REX.get()), false, machine.viewVersion());
     }
 
     /** Checks both the cursor and the bed, including each coordinate outside the bed. */

@@ -227,8 +227,7 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
         require(
                 closing.height() < 1 && closing.left() > 0 && closing.monitor() > 0,
                 "The short cut did not close a picture with full meters: " + closing);
-        frames.capture(
-                "f114_short_cut_closing", ScreenFrames.frameTime(cut, SHORT_CUT_TICKS));
+        frames.capture("f114_short_cut_closing", ScreenFrames.frameTime(cut, SHORT_CUT_TICKS));
 
         frames.returnPower();
         long back =
@@ -251,8 +250,7 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
                     "The meters fell at " + when + " from " + closing + " to " + look);
             require(
                     opening.isEmpty()
-                            || look.height()
-                                    >= opening.getLast().height() - ScreenFrames.TOLERANCE,
+                            || look.height() >= opening.getLast().height() - ScreenFrames.TOLERANCE,
                     "The picture closed again at " + when + ": " + look);
             opening.add(look);
             if (age == 1) {
@@ -262,8 +260,7 @@ public final class SequencerPowerMotionClientGameTest implements FabricClientGam
         require(
                 opening.getLast().height() > 1 - ScreenFrames.TOLERANCE,
                 "The picture is not open: " + opening.getLast());
-        frames.capture(
-                "f114_short_cut_open", ScreenFrames.frameTime(back, ScreenFrames.OPEN_AGE));
+        frames.capture("f114_short_cut_open", ScreenFrames.frameTime(back, ScreenFrames.OPEN_AGE));
         frames.restoreClock();
     }
 

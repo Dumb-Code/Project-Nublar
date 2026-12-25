@@ -107,9 +107,7 @@ public final class EditNarrowClientGameTest implements FabricClientGameTest {
                             EditPreviewClientGameTest.preview(Playtest.frame(client)).x0() - 1;
                     int gapEnd = frame.left() + GAP_COLUMNS.getLast();
                     require(gapEnd < previewLeft, "The preview covers the gap at x " + gapEnd);
-                    return new int[] {
-                        frame.left(), frame.top(), client.getWindow().getGuiScale()
-                    };
+                    return new int[] {frame.left(), frame.top(), client.getWindow().getGuiScale()};
                 });
         // One row over the line and two under it, so a line that moved by a pixel is found too.
         for (int row = LINE_Y - 1; row <= LINE_Y + 2; row++) {
@@ -118,8 +116,14 @@ public final class EditNarrowClientGameTest implements FabricClientGameTest {
                 int found = pixel(picture, place, column, row);
                 require(
                         !Pictures.differs(found, plain, Pictures.CHANGE),
-                        name + ": a line at x " + column + ", y " + row + " of the frame: "
-                                + Integer.toHexString(found) + " on "
+                        name
+                                + ": a line at x "
+                                + column
+                                + ", y "
+                                + row
+                                + " of the frame: "
+                                + Integer.toHexString(found)
+                                + " on "
                                 + Integer.toHexString(plain));
             }
         }

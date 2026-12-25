@@ -31,7 +31,7 @@
     "projectnublar:incubator_part",
     "projectnublar:basic_generator",
     "projectnublar:creative_generator",
-    "projectnublar:large_generator",
+    "projectnublar:advanced_generator",
     "projectnublar:power_cable",
     "projectnublar:gold_power_cable"
   ]

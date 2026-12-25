@@ -87,7 +87,8 @@ class ConfigMigrationTest {
     @Test
     void aFileOfVersion3IsNotTouched() throws IOException {
         Path file = root.resolve(NublarConfig.COMMON_FILE);
-        String current = """
+        String current =
+                """
                 # Owner settings
                 config_version = 3
                 [power]

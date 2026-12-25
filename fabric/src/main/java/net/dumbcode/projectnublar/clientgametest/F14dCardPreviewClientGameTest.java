@@ -202,14 +202,16 @@ public final class F14dCardPreviewClientGameTest implements FabricClientGameTest
             String full = EntityTypes.MOOSHROOM.getDescription().getString();
             int nameBottom =
                     frame.texts().stream()
-                                    .filter(text -> text.value().equals(full)
-                                            && text.x() >= zoomed.x0()
-                                            && text.x() < zoomed.x1()
-                                            && text.y() >= zoomed.y0() - 1
-                                            && text.y() < zoomed.y1())
+                                    .filter(text ->
+                                            text.value().equals(full)
+                                                    && text.x() >= zoomed.x0()
+                                                    && text.x() < zoomed.x1()
+                                                    && text.y() >= zoomed.y0() - 1
+                                                    && text.y() < zoomed.y1())
                                     .findFirst()
-                                    .orElseThrow(() -> new IllegalStateException(
-                                            "The card has no whole name: " + frame.texts()))
+                                    .orElseThrow(() ->
+                                            new IllegalStateException(
+                                                    "The card has no whole name: " + frame.texts()))
                                     .y()
                             + TEXT_HEIGHT;
             var animal = zoomed.entities().getFirst();

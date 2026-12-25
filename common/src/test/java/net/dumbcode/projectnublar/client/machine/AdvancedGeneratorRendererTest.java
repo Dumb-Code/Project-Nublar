@@ -29,8 +29,8 @@ import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
-import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Reading;
+import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -183,7 +183,8 @@ class AdvancedGeneratorRendererTest {
                     }
                 };
         var tasks = new SubmitNodeStorage();
-        var type = RenderTypes.entityCutout(Constants.modLoc("textures/block/advanced_generator.png"));
+        var type =
+                RenderTypes.entityCutout(Constants.modLoc("textures/block/advanced_generator.png"));
         pool.submit(pass, tasks.order(0), type, 0xFFFF0000);
         pool.submit(pass, tasks.order(1), type, 0xFF00FF00);
         var queued = drain(tasks);

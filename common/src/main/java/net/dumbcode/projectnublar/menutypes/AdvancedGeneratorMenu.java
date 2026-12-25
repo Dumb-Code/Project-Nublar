@@ -10,7 +10,9 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.entity.FuelValues;
 
-/** The Advanced Generator's four fuel slots and server-supplied display values. Game thread only. */
+/**
+ * The Advanced Generator's four fuel slots and server-supplied display values. Game thread only.
+ */
 public final class AdvancedGeneratorMenu extends GeneratorMenu {
     /** A Advanced Generator is never creative, so this value carries the server's fuel factor. */
     public static final int FUEL_MULTIPLIER = GeneratorMenu.CREATIVE;

@@ -48,7 +48,8 @@ final class GeneratorSoundsTest {
         assertEquals(GeneratorSounds.ADVANCED, events);
         assertEquals("projectnublar:block.advanced_generator.ignite", events.ignite().toString());
         assertEquals("projectnublar:block.advanced_generator.run", events.run().toString());
-        assertEquals("projectnublar:block.advanced_generator.fuel_out", events.fuelOut().toString());
+        assertEquals(
+                "projectnublar:block.advanced_generator.fuel_out", events.fuelOut().toString());
     }
 
     @Test

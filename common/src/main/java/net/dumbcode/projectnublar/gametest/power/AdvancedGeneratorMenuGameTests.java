@@ -68,7 +68,8 @@ public final class AdvancedGeneratorMenuGameTests {
         helper.succeed();
     }
 
-    private static void assertLayout(AdvancedGeneratorFixtures machine, AdvancedGeneratorMenu menu) {
+    private static void assertLayout(
+            AdvancedGeneratorFixtures machine, AdvancedGeneratorMenu menu) {
         var helper = machine.helper();
         var listener = (RecordingPacketListener) machine.player().connection;
         int count = 0;
@@ -159,7 +160,8 @@ public final class AdvancedGeneratorMenuGameTests {
         var machine = place(helper);
         machine.fill();
         var menu = open(machine);
-        helper.assertValueEqual(menu.value(AdvancedGeneratorMenu.STORED_ENERGY), 80_000, "server FE");
+        helper.assertValueEqual(
+                menu.value(AdvancedGeneratorMenu.STORED_ENERGY), 80_000, "server FE");
         var client = clientCopy(machine, menu);
         helper.assertValueEqual(
                 client.value(AdvancedGeneratorMenu.STORED_ENERGY), 80_000, "client FE");
@@ -279,7 +281,8 @@ public final class AdvancedGeneratorMenuGameTests {
     }
 
     // Replay the opening inventory, slot changes and the signed data halves.
-    static AdvancedGeneratorMenu clientCopy(AdvancedGeneratorFixtures machine, AdvancedGeneratorMenu menu) {
+    static AdvancedGeneratorMenu clientCopy(
+            AdvancedGeneratorFixtures machine, AdvancedGeneratorMenu menu) {
         menu.broadcastChanges();
         var player = machine.helper().makeMockPlayer(GameType.SURVIVAL);
         var type = MenuTypeInit.ADVANCED_GENERATOR_MENU.get();

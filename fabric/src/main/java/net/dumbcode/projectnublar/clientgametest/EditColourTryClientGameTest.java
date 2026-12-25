@@ -152,8 +152,7 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
                         .filter(box -> box.left() == left || box.right() == left + VALUE_RIGHT)
                         .filter(box ->
                                 box.bottom() > sliders.getFirst().getY() - TEXT_HEIGHT
-                                        && box.top()
-                                                <= sliders.getLast().getBottom() + TEXT_HEIGHT)
+                                        && box.top() <= sliders.getLast().getBottom() + TEXT_HEIGHT)
                         .toList();
         require(
                 texts.size() >= 2 * COLOUR_SLIDERS,
@@ -176,8 +175,12 @@ public final class EditColourTryClientGameTest implements FabricClientGameTest {
             for (ScreenRectangle text : texts) {
                 require(
                         !own.getFirst().overlaps(text),
-                        "At " + percent + " % the handle at " + own.getFirst()
-                                + " touches the text at " + text);
+                        "At "
+                                + percent
+                                + " % the handle at "
+                                + own.getFirst()
+                                + " touches the text at "
+                                + text);
             }
         }
     }

@@ -25,7 +25,8 @@ class AdvancedGeneratorPartsTest {
                 continue;
             }
             for (int part = 0; part < 5; part++) {
-                if (MachineAssembly.canPlace(mask, part, AdvancedGeneratorParts.requiresMask(part))) {
+                if (MachineAssembly.canPlace(
+                        mask, part, AdvancedGeneratorParts.requiresMask(part))) {
                     built.add(mask | (1 << part));
                 }
             }

@@ -15,8 +15,8 @@ import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.sequencer.screen.PreviewFit;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -271,8 +271,7 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     private static void checkCensor(
             Playtest test, EntityType<?> base, double fraction, boolean censored) {
         test.load(Playtest.sample(Playtest.driveWith(), base, fraction), Playtest.genome(base));
-        String chip =
-                base.getDescription().getString() + " · " + Math.round(100 * fraction) + "%";
+        String chip = base.getDescription().getString() + " · " + Math.round(100 * fraction) + "%";
         test.context.waitFor(client -> Playtest.frame(client).hasText(chip));
         test.check(frame -> {
             require((frame.count("censor_static") > 0) == censored, "Wrong static at " + chip);
@@ -297,8 +296,8 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
     }
 
     private static void waitForFrame(Playtest test, boolean narrow) {
-        test.context.waitFor(
-                client -> Playtest.screen(client).width < WIDE_THRESHOLD == narrow
+        test.context.waitFor(client ->
+                Playtest.screen(client).width < WIDE_THRESHOLD == narrow
                         && !groups(Playtest.frame(client)).isEmpty());
     }
 
@@ -315,9 +314,10 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
                     frame.texts().stream()
                             .filter(text -> text.value().matches("Brach.*… · 100%"))
                             .findFirst()
-                            .orElseThrow(() -> new IllegalStateException(
-                                    "The cut title lost its name or its percent: "
-                                            + frame.texts()));
+                            .orElseThrow(() ->
+                                    new IllegalStateException(
+                                            "The cut title lost its name or its percent: "
+                                                    + frame.texts()));
             requireInPreview(frame, cut);
         });
         test.capture("f114_edit_title_cut_" + frameName);
@@ -341,8 +341,8 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
         return frame.texts().stream()
                 .filter(text -> text.value().equals(value))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Missing \"" + value + "\" in " + frame.texts()));
+                .orElseThrow(() ->
+                        new IllegalStateException("Missing \"" + value + "\" in " + frame.texts()));
     }
 
     /**
@@ -360,9 +360,10 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
         test.context.waitFor(client -> shownType(Playtest.frame(client)) == type);
         test.named("Advanced");
         test.gene(GeneInit.GENDER.get());
-        test.check(frame -> require(
-                editSquares(frame, line(frame, "Edits")) > 0,
-                "The header of the Gender gene has no edit squares: the check is blind"));
+        test.check(frame ->
+                require(
+                        editSquares(frame, line(frame, "Edits")) > 0,
+                        "The header of the Gender gene has no edit squares: the check is blind"));
         test.escape();
         checkHornHeader(test, LookChoice.HORN_SET, "Horn set", "horn_set_wide");
         checkHornHeader(test, LookChoice.HORN_COLOUR, "Horn color", "horn_colour_wide");
@@ -397,9 +398,10 @@ public final class EditPreviewClientGameTest implements FabricClientGameTest {
         return Stream.of("edit_pip", "edit_pip_filled")
                 .map(name -> Constants.modLoc("sequencer/edit/" + name))
                 .flatMap(id -> GuiProbe.blits(frame.client(), frame.state(), id).stream())
-                .filter(blit -> blit.x0() > header.x()
-                        && blit.y0() >= header.y() - 1
-                        && blit.y1() <= header.y() + HEADER_HEIGHT)
+                .filter(blit ->
+                        blit.x0() > header.x()
+                                && blit.y0() >= header.y() - 1
+                                && blit.y1() <= header.y() + HEADER_HEIGHT)
                 .count();
     }
 

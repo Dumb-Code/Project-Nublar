@@ -6,11 +6,11 @@ import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixture
 
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
-import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.DyedItemGameTests;
-import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
+import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -137,7 +137,8 @@ public final class AdvancedGeneratorDyeGameTests {
         var player = machine.player();
         var result = use(player, machine.core().getBlockPos(), Direction.WEST, Items.STICK);
         helper.assertValueEqual(result, InteractionResult.CONSUME, "ordinary use");
-        helper.assertTrue(player.containerMenu instanceof AdvancedGeneratorMenu, "no menu for stick");
+        helper.assertTrue(
+                player.containerMenu instanceof AdvancedGeneratorMenu, "no menu for stick");
         assertHand(helper, player, Items.STICK, 2);
         assertColour(machine, DyeColor.BLUE);
         helper.succeed();
@@ -179,7 +180,8 @@ public final class AdvancedGeneratorDyeGameTests {
     }
 
     /** Each change sends one update, and a missing colour clears the same receiving core. */
-    public static void advancedGeneratorColourIsInTheUpdateTagAndClearsThere(GameTestHelper helper) {
+    public static void advancedGeneratorColourIsInTheUpdateTagAndClearsThere(
+            GameTestHelper helper) {
         var machine = place(helper);
         int before = machine.core().blockUpdatesSent();
         dye(machine, 1, DyeColor.RED, 1);
@@ -236,7 +238,8 @@ public final class AdvancedGeneratorDyeGameTests {
         var machine = placeItem(helper, player, named);
         assertColour(machine, DyeColor.LIME);
         helper.assertTrue(name.equals(machine.core().getCustomName()), "name before mining");
-        var last = AdvancedGeneratorCells.cellPos(machine.core().getBlockPos(), Direction.NORTH, 15);
+        var last =
+                AdvancedGeneratorCells.cellPos(machine.core().getBlockPos(), Direction.NORTH, 15);
         helper.assertTrue(player.gameMode.destroyBlock(last), "break unfinished generator");
         helper.assertTrue(
                 ItemStack.matches(takeChassis(helper, DyeColor.LIME), expected),
@@ -347,8 +350,10 @@ public final class AdvancedGeneratorDyeGameTests {
         machine.helper().assertTrue(dye.glass() == null, "dyed glass");
     }
 
-    private static void tool(AdvancedGeneratorFixtures machine, int cell, Item item, int remaining) {
-        var pos = AdvancedGeneratorCells.cellPos(machine.core().getBlockPos(), Direction.NORTH, cell);
+    private static void tool(
+            AdvancedGeneratorFixtures machine, int cell, Item item, int remaining) {
+        var pos =
+                AdvancedGeneratorCells.cellPos(machine.core().getBlockPos(), Direction.NORTH, cell);
         Direction face = cell % 2 == 0 ? Direction.WEST : Direction.EAST;
         var player = machine.player();
         var result = use(player, pos, face, item);

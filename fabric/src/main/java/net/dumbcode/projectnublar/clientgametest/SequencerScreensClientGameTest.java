@@ -448,8 +448,7 @@ public final class SequencerScreensClientGameTest implements FabricClientGameTes
             var state = SynthesisScene.frame(client);
             for (String light : List.of("helix_light", "helix_read_head")) {
                 require(
-                        !GuiProbe.hasSprite(
-                                client, state, Constants.modLoc("sequencer/" + light)),
+                        !GuiProbe.hasSprite(client, state, Constants.modLoc("sequencer/" + light)),
                         "The helix draws " + light + " with no sample");
             }
         });

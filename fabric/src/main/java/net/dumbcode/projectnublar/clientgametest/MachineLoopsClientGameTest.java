@@ -42,8 +42,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>The volume of the loop rises over 10 ticks. It is about half in the middle of the fade out
  *       and 0 at the end. Work that starts again during the fade raises the same loop. A break
  *       during the fade gives silence in the next tick.
- *   <li>The pitch of a advanced generator's loop is 0.95 with no load, 1.00 at half load and 1.05 at
- *       full load, and it moves by at most 0.01 in a tick, up and down.
+ *   <li>The pitch of a advanced generator's loop is 0.95 with no load, 1.00 at half load and 1.05
+ *       at full load, and it moves by at most 0.01 in a tick, up and down.
  * </ul>
  */
 public final class MachineLoopsClientGameTest implements FabricClientGameTest {
@@ -115,8 +115,7 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
                                 SequencerMachine.SLOT_DNA_INPUT,
                                 works ? SequencerMachine.rigSample() : ItemStack.EMPTY));
         site.context.waitFor(
-                client ->
-                        sequencer(client.level.getBlockEntity(SEQUENCER)).isActive() == works,
+                client -> sequencer(client.level.getBlockEntity(SEQUENCER)).isActive() == works,
                 SYNC_TIMEOUT_TICKS);
     }
 
@@ -263,8 +262,7 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
             burnOn(loops, generator);
             requirePitch(loops, HALF_LOAD_PITCH, "back at half load");
             site.server(level ->
-                    level.setBlockAndUpdate(
-                            load.getBlockPos(), Blocks.AIR.defaultBlockState()));
+                    level.setBlockAndUpdate(load.getBlockPos(), Blocks.AIR.defaultBlockState()));
             burnOn(loops, generator);
             requirePitch(loops, NO_LOAD_PITCH, "with no load again");
         }
@@ -294,8 +292,7 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
         }
         for (int i = 1; i < pitches.size(); i++) {
             require(
-                    Math.abs(pitches.get(i) - pitches.get(i - 1))
-                            <= MOST_PITCH_STEP + FLOAT_SLACK,
+                    Math.abs(pitches.get(i) - pitches.get(i - 1)) <= MOST_PITCH_STEP + FLOAT_SLACK,
                     "The pitch jumps " + when + ": " + pitches);
         }
         require(
@@ -331,7 +328,8 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
         }
 
         /** Returns the loop of the owner, or null. Client thread only. */
-        @Nullable WorkLoopSound playing(Minecraft client) {
+        @Nullable
+        WorkLoopSound playing(Minecraft client) {
             BlockEntity entity = client.level.getBlockEntity(this.owner);
             return entity == null ? null : WorkLoops.playing(entity);
         }
@@ -342,8 +340,7 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
                     this.sounds.stream()
                             .distinct()
                             .filter(sound ->
-                                    !sound.isStopped()
-                                            && client.getSoundManager().isActive(sound))
+                                    !sound.isStopped() && client.getSoundManager().isActive(sound))
                             .count();
         }
 
@@ -351,8 +348,7 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
             try {
                 this.site.context.waitFor(client -> playing(client) != null, BACK_TICKS);
             } catch (AssertionError timeout) {
-                throw new AssertionError(
-                        "No loop in " + BACK_TICKS + " ticks " + when, timeout);
+                throw new AssertionError("No loop in " + BACK_TICKS + " ticks " + when, timeout);
             }
             requireOne(when);
         }

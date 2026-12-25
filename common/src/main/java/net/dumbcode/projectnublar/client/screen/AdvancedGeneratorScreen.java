@@ -8,12 +8,12 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen.Parts;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
+import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu.BoltLook;
-import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
+import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.dumbcode.projectnublar.power.rule.BreakerRule;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
-import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenPosition;
@@ -27,12 +27,14 @@ import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Advanced Generator's four-slot screen (F1.11b). All places are in GUI pixels from the approved
- * frame's top left. The menu places the fuel slots, inventory and hotbar. Client thread only.
+ * The Advanced Generator's four-slot screen (F1.11b). All places are in GUI pixels from the
+ * approved frame's top left. The menu places the fuel slots, inventory and hotbar. Client thread
+ * only.
  */
 public final class AdvancedGeneratorScreen extends AbstractContainerScreen<AdvancedGeneratorMenu> {
     /** The compact load line. Its tooltip uses the generator's full line with FE/t. */
-    public static final String LOAD_READOUT_KEY = "gui.projectnublar.advanced_generator.load_readout";
+    public static final String LOAD_READOUT_KEY =
+            "gui.projectnublar.advanced_generator.load_readout";
 
     private static final int LINE_HEIGHT = 9;
     private static final int READOUT_X = 62;
@@ -70,7 +72,8 @@ public final class AdvancedGeneratorScreen extends AbstractContainerScreen<Advan
     private @Nullable StatusBarWidget energyBar;
 
     /** Opens the approved frame on the menu's synced values and the player's inventory. */
-    public AdvancedGeneratorScreen(AdvancedGeneratorMenu menu, Inventory inventory, Component title) {
+    public AdvancedGeneratorScreen(
+            AdvancedGeneratorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, FRAME.width(), FRAME.height());
         readout = new Readout(menu::value);
     }
@@ -279,10 +282,13 @@ public final class AdvancedGeneratorScreen extends AbstractContainerScreen<Advan
             }
             showingTrip = trip;
             shownSeconds = seconds;
-            String time = trip ? Long.toString(seconds) : AdvancedGeneratorDisplay.fuelTimeText(ticks);
+            String time =
+                    trip ? Long.toString(seconds) : AdvancedGeneratorDisplay.fuelTimeText(ticks);
             fuel =
                     Component.translatable(
-                            trip ? AdvancedGeneratorDisplay.TRIP_KEY : GeneratorBlockEntity.FUEL_KEY,
+                            trip
+                                    ? AdvancedGeneratorDisplay.TRIP_KEY
+                                    : GeneratorBlockEntity.FUEL_KEY,
                             new Object[] {time});
         }
 

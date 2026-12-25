@@ -245,8 +245,8 @@ public final class AdvancedGeneratorBlock extends GeneratorBlock {
     }
 
     /**
-     * Checks the footprint and the space the part adds on both sides without loading chunks.
-     * The server fits the part before it notifies neighbours. The caller handles the item and sound.
+     * Checks the footprint and the space the part adds on both sides without loading chunks. The
+     * server fits the part before it notifies neighbours. The caller handles the item and sound.
      */
     public static boolean tryAddPart(
             Level level, BlockPos core, BlockState base, int part, @Nullable Player player) {

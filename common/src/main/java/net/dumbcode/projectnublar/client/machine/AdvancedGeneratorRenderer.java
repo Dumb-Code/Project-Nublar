@@ -47,7 +47,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-/** The Advanced Generator's model, mechanical parts and live displays. Client render thread only. */
+/**
+ * The Advanced Generator's model, mechanical parts and live displays. Client render thread only.
+ */
 public final class AdvancedGeneratorRenderer
         extends GeoBlockRenderer<AdvancedGeneratorBlockEntity, BlockEntityRenderState> {
     private static final Identifier MODEL = Constants.modLoc("block/advanced_generator");
@@ -198,7 +200,8 @@ public final class AdvancedGeneratorRenderer
     }
 
     static boolean lit(int parts, Reading reading) {
-        return parts == AdvancedGeneratorParts.FULL_MASK && AdvancedGeneratorDisplay.powered(reading);
+        return parts == AdvancedGeneratorParts.FULL_MASK
+                && AdvancedGeneratorDisplay.powered(reading);
     }
 
     // A named door or fitting can belong to a different item from its parent.
@@ -366,7 +369,8 @@ public final class AdvancedGeneratorRenderer
             fuel = new Display(binding, "fuel");
             outputDigits = binding.bone("digits_output");
             overloadMeter =
-                    binding.raised("meter_output_overload", AdvancedGeneratorDisplay.OVERLOAD_METER_Z);
+                    binding.raised(
+                            "meter_output_overload", AdvancedGeneratorDisplay.OVERLOAD_METER_Z);
             boltOn = binding.bone("screen_bolt_on");
             boltPulse = binding.raised("screen_bolt_pulse", AdvancedGeneratorDisplay.BOLT_Z);
             boltOff = binding.raised("screen_bolt_off", AdvancedGeneratorDisplay.BOLT_Z);
@@ -496,8 +500,14 @@ public final class AdvancedGeneratorRenderer
                 pump.setRotZ((float) Math.toRadians(AdvancedGeneratorDisplay.pumpDegrees(reading)));
             }
 
-            float x = (float) Math.toRadians(AdvancedGeneratorDisplay.shakeXDegrees(reading, seconds));
-            float z = (float) Math.toRadians(AdvancedGeneratorDisplay.shakeZDegrees(reading, seconds));
+            float x =
+                    (float)
+                            Math.toRadians(
+                                    AdvancedGeneratorDisplay.shakeXDegrees(reading, seconds));
+            float z =
+                    (float)
+                            Math.toRadians(
+                                    AdvancedGeneratorDisplay.shakeZDegrees(reading, seconds));
             float lift = AdvancedGeneratorDisplay.doorLiftPixels(reading, seconds);
             if (body != null) {
                 body.setRotation(x, 0, z);

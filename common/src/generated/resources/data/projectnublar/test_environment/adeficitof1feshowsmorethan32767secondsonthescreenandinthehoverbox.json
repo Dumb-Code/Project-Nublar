@@ -1,5 +1,5 @@
 {
   "type": "projectnublar:common_config",
-  "path": "power.large_buffer_fe",
+  "path": "power.advanced_buffer_fe",
   "value": 10000000
 }

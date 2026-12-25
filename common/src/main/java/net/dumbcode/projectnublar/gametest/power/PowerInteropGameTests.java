@@ -9,8 +9,8 @@ import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeG
 import java.util.HashSet;
 import java.util.Set;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
-import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
+import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;

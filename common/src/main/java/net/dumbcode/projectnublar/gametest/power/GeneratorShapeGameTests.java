@@ -80,12 +80,24 @@ public final class GeneratorShapeGameTests {
 
         // Keep the pig inside the old collision to catch a check of the whole new machine.
         pig.setPos(onChassis);
-        checkFitting(placed, 3, ItemInit.ADVANCED_GENERATOR_POWER_RACK.get(),
-                toWorld(core, Direction.NORTH, 20, 16, -12), 7);
-        checkFitting(placed, 7, ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT.get(),
-                toWorld(core, Direction.NORTH, 20, 16, 8), 15);
-        checkFitting(placed, 15, ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get(),
-                toWorld(core, Direction.NORTH, 0, 16, 31), 31);
+        checkFitting(
+                placed,
+                3,
+                ItemInit.ADVANCED_GENERATOR_POWER_RACK.get(),
+                toWorld(core, Direction.NORTH, 20, 16, -12),
+                7);
+        checkFitting(
+                placed,
+                7,
+                ItemInit.ADVANCED_GENERATOR_BREAKER_UNIT.get(),
+                toWorld(core, Direction.NORTH, 20, 16, 8),
+                15);
+        checkFitting(
+                placed,
+                15,
+                ItemInit.ADVANCED_GENERATOR_CONTROL_CONSOLE.get(),
+                toWorld(core, Direction.NORTH, 0, 16, 31),
+                31);
         helper.succeed();
     }
 
@@ -106,13 +118,16 @@ public final class GeneratorShapeGameTests {
         var player = placed.player();
         var sent = ((RecordingPacketListener) player.connection).sent();
         int start = sent.size();
-        var result = placed.useAtWorldPosition(
-                placed.core().getBlockPos(), Direction.UP, new ItemStack(part, 2));
+        var result =
+                placed.useAtWorldPosition(
+                        placed.core().getBlockPos(), Direction.UP, new ItemStack(part, 2));
         helper.assertValueEqual(result, InteractionResult.FAIL, "obstructed " + part);
-        helper.assertTrue(ItemStack.matches(player.getMainHandItem(), new ItemStack(part, 2)),
+        helper.assertTrue(
+                ItemStack.matches(player.getMainHandItem(), new ItemStack(part, 2)),
                 "changed stack of " + part);
         for (var packet : sent.subList(start, sent.size())) {
-            helper.assertFalse(packet instanceof ClientboundSystemChatPacket chat && chat.overlay(),
+            helper.assertFalse(
+                    packet instanceof ClientboundSystemChatPacket chat && chat.overlay(),
                     "unexpected part warning for " + part);
         }
         checkParts(placed, mask);
@@ -121,9 +136,11 @@ public final class GeneratorShapeGameTests {
     private static void checkParts(AdvancedGeneratorFixtures placed, int mask) {
         var helper = placed.helper();
         for (int i = 0; i < 16; i++) {
-            var cell = AdvancedGeneratorCells.cellPos(placed.core().getBlockPos(), Direction.NORTH, i);
+            var cell =
+                    AdvancedGeneratorCells.cellPos(placed.core().getBlockPos(), Direction.NORTH, i);
             var state = helper.getLevel().getBlockState(cell);
-            helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.PARTS), mask, "cell " + i);
+            helper.assertValueEqual(
+                    state.getValue(AdvancedGeneratorBlock.PARTS), mask, "cell " + i);
         }
     }
 
@@ -166,7 +183,10 @@ public final class GeneratorShapeGameTests {
     }
 
     private static void checkChips(
-            GameTestHelper helper, RecordingPacketListener listener, BlockState state, Vec3 center) {
+            GameTestHelper helper,
+            RecordingPacketListener listener,
+            BlockState state,
+            Vec3 center) {
         int bursts = 0;
         for (var packet : listener.sent()) {
             if (packet instanceof ClientboundLevelParticlesPacket burst
@@ -175,10 +195,11 @@ public final class GeneratorShapeGameTests {
                 helper.assertValueEqual(chip.getType(), ParticleTypes.BLOCK, "chip type");
                 helper.assertValueEqual(chip.getState(), state, "chip block");
                 helper.assertValueEqual(burst.getCount(), 64, "chips");
-                helper.assertValueEqual(new Vec3(burst.getX(), burst.getY(), burst.getZ()),
-                        center, "chip centre");
+                helper.assertValueEqual(
+                        new Vec3(burst.getX(), burst.getY(), burst.getZ()), center, "chip centre");
             }
-            helper.assertFalse(packet instanceof ClientboundLevelEventPacket event
+            helper.assertFalse(
+                    packet instanceof ClientboundLevelEventPacket event
                             && event.getType() == LevelEvent.PARTICLES_DESTROY_BLOCK,
                     "extra break effect over the whole outline");
         }
@@ -186,14 +207,17 @@ public final class GeneratorShapeGameTests {
     }
 
     private static void checkBreakSound(
-            GameTestHelper helper, RecordingPacketListener listener, BlockState state, Vec3 center) {
+            GameTestHelper helper,
+            RecordingPacketListener listener,
+            BlockState state,
+            Vec3 center) {
         int sounds = 0;
         for (var packet : listener.sent()) {
             if (packet instanceof ClientboundSoundPacket sound
                     && sound.getSound().value() == state.getSoundType().getBreakSound()) {
                 sounds++;
-                helper.assertValueEqual(new Vec3(sound.getX(), sound.getY(), sound.getZ()),
-                        center, "sound centre");
+                helper.assertValueEqual(
+                        new Vec3(sound.getX(), sound.getY(), sound.getZ()), center, "sound centre");
             }
         }
         helper.assertValueEqual(sounds, 1, "break sounds");
@@ -212,7 +236,8 @@ public final class GeneratorShapeGameTests {
         for (int i = 0; i < 16; i++) {
             var pos = CORE.offset(i % 2, i / 8, -(i % 8 / 2));
             var state = helper.getBlockState(pos);
-            helper.assertValueEqual(state.getValue(AdvancedGeneratorBlock.CELL), i, "cell at " + pos);
+            helper.assertValueEqual(
+                    state.getValue(AdvancedGeneratorBlock.CELL), i, "cell at " + pos);
             helper.assertValueEqual(
                     state.getValue(AdvancedGeneratorBlock.PARTS), 1, "parts at " + pos);
             var world = helper.absolutePos(pos);

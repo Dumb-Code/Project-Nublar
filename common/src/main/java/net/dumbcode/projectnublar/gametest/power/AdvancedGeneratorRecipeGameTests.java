@@ -19,7 +19,9 @@ public final class AdvancedGeneratorRecipeGameTests {
         throw new AssertionError();
     }
 
-    /** Checks that the full grid crafts one Advanced Generator and a missing gold ingot stops it. */
+    /**
+     * Checks that the full grid crafts one Advanced Generator and a missing gold ingot stops it.
+     */
     public static void advancedGeneratorCraftsInAGrid(GameTestHelper helper) {
         var level = helper.getLevel();
         var recipes = level.recipeAccess();

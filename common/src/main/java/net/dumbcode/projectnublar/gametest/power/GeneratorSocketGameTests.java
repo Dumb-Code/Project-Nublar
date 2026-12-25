@@ -1,12 +1,12 @@
 package net.dumbcode.projectnublar.gametest.power;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
-import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
-import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.LEFT;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.RIGHT;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.socketNeighbour;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerNetworkGameTests.networkOf;
@@ -15,8 +15,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
+import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;

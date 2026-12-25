@@ -168,8 +168,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                                 + " look"));
     }
 
-    private static boolean showsIdleLook(
-            Level level, boolean powered, @Nullable DyeColor colour) {
+    private static boolean showsIdleLook(Level level, boolean powered, @Nullable DyeColor colour) {
         return level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
                 && sequencer.getBlockState().getValue(MachineBlock.ANIMATED) == (colour != null)
                 && !ScreenTimes.inPowerMotion(
