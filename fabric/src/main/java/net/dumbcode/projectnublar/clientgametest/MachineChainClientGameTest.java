@@ -231,6 +231,14 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
      * @return the Sequencer's master block entity
      */
     static SequencerBlockEntity placeSequencer(ServerLevel level, BlockPos master) {
+        SequencerBlockEntity machine = placeSequencerOnly(level, master);
+        level.setBlockAndUpdate(master.east(),
+                BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+        return machine;
+    }
+
+    /** Places just the assembled Sequencer for a lab with its own power. Server thread only. */
+    static SequencerBlockEntity placeSequencerOnly(ServerLevel level, BlockPos master) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
         float yaw = player.getYRot();
         ItemStack held = player.getMainHandItem();
@@ -244,7 +252,6 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         player.setYRot(yaw);
         require(level.getBlockEntity(master) instanceof SequencerBlockEntity,
                 "Missing the Sequencer at " + master);
-        level.setBlockAndUpdate(master.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         return (SequencerBlockEntity) level.getBlockEntity(master);
     }
 

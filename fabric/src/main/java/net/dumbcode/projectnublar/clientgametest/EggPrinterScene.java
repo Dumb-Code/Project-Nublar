@@ -269,17 +269,26 @@ final class EggPrinterScene {
      */
     void loadIdle(boolean powered, MachineDye dye) {
         load(Contents.idle(powered).dyed(dye));
-        await(printer ->
-                animated(printer) != dye.isNone()
-                        && printer.getBlockState().getValue(MachineBlock.POWERED) == powered
-                        && printer.isPowered() == powered
-                        && printer.eggShow() == EggShow.GHOST
-                        && printer.dye().equals(dye)
-                        && MachineDyeCache.client().dye(MASTER).equals(dye));
+        await(printer -> isIdle(printer, powered, dye));
         if (dye.isNone()) {
             awaitBlockModel();
         }
         settleChunks();
+    }
+
+    private static boolean isIdle(EggPrinterBlockEntity printer, boolean powered, MachineDye dye) {
+        if (printer.isPowered() != powered
+                || printer.eggShow() != EggShow.GHOST
+                || !printer.dye().equals(dye)
+                || !MachineDyeCache.client().dye(MASTER).equals(dye)) {
+            return false;
+        }
+        // The renderer reads live power. Only the still model updates the block's power flag.
+        if (!dye.isNone()) {
+            return animated(printer);
+        }
+        return !animated(printer)
+                && printer.getBlockState().getValue(MachineBlock.POWERED) == powered;
     }
 
     /**
@@ -647,7 +656,9 @@ final class EggPrinterScene {
     static void requireRendererAtRest(Minecraft client) {
         EggPrinterBlockEntity printer = printer(client.level);
         long now = client.level.getGameTime();
-        require(animated(printer), "The renderer stopped before the end of the working look");
+        require(
+                animated(printer) && Pictures.rendererDrawsBody(client, MASTER),
+                "The renderer stopped before the end of the working look");
         require(
                 printer.eggShow() == EggShow.GHOST
                         && !printer.clock(EggPrinterMachine.PRINT_TASK).running(),

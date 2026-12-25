@@ -225,17 +225,27 @@ public final class MachineLoopsClientGameTest implements FabricClientGameTest {
 
     private static void goAwayAndComeBack(Loops loops) {
         Site site = loops.site;
+        SequencerBlockEntity owner =
+                site.context.computeOnClient(client ->
+                        sequencer(client.level.getBlockEntity(SEQUENCER)));
+        site.context.runOnClient(client ->
+                require(
+                        !owner.isRemoved() && WorkLoops.playing(owner) != null,
+                        "No live Sequencer loop before leaving " + SEQUENCER));
         site.scene.input.stand(AWAY, AWAY.add(1, 1, 0));
-        site.context.waitFor(
-                client -> client.level.getBlockEntity(SEQUENCER) == null, SYNC_TIMEOUT_TICKS);
+        // The view can lose the chunk before the sound's owner is removed.
+        site.context.waitFor(client -> owner.isRemoved(), SYNC_TIMEOUT_TICKS);
         site.context.waitTick();
         site.context.runOnClient(client ->
-                require(loops.active(client) == 0, "The loop plays with the player far away"));
+                require(
+                        WorkLoops.playing(owner) == null && loops.active(client) == 0,
+                        "A loop survived the tick after removal at " + SEQUENCER));
         site.scene.input.stand(NEAR, Vec3.atCenterOf(SEQUENCER));
         site.context.waitFor(
                 client ->
                         client.level.getBlockEntity(SEQUENCER)
                                         instanceof SequencerBlockEntity machine
+                                && machine != owner
                                 && machine.isActive(),
                 SYNC_TIMEOUT_TICKS);
         loops.awaitOne("after the player came back");

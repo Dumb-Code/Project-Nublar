@@ -173,6 +173,7 @@ public final class EggPrinterPrintClientGameTest implements FabricClientGameTest
     /** Finds the needle and the platform on a dyed printer, which the renderer draws at rest. */
     private static Parts findParts(EggPrinterScene scene) {
         scene.loadIdle(true, ORANGE_GLASS);
+        scene.look(EggPrinterScene.CLOSED_BOX, EggPrinterScene.GHOST_VIEW);
         return scene.context.computeOnClient(client -> {
             EggPrinterScene.requireRendererAtRest(client);
             DrawnMachine printer = DrawnMachine.of(client, MASTER);
@@ -378,16 +379,18 @@ public final class EggPrinterPrintClientGameTest implements FabricClientGameTest
             require(modelTop(scene) < LID_HALF_UP, "The lid is open before the screen");
             double open;
             try (Restore _ = scene.openBehindWorld()) {
-                followLid(scene, 0, LID_TICKS, faces, prefix, flash);
+                followLid(scene, 0, LID_TICKS, faces, prefix, flash, dye);
                 open = modelTop(scene);
             }
-            followLid(scene, LID_TICKS, LID_TICKS + LID_SHUT_TICKS, faces, prefix, flash);
+            followLid(scene, LID_TICKS, LID_TICKS + LID_SHUT_TICKS, faces, prefix, flash, dye);
             require(
                     open > LID_HALF_UP && modelTop(scene) < LID_HALF_UP,
                     "The lid did not open and shut: " + open + ", then " + modelTop(scene));
         }
         if (dye.isNone()) {
             scene.awaitBlockModel();
+        } else {
+            scene.context.runOnClient(EggPrinterScene::requireRendererAtRest);
         }
     }
 
@@ -403,21 +406,36 @@ public final class EggPrinterPrintClientGameTest implements FabricClientGameTest
     }
 
     private static void followLid(
-            EggPrinterScene scene, int from, int to, int faces, String prefix, FlashMeter flash) {
+            EggPrinterScene scene,
+            int from,
+            int to,
+            int faces,
+            String prefix,
+            FlashMeter flash,
+            MachineDye dye) {
         for (int tick = from; tick < to; tick++) {
             String name = String.format(Locale.ROOT, "%s_%02d", prefix, tick);
-            scene.context.runOnClient(client -> {
-                int ghost = EggPrinterScene.ghostFaces(client);
-                require(ghost == faces, name + ": the ghost has " + ghost + " faces, not " + faces);
-                boolean orange = EggPrinterScene.printer(client.level).dye().equals(ORANGE_GLASS);
-                int glass = DrawnMachine.of(client, MASTER).passes("egg_printer_glass_mask");
-                require(
-                        glass == (orange ? 1 : 0),
-                        name + ": the coloured glass is drawn " + glass + " times");
-            });
+            scene.context.runOnClient(client -> checkLidFrame(client, name, dye, faces));
             flash.add(name, Pictures.read(scene.processor.capture(name)));
             scene.frames.step(1);
         }
+    }
+
+    private static void checkLidFrame(Minecraft client, String name, MachineDye dye, int faces) {
+        var printer = EggPrinterScene.printer(client.level);
+        require(printer.isPowered(), name + " lost power");
+        require(printer.dye().equals(dye), name + " expected " + dye + ", got " + printer.dye());
+        if (!dye.isNone()) {
+            require(
+                    EggPrinterScene.animated(printer) && Pictures.rendererDrawsBody(client, MASTER),
+                    name + " lost the dyed body");
+        }
+        int ghost = EggPrinterScene.ghostFaces(client);
+        require(ghost == faces, name + ": the ghost has " + ghost + " faces, not " + faces);
+        int glass = DrawnMachine.of(client, MASTER).passes("egg_printer_glass_mask");
+        require(
+                glass == (dye.equals(ORANGE_GLASS) ? 1 : 0),
+                name + ": the coloured glass is drawn " + glass + " times");
     }
 
     private static FlashMeter flashMeter(EggPrinterScene scene, AABB box) {

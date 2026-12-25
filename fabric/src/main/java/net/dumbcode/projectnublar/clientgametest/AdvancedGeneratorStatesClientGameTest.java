@@ -377,9 +377,13 @@ public final class AdvancedGeneratorStatesClientGameTest implements FabricClient
         final EggScene scene;
 
         Site(ClientGameTestContext context, TestSingleplayerContext world) {
-            this.context = context;
-            this.world = world;
-            this.scene = new EggScene(context, world);
+            this(new EggScene(context, world));
+        }
+
+        Site(EggScene scene) {
+            this.context = scene.context;
+            this.world = scene.world;
+            this.scene = scene;
             this.scene.input.command("time set noon");
         }
 

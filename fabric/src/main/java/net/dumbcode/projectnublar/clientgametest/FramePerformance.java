@@ -451,6 +451,45 @@ final class FramePerformance implements AutoCloseable {
         });
     }
 
+    /** A snapshot of one stage. The test owns the sorted copy after the stage ends. */
+    static final class FrameSample {
+        private final long[] nanos;
+        final int ticked;
+        final int lowestLimit;
+
+        private FrameSample(Stage stage) {
+            this.nanos = Stage.sorted(stage.whole, stage.frames);
+            this.ticked = stage.ticked;
+            this.lowestLimit = stage.lowestLimit;
+        }
+
+        int count() {
+            return this.nanos.length;
+        }
+
+        long nanos(int index) {
+            return this.nanos[index];
+        }
+
+        long p99Nanos() {
+            return nanos(Stage.place(99, count()));
+        }
+
+        boolean hasFrameLimit() {
+            return this.lowestLimit < UNLIMITED;
+        }
+    }
+
+    /** Ends a stage and takes both the frame times and the tick count on the client thread. */
+    FrameSample finishFrameNanos() {
+        return this.context.computeOnClient(_ -> {
+            Stage ended = this.stage;
+            this.stage = null;
+            require(ended != null && ended.frames > 0, "No stage ran");
+            return new FrameSample(ended);
+        });
+    }
+
     /** Ends the stage with no line. */
     void drop() {
         this.context.runOnClient(_ -> this.stage = null);

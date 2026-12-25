@@ -3,6 +3,9 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -13,6 +16,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.CentredSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -21,6 +25,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.jetbrains.annotations.Nullable;
@@ -43,13 +48,12 @@ import org.lwjgl.glfw.GLFW;
  *       view.
  *   <li>{@code f114_window_inspect}: the large animal with "Back" at the top left, and no donor
  *       rows.
- *   <li>{@code f114_donor_name_tip}: the row of the donor "Elder Guardian" has the focus and shows
- *       its name cut, with three points. The tooltip right over or under the row has the whole name
- *       and lies inside the window.
+ *   <li>{@code f114_donor_name_tip}: the focused Tropical Fish row shows a cut name in the wide
+ *       font. The tooltip above or below the row shows the whole name inside the window.
  * </ul>
  */
 public final class SequencerWindowsClientGameTest implements FabricClientGameTest {
-    private static final EntityType<?> LONG_NAMED = EntityTypes.ELDER_GUARDIAN;
+    private static final EntityType<?> LONG_NAMED = EntityTypes.TROPICAL_FISH;
 
     /**
      * The donors in the order of the animal picker, which sorts them by name: Camel, Cow, Turtle,
@@ -66,9 +70,6 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
 
     private static final int MOUSE_ROW = 0;
     private static final int DONOR_SHARE = 10;
-
-    /** The donor rows: the base, then the donors, then "+ Add donor". */
-    private static final int ADD_ROW = 2;
 
     private static final int MOST_TABS = 40;
 
@@ -90,20 +91,24 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
                                 Playtest.driveWith(ON_THE_DRIVE.toArray(EntityType<?>[]::new)),
                                 base,
                                 1.0);
-                test.place(drive, Playtest.genome(base, LONG_NAMED, DONOR_SHARE));
+                test.place(
+                        Playtest.sample(drive, LONG_NAMED, 1.0),
+                        Playtest.genome(base, LONG_NAMED, DONOR_SHARE));
                 for (Window window : Window.values()) {
                     closeWith(test, window, GLFW.GLFW_KEY_ESCAPE, true);
                 }
-                nameTip(test);
+                nameTipWithWideFont(test);
                 try (Restore _ = inventoryKeyOnSpace(context)) {
                     for (Window window : Window.values()) {
                         closeWith(test, window, GLFW.GLFW_KEY_SPACE, false);
                     }
-                    // The server takes a pick only when each donor is on the drive.
+                    // Restore the four donors in the order used by the Enter and mouse checks.
                     test.load(drive, Playtest.genome(base, IN_THE_MIX, DONOR_SHARE));
                     pickWithEnterAndMouse(test);
                 }
             }
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot prepare or remove the wide font", exception);
         }
     }
 
@@ -125,8 +130,8 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
         PICKER {
             @Override
             void open(Playtest test) {
-                test.openEdit();
-                test.addDonor(ADD_ROW);
+                openEdit(test, LONG_NAMED);
+                clickAddDonor(test);
             }
 
             @Override
@@ -137,7 +142,7 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
         GENE {
             @Override
             void open(Playtest test) {
-                test.openEdit();
+                openEdit(test, LONG_NAMED);
                 test.named("Advanced");
                 test.gene(GeneInit.THIRST.get());
             }
@@ -150,7 +155,7 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
         INSPECT {
             @Override
             void open(Playtest test) {
-                test.openEdit();
+                openEdit(test, LONG_NAMED);
                 test.click(test.box("PreviewInspectButton"));
             }
 
@@ -166,6 +171,31 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
 
         /** Returns true while the frame shows the window. Client thread only. */
         abstract boolean isOpen(Minecraft client);
+    }
+
+    private static void openEdit(Playtest test, EntityType<?> donor) {
+        test.openEdit();
+        test.syncGenome(hasDonors(donor));
+        // Edit can show a clean base even when the stored genome still lists the donor.
+        test.context.runOnClient(client -> donorRow(client, donor.getDescription().getString()));
+    }
+
+    /** Finds a visible row by its full label, even when the drawn name is cut. */
+    private static AbstractWidget donorRow(Minecraft client, String label) {
+        for (var widget : Playtest.widgets(client, AbstractWidget.class)) {
+            if (widget.getClass().getSimpleName().equals("DonorRowWidget")
+                    && widget.getMessage().getString().startsWith(label)) {
+                return widget;
+            }
+        }
+        throw new IllegalStateException("Missing visible donor row for " + label);
+    }
+
+    private static void clickAddDonor(Playtest test) {
+        var box =
+                test.context.computeOnClient(client ->
+                        donorRow(client, "Add donor (").getRectangle());
+        test.click(box);
     }
 
     private static void closeWith(Playtest test, Window window, int key, boolean picture) {
@@ -210,7 +240,8 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
 
     /** With the inventory key on Space, Enter picks the row of the keys and a click its own row. */
     private static void pickWithEnterAndMouse(Playtest test) {
-        Window.PICKER.open(test);
+        openEdit(test, IN_THE_MIX);
+        clickAddDonor(test);
         test.context.waitFor(Window.PICKER::isOpen);
         // No row has the keys at first, so the first press goes to the row at the top.
         for (int row = 0; row <= ENTER_ROW; row++) {
@@ -220,7 +251,7 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
         test.context.waitFor(client -> !Window.PICKER.isOpen(client));
         test.syncGenome(hasDonors(IN_THE_MIX, ON_THE_DRIVE.get(ENTER_ROW)));
 
-        test.addDonor(ADD_ROW + 1);
+        clickAddDonor(test);
         test.context.waitFor(Window.PICKER::isOpen);
         test.clickPickerRow(MOUSE_ROW);
         test.syncGenome(
@@ -238,14 +269,36 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
                         .equals(wanted);
     }
 
+    /** The ordinary font fits Tropical Fish in the donor row. The wide font cuts it. */
+    private static void nameTipWithWideFont(Playtest test) throws IOException {
+        ClientGameTestContext context = test.context;
+        List<String> before =
+                context.computeOnClient(
+                        client -> List.copyOf(client.getResourcePackRepository().getSelectedIds()));
+        Path pack = context.computeOnClient(MachineWideFontClientGameTest::writePack);
+        try {
+            MachineWideFontClientGameTest.reload(context, before, "file/" + pack.getFileName());
+            nameTip(test);
+        } finally {
+            try {
+                MachineWideFontClientGameTest.reload(context, before, "");
+            } finally {
+                Files.deleteIfExists(pack);
+            }
+        }
+    }
+
     /** Audit 843: Tab goes to the row whose name is cut, and the tooltip has the whole name. */
     private static void nameTip(Playtest test) {
-        String name = LONG_NAMED.getDescription().getString();
-        test.openEdit();
+        String name =
+                test.context.computeOnClient(client -> LONG_NAMED.getDescription().getString());
+        openEdit(test, LONG_NAMED);
         test.fixture.pointAtGui(SequencerPlayer.AWAY.x(), SequencerPlayer.AWAY.y());
         test.context.waitTick();
-        test.context.runOnClient(client ->
-                require(tip(client, name) == null, "The whole name shows without the focus"));
+        test.context.runOnClient(client -> {
+            require(tip(client, name) == null, "The whole name shows without the focus");
+            requireCutName(client, name);
+        });
         int tabs = 0;
         while (test.context.computeOnClient(client -> tip(client, name)) == null) {
             require(tabs < MOST_TABS, "Tab never shows the whole name " + name);
@@ -255,9 +308,7 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
         test.context.runOnClient(client -> {
             var screen = Playtest.screen(client);
             var focused = screen.getFocused();
-            require(
-                    focused != null && focused.getClass().getSimpleName().equals("DonorRowWidget"),
-                    "The name shows with the focus on " + focused);
+            require(focused == donorRow(client, name), "The name shows with focus on " + focused);
             DrawnText tip = tip(client, name);
             var row = focused.getRectangle();
             require(
@@ -275,6 +326,21 @@ public final class SequencerWindowsClientGameTest implements FabricClientGameTes
         test.context.runOnClient(client ->
                 require(tip(client, name) == null, "The tooltip stays when the focus leaves"));
         test.close();
+    }
+
+    private static void requireCutName(Minecraft client, String name) {
+        var row = donorRow(client, name).getRectangle();
+        for (DrawnText line : Playtest.frame(client).texts()) {
+            String text = line.value();
+            int end = text.length() - TextFit.ELLIPSIS.length();
+            if (row.containsPoint(line.x(), line.y())
+                    && text.endsWith(TextFit.ELLIPSIS)
+                    && end > 0
+                    && name.startsWith(text.substring(0, end))) {
+                return;
+            }
+        }
+        throw new IllegalStateException("The donor row did not cut " + name);
     }
 
     /** Returns the drawn line that starts with the whole name, or null. Client thread only. */
