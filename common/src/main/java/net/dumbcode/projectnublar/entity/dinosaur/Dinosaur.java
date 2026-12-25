@@ -268,7 +268,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     // definition made in another class (it stops the game in development). The game numbers these values in the
     // order they are defined here, from DINO_DATA down to REVERSING, and the server and every client
     // must give each value the same number. Do not move or reorder them; add a new value only after the last one.
-    // DinosaurSyncedDataOrderTest pins this order.
     public static EntityDataAccessor<DinoData> DINO_DATA = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.DINO_DATA);
 
     public static EntityDataAccessor<Optional<UUID>> DINO_FAMILY_UUID = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.OPTIONAL_UUID);

@@ -32,6 +32,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -171,7 +172,20 @@ public final class MachineBreakClientGameTest implements FabricClientGameTest {
 
     private static void placePrinter(PlayerInput input, BlockPos core) {
         Vec3 feet = Vec3.atBottomCenterOf(core).add(0, 0, -STAND_OFF_BLOCKS);
-        EggPrinterChipClientGameTest.assemble(input, core, feet, Map.of());
+        Map<Integer, ItemStack> items = new HashMap<>();
+        var parts = BlockInit.EGG_PRINTER.partItems();
+        for (int i = 0; i < parts.size(); i++) {
+            items.put(i, new ItemStack(parts.get(i).get()));
+        }
+        input.give(items);
+        input.select(0);
+        input.useOn(feet, core.below(), Direction.UP);
+        // The front foot remains a target while the body is missing.
+        Vec3 foot = Vec3.atBottomCenterOf(core).add(0.15, 0.12, -0.5);
+        for (int i = 1; i < parts.size(); i++) {
+            input.select(i);
+            input.useAt(feet, foot, hit -> hit.getBlockPos().equals(core));
+        }
         input.context.waitFor(
                 client -> client.level.getBlockState(core).is(BlockInit.EGG_PRINTER.block().get()));
     }

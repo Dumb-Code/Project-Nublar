@@ -6,7 +6,6 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;

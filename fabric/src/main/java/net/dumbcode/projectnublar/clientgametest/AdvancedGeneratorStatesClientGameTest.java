@@ -604,7 +604,7 @@ public final class AdvancedGeneratorStatesClientGameTest implements FabricClient
 
         private void expect(BlockPos core, List<String> words, int stored, int output) {
             this.context.runOnClient(client -> {
-                List<String> lines = GeneratorHoverClientGameTest.hoverLines(client, core);
+                List<String> lines = GeneratorLookClientGameTest.hoverLines(client, core);
                 Reading reading = reading(client, core);
                 int shownStored = AdvancedGeneratorDisplay.storedNumber(reading);
                 int shownOutput = AdvancedGeneratorDisplay.outputNumber(reading);

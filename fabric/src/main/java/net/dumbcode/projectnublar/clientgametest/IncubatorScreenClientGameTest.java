@@ -31,7 +31,6 @@ import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -58,7 +57,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.gui.TiledBlitRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.Util;
@@ -249,9 +250,7 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
                                 && GuiProbe.hasSprite(client, state, MachineSprites.STATUS_BAR),
                         "Energy bar missing from the left edge");
                 int pixels =
-                        MachineStatusBarClientGameTest.fillSpans(client, state).stream()
-                                .mapToInt(span -> span[1] - span[0])
-                                .sum();
+                        fillSpans(client, state).stream().mapToInt(span -> span[1] - span[0]).sum();
                 int energy = screen.getMenu().data(MachineMenu.DATA_ENERGY_PER_MILLE);
                 require(
                         pixels == energy * 216 / 1000,
@@ -992,5 +991,31 @@ public final class IncubatorScreenClientGameTest implements FabricClientGameTest
         require(
                 GuiProbe.hasSprite(client, frame, Constants.modLoc("incubator/" + name)),
                 "Missing Incubator sprite " + name);
+    }
+
+    /**
+     * Returns the vertical spans {y0, y1} of the green fill. The fill sprite tiles, so it is drawn
+     * as a {@link TiledBlitRenderState}, not a plain blit; both kinds count.
+     */
+    private static List<int[]> fillSpans(Minecraft client, GuiRenderState state) {
+        var atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        var sprite = atlas.getSprite(MachineSprites.STATUS_BAR_FILL);
+        List<int[]> spans = new ArrayList<>();
+        for (var blit : GuiProbe.blits(client, state, MachineSprites.STATUS_BAR_FILL)) {
+            spans.add(new int[] {blit.y0(), blit.y1()});
+        }
+        state.forEachElement(
+                element -> {
+                    if (element instanceof TiledBlitRenderState tile
+                            && tile.textureSetup().texure0() == atlas.getTextureView()
+                            && tile.u0() >= sprite.getU0()
+                            && tile.u1() <= sprite.getU1()
+                            && tile.v0() >= sprite.getV0()
+                            && tile.v1() <= sprite.getV1()) {
+                        spans.add(new int[] {tile.y0(), tile.y1()});
+                    }
+                },
+                GuiRenderState.TraverseRange.ALL);
+        return spans;
     }
 }

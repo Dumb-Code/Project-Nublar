@@ -64,7 +64,7 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
             require(demand > 0, "The meter preview requires nonzero generator output");
             world.getServer()
                     .runOnServer(server ->
-                            StarterLabClientGameTest.consumer(server.overworld(), LOAD)
+                            GeneratorLookClientGameTest.consumer(server.overworld(), LOAD)
                                     .setRatedDrawFePerTick(demand));
             scene.machines.use(GENERATOR, Direction.NORTH);
             context.waitForScreen(GeneratorScreen.class);

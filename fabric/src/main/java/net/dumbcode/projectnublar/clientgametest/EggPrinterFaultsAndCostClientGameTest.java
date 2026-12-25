@@ -23,7 +23,6 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest.CaseResult;
 import net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest.FrameClock;
 import net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest.FrameWindow;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.Pictures.PixelBox;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;

@@ -11,8 +11,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
+import net.dumbcode.projectnublar.clientgametest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus;
@@ -302,7 +301,7 @@ final class ProcessorFrame {
 
     /** Requires this frame's tooltip in the Nublar hover frame, not in the vanilla one. */
     void requireHoverFrame(String what) {
-        MachineScreenClientGameTest.requireHoverFrame(this.client, this.state, what);
+        GuiProbe.requireHoverFrame(this.client, this.state, what);
     }
 
     /** Requires that nothing lies right of the panel: a fault shows no tab there (D531). */

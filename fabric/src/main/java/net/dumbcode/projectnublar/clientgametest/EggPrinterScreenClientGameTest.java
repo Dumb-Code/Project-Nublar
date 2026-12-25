@@ -15,7 +15,6 @@ import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.clientgametest.EggPrinterScene.Contents;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;

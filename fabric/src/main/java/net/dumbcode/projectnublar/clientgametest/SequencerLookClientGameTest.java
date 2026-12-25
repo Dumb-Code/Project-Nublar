@@ -10,7 +10,6 @@ import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.client.sequencer.SequencerScreenState;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;

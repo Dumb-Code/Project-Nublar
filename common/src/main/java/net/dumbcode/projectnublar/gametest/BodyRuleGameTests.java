@@ -695,10 +695,7 @@ public final class BodyRuleGameTests {
 
     // The need values and the status bytes.
 
-    /**
-     * A change of a need value writes no synced value, so no client gets it. The names of all
-     * synced values are in the unit test {@code DinosaurSyncedDataOrderTest}.
-     */
+    /** A change of a need value writes no synced value, so no client gets it. */
     public static void theTwelveNeedAccessorsAreGone(GameTestHelper helper) {
         RecordingRaptor raptor = recording(helper, 1);
         raptor.forgetWrites();

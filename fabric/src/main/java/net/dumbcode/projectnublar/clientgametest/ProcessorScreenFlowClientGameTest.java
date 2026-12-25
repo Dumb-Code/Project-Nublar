@@ -16,7 +16,6 @@ import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Chip;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Label;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;

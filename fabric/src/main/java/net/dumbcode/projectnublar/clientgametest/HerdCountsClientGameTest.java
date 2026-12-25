@@ -63,7 +63,7 @@ import org.jetbrains.annotations.Nullable;
 public final class HerdCountsClientGameTest implements FabricClientGameTest {
     private static final WindowSize WINDOW = new WindowSize(1280, 720, 2);
 
-    /** The ground below the camera, as in {@link ColourReferenceClientGameTest}. */
+    /** The ground below the camera. */
     private static final Vec3 HERD_GROUND = new Vec3(8.5, EggScene.FLOOR_Y, -28);
 
     /** The picture of the same herds before the bake. It is in no jar and in no commit. */

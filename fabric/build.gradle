@@ -71,7 +71,6 @@ loom {
             systemProperties.put('nublar.clientgametest.only', clientGameTests)
             // The vehicle scenes in a regular world with every graphics option at its most.
             systemProperties.put('nublar.clientgametest.regular', providers.gradleProperty('clientGameTestRegular').orElse('false'))
-            systemProperties.put('nublar.clientgametest.references', providers.gradleProperty('clientGameTestReferences').orElse('compare'))
         }
     }
 }

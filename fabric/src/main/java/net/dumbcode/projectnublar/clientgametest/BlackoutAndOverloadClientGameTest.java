@@ -10,9 +10,8 @@ import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.screen.AdvancedGeneratorScreen;
 import net.dumbcode.projectnublar.clientgametest.AdvancedGeneratorStatesClientGameTest.Site;
+import net.dumbcode.projectnublar.clientgametest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.PlayerInput.GuiPoint;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -248,7 +247,7 @@ public final class BlackoutAndOverloadClientGameTest implements FabricClientGame
     }
 
     private static TestConsumerBlockEntity consumer(BlockGetter level) {
-        return StarterLabClientGameTest.consumer(level, BIG_LOAD);
+        return GeneratorLookClientGameTest.consumer(level, BIG_LOAD);
     }
 
     private static MachineBlockEntity machine(BlockGetter level, BlockPos pos) {
@@ -318,11 +317,9 @@ public final class BlackoutAndOverloadClientGameTest implements FabricClientGame
             site.scene.input.closeScreen();
         }
         aim(site);
-        site.context.waitFor(
-                client -> !GeneratorHoverClientGameTest.hudText(client).isEmpty(), TIMEOUT_TICKS);
+        site.context.waitFor(client -> !GuiProbe.hudText(client).isEmpty(), TIMEOUT_TICKS);
         startOverload(site, generator, load);
-        site.context.waitFor(
-                client -> GeneratorHoverClientGameTest.hudText(client).contains(HOVER_TRIP));
+        site.context.waitFor(client -> GuiProbe.hudText(client).contains(HOVER_TRIP));
         site.scene.processor.capture("f114_overload_hover");
         site.thaw();
     }
@@ -335,7 +332,7 @@ public final class BlackoutAndOverloadClientGameTest implements FabricClientGame
             load.setRatedDrawFePerTick(TOO_MUCH_FE);
         });
         site.context.waitFor(client ->
-                GeneratorHoverClientGameTest.hoverLines(client, ADVANCED).stream()
+                GeneratorLookClientGameTest.hoverLines(client, ADVANCED).stream()
                         .anyMatch(line -> line.startsWith("Overload: trips in ")));
         if (site.context.computeOnClient(client -> client.gui.screen() != null)) {
             site.context.waitFor(client ->

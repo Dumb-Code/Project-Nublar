@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.gametest.power.TestConsumerBlockEntity;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -108,6 +109,20 @@ public final class GeneratorLookClientGameTest implements FabricClientGameTest {
                 level.getBlockEntity(pos) instanceof GeneratorBlockEntity,
                 "Missing generator block entity at " + pos);
         return (GeneratorBlockEntity) level.getBlockEntity(pos);
+    }
+
+    static TestConsumerBlockEntity consumer(BlockGetter level, BlockPos pos) {
+        require(
+                level.getBlockEntity(pos) instanceof TestConsumerBlockEntity,
+                "Missing consumer block entity at " + pos);
+        return (TestConsumerBlockEntity) level.getBlockEntity(pos);
+    }
+
+    static List<String> hoverLines(Minecraft client, BlockPos pos) {
+        List<String> lines = new ArrayList<>();
+        generator(client.level, pos)
+                .addHoverLines(line -> lines.add(line.getString()), client.level.getGameTime());
+        return List.copyOf(lines);
     }
 
     static boolean hasLight(Minecraft client, BlockPos pos, int light) {

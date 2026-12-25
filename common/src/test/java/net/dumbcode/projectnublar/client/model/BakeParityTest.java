@@ -53,8 +53,8 @@ import org.junit.jupiter.api.Test;
  * layer of the species' list in its place, a solid colour layer two times and any other one once.
  * The test lays these passes itself, from the shipped files, with the blending of the frame buffer.
  *
- * <p>The colours are those of the reference pictures ({@code ColourReferenceClientGameTest}): every
- * colour layer has one, one layer is half clear and one has a tint strength of 0.
+ * <p>The colours are those of the reference pictures: every colour layer has one, one layer is half
+ * clear and one has a tint strength of 0.
  */
 class BakeParityTest {
     private static final Map<String, List<Animal>> ANIMALS = animals();

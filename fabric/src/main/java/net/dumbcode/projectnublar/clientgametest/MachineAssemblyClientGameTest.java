@@ -86,7 +86,7 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
                 String expected = Component.translatable(MachineBlock.PART_FIRST_KEY,
                         Component.translatable(partStack(TestMachine.TOP).getItem()
                                 .getDescriptionId())).getString();
-                require(MachineScreenClientGameTest.GuiProbe.text(state).stream()
+                require(GuiProbe.text(state).stream()
                                 .anyMatch(text -> text.value().equals(expected)),
                         "The unfinished machine did not tell the player to add the top");
             });

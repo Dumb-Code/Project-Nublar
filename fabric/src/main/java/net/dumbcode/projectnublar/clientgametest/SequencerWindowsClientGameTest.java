@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.clientgametest.EditGatesClientGameTest.Playtest;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
+import net.dumbcode.projectnublar.clientgametest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.CentredSlider;

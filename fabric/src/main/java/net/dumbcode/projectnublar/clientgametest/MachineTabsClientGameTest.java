@@ -8,7 +8,6 @@ import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.printer.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
-import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -163,7 +162,7 @@ public final class MachineTabsClientGameTest implements FabricClientGameTest {
             String expected = Component.translatable(TabBarWidget.TOO_FAR_KEY).getString();
             require(GuiProbe.text(state).stream().anyMatch(text -> text.value().equals(expected)),
                     "The out-of-reach machine does not show the Too far tooltip");
-            MachineScreenClientGameTest.requireHoverFrame(client, state, "The Too far tooltip");
+            GuiProbe.requireHoverFrame(client, state, "The Too far tooltip");
         });
         fixture.capture("f110_p05_too_far");
         var selected = context.computeOnClient(Fixture::screen);
