@@ -70,8 +70,8 @@ public final class StatusDisplay {
     private static final double LIFT_BLOCKS = 0.5;
     /**
      * How far the panel draws nearer to the camera than its place, in blocks. It is smaller by the
-     * same share, so the picture stays the same, and the fault smoke of a row of machines is
-     * always behind the panels. Not more than 1: a wall right before the machine still hides it.
+     * same share, so the picture stays the same, and seen from the front the fault smoke of a row
+     * of machines is behind the panels. Not more than 1: a wall right before the machine still hides it.
      */
     private static final double NEARER_BLOCKS = 1;
     /** The visible ring of the {@code status_panel} frame: its outline and its edge row. */

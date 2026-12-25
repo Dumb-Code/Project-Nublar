@@ -113,7 +113,7 @@ final class FaultSmoke {
         var players = level.players();
         for (int i = 0; i < players.size(); i++) {
             var player = players.get(i);
-            send(master, far, player.getX(), player.getEyeY(), player.getZ(),
+            send(master, far, facing, player.getX(), player.getEyeY(), player.getZ(),
                     (x, y, z, count, spreadX, spreadY, spreadZ, speed) ->
                             level.sendParticles(player, ParticleTypes.LARGE_SMOKE, false, false,
                                     x, y, z, count, spreadX, spreadY, spreadZ, speed));
@@ -121,11 +121,12 @@ final class FaultSmoke {
     }
 
     /**
-     * Places the puff to the viewer's right, away from the left-aligned bars, and exactly along a
-     * side of the machine. So it stays in the line of a row of machines and out of a wall behind
-     * them, and the panels, which draw a little nearer to the player, hide it.
+     * Places the puff along the front of the machine, to the viewer's right and so away from the
+     * left-aligned bars. It stays in the line of a row of machines and out of a wall behind them.
+     * The panels draw a little nearer to the player and hide it, seen from the front up to about 30
+     * degrees to a side. Seen along the front, the puff is on the far side of the machine.
      */
-    static void send(BlockPos master, BlockPos far, double eyeX, double eyeY, double eyeZ,
+    static void send(BlockPos master, BlockPos far, Direction facing, double eyeX, double eyeY, double eyeZ,
             PuffSink particles) {
         double x = (master.getX() + far.getX() + 1) / 2.0;
         double z = (master.getZ() + far.getZ() + 1) / 2.0;
@@ -133,9 +134,10 @@ final class FaultSmoke {
         double dx = x - eyeX;
         double dz = z - eyeZ;
         double across = Math.hypot(dx, dz);
-        boolean alongX = Math.abs(dz) >= Math.abs(dx);
-        double rightX = alongX ? Math.copySign(1, -dz) : 0;
-        double rightZ = alongX ? 0 : Math.copySign(1, dx);
+        boolean alongX = facing.getAxis() == Direction.Axis.Z;
+        double toRight = alongX ? -dz : dx;
+        double away = alongX ? dx : dz;
+        double way = Math.copySign(1, Math.abs(toRight) >= across / 2 ? toRight : away);
 
         int side = alongX ? far.getX() - master.getX() : far.getZ() - master.getZ();
         double edge = (Math.abs(side) + 1) / 2.0;
@@ -143,7 +145,8 @@ final class FaultSmoke {
                 Math.abs(top + HEIGHT_ABOVE_TOP - eyeY));
         double halfPanel = Math.hypot(across, rise) * HALF_WIDTH_PER_BLOCK;
         double offset = Math.min(halfPanel + PARTICLE_RADIUS, edge + MAX_GAP);
-        particles.send(x + rightX * offset, top + HEIGHT_ABOVE_TOP, z + rightZ * offset,
+        particles.send(x + (alongX ? way * offset : 0), top + HEIGHT_ABOVE_TOP,
+                z + (alongX ? 0 : way * offset),
                 PARTICLES_PER_PUFF, 0, 0, 0, PUFF_SPEED);
     }
 
