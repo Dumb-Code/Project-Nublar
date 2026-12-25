@@ -260,7 +260,7 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 
 ### Animations
 
-- **Source:** the artist's files of 2026-12-16 (REPO c67aa6e), dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel (female) and tyrannosaurus_adult_ember.bbmodel (male), exported from Blockbench.
+- **Source:** the artist's files of 2026-12-16 and 2026-12-25 (REPO 1f9e098), dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel (female) and tyrannosaurus_adult_ember.bbmodel (male), exported from Blockbench.
 - **Mod clip files:** MOD/animations/entity/tyrannosaurus_rex.animation.json and tyrannosaurus_rex_male.animation.json, 35 clips each. The rows name every clip with its length. "Plays today" names when the game uses it; "No use yet" waits for F2.10 or F2.21.
 - **REPO clip file ("rex file"), older:** dinosaurs/tyrannosaurus/animations/blockbench/rex.animations.json.
 
