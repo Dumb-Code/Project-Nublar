@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +18,8 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NearestBlock;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -32,10 +35,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -117,6 +123,11 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
 
     // The herd stops for as long as in the acceptance line of F2.13, and then all scan again.
     private static final int STOP_TICKS = 200;
+
+    // The dearest search: high in the air, where the sections hold nothing else.
+    private static final int SEARCH_HEIGHT = 64;
+    private static final int SEARCH_RADIUS = 20;
+    private static final int SEARCHES = 400;
     private static final int WAKE_TICKS = 5;
     private static final double WALK_SIDE = 25;
     private static final double WALK_NORTH = 8;
@@ -179,8 +190,63 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     static void flatWorld(ClientGameTestContext context) {
         try (Restore _ = FramePerformance.fixedSettings(context);
                 TestSingleplayerContext world = createWorld(context)) {
-            asThePlayer(new StillAnimalScene(context, world), Vec3.ZERO, "FLAT WORLD");
+            StillAnimalScene scene = new StillAnimalScene(context, world);
+            logDearestSearch(scene);
+            asThePlayer(scene, Vec3.ZERO, "FLAT WORLD");
         }
+    }
+
+    /**
+     * Logs what one search for water costs at its dearest: water in each section round the animal,
+     * and none of it counts, so that the search reads every block in reach. No real place is so
+     * bad.
+     */
+    private static void logDearestSearch(StillAnimalScene scene) {
+        double[] millis =
+                scene.eggs.onServer(level -> {
+                    BlockPos middle = BlockPos.containing(Crowd.MIDDLE).atY(SEARCH_HEIGHT);
+                    BoundingBox box = new BoundingBox(middle).inflatedBy(SEARCH_RADIUS);
+                    List<BlockPos> water = new ArrayList<>();
+                    for (BlockPos pos :
+                            BlockPos.betweenClosed(
+                                    box.minX(),
+                                    box.minY(),
+                                    box.minZ(),
+                                    box.maxX(),
+                                    box.maxY(),
+                                    box.maxZ())) {
+                        if (pos.getX() % 8 == 0 && pos.getY() % 8 == 0 && pos.getZ() % 8 == 0) {
+                            water.add(pos.immutable());
+                        }
+                    }
+                    int silent = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+                    water.forEach(
+                            pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), silent));
+                    double[] times = new double[SEARCHES];
+                    for (int search = 0; search < SEARCHES; search++) {
+                        long start = System.nanoTime();
+                        BlockPos found =
+                                NearestBlock.find(
+                                        level,
+                                        Vec3.atCenterOf(middle),
+                                        box,
+                                        LevelChunkSection::hasFluid,
+                                        WaterSpots::isWater,
+                                        _ -> false);
+                        times[search] = (System.nanoTime() - start) / 1.0E6;
+                        require(found == null, "The search found " + found);
+                    }
+                    water.forEach(
+                            pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), silent));
+                    // The first half is slower: Java has not compiled the code yet.
+                    double[] warm = Arrays.copyOfRange(times, SEARCHES / 2, SEARCHES);
+                    Arrays.sort(warm);
+                    return warm;
+                });
+        Constants.LOG.info(
+                "Performance: the dearest search for water takes {} ms (median) and {} ms (95 %)",
+                String.format(Locale.ROOT, "%.3f", millis[millis.length / 2]),
+                String.format(Locale.ROOT, "%.3f", millis[millis.length * 95 / 100]));
     }
 
     /** The herds as a player sees them, on Fancy and with every setting at its most. */
